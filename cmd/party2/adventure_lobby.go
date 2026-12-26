@@ -1,12 +1,19 @@
 package main
 
 import (
+	"context"
+
 	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/party"
 )
 
 type adventureLobbyStages struct {
 	*adventure.StageCatalog
+	unlocks adventure.UnlockReader
+}
+
+func (s adventureLobbyStages) AdmitMode(ctx context.Context, creatorID, mode string) (string, error) {
+	return adventure.AdmitCrawlMode(ctx, s.unlocks, creatorID, mode)
 }
 
 func (s adventureLobbyStages) FindLobbyStage(id string) (party.LobbyStage, error) {

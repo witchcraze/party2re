@@ -43,9 +43,14 @@ func WithParty(p PartyService) Option {
 	}
 }
 
-// ＠パーティー form fields (quest.cgi:347–358); ＠ダンジョン has the same fields
-// (quest.cgi:365–377) with the Dungeon map as stage_id.
+// ＠パーティー form fields (quest.cgi:347–358).
 type partyCreateParams struct {
+	dungeonCreateParams
+	Mode string `json:"mode"`
+}
+
+// ＠ダンジョン form fields (quest.cgi:365–377), with the map as stage_id.
+type dungeonCreateParams struct {
 	Name            string `json:"name"`
 	StageID         string `json:"stage_id"`
 	Speed           int    `json:"speed"`
@@ -170,7 +175,7 @@ func partyCreationResult(detail party.PartyDetail) partyEntryResult {
 func partyCreateCommand(service PartyService) Option {
 	return withEchoCommand("party_create", func(ctx context.Context, actor string, p partyCreateParams) (partyEntryResult, error) {
 		detail, err := service.CreateParty(ctx, actor, party.CreatePartyRequest{
-			Name: p.Name, StageID: p.StageID, Speed: p.Speed, MaxMembers: p.MaxMembers, NeedJoin: p.NeedJoin, Password: p.Password, AllowSpectators: allowsVisitors(p.AllowSpectators),
+			Name: p.Name, StageID: p.StageID, Mode: p.Mode, Speed: p.Speed, MaxMembers: p.MaxMembers, NeedJoin: p.NeedJoin, Password: p.Password, AllowSpectators: allowsVisitors(p.AllowSpectators),
 		})
 		return partyCreationResult(detail), err
 	}, partyLobbyRejection)
@@ -186,7 +191,7 @@ func challengeCreateCommand(service PartyService) Option {
 }
 
 func dungeonCreateCommand(service PartyService) Option {
-	return withEchoCommand("dungeon_create", func(ctx context.Context, actor string, p partyCreateParams) (partyEntryResult, error) {
+	return withEchoCommand("dungeon_create", func(ctx context.Context, actor string, p dungeonCreateParams) (partyEntryResult, error) {
 		detail, err := service.CreateParty(ctx, actor, party.CreatePartyRequest{
 			Name: p.Name, Kind: party.KindDungeon, StageID: p.StageID, Speed: p.Speed, MaxMembers: p.MaxMembers, NeedJoin: p.NeedJoin, Password: p.Password, AllowSpectators: allowsVisitors(p.AllowSpectators),
 		})
@@ -317,7 +322,7 @@ func partyLobbyRejection(err error) (int, ErrorDetail) {
 		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_EXHAUSTED", Message: "You are too exhausted to set out. Rest at Home and try again."}
 	case errors.Is(err, party.ErrNeedJoinNotMet):
 		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_JOIN_CONDITION", Message: "You do not meet the join condition."}
-	case errors.Is(err, party.ErrInvalidPartyName), errors.Is(err, party.ErrInvalidMaxMembers), errors.Is(err, party.ErrInvalidSpeed), errors.Is(err, party.ErrStageNotFound), errors.Is(err, runhost.ErrPasswordTooLong):
+	case errors.Is(err, party.ErrInvalidPartyName), errors.Is(err, party.ErrInvalidMaxMembers), errors.Is(err, party.ErrInvalidSpeed), errors.Is(err, party.ErrStageNotFound), errors.Is(err, adventure.ErrInvalidCrawlMode), errors.Is(err, runhost.ErrPasswordTooLong):
 		return http.StatusBadRequest, ErrorDetail{Code: "INVALID_ACTION_PARAMS", Message: "Invalid action parameters."}
 	case errors.Is(err, challenge.ErrPendingLevelUp):
 		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_LEVEL_UP_STOCKED", Message: "You cannot join while a level-up is pending. Finish leveling up first."}
@@ -327,6 +332,8 @@ func partyLobbyRejection(err error) (int, ErrorDetail) {
 		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_LEVEL_LIMIT", Message: "Level 100 or higher is required to enter."}
 	case errors.Is(err, adventure.ErrStageNotAvailable), errors.Is(err, adventure.ErrJobLevelRequirementNotMet), errors.Is(err, challenge.ErrJobLevelTooLow):
 		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_STAGE_UNAVAILABLE", Message: "That quest stage is not available."}
+	case errors.Is(err, adventure.ErrCrawlModeLocked):
+		return adventureActionRejection(err)
 	case errors.Is(err, timer.ErrOnceQuotaUsed):
 		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_DAILY_ONCE_USED", Message: onceQuotaUsedMessage}
 	default:

@@ -205,7 +205,7 @@ func (s *Service) CreateRoom(ctx context.Context, characterID string, req Create
 		return RoomDetail{}, ErrInvalidStage
 	}
 	req.Speed = cmp.Or(req.Speed, DefaultSpeed)
-	if req.Speed != 3 && req.Speed != 18 && req.Speed != 25 {
+	if !slices.Contains(runhost.SpeedOptions[:], req.Speed) {
 		return RoomDetail{}, ErrInvalidSpeed // quest.cgi:551
 	}
 	req.NeedJoin = validation.StripLegacyText(req.NeedJoin)

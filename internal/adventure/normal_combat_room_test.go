@@ -92,8 +92,8 @@ func TestStageRoomExitBonusAndFatigue(t *testing.T) {
 			rng := &ordinaryRNG{value: tc.draw}
 			room := stageRoom{s: &NormalRunService{cfg: NormalRunConfig{Common: runhost.Common{RNG: rng}}}}
 			r := &NormalRun{
-				Mode: tc.mode,
 				State: runhost.State{
+					Mode:  tc.mode,
 					Round: tc.round,
 					Battle: corebattle.LifetimeState{Actors: []corebattle.LifetimeActor{{
 						Participant: corebattle.Participant{

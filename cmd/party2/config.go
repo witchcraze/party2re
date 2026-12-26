@@ -23,6 +23,7 @@ import (
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/rescue"
+	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/validation"
 	"github.com/witchcraze/party2re/internal/valkey"
 )
@@ -164,7 +165,7 @@ func ConfigFromEnv() (Config, error) {
 			Timeout: resolvePeriod("PARTY2_ROOM_IDLE_SECONDS", os.Getenv("PARTY2_ROOM_IDLE_SECONDS"), timer.DefaultIdleTimeout, time.Second),
 			Sleep:   resolvePeriod("PARTY2_ROOM_IDLE_SLEEP_SECONDS", os.Getenv("PARTY2_ROOM_IDLE_SLEEP_SECONDS"), timer.DefaultIdleSleep, time.Second),
 		},
-		BattleSpeeds: resolveSpeeds("PARTY2_BATTLE_SPEED_SECONDS", os.Getenv("PARTY2_BATTLE_SPEED_SECONDS"), [3]int{3, 18, 25}),
+		BattleSpeeds: resolveSpeeds("PARTY2_BATTLE_SPEED_SECONDS", os.Getenv("PARTY2_BATTLE_SPEED_SECONDS"), runhost.SpeedOptions),
 		CasinoSpeeds: resolveSpeeds("PARTY2_CASINO_SPEED_SECONDS", os.Getenv("PARTY2_CASINO_SPEED_SECONDS"), [3]casino.RoomSpeed{casino.SpeedFast, casino.SpeedNormal, casino.SpeedSlow}),
 		PlaceLog: placelog.Config{
 			Limit: resolvePositiveInt("PARTY2_PLACE_LOG_LIMIT", os.Getenv("PARTY2_PLACE_LOG_LIMIT"), placelog.DefaultLimit),

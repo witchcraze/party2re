@@ -9,7 +9,7 @@ test.describe("Adventure", () => {
   const start = offer(
     "adventure_start",
     "冒険に出る",
-    { allow_spectators: { type: "boolean", default: true }, command_id: identity, name: { type: "string" }, password: { type: "string" }, speed: { type: "integer", enum: [3, 18, 25] }, stage_id: { type: "string" } },
+    { allow_spectators: { type: "boolean", default: true }, command_id: identity, mode: { type: "string", enum: ["normal", "try", "calm", "hard"], default: "normal", "x-source": [{ list: "/scene/data/modes" }] }, name: { type: "string" }, password: { type: "string" }, speed: { type: "integer", enum: [3, 18, 25] }, stage_id: { type: "string" } },
     ["name", "stage_id", "speed", "command_id"],
   );
   const stages = [
@@ -18,7 +18,7 @@ test.describe("Adventure", () => {
   ];
   const quest = (list = stages) =>
     town({
-      scene: { location_id: "quest", kind: "facility", title: "冒険中のパーティー", data: { ...questList, stages: list, challenge_stages: [{ id: "c-1", name: "試練" }] } },
+      scene: { location_id: "quest", kind: "facility", title: "冒険中のパーティー", data: { ...questList, stages: list, modes: ["normal", "try", "hard"], challenge_stages: [{ id: "c-1", name: "試練" }] } },
       available_actions: [start, back],
     });
 
@@ -87,12 +87,16 @@ test.describe("Adventure", () => {
     const calls = await play(page, quest(), { [actionKey]: ok("adventure_start", receipt(0, { round: 0 }), floor0) });
     await expect(page.getByLabel("Destination").locator("option")).toHaveText(["はじまりの森", "ゆうれいの城"]);
     await expect(page.getByLabel("Pace").locator("option")).toHaveText(["Brisk", "Relaxed", "Leisurely"]);
+    // The original lists only the unlocked modes, from normal.
+    await expect(page.getByLabel("Mode").locator("option")).toHaveText(["Normal", "Try", "Hard"]);
+    await expect(page.getByLabel("Mode")).toHaveValue("normal");
     await expect(page.getByLabel("Allow spectators")).toBeChecked();
     await expect(page.locator("#actions [name=command_id]")).toHaveCount(0);
 
     await page.getByLabel("Party name").fill("たんけん");
     await page.getByLabel("Destination").selectOption({ label: "ゆうれいの城" });
     await page.getByLabel("Pace").selectOption({ label: "Relaxed" });
+    await page.getByLabel("Mode").selectOption({ label: "Try" });
     await page.getByRole("button", { name: "Set out" }).click();
 
     await expect(page.locator("#scene-title")).toHaveText("はじまりの森 1階");
@@ -101,7 +105,7 @@ test.describe("Adventure", () => {
     await expect(page.locator("#actions select[name=operation]").locator("option")).toHaveText(["すすむ"]);
     await expect(page.locator("#place-log li")).toContainText(["さらに奥へ踏み込んだ"]);
     const [body] = commands(calls);
-    expect(body).toEqual({ action: "adventure_start", params: { name: "たんけん", stage_id: "stage-01", speed: 18, allow_spectators: true, command_id: expect.stringMatching(/^[0-9a-f]{32}$/) } });
+    expect(body).toEqual({ action: "adventure_start", params: { name: "たんけん", stage_id: "stage-01", speed: 18, mode: "try", allow_spectators: true, command_id: expect.stringMatching(/^[0-9a-f]{32}$/) } });
   });
 
   test("without a creatable stage つくる is not offered", async ({ page }) => {
@@ -251,6 +255,7 @@ test.describe("Party", () => {
     {
       allow_spectators: { type: "boolean", default: true },
       max_members: { type: "integer", minimum: 1, maximum: 4, default: 4 },
+      mode: { type: "string", enum: ["normal", "try", "calm", "hard"], default: "normal", "x-source": [{ list: "/scene/data/modes" }] },
       name: { type: "string" },
       need_join: { type: "string", enum: ["joblv_3_u", "hp_100_o"] },
       password: { type: "string" },
@@ -268,7 +273,7 @@ test.describe("Party", () => {
   const act = offer("run_operation", "行動する", { run_id: { type: "string", const: "run-1" }, version: { type: "integer", const: 0 }, command_id: { type: "string" }, operation: { type: "string", enum: ["advance"] } }, ["run_id", "version", "command_id", "operation"], { run_id: "run-1", version: 0 });
 
   const row = {
-    id: "party-1", name: "たんけん", stage_id: "stage-00", stage_name: "はじまりの森", speed: 3, status: "recruiting", max_members: 4, current_members: 1, need_join: "joblv_3_u",
+    id: "party-1", name: "たんけん", stage_id: "stage-00", stage_name: "はじまりの森", mode: "hard", speed: 3, status: "recruiting", max_members: 4, current_members: 1, need_join: "joblv_3_u",
     has_password: false, allow_spectators: true, leader_character_id: "char-1", leader_name: "ゆうしゃ", member_names: ["ゆうしゃ"], created_at: "2026-12-16T00:00:00Z",
     select_params: { target_kind: "party", target_id: "party-1" },
   };
@@ -335,7 +340,7 @@ test.describe("Party", () => {
     await expect(first.getByRole("group", { name: "Remove a member" })).toHaveCount(0); // nobody else to remove
 
     const memberCalls = await enter(second, ally, quest(ally, [row]), [ok("scene_select", {}, selected), ok("party_join", {}, lobby(ally, [leader, ally]))], [{ status: 200, json: run(ally) }]);
-    await second.getByRole("group", { name: "Choose" }).getByRole("button", { name: "たんけん はじまりの森 [1/4] Beginners ゆうしゃ" }).click();
+    await second.getByRole("group", { name: "Choose" }).getByRole("button", { name: "たんけん Hard はじまりの森 [1/4] Beginners ゆうしゃ" }).click();
     await second.getByRole("button", { name: "Join" }).click();
     await expect(second.locator("#members li")).toHaveText(["ゆうしゃ HP 7/11", "なかま HP 9/9"]);
     await expect(second.getByRole("button", { name: "Start the adventure" })).toHaveCount(0);
@@ -355,7 +360,7 @@ test.describe("Party", () => {
     await expect(second.locator("#play-reload")).toBeEnabled();
 
     expect(commands(leaderCalls)).toEqual([
-      { action: "party_create", params: { name: "たんけん", stage_id: "stage-00", speed: 3, max_members: 4, allow_spectators: true } },
+      { action: "party_create", params: { name: "たんけん", stage_id: "stage-00", speed: 3, max_members: 4, mode: "normal", allow_spectators: true } },
       { action: "party_start", params: template },
     ]);
     expect(commands(memberCalls).map((c) => c.action)).toEqual(["scene_select", "party_join", "run_operation"]);

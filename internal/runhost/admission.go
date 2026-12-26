@@ -37,6 +37,17 @@ type LobbyTimeoutStore interface {
 	MarkLobbyTimedOut(ctx context.Context, id string) error
 }
 
+// SpeedOptions are the battle speeds every room creation form offers (quest.cgi %speeds).
+var SpeedOptions = [3]int{3, 18, 25}
+
+// pace is the action interval of the run's speed option.
+func (s *Service[R, P]) pace(r *State) time.Duration {
+	if d := s.cfg.Speeds[r.Admission.Speed]; d > 0 {
+		return d
+	}
+	return time.Duration(r.Admission.Speed) * time.Second
+}
+
 func (s *Service[R, P]) authorize(ctx context.Context, player, actor string) error {
 	_, err := s.ownedCharacter(ctx, player, actor)
 	return err
@@ -184,7 +195,7 @@ func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission, a
 	if err := s.cfg.Room.Prepare(&a); err != nil {
 		return Receipt{}, err
 	}
-	if a.Speed != 3 && a.Speed != 18 && a.Speed != 25 {
+	if !slices.Contains(SpeedOptions[:], a.Speed) {
 		return Receipt{}, ErrConflict
 	}
 	if len(a.CharacterIDs) < 1 || len(a.CharacterIDs) > s.maxMembers() || a.CharacterIDs[0] != a.ActorID {
@@ -225,7 +236,7 @@ func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission, a
 		}
 		var run R
 		r := P(&run).Host()
-		*r = State{ID: cmd.RunID, Encoding: 1, Version: 1, Kind: s.cfg.Kind, Admission: a, LeaderID: a.ActorID, Roster: slices.Clone(a.CharacterIDs), LastActions: map[string]time.Time{}, Recipients: map[string]Recipient{}, StartedAt: s.cfg.Clock.Now(), LastActivity: s.cfg.Clock.Now()}
+		*r = State{ID: cmd.RunID, Encoding: 1, Version: 1, Kind: s.cfg.Kind, Admission: a, Mode: a.Mode, LeaderID: a.ActorID, Roster: slices.Clone(a.CharacterIDs), LastActions: map[string]time.Time{}, Recipients: map[string]Recipient{}, StartedAt: s.cfg.Clock.Now(), LastActivity: s.cfg.Clock.Now()}
 		if s.cfg.BattleSummary && len(a.JoinedAt) > 0 {
 			r.seedBattleStartTimes(a.JoinedAt)
 		}

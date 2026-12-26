@@ -187,7 +187,7 @@ export const plaza = town({
 export const bank = town({ scene: { location_id: "bank", kind: "facility", title: "銀行", dialogue: "いらっしゃい", speaker: { name: "銀行員", icon_url: "" }, data: {} }, available_actions: [back] });
 
 /** The quest list with nothing listed; tests override the rows they exercise. */
-export const questList = { stages: [], challenge_stages: [], dungeon_stages: [], match_stages: [], parties: [], runs: [], sealing_rooms: [], arenas: [], guild_battles: [] };
+export const questList = { stages: [], modes: ["normal" as const], challenge_stages: [], dungeon_stages: [], match_stages: [], parties: [], runs: [], sealing_rooms: [], arenas: [], guild_battles: [] };
 
 export const actionKey = "POST /api/v1/characters/char-1/actions";
 export const contextKey = "GET /api/v1/characters/char-1/context";

@@ -15,6 +15,7 @@ const (
 
 var (
 	ErrInvalidCrawlMode = errors.New("invalid adventure crawl mode")
+	ErrCrawlModeLocked  = errors.New("adventure crawl mode is not unlocked")
 )
 
 // ValidateCrawlMode validates that a crawl mode is one of the recognized modes.

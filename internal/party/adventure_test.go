@@ -9,9 +9,22 @@ import (
 
 	"github.com/witchcraze/party2re/internal/adventure"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/core/timer"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
-type testAdventureStages struct{ *adventure.StageCatalog }
+type testAdventureStages struct {
+	*adventure.StageCatalog
+	unlocks map[string]adventure.RecordUnlocks
+}
+
+func (s testAdventureStages) GetRecordUnlocks(_ context.Context, id string) (adventure.RecordUnlocks, error) {
+	return s.unlocks[id], nil
+}
+
+func (s testAdventureStages) AdmitMode(ctx context.Context, creatorID, mode string) (string, error) {
+	return adventure.AdmitCrawlMode(ctx, s, creatorID, mode)
+}
 
 func (s testAdventureStages) FindLobbyStage(id string) (LobbyStage, error) {
 	stage, err := s.FindByID(id)
@@ -30,35 +43,69 @@ func setupPartyAdventureTestService(t *testing.T, opts ...Option) (*Service, *mo
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc, err := NewService(partyRepo, charRepo, testAdventureStages{stages}, adventure.CalculateExitFatigue, append([]Option{WithStubs(), WithTransactionProvider(&mockTransactionProvider{})}, opts...)...)
+	svc, err := NewService(partyRepo, charRepo, testAdventureStages{StageCatalog: stages}, adventure.CalculateExitFatigue, append([]Option{WithStubs(), WithTransactionProvider(&mockTransactionProvider{})}, opts...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return svc, partyRepo, charRepo
 }
 
-func TestCreateParty_StartsNormalRoomInNormalMode(t *testing.T) {
-	ctx := context.Background()
-	svc, _, charRepo := setupPartyAdventureTestService(t)
+// quest.cgi:311-316 offers try, calm and hard only to a creator who unlocked them.
+func TestCreateParty_AdmitsOnlyUnlockedModes(t *testing.T) {
+	all := adventure.RecordUnlocks{Try: true, Calm: true, Hard: true}
+	for _, tc := range []struct {
+		mode, want string
+		unlocks    adventure.RecordUnlocks
+		err        error
+	}{
+		{mode: "", want: "normal"},
+		{mode: "normal", want: "normal"},
+		{mode: "try", want: "try", unlocks: adventure.RecordUnlocks{Try: true}},
+		{mode: "calm", want: "calm", unlocks: adventure.RecordUnlocks{Calm: true}},
+		{mode: "hard", want: "hard", unlocks: adventure.RecordUnlocks{Hard: true}},
+		{mode: "try", unlocks: adventure.RecordUnlocks{Calm: true, Hard: true}, err: adventure.ErrCrawlModeLocked},
+		{mode: "calm", unlocks: adventure.RecordUnlocks{Try: true, Hard: true}, err: adventure.ErrCrawlModeLocked},
+		{mode: "hard", unlocks: adventure.RecordUnlocks{Try: true, Calm: true}, err: adventure.ErrCrawlModeLocked},
+		{mode: "easy", unlocks: all, err: adventure.ErrInvalidCrawlMode},
+	} {
+		t.Run(fmt.Sprintf("%q unlocks %+v", tc.mode, tc.unlocks), func(t *testing.T) {
+			ctx := t.Context()
+			timers := timertest.NewMemoryService()
+			svc, repo, chars := setupPartyAdventureTestService(t, WithOnceQuota(timer.NewOnceQuota(timers)))
+			stages := svc.stages.(testAdventureStages)
+			stages.unlocks = map[string]adventure.RecordUnlocks{"leader": tc.unlocks}
+			svc.stages = stages
+			for _, id := range []string{"leader", "joiner"} {
+				chars.chars[id] = corecharacter.Character{ID: id, Name: id, Level: 99, Stats: corecharacter.Stats{HP: 100, MaxHP: 100}}
+			}
 
-	leader := corecharacter.Character{
-		ID:    "mode-val-lead",
-		Name:  "Leader",
-		Level: 10,
-		Stats: corecharacter.Stats{HP: 100, MaxHP: 100, MP: 50, MaxMP: 50},
-	}
-	charRepo.chars[leader.ID] = leader
-
-	detail, err := svc.CreateParty(ctx, leader.ID, CreatePartyRequest{
-		Speed:   18,
-		Name:    "PartyNormalMode",
-		StageID: "stage-01",
-	})
-	if err != nil {
-		t.Fatalf("expected nil error, got %v", err)
-	}
-	if detail.Party.Mode != adventure.CrawlModeNormal {
-		t.Errorf("expected Mode %q, got %q", adventure.CrawlModeNormal, detail.Party.Mode)
+			detail, err := svc.CreateParty(ctx, "leader", CreatePartyRequest{Speed: 18, Name: "Modes", StageID: "stage-26", Mode: tc.mode})
+			if !errors.Is(err, tc.err) {
+				t.Fatalf("CreateParty error = %v, want %v", err, tc.err)
+			}
+			used, lockErr := timers.IsLocked(ctx, timer.CategoryDungeonOnce, "leader")
+			if lockErr != nil || used != (tc.err == nil) {
+				t.Fatalf("daily quota used = %v, %v", used, lockErr)
+			}
+			if tc.err != nil {
+				if len(repo.parties) != 0 {
+					t.Fatalf("rejected mode created a room: %+v", repo.parties)
+				}
+				return
+			}
+			saved, err := repo.GetParty(ctx, detail.Party.ID)
+			if err != nil || saved.Mode != tc.want {
+				t.Fatalf("saved mode = %q, %v, want %q", saved.Mode, err, tc.want)
+			}
+			// The joiner holds no unlock.
+			if _, err := svc.JoinParty(ctx, detail.Party.ID, "joiner", ""); err != nil {
+				t.Fatalf("joiner without the unlock: %v", err)
+			}
+			row, err := svc.GetPartySummary(ctx, detail.Party.ID)
+			if err != nil || row.Mode != tc.want {
+				t.Fatalf("quest-list mode = %q, %v, want %q", row.Mode, err, tc.want)
+			}
+		})
 	}
 }
 
@@ -70,7 +117,7 @@ func TestPartyAdmission_MatchesStageCatalogAndAvailableStages(t *testing.T) {
 	}
 	partyRepo := newMockPartyRepository()
 	charRepo := newMockCharacterRepository()
-	svc, err := NewService(partyRepo, charRepo, testAdventureStages{stages}, adventure.CalculateExitFatigue, WithStubs(), WithTransactionProvider(&mockTransactionProvider{}))
+	svc, err := NewService(partyRepo, charRepo, testAdventureStages{StageCatalog: stages}, adventure.CalculateExitFatigue, WithStubs(), WithTransactionProvider(&mockTransactionProvider{}))
 	if err != nil {
 		t.Fatal(err)
 	}

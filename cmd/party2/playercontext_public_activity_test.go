@@ -95,9 +95,12 @@ func TestNewContextActivitiesPublicWiring(t *testing.T) {
 				}),
 				Store:     normalStore,
 				OnceQuota: timer.NewOnceQuota(timertest.NewMemoryService()),
-				History:   &struct{ adventure.Repository }{},
-				Stages:    &adventure.StageCatalog{},
-				Monsters:  &adventure.MonsterCatalog{},
+				History: &struct {
+					adventure.Repository
+					adventure.UnlockReader
+				}{},
+				Stages:   &adventure.StageCatalog{},
+				Monsters: &adventure.MonsterCatalog{},
 			})
 			if err != nil {
 				t.Fatal(err)

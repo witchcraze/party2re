@@ -28,7 +28,7 @@ type ChallengeService interface {
 func WithChallenge(c ChallengeService) Option {
 	return func(h *Handler) {
 		h.challenges = c
-		registerSoloStartCommand(h, "challenge_start", c, "", runRejection)
+		registerSoloStartCommand[soloStartParams](h, "challenge_start", c, runRejection)
 		registerRunCommand(h, "challenge_party_start", func(ctx context.Context, player, actor string, p partyStartParams) (any, error) {
 			receipt, err := c.EnterParty(ctx, player, actor, p.PartyID)
 			return toRunReceipt(receipt), err

@@ -57,6 +57,9 @@ type State struct {
 	Admission Admission `json:"admission"`
 	LeaderID  string    `json:"leader_id"`
 	Roster    []string  `json:"roster"`
+	// Mode is legacy $mode, the Adventure mode in force; it starts as the
+	// admission's and is empty for the other kinds.
+	Mode string `json:"mode,omitempty"`
 	// Round is legacy $round: every mode's progress counter (floor, Lv.).
 	Round        int                      `json:"round"`
 	Enemies      []string                 `json:"enemies"`
@@ -450,14 +453,6 @@ func NewService[R any, P Snapshot[R]](cfg Config[R]) (*Service[R, P], error) {
 	}
 	cfg.Idle = cfg.Idle.OrDefault()
 	return &Service[R, P]{cfg: cfg}, nil
-}
-
-// pace is the action interval of the run's speed option.
-func (s *Service[R, P]) pace(r *State) time.Duration {
-	if d := s.cfg.Speeds[r.Admission.Speed]; d > 0 {
-		return d
-	}
-	return time.Duration(r.Admission.Speed) * time.Second
 }
 
 func (s *Service[R, P]) maxMembers() int {

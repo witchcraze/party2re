@@ -3,6 +3,7 @@ package adventure
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/witchcraze/party2re/internal/core/character"
 )
@@ -37,6 +38,44 @@ func (u *RecordUnlocks) unlock(total int) []string {
 	return newly
 }
 
+// CrawlModes lists the modes these unlocks offer a room creator, in the form's
+// order (_data.cgi %modes).
+func (u RecordUnlocks) CrawlModes() []string {
+	modes := []string{CrawlModeNormal}
+	if u.Try {
+		modes = append(modes, CrawlModeTry)
+	}
+	if u.Calm {
+		modes = append(modes, CrawlModeCalm)
+	}
+	if u.Hard {
+		modes = append(modes, CrawlModeHard)
+	}
+	return modes
+}
+
+// UnlockReader reads a character's saved record unlocks.
+type UnlockReader interface {
+	GetRecordUnlocks(ctx context.Context, characterID string) (RecordUnlocks, error)
+}
+
+// AdmitCrawlMode normalizes the mode of a room characterID creates and rejects
+// one the creation form would not offer.
+func AdmitCrawlMode(ctx context.Context, unlocks UnlockReader, characterID, mode string) (string, error) {
+	mode, err := ValidateCrawlMode(mode)
+	if err != nil || mode == CrawlModeNormal {
+		return mode, err
+	}
+	u, err := unlocks.GetRecordUnlocks(ctx, characterID)
+	if err != nil {
+		return "", err
+	}
+	if !slices.Contains(u.CrawlModes(), mode) {
+		return "", ErrCrawlModeLocked
+	}
+	return mode, nil
+}
+
 type RecordEntryResult struct {
 	TotalClears   int           `json:"total_clears"`
 	Unlocks       RecordUnlocks `json:"unlocks"`
@@ -45,7 +84,7 @@ type RecordEntryResult struct {
 
 type RecordRepository interface {
 	GetStageClearCounts(context.Context, string) ([]StageClearCount, error)
-	GetRecordUnlocks(context.Context, string) (RecordUnlocks, error)
+	UnlockReader
 	SaveRecordUnlocks(context.Context, string, RecordUnlocks) error
 }
 

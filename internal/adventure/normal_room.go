@@ -27,7 +27,7 @@ func (stageRoom) Prepare(a *runhost.Admission) error {
 }
 
 func (room stageRoom) AdmitMember(ctx context.Context, r *NormalRun, id string) error {
-	// Only the room creator passes the stage gate (quest.cgi:518–524): a Party
+	// Only the room creator passes the stage and mode gates (quest.cgi:311–316,518–524): a Party
 	// lobby checked its creator when created, and neither add_member nor the
 	// first すすむ re-checks members (vs_monster.cgi:56–82).
 	if r.Admission.PartyID != "" {
@@ -37,7 +37,17 @@ func (room stageRoom) AdmitMember(ctx context.Context, r *NormalRun, id string) 
 	if err != nil {
 		return err
 	}
-	return room.s.cfg.Stages.CanAccessStageAt(c, r.Admission.StageID, r.StartedAt)
+	if err := room.s.cfg.Stages.CanAccessStageAt(c, r.Admission.StageID, r.StartedAt); err != nil {
+		return err
+	}
+	_, err = AdmitCrawlMode(ctx, room.s.cfg.History, id, r.Mode)
+	return err
+}
+
+// CrawlModes lists the modes actor may create an Adventure room in.
+func (s *NormalRunService) CrawlModes(ctx context.Context, actor string) ([]string, error) {
+	unlocks, err := s.cfg.History.GetRecordUnlocks(ctx, actor)
+	return unlocks.CrawlModes(), err
 }
 
 // Open fixes the stage, season and room-creation EX draw. A solo daily-once
@@ -66,7 +76,7 @@ func (room stageRoom) Open(ctx context.Context, r *NormalRun) (func(context.Cont
 		// Solo room creation selects its season here; Party selected it at lobby creation.
 		season = stage.SelectSeason(s.cfg.RNG.Intn).Season
 	}
-	r.Mode, r.Color = a.Mode, leader.Color
+	r.Color = leader.Color
 	r.Stage = stage.OrdinarySeason(season)
 	r.RecordSeason = r.Stage.Season
 	// quest.cgi:596–600: one EX draw after season selection, never repeated by travel.

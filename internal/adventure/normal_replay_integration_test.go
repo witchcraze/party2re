@@ -658,7 +658,7 @@ func TestNormalRunReplayWaitingPartyLeaveCopiesScenes(t *testing.T) {
 	adm, lobbyID := f.waitingParty(t, "normal")
 	t.Cleanup(func() { _ = lobbyStore.Delete(context.Background(), lobbyID) })
 	// Build a party.Service wired with TransactionProvider matching cmd/party2 production setup.
-	partySvc, err := party.NewService(adm.repo, f.chars, normalPartyStages{f.cfg.Stages}, adventure.CalculateExitFatigue,
+	partySvc, err := party.NewService(adm.repo, f.chars, normalPartyStages{f.cfg.Stages, f.history}, adventure.CalculateExitFatigue,
 		partytest.WithStubs(f.chars),
 		party.WithTransactionProvider(database.NewTransactionProvider(f.db)))
 	if err != nil {

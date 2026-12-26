@@ -102,6 +102,7 @@ type QuestGuildBattle struct {
 type QuestSceneData struct {
 	Parent          string             `json:"parent"`
 	Stages          []QuestStage       `json:"stages"`
+	Modes           []string           `json:"modes"`
 	ChallengeStages []QuestStage       `json:"challenge_stages"`
 	DungeonStages   []QuestStage       `json:"dungeon_stages"`
 	MatchStages     []QuestMatchStage  `json:"match_stages"`
@@ -167,6 +168,10 @@ func (h *Handler) questSceneData(ctx context.Context, r playercontext.Result) (a
 	for _, st := range available {
 		stages = append(stages, QuestStage{ID: st.ID, Name: st.Name})
 	}
+	modes, err := h.normalRuns.CrawlModes(ctx, r.Snapshot.Character.ID)
+	if err != nil {
+		return nil, err
+	}
 	// The ＠チャレンジ form offers the ordered prefix for the actor's job level (quest.cgi:272–277).
 	challengeStages := []QuestStage{}
 	for _, t := range h.challenges.AvailableTiers(r.Snapshot.Character.JobLevel) {
@@ -184,7 +189,7 @@ func (h *Handler) questSceneData(ctx context.Context, r playercontext.Result) (a
 			dungeonStages = append(dungeonStages, QuestStage{ID: d.ID, Name: d.Name})
 		}
 	}
-	data := QuestSceneData{Parent: "town", Stages: stages, ChallengeStages: challengeStages, DungeonStages: dungeonStages, MatchStages: h.matchStages(r.Snapshot.Character.JobLevel), Parties: rows, Runs: []QuestRun{}, SealingRooms: []QuestSealingRoom{}, Arenas: []QuestArena{}, GuildBattles: []QuestGuildBattle{}, Destinations: []SceneDestination{}, Page: scenePage}
+	data := QuestSceneData{Parent: "town", Stages: stages, Modes: modes, ChallengeStages: challengeStages, DungeonStages: dungeonStages, MatchStages: h.matchStages(r.Snapshot.Character.JobLevel), Parties: rows, Runs: []QuestRun{}, SealingRooms: []QuestSealingRoom{}, Arenas: []QuestArena{}, GuildBattles: []QuestGuildBattle{}, Destinations: []SceneDestination{}, Page: scenePage}
 	affiliation, err := h.affiliation(ctx, r.Snapshot.Character.ID)
 	if err != nil {
 		return nil, err

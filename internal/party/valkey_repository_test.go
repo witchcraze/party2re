@@ -659,6 +659,10 @@ func (liveTestStageProvider) FindLobbyStage(id string) (party.LobbyStage, error)
 	return party.LobbyStage{ID: id, Name: "草原"}, nil
 }
 
+func (liveTestStageProvider) AdmitMode(_ context.Context, _, mode string) (string, error) {
+	return adventure.ValidateCrawlMode(mode)
+}
+
 func (liveTestStageProvider) CanAccessStage(corecharacter.Character, string) error {
 	return nil
 }

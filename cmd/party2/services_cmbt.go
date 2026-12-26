@@ -232,7 +232,7 @@ func newCmbtServices(
 	partyService, err = party.NewService(
 		partyRepo,
 		core.charRepo,
-		adventureLobbyStages{adventureStages},
+		adventureLobbyStages{adventureStages, adventureRepo},
 		adventure.CalculateExitFatigue,
 		party.WithTransactionProvider(core.txProvider),
 		party.WithLifetimeActorBuilder(battleAdapter),

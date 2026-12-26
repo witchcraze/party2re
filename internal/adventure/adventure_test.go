@@ -33,6 +33,10 @@ func (r *repositoryStub) GetStageClearCounts(_ context.Context, _ string) ([]Sta
 	return nil, nil
 }
 
+func (*repositoryStub) GetRecordUnlocks(context.Context, string) (RecordUnlocks, error) {
+	return RecordUnlocks{}, nil
+}
+
 type characterRepositoryStub struct {
 	mu        sync.Mutex
 	value     corecharacter.Character
