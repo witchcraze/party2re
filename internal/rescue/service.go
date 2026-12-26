@@ -55,8 +55,11 @@ type Service struct {
 }
 
 // SetPenalty replaces DefaultPenalty for new rescues; recorded deadlines keep theirs.
+// A penalty below the recorded one-second unit is ignored.
 func (s *Service) SetPenalty(penalty time.Duration) {
-	s.penalty = penalty
+	if penalty >= time.Second {
+		s.penalty = penalty
+	}
 }
 
 // SetActivityReader wires the feature activity observation after composition.
@@ -141,14 +144,22 @@ func (s *Service) EmergencyRescue(ctx context.Context, characterID, reason strin
 		return RescueRecord{}, ErrInvalidReason
 	}
 
-	rec, err := s.recordPenalty(ctx, characterID, reason, now)
-	if err != nil || rec.ID == "" {
-		return rec, err
+	// A record that lapses while waiting to be applied is replaced once.
+	for range 2 {
+		rec, err := s.recordPenalty(ctx, characterID, reason, now)
+		if err != nil || rec.ID == "" {
+			return rec, err
+		}
+		lapsed, err := s.applyPenalty(ctx, rec)
+		if err != nil {
+			return RescueRecord{}, err
+		}
+		if !lapsed {
+			return rec, nil
+		}
+		now = time.Now().UTC()
 	}
-	if err := s.applyPenalty(ctx, rec); err != nil {
-		return RescueRecord{}, err
-	}
-	return rec, nil
+	return RescueRecord{}, errPenaltyLapsed
 }
 
 // recordPenalty returns the unconfirmed penalty to resume, a new committed one, or an
@@ -201,8 +212,10 @@ func (s *Service) recordPenalty(ctx context.Context, characterID, reason string,
 
 // applyPenalty revalidates the committed receipt under the character lock and holds
 // it through confirmation. A delayed duplicate must not reset a scene entered later.
-func (s *Service) applyPenalty(ctx context.Context, rec RescueRecord) error {
-	return s.tx.RunInTx(ctx, func(ctx context.Context) error {
+// It reports a receipt whose deadline passed before it could be applied: that receipt
+// is retired without resetting the scene or granting a wake recovery.
+func (s *Service) applyPenalty(ctx context.Context, rec RescueRecord) (lapsed bool, err error) {
+	err = s.tx.RunInTx(ctx, func(ctx context.Context) error {
 		char, err := s.characters.FindByIDForUpdate(ctx, rec.CharacterID)
 		if err != nil {
 			return err
@@ -213,6 +226,10 @@ func (s *Service) applyPenalty(ctx context.Context, rec RescueRecord) error {
 		}
 		if latest.ID != rec.ID || !latest.AppliedAt.IsZero() {
 			return nil
+		}
+		if appliedAt := time.Now().UTC(); !latest.SleepUntil.After(appliedAt) {
+			lapsed = true
+			return s.rescues.MarkApplied(ctx, rec.ID, appliedAt)
 		}
 		visit := char.GodVisit
 		switch err := s.ensureNoActivity(ctx, char); {
@@ -235,4 +252,5 @@ func (s *Service) applyPenalty(ctx context.Context, rec RescueRecord) error {
 		}
 		return s.rescues.MarkApplied(ctx, rec.ID, time.Now().UTC())
 	})
+	return lapsed, err
 }

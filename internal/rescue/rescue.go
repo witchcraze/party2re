@@ -18,6 +18,7 @@ var (
 	ErrInvalidReason      = errors.New("rescue reason cannot be empty")
 	ErrNoRescueRecord     = errors.New("no rescue record found")
 	ErrActivityRemaining  = errors.New("character still has unrecovered feature activity")
+	errPenaltyLapsed      = errors.New("rescue penalty lapsed before it was applied")
 )
 
 type RescueRecord struct {

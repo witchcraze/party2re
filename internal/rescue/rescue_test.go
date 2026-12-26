@@ -501,6 +501,64 @@ func TestEmergencyRescue_LapsedRecordIsRetired(t *testing.T) {
 	}
 }
 
+// lapsingTx lets the newest unconfirmed record lapse after each of the first commits,
+// as a long wait for the character lock would.
+type lapsingTx struct {
+	repo  *stubRescueRepo
+	times int
+}
+
+func (tx *lapsingTx) RunInTx(ctx context.Context, fn func(context.Context) error) error {
+	err := fn(ctx)
+	if tx.times > 0 && len(tx.repo.records) > 0 && tx.repo.records[0].AppliedAt.IsZero() {
+		tx.times--
+		tx.repo.records[0].SleepUntil = time.Now().Add(-time.Second)
+	}
+	return err
+}
+
+// A record that lapses between its commit and its application is retired without effect,
+// and the same rescue charges a new one in full.
+func TestEmergencyRescue_RecordLapsingBeforeApplicationIsReplaced(t *testing.T) {
+	ctx := context.Background()
+	for _, resumed := range []bool{false, true} {
+		t.Run(map[bool]string{false: "new record", true: "resumed record"}[resumed], func(t *testing.T) {
+			now := time.Now().UTC()
+			repo := &stubRescueRepo{}
+			if resumed {
+				repo.records = []RescueRecord{{ID: "old", CharacterID: "char-1", Reason: "old", PenaltySeconds: 600, CreatedAt: now.Add(-9 * time.Minute), SleepUntil: now.Add(time.Minute)}}
+			}
+			chars, scene, timers := heroRepo(), &stubScene{}, timertest.NewMemoryService()
+			svc := NewService(repo, chars, scene, timers, &lapsingTx{repo: repo, times: 1})
+
+			rec, err := svc.EmergencyRescue(ctx, "char-1", "stuck", now)
+			if err != nil || rec.Reason != "stuck" || rec.PenaltySeconds != 600 {
+				t.Fatalf("rescue = %+v, %v", rec, err)
+			}
+			if len(repo.records) != 2 || repo.records[0].ID != rec.ID || repo.records[0].AppliedAt.IsZero() || repo.records[1].AppliedAt.IsZero() {
+				t.Fatalf("records = %+v", repo.records)
+			}
+			if scene.clears != 1 || !chars.characters["char-1"].PendingWake {
+				t.Fatalf("scene=%+v character=%+v", scene, chars.characters["char-1"])
+			}
+			assertSleep(t, timers, 600*time.Second)
+		})
+	}
+
+	t.Run("repeated lapse changes nothing", func(t *testing.T) {
+		repo := &stubRescueRepo{}
+		chars, scene, timers := heroRepo(), &stubScene{}, timertest.NewMemoryService()
+		svc := NewService(repo, chars, scene, timers, &lapsingTx{repo: repo, times: 2})
+		if rec, err := svc.EmergencyRescue(ctx, "char-1", "stuck", time.Now().UTC()); !errors.Is(err, errPenaltyLapsed) || rec.ID != "" {
+			t.Fatalf("rescue = %+v, %v", rec, err)
+		}
+		if scene.clears != 0 || chars.characters["char-1"].PendingWake || len(repo.records) != 2 || repo.records[0].AppliedAt.IsZero() {
+			t.Fatalf("scene=%+v character=%+v records=%+v", scene, chars.characters["char-1"], repo.records)
+		}
+		assertSleep(t, timers, 0)
+	})
+}
+
 // A god visit stands outside the town whatever the saved scene is, and rescue ends it.
 func TestEmergencyRescue_EndsGodVisitWithConfiguredPenalty(t *testing.T) {
 	chars := heroRepo()
@@ -510,6 +568,7 @@ func TestEmergencyRescue_EndsGodVisitWithConfiguredPenalty(t *testing.T) {
 	timers := timertest.NewMemoryService()
 	svc := newTestService(&stubRescueRepo{}, chars, &stubScene{town: true}, timers)
 	svc.SetPenalty(90 * time.Second)
+	svc.SetPenalty(0) // an unset Config must not remove the penalty
 
 	rec, err := svc.EmergencyRescue(context.Background(), "char-1", "stuck", time.Now().UTC())
 	if err != nil || rec.PenaltySeconds != 90 {
