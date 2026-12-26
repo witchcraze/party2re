@@ -62,7 +62,7 @@ func TestInitialCatalogProvidesMasterySPAndRequiredItems(t *testing.T) {
 		"starter": 0,
 		"job-22":  140,
 		"job-70":  200,
-		"job-73":  0,
+		"job-73":  50,
 	} {
 		def, err := catalog.FindByID(id)
 		if err != nil {
