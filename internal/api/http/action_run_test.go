@@ -273,6 +273,12 @@ func TestRunGatewaySoloStartEnrollsFloorZero(t *testing.T) {
 			assertGatewayError(t, got, want)
 		}
 	}
+	f.runs.err = fmt.Errorf("%w: easy", adventure.ErrInvalidCrawlMode)
+	if status, got := f.post(router, "adventure_start", `{"name":"solo-quest","stage_id":"stage-01","speed":18,"command_id":"k2","mode":"easy"}`); status != 400 {
+		t.Fatalf("unknown mode: %d %s", status, got)
+	} else {
+		assertGatewayError(t, got, "INVALID_ACTION_PARAMS")
+	}
 	f.runs.err = errors.Join(runhost.ErrRecovery, runhost.ErrConflict)
 	if status, got := f.post(router, "adventure_start", `{"name":"solo-quest","stage_id":"stage-01","speed":18,"command_id":"k3"}`); status != 500 {
 		t.Fatalf("unknown commit presented as rejection: %d %s", status, got)

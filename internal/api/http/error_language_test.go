@@ -1,6 +1,7 @@
 package http
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/adventure"
@@ -54,6 +55,7 @@ func TestRejectionSitesUseConsistentMessageLanguage(t *testing.T) {
 		{"runRejection job recall", runRejection, &runhost.JobRecallSelectionError{ActorName: "Hero"}, 422, "RUN_JOB_RECALL_UNAVAILABLE", "Hero has no recorded jobs to recall."},
 		{"runRejection unavailable", runRejection, runhost.ErrUnavailable, 422, "RUN_OPERATION_UNAVAILABLE", "That operation is not available now."},
 		{"runRejection choice unavailable", runRejection, corebattle.ErrChoiceUnavailable, 422, "RUN_OPERATION_UNAVAILABLE", "That operation is not available now."},
+		{"runRejection travel in an unknown mode", runRejection, fmt.Errorf("%w: %w", corebattle.ErrChoiceUnavailable, adventure.ErrInvalidCrawlMode), 422, "RUN_OPERATION_UNAVAILABLE", "That operation is not available now."},
 		{"runRejection no battle target", runRejection, corebattle.ErrNoBattleTarget, 422, "RUN_OPERATION_UNAVAILABLE", "That operation is not available now."},
 		{"runRejection internal unmapped", runRejection, corebattle.ErrInternal, 0, "", ""},
 		{"runRejection missing dependency unmapped", runRejection, runhost.ErrMissingDependency, 0, "", ""},
