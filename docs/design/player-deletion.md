@@ -10,8 +10,8 @@ Other players keep their [letter copies](home.md#2-player-to-player-letters).
 
 Deletion locks the player before shared market rows to serialize with bans.
 This exception is safe only while market holders never wait on a player lock.
-Sessions are invalidated after commit so rollback preserves access. A surviving
-session cannot authenticate without its player.
+Sessions and the character's Valkey state are cleared after commit so rollback
+preserves them. A surviving session cannot authenticate without its player.
 
 ## Inactivity retention
 

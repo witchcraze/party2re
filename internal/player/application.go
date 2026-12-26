@@ -126,6 +126,7 @@ type Service struct {
 	txProvider   TransactionProvider
 	guildCleaner GuildMembershipCleaner
 	leavePlace   func(context.Context, string) error
+	clearState   func(context.Context, string) error
 	logger       logging.Logger
 	now          func() time.Time
 	maxPlayers   int
@@ -236,9 +237,9 @@ func (s *Service) Login(ctx context.Context, username, password string, clientIP
 		s.logger.Error(ctx, "player.login", err, slog.String("username", username))
 		return coreplayer.Session{}, err
 	}
-	// Re-read after Save so a concurrent password change cannot miss revoking this session.
+	// Re-read after Save so a concurrent password change or ban cannot miss revoking this session.
 	current, err := s.players.FindByID(ctx, value.ID)
-	if err != nil || subtle.ConstantTimeCompare([]byte(current.PasswordHash), []byte(value.PasswordHash)) != 1 {
+	if err != nil || current.IsBanned() || subtle.ConstantTimeCompare([]byte(current.PasswordHash), []byte(value.PasswordHash)) != 1 {
 		revokeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		revokeErr := s.sessions.Revoke(revokeCtx, session.ID)
 		cancel()
@@ -248,6 +249,10 @@ func (s *Service) Login(ctx context.Context, username, password string, clientIP
 		if err != nil && !errors.Is(err, coreplayer.ErrPlayerNotFound) {
 			s.logger.Error(ctx, "player.login", err, slog.String("username", username))
 			return coreplayer.Session{}, err
+		}
+		if current.IsBanned() {
+			s.logger.Warn(ctx, "player.login", slog.String("username", username), slog.String("reason", "player_banned"))
+			return coreplayer.Session{}, coreplayer.ErrPlayerBanned
 		}
 		s.logger.Warn(ctx, "player.login", slog.String("username", username), slog.String("reason", "authentication_failed"))
 		return coreplayer.Session{}, coreplayer.ErrAuthentication
@@ -412,7 +417,7 @@ func (s *Service) deleteAccount(ctx context.Context, playerID string, confirm fu
 		return err
 	}
 
-	s.cleanupAfterCommit(ctx, "player.delete", playerID, characterID)
+	s.cleanupAfterCommit(ctx, "player.delete", playerID, characterID, s.clearState)
 	return nil
 }
 
@@ -471,6 +476,6 @@ func (s *Service) BanPlayer(ctx context.Context, playerID string) error {
 		return err
 	}
 
-	s.cleanupAfterCommit(ctx, "player.ban", playerID, characterID)
+	s.cleanupAfterCommit(ctx, "player.ban", playerID, characterID, nil)
 	return nil
 }

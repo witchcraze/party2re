@@ -13,6 +13,8 @@ import (
 	"github.com/witchcraze/party2re/internal/battle"
 	"github.com/witchcraze/party2re/internal/chapel"
 	"github.com/witchcraze/party2re/internal/character"
+	"github.com/witchcraze/party2re/internal/core/timer"
+	"github.com/witchcraze/party2re/internal/costume"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/home"
@@ -66,6 +68,7 @@ func wireApp(
 		return nil, err
 	}
 	player.WithPlaceLeave(soc.placeMembers.Leave)(core.playerService)
+	player.WithCharacterStateCleaner(characterStateCleaner(core.navigation, soc.timer, costume.NewValkeyCostumeRepository(valkeyClient)))(core.playerService)
 	econ.initStore(core, soc.guildRepo, soc.timer, valkeyClient, storeDelivery{soc.delivery})
 	misc, err := newMiscServices(db, core, soc, econ, valkeyClient)
 	if err != nil {
@@ -92,6 +95,19 @@ func wireApp(
 		handler: apiHandler,
 		worker:  soc.worker,
 	}, nil
+}
+
+// characterStateCleaner attempts every key, so one failure leaves only that key behind.
+func characterStateCleaner(navigation *playercontext.ValkeyNavigationRepository, locks timer.Service, costumes costume.Repository) func(context.Context, string) error {
+	return func(ctx context.Context, characterID string) error {
+		return errors.Join(
+			costumes.ClearActiveCostume(ctx, characterID),
+			locks.ReleaseLock(ctx, timer.CategorySleep, characterID),
+			locks.ReleaseLock(ctx, timer.CategoryAsleep, characterID),
+			locks.ReleaseLock(ctx, timer.CategoryDungeonOnce, characterID),
+			navigation.Clear(ctx, characterID),
+		)
+	}
 }
 
 // wireHooks consolidates all domain event hook registrations across services.

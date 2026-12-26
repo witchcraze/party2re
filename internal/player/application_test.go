@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -1545,6 +1546,33 @@ func TestLoginConcurrentPasswordChange(t *testing.T) {
 		}
 	})
 
+	t.Run("revokes session opened during concurrent BanPlayer", func(t *testing.T) {
+		t.Parallel()
+		player := newPrehashedTestPlayer(t, "eve", time.Now())
+		players := &playerRepositoryStub{value: player}
+		sessions := newTrackingSessionMapStub()
+		svc, err := NewService(players, sessions, WithTransactionProvider(txtest.Passthrough{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var banErr error
+		players.onUpdateLastLogin = func() { banErr = svc.BanPlayer(ctx, player.ID) }
+
+		sess, err := svc.Login(ctx, "eve", testPlayerPassword, "127.0.0.1")
+		if banErr != nil {
+			t.Fatalf("interleaved BanPlayer: %v", banErr)
+		}
+		if !errors.Is(err, coreplayer.ErrPlayerBanned) || sess.ID != "" {
+			t.Fatalf("Login = %#v, %v; want empty session and ErrPlayerBanned", sess, err)
+		}
+		if len(sessions.savedIDs) != 1 {
+			t.Fatalf("expected 1 saved session, got %d", len(sessions.savedIDs))
+		}
+		if _, err := sessions.FindByID(ctx, sessions.savedIDs[0]); !errors.Is(err, coreplayer.ErrInvalidSession) {
+			t.Fatalf("saved session should have been revoked, FindByID err = %v", err)
+		}
+	})
+
 	t.Run("revokes session and returns error when post-save FindByID fails", func(t *testing.T) {
 		t.Parallel()
 		storeErr := errors.New("database unavailable")
@@ -1608,13 +1636,23 @@ func TestLoginConcurrentPasswordChange(t *testing.T) {
 	})
 }
 
-func TestAccountPlaceCleanup(t *testing.T) {
+func TestAccountPostCommitCleanup(t *testing.T) {
 	for _, action := range []string{"delete", "expire", "ban"} {
 		t.Run(action, func(t *testing.T) {
 			tx := &txProviderStub{}
 			chars := &charServiceStub{char: &corecharacter.Character{ID: "visitor"}}
-			var left []string
+			ctx, disconnect := context.WithCancel(t.Context())
+			defer disconnect()
+			var left, cleared []string
+			clearState := func(ctx context.Context, id string) error {
+				if ctx.Err() != nil {
+					t.Error("cleanup stopped with the caller")
+				}
+				cleared = append(cleared, id)
+				return errors.New("Valkey unavailable")
+			}
 			leave := func(_ context.Context, id string) error {
+				disconnect()
 				if !tx.committed {
 					t.Error("left before commit")
 				}
@@ -1622,20 +1660,27 @@ func TestAccountPlaceCleanup(t *testing.T) {
 				return errors.New("Valkey unavailable")
 			}
 			p := newPrehashedTestPlayer(t, "account", time.Now())
-			svc, err := NewService(&playerRepositoryStub{value: p}, &sessionRepositoryStub{}, WithTransactionProvider(tx), WithCharacterService(chars), WithPlaceLeave(leave))
+			svc, err := NewService(&playerRepositoryStub{value: p}, &sessionRepositoryStub{}, WithTransactionProvider(tx), WithCharacterService(chars), WithPlaceLeave(leave), WithCharacterStateCleaner(clearState))
 			if err != nil {
 				t.Fatal(err)
 			}
 			switch action {
 			case "delete":
-				err = svc.DeleteAccount(t.Context(), p.ID, testPlayerPassword)
+				err = svc.DeleteAccount(ctx, p.ID, testPlayerPassword)
 			case "expire":
-				err = svc.ExpireAccount(t.Context(), p.ID, func(context.Context, string) error { return nil })
+				err = svc.ExpireAccount(ctx, p.ID, func(context.Context, string) error { return nil })
 			case "ban":
-				err = svc.BanPlayer(t.Context(), p.ID)
+				err = svc.BanPlayer(ctx, p.ID)
 			}
 			if err != nil || len(left) != 1 || left[0] != "visitor" {
 				t.Fatalf("left = %v, error = %v", left, err)
+			}
+			want := []string{"visitor"}
+			if action == "ban" {
+				want = nil // a ban keeps the character
+			}
+			if !slices.Equal(cleared, want) {
+				t.Fatalf("cleared = %v, want %v", cleared, want)
 			}
 		})
 	}

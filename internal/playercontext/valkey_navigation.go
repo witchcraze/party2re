@@ -12,7 +12,6 @@ import (
 
 const navigationKeyPrefix = "party2:playercontext:navigation:"
 
-// ValkeyNavigationRepository uses GET and atomic SET EX 604800 only.
 type ValkeyNavigationRepository struct{ client valkey.Client }
 
 // NewValkeyNavigationRepository panics if client is nil.
@@ -61,4 +60,9 @@ func (r *ValkeyNavigationRepository) Save(ctx context.Context, actorID string, s
 		return err
 	}
 	return r.client.Do(ctx, r.client.B().Set().Key(navigationKeyPrefix+actorID).Value(string(raw)).ExSeconds(604800).Build()).Error()
+}
+
+// Clear deletes the stored selection.
+func (r *ValkeyNavigationRepository) Clear(ctx context.Context, actorID string) error {
+	return r.client.Do(ctx, r.client.B().Del().Key(navigationKeyPrefix+actorID).Build()).Error()
 }
