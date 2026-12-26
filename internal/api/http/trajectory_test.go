@@ -23,6 +23,11 @@ type stubCollectionService struct {
 	getItemCollectionFn   func(ctx context.Context, characterID, category string) ([]collection.ItemCollectionEntry, collection.CompletionProgress, error)
 	getWeaponCollectionFn func(ctx context.Context, characterID string) ([]collection.ItemCollectionEntry, collection.CompletionProgress, error)
 	getArmorCollectionFn  func(ctx context.Context, characterID string) ([]collection.ItemCollectionEntry, collection.CompletionProgress, error)
+	getMonsterBookFn      func(ctx context.Context, characterID string) ([]collection.MonsterBookEntry, collection.CompletionProgress, error)
+}
+
+func (s *stubCollectionService) GetMonsterBook(ctx context.Context, id string) ([]collection.MonsterBookEntry, collection.CompletionProgress, error) {
+	return s.getMonsterBookFn(ctx, id)
 }
 
 func (s *stubCollectionService) GetItemCollection(ctx context.Context, id, category string) ([]collection.ItemCollectionEntry, collection.CompletionProgress, error) {
@@ -132,4 +137,57 @@ func TestCharacterTrajectory(t *testing.T) {
 	assertError(get("c1"), http.StatusNotFound, "CHARACTER_NOT_FOUND")
 	characters.trajectoryFn = func(context.Context, string) ([]character.Memory, error) { return nil, errors.New("store down") }
 	assertError(get("c1"), http.StatusInternalServerError, "INTERNAL_SERVER_ERROR")
+}
+
+func TestCharacterMonsterBook(t *testing.T) {
+	entries, readErr := []collection.MonsterBookEntry{{CharacterID: "c1", MonsterID: "monster-001", MonsterName: "Slime"}}, error(nil)
+	characters := &stubCharacterService{
+		getFn: func(context.Context, string) (corecharacter.Character, error) { return corecharacter.Character{}, nil },
+		// GetProfile answers ErrNotFound for missing, deleted and soft-banned characters alike.
+		getProfileFn: func(_ context.Context, id string) (character.ProfileView, error) {
+			if id != "c1" {
+				return character.ProfileView{}, corecharacter.ErrNotFound
+			}
+			return character.ProfileView{Character: corecharacter.Character{ID: id, Name: "Hero", Money: 987654}}, nil
+		},
+	}
+	collections := &stubCollectionService{getMonsterBookFn: func(_ context.Context, id string) ([]collection.MonsterBookEntry, collection.CompletionProgress, error) {
+		if id != "c1" {
+			t.Errorf("read the book of %q", id)
+		}
+		return entries, collection.CompletionProgress{DiscoveredCount: len(entries), TotalCatalogCount: 4, CompletionPercentage: 25}, readErr
+	}}
+	h, err := apihttp.NewTestHandler(&stubPlayerService{}, characters, &stubAdventureService{}, &stubShopService{}, apihttp.WithCollection(collections, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	get := func(id string, wantStatus int) map[string]any {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		h.Router().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/characters/"+id+"/monster-book", nil))
+		if rec.Code != wantStatus {
+			t.Fatalf("status %d, want %d: %s", rec.Code, wantStatus, rec.Body.String())
+		}
+		var got map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+
+	got := get("c1", http.StatusOK)
+	book, _ := got["entries"].([]any)
+	if len(got) != 3 || got["name"] != "Hero" || len(book) != 1 || book[0].(map[string]any)["monster_name"] != "Slime" ||
+		got["progress"].(map[string]any)["completion_percentage"] != 25.0 {
+		t.Fatalf("response = %v", got)
+	}
+	entries = nil
+	if book, ok := get("c1", http.StatusOK)["entries"].([]any); !ok || len(book) != 0 {
+		t.Fatal("an empty book must answer an empty list")
+	}
+	if code := get("missing", http.StatusNotFound)["error"].(map[string]any)["code"]; code != "CHARACTER_NOT_FOUND" {
+		t.Fatalf("code = %v", code)
+	}
+	readErr = errors.New("store down")
+	get("c1", http.StatusInternalServerError)
 }

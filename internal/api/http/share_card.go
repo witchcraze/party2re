@@ -157,7 +157,7 @@ func (h *Handler) shareView(owner character.ShareOwner, path, heading, summary s
 		saved = owner.LastSavedAt.In(timer.JST).Format("1/2 15:04")
 	}
 	return shareView{Title: gameTitle, Heading: heading, Summary: summary,
-		URL: h.publicBaseURL + path + url.PathEscape(owner.CharacterID), EntryURL: h.publicBaseURL + "/", ImageURL: h.publicBaseURL + sharePreviewPath, LastSaved: saved}
+		URL: h.publicBaseURL + path + url.PathEscape(owner.CharacterID), EntryURL: h.publicBaseURL + "/?referrer=" + url.QueryEscape(owner.CharacterID), ImageURL: h.publicBaseURL + sharePreviewPath, LastSaved: saved}
 }
 
 func (h *Handler) characterCardPage(ctx context.Context, characterID string) ([]byte, error) {

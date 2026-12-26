@@ -412,9 +412,89 @@
       ]
     }
   },
+  "/characters/{id}/monster-book": {
+    "get": {
+      "description": "Public view of a character's monster book.",
+      "operationId": "getCharacterMonsterBook",
+      "parameters": [
+        {
+          "description": "Character ID",
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "entries": {
+                    "items": {
+                      "$ref": "#/components/schemas/CollectionMonsterBookEntry"
+                    },
+                    "type": "array"
+                  },
+                  "name": {
+                    "description": "Current character name.",
+                    "type": "string"
+                  },
+                  "progress": {
+                    "$ref": "#/components/schemas/CollectionCompletionProgress"
+                  }
+                },
+                "required": [
+                  "name",
+                  "entries",
+                  "progress"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "description": "Monster book retrieved successfully",
+          "headers": {
+            "X-RateLimit-Limit": {
+              "$ref": "#/components/headers/X-RateLimit-Limit"
+            },
+            "X-RateLimit-Remaining": {
+              "$ref": "#/components/headers/X-RateLimit-Remaining"
+            },
+            "X-RateLimit-Reset": {
+              "$ref": "#/components/headers/X-RateLimit-Reset"
+            }
+          }
+        },
+        "404": {
+          "$ref": "#/components/responses/Error",
+          "description": "Character not found"
+        },
+        "429": {
+          "$ref": "#/components/responses/RateLimitExceeded"
+        },
+        "500": {
+          "$ref": "#/components/responses/Error",
+          "description": "Internal Server Error"
+        },
+        "503": {
+          "$ref": "#/components/responses/ServiceUnavailable"
+        }
+      },
+      "security": [],
+      "summary": "Get character monster book",
+      "tags": [
+        "Character"
+      ]
+    }
+  },
   "/characters/{id}/profile": {
     "get": {
-      "description": "Returns only the character name and player-written profile (avatar URL, aura effect and optional bio data). Account/character IDs, balances, stats, actual job/gender and internal profile metadata are not exposed.",
+      "description": "Returns only the character name and player-written profile (avatar URL, aura effect and every profile field in form order, empty ones included). Account/character IDs, balances, stats, actual job/gender and internal profile metadata are not exposed.",
       "operationId": "getCharacterProfile",
       "parameters": [
         {

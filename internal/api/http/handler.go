@@ -43,6 +43,7 @@ func (h *Handler) Router() http.Handler {
 	mux.HandleFunc("POST /api/v1/characters/{id}/actions", h.handleCharacterAction)
 	mux.HandleFunc("GET /characters/{id}/profile", h.handleGetCharacterProfile)
 	mux.HandleFunc("GET /characters/{id}/trajectory", h.handleGetCharacterTrajectory)
+	mux.HandleFunc("GET /characters/{id}/monster-book", h.handleGetCharacterMonsterBook)
 
 	mux.HandleFunc("GET /news", h.handleListNews)
 	mux.HandleFunc("GET /news/{id}", h.handleGetNews)

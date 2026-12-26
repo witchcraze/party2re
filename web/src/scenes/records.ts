@@ -23,7 +23,7 @@ function parseHttpUrl(raw: string): URL | undefined {
   }
 }
 
-function externalLink(label: string | HTMLElement, url?: URL): HTMLAnchorElement {
+export function externalLink(label: string | HTMLElement, url?: URL): HTMLAnchorElement {
   const link = element("a");
   if (url) link.href = url.href;
   link.target = "_blank";
@@ -89,10 +89,12 @@ function profileValue(text: string, onOpen: (url: URL) => void): { nodes: HTMLEl
   return { nodes, linked: true };
 }
 
-/** The page's heading, as the original names whose record it is. */
+/** Whose record it is, as the original names its pages. */
+export const recordOf = (name: string, page: MessageKey, language: Language) => phraseWith(t(language, "record.of", { title: t(language, page) }), name);
+
 function heading(name: string, page: MessageKey, language: Language): HTMLElement {
   const node = element("h4");
-  node.append(...phraseWith(t(language, "record.of", { title: t(language, page) }), name));
+  node.append(...recordOf(name, page, language));
   return node;
 }
 
@@ -127,28 +129,26 @@ export function table(caption: string, head: MessageKey[], rows: Cell[][], langu
 const complete = (progress: Schemas["CollectionCompletionProgress"], language: Language) => t(language, "record.complete", { percent: Math.floor(progress.completion_percentage) });
 
 /** The written profile lines; the original leaves out the empty ones and links http(s) URLs through confirmation. */
+export function profileLines(fields: Schemas["ProfileField"][], language: Language): HTMLElement[] {
+  const written = fields.filter((f) => f.value !== "");
+  let confirm: ReturnType<typeof linkConfirmation> | undefined;
+  const list = element("dl");
+  let hasLinks = false;
+  list.append(
+    ...written.flatMap((f) => {
+      const value = element("dd");
+      const { nodes, linked } = profileValue(f.value, (url) => confirm?.open(url));
+      if (linked) hasLinks = true;
+      value.append(...nodes);
+      return [element("dt", translate(language, `bio_data.${f.key}`, f.label)), value];
+    }),
+  );
+  if (hasLinks) confirm = linkConfirmation(language);
+  return [written.length ? list : element("p", t(language, "record.empty")), ...(confirm ? [confirm.dialog] : [])];
+}
+
 export const profile: SceneView<Home<"home_profile">> = {
-  details({ data }, language) {
-    const written = data.fields.filter((f) => f.value !== "");
-    let confirm: ReturnType<typeof linkConfirmation> | undefined;
-    const list = element("dl");
-    let hasLinks = false;
-    list.append(
-      ...written.flatMap((f) => {
-        const value = element("dd");
-        const { nodes, linked } = profileValue(f.value, (url) => confirm?.open(url));
-        if (linked) hasLinks = true;
-        value.append(...nodes);
-        return [element("dt", translate(language, `bio_data.${f.key}`, f.label)), value];
-      }),
-    );
-    if (hasLinks) confirm = linkConfirmation(language);
-    return [
-      heading(data.owner_name, "destination.home_profile", language),
-      written.length ? list : element("p", t(language, "record.empty")),
-      ...(confirm ? [confirm.dialog] : []),
-    ];
-  },
+  details: ({ data }, language) => [heading(data.owner_name, "destination.home_profile", language), ...profileLines(data.fields, language)],
 };
 
 export const collection: SceneView<Home<"home_collection">> = {
@@ -167,15 +167,17 @@ export const collection: SceneView<Home<"home_collection">> = {
 };
 
 /** The book's number is its species' (legacy: its icon's), and the page lists by it (_add_monster_book.cgi). */
+export function monsterTable({ entries, progress }: Pick<Schemas["HomeMonsterBookSceneData"], "entries" | "progress">, language: Language): HTMLElement {
+  const number = (e: Schemas["CollectionMonsterBookEntry"]) => Number(/^monster-(\d+)/.exec(e.monster_id)?.[1] ?? 0);
+  const rows = [...entries]
+    .sort((a, b) => number(a) - number(b))
+    .map((e) => [number(e) || undefined, e.monster_name, e.habitat, e.strong, e.hp, e.mp, e.attack, e.defense, e.agility, e.exp_reward, e.gold_reward, new Date(e.first_defeated_at).toLocaleDateString(language)]);
+  const head: MessageKey[] = ["record.number", "record.name", "record.habitat", "record.power", "stat.hp", "stat.mp", "stat.attack", "stat.defense", "stat.agility", "record.exp", "record.gold", "record.date"];
+  return table(complete(progress, language), head, rows, language);
+}
+
 export const monsterBook: SceneView<Home<"home_monster_book">> = {
-  details({ data }, language) {
-    const number = (e: Schemas["CollectionMonsterBookEntry"]) => Number(/^monster-(\d+)/.exec(e.monster_id)?.[1] ?? 0);
-    const rows = [...data.entries]
-      .sort((a, b) => number(a) - number(b))
-      .map((e) => [number(e) || undefined, e.monster_name, e.habitat, e.strong, e.hp, e.mp, e.attack, e.defense, e.agility, e.exp_reward, e.gold_reward, new Date(e.first_defeated_at).toLocaleDateString(language)]);
-    const head: MessageKey[] = ["record.number", "record.name", "record.habitat", "record.power", "stat.hp", "stat.mp", "stat.attack", "stat.defense", "stat.agility", "record.exp", "record.gold", "record.date"];
-    return [heading(data.owner_name, "destination.home_monster_book", language), table(complete(data.progress, language), head, rows, language)];
-  },
+  details: ({ data }, language) => [heading(data.owner_name, "destination.home_monster_book", language), monsterTable(data, language)],
 };
 
 /** Only a mastered job shows its SP, as in the original. */

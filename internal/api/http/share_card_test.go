@@ -72,10 +72,10 @@ func TestCharacterShareCard(t *testing.T) {
 		`<meta property="og:url" content="https://game.example/share/characters/hero-1">`,
 		`<meta property="og:image" content="https://game.example/share/preview.png">`,
 		`<meta name="twitter:card" content="summary">`,
-		`<a href="https://game.example/" target="_blank" rel="noopener"><img src="../preview.png"`,
+		`<a href="https://game.example/?referrer=hero-1" target="_blank" rel="noopener"><img src="../preview.png"`,
 		`Lv.5 男`, `data-job-id="warrior">戦士<`, `E: 銅の剣<br>E: なし<br>E: なし`,
 		`<td>11</td>`, `<td>12</td>`, `<td>13</td>`, `<td>14</td>`, `<td>15</td>`, `<td>16</td>`, `<td>1717</td>`, `<td>1818</td>`,
-		`最終更新日<br>1/3 00:04`, `<a class="message" href="https://game.example/" target="_blank" rel="noopener">＠パーティーII</a>`,
+		`最終更新日<br>1/3 00:04`, `<a class="message" href="https://game.example/?referrer=hero-1" target="_blank" rel="noopener">＠パーティーII</a>`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("missing %s", want)
@@ -183,7 +183,7 @@ func TestHomeShareCard(t *testing.T) {
 		`<font color="` + npcColor + `">スラ</font><img src="../preview.png"`,
 		`<font color="#12abEF">&#34;&gt;&lt;script&gt;x&lt;/script&gt;</font><img src="https://i.imgur.com/abcde.gif"`,
 		`<p>&lt;i&gt;やあ&lt;/i&gt;</p>`, `最終更新日: 1/3 00:04`,
-		`<a class="message" href="https://game.example:8443/api/" target="_blank" rel="noopener">＠パーティーII</a>`,
+		`<a class="message" href="https://game.example:8443/api/?referrer=hero-1" target="_blank" rel="noopener">＠パーティーII</a>`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("missing %s in %s", want, body)

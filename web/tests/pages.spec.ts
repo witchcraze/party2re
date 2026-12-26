@@ -289,6 +289,47 @@ test("the online list opens a character's trajectory, and Back returns to a fres
   expect(count(calls, "GET /api/v1/presence")).toBe(2);
 });
 
+test("a trajectory links the character's profile, monster book, cards and referral address", async ({ page }) => {
+  await stubApi(page, { "GET /api/v1/presence": presence(0) });
+  const monster = {
+    character_id: "char-9", monster_id: "monster-007", monster_name: markup, habitat: "平原", defeated_count: 1, first_defeated_at: at, last_defeated_at: at,
+    icon: "", strong: 900, hp: 10, mp: 20, attack: 30, defense: 40, agility: 50, exp_reward: 60, gold_reward: 70,
+  } satisfies Schemas["CollectionMonsterBookEntry"];
+  await serve(page, {
+    "/characters/char-9/trajectory": { name: markup, completion_rates: { weapon: 0, armor: 0, item: 0, alchemy: 0 }, memories: [] },
+    "/characters/char-9/profile": {
+      character: { name: markup },
+      profile: { avatar_url: "", aura_effect: 0, fields: [{ key: "hobby", label: "趣味", value: `${markup} https://example.com/a` }, { key: "age", label: "年齢", value: "" }] },
+    } satisfies Schemas["CharacterProfileView"],
+    "/characters/char-9/monster-book": { name: markup, entries: [monster], progress: { discovered_count: 1, total_catalog_count: 4, completion_percentage: 25, is_completed: false } },
+  });
+  await page.goto("/?referrer=char-2#player/char-9");
+  const content = page.locator("#page-content");
+  const origin = new URL(page.url()).origin;
+  await expect(page.getByLabel("Referral link")).toHaveValue(`${origin}/?referrer=char-9`);
+  for (const [name, path] of [["Character card", "characters"], ["Home card", "homes"]] as const) {
+    const link = content.getByRole("link", { name });
+    await expect(link).toHaveAttribute("href", `${origin}/share/${path}/char-9`);
+    await expect(link).toHaveAttribute("target", "_blank");
+  }
+
+  await content.getByRole("link", { name: "Profile" }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Profile" })).toBeVisible();
+  await expect(content.locator("dt")).toHaveText(["Hobbies"]);
+  await expect(content.locator("dd")).toHaveText([`${markup} https://example.com/a`]);
+  await content.locator("dd a").click();
+  await expect(content.locator("dialog")).toBeVisible();
+  await content.getByRole("button", { name: "Cancel" }).click();
+  await content.getByRole("link", { name: "Trajectory" }).click();
+
+  await content.getByRole("link", { name: "Monster Book" }).click();
+  await expect(content.locator("caption")).toHaveText("(25% complete)");
+  await expect(content.locator("td").nth(1)).toHaveText(markup);
+  await expect(content.locator("img")).toHaveCount(0);
+  await content.getByRole("link", { name: "Trajectory" }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Trajectory" })).toBeVisible();
+});
+
 test("a page opens during play and returns to the same play without a new entry", async ({ page }) => {
   const calls = await play(page, town(), { [contextKey]: { status: 200, json: town() } });
   await serve(page, { "/guilds": { generated_at: null, guilds: [] } });

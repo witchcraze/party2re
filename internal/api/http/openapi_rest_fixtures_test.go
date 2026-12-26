@@ -66,6 +66,9 @@ func newRESTContractRouter(t *testing.T) http.Handler {
 		},
 		getWeaponCollectionFn: gearCollection,
 		getArmorCollectionFn:  gearCollection,
+		getMonsterBookFn: func(context.Context, string) ([]collection.MonsterBookEntry, collection.CompletionProgress, error) {
+			return []collection.MonsterBookEntry{{CharacterID: char.ID, MonsterID: "monster-001", FirstDefeatedAt: now, LastDefeatedAt: now}}, progress, nil
+		},
 	}
 
 	capture := contest.ScreenshotCapture{

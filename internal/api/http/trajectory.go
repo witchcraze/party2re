@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/collection"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 )
 
@@ -96,4 +97,34 @@ func (h *Handler) fillTrajectory(r *http.Request, charID string, res *trajectory
 	res.CompletionRates.Item = min(int(item.CompletionPercentage), 100)
 	res.CompletionRates.Alchemy = min(compendium.CompletionPercentage, 100)
 	return nil
+}
+
+type characterMonsterBookResponse struct {
+	Name     string                        `json:"name"`
+	Entries  []collection.MonsterBookEntry `json:"entries"`
+	Progress collection.CompletionProgress `json:"progress"`
+}
+
+// handleGetCharacterMonsterBook returns a character's public monster book
+// (legacy monster_book.html).
+func (h *Handler) handleGetCharacterMonsterBook(w http.ResponseWriter, r *http.Request) {
+	ctx, charID := r.Context(), r.PathValue("id")
+	var res characterMonsterBookResponse
+	owner, err := h.characters.GetProfile(ctx, charID) // unlike Get, reports a banned character as not found
+	if err == nil {
+		res.Name = owner.Character.Name
+		res.Entries, res.Progress, err = h.collections.GetMonsterBook(ctx, charID)
+	}
+	if errors.Is(err, corecharacter.ErrNotFound) {
+		writeAppError(w, http.StatusNotFound, "CHARACTER_NOT_FOUND", "Character not found.")
+		return
+	}
+	if err != nil {
+		writeServerError(w, http.StatusInternalServerError, err)
+		return
+	}
+	if res.Entries == nil {
+		res.Entries = []collection.MonsterBookEntry{}
+	}
+	writeJSON(w, http.StatusOK, res)
 }
