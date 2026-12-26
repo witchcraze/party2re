@@ -2,9 +2,9 @@
 
 ## Overview
 
-Gateway entry eligibility uses six gates evaluated in order: dead → fatigue → sleep → cooldown → currency → location. The catalog (`internal/playercontext`) owns entry IDs, inputs and gate flags; the [Gateway contract](../architecture/client-agent-api.md#approved-navigation-and-progressive-observation-contract) owns observation, navigation and continuation. Gates are entry eligibility only: execution services recheck exact prerequisites, and continuations use membership, role and phase instead of entry gates.
+Gateway entry eligibility uses five gates evaluated in order: dead → fatigue → sleep → cooldown → location. The catalog (`internal/playercontext`) owns entry IDs, inputs and gate flags; the [Gateway contract](../architecture/client-agent-api.md#approved-navigation-and-progressive-observation-contract) owns observation, navigation and continuation. Gates are entry eligibility only: execution services recheck exact prerequisites, and continuations use membership, role and phase instead of entry gates.
 
-**Decisions:** prayer is a free daily blessing (#986), blacksmith seals cost crystals (#987) and casino games cost coins (#988), so none of these requires wallet gold; home sleep is free, not a paid inn. Navigation (#1047, 2026-10-06) needs no living HP, gold or fatigue capacity and mutates nothing. Moves that legacy makes with `auto_reload` or `reload` start the action wait (decided 2026-12-25 in #4569, superseding #1939's navigation exemption).
+**Decisions:** home sleep is free, not a paid inn. Navigation (#1047, 2026-10-06) needs no living HP or fatigue capacity and mutates nothing. Moves that legacy makes with `auto_reload` or `reload` start the action wait (decided 2026-12-25 in #4569, superseding #1939's navigation exemption). Entry eligibility does not gate on wallet gold (decided 2026-12-25 in #4595); each facility service reports missing gold in its own validation order.
 
 ## Legacy findings
 

@@ -72,9 +72,6 @@ func TestGateFlags_Has(t *testing.T) {
 	if !gates.Has(playercontext.GateSleepCheck) {
 		t.Error("expected GateSleepCheck to be present")
 	}
-	if gates.Has(playercontext.GateCurrencyCheck) {
-		t.Error("did not expect GateCurrencyCheck to be present")
-	}
 	if gates.Has(playercontext.GateLocationCheck) {
 		t.Error("did not expect GateLocationCheck to be present")
 	}

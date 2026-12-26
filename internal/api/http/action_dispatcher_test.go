@@ -571,14 +571,12 @@ func TestActionGatewayPreflightFailure(t *testing.T) {
 }
 
 func TestActionGatewayEntryExclusionAndSharedGuard(t *testing.T) {
-	for _, condition := range []string{"no gold", "pending", "overdue processing", "sleeping", "pending wake", "shared sleeping", "shared pending wake"} {
+	for _, condition := range []string{"pending", "overdue processing", "sleeping", "pending wake", "shared sleeping", "shared pending wake"} {
 		for _, refreshFails := range []bool{false, true} {
 			t.Run(condition+map[bool]string{false: " refresh", true: " failed refresh"}[refreshFails], func(t *testing.T) {
 				f := newGatewayFixture(t)
 				timers := timertest.NewMemoryService()
 				switch condition {
-				case "no gold":
-					f.char.Money = 0
 				case "pending":
 					f.actions = []scheduling.ScheduledAction{{ID: "work", State: scheduling.StatePending, ExecuteAt: time.Now().Add(time.Hour)}}
 				case "overdue processing":

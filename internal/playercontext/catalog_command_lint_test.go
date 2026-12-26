@@ -200,7 +200,7 @@ func TestCatalog_DepotSendGatewayContract(t *testing.T) {
 
 func TestCatalog_DepotSendMoneyGatewayContract(t *testing.T) {
 	act, ok := playercontext.GetAction("depot_send_money")
-	if !ok || act.OperationID != "executeCharacterAction" || !slices.Equal(act.RequiredParams, []string{"amount", "recipient_name"}) || !act.RequiredGates.Has(playercontext.GateCurrencyCheck) {
+	if !ok || act.OperationID != "executeCharacterAction" || !slices.Equal(act.RequiredParams, []string{"amount", "recipient_name"}) {
 		t.Fatalf("remittance not bound to explicit Gateway inputs: %+v", act)
 	}
 	then, params := gatewayContract(t, loadOpenAPISpec(t), act.ID)

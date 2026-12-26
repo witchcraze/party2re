@@ -32,8 +32,6 @@ func TestGates_BoundariesAndFlags(t *testing.T) {
 		{"processing", CooldownGate{}, GateCooldownCheck, func(s *Snapshot) {
 			s.OngoingActions = []scheduling.ScheduledAction{{State: scheduling.StateProcessing}}
 		}},
-		{"money zero", CurrencyGate{}, GateCurrencyCheck, func(s *Snapshot) { s.Character.Money = 0 }},
-		{"money negative", CurrencyGate{}, GateCurrencyCheck, func(s *Snapshot) { s.Character.Money = -1 }},
 		{"scene without the action", LocationGate{}, GateLocationCheck, func(s *Snapshot) { s.SceneActions = []string{"other"} }},
 		{"scene without actions", LocationGate{}, GateLocationCheck, func(s *Snapshot) { s.SceneActions = []string{} }},
 	} {
@@ -91,9 +89,9 @@ func TestEvaluate_RecoveryAndCatalogOrder(t *testing.T) {
 			"scene_enter", "scene_home", "scene_select", "scene_page", "scene_back", "run_spectate",
 			"home_sleep", "home_color", "home_item_use", "home_phrase_teach", "home_phrase_forget", "home_image_update", "home_profile_update", "home_letter_send", "home_letter_read", "home_letter_delete", "home_notice_ack", "home_token_issue",
 			"npc_talk", "npc_inspect", "place_say", "place_whisper", "place_screenshot", "chapel_pray",
-			"bank_withdraw", "depot_expand", "depot_sell", "depot_sell_batch", "depot_sort", "depot_deposit", "depot_send_item", "depot_withdraw", "fleamarket_list", "fleamarket_cancel",
-			"store_list_gold", "store_list_barter", "store_withdraw", "store_trade", "store_rename", "store_wallpaper", "store_interior_add", "store_interior_rename", "store_interior_clean",
-			"shop_sell", "shop_synthesize", "gemstore_sell", "gemstore_sort", "gemstore_send", "gemstore_synthesize", "gemstore_appraise", "eventplaza_buy", "park_divinate", "secretshop_puffpuff", "blackmarket_sacrifice", "blackmarket_trade",
+			"bank_deposit", "bank_withdraw", "depot_expand", "depot_sell", "depot_sell_batch", "depot_sort", "depot_deposit", "depot_send_item", "depot_send_money", "depot_withdraw", "fleamarket_list", "fleamarket_purchase", "fleamarket_cancel",
+			"house_build", "store_build", "store_list_gold", "store_list_barter", "store_withdraw", "store_buy", "store_trade", "store_rename", "store_wallpaper", "store_interior_add", "store_interior_rename", "store_interior_clean",
+			"shop_purchase", "shop_sell", "shop_batch_purchase", "shop_synthesize", "gemstore_sell", "gemstore_sort", "gemstore_buy", "gemstore_send", "gemstore_synthesize", "gemstore_appraise", "eventplaza_buy", "secretshop_purchase", "park_divinate", "secretshop_puffpuff", "blackmarket_sacrifice", "blackmarket_trade",
 			"blacksmith_seal", "blacksmith_name", "blacksmith_deposit", "blacksmith_withdraw", "alchemy_synthesize", "alchemy_recipes", "custom_skill_set", "oracle_buy", "oracle_wallpaper", "oracle_blackmarket", "shop_secretshop", "plantation_sow", "plantation_fertilize", "plantation_harvest", "farm_bring_home", "farm_rename", "farm_deposit", "farm_send", "farm_release",
 			"casino_slot", "lottery_raffle", "takarakuji_buy", "tavern_order", "tavern_delivery_reserve", "tavern_delivery_cancel", "contest_enter", "contest_vote", "contest_photo_delete",
 			"wishingwell_exchange", "altar_pray", "altar_wish", "god_wish", "job_change", "job_recall", "job_restore", "job_future_recall", "medal_claim", "name_change", "password_change", "gender_change", "guild_create", "guild_apply", "guild_mark", "guild_wallpaper", "guild_leave", "guild_disband", "guild_callout", "guild_color", "guild_message", "guild_assign",
@@ -134,13 +132,13 @@ func TestEvaluate_RecoveryAndCatalogOrder(t *testing.T) {
 	zeroGold := healthySnapshot()
 	zeroGold.Character.Money = 0
 	gotZeroGold := Evaluate(zeroGold)
-	if !slices.Contains(gotZeroGold, "chapel_pray") {
-		t.Errorf("zero wallet gold incorrectly suppressed chapel_pray")
+	if !reflect.DeepEqual(gotZeroGold, healthy) {
+		t.Errorf("zero wallet gold changed available actions: got %d, want %d", len(gotZeroGold), len(healthy))
 	}
-	if !slices.Contains(gotZeroGold, "blacksmith_seal") {
-		t.Errorf("zero wallet gold incorrectly suppressed blacksmith_seal")
-	}
-	for _, id := range []string{"casino_slot", "casino_prize_exchange", "casino_room_join"} {
+	for _, id := range []string{
+		"bank_deposit", "depot_send_money", "fleamarket_purchase", "house_build", "store_build",
+		"store_buy", "shop_purchase", "shop_batch_purchase", "gemstore_buy", "secretshop_purchase",
+	} {
 		if !slices.Contains(gotZeroGold, id) {
 			t.Errorf("zero wallet gold incorrectly suppressed %s", id)
 		}
@@ -175,7 +173,7 @@ func (g recordingGate) Allows(_ ActionDefinition, _ *Snapshot) bool {
 }
 
 func TestEvaluation_OrderAndShortCircuit(t *testing.T) {
-	wantOrder := []Evaluator{DeadGate{}, FatigueGate{}, SleepGate{}, CooldownGate{}, CurrencyGate{}, LocationGate{}}
+	wantOrder := []Evaluator{DeadGate{}, FatigueGate{}, SleepGate{}, CooldownGate{}, LocationGate{}}
 	if !reflect.DeepEqual(defaultEvaluators(), wantOrder) {
 		t.Fatal("default gate order changed")
 	}

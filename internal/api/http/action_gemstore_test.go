@@ -345,9 +345,7 @@ func TestGemStoreGatewayGuardsAndDiscovery(t *testing.T) {
 			})
 		}
 		f := &gemStoreGatewayFixture{gatewayFixture: newGatewayFixture(t)}
-		if input.action != "gemstore_buy" {
-			f.char.Money = 0 // the other commands are not gated on funds
-		}
+		f.char.Money = 0 // gem store commands remain offered at 0 G
 		status, observation := navigationGET(t, f.router(t, timertest.NewMemoryService()))
 		if status != 200 || !slices.ContainsFunc(observation.AvailableActions, func(a ContextAction) bool {
 			return a.Action == input.action && a.RequiredParams != nil && len(a.ParamsSchema) > 0
@@ -375,4 +373,18 @@ func TestGemStoreRetiredRoutes(t *testing.T) {
 			t.Fatalf("retired route reachable: %s %s %d %s", route.method, route.path, w.Code, w.Body.String())
 		}
 	}
+}
+
+func TestGemStoreBuyAtZeroGoldReportsBoxFullBeforeFunds(t *testing.T) {
+	f := &gemStoreGatewayFixture{gatewayFixture: newGatewayFixture(t)}
+	f.char.Money = 0
+	f.executionErr = gemstore.ErrGemBoxFull
+	router := f.router(t, timertest.NewMemoryService())
+
+	status, got := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("gemstore_buy", `{"gem_id":"gem_atk_1"}`), nil)
+	assertGatewayError(t, got, "GEMSTORE_BOX_FULL")
+	if status != http.StatusBadRequest || f.executions != 1 || f.char.Money != 0 {
+		t.Fatalf("expected 400 GEMSTORE_BOX_FULL at 0 G: status=%d executions=%d money=%d body=%s", status, f.executions, f.char.Money, got)
+	}
+	assertGatewayContext(t, got)
 }

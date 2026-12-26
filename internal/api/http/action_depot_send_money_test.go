@@ -165,8 +165,8 @@ func TestDepotSendMoneyGatewayGuardsAndDiscovery(t *testing.T) {
 		t.Fatalf("incorrect params: %+v %s", a, a.ParamsSchema)
 	}
 	f.char.Money = 0
-	if _, got := navigationGET(t, f.router); slices.ContainsFunc(got.AvailableActions, func(a ContextAction) bool { return a.Action == "depot_send_money" }) {
-		t.Fatal("empty wallet offered a remittance")
+	if _, got := navigationGET(t, f.router); !slices.ContainsFunc(got.AvailableActions, func(a ContextAction) bool { return a.Action == "depot_send_money" }) {
+		t.Fatal("empty wallet suppressed remittance discovery")
 	}
 	if f.executions != 1 || f.store.writes != 0 {
 		t.Fatal("GET mutated state")
