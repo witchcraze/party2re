@@ -3,9 +3,6 @@ package job
 import (
 	"context"
 	"errors"
-	"slices"
-
-	corejob "github.com/witchcraze/party2re/internal/core/job"
 )
 
 const (
@@ -91,48 +88,27 @@ func (s *Service) GetJobMastery(ctx context.Context, characterID string) (Charac
 		}
 
 		masterSP := s.masterySP(def)
-		isMastered := jobState.IsMastered(def.ID) || (char.JobID == def.ID && char.SP >= masterSP && masterSP > 0)
 
 		var status JobStatus
 		var currentSP int
 
-		if isMastered {
+		if jobState.IsMastered(def.ID) {
 			status = JobStatusMastered
-			if char.JobID == def.ID {
-				currentSP = char.SP
-			} else if char.OldJobID == def.ID {
-				currentSP = char.OldSP
-			} else if sp, ok := jobState.SavedSP(def.ID); ok {
+			if sp, ok := jobState.SavedSP(def.ID); ok {
 				currentSP = sp
 			} else {
 				currentSP = masterSP
 			}
 			masteredCount++
-		} else {
-			isLearning := char.JobID == def.ID ||
-				char.OldJobID == def.ID ||
-				jobState.HasRecordedJob(def.ID) ||
-				slices.ContainsFunc(jobState.History, func(ch corejob.Change) bool {
-					return ch.FromJobID == def.ID || ch.ToJobID == def.ID
-				})
-
-			if isLearning {
-				status = JobStatusLearning
-				if char.JobID == def.ID {
-					currentSP = char.SP
-				} else if char.OldJobID == def.ID {
-					currentSP = char.OldSP
-				} else if sp, ok := jobState.SavedSP(def.ID); ok {
-					currentSP = sp
-				} else {
-					currentSP = 0
-				}
-				learningCount++
-			} else {
-				status = JobStatusUnlearned
-				currentSP = 0
-				unlearnedCount++
+		} else if jobState.HasRecordedJob(def.ID) {
+			status = JobStatusLearning
+			if sp, ok := jobState.SavedSP(def.ID); ok {
+				currentSP = sp
 			}
+			learningCount++
+		} else {
+			status = JobStatusUnlearned
+			unlearnedCount++
 		}
 
 		jobsProgress = append(jobsProgress, JobProgress{
