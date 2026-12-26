@@ -2,10 +2,15 @@ package database
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
+	"runtime"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/go-sql-driver/mysql"
 )
@@ -147,5 +152,240 @@ func TestCreateTestDatabaseSkipsWithoutDSN(t *testing.T) {
 	})
 	if returned {
 		t.Fatal("DB-disabled fixture did not skip")
+	}
+}
+
+func TestAcquireSchemaCopySlotBoundsConcurrencyAndHonorsCancellation(t *testing.T) {
+	sem := make(chan struct{}, 2)
+
+	release1, err := acquireSchemaCopySlot(t.Context(), sem)
+	if err != nil {
+		t.Fatalf("acquire slot 1: %v", err)
+	}
+	release2, err := acquireSchemaCopySlot(t.Context(), sem)
+	if err != nil {
+		t.Fatalf("acquire slot 2: %v", err)
+	}
+
+	// Releasing the same handle twice must not free another holder's slot.
+	release1()
+	release1()
+	if got := len(sem); got != 1 {
+		t.Fatalf("slots in use after duplicate release = %d, want 1", got)
+	}
+	release1, err = acquireSchemaCopySlot(t.Context(), sem)
+	if err != nil {
+		t.Fatalf("re-acquire slot 1: %v", err)
+	}
+
+	// Cancelled context fails immediately while all slots are held.
+	cancelledCtx, cancelNow := context.WithCancel(t.Context())
+	cancelNow()
+	if _, err := acquireSchemaCopySlot(cancelledCtx, sem); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled acquire err = %v, want %v", err, context.Canceled)
+	}
+
+	// A blocked waiter exits promptly when its context is cancelled.
+	waitCtx, cancelWait := context.WithCancel(t.Context())
+	started := make(chan struct{})
+	waitErr := make(chan error, 1)
+	go func() {
+		close(started)
+		_, err := acquireSchemaCopySlot(waitCtx, sem)
+		waitErr <- err
+	}()
+	<-started
+	cancelWait()
+	select {
+	case err := <-waitErr:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("blocked waiter err = %v, want %v", err, context.Canceled)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("blocked waiter did not observe context cancellation")
+	}
+
+	release1()
+	release2()
+	if got := len(sem); got != 0 {
+		t.Fatalf("slots in use after releases = %d, want 0", got)
+	}
+
+	// Cancelled context must fail deterministically even when slots are available.
+	for range 20 {
+		if _, err := acquireSchemaCopySlot(cancelledCtx, sem); !errors.Is(err, context.Canceled) {
+			t.Fatalf("cancelled acquire on free semaphore err = %v, want %v", err, context.Canceled)
+		}
+	}
+	if got := len(sem); got != 0 {
+		t.Fatalf("slots leaked after cancelled acquires on free semaphore = %d, want 0", got)
+	}
+
+	// Six concurrent callers share two slots: both slots are used, never more than two.
+	const workers = 6
+	var active, maxActive atomic.Int32
+	var bothHeldOnce sync.Once
+	bothHeld := make(chan struct{})
+	releaseHolders := make(chan struct{})
+	errCh := make(chan error, workers)
+	var wg sync.WaitGroup
+
+	for range workers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			release, err := acquireSchemaCopySlot(t.Context(), sem)
+			if err != nil {
+				errCh <- err
+				return
+			}
+			defer release()
+			cur := active.Add(1)
+			for {
+				prev := maxActive.Load()
+				if cur <= prev || maxActive.CompareAndSwap(prev, cur) {
+					break
+				}
+			}
+			if cur == 2 {
+				bothHeldOnce.Do(func() { close(bothHeld) })
+			}
+			<-releaseHolders
+			active.Add(-1)
+		}()
+	}
+
+	select {
+	case <-bothHeld:
+	case <-time.After(2 * time.Second):
+		close(releaseHolders)
+		wg.Wait()
+		t.Fatal("semaphore did not admit two concurrent holders")
+	}
+	close(releaseHolders)
+	wg.Wait()
+	close(errCh)
+
+	for err := range errCh {
+		t.Fatalf("worker acquire failed: %v", err)
+	}
+	if got := maxActive.Load(); got != 2 {
+		t.Fatalf("max concurrent holders = %d, want 2", got)
+	}
+	if got := len(sem); got != 0 {
+		t.Fatalf("slots remaining after workers finished = %d, want 0", got)
+	}
+}
+
+type recordingTB struct {
+	testing.TB
+	ctx      context.Context
+	mu       sync.Mutex
+	fatals   []string
+	errors   []string
+	cleanups []func()
+}
+
+func (r *recordingTB) Helper() {}
+
+func (r *recordingTB) Context() context.Context {
+	if r.ctx != nil {
+		return r.ctx
+	}
+	return r.TB.Context()
+}
+
+func (r *recordingTB) Fatal(args ...any) {
+	r.mu.Lock()
+	r.fatals = append(r.fatals, fmt.Sprint(args...))
+	r.mu.Unlock()
+	runtime.Goexit()
+}
+
+func (r *recordingTB) Fatalf(format string, args ...any) {
+	r.mu.Lock()
+	r.fatals = append(r.fatals, fmt.Sprintf(format, args...))
+	r.mu.Unlock()
+	runtime.Goexit()
+}
+
+func (r *recordingTB) Error(args ...any) {
+	r.mu.Lock()
+	r.errors = append(r.errors, fmt.Sprint(args...))
+	r.mu.Unlock()
+}
+
+func (r *recordingTB) Errorf(format string, args ...any) {
+	r.mu.Lock()
+	r.errors = append(r.errors, fmt.Sprintf(format, args...))
+	r.mu.Unlock()
+}
+
+func (r *recordingTB) Cleanup(fn func()) {
+	r.mu.Lock()
+	r.cleanups = append(r.cleanups, fn)
+	r.mu.Unlock()
+}
+
+func (r *recordingTB) runCleanups() {
+	for i := len(r.cleanups) - 1; i >= 0; i-- {
+		r.cleanups[i]()
+	}
+}
+
+func TestCreateTestDatabaseCleanupOnCopyFailure(t *testing.T) {
+	if os.Getenv("PARTY2_DB_DSN") == "" {
+		t.Skip("PARTY2_DB_DSN is not configured")
+	}
+	rec := &recordingTB{TB: t}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		CreateTestDatabase(rec, "players", "nonexistent_table_for_cleanup_test")
+	}()
+	<-done
+	rec.runCleanups()
+
+	if len(rec.fatals) != 1 || !strings.Contains(rec.fatals[0], "read schema nonexistent_table_for_cleanup_test") {
+		t.Fatalf("fatals = %v, want single read schema failure", rec.fatals)
+	}
+	if len(rec.errors) != 0 {
+		t.Fatalf("unexpected secondary/cleanup errors on failed copy: %v", rec.errors)
+	}
+	if len(rec.cleanups) == 0 {
+		t.Fatal("expected cleanup hooks to drop the partially created database")
+	}
+	if got := len(testSchemaCopySem); got != 0 {
+		t.Fatalf("schema copy slots leaked after failure = %d, want 0", got)
+	}
+}
+
+func TestCreateTestDatabaseHonorsCancelledContext(t *testing.T) {
+	if os.Getenv("PARTY2_DB_DSN") == "" {
+		t.Skip("PARTY2_DB_DSN is not configured")
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	rec := &recordingTB{TB: t, ctx: ctx}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		CreateTestDatabase(rec, "players")
+	}()
+	<-done
+	rec.runCleanups()
+
+	if len(rec.fatals) != 1 || !strings.Contains(rec.fatals[0], context.Canceled.Error()) {
+		t.Fatalf("fatals = %v, want context canceled failure", rec.fatals)
+	}
+	if len(rec.errors) != 0 {
+		t.Fatalf("unexpected cleanup errors on cancelled setup: %v", rec.errors)
+	}
+	if len(rec.cleanups) != 0 {
+		t.Fatalf("expected no database creation or cleanups after cancelled slot wait, got %d", len(rec.cleanups))
+	}
+	if got := len(testSchemaCopySem); got != 0 {
+		t.Fatalf("schema copy slots leaked after cancellation = %d, want 0", got)
 	}
 }
