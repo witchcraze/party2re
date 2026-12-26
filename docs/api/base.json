@@ -24774,12 +24774,6 @@
                 "level": {
                   "type": "integer"
                 },
-                "hp": {
-                  "type": "integer"
-                },
-                "max_hp": {
-                  "type": "integer"
-                },
                 "is_leader": {
                   "type": "boolean"
                 },
@@ -24794,8 +24788,6 @@
                 "character_name",
                 "job_id",
                 "level",
-                "hp",
-                "max_hp",
                 "is_leader",
                 "joined_at"
               ]

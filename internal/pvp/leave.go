@@ -208,7 +208,7 @@ func (s *Service) applyExitSideEffects(ctx context.Context, charID string, depar
 		RecipientRewards:      map[string]corebattle.Reward{charID: {}},
 		ExitFatigue:           exitFatigue,
 		BattleResult: corebattle.PartyBattleResult{
-			RemainingHP: map[string]int{charID: departing.HP},
+			RemainingHP: map[string]int{charID: departing.BattleActor.HP},
 			RemainingMP: map[string]int{charID: departing.BattleActor.MP},
 		},
 	}

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/adventure"
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
@@ -242,7 +243,7 @@ func TestLeavePartyLobbyReplayLifecycle(t *testing.T) {
 				MaxMembers:        4,
 				Status:            StatusRecruiting,
 			}
-			if err := partyRepo.SaveParty(ctx, p, Member{PartyID: p.ID, CharacterID: "leader", CharacterName: "Leader", IsLeader: true, HP: 100, MaxHP: 100}); err != nil {
+			if err := partyRepo.SaveParty(ctx, p, Member{PartyID: p.ID, CharacterID: "leader", CharacterName: "Leader", IsLeader: true, BattleActor: corebattle.LifetimeActor{Participant: corebattle.Participant{HP: 100, MaxHP: 100}}}); err != nil {
 				t.Fatalf("SaveParty: %v", err)
 			}
 			if _, err := svc.LeaveParty(ctx, p.ID, "leader"); err != nil {

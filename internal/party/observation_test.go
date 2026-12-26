@@ -74,8 +74,8 @@ func TestReadActivityRolePhaseAndStartAction(t *testing.T) {
 				leaderID = "hero"
 			}
 			p := Party{ID: "p1", Name: "Quest", Kind: tc.kind, Status: tc.status, LeaderCharacterID: leaderID, MaxMembers: 4}
-			hero := Member{PartyID: "p1", CharacterID: "hero", CharacterName: "Hero", IsLeader: tc.leader, HP: 30, MaxHP: 40, BattleActor: battle.LifetimeActor{MP: 5, MaxMP: 6}}
-			peer := Member{PartyID: "p1", CharacterID: "peer", CharacterName: "Peer", IsLeader: !tc.leader, HP: 10, MaxHP: 10}
+			hero := Member{PartyID: "p1", CharacterID: "hero", CharacterName: "Hero", IsLeader: tc.leader, BattleActor: battle.LifetimeActor{Participant: battle.Participant{HP: 30, MaxHP: 40, MP: 5, MaxMP: 6}}}
+			peer := Member{PartyID: "p1", CharacterID: "peer", CharacterName: "Peer", IsLeader: !tc.leader, BattleActor: battle.LifetimeActor{Participant: battle.Participant{HP: 10, MaxHP: 10}}}
 			if err := repo.SaveParty(ctx, p, hero, peer); err != nil {
 				t.Fatal(err)
 			}
@@ -97,8 +97,11 @@ func TestReadActivityRolePhaseAndStartAction(t *testing.T) {
 			}
 			if got.MatchRoom != nil {
 				for _, a := range got.MatchRoom.Actors {
-					if a.ID == "hero" && (a.MP != 5 || a.MaxMP != 6) {
-						t.Fatalf("hero MP = %d/%d, want 5/6", a.MP, a.MaxMP)
+					if a.ID == "hero" && (a.HP != 30 || a.MaxHP != 40 || a.MP != 5 || a.MaxMP != 6) {
+						t.Fatalf("hero vitals = HP %d/%d MP %d/%d, want 30/40 5/6", a.HP, a.MaxHP, a.MP, a.MaxMP)
+					}
+					if a.ID == "peer" && (a.HP != 10 || a.MaxHP != 10) {
+						t.Fatalf("peer HP = %d/%d, want 10/10", a.HP, a.MaxHP)
 					}
 				}
 			}

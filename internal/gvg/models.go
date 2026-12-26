@@ -92,8 +92,6 @@ type GvGMember struct {
 	CharacterName  string    `json:"character_name"`
 	JobID          string    `json:"job_id"`
 	Level          int       `json:"level"`
-	HP             int       `json:"hp"`
-	MaxHP          int       `json:"max_hp"`
 	GuildID        string    `json:"guild_id"`
 	GuildName      string    `json:"guild_name"`
 	GuildColor     string    `json:"guild_color"`

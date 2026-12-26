@@ -105,7 +105,8 @@ func (s dungeonStageStub) FindDungeonStage(string) (party.DungeonStage, error) {
 }
 
 func TestWaitingRoomSceneShowsMembersWithoutVerifier(t *testing.T) {
-	heroRow := corebattle.LifetimeActor{MP: 5, MaxMP: 6}
+	heroRow := corebattle.LifetimeActor{HP: 30, MaxHP: 40, MP: 5, MaxMP: 6}
+	peerRow := corebattle.LifetimeActor{HP: 10, MaxHP: 10}
 	want := apihttp.MatchRoomView{RoomName: "secretwar", TargetWins: 2, Actors: []apihttp.RunActorView{
 		{ID: "hero", Name: "Hero", TeamID: "#FF3333", HP: new(30), MaxHP: new(40), HPPercent: 75},
 		{ID: "peer", Name: "Peer", TeamID: "#33CCFF", HP: new(10), MaxHP: new(10), HPPercent: 100, Leader: true},
@@ -175,8 +176,8 @@ func TestWaitingRoomSceneShowsMembersWithoutVerifier(t *testing.T) {
 				}
 				partyRepo.lobby = party.Party{ID: "room", Name: "secretwar", Kind: partyKind, StageID: "s1", Status: party.StatusRecruiting, LeaderCharacterID: "peer", PasswordHash: "verifier"}
 				partyRepo.members = []party.Member{
-					{PartyID: "room", CharacterID: "hero", CharacterName: "Hero", HP: 30, MaxHP: 40, BattleActor: heroRow},
-					{PartyID: "room", CharacterID: "peer", CharacterName: "Peer", HP: 10, MaxHP: 10, IsLeader: true},
+					{PartyID: "room", CharacterID: "hero", CharacterName: "Hero", BattleActor: heroRow},
+					{PartyID: "room", CharacterID: "peer", CharacterName: "Peer", IsLeader: true, BattleActor: peerRow},
 				}
 				wantView = apihttp.MatchRoomView{
 					RoomName: "secretwar",
@@ -191,8 +192,8 @@ func TestWaitingRoomSceneShowsMembersWithoutVerifier(t *testing.T) {
 				if err := pvpRooms.SaveRoom(ctx, pvp.ColosseumRoom{
 					ID: "room", Name: "secretwar", TargetWins: 2, Status: pvp.StatusRecruiting, LeaderCharacterID: "peer", PasswordHash: "verifier", MaxMembers: 4,
 				}, []pvp.RoomMember{
-					{RoomID: "room", CharacterID: "hero", CharacterName: "Hero", TeamColor: "#FF3333", HP: 30, MaxHP: 40, BattleActor: heroRow},
-					{RoomID: "room", CharacterID: "peer", CharacterName: "Peer", TeamColor: "#33CCFF", HP: 10, MaxHP: 10},
+					{RoomID: "room", CharacterID: "hero", CharacterName: "Hero", TeamColor: "#FF3333", BattleActor: heroRow},
+					{RoomID: "room", CharacterID: "peer", CharacterName: "Peer", TeamColor: "#33CCFF", BattleActor: peerRow},
 				}); err != nil {
 					t.Fatal(err)
 				}
@@ -203,8 +204,8 @@ func TestWaitingRoomSceneShowsMembersWithoutVerifier(t *testing.T) {
 				if err := gvgRooms.SaveRoom(ctx, gvg.GvGRoom{
 					ID: "room", Name: "secretwar", TargetWins: 2, Status: gvg.StatusRecruiting, LeaderCharacterID: "peer", PasswordHash: "verifier", MaxMembers: 8,
 				}, []gvg.GvGMember{
-					{RoomID: "room", CharacterID: "hero", CharacterName: "Hero", GuildColor: "#FF3333", HP: 30, MaxHP: 40, BattleActor: heroRow},
-					{RoomID: "room", CharacterID: "peer", CharacterName: "Peer", GuildColor: "#33CCFF", HP: 10, MaxHP: 10},
+					{RoomID: "room", CharacterID: "hero", CharacterName: "Hero", GuildColor: "#FF3333", BattleActor: heroRow},
+					{RoomID: "room", CharacterID: "peer", CharacterName: "Peer", GuildColor: "#33CCFF", BattleActor: peerRow},
 				}); err != nil {
 					t.Fatal(err)
 				}

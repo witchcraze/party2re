@@ -814,7 +814,7 @@ func TestCreateAndJoinPartyCaptureBattleRowAndPublicJSON(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateParty failed: %v", err)
 	}
-	if len(created.Members) != 1 || created.Members[0].MaxHP != 220 || created.Members[0].BattleActor.MaxHP != 220 {
+	if len(created.Members) != 1 || created.Members[0].BattleActor.MaxHP != 220 {
 		t.Fatalf("leader battle row not captured on CreateParty: %+v", created.Members)
 	}
 
@@ -936,6 +936,36 @@ func TestLeaveParty_LegacyRound0Effects(t *testing.T) {
 		}
 		if tx.commits != 4 || tx.rollbacks != 0 {
 			t.Fatalf("unexpected tx counts: commits=%d rollbacks=%d", tx.commits, tx.rollbacks)
+		}
+	})
+
+	t.Run("fallen waiting member displays 0 HP and writes fallen state on leave", func(t *testing.T) {
+		svc, repo, charRepo := setupTestService(t, WithTransactionProvider(&mockTransactionProvider{}))
+		charRepo.chars["leader"] = corecharacter.Character{
+			ID: "leader", Name: "Hero1", Level: 5, Tired: 10,
+			Stats: corecharacter.Stats{HP: 100, MaxHP: 120, MP: 20, MaxMP: 30},
+		}
+		p := Party{ID: "p-fallen", LeaderCharacterID: "leader", Name: "FallenLobby", StageID: "forest", Speed: 18, MaxMembers: 4, Status: StatusRecruiting}
+		m := Member{
+			PartyID: p.ID, CharacterID: "leader", CharacterName: "Hero1", IsLeader: true,
+			BattleActor: battle.LifetimeActor{Participant: battle.Participant{ID: "leader", HP: 0, MaxHP: 120, MP: 20, MaxMP: 30}},
+		}
+		if err := repo.SaveParty(ctx, p, m); err != nil {
+			t.Fatal(err)
+		}
+		room, err := svc.WaitingRoom(ctx, p.ID)
+		if err != nil || room == nil || len(room.Actors) != 1 {
+			t.Fatalf("WaitingRoom = %+v, %v", room, err)
+		}
+		if room.Actors[0].HP != 0 || room.Actors[0].MaxHP != 120 {
+			t.Fatalf("fallen waiting actor HP = %d/%d, want 0/120", room.Actors[0].HP, room.Actors[0].MaxHP)
+		}
+		if _, err := svc.LeaveParty(ctx, p.ID, "leader"); err != nil {
+			t.Fatalf("LeaveParty(fallen) failed: %v", err)
+		}
+		got := charRepo.chars["leader"]
+		if got.Stats.HP != 0 || got.Stats.MP != 20 || got.Tired != 11 {
+			t.Fatalf("leader after fallen leave = hp:%d mp:%d tired:%d, want hp:0 mp:20 tired:11", got.Stats.HP, got.Stats.MP, got.Tired)
 		}
 	})
 

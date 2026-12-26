@@ -740,7 +740,7 @@ func TestNormalRunReplayWaitingPartyLeaveCopiesScenes(t *testing.T) {
 			ID: pid, LeaderCharacterID: f.actors[0].ID, Name: kind, Kind: kind,
 			StageID: adventure.StarterAdventure, Speed: 3, MaxMembers: 4, Status: party.StatusRecruiting,
 		}
-		m := party.Member{PartyID: pid, CharacterID: f.actors[0].ID, CharacterName: f.actors[0].Name, IsLeader: true, HP: 100, MaxHP: 100,
+		m := party.Member{PartyID: pid, CharacterID: f.actors[0].ID, CharacterName: f.actors[0].Name, IsLeader: true,
 			BattleActor: corebattle.LifetimeActor{HP: 100, MaxHP: 100}}
 		if err := adm.repo.SaveParty(t.Context(), p, m); err != nil {
 			t.Fatalf("SaveParty(%s): %v", kind, err)

@@ -56,8 +56,6 @@ func TestMemoryRepository_Lifecycle(t *testing.T) {
 		CharacterName: "勇者アリス",
 		JobID:         "job-hero",
 		Level:         15,
-		HP:            100,
-		MaxHP:         100,
 		IsLeader:      true,
 		JoinedAt:      now,
 	}
@@ -72,8 +70,6 @@ func TestMemoryRepository_Lifecycle(t *testing.T) {
 		CharacterName: "戦士ボブ",
 		JobID:         "job-warrior",
 		Level:         14,
-		HP:            120,
-		MaxHP:         120,
 		IsLeader:      false,
 		JoinedAt:      now.Add(1 * time.Second),
 	}

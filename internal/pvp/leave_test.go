@@ -779,3 +779,51 @@ func TestPvPKickRecoveryReporting(t *testing.T) {
 		}
 	})
 }
+
+func TestWaitingRoomAndLeave_FallenMemberUsesBattleRowHP(t *testing.T) {
+	ctx := context.Background()
+	rooms := newMemoryRoomRepository()
+	charRepo := newMockCharRepo()
+	settler := &battletest.Settler{}
+	svc, err := pvp.NewService(rooms, charRepo,
+		pvptest.WithStubs(),
+		pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()),
+		pvp.WithPostBattleSettler(settler),
+		pvp.WithTransactionProvider(txtest.Passthrough{}),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c1 := createTestCharacter("c1", "Alice", 500)
+	c1.Stats.HP, c1.Stats.MaxHP = 80, 120
+	charRepo.add(c1)
+
+	created, err := svc.CreateRoom(ctx, c1.ID, pvp.CreateRoomRequest{Name: "Fallen", Bet: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	created.Members[0].BattleActor.HP = 0
+	created.Members[0].BattleActor.MaxHP = 120
+	if err := rooms.SaveRoom(ctx, created.Room, created.Members); err != nil {
+		t.Fatal(err)
+	}
+
+	room, err := svc.WaitingRoom(ctx, created.Room.ID)
+	if err != nil || room == nil {
+		t.Fatalf("WaitingRoom = %+v, %v", room, err)
+	}
+	if room.Actors[0].HP != 0 || room.Actors[0].MaxHP != 120 {
+		t.Fatalf("fallen waiting actor HP = %d/%d, want 0/120", room.Actors[0].HP, room.Actors[0].MaxHP)
+	}
+	if _, err := svc.LeaveRoom(ctx, c1.ID, created.Room.ID); err != nil {
+		t.Fatalf("LeaveRoom(fallen): %v", err)
+	}
+	reqs := settler.Requests()
+	if len(reqs) != 1 {
+		t.Fatalf("settler calls = %d, want 1", len(reqs))
+	}
+	hp, ok := reqs[0].BattleResult.RemainingHP[c1.ID]
+	if !ok || hp != 0 {
+		t.Fatalf("fallen RemainingHP = %v (present=%v), want 0", hp, ok)
+	}
+}

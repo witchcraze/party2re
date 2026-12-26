@@ -583,8 +583,8 @@ func setupCapturedPartyMembers(t *testing.T, f *normalFixture) (*normalPartyAdmi
 			t.Error(err)
 		}
 	})
-	if created.Members[0].MaxHP != 220 {
-		t.Fatalf("leader lobby MaxHP = %d, want 220 (120 + 113 bonus)", created.Members[0].MaxHP)
+	if created.Members[0].BattleActor.MaxHP != 220 {
+		t.Fatalf("leader lobby MaxHP = %d, want 220 (120 + 113 bonus)", created.Members[0].BattleActor.MaxHP)
 	}
 
 	// Mutate leader in store AFTER CreateParty but BEFORE JoinParty/EnterParty.
