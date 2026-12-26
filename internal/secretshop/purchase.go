@@ -3,6 +3,7 @@ package secretshop
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -70,13 +71,17 @@ func (s *Service) PurchaseItem(ctx context.Context, characterID string, itemID s
 		}
 
 		if !tc.Inventory.IsFull(shopItem.ItemDefinitionID) {
-			tc.AddGrant(economy.ResourceGrant{
-				ItemDefinitionID: shopItem.ItemDefinitionID,
-				ItemQuantity:     1,
-			})
+			newInst, err := coreitem.NewInstance(shopItem.ItemDefinitionID, 1)
+			if err != nil {
+				return err
+			}
+			if err := tc.Inventory.Add(newInst); err != nil {
+				return fmt.Errorf("%w: %v", economy.ErrInventoryFull, err)
+			}
+			grantedID = newInst.ID
 
 			if s.collectionRecorder != nil {
-				if err := s.collectionRecorder.RecordItemDiscovered(tc, tc.Character.ID, shopItem.ItemDefinitionID); err != nil {
+				if err := s.collectionRecorder.RecordHeldItems(tc, tc.Character.ID, tc.Inventory); err != nil {
 					return err
 				}
 			}
@@ -116,10 +121,6 @@ func (s *Service) PurchaseItem(ctx context.Context, characterID string, itemID s
 			return nil, ErrCharacterNotFound
 		}
 		return nil, err
-	}
-
-	if !transferredToDepot && res.GrantedItem != nil {
-		grantedID = res.GrantedItem.ID
 	}
 
 	return &PurchaseResult{

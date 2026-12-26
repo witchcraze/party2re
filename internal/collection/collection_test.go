@@ -12,6 +12,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/collection"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
 )
 
@@ -485,7 +486,7 @@ func TestCollectionService_ItemCollectionCompletionNews(t *testing.T) {
 	}
 
 	// 1st item
-	if err := svc.RecordItemDiscovered(ctx, "char-collector", "item-001"); err != nil {
+	if err := recordDiscoveredItem(ctx, svc, "char-collector", "item-001"); err != nil {
 		t.Fatalf("item 1 failed: %v", err)
 	}
 	if len(pub.articles) != 0 {
@@ -496,7 +497,7 @@ func TestCollectionService_ItemCollectionCompletionNews(t *testing.T) {
 	}
 
 	// 2nd item -> hits 100%!
-	if err := svc.RecordItemDiscovered(ctx, "char-collector", "item-002"); err != nil {
+	if err := recordDiscoveredItem(ctx, svc, "char-collector", "item-002"); err != nil {
 		t.Fatalf("item 2 failed: %v", err)
 	}
 	if len(pub.articles) != 1 {
@@ -514,7 +515,7 @@ func TestCollectionService_ItemCollectionCompletionNews(t *testing.T) {
 	}
 
 	// Duplicate discovery -> no duplicate news or induction
-	if err := svc.RecordItemDiscovered(ctx, "char-collector", "item-001"); err != nil {
+	if err := recordDiscoveredItem(ctx, svc, "char-collector", "item-001"); err != nil {
 		t.Fatalf("item dup failed: %v", err)
 	}
 	if len(pub.articles) != 1 {
@@ -580,7 +581,7 @@ func TestCollectionService_WeaponCollectionCompletionNews(t *testing.T) {
 	}
 
 	// 1st weapon
-	if err := svc.RecordItemDiscovered(ctx, "char-hero", "weapon-01"); err != nil {
+	if err := recordDiscoveredItem(ctx, svc, "char-hero", "weapon-01"); err != nil {
 		t.Fatalf("weapon 1 failed: %v", err)
 	}
 	if len(pub.articles) != 0 || len(legend.inductions) != 0 {
@@ -588,7 +589,7 @@ func TestCollectionService_WeaponCollectionCompletionNews(t *testing.T) {
 	}
 
 	// 2nd weapon -> 100%!
-	if err := svc.RecordItemDiscovered(ctx, "char-hero", "weapon-02"); err != nil {
+	if err := recordDiscoveredItem(ctx, svc, "char-hero", "weapon-02"); err != nil {
 		t.Fatalf("weapon 2 failed: %v", err)
 	}
 	if len(pub.articles) != 1 {
@@ -606,7 +607,7 @@ func TestCollectionService_WeaponCollectionCompletionNews(t *testing.T) {
 	}
 
 	// Duplicate discovery -> idempotent
-	if err := svc.RecordItemDiscovered(ctx, "char-hero", "weapon-01"); err != nil {
+	if err := recordDiscoveredItem(ctx, svc, "char-hero", "weapon-01"); err != nil {
 		t.Fatalf("weapon dup failed: %v", err)
 	}
 	if len(pub.articles) != 1 || len(legend.inductions) != 1 {
@@ -647,7 +648,7 @@ func TestCollectionService_ArmorCollectionCompletionNews(t *testing.T) {
 	}
 
 	// 1st armor
-	if err := svc.RecordItemDiscovered(ctx, "char-hero", "armor-01"); err != nil {
+	if err := recordDiscoveredItem(ctx, svc, "char-hero", "armor-01"); err != nil {
 		t.Fatalf("armor 1 failed: %v", err)
 	}
 	if len(pub.articles) != 0 || len(legend.inductions) != 0 {
@@ -655,7 +656,7 @@ func TestCollectionService_ArmorCollectionCompletionNews(t *testing.T) {
 	}
 
 	// 2nd armor -> 100%!
-	if err := svc.RecordItemDiscovered(ctx, "char-hero", "armor-02"); err != nil {
+	if err := recordDiscoveredItem(ctx, svc, "char-hero", "armor-02"); err != nil {
 		t.Fatalf("armor 2 failed: %v", err)
 	}
 	if len(pub.articles) != 1 {
@@ -673,7 +674,7 @@ func TestCollectionService_ArmorCollectionCompletionNews(t *testing.T) {
 	}
 
 	// Duplicate discovery -> idempotent
-	if err := svc.RecordItemDiscovered(ctx, "char-hero", "armor-01"); err != nil {
+	if err := recordDiscoveredItem(ctx, svc, "char-hero", "armor-01"); err != nil {
 		t.Fatalf("armor dup failed: %v", err)
 	}
 	if len(pub.articles) != 1 || len(legend.inductions) != 1 {
@@ -734,7 +735,7 @@ func TestCollectionService_WeaponAndArmorDiscoveriesDoNotTriggerItemCompletion(t
 	// 1. Discover all 71 weapons
 	for i := 1; i <= 71; i++ {
 		wID := fmt.Sprintf("weapon-%02d", i)
-		if err := svc.RecordItemDiscovered(ctx, "char-collector", wID); err != nil {
+		if err := recordDiscoveredItem(ctx, svc, "char-collector", wID); err != nil {
 			t.Fatalf("weapon %d failed: %v", i, err)
 		}
 	}
@@ -742,7 +743,7 @@ func TestCollectionService_WeaponAndArmorDiscoveriesDoNotTriggerItemCompletion(t
 	// 2. Discover all 55 armors
 	for i := 1; i <= 55; i++ {
 		aID := fmt.Sprintf("armor-%02d", i)
-		if err := svc.RecordItemDiscovered(ctx, "char-collector", aID); err != nil {
+		if err := recordDiscoveredItem(ctx, svc, "char-collector", aID); err != nil {
 			t.Fatalf("armor %d failed: %v", i, err)
 		}
 	}
@@ -750,7 +751,7 @@ func TestCollectionService_WeaponAndArmorDiscoveriesDoNotTriggerItemCompletion(t
 	// 3. Discover 15 items -> total rows in repo is 71 + 55 + 15 = 141 (the item threshold!)
 	for i := 1; i <= 15; i++ {
 		itID := fmt.Sprintf("item-%03d", i)
-		if err := svc.RecordItemDiscovered(ctx, "char-collector", itID); err != nil {
+		if err := recordDiscoveredItem(ctx, svc, "char-collector", itID); err != nil {
 			t.Fatalf("item %d failed: %v", i, err)
 		}
 	}
@@ -823,7 +824,7 @@ func TestCollectionService_WeaponAndArmorDiscoveriesDoNotTriggerItemCompletion(t
 	// Now discover the remaining 126 items (from 16 to 141)
 	for i := 16; i <= 141; i++ {
 		itID := fmt.Sprintf("item-%03d", i)
-		if err := svc.RecordItemDiscovered(ctx, "char-collector", itID); err != nil {
+		if err := recordDiscoveredItem(ctx, svc, "char-collector", itID); err != nil {
 			t.Fatalf("item %d failed: %v", i, err)
 		}
 	}
@@ -865,7 +866,7 @@ func TestCollectionService_GetItemCollection_DefaultsToItemCategory(t *testing.T
 	}
 
 	for _, id := range []string{"weapon-01", "weapon-02", "armor-01", "armor-02", "item-001", "item-002", "item-003"} {
-		if err := svc.RecordItemDiscovered(ctx, "char-1", id); err != nil {
+		if err := recordDiscoveredItem(ctx, svc, "char-1", id); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -981,7 +982,7 @@ func TestCollectionService_CategorySeparation(t *testing.T) {
 	charID := "char-test-sep"
 
 	// 1. Record weapon
-	if err := svc.RecordItemDiscovered(ctx, charID, "weapon-40"); err != nil {
+	if err := recordDiscoveredItem(ctx, svc, charID, "weapon-40"); err != nil {
 		t.Fatalf("recording weapon failed: %v", err)
 	}
 
@@ -1010,7 +1011,7 @@ func TestCollectionService_CategorySeparation(t *testing.T) {
 	}
 
 	// 2. Record armor
-	if err := svc.RecordItemDiscovered(ctx, charID, "armor-40"); err != nil {
+	if err := recordDiscoveredItem(ctx, svc, charID, "armor-40"); err != nil {
 		t.Fatalf("recording armor failed: %v", err)
 	}
 
@@ -1031,7 +1032,7 @@ func TestCollectionService_CategorySeparation(t *testing.T) {
 	}
 
 	// 3. Record item
-	if err := svc.RecordItemDiscovered(ctx, charID, "item-129"); err != nil {
+	if err := recordDiscoveredItem(ctx, svc, charID, "item-129"); err != nil {
 		t.Fatalf("recording item failed: %v", err)
 	}
 
@@ -1055,10 +1056,10 @@ func TestCollectionService_OffHandAndAccessoryRecordUnderItemCategory(t *testing
 		t.Fatalf("NewService failed: %v", err)
 	}
 
-	if err := svc.RecordItemDiscovered(ctx, "char-hero", "item-071"); err != nil {
+	if err := recordDiscoveredItem(ctx, svc, "char-hero", "item-071"); err != nil {
 		t.Fatalf("off-hand discovery failed: %v", err)
 	}
-	if err := svc.RecordItemDiscovered(ctx, "char-hero", "item-012"); err != nil {
+	if err := recordDiscoveredItem(ctx, svc, "char-hero", "item-012"); err != nil {
 		t.Fatalf("accessory discovery failed: %v", err)
 	}
 
@@ -1195,4 +1196,10 @@ func TestCollectionService_RecordMonsterDefeat_HatchSeparatesDiscoveries(t *test
 	if _, ok := repo.monsters["monster-712"]; !ok {
 		t.Fatal("missing post-hatch entry monster-712")
 	}
+}
+
+func recordDiscoveredItem(ctx context.Context, svc *collection.Service, charID, itemID string) error {
+	return svc.RecordHeldItems(ctx, charID, coreinventory.Inventory{
+		Items: []item.Instance{{DefinitionID: itemID, Quantity: 1}},
+	})
 }

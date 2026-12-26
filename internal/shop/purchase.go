@@ -140,7 +140,7 @@ func (s *Service) PurchaseInShop(ctx context.Context, characterID string, shopTy
 			}
 
 			if s.recorder != nil {
-				if err := s.recorder.RecordItemDiscovered(tc, tc.Character.ID, definition.ID); err != nil {
+				if err := s.recorder.RecordHeldItems(tc, tc.Character.ID, tc.Inventory); err != nil {
 					return err
 				}
 			}

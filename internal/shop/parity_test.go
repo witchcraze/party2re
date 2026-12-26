@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/shop"
@@ -24,8 +25,10 @@ type mockCollectionRecorder struct {
 	recorded []string
 }
 
-func (m *mockCollectionRecorder) RecordItemDiscovered(_ context.Context, charID, itemID string) error {
-	m.recorded = append(m.recorded, itemID)
+func (m *mockCollectionRecorder) RecordHeldItems(_ context.Context, _ string, inv coreinventory.Inventory, _ ...map[string]string) error {
+	for _, held := range inv.Items {
+		m.recorded = append(m.recorded, held.DefinitionID)
+	}
 	return nil
 }
 

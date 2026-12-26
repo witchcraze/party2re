@@ -66,7 +66,7 @@ func TestCollectionServiceDatabaseIntegration(t *testing.T) {
 	}
 
 	for _, id := range []string{"weapon-01", "armor-01"} {
-		if err := svc.RecordItemDiscovered(ctx, char.ID, id); err != nil {
+		if err := recordDiscoveredItem(ctx, svc, char.ID, id); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -79,7 +79,7 @@ func TestCollectionServiceDatabaseIntegration(t *testing.T) {
 		t.Errorf("expected 0 items, got len=%d discovered=%d", len(itemsOnly), itemProgressOnly.DiscoveredCount)
 	}
 
-	if err := svc.RecordItemDiscovered(ctx, char.ID, "item-001"); err != nil {
+	if err := recordDiscoveredItem(ctx, svc, char.ID, "item-001"); err != nil {
 		t.Fatal(err)
 	}
 

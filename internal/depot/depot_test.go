@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -180,14 +181,16 @@ type memoryCollectionRecorder struct {
 	err      error
 }
 
-func (m *memoryCollectionRecorder) RecordItemDiscovered(_ context.Context, _, itemID string) error {
+func (m *memoryCollectionRecorder) RecordHeldItems(_ context.Context, _ string, inv coreinventory.Inventory, _ ...map[string]string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.err != nil {
 		return m.err
 	}
-	m.recorded = append(m.recorded, itemID)
-	m.calls = append(m.calls, itemID)
+	for _, held := range inv.Items {
+		m.recorded = append(m.recorded, held.DefinitionID)
+		m.calls = append(m.calls, held.DefinitionID)
+	}
 	return nil
 }
 
@@ -1106,5 +1109,112 @@ func TestWithdrawItem_RecordsItemID(t *testing.T) {
 		if last != tc.itemID {
 			t.Errorf("recorded %s, want %s", last, tc.itemID)
 		}
+	}
+}
+
+func TestWithdrawItem_RegistersAllHeldItems(t *testing.T) {
+	ctx := context.Background()
+	catalog, err := item.DefaultCatalog()
+	if err != nil {
+		t.Fatalf("DefaultCatalog failed: %v", err)
+	}
+	depotRepo := newMemoryDepotRepo()
+	charRepo := newMemoryCharRepo()
+	invRepo := newMemoryInvRepo()
+	collector := &memoryCollectionRecorder{}
+
+	service, err := newDepotTestService(
+		depotRepo, charRepo, invRepo,
+		&memoryTxProvider{},
+		WithItemDefinitionProvider(catalog),
+		WithCollectionRecorder(collector),
+	)
+	if err != nil {
+		t.Fatalf("NewService failed: %v", err)
+	}
+
+	char, _ := corecharacter.NewWithOptions("char-held", "job-01", "m", nil)
+	char.ID = "char-held"
+	charRepo.characters[char.ID] = char
+
+	inv, _ := coreinventory.New(char.ID)
+	raffleTool, err := item.NewInstance("item-001", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := inv.Add(raffleTool); err != nil {
+		t.Fatal(err)
+	}
+	invRepo.inventories[char.ID] = inv
+
+	dep, _ := NewDepotWithCapacity(char.ID, 0, 0, 0)
+	weaponInst, err := item.NewInstance("weapon-01", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := dep.AddItem(weaponInst); err != nil {
+		t.Fatal(err)
+	}
+	_ = depotRepo.Save(ctx, dep)
+
+	if _, _, err := service.WithdrawItem(ctx, char.ID, weaponInst.ID); err != nil {
+		t.Fatalf("WithdrawItem failed: %v", err)
+	}
+	want := []string{"item-001", "weapon-01"}
+	if !slices.Equal(collector.calls, want) {
+		t.Fatalf("recorded = %v, want %v", collector.calls, want)
+	}
+}
+
+func TestWithdrawItem_GoldCollectionRegistersNothing(t *testing.T) {
+	ctx := context.Background()
+	catalog, err := item.DefaultCatalog()
+	if err != nil {
+		t.Fatalf("DefaultCatalog failed: %v", err)
+	}
+	depotRepo := newMemoryDepotRepo()
+	charRepo := newMemoryCharRepo()
+	invRepo := newMemoryInvRepo()
+	collector := &memoryCollectionRecorder{}
+
+	service, err := newDepotTestService(
+		depotRepo, charRepo, invRepo,
+		&memoryTxProvider{},
+		WithItemDefinitionProvider(catalog),
+		WithCollectionRecorder(collector),
+		WithRemittanceRepository(depotRepo),
+	)
+	if err != nil {
+		t.Fatalf("NewService failed: %v", err)
+	}
+
+	char, _ := corecharacter.NewWithOptions("char-gold", "job-01", "m", nil)
+	char.ID = "char-gold"
+	charRepo.characters[char.ID] = char
+
+	inv, _ := coreinventory.New(char.ID)
+	heldTool, err := item.NewInstance("item-001", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := inv.Add(heldTool); err != nil {
+		t.Fatal(err)
+	}
+	invRepo.inventories[char.ID] = inv
+	_ = depotRepo.AddRemittance(ctx, Remittance{
+		ID:          "rem-1",
+		CharacterID: char.ID,
+		Amount:      500,
+	})
+
+	_, collected, err := service.WithdrawItem(ctx, char.ID, "")
+	if err != nil {
+		t.Fatalf("WithdrawItem gold collection failed: %v", err)
+	}
+	if len(collected) != 1 {
+		t.Fatalf("collected = %+v, want 1 remittance", collected)
+	}
+	if len(collector.calls) != 0 {
+		t.Fatalf("gold-only withdrawal must register nothing, got %v", collector.calls)
 	}
 }

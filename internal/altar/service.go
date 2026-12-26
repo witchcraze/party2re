@@ -152,7 +152,7 @@ func (s *Service) Wish(ctx context.Context, characterID string, itemID string) (
 				return err
 			}
 			if s.collector != nil {
-				if err := s.collector.RecordItemDiscovered(txCtx, char.ID, itemDef.ID); err != nil {
+				if err := s.collector.RecordHeldItems(txCtx, char.ID, inv); err != nil {
 					return err
 				}
 			}

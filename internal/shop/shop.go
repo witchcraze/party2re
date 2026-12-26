@@ -57,7 +57,7 @@ type HelperProvider interface {
 }
 
 type CollectionRecorder interface {
-	RecordItemDiscovered(ctx context.Context, characterID, itemID string) error
+	RecordHeldItems(ctx context.Context, characterID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) error
 }
 
 type Option func(*Service)

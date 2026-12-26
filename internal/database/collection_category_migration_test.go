@@ -11,6 +11,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/collection"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/database"
 )
@@ -252,10 +253,14 @@ func TestCorrectItemKindCollectionCategoriesMigration(t *testing.T) {
 		t.Fatalf("charCompletion items = (%d, %+v), want 141 completed", len(compItems), compItemProg)
 	}
 
-	if err := svc.RecordItemDiscovered(ctx, charCompletion.ID, "item-012"); err != nil {
+	if err := svc.RecordHeldItems(ctx, charCompletion.ID, coreinventory.Inventory{
+		Items: []coreitem.Instance{{DefinitionID: "item-012", Quantity: 1}},
+	}); err != nil {
 		t.Fatalf("rediscover item-012 failed: %v", err)
 	}
-	if err := svc.RecordItemDiscovered(ctx, charCompletion.ID, "item-142"); err != nil {
+	if err := svc.RecordHeldItems(ctx, charCompletion.ID, coreinventory.Inventory{
+		Items: []coreitem.Instance{{DefinitionID: "item-142", Quantity: 1}},
+	}); err != nil {
 		t.Fatalf("discover item-142 failed: %v", err)
 	}
 	if legendCalls != 0 || memoryCalls != 0 {

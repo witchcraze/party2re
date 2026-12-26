@@ -123,14 +123,16 @@ type recordedItem struct {
 	ItemID      string
 }
 
-func (m *mockCollectionRecorder) RecordItemDiscovered(_ context.Context, characterID, itemID string) error {
+func (m *mockCollectionRecorder) RecordHeldItems(_ context.Context, characterID string, inv coreinventory.Inventory, _ ...map[string]string) error {
 	if m.err != nil {
 		return m.err
 	}
-	m.calls = append(m.calls, recordedItem{
-		CharacterID: characterID,
-		ItemID:      itemID,
-	})
+	for _, held := range inv.Items {
+		m.calls = append(m.calls, recordedItem{
+			CharacterID: characterID,
+			ItemID:      held.DefinitionID,
+		})
+	}
 	return nil
 }
 
@@ -764,5 +766,52 @@ func TestService_HasItem(t *testing.T) {
 	chars.findErr = errors.New("db unavailable")
 	if ok, err := svc.HasItem(ctx, "eligible", "secret_item_herbal_root"); ok || !errors.Is(err, chars.findErr) {
 		t.Fatalf("character failure = (%t, %v), want (false, %v)", ok, err, chars.findErr)
+	}
+}
+
+func TestPurchaseItem_RegistersAllHeldItems(t *testing.T) {
+	recorder := &mockCollectionRecorder{}
+	depotRepo := newMockDepotRepo()
+	svc, charRepo, invRepo, _ := setupTest(t,
+		secretshop.WithDepotRepository(depotRepo),
+		secretshop.WithCollectionRecorder(recorder),
+	)
+	ctx := context.Background()
+
+	eligible := createTestCharacter("char-held", "Veteran", 20, 7, 100000)
+	_ = charRepo.Update(ctx, eligible)
+
+	inv, err := coreinventory.New(eligible.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	heldWeapon, err := coreitem.NewInstance("weapon-01", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := inv.Add(heldWeapon); err != nil {
+		t.Fatal(err)
+	}
+	if err := invRepo.Save(ctx, inv); err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := svc.PurchaseItem(ctx, eligible.ID, "secret_item_herbal_root")
+	if err != nil {
+		t.Fatalf("PurchaseItem failed: %v", err)
+	}
+	if res.TransferredToDepot {
+		t.Fatal("expected item in hand, got depot")
+	}
+	if res.InventoryInstanceID == "" {
+		t.Fatal("expected non-empty InventoryInstanceID")
+	}
+	got := make([]string, 0, len(recorder.calls))
+	for _, c := range recorder.calls {
+		got = append(got, c.ItemID)
+	}
+	want := []string{"weapon-01", "item-010"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("recorded = %v, want %v", got, want)
 	}
 }
