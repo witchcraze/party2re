@@ -72,13 +72,17 @@ func TestCharacterShareCard(t *testing.T) {
 		`<meta property="og:url" content="https://game.example/share/characters/hero-1">`,
 		`<meta property="og:image" content="https://game.example/share/preview.png">`,
 		`<meta name="twitter:card" content="summary">`,
+		`<a href="https://game.example/" target="_blank" rel="noopener"><img src="../preview.png"`,
 		`Lv.5 男`, `data-job-id="warrior">戦士<`, `E: 銅の剣<br>E: なし<br>E: なし`,
 		`<td>11</td>`, `<td>12</td>`, `<td>13</td>`, `<td>14</td>`, `<td>15</td>`, `<td>16</td>`, `<td>1717</td>`, `<td>1818</td>`,
-		`最終更新日<br>1/3 00:04`, `src="../preview.png"`, `rel="noopener">＠パーティーII</a>`,
+		`最終更新日<br>1/3 00:04`, `<a class="message" href="https://game.example/" target="_blank" rel="noopener">＠パーティーII</a>`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("missing %s", want)
 		}
+	}
+	if _, mainBody, _ := strings.Cut(body, "<body>"); strings.Contains(mainBody, "https://game.example/share/characters/hero-1") {
+		t.Errorf("character card body self-links to share URL: %s", mainBody)
 	}
 	if strings.Contains(body, "attacker.example") || strings.Contains(body, "<script") {
 		t.Errorf("request or script reached the page: %s", body)
@@ -173,15 +177,20 @@ func TestHomeShareCard(t *testing.T) {
 	}
 	for _, want := range []string{
 		`<link rel="canonical" href="https://game.example:8443/api/share/homes/hero-1">`,
+		`<meta property="og:url" content="https://game.example:8443/api/share/homes/hero-1">`,
 		`<meta property="og:title" content="ゆうしゃの家 | ＠パーティーII">`,
 		`<h1>【ゆうしゃの家】</h1>`,
 		`<font color="` + npcColor + `">スラ</font><img src="../preview.png"`,
 		`<font color="#12abEF">&#34;&gt;&lt;script&gt;x&lt;/script&gt;</font><img src="https://i.imgur.com/abcde.gif"`,
-		`<p>&lt;i&gt;やあ&lt;/i&gt;</p>`, `最終更新日: 1/3 00:04`, `rel="noopener">＠パーティーII</a>`,
+		`<p>&lt;i&gt;やあ&lt;/i&gt;</p>`, `最終更新日: 1/3 00:04`,
+		`<a class="message" href="https://game.example:8443/api/" target="_blank" rel="noopener">＠パーティーII</a>`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("missing %s in %s", want, body)
 		}
+	}
+	if _, mainBody, _ := strings.Cut(body, "<body>"); strings.Contains(mainBody, "https://game.example:8443/api/share/homes/hero-1") {
+		t.Errorf("home card body self-links to share URL: %s", mainBody)
 	}
 	if head, _, _ := strings.Cut(body, "</head>"); strings.Contains(head, "スラ") || strings.Contains(head, "やあ") {
 		t.Errorf("metadata holds transient facts: %s", head)
