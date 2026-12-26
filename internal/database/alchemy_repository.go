@@ -124,7 +124,7 @@ func (r *AlchemyRepository) CompleteOngoingSynthesis(ctx context.Context, charac
 
 func (r *AlchemyRepository) GetDiscoveredRecipes(ctx context.Context, characterID string) ([]alchemy.DiscoveredRecipe, error) {
 	executor := ExecutorFromContext(ctx, r.db)
-	query := "SELECT recipe_id, is_crafted, discovered_at, crafted_at FROM character_alchemy_recipes WHERE character_id = ? ORDER BY discovered_at ASC"
+	query := "SELECT recipe_id, is_crafted, discovered_at, crafted_at FROM character_alchemy_recipes WHERE character_id = ? ORDER BY discovered_at ASC, recipe_id ASC"
 	rows, err := executor.QueryContext(ctx, query, characterID)
 	if err != nil {
 		return nil, fmt.Errorf("query discovered recipes: %w", err)
