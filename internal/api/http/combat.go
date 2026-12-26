@@ -43,7 +43,7 @@ func (h *Handler) handleListChallengeTiers(w http.ResponseWriter, r *http.Reques
 func (h *Handler) handleGetChallengeHallOfFame(w http.ResponseWriter, r *http.Request) {
 	hof, err := h.challenges.GetHallOfFame(r.Context(), r.PathValue("tier_id"))
 	if errors.Is(err, challenge.ErrTierNotFound) || (err == nil && hof == nil) {
-		writeError(w, http.StatusNotFound, "hall of fame entry not found")
+		writeAppError(w, http.StatusNotFound, "CHALLENGE_HALL_OF_FAME_NOT_FOUND", "Hall of fame entry not found.")
 		return
 	}
 	if err != nil {

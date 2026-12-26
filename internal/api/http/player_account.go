@@ -69,19 +69,19 @@ func (h *Handler) handleRegisterPlayer(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch {
 		case errors.Is(err, coreplayer.ErrRegistrationLimitReached):
-			writeAppError(w, http.StatusConflict, "registration_limit_reached", "登録できる人数の上限に達しました")
+			writeAppError(w, http.StatusConflict, "REGISTRATION_LIMIT_REACHED", "Registration is closed because the game is full.")
 		case errors.Is(err, character.ErrNameAlreadyTaken):
-			writeAppError(w, http.StatusConflict, "name_taken", "この名前は使用中です。別の名前を選んでください")
+			writeAppError(w, http.StatusConflict, "NAME_TAKEN", "That name is already registered.")
 		case errors.Is(err, corecharacter.ErrInvalidName):
-			writeAppError(w, http.StatusUnprocessableEntity, "invalid_name", "名前は1〜8文字で入力してください。空白や一部の記号は使えません")
+			writeAppError(w, http.StatusUnprocessableEntity, "INVALID_NAME", "Name must be 1 to 8 characters without whitespace or prohibited characters.")
 		case errors.Is(err, coreplayer.ErrInvalidPassword):
-			writeAppError(w, http.StatusUnprocessableEntity, "invalid_password", "パスワードは15文字以上で、プレイヤー名と同じにはできません")
+			writeAppError(w, http.StatusUnprocessableEntity, "INVALID_PASSWORD", "Password must be at least 15 characters and cannot match the player name.")
 		case errors.Is(err, coreplayer.ErrPasswordTooLong):
-			writeAppError(w, http.StatusUnprocessableEntity, "password_too_long", "パスワードが長すぎます")
+			writeAppError(w, http.StatusUnprocessableEntity, "PASSWORD_TOO_LONG", "Password is too long.")
 		case errors.Is(err, corecharacter.ErrInvalidGender):
-			writeAppError(w, http.StatusUnprocessableEntity, "invalid_gender", "性別を選び直してください")
+			writeAppError(w, http.StatusUnprocessableEntity, "INVALID_GENDER", "Invalid gender.")
 		case errors.Is(err, corecharacter.ErrInvalidStarterJob):
-			writeAppError(w, http.StatusUnprocessableEntity, "invalid_starter_job", "最初の職業を選び直してください")
+			writeAppError(w, http.StatusUnprocessableEntity, "INVALID_STARTER_JOB", "Invalid starter job.")
 		default:
 			writeServerError(w, http.StatusInternalServerError, err)
 		}
@@ -114,11 +114,11 @@ func (h *Handler) handleLogin(w http.ResponseWriter, r *http.Request) {
 	session, err := h.players.Login(r.Context(), req.Username, req.Password, clientIP)
 	if err != nil {
 		if errors.Is(err, coreplayer.ErrAuthentication) {
-			writeError(w, http.StatusUnauthorized, "authentication failed")
+			writeAppError(w, http.StatusUnauthorized, "AUTHENTICATION_FAILED", "Authentication failed.")
 			return
 		}
 		if errors.Is(err, coreplayer.ErrPlayerBanned) {
-			writeError(w, http.StatusForbidden, "player account is banned")
+			writeAppError(w, http.StatusForbidden, "PLAYER_BANNED", "Player account is banned.")
 			return
 		}
 		writeServerError(w, http.StatusInternalServerError, err)
@@ -134,12 +134,12 @@ func (h *Handler) handleLogin(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) handleLogout(w http.ResponseWriter, r *http.Request) {
 	sessionID := sessionIDFromRequest(r)
 	if sessionID == "" {
-		writeError(w, http.StatusUnauthorized, "missing session")
+		writeAppError(w, http.StatusUnauthorized, "MISSING_SESSION", "Missing session.")
 		return
 	}
 	if err := h.players.Logout(r.Context(), sessionID); err != nil {
 		if errors.Is(err, coreplayer.ErrInvalidSession) {
-			writeError(w, http.StatusUnauthorized, "session is invalid")
+			writeAppError(w, http.StatusUnauthorized, "INVALID_SESSION", "Session is invalid.")
 			return
 		}
 		writeServerError(w, http.StatusInternalServerError, redactBearerError(err, sessionID, "session revocation failed (backend message redacted)"))
@@ -169,12 +169,12 @@ func (h *Handler) handleDeletePlayerByID(w http.ResponseWriter, r *http.Request)
 
 	targetID := r.PathValue("id")
 	if targetID == "" {
-		writeError(w, http.StatusBadRequest, "missing player id")
+		writeAppError(w, http.StatusBadRequest, "PLAYER_ID_REQUIRED", "Player ID is required.")
 		return
 	}
 
 	if player.ID != targetID {
-		writeError(w, http.StatusForbidden, "forbidden: cannot delete another player")
+		writeAppError(w, http.StatusForbidden, "PLAYER_FORBIDDEN", "Cannot delete another player.")
 		return
 	}
 
@@ -187,7 +187,7 @@ func (h *Handler) deleteOwnAccount(w http.ResponseWriter, r *http.Request, targe
 		return
 	}
 	if req.Password == "" {
-		writeAppError(w, http.StatusUnauthorized, "wrong_password", "本人確認ができませんでした。パスワードを入力し直してください")
+		writeAppError(w, http.StatusUnauthorized, "WRONG_PASSWORD", "Password is incorrect.")
 		return
 	}
 	h.writeDeleteAccountResult(w, targetID, h.players.DeleteAccount(r.Context(), targetID, req.Password))
@@ -197,9 +197,9 @@ func (h *Handler) writeDeleteAccountResult(w http.ResponseWriter, targetID strin
 	if err != nil {
 		switch {
 		case errors.Is(err, coreplayer.ErrAuthentication):
-			writeAppError(w, http.StatusUnauthorized, "wrong_password", "本人確認ができませんでした。パスワードを入力し直してください")
+			writeAppError(w, http.StatusUnauthorized, "WRONG_PASSWORD", "Password is incorrect.")
 		case errors.Is(err, coreplayer.ErrPlayerNotFound):
-			writeError(w, http.StatusNotFound, "player not found")
+			writeAppError(w, http.StatusNotFound, "PLAYER_NOT_FOUND", "Player not found.")
 		default:
 			writeDeletionError(w, err)
 		}

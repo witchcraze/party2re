@@ -592,9 +592,9 @@ func TestRegistrationValidationPrecedesConflicts(t *testing.T) {
 			a.call("", http.MethodPost, "/players", body, status, out)
 		}
 		for _, tc := range []struct{ job, gender, want string }{
-			{"job-13", "m", "invalid_starter_job"},
-			{"job-01", "x", "invalid_gender"},
-			{"job-13", "x", "invalid_gender"},
+			{"job-13", "m", "INVALID_STARTER_JOB"},
+			{"job-01", "x", "INVALID_GENDER"},
+			{"job-13", "x", "INVALID_GENDER"},
 		} {
 			var response apihttp.StructuredErrorResponse
 			register(tc.job, tc.gender, http.StatusUnprocessableEntity, &response)
@@ -608,10 +608,10 @@ func TestRegistrationValidationPrecedesConflicts(t *testing.T) {
 			t.Fatalf("%s: got %q, want %s", name, response.Error.Code, conflict)
 		}
 	}
-	check("Taken", "name_taken")
+	check("Taken", "NAME_TAKEN")
 	a.maxPlayers = 1
 	a.restart()
-	check("New", "registration_limit_reached")
+	check("New", "REGISTRATION_LIMIT_REACHED")
 }
 
 func TestGameplayScenario_RegistrationIgnoresUnrelatedPopulation(t *testing.T) {
@@ -771,21 +771,22 @@ func shopPurchaseParams(t testing.TB, shop scenarioContext) map[string]any {
 	return params
 }
 
-func (a *scenarioApp) assertRejectedTransport(token, method, path, body string, wantStatus int, wantErr string) {
+func (a *scenarioApp) assertRejectedTransport(token, method, path, body string, wantStatus int, wantCode string) {
 	a.t.Helper()
-	var errResp struct {
-		Error string `json:"error"`
-	}
+	var errResp apihttp.StructuredErrorResponse
 	a.call(token, method, path, body, wantStatus, &errResp)
-	if wantErr != "" && errResp.Error != wantErr {
-		a.t.Fatalf("%s %s: want error %q, got %q", method, path, wantErr, errResp.Error)
+	if errResp.Error.Code == "" || errResp.Error.Message == "" {
+		a.t.Fatalf("%s %s: expected coded error detail, got %+v", method, path, errResp.Error)
+	}
+	if wantCode != "" && errResp.Error.Code != wantCode {
+		a.t.Fatalf("%s %s: want error code %q, got %+v", method, path, wantCode, errResp.Error)
 	}
 }
 
 func (a *scenarioApp) assertRejectedSession(token, charID string) {
 	a.t.Helper()
-	a.assertRejectedTransport(token, http.MethodGet, "/api/v1/characters/"+charID+"/context", "", http.StatusUnauthorized, "invalid session")
-	a.assertRejectedTransport(token, http.MethodPost, "/api/v1/characters/"+charID+"/actions", `{"action":"presence_refresh","params":{}}`, http.StatusUnauthorized, "invalid session")
+	a.assertRejectedTransport(token, http.MethodGet, "/api/v1/characters/"+charID+"/context", "", http.StatusUnauthorized, "INVALID_SESSION")
+	a.assertRejectedTransport(token, http.MethodPost, "/api/v1/characters/"+charID+"/actions", `{"action":"presence_refresh","params":{}}`, http.StatusUnauthorized, "INVALID_SESSION")
 }
 
 func (a *scenarioApp) assertRowCount(query string, arg any, want int) {
@@ -886,7 +887,7 @@ func TestGameplayScenario_AccountLogoutBanDeletion(t *testing.T) {
 	a.callWithHeaders("", http.MethodPost, "/admin/players/"+playerB+"/ban", "", map[string]string{"X-Admin-Key": a.adminKey}, http.StatusOK, nil)
 	a.assertRejectedSession(tokenB, charB)
 	credsB := `{"username":"` + nameB + `","password":"scenario-pass-1"}`
-	a.assertRejectedTransport("", http.MethodPost, "/sessions", credsB, http.StatusForbidden, "player account is banned")
+	a.assertRejectedTransport("", http.MethodPost, "/sessions", credsB, http.StatusForbidden, "PLAYER_BANNED")
 
 	a.context(tokenC, charC)
 	a.command(tokenC, charC, "presence_refresh", map[string]any{}, http.StatusOK)
@@ -918,12 +919,12 @@ func TestGameplayScenario_AccountLogoutBanDeletion(t *testing.T) {
 	}
 
 	a.assertRejectedSession(tokenA, charA)
-	a.assertRejectedTransport("", http.MethodPost, "/sessions", credsA, http.StatusUnauthorized, "authentication failed")
+	a.assertRejectedTransport("", http.MethodPost, "/sessions", credsA, http.StatusUnauthorized, "AUTHENTICATION_FAILED")
 
-	a.assertRejectedTransport("", http.MethodGet, "/characters/"+charA+"/profile", "", http.StatusNotFound, "character not found")
-	a.assertRejectedTransport("", http.MethodGet, "/characters/"+charA+"/trajectory", "", http.StatusNotFound, "character not found")
-	a.assertRejectedTransport("", http.MethodGet, "/homes/"+charA, "", http.StatusNotFound, "")
-	a.assertRejectedTransport(tokenC, http.MethodGet, "/characters/"+charA, "", http.StatusNotFound, "")
+	a.assertRejectedTransport("", http.MethodGet, "/characters/"+charA+"/profile", "", http.StatusNotFound, "CHARACTER_NOT_FOUND")
+	a.assertRejectedTransport("", http.MethodGet, "/characters/"+charA+"/trajectory", "", http.StatusNotFound, "CHARACTER_NOT_FOUND")
+	a.assertRejectedTransport("", http.MethodGet, "/homes/"+charA, "", http.StatusNotFound, "CHARACTER_NOT_FOUND")
+	a.assertRejectedTransport(tokenC, http.MethodGet, "/characters/"+charA, "", http.StatusNotFound, "CHARACTER_NOT_FOUND")
 
 	a.assertRowCount(`SELECT COUNT(*) FROM characters WHERE id = ?`, charA, 0)
 	a.assertRowCount(`SELECT COUNT(*) FROM character_depots WHERE character_id = ?`, charA, 0)

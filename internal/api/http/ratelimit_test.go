@@ -100,6 +100,11 @@ func TestRateLimitMiddleware_PublicEndpointAllowedAndBlocked(t *testing.T) {
 	if rec3.Header().Get("Retry-After") == "" {
 		t.Errorf("expected Retry-After header on 429 response")
 	}
+	var rateErr apihttp.StructuredErrorResponse
+	decodeResponseBody(t, rec3.Body.Bytes(), &rateErr)
+	if rateErr.Error.Code != "RATE_LIMIT_EXCEEDED" || rateErr.Error.Message == "" {
+		t.Errorf("expected RATE_LIMIT_EXCEEDED error detail, got %+v", rateErr.Error)
+	}
 
 	// 4. Request from different IP allowed
 	req4 := httptest.NewRequest(http.MethodPost, "/players", bytes.NewBufferString(body))

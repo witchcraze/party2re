@@ -76,13 +76,13 @@ func (h *Handler) handleAdminBanPlayer(w http.ResponseWriter, r *http.Request) {
 
 	playerID := strings.TrimSpace(r.PathValue("id"))
 	if playerID == "" {
-		writeError(w, http.StatusBadRequest, "player id is required")
+		writeAppError(w, http.StatusBadRequest, "PLAYER_ID_REQUIRED", "Player ID is required.")
 		return
 	}
 
 	if err := h.players.BanPlayer(r.Context(), playerID); err != nil {
 		if errors.Is(err, coreplayer.ErrInvalidPlayer) || errors.Is(err, coreplayer.ErrPlayerNotFound) {
-			writeError(w, http.StatusNotFound, "player not found")
+			writeAppError(w, http.StatusNotFound, "PLAYER_NOT_FOUND", "Player not found.")
 			return
 		}
 		writeServerError(w, http.StatusInternalServerError, err)
@@ -102,21 +102,21 @@ func (h *Handler) handleAdminUnstuckCharacter(w http.ResponseWriter, r *http.Req
 
 	characterID := strings.TrimSpace(r.PathValue("id"))
 	if characterID == "" {
-		writeError(w, http.StatusBadRequest, "character id is required")
+		writeAppError(w, http.StatusBadRequest, "CHARACTER_ID_REQUIRED", "Character ID is required.")
 		return
 	}
 
 	if err := h.rescues.Unstuck(r.Context(), characterID); err != nil {
 		if errors.Is(err, rescue.ErrInvalidCharacterID) {
-			writeError(w, http.StatusBadRequest, "invalid character ID")
+			writeAppError(w, http.StatusBadRequest, "INVALID_CHARACTER_ID", "Invalid character ID.")
 			return
 		}
 		if errors.Is(err, rescue.ErrActivityRemaining) {
-			writeError(w, http.StatusConflict, "character still has unrecovered feature activity")
+			writeAppError(w, http.StatusConflict, "CHARACTER_ACTIVITY_REMAINING", "Character still has unrecovered feature activity.")
 			return
 		}
 		if errors.Is(err, corecharacter.ErrNotFound) {
-			writeError(w, http.StatusNotFound, "character not found")
+			writeAppError(w, http.StatusNotFound, "CHARACTER_NOT_FOUND", "Character not found.")
 			return
 		}
 		writeServerError(w, http.StatusInternalServerError, err)

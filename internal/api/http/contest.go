@@ -124,9 +124,9 @@ func (h *Handler) handleSettleContest(w http.ResponseWriter, r *http.Request) {
 		}
 		switch {
 		case errors.Is(err, contest.ErrContestNotFound):
-			writeError(w, http.StatusNotFound, "contest round not found")
+			writeAppError(w, http.StatusNotFound, "CONTEST_ROUND_NOT_FOUND", "Contest round not found.")
 		case errors.Is(err, contest.ErrContestNotReadyToSettle):
-			writeError(w, http.StatusBadRequest, "contest round is still active and has not reached its end time")
+			writeAppError(w, http.StatusBadRequest, "CONTEST_NOT_READY_TO_SETTLE", "Contest round is still active and has not reached its end time.")
 		default:
 			writeServerError(w, http.StatusInternalServerError, err)
 		}

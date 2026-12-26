@@ -249,7 +249,7 @@ func TestAdminUnstuckCharacter(t *testing.T) {
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
 
-		assertAdminError(t, rec, http.StatusNotFound, `{"error":"character not found"}`)
+		assertAdminError(t, rec, http.StatusNotFound, `{"error":{"code":"CHARACTER_NOT_FOUND","message":"Character not found."}}`)
 	})
 
 	t.Run("409 Conflict while feature activity remains", func(t *testing.T) {
@@ -258,7 +258,7 @@ func TestAdminUnstuckCharacter(t *testing.T) {
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
 
-		assertAdminError(t, rec, http.StatusConflict, `{"error":"character still has unrecovered feature activity"}`)
+		assertAdminError(t, rec, http.StatusConflict, `{"error":{"code":"CHARACTER_ACTIVITY_REMAINING","message":"Character still has unrecovered feature activity."}}`)
 		if unstuckCharID == "busy" {
 			t.Fatal("cleared a character with remaining activity")
 		}
@@ -270,7 +270,7 @@ func TestAdminUnstuckCharacter(t *testing.T) {
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
 
-		assertAdminError(t, rec, http.StatusInternalServerError, `{"error":"internal server error"}`)
+		assertAdminError(t, rec, http.StatusInternalServerError, `{"error":{"code":"INTERNAL_SERVER_ERROR","message":"Internal server error."}}`)
 	})
 }
 
@@ -353,7 +353,7 @@ func TestAdminBanPlayer(t *testing.T) {
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
 
-		assertAdminError(t, rec, http.StatusNotFound, `{"error":"player not found"}`)
+		assertAdminError(t, rec, http.StatusNotFound, `{"error":{"code":"PLAYER_NOT_FOUND","message":"Player not found."}}`)
 	})
 
 	t.Run("500 InternalServerError on unexpected error", func(t *testing.T) {
@@ -362,7 +362,7 @@ func TestAdminBanPlayer(t *testing.T) {
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
 
-		assertAdminError(t, rec, http.StatusInternalServerError, `{"error":"internal server error"}`)
+		assertAdminError(t, rec, http.StatusInternalServerError, `{"error":{"code":"INTERNAL_SERVER_ERROR","message":"Internal server error."}}`)
 	})
 }
 

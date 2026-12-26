@@ -411,17 +411,16 @@
         "type": "object"
       },
       "ErrorResponse": {
+        "additionalProperties": false,
         "properties": {
           "error": {
-            "example": "resource not found",
-            "type": "string"
+            "$ref": "#/components/schemas/ActionErrorDetail"
           }
         },
         "required": [
           "error"
         ],
-        "type": "object",
-        "additionalProperties": false
+        "type": "object"
       },
       "HealthResponse": {
         "properties": {
@@ -521,14 +520,25 @@
         "additionalProperties": false
       },
       "MaintenanceError": {
+        "additionalProperties": false,
         "properties": {
-          "code": {
-            "const": "MAINTENANCE_MODE",
-            "type": "string"
-          },
           "error": {
-            "description": "Operator maintenance message, or a default notice.",
-            "type": "string"
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "const": "MAINTENANCE_MODE",
+                "type": "string"
+              },
+              "message": {
+                "description": "Operator maintenance message, or a default notice.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "type": "object"
           },
           "estimated_end_time": {
             "format": "date-time",
@@ -540,7 +550,6 @@
         },
         "required": [
           "error",
-          "code",
           "estimated_end_time"
         ],
         "type": "object"
@@ -3180,11 +3189,11 @@
         "properties": {
           "code": {
             "type": "string",
-            "description": "Stable machine-readable error code for client branching."
+            "description": "Stable upper-snake-case machine-readable error code for client branching."
           },
           "message": {
             "type": "string",
-            "description": "Safe public explanation (plain English for Gateway actions and session checks, independent of locale)."
+            "description": "Safe plain-English explanation independent of locale."
           }
         },
         "required": [
@@ -26585,7 +26594,7 @@
         }
       },
       "RateLimitExceeded": {
-        "description": "Too Many Requests - rate limit exceeded",
+        "description": "Too Many Requests - rate limit exceeded (`RATE_LIMIT_EXCEEDED`)",
         "headers": {
           "Retry-After": {
             "description": "Seconds to wait before retrying.",
@@ -26650,72 +26659,6 @@
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/MaintenanceError"
-            }
-          }
-        }
-      },
-      "SessionRequired": {
-        "description": "Banned player, or an API token was used where a login session is required (`SESSION_REQUIRED`).",
-        "headers": {
-          "X-RateLimit-Limit": {
-            "$ref": "#/components/headers/X-RateLimit-Limit"
-          },
-          "X-RateLimit-Remaining": {
-            "$ref": "#/components/headers/X-RateLimit-Remaining"
-          },
-          "X-RateLimit-Reset": {
-            "$ref": "#/components/headers/X-RateLimit-Reset"
-          }
-        },
-        "content": {
-          "application/json": {
-            "schema": {
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "$ref": "#/components/schemas/ActionErrorDetail"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              ]
-            }
-          }
-        }
-      },
-      "RunBusy": {
-        "description": "Deletion was blocked by unfinished run work. The error code is RUN_BUSY.",
-        "headers": {
-          "X-RateLimit-Limit": {
-            "$ref": "#/components/headers/X-RateLimit-Limit"
-          },
-          "X-RateLimit-Remaining": {
-            "$ref": "#/components/headers/X-RateLimit-Remaining"
-          },
-          "X-RateLimit-Reset": {
-            "$ref": "#/components/headers/X-RateLimit-Reset"
-          }
-        },
-        "content": {
-          "application/json": {
-            "schema": {
-              "type": "object",
-              "properties": {
-                "error": {
-                  "$ref": "#/components/schemas/ActionErrorDetail"
-                }
-              },
-              "required": [
-                "error"
-              ]
             }
           }
         }

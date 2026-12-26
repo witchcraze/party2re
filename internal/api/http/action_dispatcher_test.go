@@ -287,31 +287,39 @@ func TestActionGatewayAuthenticationAndTransport(t *testing.T) {
 	for _, tc := range []struct {
 		name, path, token, ct, body string
 		status                      int
+		code                        string
 	}{
-		{"no session", "hero", "", "application/json", `{}`, 401},
-		{"invalid session", "hero", "bad", "application/json", `{}`, 401},
-		{"wrong owner", "other", "session", "application/json", `{}`, 403},
-		{"missing character", "missing", "session", "application/json", `{}`, 404},
-		{"content type", "hero", "session", "text/plain", `{}`, 415},
-		{"malformed", "hero", "session", "application/json", `{`, 400},
-		{"unknown envelope field", "hero", "session", "application/json", `{"action":"bank_deposit","actor":"other"}`, 400},
-		{"wrong-case envelope field", "hero", "session", "application/json", `{"Action":"bank_deposit"}`, 400},
-		{"duplicate top-level key", "hero", "session", "application/json", `{"action":"bank_deposit","action":"bank_withdraw"}`, 400},
-		{"duplicate nested param key", "hero", "session", "application/json", `{"action":"bank_deposit","params":{"amount":1,"amount":2}}`, 400},
-		{"invalid utf-8 in body", "hero", "session", "application/json", "{\"action\":\"rescue_request\",\"params\":{\"reason\":\"a\xffb\"}}", 400},
-		{"unpaired surrogate in body", "hero", "session", "application/json", `{"action":"rescue_request","params":{"reason":"a\uD800b"}}`, 400},
-		{"two documents", "hero", "session", "application/json", `{} {}`, 400},
-		{"null envelope", "hero", "session", "application/json", `null`, 400},
-		{"missing action", "hero", "session", "application/json", `{}`, 400},
-		{"null action", "hero", "session", "application/json", `{"action":null}`, 400},
-		{"wrong action type", "hero", "session", "application/json", `{"action":123}`, 400},
-		{"body too large", "hero", "session", "application/json", `{"action":"bank_deposit","params":{"amount":1}}` + strings.Repeat(" ", 64*1024), 400},
+		{"no session", "hero", "", "application/json", `{}`, 401, "MISSING_SESSION"},
+		{"invalid session", "hero", "bad", "application/json", `{}`, 401, "INVALID_SESSION"},
+		{"wrong owner", "other", "session", "application/json", `{}`, 403, "CHARACTER_FORBIDDEN"},
+		{"missing character", "missing", "session", "application/json", `{}`, 404, "CHARACTER_NOT_FOUND"},
+		{"content type", "hero", "session", "text/plain", `{}`, 415, "UNSUPPORTED_MEDIA_TYPE"},
+		{"malformed", "hero", "session", "application/json", `{`, 400, "INVALID_REQUEST_BODY"},
+		{"unknown envelope field", "hero", "session", "application/json", `{"action":"bank_deposit","actor":"other"}`, 400, "INVALID_REQUEST_BODY"},
+		{"wrong-case envelope field", "hero", "session", "application/json", `{"Action":"bank_deposit"}`, 400, "INVALID_REQUEST_BODY"},
+		{"duplicate top-level key", "hero", "session", "application/json", `{"action":"bank_deposit","action":"bank_withdraw"}`, 400, "INVALID_REQUEST_BODY"},
+		{"duplicate nested param key", "hero", "session", "application/json", `{"action":"bank_deposit","params":{"amount":1,"amount":2}}`, 400, "INVALID_REQUEST_BODY"},
+		{"invalid utf-8 in body", "hero", "session", "application/json", "{\"action\":\"rescue_request\",\"params\":{\"reason\":\"a\xffb\"}}", 400, "INVALID_REQUEST_BODY"},
+		{"unpaired surrogate in body", "hero", "session", "application/json", `{"action":"rescue_request","params":{"reason":"a\uD800b"}}`, 400, "INVALID_REQUEST_BODY"},
+		{"two documents", "hero", "session", "application/json", `{} {}`, 400, "INVALID_REQUEST_BODY"},
+		{"null envelope", "hero", "session", "application/json", `null`, 400, "MISSING_ACTION"},
+		{"missing action", "hero", "session", "application/json", `{}`, 400, "MISSING_ACTION"},
+		{"null action", "hero", "session", "application/json", `{"action":null}`, 400, "MISSING_ACTION"},
+		{"wrong action type", "hero", "session", "application/json", `{"action":123}`, 400, "INVALID_REQUEST_BODY"},
+		{"body too large", "hero", "session", "application/json", `{"action":"bank_deposit","params":{"amount":1}}` + strings.Repeat(" ", 64*1024), 400, "INVALID_REQUEST_BODY"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newGatewayFixture(t)
 			status, got := gatewayRequest(t, f.router("bank_deposit", timertest.NewMemoryService()), tc.path, tc.token, tc.ct, tc.body, nil)
 			if status != tc.status || f.executions != 0 || f.queryCalls != 0 || f.profileCalls != 0 {
 				t.Fatalf("status=%d calls=%+v response=%s", status, f, got)
+			}
+			var detail ErrorDetail
+			if err := json.Unmarshal(got["error"], &detail); err != nil {
+				t.Fatalf("decode error detail: %v (response=%s)", err, got)
+			}
+			if detail.Code != tc.code || detail.Message == "" {
+				t.Fatalf("error = %+v, want code %s", detail, tc.code)
 			}
 			if _, ok := got["context"]; ok {
 				t.Fatal("context exposed on transport rejection")

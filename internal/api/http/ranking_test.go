@@ -545,7 +545,7 @@ func TestRankingEndpoints_RealServiceSnapshotErrorsAndAbsence(t *testing.T) {
 				return ranking.RankingSnapshot{}, errors.New("db read failed")
 			},
 			wantStatus: http.StatusInternalServerError,
-			wantBody:   "internal server error",
+			wantBody:   "INTERNAL_SERVER_ERROR",
 		},
 		{
 			name: "invalid published snapshot json returns 500 internal server error",
@@ -557,7 +557,7 @@ func TestRankingEndpoints_RealServiceSnapshotErrorsAndAbsence(t *testing.T) {
 				}, nil
 			},
 			wantStatus: http.StatusInternalServerError,
-			wantBody:   "internal server error",
+			wantBody:   "INTERNAL_SERVER_ERROR",
 		},
 	}
 
@@ -590,12 +590,12 @@ func TestRankingEndpoints_RealServiceSnapshotErrorsAndAbsence(t *testing.T) {
 						t.Fatalf("%s: expected empty unpublished page, got %+v", url, page)
 					}
 				} else {
-					var errBody map[string]string
+					var errBody apihttp.StructuredErrorResponse
 					if err := json.NewDecoder(rec.Body).Decode(&errBody); err != nil {
 						t.Fatalf("%s: decode error body: %v", url, err)
 					}
-					if errBody["error"] != tc.wantBody {
-						t.Fatalf("%s: expected error %q, got %q", url, tc.wantBody, errBody["error"])
+					if errBody.Error.Code != tc.wantBody || errBody.Error.Message == "" {
+						t.Fatalf("%s: expected error code %q, got %+v", url, tc.wantBody, errBody.Error)
 					}
 				}
 			}

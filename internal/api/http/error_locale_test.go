@@ -4,7 +4,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -21,21 +20,27 @@ var computedMessages = map[string]string{
 	"HELPER_CONDITION_UNMET":     "formats required quest target and count",
 	"HELPER_GUILD_REQUIRED":      "formats guild-only quest title",
 	"MAINTENANCE_MODE":           "operator-set maintenance message",
+	"NEWS_INVALID_INPUT":         "newsInputMessage maps news validation errors",
 	"RUN_JOB_RECALL_UNAVAILABLE": "formats actor name and recorded job history",
 	"HOME_ITEM_CANNOT_USE":       "itemRefusalMessage formats item usage refusal with item name",
 }
 
+// Codes only returned by administrator routes, which the browser client never calls.
+var adminOnlyCodes = map[string]bool{
+	"ADMIN_AUTH_INVALID":           true,
+	"ADMIN_AUTH_REQUIRED":          true,
+	"ADMIN_DISABLED":               true,
+	"CHARACTER_ACTIVITY_REMAINING": true,
+	"CONTEST_NOT_READY_TO_SETTLE":  true,
+	"CONTEST_ROUND_NOT_FOUND":      true,
+	"GUILD_INVALID_DECAY_FACTOR":   true,
+	"INVALID_CHARACTER_ID":         true,
+	"MAINTENANCE_INVALID_MESSAGE":  true,
+	"NEWS_INVALID_INPUT":           true,
+}
+
 func TestGatewayErrorDictionaries(t *testing.T) {
 	ja, en := loadLocale(t, "ja.json"), loadLocale(t, "en.json")
-	// REST-only Japanese messages outside Gateway migration (#4104, #4392).
-	raw, err := os.ReadFile("testdata/japanese_error_fallbacks.txt")
-	if err != nil {
-		t.Fatal(err)
-	}
-	japanese := map[string]bool{}
-	for code := range strings.FieldsSeq(string(raw)) {
-		japanese[code] = true
-	}
 
 	fset := token.NewFileSet()
 	var files []*ast.File
@@ -58,24 +63,27 @@ func TestGatewayErrorDictionaries(t *testing.T) {
 		t.Errorf("%s: give the Gateway code or message as a constant, forward it, or list it in computedMessages", fset.Position(pos))
 	}
 
-	usedJapanese, usedComputed, codes := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	usedComputed, usedAdmin, codes := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for _, e := range errs {
-		codes[e.code] = true
+		if !isUpperSnakeCase(e.code) {
+			t.Errorf("%s: error code %q must be UPPER_SNAKE_CASE", fset.Position(e.pos), e.code)
+		}
+		if adminOnlyCodes[e.code] {
+			usedAdmin[e.code] = true
+		} else {
+			codes[e.code] = true
+		}
 		if e.message == "" {
 			usedComputed[e.code] = true
-			usedJapanese[e.code] = japanese[e.code] || usedJapanese[e.code]
 			continue
 		}
 		if nonEnglish(e.message) {
-			if !japanese[e.code] {
-				t.Errorf("%s: %s message must be plain English (#4104)", fset.Position(e.pos), e.code)
-			}
-			usedJapanese[e.code] = true
+			t.Errorf("%s: %s message must be plain English (#4104)", fset.Position(e.pos), e.code)
 		}
 	}
-	for code := range japanese {
-		if !usedJapanese[code] {
-			t.Errorf("remove stale Japanese message code %s", code)
+	for code := range adminOnlyCodes {
+		if !usedAdmin[code] {
+			t.Errorf("remove stale admin-only error code %s", code)
 		}
 	}
 	for code := range computedMessages {
@@ -87,13 +95,13 @@ func TestGatewayErrorDictionaries(t *testing.T) {
 	// These 500s use the browser's unknown-outcome recovery message.
 	delete(codes, "ACTION_PREFLIGHT_FAILED")
 	delete(codes, "EXECUTION_FAILED")
+	delete(codes, "INTERNAL_SERVER_ERROR")
 	for code := range codes {
 		key := "error." + code
 		if strings.TrimSpace(en[key]) == "" {
 			t.Errorf("missing English %s", key)
 		}
-		// The browser shows the Japanese server message until it migrates.
-		if strings.TrimSpace(ja[key]) == "" && !japanese[code] {
+		if strings.TrimSpace(ja[key]) == "" {
 			t.Errorf("missing Japanese %s", key)
 		}
 	}
@@ -118,7 +126,7 @@ func writeAppError(w any, status int, code, message string) {}
 func reply() { const message = "日本語" }
 func refuse() ErrorDetail { message := lookup(); return ErrorDetail{Code: "LOCAL", Message: message} }
 func (h *Handler) answer(status int, code, message string) {}
-func serve() { h.answer(400, "METHOD", "Method."); _ = map[string]any{"error": "Flat.", "code": "FLAT"} }
+func serve() { h.answer(400, "METHOD", "Method.") }
 func other() { deny := func(message, code string) {}; _ = deny }
 var keyed = map[string]row{"k": {1, "KEYED", "Keyed."}}`
 	fset := token.NewFileSet()
@@ -132,7 +140,7 @@ var keyed = map[string]row{"k": {1, "KEYED", "Keyed."}}`
 		got = append(got, e.code+"="+e.message)
 	}
 	slices.Sort(got)
-	want := []string{"ACTION_SLEEPING=", "BUSY=%sは休み", "CLOSURE=閉店", "FLAT=Flat.", "KEYED=Keyed.", "METHOD=Method.", "ROW=Row.", "TABLE=Table."}
+	want := []string{"ACTION_SLEEPING=", "BUSY=%sは休み", "CLOSURE=閉店", "KEYED=Keyed.", "METHOD=Method.", "ROW=Row.", "TABLE=Table."}
 	if !slices.Equal(got, want) {
 		t.Errorf("codes = %q, want %q", got, want)
 	}
@@ -146,6 +154,9 @@ var keyed = map[string]row{"k": {1, "KEYED", "Keyed."}}`
 	}
 	if !nonEnglish("閉店") || nonEnglish("Row.") {
 		t.Error("nonEnglish misclassifies text")
+	}
+	if !isUpperSnakeCase("OK_1") || isUpperSnakeCase("name_taken") || isUpperSnakeCase("1_BAD") || isUpperSnakeCase("") {
+		t.Error("isUpperSnakeCase misclassifies code")
 	}
 }
 
@@ -299,13 +310,6 @@ func gatewayErrors(files []*ast.File) (errs []gatewayError, problems []token.Pos
 					check(n.Pos(), n.Args[s.code], n.Args[s.message])
 				}
 			case *ast.CompositeLit:
-				if m, ok := n.Type.(*ast.MapType); ok {
-					key, ok := m.Key.(*ast.Ident)
-					if _, table := structSlots(m.Value); ok && key.Name == "string" && !table {
-						visitFlatBody(n, check)
-						break
-					}
-				}
 				if s, ok := structSlots(n.Type); ok {
 					visitLit(n, s)
 					break
@@ -335,21 +339,6 @@ func gatewayErrors(files []*ast.File) (errs []gatewayError, problems []token.Pos
 		ast.Inspect(file, visit)
 	}
 	return errs, problems
-}
-
-// visitFlatBody checks a map body that puts "code" beside its "error" text.
-func visitFlatBody(lit *ast.CompositeLit, check func(token.Pos, ast.Expr, ast.Expr)) {
-	fields := map[string]ast.Expr{}
-	for _, elt := range lit.Elts {
-		if kv, ok := elt.(*ast.KeyValueExpr); ok {
-			if key, ok := stringLit(kv.Key); ok {
-				fields[key] = kv.Value
-			}
-		}
-	}
-	if code, message := fields["code"], fields["error"]; code != nil && message != nil {
-		check(lit.Pos(), code, message)
-	}
 }
 
 // visitFunc walks a function body with its code and message parameters in scope.
@@ -428,4 +417,17 @@ func nonEnglish(s string) bool {
 	return strings.ContainsFunc(s, func(r rune) bool {
 		return unicode.In(r, unicode.Hiragana, unicode.Katakana, unicode.Han) || (r >= 0xFF01 && r <= 0xFF60)
 	})
+}
+
+func isUpperSnakeCase(code string) bool {
+	if code == "" || code[0] < 'A' || code[0] > 'Z' {
+		return false
+	}
+	for i := 0; i < len(code); i++ {
+		c := code[i]
+		if !((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_') {
+			return false
+		}
+	}
+	return true
 }

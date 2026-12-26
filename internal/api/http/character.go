@@ -37,14 +37,14 @@ type characterProfileResponse struct {
 func (h *Handler) handleGetCharacterProfile(w http.ResponseWriter, r *http.Request) {
 	charID := r.PathValue("id")
 	if charID == "" {
-		writeError(w, http.StatusBadRequest, "character id is required")
+		writeAppError(w, http.StatusBadRequest, "CHARACTER_ID_REQUIRED", "Character ID is required.")
 		return
 	}
 
 	profileView, err := h.characters.GetProfile(r.Context(), charID)
 	if err != nil {
 		if errors.Is(err, corecharacter.ErrNotFound) {
-			writeError(w, http.StatusNotFound, "character not found")
+			writeAppError(w, http.StatusNotFound, "CHARACTER_NOT_FOUND", "Character not found.")
 			return
 		}
 		writeServerError(w, http.StatusInternalServerError, err)
@@ -92,9 +92,9 @@ func (h *Handler) handleGetMyCharacter(w http.ResponseWriter, r *http.Request) {
 	case err == nil:
 		writeJSON(w, http.StatusOK, toCharacterResponse(char))
 	case errors.Is(err, character.ErrNotFound):
-		writeError(w, http.StatusNotFound, "character not found")
+		writeAppError(w, http.StatusNotFound, "CHARACTER_NOT_FOUND", "Character not found.")
 	case errors.Is(err, character.ErrForbidden):
-		writeError(w, http.StatusForbidden, "forbidden: character does not belong to authenticated player")
+		writeAppError(w, http.StatusForbidden, "CHARACTER_FORBIDDEN", "Character does not belong to authenticated player.")
 	default:
 		writeServerError(w, http.StatusInternalServerError, err)
 	}

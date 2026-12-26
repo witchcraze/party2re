@@ -114,7 +114,7 @@ test.describe("English", () => {
   ];
   for (const [name, reply] of unknown) {
     test(`an unknown outcome (${name}) is checked by GET and never resent`, async ({ page }) => {
-      const calls = await play(page, plaza, { [actionKey]: reply, [contextKey]: [{ status: 500, json: { error: "x" } }, { status: 200, json: bank }] });
+      const calls = await play(page, plaza, { [actionKey]: reply, [contextKey]: [{ status: 500, json: { error: { code: "INTERNAL_SERVER_ERROR", message: "x" } } }, { status: 200, json: bank }] });
       await page.getByRole("button", { name: "Bank" }).click();
       await expect(page.locator("#play-status")).toContainText("Could not confirm the result of the command.");
       await expect(page.locator("#play-status")).toContainText("Could not load the game state.");
@@ -153,7 +153,7 @@ test.describe("English", () => {
         { status: 403, json: { success: false, error: { code: "SESSION_REQUIRED", message: "Sign in to do this. An API token cannot be used for this action." }, context: plaza } },
         { status: 200, json: { success: true, action: "scene_enter", result: {}, context: null, context_error: { code: "CONTEXT_REFRESH_FAILED", message: "Could not refresh state. Reload context without resending the action." } } },
       ],
-      [contextKey]: [{ status: 500, json: { error: "down" } }, { status: 200, json: bank }],
+      [contextKey]: [{ status: 500, json: { error: { code: "INTERNAL_SERVER_ERROR", message: "down" } } }, { status: 200, json: bank }],
     });
 
     await page.getByRole("button", { name: "Bank" }).click();
@@ -662,9 +662,9 @@ test.describe("Private results and offered actions", () => {
     const heaven = town({ scene: { location_id: "god", kind: "facility", title: "天界", data: { parent: "town", realm: "heaven", wishes: [] } }, available_actions: [inspectNpc, back] });
     const replies: Reply[] = [
       { status: 200, json: { success: true, action: "npc_inspect", result: { npc_name: "@神", dialogue: "@神「私に頼む前に、己の手でどこまで届くか試してみよ。」", private: true, offered_action: maidWishOffer }, context: heaven } },
-      { status: 500, json: { error: { code: "INTERNAL", message: "boom" } } },
+      { status: 500, json: { error: { code: "INTERNAL_SERVER_ERROR", message: "boom" } } },
     ];
-    await play(page, heaven, { [actionKey]: replies, [contextKey]: { status: 500, json: { error: "down" } } });
+    await play(page, heaven, { [actionKey]: replies, [contextKey]: { status: 500, json: { error: { code: "INTERNAL_SERVER_ERROR", message: "down" } } } });
 
     await page.getByRole("button", { name: "Examine" }).click();
     await expect(page.getByRole("button", { name: "Hire a maid" })).toBeVisible();

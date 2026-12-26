@@ -126,7 +126,7 @@ func (h *Handler) handleGetPlayerContext(w http.ResponseWriter, r *http.Request)
 		result, err := h.playerContext.Query(r.Context(), char.ID, player.ID)
 		if err != nil {
 			if errors.Is(err, playercontext.ErrNavigationForbidden) {
-				writeError(w, http.StatusForbidden, "navigation actor is not owned")
+				writeAppError(w, http.StatusForbidden, "CHARACTER_FORBIDDEN", "Navigation actor is not owned.")
 			} else {
 				writeServerError(w, http.StatusInternalServerError, err)
 			}

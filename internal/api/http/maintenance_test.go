@@ -122,6 +122,10 @@ func TestMaintenanceEndpoints(t *testing.T) {
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("expected 400 Bad Request, got %d: %s", rec.Code, rec.Body.String())
 		}
+		var resp apihttp.StructuredErrorResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil || resp.Error.Code != "MAINTENANCE_INVALID_MESSAGE" {
+			t.Fatalf("expected MAINTENANCE_INVALID_MESSAGE error, got %s (%v)", rec.Body.String(), err)
+		}
 	})
 
 	t.Run("POST /admin/maintenance enables maintenance with valid key", func(t *testing.T) {
@@ -149,6 +153,19 @@ func TestMaintenanceEndpoints(t *testing.T) {
 		if rec.Code != http.StatusServiceUnavailable {
 			t.Fatalf("expected 503 Service Unavailable, got %d: %s", rec.Code, rec.Body.String())
 		}
+		if rec.Header().Get("Retry-After") != "300" {
+			t.Errorf("Retry-After = %q, want 300", rec.Header().Get("Retry-After"))
+		}
+		var body struct {
+			Error            apihttp.ErrorDetail `json:"error"`
+			EstimatedEndTime *time.Time          `json:"estimated_end_time"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatalf("decode maintenance body: %v", err)
+		}
+		if body.Error.Code != "MAINTENANCE_MODE" || body.Error.Message != "Emergency maintenance" {
+			t.Errorf("maintenance error = %+v", body.Error)
+		}
 	})
 
 	t.Run("maintenanceMiddleware blocks whitespace-only Bearer token with 503", func(t *testing.T) {
@@ -159,6 +176,19 @@ func TestMaintenanceEndpoints(t *testing.T) {
 
 		if rec.Code != http.StatusServiceUnavailable {
 			t.Fatalf("expected 503 Service Unavailable, got %d: %s", rec.Code, rec.Body.String())
+		}
+		if rec.Header().Get("Retry-After") != "300" {
+			t.Errorf("Retry-After = %q, want 300", rec.Header().Get("Retry-After"))
+		}
+		var body struct {
+			Error            apihttp.ErrorDetail `json:"error"`
+			EstimatedEndTime *time.Time          `json:"estimated_end_time"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatalf("decode maintenance body: %v", err)
+		}
+		if body.Error.Code != "MAINTENANCE_MODE" || body.Error.Message != "Emergency maintenance" {
+			t.Errorf("maintenance error = %+v", body.Error)
 		}
 	})
 
@@ -171,6 +201,19 @@ func TestMaintenanceEndpoints(t *testing.T) {
 
 		if rec.Code != http.StatusServiceUnavailable {
 			t.Fatalf("expected 503 Service Unavailable, got %d: %s", rec.Code, rec.Body.String())
+		}
+		if rec.Header().Get("Retry-After") != "300" {
+			t.Errorf("Retry-After = %q, want 300", rec.Header().Get("Retry-After"))
+		}
+		var body struct {
+			Error            apihttp.ErrorDetail `json:"error"`
+			EstimatedEndTime *time.Time          `json:"estimated_end_time"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatalf("decode maintenance body: %v", err)
+		}
+		if body.Error.Code != "MAINTENANCE_MODE" || body.Error.Message != "Emergency maintenance" {
+			t.Errorf("maintenance error = %+v", body.Error)
 		}
 	})
 

@@ -158,11 +158,11 @@ func TestBearerAuthenticationFailure(t *testing.T) {
 		body       string
 		cause      string
 	}{
-		{"invalid", credential, errors.Join(coreplayer.ErrAuthentication, errors.New("internal lookup context")), http.StatusUnauthorized, `{"error":"invalid session"}`, ""},
-		{"banned", credential, coreplayer.ErrPlayerBanned, http.StatusForbidden, `{"error":"player account is banned"}`, ""},
-		{"lookup failed", credential, &net.OpError{Op: "read", Net: "tcp", Err: errors.New("connection refused")}, http.StatusInternalServerError, `{"error":"internal server error"}`, "read tcp: connection refused"},
-		{"credential in cause", credential, &net.OpError{Op: "read", Net: "tcp", Err: errors.New("lookup failed for " + credential)}, http.StatusInternalServerError, `{"error":"internal server error"}`, redactedCause},
-		{"short credential", "e", &net.OpError{Op: "read", Net: "tcp", Err: errors.New("connection refused")}, http.StatusInternalServerError, `{"error":"internal server error"}`, redactedCause},
+		{"invalid", credential, errors.Join(coreplayer.ErrAuthentication, errors.New("internal lookup context")), http.StatusUnauthorized, `{"error":{"code":"INVALID_SESSION","message":"Invalid session."}}`, ""},
+		{"banned", credential, coreplayer.ErrPlayerBanned, http.StatusForbidden, `{"error":{"code":"PLAYER_BANNED","message":"Player account is banned."}}`, ""},
+		{"lookup failed", credential, &net.OpError{Op: "read", Net: "tcp", Err: errors.New("connection refused")}, http.StatusInternalServerError, `{"error":{"code":"INTERNAL_SERVER_ERROR","message":"Internal server error."}}`, "read tcp: connection refused"},
+		{"credential in cause", credential, &net.OpError{Op: "read", Net: "tcp", Err: errors.New("lookup failed for " + credential)}, http.StatusInternalServerError, `{"error":{"code":"INTERNAL_SERVER_ERROR","message":"Internal server error."}}`, redactedCause},
+		{"short credential", "e", &net.OpError{Op: "read", Net: "tcp", Err: errors.New("connection refused")}, http.StatusInternalServerError, `{"error":{"code":"INTERNAL_SERVER_ERROR","message":"Internal server error."}}`, redactedCause},
 	} {
 		for _, level := range []slog.Level{slog.LevelInfo, slog.LevelDebug} {
 			t.Run(tc.name+"/"+level.String(), func(t *testing.T) {
@@ -212,7 +212,7 @@ func TestLoginLookupFailureResponse(t *testing.T) {
 	req := jsonRequest(t, http.MethodPost, "/sessions", `{"username":"alice","password":"`+password+`"}`)
 	rec := httptest.NewRecorder()
 	h.Router().ServeHTTP(rec, req)
-	if rec.Code != http.StatusInternalServerError || strings.TrimSpace(rec.Body.String()) != `{"error":"internal server error"}` {
+	if rec.Code != http.StatusInternalServerError || strings.TrimSpace(rec.Body.String()) != `{"error":{"code":"INTERNAL_SERVER_ERROR","message":"Internal server error."}}` {
 		t.Fatalf("lookup failure response = %d %s", rec.Code, rec.Body.String())
 	}
 	got := logs.String()
@@ -237,7 +237,7 @@ func TestLogoutFailureResponse(t *testing.T) {
 			credential: credential,
 			err:        &net.OpError{Op: "read", Net: "tcp", Err: errors.New("connection refused")},
 			wantStatus: http.StatusInternalServerError,
-			wantBody:   `{"error":"internal server error"}`,
+			wantBody:   `{"error":{"code":"INTERNAL_SERVER_ERROR","message":"Internal server error."}}`,
 			cause:      "read tcp: connection refused",
 		},
 		{
@@ -245,7 +245,7 @@ func TestLogoutFailureResponse(t *testing.T) {
 			credential: credential,
 			err:        &net.OpError{Op: "read", Net: "tcp", Err: errors.New("revoke failed for " + credential)},
 			wantStatus: http.StatusInternalServerError,
-			wantBody:   `{"error":"internal server error"}`,
+			wantBody:   `{"error":{"code":"INTERNAL_SERVER_ERROR","message":"Internal server error."}}`,
 			cause:      redactedCause,
 		},
 		{
@@ -253,7 +253,7 @@ func TestLogoutFailureResponse(t *testing.T) {
 			credential: "e",
 			err:        &net.OpError{Op: "read", Net: "tcp", Err: errors.New("connection refused")},
 			wantStatus: http.StatusInternalServerError,
-			wantBody:   `{"error":"internal server error"}`,
+			wantBody:   `{"error":{"code":"INTERNAL_SERVER_ERROR","message":"Internal server error."}}`,
 			cause:      redactedCause,
 		},
 		{
@@ -261,7 +261,7 @@ func TestLogoutFailureResponse(t *testing.T) {
 			credential: credential,
 			err:        coreplayer.ErrInvalidSession,
 			wantStatus: http.StatusUnauthorized,
-			wantBody:   `{"error":"session is invalid"}`,
+			wantBody:   `{"error":{"code":"INVALID_SESSION","message":"Session is invalid."}}`,
 		},
 	} {
 		for _, level := range []slog.Level{slog.LevelInfo, slog.LevelDebug} {

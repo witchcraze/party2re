@@ -89,14 +89,14 @@ type playerListEntry struct {
 func (h *Handler) handleGetPlayerList(w http.ResponseWriter, r *http.Request) {
 	order := r.URL.Query().Get("order")
 	if order != "" && order != "asc" && order != "desc" {
-		writeError(w, http.StatusBadRequest, "invalid order")
+		writeAppError(w, http.StatusBadRequest, "RANKING_INVALID_ORDER", "Invalid order.")
 		return
 	}
 	limit, offset := parsePaginationParams(r)
 	page, err := h.rankings.GetPlayerList(r.Context(), r.URL.Query().Get("sort"), order == "desc", limit, offset)
 	if err != nil {
 		if errors.Is(err, ranking.ErrInvalidPlayerListColumn) {
-			writeError(w, http.StatusBadRequest, "invalid player list column")
+			writeAppError(w, http.StatusBadRequest, "RANKING_INVALID_COLUMN", "Invalid player list column.")
 			return
 		}
 		writeServerError(w, http.StatusInternalServerError, err)
@@ -133,13 +133,13 @@ func (h *Handler) handleGetLegendCategory(w http.ResponseWriter, r *http.Request
 	catStr := r.PathValue("category")
 	category := ranking.LegendCategory(catStr)
 	if !ranking.IsValidLegendCategory(category) {
-		writeError(w, http.StatusBadRequest, "invalid legend category")
+		writeAppError(w, http.StatusBadRequest, "RANKING_INVALID_LEGEND_CATEGORY", "Invalid legend category.")
 		return
 	}
 	page, err := h.rankings.GetLegendCategory(r.Context(), category)
 	if err != nil {
 		if errors.Is(err, ranking.ErrInvalidLegendCategory) {
-			writeError(w, http.StatusBadRequest, "invalid legend category")
+			writeAppError(w, http.StatusBadRequest, "RANKING_INVALID_LEGEND_CATEGORY", "Invalid legend category.")
 			return
 		}
 		writeServerError(w, http.StatusInternalServerError, err)
@@ -152,7 +152,7 @@ func (h *Handler) handleGetRankingByType(w http.ResponseWriter, r *http.Request)
 	typeStr := r.PathValue("type")
 	rankingType := ranking.RankingType(typeStr)
 	if !ranking.IsValidRankingType(rankingType) {
-		writeError(w, http.StatusBadRequest, "invalid ranking type")
+		writeAppError(w, http.StatusBadRequest, "RANKING_INVALID_TYPE", "Invalid ranking type.")
 		return
 	}
 
@@ -160,7 +160,7 @@ func (h *Handler) handleGetRankingByType(w http.ResponseWriter, r *http.Request)
 	page, err := h.rankings.GetRankingByType(r.Context(), rankingType, limit, offset)
 	if err != nil {
 		if errors.Is(err, ranking.ErrInvalidRankingType) {
-			writeError(w, http.StatusBadRequest, "invalid ranking type")
+			writeAppError(w, http.StatusBadRequest, "RANKING_INVALID_TYPE", "Invalid ranking type.")
 			return
 		}
 		writeServerError(w, http.StatusInternalServerError, err)
@@ -192,7 +192,7 @@ func (h *Handler) handleRefreshRankings(w http.ResponseWriter, r *http.Request) 
 	if req.RankingType != "" {
 		rt := ranking.RankingType(req.RankingType)
 		if !ranking.IsValidRankingType(rt) {
-			writeError(w, http.StatusBadRequest, "invalid ranking type")
+			writeAppError(w, http.StatusBadRequest, "RANKING_INVALID_TYPE", "Invalid ranking type.")
 			return
 		}
 		if err := h.rankings.RefreshSnapshot(r.Context(), rt); err != nil {

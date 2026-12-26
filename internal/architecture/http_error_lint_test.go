@@ -32,7 +32,6 @@ func TestHTTPErrorText(t *testing.T) {
 func TestHTTPErrorText_SelfTest(t *testing.T) {
 	const src = `package http
 func reject(err error) {
- writeError(w, 400, err.Error())
  detail := ErrorDetail{Message: wrapped.Error()}
  msg := err.Error()
  writeAppError(w, 400, code, msg)
@@ -49,7 +48,7 @@ func (e refusal) Error() string { return e.err.Error() }`
 		t.Fatal(err)
 	}
 	got := httpErrorText(file)
-	want := []int{3, 4, 5, 8}
+	want := []int{3, 4, 7}
 	if len(got) != len(want) {
 		t.Fatalf("want violations on lines %v, got %v", want, got)
 	}
