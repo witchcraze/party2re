@@ -1399,6 +1399,18 @@ func TestCaptureScreenshot_DatabaseConcurrencyAndFeedCap(t *testing.T) {
 	if feed.Total != contest.MaxScreenshotFeedEntries || feed.Items[0].Capture.Title != fmt.Sprintf("Feed-%d", contest.MaxScreenshotFeedEntries-1) {
 		t.Fatalf("expected feed capped at %d newest-first, got total=%d first=%+v", contest.MaxScreenshotFeedEntries, feed.Total, feed.Items[0])
 	}
+
+	// The album and the public copy are independent: the feed dropped this character's
+	// oldest copies without touching the album, and deleting a photo leaves the feed alone.
+	if photos, err = svc.ListPhotos(ctx, char.ID); err != nil || len(photos) != contest.MaxPhotosPerCharacter {
+		t.Fatalf("album after feed trimming = %d photos, err=%v", len(photos), err)
+	}
+	if err := svc.DeletePhoto(ctx, char.ID, photos[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if feed, err = svc.ListScreenshotFeed(ctx, 10, 0); err != nil || feed.Total != contest.MaxScreenshotFeedEntries {
+		t.Fatalf("feed after deleting a photo = %d, err=%v", feed.Total, err)
+	}
 }
 
 func TestCaptureScreenshot_MultiCharacterFeedCapConcurrency_DatabaseIntegration(t *testing.T) {

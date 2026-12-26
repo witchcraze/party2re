@@ -32,19 +32,18 @@ Each box's copy belongs to its owner, not to the counterpart's identity (legacy 
 
 #### Letter throttling, retention and body length
 
-- **Legacy rule** (`lib/system.cgi:1055–1087`, `lib/home.cgi:379–402`): a letter is rejected when the newest letter in the recipient's box came from the same sender and `latest time + $bad_time > now`; guild letters use the same routine, and a letter from another sender ends the wait. Each box keeps at most `$max_log` entries; the recipient's box and the sender's log are trimmed separately.
+- **Legacy rule** (`lib/system.cgi:1055–1087`, `lib/home.cgi:379–402`): a letter is rejected when the newest letter in the recipient's box came from the same sender and `latest time + $bad_time > now`; guild letters use the same routine, and a letter from another sender ends the wait.
 - **Value provenance:** tracked `config.cgi` and template `config.cgi_origin` agree on `$bad_time = 30` and `$max_comment = 500`; `$max_log` is 30 in the tracked file and 999 in the template (see [phrases](#3-companion-greeting-phrases--resident-companions-character_companion_phrases-home_members)). Live values are unverified.
 - **Decision (#1126) — throttle:** compare sender/recipient character IDs against the newest letter the recipient has not deleted (by `created_at`, then `id`); the recipient deleting it removes it from the check, the sender deleting their copy does not. The wait is configurable ([setting](../development/environment-variables.md#optional-variables)). A guild callout stops at that recipient ([Guild](guild.md#broadcast-callouts-よびかける)); other guild notices are dropped best-effort.
-- **Decision (#1126) — retention:** each box keeps the newest N ([setting](../development/environment-variables.md#optional-variables)). Delivery always succeeds; the oldest letters leave that box even when unread, through the owner's deletion flag. Lowering N shortens a box on its next send.
+- **Decision (#1126) — retention:** as in legacy, each box is trimmed separately to its newest N ([setting](../development/environment-variables.md#optional-variables)), unread letters included, so a full box never refuses a letter.
 - **Decision (#1126) — body length** (`lib/system.cgi:700–725`): configurable ([setting](../development/environment-variables.md#optional-variables)), also for guild notices. Line breaks are removed. The limit counts the length after legacy HTML escaping (`&`, `;`, `,` count 5; `<`, `>` 4; `"` 6). Legacy also counted the `＠てがみをかく>宛先` text; Go takes the recipient separately.
 
 ### 3. Companion Greeting Phrases & Resident Companions (`character_companion_phrases`, `home_members`)
 
 Resident companions combine ranch monsters at home and Heaven Wish NPC companions; both share the ranch operations and home capacity ([Monster](monster.md)). Teaching with no resident is rejected, as in legacy.
 
-- **Legacy rule** (`lib/home.cgi:443–477`): the phrase list belongs to the character, not a pet. A new phrase goes to the head, duplicates are separate entries, and the list keeps at most `$max_log`, so teaching is never rejected for capacity. Removal by text removes only the first match (the newest duplicate).
-- **Capacity provenance:** the `config.cgi` tracked until commit `0713fcc` (2023-03-09) sets `$max_log = 30`. That commit added the template `config.cgi_origin`, which changes only `max_entry`, `max_login` and `max_log` to 999, so 999 is treated as a distribution default. The live value is unverified.
-- **Decision (#1125):** keep at most N phrases per character ([setting](../development/environment-variables.md#optional-variables)). At capacity, teaching succeeds and removes the oldest in the same serialized transaction. Lowering N shortens the list on the next teach; there is no startup trim.
+- **Capacity provenance:** the `config.cgi` tracked until commit `0713fcc` (2023-03-09) sets `$max_log = 30`. That commit added the template `config.cgi_origin`, which changes only `max_entry`, `max_login` and `max_log` to 999, so 999 is treated as a distribution default. The live value is unverified. **Decision (#4646):** letters, phrases and place logs default to 30; the trajectory and the public screenshot feed keep 999.
+- **Decision (#1125):** the list belongs to the character, not a pet, and keeps its newest N phrases ([setting](../development/environment-variables.md#optional-variables)), as in legacy (`lib/home.cgi:443–477`).
 
 ### 4. Remote Depot & Inventory Item Usage (`＠つかう`)
 

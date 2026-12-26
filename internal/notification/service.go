@@ -53,7 +53,6 @@ func (s *Service) PublishNews(ctx context.Context, category, title, content stri
 		Title:       title,
 		Content:     content,
 		PublishedAt: now,
-		CreatedAt:   now,
 	}
 	if err := s.newsRepo.CreateNews(ctx, article); err != nil {
 		return NewsArticle{}, err
@@ -80,4 +79,11 @@ func (s *Service) ListNews(ctx context.Context, limit, offset int) (NewsListResu
 	}
 
 	return pagination.NewPage(articles, total, limit, offset), nil
+}
+
+// DeleteExpiredNews removes articles older than NewsRetention. It runs on the
+// worker, because deleting inside the reported action's transaction would make
+// unrelated actions wait for each other on the oldest rows.
+func (s *Service) DeleteExpiredNews(ctx context.Context) error {
+	return s.newsRepo.DeleteNewsBefore(ctx, s.nowFunc().UTC().Add(-NewsRetention), expiryBatch)
 }

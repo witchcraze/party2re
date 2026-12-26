@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -37,7 +38,6 @@ func TestNotificationRepository_Database(t *testing.T) {
 			Title:       "Big Update Released",
 			Content:     "New dungeons and items available!",
 			PublishedAt: now,
-			CreatedAt:   now,
 		}
 
 		err = repo.CreateNews(ctx, article)
@@ -71,4 +71,65 @@ func TestNotificationRepository_Database(t *testing.T) {
 			t.Errorf("created article not found in list")
 		}
 	})
+}
+
+func TestNewsRetention(t *testing.T) {
+	db := database.CreateTestDatabase(t, "news_articles")
+	ctx := t.Context()
+	repo, err := database.NewNotificationRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cutoff := time.Date(2026, 9, 27, 12, 0, 0, 0, time.UTC)
+	add := func(ctx context.Context, id string, at time.Time) error {
+		return repo.CreateNews(ctx, notification.NewsArticle{ID: id, Category: "c", Title: "t", Content: "t", PublishedAt: at})
+	}
+	ids := func() []string {
+		t.Helper()
+		var out []string
+		for offset := 0; ; offset++ { // one row per page: ties must not move between pages
+			page, total, err := repo.ListNews(ctx, 1, offset)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(page) == 0 {
+				if total != len(out) {
+					t.Fatalf("total = %d, listed %v", total, out)
+				}
+				return out
+			}
+			out = append(out, page[0].ID)
+		}
+	}
+	for id, at := range map[string]time.Time{
+		"new-b": cutoff.Add(time.Hour), "new-a": cutoff.Add(time.Hour), "exact": cutoff,
+		"old-1": cutoff.Add(-3 * time.Hour), "old-2": cutoff.Add(-2 * time.Hour), "old-3": cutoff.Add(-time.Microsecond),
+	} {
+		if err := add(ctx, id, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// A full batch removes the oldest first and leaves the rest for the next sweep.
+	if err := repo.DeleteNewsBefore(ctx, cutoff, 2); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := ids(), []string{"new-a", "new-b", "exact", "old-3"}; !slices.Equal(got, want) {
+		t.Fatalf("after one batch = %v, want %v", got, want)
+	}
+
+	// Actions still holding uncommitted news neither block the sweep nor lose their line.
+	if err := database.RunInTx(ctx, db, func(txCtx context.Context) error {
+		if err := add(txCtx, "pending", cutoff.Add(2*time.Hour)); err != nil {
+			return err
+		}
+		sweepCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+		return repo.DeleteNewsBefore(sweepCtx, cutoff, 500)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := ids(), []string{"pending", "new-a", "new-b", "exact"}; !slices.Equal(got, want) {
+		t.Fatalf("after the sweep = %v, want %v", got, want)
+	}
 }

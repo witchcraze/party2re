@@ -8,7 +8,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 )
 
-// MaxMemories is the number of newest trajectory entries shown (legacy $max_log).
+// MaxMemories is the number of newest trajectory entries kept per character (legacy $max_log).
 const MaxMemories = 999
 
 // Memory is one trajectory entry with the character's state when it was written.

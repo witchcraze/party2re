@@ -51,6 +51,15 @@ func (m *mockNewsRepo) ListNews(ctx context.Context, limit, offset int) ([]NewsA
 	return res, len(res), nil
 }
 
+func (m *mockNewsRepo) DeleteNewsBefore(_ context.Context, cutoff time.Time, _ int) error {
+	for id, a := range m.articles {
+		if a.PublishedAt.Before(cutoff) {
+			delete(m.articles, id)
+		}
+	}
+	return nil
+}
+
 func TestNewsService(t *testing.T) {
 	ctx := context.Background()
 	newsRepo := newMockNewsRepo()
@@ -127,4 +136,23 @@ func TestNewsService(t *testing.T) {
 			t.Errorf("content = %q, want normalized multiline", article.Content)
 		}
 	})
+}
+
+func TestDeleteExpiredNewsKeepsExactlyNinetyDays(t *testing.T) {
+	now := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
+	repo := newMockNewsRepo()
+	service, err := NewService(repo, WithNowFunc(func() time.Time { return now }))
+	if err != nil {
+		t.Fatal(err)
+	}
+	limit := now.AddDate(0, 0, -90)
+	for id, at := range map[string]time.Time{"newer": limit.Add(time.Microsecond), "exact": limit, "older": limit.Add(-time.Microsecond)} {
+		repo.articles[id] = NewsArticle{ID: id, PublishedAt: at}
+	}
+	if err := service.DeleteExpiredNews(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, gone := repo.articles["older"]; gone || len(repo.articles) != 2 {
+		t.Fatalf("kept %v, want newer and exact", repo.articles)
+	}
 }

@@ -18918,10 +18918,6 @@
           "content": {
             "type": "string"
           },
-          "created_at": {
-            "format": "date-time",
-            "type": "string"
-          },
           "id": {
             "type": "string"
           },
@@ -18938,8 +18934,7 @@
           "category",
           "title",
           "content",
-          "published_at",
-          "created_at"
+          "published_at"
         ],
         "type": "object"
       },
