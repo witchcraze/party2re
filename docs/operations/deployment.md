@@ -120,6 +120,35 @@ docker compose up -d
 
 Do not start the new image if `migrate.sh` reports an error.
 
+## Storage growth
+
+Measure a running stack twice, at least a day apart, and compare the results.
+The script reads only totals, never row contents, keys or values:
+
+```sh
+COMPOSE_FILE="$PWD/compose.yaml" party2re/scripts/storage_usage.sh > before.tsv
+COMPOSE_FILE="$PWD/compose.yaml" party2re/scripts/storage_usage.sh > after.tsv
+party2re/scripts/storage_usage.sh compare before.tsv after.tsv
+```
+
+- `days_until_full` uses only the free disk space, so it includes everything else on that disk.
+- MariaDB files do not shrink when rows are deleted. `sql.reusable` is space that new rows fill before the files grow.
+- Row counts are estimates that MariaDB updates in the background.
+
+To estimate another retention period or number of players, take a table's bytes
+per row (`data` + `index`, divided by `rows`):
+
+- A table that is [cleaned up by age](../architecture/transient-run-state.md#individual-settlement-and-recovery)
+  stops growing, so its daily change does not show the inflow. Rows per day are `rows` divided by the retention days,
+  and the space needed is rows per day × bytes per row × the new retention days.
+- For a table that only grows, multiply its daily change by the number of days.
+- Rows per day grow with the number of active players.
+
+Keep more space free than this estimate. While the cleanup is stopped, each day adds
+another day of rows. Valkey writes a new append-only file beside the old one, which
+can reach 64 MiB or twice its last rewritten size first. Each local backup, and a
+restore, needs up to the full size of the volumes again.
+
 ## Existing MariaDB and Valkey
 
 To use servers you already run, apply `migrations/*.sql` in filename order to
