@@ -126,3 +126,70 @@ func TestAlchemyRepositoryLifecycle(t *testing.T) {
 		t.Errorf("expected CompAlc == true, got false")
 	}
 }
+
+func TestAlchemyRepositoryDiscoveredRecipesOrder(t *testing.T) {
+	db := OpenTestDB(t)
+
+	ctx := context.Background()
+	alcRepo, err := NewAlchemyRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	char, err := CreateTestCharacter(ctx, db, "Alchemy Order Test")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t1 := time.Date(2026, 1, 1, 0, 0, 1, 0, time.UTC)
+	t2 := time.Date(2026, 1, 1, 0, 0, 2, 0, time.UTC)
+	t3 := time.Date(2026, 1, 1, 0, 0, 3, 0, time.UTC)
+	seed := []struct {
+		id string
+		at time.Time
+	}{
+		{"recipe-113", t1},
+		{"recipe-050", t2},
+		{"recipe-010", t2},
+		{"recipe-001", t3},
+	}
+	for _, s := range seed {
+		if _, err := db.ExecContext(ctx,
+			"INSERT INTO character_alchemy_recipes (character_id, recipe_id, is_crafted, discovered_at) VALUES (?, ?, FALSE, ?)",
+			char.ID, s.id, s.at,
+		); err != nil {
+			t.Fatalf("seed %s: %v", s.id, err)
+		}
+	}
+
+	want := []string{"recipe-113", "recipe-010", "recipe-050", "recipe-001"}
+	assertOrder := func(label string, got []alchemy.DiscoveredRecipe) {
+		t.Helper()
+		if len(got) != len(want) {
+			t.Fatalf("%s len = %d, want %d", label, len(got), len(want))
+		}
+		for i, wantID := range want {
+			if got[i].RecipeID != wantID {
+				t.Errorf("%s[%d].RecipeID = %q, want %q", label, i, got[i].RecipeID, wantID)
+			}
+		}
+	}
+
+	recipes, err := alcRepo.GetDiscoveredRecipes(ctx, char.ID)
+	if err != nil {
+		t.Fatalf("GetDiscoveredRecipes: %v", err)
+	}
+	assertOrder("initial", recipes)
+
+	if err := alcRepo.MarkRecipeCrafted(ctx, char.ID, "recipe-113"); err != nil {
+		t.Fatalf("MarkRecipeCrafted: %v", err)
+	}
+	recipes, err = alcRepo.GetDiscoveredRecipes(ctx, char.ID)
+	if err != nil {
+		t.Fatalf("GetDiscoveredRecipes after craft: %v", err)
+	}
+	assertOrder("after craft", recipes)
+	if !recipes[0].IsCrafted {
+		t.Errorf("expected recipes[0] (recipe-113) to be crafted")
+	}
+}

@@ -128,3 +128,58 @@ func TestSynthesize_FirstCraftHidesProductUntilClaim(t *testing.T) {
 		t.Errorf("crafted recipe must be public: %+v", res.Recipe)
 	}
 }
+
+func TestGetCompendium_LearnedOrderAndCraftStability(t *testing.T) {
+	ctx := context.Background()
+	now := time.Now().UTC()
+	svc, _, _, _, char := setupTestService(t, &now)
+
+	// Learn in reverse ID order: rec-super-herb before rec-dragon-grass.
+	if err := svc.repo.SaveDiscoveredRecipe(ctx, char.ID, "rec-super-herb", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.repo.SaveDiscoveredRecipe(ctx, char.ID, "rec-dragon-grass", false); err != nil {
+		t.Fatal(err)
+	}
+
+	wantOrder := []string{"rec-super-herb", "rec-dragon-grass"}
+	checkOrder := func(label string, comp Compendium, wantCrafted, wantPct int) {
+		t.Helper()
+		if comp.TotalRecipes != 2 || comp.LearnedCount != 2 || comp.CraftedCount != wantCrafted || comp.CompletionPercentage != wantPct {
+			t.Fatalf("%s counts = %+v, want total=2 learned=2 crafted=%d pct=%d", label, comp, wantCrafted, wantPct)
+		}
+		if len(comp.Entries) != len(wantOrder) {
+			t.Fatalf("%s len(entries) = %d, want %d", label, len(comp.Entries), len(wantOrder))
+		}
+		for i, wantID := range wantOrder {
+			if comp.Entries[i].RecipeID != wantID {
+				t.Errorf("%s entries[%d].RecipeID = %q, want %q", label, i, comp.Entries[i].RecipeID, wantID)
+			}
+		}
+	}
+
+	comp, err := svc.GetCompendium(ctx, char.ID)
+	if err != nil {
+		t.Fatalf("GetCompendium: %v", err)
+	}
+	checkOrder("GetCompendium", comp, 0, 0)
+
+	viewRes, err := svc.ViewRecipes(ctx, char.ID)
+	if err != nil {
+		t.Fatalf("ViewRecipes: %v", err)
+	}
+	checkOrder("ViewRecipes", viewRes.Compendium, 0, 0)
+
+	// Crafting the first-learned recipe must keep its position unchanged.
+	if err := svc.repo.MarkRecipeCrafted(ctx, char.ID, "rec-super-herb"); err != nil {
+		t.Fatal(err)
+	}
+	comp, err = svc.GetCompendium(ctx, char.ID)
+	if err != nil {
+		t.Fatalf("GetCompendium after craft: %v", err)
+	}
+	checkOrder("after craft", comp, 1, 50)
+	if !comp.Entries[0].IsCrafted || comp.Entries[1].IsCrafted {
+		t.Errorf("crafted flags = [%v, %v], want [true, false]", comp.Entries[0].IsCrafted, comp.Entries[1].IsCrafted)
+	}
+}

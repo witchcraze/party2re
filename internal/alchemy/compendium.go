@@ -163,19 +163,15 @@ func (s *Service) GetCompendium(ctx context.Context, characterID string) (Compen
 	if err != nil {
 		return Compendium{}, err
 	}
-	discoveredMap := make(map[string]DiscoveredRecipe, len(discovered))
-	for _, d := range discovered {
-		discoveredMap[d.RecipeID] = d
-	}
 
-	all := s.recipes.All()
+	totalRecipes := len(s.recipes.All())
 	entries := make([]CompendiumEntry, 0, len(discovered))
 	craftedCount := 0
 	learnedCount := len(discovered)
 
-	for _, r := range all {
-		d, isLearned := discoveredMap[r.ID]
-		if !isLearned {
+	for _, d := range discovered {
+		r, err := s.recipes.FindByID(d.RecipeID)
+		if err != nil {
 			continue
 		}
 		entry := CompendiumEntry{
@@ -197,8 +193,8 @@ func (s *Service) GetCompendium(ctx context.Context, characterID string) (Compen
 	}
 
 	pct := 0
-	if len(all) > 0 {
-		pct = (craftedCount * 100) / len(all)
+	if totalRecipes > 0 {
+		pct = (craftedCount * 100) / totalRecipes
 	}
 
 	state, err := s.repo.GetSynthesisState(ctx, characterID)
@@ -207,7 +203,7 @@ func (s *Service) GetCompendium(ctx context.Context, characterID string) (Compen
 	}
 
 	return Compendium{
-		TotalRecipes:         len(all),
+		TotalRecipes:         totalRecipes,
 		LearnedCount:         learnedCount,
 		CraftedCount:         craftedCount,
 		CompletionPercentage: pct,
