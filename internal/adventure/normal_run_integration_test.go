@@ -58,12 +58,12 @@ func (p *normalPenalty) ExtendLockUntil(_ context.Context, category, _ string, u
 }
 
 type normalHistory struct {
-	adventure.Repository
+	*database.AdventureRepository
 	fail atomic.Bool
 }
 
 func (r *normalHistory) Save(ctx context.Context, v adventure.Adventure) error {
-	if err := r.Repository.Save(ctx, v); err != nil {
+	if err := r.AdventureRepository.Save(ctx, v); err != nil {
 		return err
 	}
 	if r.fail.Load() {
@@ -177,7 +177,7 @@ func newNormalFixture(t *testing.T, count int) *normalFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &normalFixture{db: db, customs: customs, chars: chars, invs: invs, equips: equipment, jobs: jobs, depots: depots, history: &normalHistory{Repository: history}, store: &normalStore{Store: runRepo}, clock: &normalClock{}, penalty: &normalPenalty{}, rng: &normalRNG{}}
+	f := &normalFixture{db: db, customs: customs, chars: chars, invs: invs, equips: equipment, jobs: jobs, depots: depots, history: &normalHistory{AdventureRepository: history}, store: &normalStore{Store: runRepo}, clock: &normalClock{}, penalty: &normalPenalty{}, rng: &normalRNG{}}
 	f.clock.nanos.Store(time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC).UnixNano())
 	for range count {
 		c, err := database.CreateTestCharacterWithFunds(context.Background(), db, id.New()[:8], 100)
@@ -213,8 +213,17 @@ func (f *normalFixture) restart(t *testing.T) {
 	}
 }
 
+// unlockModes saves every mode unlock for the room creator.
+func (f *normalFixture) unlockModes(t *testing.T) {
+	t.Helper()
+	if err := f.history.SaveRecordUnlocks(t.Context(), f.actors[0].ID, adventure.RecordUnlocks{Try: true, Calm: true, Hard: true}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func (f *normalFixture) enter(t *testing.T, mode string) runhost.Receipt {
 	t.Helper()
+	f.unlockModes(t)
 	c := f.actors[0]
 	r, err := f.svc.Enroll(context.Background(), c.PlayerID, "start", runhost.Admission{ActorID: c.ID, Name: "solo-quest", StageID: adventure.StarterAdventure, Mode: mode, Speed: 3})
 	if err != nil {

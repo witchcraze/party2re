@@ -32,6 +32,7 @@ type NormalRunService interface {
 	ReplaySolo(context.Context, string, string, runhost.Admission) (*runhost.Receipt, error)
 	EnterParty(ctx context.Context, player, actor, partyID string) (runhost.Receipt, error)
 	ReplayParty(ctx context.Context, player, actor, partyID string) (*runhost.Receipt, error)
+	CrawlModes(ctx context.Context, actor string) ([]string, error)
 }
 
 type runParams struct {
@@ -71,16 +72,33 @@ func (p soloStartParams) commandID() string { return p.CommandID }
 
 // admission is the solo room's admission; a one-member room keeps the form's
 // password and 見学可, which gate only spectating.
-func (p soloStartParams) admission(actor, mode string) runhost.Admission {
+func (p soloStartParams) admission(actor string) runhost.Admission {
 	return runhost.Admission{
 		ActorID:         actor,
 		Name:            p.Name,
 		StageID:         p.StageID,
-		Mode:            mode,
 		Speed:           p.Speed,
 		AllowSpectators: allowsVisitors(p.AllowSpectators),
 		Password:        p.Password,
 	}
+}
+
+// adventureStartParams adds the Adventure form's モード (quest.cgi:311–316,356).
+type adventureStartParams struct {
+	soloStartParams
+	Mode string `json:"mode"`
+}
+
+func (p adventureStartParams) admission(actor string) runhost.Admission {
+	a := p.soloStartParams.admission(actor)
+	a.Mode = p.Mode
+	return a
+}
+
+// soloStart is a solo start command's params.
+type soloStart interface {
+	commandID() string
+	admission(actor string) runhost.Admission
 }
 
 type partyStartParams struct {
@@ -148,12 +166,12 @@ type soloStartResult struct {
 	commandEcho
 }
 
-func registerSoloStartCommand(h *Handler, id string, svc soloStartService, mode string, reject func(error) (int, ErrorDetail)) {
+func registerSoloStartCommand[P soloStart](h *Handler, id string, svc soloStartService, reject func(error) (int, ErrorDetail)) {
 	if reject == nil {
 		reject = runRejection
 	}
-	registerRunCommandWithRejection(h, id, func(ctx context.Context, player, actor string, p soloStartParams) (any, error) {
-		receipt, err := svc.Enroll(ctx, player, p.CommandID, p.admission(actor, mode))
+	registerRunCommandWithRejection(h, id, func(ctx context.Context, player, actor string, p P) (any, error) {
+		receipt, err := svc.Enroll(ctx, player, p.commandID(), p.admission(actor))
 		if err != nil {
 			return nil, err
 		}
@@ -163,7 +181,7 @@ func registerSoloStartCommand(h *Handler, id string, svc soloStartService, mode 
 			return soloStartResult{res, echo}, nil
 		}
 		return res, nil
-	}, soloStartReplay(svc, mode), reject)
+	}, soloStartReplay[P](svc), reject)
 }
 
 // WithNormalRuns connects normal-adventure enrollment and the run commands,
@@ -171,7 +189,7 @@ func registerSoloStartCommand(h *Handler, id string, svc soloStartService, mode 
 func WithNormalRuns(runs NormalRunService) Option {
 	return func(h *Handler) {
 		h.normalRuns = runs
-		registerSoloStartCommand(h, "adventure_start", runs, adventure.CrawlModeNormal, runRejection)
+		registerSoloStartCommand[adventureStartParams](h, "adventure_start", runs, runRejection)
 		registerRunCommand(h, "party_start", func(ctx context.Context, player, actor string, p partyStartParams) (any, error) {
 			receipt, err := runs.EnterParty(ctx, player, actor, p.PartyID)
 			return toRunReceipt(receipt), err
@@ -291,16 +309,16 @@ func partyStartReplay(svc partyStartService, field string) actionReplay {
 	}
 }
 
-func soloStartReplay(svc soloStartService, mode string) actionReplay {
+func soloStartReplay[P soloStart](svc soloStartService) actionReplay {
 	return func(ctx context.Context, player, actor string, raw json.RawMessage) (any, error) {
-		var p soloStartParams
+		var p P
 		if err := json.Unmarshal(raw, &p); err != nil {
 			return nil, err
 		}
-		if !validCommandID(p.CommandID) {
+		if !validCommandID(p.commandID()) {
 			return nil, nil
 		}
-		receipt, err := svc.ReplaySolo(ctx, player, p.CommandID, p.admission(actor, mode))
+		receipt, err := svc.ReplaySolo(ctx, player, p.commandID(), p.admission(actor))
 		if err != nil || receipt == nil {
 			return nil, err
 		}

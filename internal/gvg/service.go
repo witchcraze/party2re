@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -252,7 +253,7 @@ func (s *Service) CreateRoom(ctx context.Context, creatorCharID string, req Crea
 	}
 
 	speed := cmp.Or(req.Speed, DefaultSpeed)
-	if speed != 3 && speed != 18 && speed != 25 {
+	if !slices.Contains(runhost.SpeedOptions[:], speed) {
 		return RoomDetail{}, ErrInvalidSpeed // quest.cgi:551
 	}
 

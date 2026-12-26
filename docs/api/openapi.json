@@ -2740,6 +2740,22 @@
                       "pattern": "[^\t-\r    - \u2028\u2029  　]",
                       "type": "string"
                     },
+                    "mode": {
+                      "default": "normal",
+                      "description": "Adventure mode (モード). Only a mode listed in the scene's modes is accepted.",
+                      "enum": [
+                        "normal",
+                        "try",
+                        "calm",
+                        "hard"
+                      ],
+                      "type": "string",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/modes"
+                        }
+                      ]
+                    },
                     "name": {
                       "description": "Quest name (1 to 50 characters, no whitespace or , ; \" ' \u0026 \u003c \u003e \\ / @ ＠).",
                       "type": "string",
@@ -2817,6 +2833,22 @@
                       "minimum": 1,
                       "type": "integer",
                       "x-source": "player"
+                    },
+                    "mode": {
+                      "default": "normal",
+                      "description": "Adventure mode (モード). Only a mode listed in the scene's modes is accepted.",
+                      "enum": [
+                        "normal",
+                        "try",
+                        "calm",
+                        "hard"
+                      ],
+                      "type": "string",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/modes"
+                        }
+                      ]
                     },
                     "name": {
                       "description": "Quest name (1 to 50 characters, no whitespace or , ; \" ' \u0026 \u003c \u003e \\ / @ ＠).",
@@ -19428,6 +19460,16 @@
             },
             "type": "array"
           },
+          "mode": {
+            "description": "The Adventure mode; absent for the other kinds.",
+            "enum": [
+              "normal",
+              "try",
+              "calm",
+              "hard"
+            ],
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },
@@ -20473,6 +20515,16 @@
             },
             "type": "array"
           },
+          "mode": {
+            "description": "The Adventure mode; absent for the other kinds.",
+            "enum": [
+              "normal",
+              "try",
+              "calm",
+              "hard"
+            ],
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },
@@ -20672,6 +20724,19 @@
             },
             "type": "array"
           },
+          "modes": {
+            "description": "Adventure modes the actor has unlocked for adventure_start and party_create; joiners need no unlock.",
+            "items": {
+              "enum": [
+                "normal",
+                "try",
+                "calm",
+                "hard"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
           "page": {
             "$ref": "#/components/schemas/ScenePage"
           },
@@ -20708,6 +20773,7 @@
         "required": [
           "parent",
           "stages",
+          "modes",
           "challenge_stages",
           "parties",
           "runs",

@@ -196,6 +196,9 @@ func (idleRuns) ObserveRun(context.Context, string, string) (*runhost.Observatio
 type idleNormalRuns struct{ NormalRunService }
 
 func (idleNormalRuns) ListQuestRooms(context.Context) ([]runhost.QuestRoom, error) { return nil, nil }
+func (idleNormalRuns) CrawlModes(context.Context, string) ([]string, error) {
+	return []string{adventure.CrawlModeNormal}, nil
+}
 
 type idleMatchRuns struct{ MatchRunService }
 

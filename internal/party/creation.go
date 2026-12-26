@@ -3,6 +3,7 @@ package party
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -19,8 +20,6 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 	mode, maxMembers := "", req.MaxMembers
 	switch req.Kind {
 	case "":
-		// quest.cgi:38-47,317-320 never offers mode selection; normal rooms start in normal mode.
-		mode = "normal"
 		var err error
 		if stage, err = s.stages.FindLobbyStage(req.StageID); err != nil {
 			return PartyDetail{}, ErrStageNotFound
@@ -45,7 +44,7 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 	}
 
 	speed := req.Speed
-	if speed != 3 && speed != 18 && speed != 25 {
+	if !slices.Contains(runhost.SpeedOptions[:], speed) {
 		return PartyDetail{}, ErrInvalidSpeed // quest.cgi:551–552
 	}
 
@@ -108,6 +107,9 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 		}
 		if req.Kind == "" {
 			if err := s.stages.CanAccessStage(leaderChar, stage.ID); err != nil {
+				return err
+			}
+			if mode, err = s.stages.AdmitMode(txCtx, leaderChar.ID, req.Mode); err != nil {
 				return err
 			}
 		}

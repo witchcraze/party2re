@@ -104,6 +104,7 @@ type PartySummary struct {
 	Kind              string    `json:"kind,omitempty"`
 	StageID           string    `json:"stage_id"`
 	StageName         string    `json:"stage_name"`
+	Mode              string    `json:"mode,omitempty"`
 	Speed             int       `json:"speed"`
 	CurrentMembers    int       `json:"current_members"`
 	MaxMembers        int       `json:"max_members"`
@@ -122,6 +123,8 @@ type CreatePartyRequest struct {
 	Speed      int    `json:"speed,omitempty"`
 	MaxMembers int    `json:"max_members,omitempty"`
 	NeedJoin   string `json:"need_join,omitempty"`
+	// Mode is an Adventure room's mode; empty means normal.
+	Mode string `json:"mode,omitempty"`
 	// AllowSpectators is the room's 見学可 (quest.cgi:357).
 	AllowSpectators bool `json:"allow_spectators"`
 }
@@ -147,6 +150,7 @@ func newSummary(p Party, joinOrder []Member) PartySummary {
 		MemberNames:       names,
 		Kind:              p.Kind,
 		StageID:           p.StageID,
+		Mode:              p.Mode,
 		Speed:             p.Speed,
 		CurrentMembers:    len(joinOrder),
 		MaxMembers:        p.MaxMembers,
@@ -211,6 +215,8 @@ type LobbyStage struct {
 type StageProvider interface {
 	FindLobbyStage(id string) (LobbyStage, error)
 	CanAccessStage(c corecharacter.Character, stageID string) error
+	// AdmitMode returns the normalized mode when the creator may choose it.
+	AdmitMode(ctx context.Context, creatorID, mode string) (string, error)
 }
 
 // TransactionProvider executes atomic transactional operations.

@@ -30,6 +30,7 @@ import (
 // a stored identity replays only for identical input.
 type runStub struct {
 	rooms        []runhost.QuestRoom
+	modes        []string // unlocked besides normal
 	roomsErr     error
 	t            *testing.T
 	obs          *runhost.Observation
@@ -133,6 +134,10 @@ func (s *runStub) ObserveRun(_ context.Context, player, actor string) (*runhost.
 	return s.obs, nil
 }
 
+func (s *runStub) CrawlModes(context.Context, string) ([]string, error) {
+	return append([]string{adventure.CrawlModeNormal}, s.modes...), nil
+}
+
 func (s *runStub) RecoverTimeout(context.Context, string, string, string) error {
 	s.recovered++
 	return s.err
@@ -231,14 +236,14 @@ func TestRunGatewaySoloStartEnrollsFloorZero(t *testing.T) {
 	f.facts = nil
 	router := f.router()
 	status, got := f.post(router, "adventure_start", `{"name":"solo-quest","stage_id":"stage-01","speed":18,"command_id":"k1"}`)
-	if r := decodeRunReceipt(t, got); status != 200 || r.RunID != "run" || r.Version != 1 || r.Round != 0 || !slices.Equal(f.runs.enters, []string{"owner/hero/k1/solo-quest/stage-01/normal/18"}) {
+	if r := decodeRunReceipt(t, got); status != 200 || r.RunID != "run" || r.Version != 1 || r.Round != 0 || !slices.Equal(f.runs.enters, []string{"owner/hero/k1/solo-quest/stage-01//18"}) {
 		t.Fatalf("start: %d %s %v", status, got, f.runs.enters)
 	} else if len(f.runs.replays) != 1 || !f.runs.replays[0].AllowSpectators {
 		t.Fatalf("omitted replay admission: %+v", f.runs.replays)
 	}
 	// 見学可 defaults to allowed; the solo room keeps its own password.
 	f.runs.enters, f.runs.replays = nil, nil
-	if status, got := f.post(router, "adventure_start", `{"name":"solo-quest","stage_id":"stage-01","speed":18,"command_id":"k4","allow_spectators":false,"password":"pw"}`); status != 200 || !slices.Equal(f.runs.enters, []string{"owner/hero/k4/solo-quest/stage-01/normal/18/visitors=false/pw"}) {
+	if status, got := f.post(router, "adventure_start", `{"name":"solo-quest","stage_id":"stage-01","speed":18,"command_id":"k4","allow_spectators":false,"password":"pw"}`); status != 200 || !slices.Equal(f.runs.enters, []string{"owner/hero/k4/solo-quest/stage-01//18/visitors=false/pw"}) {
 		t.Fatalf("closed solo start: %d %s %v", status, got, f.runs.enters)
 	} else if len(f.runs.replays) != 1 || f.runs.replays[0].AllowSpectators {
 		t.Fatalf("explicit false replay admission: %+v", f.runs.replays)
@@ -247,16 +252,20 @@ func TestRunGatewaySoloStartEnrollsFloorZero(t *testing.T) {
 	if status, _ := f.post(router, "adventure_start", `{"name":"solo-quest","stage_id":"stage-01","speed":18,"command_id":"k5","allow_spectators":true}`); status != 200 || len(f.runs.replays) != 1 || !f.runs.replays[0].AllowSpectators {
 		t.Fatalf("explicit true replay admission: status=%d replays=%+v", status, f.runs.replays)
 	}
+	f.runs.enters, f.runs.replays = nil, nil
+	if status, got := f.post(router, "adventure_start", `{"name":"solo-quest","stage_id":"stage-01","speed":18,"command_id":"k6","mode":"try"}`); status != 200 || !slices.Equal(f.runs.enters, []string{"owner/hero/k6/solo-quest/stage-01/try/18"}) || len(f.runs.replays) != 1 || f.runs.replays[0].Mode != "try" {
+		t.Fatalf("chosen mode: %d %s %v %+v", status, got, f.runs.enters, f.runs.replays)
+	}
 	f.runs.enters = nil
 	for _, params := range []string{`{"stage_id":"stage-01","speed":18,"command_id":"k"}`, `{"name":null,"stage_id":"stage-01","speed":18,"command_id":"k"}`,
 		`{"name":"solo-quest","stage_id":"stage-01","speed":18}`, `{"name":"solo-quest","stage_id":"stage-01","command_id":"k"}`, `{"name":"solo-quest","stage_id":"stage-01","speed":18,"command_id":null}`,
-		`{"name":"solo-quest","stage_id":"stage-01","speed":18,"command_id":"k","mode":"try"}`, `{"name":"solo-quest","stage_id":"stage-01","speed":18,"command_id":"k","character_id":"other"}`, `{"name":"solo-quest","stage_id":"stage-01","speed":18,"command_id":""}`} {
+		`{"name":"solo-quest","stage_id":"stage-01","speed":18,"command_id":"k","character_id":"other"}`, `{"name":"solo-quest","stage_id":"stage-01","speed":18,"command_id":""}`} {
 		f.runs.enters = nil
 		if status, _ := f.post(router, "adventure_start", params); status != 400 || len(f.runs.enters) != 0 {
 			t.Fatalf("%s: status=%d enters=%v", params, status, f.runs.enters)
 		}
 	}
-	for err, want := range map[error]string{adventure.ErrInvalidQuestName: "ADVENTURE_INVALID_NAME", runhost.ErrBusy: "RUN_BUSY", adventure.ErrStageNotFound: "ADVENTURE_STAGE_NOT_FOUND", runhost.ErrCharacterExhausted: "ADVENTURE_EXHAUSTED"} {
+	for err, want := range map[error]string{adventure.ErrInvalidQuestName: "ADVENTURE_INVALID_NAME", runhost.ErrBusy: "RUN_BUSY", adventure.ErrStageNotFound: "ADVENTURE_STAGE_NOT_FOUND", adventure.ErrCrawlModeLocked: "ADVENTURE_MODE_LOCKED", runhost.ErrCharacterExhausted: "ADVENTURE_EXHAUSTED"} {
 		f.runs.err = err
 		if status, got := f.post(router, "adventure_start", `{"name":"solo-quest","stage_id":"stage-01","speed":18,"command_id":"k2"}`); status < 400 || status >= 500 {
 			t.Fatalf("%v: %d %s", err, status, got)

@@ -280,6 +280,10 @@ func (p *mockStageProvider) FindLobbyStage(id string) (LobbyStage, error) {
 	return s, nil
 }
 
+func (*mockStageProvider) AdmitMode(_ context.Context, _, mode string) (string, error) {
+	return adventure.ValidateCrawlMode(mode)
+}
+
 func (p *mockStageProvider) CanAccessStage(c corecharacter.Character, stageID string) error {
 	if _, ok := p.stages[stageID]; !ok {
 		return adventure.ErrStageNotFound
@@ -791,7 +795,7 @@ func TestCreateAndJoinPartyCaptureBattleRowAndPublicJSON(t *testing.T) {
 		},
 	}
 
-	svc, err := NewService(repo, charRepo, testAdventureStages{stages}, adventure.CalculateExitFatigue, WithStubs(), WithLifetimeActorBuilder(builder), WithTransactionProvider(&mockTransactionProvider{}))
+	svc, err := NewService(repo, charRepo, testAdventureStages{StageCatalog: stages}, adventure.CalculateExitFatigue, WithStubs(), WithLifetimeActorBuilder(builder), WithTransactionProvider(&mockTransactionProvider{}))
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
@@ -853,7 +857,7 @@ func TestCreateAndJoinPartyCaptureBattleRowAndPublicJSON(t *testing.T) {
 
 	// Verify against ValkeyRepository (in-memory) that CreateParty failure leaves zero lobby or character keys.
 	valkeyRepo := NewMemoryRepository()
-	valkeySvc, err := NewService(valkeyRepo, charRepo, testAdventureStages{stages}, adventure.CalculateExitFatigue, WithStubs(), WithLifetimeActorBuilder(builder), WithTransactionProvider(&mockTransactionProvider{}))
+	valkeySvc, err := NewService(valkeyRepo, charRepo, testAdventureStages{StageCatalog: stages}, adventure.CalculateExitFatigue, WithStubs(), WithLifetimeActorBuilder(builder), WithTransactionProvider(&mockTransactionProvider{}))
 	if err != nil {
 		t.Fatalf("NewService(ValkeyRepository) failed: %v", err)
 	}
@@ -942,20 +946,16 @@ func TestLeaveParty_LegacyRound0Effects(t *testing.T) {
 				},
 			},
 		}
-		svc, repo, charRepo := setupTestService(t, WithLifetimeActorBuilder(builder))
+		svc, _, charRepo := setupTestService(t, WithLifetimeActorBuilder(builder))
 		charRepo.chars["leader"] = corecharacter.Character{
 			ID: "leader", Name: "Hero1", Level: 5, Tired: 10,
 			Stats: corecharacter.Stats{HP: 60, MaxHP: 100, MP: 12, MaxMP: 30},
 		}
 
-		created, err := svc.CreateParty(ctx, "leader", CreatePartyRequest{Speed: 18, Name: "CalmLeave", StageID: "forest"})
+		created, err := svc.CreateParty(ctx, "leader", CreatePartyRequest{Speed: 18, Name: "CalmLeave", StageID: "forest", Mode: adventure.CrawlModeCalm})
 		if err != nil {
 			t.Fatalf("CreateParty failed: %v", err)
 		}
-		p := created.Party
-		p.Mode = adventure.CrawlModeCalm
-		repo.parties[p.ID] = p // room creation never offers calm; set it directly to test calm exit fatigue
-
 		l := charRepo.chars["leader"]
 		l.Stats.HP, l.Stats.MP = 90, 25
 		charRepo.chars["leader"] = l

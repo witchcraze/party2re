@@ -43,6 +43,9 @@ func (s *partyLobbyStub) CreateParty(_ context.Context, leader string, req party
 	if req.Kind != "" {
 		call += "/" + req.Kind
 	}
+	if req.Mode != "" {
+		call += "/" + req.Mode
+	}
 	if !req.AllowSpectators {
 		call += "/no-visitors"
 	}
@@ -217,6 +220,9 @@ func (s partyTestStageCatalog) FindLobbyStage(id string) (party.LobbyStage, erro
 }
 func (partyTestStageCatalog) FindByID(id string) (adventure.Stage, error) {
 	return adventure.Stage{ID: id, Name: "はじまりの森"}, nil
+}
+func (partyTestStageCatalog) AdmitMode(_ context.Context, _, mode string) (string, error) {
+	return adventure.ValidateCrawlMode(mode)
 }
 func (partyTestStageCatalog) CanAccessStage(corecharacter.Character, string) error { return nil }
 func (partyTestStageCatalog) AvailableStages(corecharacter.Character) []adventure.Stage {

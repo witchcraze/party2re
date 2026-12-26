@@ -236,7 +236,7 @@ func TestActionGatewayCommandLoop(t *testing.T) {
 			assertLoopRecovery(t, f.getContext(), false, false)
 
 			got = f.command("adventure_start", `{"name":"solo-quest","stage_id":"stage-01","speed":18,"command_id":"k"}`, http.StatusOK)
-			if r := decodeRunReceipt(t, got); r.RunID != "run" || r.Round != 0 || !reflect.DeepEqual(f.adventure.enters, []string{"owner/hero/k/solo-quest/stage-01/normal/18"}) {
+			if r := decodeRunReceipt(t, got); r.RunID != "run" || r.Round != 0 || !reflect.DeepEqual(f.adventure.enters, []string{"owner/hero/k/solo-quest/stage-01//18"}) {
 				t.Fatalf("adventure did not enroll through the run port: %+v %v", r, f.adventure.enters)
 			}
 			// Enrollment must not invent a delayed expedition.

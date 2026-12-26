@@ -3580,6 +3580,22 @@
                       "description": "The room password (合言葉); for a one-member room it gates only run_spectate. It is not part of the command identity.",
                       "format": "password",
                       "x-source": "player"
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "normal",
+                        "try",
+                        "calm",
+                        "hard"
+                      ],
+                      "default": "normal",
+                      "description": "Adventure mode (モード). Only a mode listed in the scene's modes is accepted.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/modes"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -3675,6 +3691,22 @@
                       "type": "boolean",
                       "default": true,
                       "description": "見学可 (quest.cgi:357): whether non-members may spectate the room with run_spectate. Omitted means allowed."
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "normal",
+                        "try",
+                        "calm",
+                        "hard"
+                      ],
+                      "default": "normal",
+                      "description": "Adventure mode (モード). Only a mode listed in the scene's modes is accepted.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/modes"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -16849,6 +16881,16 @@
           "stage_name": {
             "type": "string"
           },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "try",
+              "calm",
+              "hard"
+            ],
+            "description": "The Adventure mode; absent for the other kinds."
+          },
           "status": {
             "type": "string"
           },
@@ -23682,6 +23724,16 @@
           "stage_name": {
             "type": "string"
           },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "try",
+              "calm",
+              "hard"
+            ],
+            "description": "The Adventure mode; absent for the other kinds."
+          },
           "status": {
             "type": "string"
           },
@@ -23774,6 +23826,19 @@
             },
             "description": "Stages the actor can create a solo or Party quest on."
           },
+          "modes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "normal",
+                "try",
+                "calm",
+                "hard"
+              ]
+            },
+            "description": "Adventure modes the actor has unlocked for adventure_start and party_create; joiners need no unlock."
+          },
           "challenge_stages": {
             "type": "array",
             "items": {
@@ -23842,6 +23907,7 @@
         "required": [
           "parent",
           "stages",
+          "modes",
           "challenge_stages",
           "parties",
           "runs",

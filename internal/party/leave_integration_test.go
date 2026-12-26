@@ -62,6 +62,10 @@ func (leaveTestStageProvider) FindLobbyStage(stageID string) (party.LobbyStage, 
 	return party.LobbyStage{ID: stageID, Name: "はじまりの森"}, nil
 }
 
+func (leaveTestStageProvider) AdmitMode(_ context.Context, _, mode string) (string, error) {
+	return adventure.ValidateCrawlMode(mode)
+}
+
 func (leaveTestStageProvider) CanAccessStage(corecharacter.Character, string) error { return nil }
 
 func TestLeavePartySQLAndValkeyIntegration(t *testing.T) {
@@ -252,26 +256,12 @@ func TestLeavePartySQLAndValkeyIntegration(t *testing.T) {
 		leader := newChar("CalmLeader", 10, 50, 100, 10, 30)
 
 		created, err := svc.CreateParty(ctx, leader.ID, party.CreatePartyRequest{
-			Name: "CalmLeaveSQL", StageID: adventure.StarterAdventure, Speed: 18,
+			Name: "CalmLeaveSQL", StageID: adventure.StarterAdventure, Mode: adventure.CrawlModeCalm, Speed: 18,
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { cleanupKeys(t, created.Party.ID, leader.ID) })
-
-		// Room creation never offers calm; republish this lobby with calm mode to test calm exit fatigue.
-		p := created.Party
-		p.Mode = adventure.CrawlModeCalm
-		members, err := repo.GetMembers(ctx, p.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := repo.DeleteParty(ctx, p.ID); err != nil {
-			t.Fatal(err)
-		}
-		if err := repo.SaveParty(ctx, p, members...); err != nil {
-			t.Fatal(err)
-		}
 
 		if _, err := svc.LeaveParty(ctx, created.Party.ID, leader.ID); err != nil {
 			t.Fatalf("LeaveParty(calm) failed: %v", err)

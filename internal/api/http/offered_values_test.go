@@ -343,6 +343,26 @@ func buildOfferedValueRows(t *testing.T) []offeredValueRow {
 			},
 		},
 		{
+			name: "adventure_start.mode", command: "adventure_start", input: "mode",
+			observe: func(t *testing.T) map[string]any {
+				return observeQuestSceneWithCatalogs(t, 50, stages, challengeTiers, dungeonCatalog)
+			},
+			accept: func(v any) error {
+				_, err := adventure.ValidateCrawlMode(v.(string))
+				return err
+			},
+		},
+		{
+			name: "party_create.mode", command: "party_create", input: "mode",
+			observe: func(t *testing.T) map[string]any {
+				return observeQuestSceneWithCatalogs(t, 50, stages, challengeTiers, dungeonCatalog)
+			},
+			accept: func(v any) error {
+				_, err := adventure.ValidateCrawlMode(v.(string))
+				return err
+			},
+		},
+		{
 			name: "challenge_create.stage_id", command: "challenge_create", input: "stage_id",
 			observe: func(t *testing.T) map[string]any {
 				return observeQuestSceneWithCatalogs(t, 50, stages, challengeTiers, dungeonCatalog)

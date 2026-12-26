@@ -126,7 +126,7 @@ func TestQuestSceneListsLobbiesAndCreatesOrJoins(t *testing.T) {
 		{ID: "open", Name: "Open", LeaderName: "Lead", MemberNames: []string{"Lead", "Ally"}, CurrentMembers: 2, MaxMembers: 4, StageID: "stage-00", StageName: "はじまりの森", Speed: 3, Status: party.StatusRecruiting},
 		{ID: "full", Name: "Full", LeaderName: "Solo", MemberNames: []string{"Solo"}, CurrentMembers: 1, MaxMembers: 1, StageID: "stage-00", Speed: 18, Status: party.StatusRecruiting},
 	}}
-	h, quest := questRouter(t, f, store, lobbies)
+	h, quest := questRouter(t, f, store, lobbies, WithNormalRuns(&runStub{t: t, modes: []string{"try", "hard"}}))
 	router := h.Router()
 
 	// The town no longer offers quest creation; 冒険に出る does.
@@ -155,6 +155,15 @@ func TestQuestSceneListsLobbiesAndCreatesOrJoins(t *testing.T) {
 	lobbies.calls = nil
 	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"party_create","params":{"name":"Q","stage_id":"stage-00","speed":3,"max_members":2,"allow_spectators":false}}`, nil); status != 200 || !slices.Equal(lobbies.calls, []string{"create/hero/Q/stage-00/3/2///no-visitors"}) {
 		t.Fatalf("closed create: %d %s %v", status, raw, lobbies.calls)
+	}
+
+	// The form offers the unlocked modes and submits the chosen one (quest.cgi:311–316,356).
+	if !slices.Equal(data.Modes, []string{"normal", "try", "hard"}) {
+		t.Fatalf("offered modes: %v", data.Modes)
+	}
+	lobbies.calls = nil
+	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"party_create","params":{"name":"Q","stage_id":"stage-00","speed":3,"max_members":2,"mode":"hard"}}`, nil); status != 200 || !slices.Equal(lobbies.calls, []string{"create/hero/Q/stage-00/3/2///hard"}) {
+		t.Fatalf("mode create: %d %s %v", status, raw, lobbies.calls)
 	}
 
 	// Selecting a lobby is not joining; party_join is bound to the selection.
@@ -397,6 +406,10 @@ func TestQuestCreateJoinRejections(t *testing.T) {
 		{"missing max members", `{"action":"party_create","params":{"name":"Q","stage_id":"stage-00","speed":3}}`, nil, 400},
 		{"min/max level gone", `{"action":"party_create","params":{"name":"Q","stage_id":"stage-00","speed":3,"max_members":4,"min_level":5}}`, nil, 400},
 		{"bad speed", `{"action":"party_create","params":{"name":"Q","stage_id":"stage-00","speed":7,"max_members":4}}`, party.ErrInvalidSpeed, 400},
+		{"unknown mode", `{"action":"party_create","params":{"name":"Q","stage_id":"stage-00","speed":3,"max_members":4,"mode":"easy"}}`, adventure.ErrInvalidCrawlMode, 400},
+		{"locked mode", `{"action":"party_create","params":{"name":"Q","stage_id":"stage-00","speed":3,"max_members":4,"mode":"try"}}`, adventure.ErrCrawlModeLocked, 422},
+		{"dungeon mode", `{"action":"dungeon_create","params":{"name":"Q","stage_id":"native-map-1","speed":3,"max_members":4,"mode":"normal"}}`, nil, 400},
+		{"challenge mode", `{"action":"challenge_create","params":{"name":"T","stage_id":"3","speed":3,"mode":"normal"}}`, nil, 400},
 		{"stage gate", `{"action":"party_create","params":{"name":"Q","stage_id":"stage-09","speed":3,"max_members":4}}`, adventure.ErrJobLevelRequirementNotMet, 422},
 		{"already in party", `{"action":"party_create","params":{"name":"Q","stage_id":"stage-00","speed":3,"max_members":4}}`, party.ErrAlreadyInParty, 409},
 		{"daily once", `{"action":"party_create","params":{"name":"Q","stage_id":"stage-26","speed":3,"max_members":4}}`, timer.ErrOnceQuotaUsed, 422},

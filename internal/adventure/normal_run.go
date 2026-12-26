@@ -18,7 +18,6 @@ type NormalRun struct {
 	runhost.State
 	Stage         Stage                      `json:"stage"`
 	RecordSeason  string                     `json:"record_season"`
-	Mode          string                     `json:"mode"`
 	ClearPending  bool                       `json:"clear_pending"`
 	EXUnlocked    bool                       `json:"ex_unlocked"`
 	EncounterPool []corebattle.LifetimeActor `json:"encounter_pool,omitempty"`
@@ -37,8 +36,11 @@ type UnsealHook func(ctx context.Context, partyName string, unsealers []corebatt
 
 type NormalRunConfig struct {
 	runhost.Common
-	Store         runhost.Store[NormalRun]
-	History       Repository
+	Store   runhost.Store[NormalRun]
+	History interface {
+		Repository
+		UnlockReader
+	}
 	Stages        *StageCatalog
 	Monsters      *MonsterCatalog
 	Admission     runhost.Lobby

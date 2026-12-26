@@ -32,7 +32,14 @@ type normalPartyAdmission struct {
 	fail    atomic.Bool
 }
 
-type normalPartyStages struct{ *adventure.StageCatalog }
+type normalPartyStages struct {
+	*adventure.StageCatalog
+	adventure.UnlockReader
+}
+
+func (s normalPartyStages) AdmitMode(ctx context.Context, creatorID, mode string) (string, error) {
+	return adventure.AdmitCrawlMode(ctx, s, creatorID, mode)
+}
 
 func (s normalPartyStages) FindLobbyStage(id string) (party.LobbyStage, error) {
 	stage, err := s.FindByID(id)
@@ -82,7 +89,7 @@ func (f *normalFixture) waitingParty(t *testing.T, mode string, edits ...func(*p
 	if builder, ok := f.cfg.Builder.(*battle.Service); ok {
 		opts = append(opts, party.WithLifetimeActorBuilder(builder))
 	}
-	svc, err := party.NewService(repo, f.chars, normalPartyStages{f.cfg.Stages}, adventure.CalculateExitFatigue, opts...)
+	svc, err := party.NewService(repo, f.chars, normalPartyStages{f.cfg.Stages, f.history}, adventure.CalculateExitFatigue, opts...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,28 +97,14 @@ func (f *normalFixture) waitingParty(t *testing.T, mode string, edits ...func(*p
 	f.cfg.Admission = a
 	f.restart(t)
 	svc.SetLobbyBoundaries(map[string]party.LobbyBoundary{"": f.svc})
-	req := party.CreatePartyRequest{Name: "normal-run", StageID: adventure.StarterAdventure, Speed: 3, MaxMembers: 4}
+	req := party.CreatePartyRequest{Name: "normal-run", StageID: adventure.StarterAdventure, Mode: mode, Speed: 3, MaxMembers: 4}
+	f.unlockModes(t)
 	for _, edit := range edits {
 		edit(&req)
 	}
 	p, err := svc.CreateParty(context.Background(), f.actors[0].ID, req)
 	if err != nil {
 		t.Fatal(err)
-	}
-	// Room creation never offers Try (quest.cgi:38-47,317-320); overwrite
-	// the stored lobby mode to exercise the admission contract directly.
-	if mode != "normal" {
-		p.Party.Mode = mode
-		members, err := repo.GetMembers(context.Background(), p.Party.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := repo.DeleteParty(context.Background(), p.Party.ID); err != nil {
-			t.Fatal(err)
-		}
-		if err := repo.SaveParty(context.Background(), p.Party, members...); err != nil {
-			t.Fatal(err)
-		}
 	}
 	for _, c := range f.actors[1:] {
 		if _, err := svc.JoinParty(context.Background(), p.Party.ID, c.ID, req.Password); err != nil {
@@ -569,7 +562,7 @@ func setupCapturedPartyMembers(t *testing.T, f *normalFixture) (*normalPartyAdmi
 	}
 
 	repo := party.NewValkeyRepository(client)
-	svc, err := party.NewService(repo, f.chars, normalPartyStages{f.cfg.Stages}, adventure.CalculateExitFatigue,
+	svc, err := party.NewService(repo, f.chars, normalPartyStages{f.cfg.Stages, f.history}, adventure.CalculateExitFatigue,
 		partytest.WithStubs(f.chars),
 		party.WithLifetimeActorBuilder(f.cfg.Builder.(*battle.Service)), party.WithTransactionProvider(database.NewTransactionProvider(f.db)))
 	if err != nil {

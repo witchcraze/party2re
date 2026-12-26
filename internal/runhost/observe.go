@@ -158,7 +158,7 @@ func (s *Service[R, P]) ObserveRun(ctx context.Context, player, actor string) (*
 		ReadyAt:  r.LastActions[actor].Add(s.pace(r)),
 		IdleAt:   r.LastActivity.Add(s.cfg.Idle.Timeout),
 		Now:      now,
-		Mode:     r.Admission.Mode,
+		Mode:     r.Mode,
 		Field:    observedField(r.Battle.Fields),
 	}
 	if r.LastActions[actor].IsZero() {

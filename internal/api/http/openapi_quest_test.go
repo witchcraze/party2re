@@ -25,9 +25,9 @@ func TestOpenAPIQuestSceneLobbyRows(t *testing.T) {
 		t.Fatal(err)
 	}
 	schemas := root["components"].(map[string]any)["schemas"].(map[string]any)
-	row := party.PartySummary{ID: "p", Name: "Q", LeaderCharacterID: "c", LeaderName: "L", MemberNames: []string{"L"}, StageID: "1", StageName: "S", Speed: 3, CurrentMembers: 1, MaxMembers: 2, Status: party.StatusRecruiting, CreatedAt: time.Unix(0, 0).UTC()}
+	row := party.PartySummary{ID: "p", Name: "Q", LeaderCharacterID: "c", LeaderName: "L", MemberNames: []string{"L"}, StageID: "1", StageName: "S", Mode: "calm", Speed: 3, CurrentMembers: 1, MaxMembers: 2, Status: party.StatusRecruiting, CreatedAt: time.Unix(0, 0).UTC()}
 	challenge := row
-	challenge.Kind = party.KindChallenge
+	challenge.Kind, challenge.Mode = party.KindChallenge, ""
 	subject := playercontext.Subject{Kind: "party", ID: "p"}
 	arena := pvp.RoomSummary{ID: "a", Name: "A", LeaderCharacterID: "c", LeaderName: "L", MemberNames: []string{"L"}, Speed: 3, Stage: 0, CurrentMembers: 1, MaxMembers: 2, Bet: 10, TargetWins: 1, AllowSpectators: true, Status: pvp.StatusRecruiting, CreatedAt: time.Unix(0, 0).UTC()}
 	guildBattle := gvg.RoomSummary{ID: "g", Name: "G", LeaderCharacterID: "c", LeaderName: "L", MemberNames: []string{"L"}, Speed: 3, Stage: 0, CurrentMembers: 1, MaxMembers: 2, TargetWins: 1, AllowSpectators: true, Status: gvg.StatusRecruiting, CreatedAt: time.Unix(0, 0).UTC()}
@@ -35,7 +35,7 @@ func TestOpenAPIQuestSceneLobbyRows(t *testing.T) {
 		schema string
 		value  any
 	}{
-		"list": {"QuestSceneData", gamehttp.QuestSceneData{Parent: "town", Stages: []gamehttp.QuestStage{}, ChallengeStages: []gamehttp.QuestStage{{ID: "1", Name: "S"}}, DungeonStages: []gamehttp.QuestStage{}, MatchStages: []gamehttp.QuestMatchStage{{Stage: 0, Name: "S"}},
+		"list": {"QuestSceneData", gamehttp.QuestSceneData{Parent: "town", Stages: []gamehttp.QuestStage{}, Modes: []string{"normal", "try"}, ChallengeStages: []gamehttp.QuestStage{{ID: "1", Name: "S"}}, DungeonStages: []gamehttp.QuestStage{}, MatchStages: []gamehttp.QuestMatchStage{{Stage: 0, Name: "S"}},
 			Parties: []gamehttp.QuestParty{{PartySummary: row, SelectParams: &subject}, {PartySummary: challenge, SpectateParams: &gamehttp.QuestSpectateParams{RoomID: "p"}}, {PartySummary: row}},
 			Runs:    []gamehttp.QuestRun{}, SealingRooms: []gamehttp.QuestSealingRoom{}, Arenas: []gamehttp.QuestArena{{RoomSummary: arena, JoinParams: &gamehttp.QuestRoomParams{RoomID: "a"}}}, GuildBattles: []gamehttp.QuestGuildBattle{{RoomSummary: guildBattle, JoinParams: &gamehttp.QuestRoomParams{RoomID: "g"}}}, Destinations: []gamehttp.SceneDestination{}, Page: gamehttp.ScenePage{Mode: "offset", Limit: 20}}},
 		"selected": {"QuestSelectedSceneData", gamehttp.QuestSelectedSceneData{Parent: "town", Party: challenge, JoinParams: gamehttp.QuestPartyParams{PartyID: "p"}}},

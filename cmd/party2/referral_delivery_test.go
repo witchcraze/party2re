@@ -259,12 +259,12 @@ func activeReferralRun(t *testing.T, f referralFixture) (*database.RunRepository
 		t.Fatal(err)
 	}
 	startedAt := time.Now().UTC()
-	run := adventure.NormalRun{State: runhost.State{ID: id.New(), Version: 1, Encoding: 1, Admission: runhost.Admission{
+	run := adventure.NormalRun{State: runhost.State{ID: id.New(), Version: 1, Encoding: 1, Mode: "normal", Admission: runhost.Admission{
 		ActorID: f.referrer.ID, CharacterIDs: []string{f.referrer.ID},
 		StageID: adventure.StarterAdventure, Mode: "normal", Speed: 3,
 	}, LeaderID: f.referrer.ID, Roster: []string{f.referrer.ID}, Recipients: map[string]runhost.Recipient{
 		f.referrer.ID: {PlayerID: f.referrer.PlayerID},
-	}, StartedAt: startedAt, LastActivity: startedAt}, Stage: adventure.Stage{ID: adventure.StarterAdventure}, Mode: "normal"}
+	}, StartedAt: startedAt, LastActivity: startedAt}, Stage: adventure.Stage{ID: adventure.StarterAdventure}}
 	if err := runRepo.WithRunForUpdate(ctx, run.ID, true, func(runCtx context.Context) error {
 		if err := runRepo.SaveRun(runCtx, run, 0); err != nil {
 			return err
