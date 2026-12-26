@@ -2,6 +2,7 @@ package player
 
 import (
 	"context"
+	"crypto/subtle"
 	"errors"
 	"log/slog"
 	"strings"
@@ -234,6 +235,19 @@ func (s *Service) Login(ctx context.Context, username, password string, clientIP
 	if err := s.sessions.Save(ctx, session); err != nil {
 		s.logger.Error(ctx, "player.login", err, slog.String("username", username))
 		return coreplayer.Session{}, err
+	}
+	// Re-read after Save so a concurrent password change cannot miss revoking this session.
+	current, err := s.players.FindByID(ctx, value.ID)
+	if err != nil || subtle.ConstantTimeCompare([]byte(current.PasswordHash), []byte(value.PasswordHash)) != 1 {
+		if revokeErr := s.sessions.Revoke(ctx, session.ID); revokeErr != nil && !errors.Is(revokeErr, coreplayer.ErrInvalidSession) {
+			s.logger.Error(ctx, "player.login.revoke", revokeErr, slog.String("player_id", value.ID))
+		}
+		if err != nil && !errors.Is(err, coreplayer.ErrPlayerNotFound) {
+			s.logger.Error(ctx, "player.login", err, slog.String("username", username))
+			return coreplayer.Session{}, err
+		}
+		s.logger.Warn(ctx, "player.login", slog.String("username", username), slog.String("reason", "authentication_failed"))
+		return coreplayer.Session{}, coreplayer.ErrAuthentication
 	}
 	s.logger.Info(ctx, "player.login", slog.String("username", username), slog.String("player_id", value.ID))
 	return session, nil
