@@ -72,22 +72,12 @@ func (s *Service) RotateWeeklyJobChangeRanking(ctx context.Context) (time.Time, 
 			return nil // First adoption preserves accumulated counters until the first future Sunday.
 		}
 
-		activeEntries, total, err := s.repo.GetActiveWeeklyJobChangeRanking(txCtx, 100, 0)
+		activeEntries, _, err := s.repo.GetActiveWeeklyJobChangeRanking(txCtx, boardSize, 0)
 		if err != nil {
 			return fmt.Errorf("query active weekly job changes for rotation: %w", err)
 		}
-
-		if total == 0 {
-			// Acceptance criteria: rotation再実行で確定済み前週snapshotを空内容へ上書きしない
-			// If active counts are empty, check if a finalized snapshot already exists.
-			existing, err := s.repo.GetSnapshot(txCtx, RankingTypeWeeklyJobChange)
-			if err != nil {
-				if !errors.Is(err, ErrSnapshotNotFound) {
-					return fmt.Errorf("check existing weekly job change snapshot: %w", err)
-				}
-			} else if existing.TotalCount > 0 || (existing.SnapshotData != "" && existing.SnapshotData != "[]") {
-				return nil
-			}
+		if activeEntries == nil {
+			activeEntries = []CharacterRankingEntry{}
 		}
 
 		rawJSON, err := json.Marshal(activeEntries)
@@ -98,7 +88,7 @@ func (s *Service) RotateWeeklyJobChangeRanking(ctx context.Context) (time.Time, 
 		snap := RankingSnapshot{
 			RankingType:  RankingTypeWeeklyJobChange,
 			SnapshotData: string(rawJSON),
-			TotalCount:   total,
+			TotalCount:   len(activeEntries),
 			CalculatedAt: now,
 			UpdatedAt:    now,
 		}

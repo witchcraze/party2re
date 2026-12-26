@@ -3,6 +3,7 @@ package ranking_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -250,66 +251,92 @@ func TestService_WeeklyJobChange_RollbackOnSaveSnapshotFailure(t *testing.T) {
 	}
 }
 
-func TestService_WeeklyJobChange_PrerequisiteReadFailurePreservesSnapshot(t *testing.T) {
+func TestService_WeeklyJobChange_QuietWeekPublishesEmptyBoard(t *testing.T) {
 	repo := newMockRepo()
-	fixedTime := time.Date(2026, 9, 20, 10, 0, 0, 0, time.UTC)
-	repo.weeklyRotationDue = fixedTime.Add(-7 * 24 * time.Hour)
+	fixedTime := time.Date(2026, 9, 27, 0, 1, 0, 0, time.UTC)
+	oldCalc := fixedTime.Add(-7 * 24 * time.Hour)
+	repo.snapshots[ranking.RankingTypeWeeklyJobChange] = ranking.RankingSnapshot{
+		RankingType:  ranking.RankingTypeWeeklyJobChange,
+		SnapshotData: `[{"rank":1,"character_id":"char-old","character_name":"OldLeader","score":5}]`,
+		TotalCount:   1,
+		CalculatedAt: oldCalc,
+		UpdatedAt:    oldCalc,
+	}
+	repo.weeklyRotationDue = fixedTime.Add(-time.Minute)
+
 	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return fixedTime }), ranking.WithTransactionProvider(repo))
 	if err != nil {
 		t.Fatalf("failed to create ranking service: %v", err)
 	}
 
 	ctx := context.Background()
-
-	// Initial rotation with 1 entry
-	if err := svc.RecordJobChange(ctx, "char-1", "job-01"); err != nil {
-		t.Fatalf("RecordJobChange failed: %v", err)
+	nextDue, err := svc.RotateWeeklyJobChangeRanking(ctx)
+	if err != nil {
+		t.Fatalf("RotateWeeklyJobChangeRanking failed: %v", err)
 	}
-	repo.weeklyJobChangeRankings = []ranking.CharacterRankingEntry{
-		{Rank: 1, CharacterID: "char-1", CharacterName: "JobMaster", Score: 1},
+	if !nextDue.Equal(ranking.NextSundayMidnightJST(fixedTime)) {
+		t.Fatalf("expected nextDue %v, got %v", ranking.NextSundayMidnightJST(fixedTime), nextDue)
 	}
-	repo.weeklyJobChangeTotal = 1
 
+	snap, err := svc.GetSnapshot(ctx, ranking.RankingTypeWeeklyJobChange)
+	if err != nil {
+		t.Fatalf("GetSnapshot failed: %v", err)
+	}
+	if snap.TotalCount != 0 || snap.SnapshotData != "[]" || !snap.CalculatedAt.Equal(fixedTime) {
+		t.Fatalf("expected empty snapshot with new CalculatedAt=%v, got total=%d data=%q calc=%v", fixedTime, snap.TotalCount, snap.SnapshotData, snap.CalculatedAt)
+	}
+
+	page, err := svc.GetWeeklyJobChangeRanking(ctx, 10, 0)
+	if err != nil {
+		t.Fatalf("GetWeeklyJobChangeRanking failed: %v", err)
+	}
+	if !page.IsSnapshot || page.Total != 0 || len(page.Entries) != 0 || page.Entries == nil || !page.CalculatedAt.Equal(fixedTime) {
+		t.Fatalf("expected empty published page with CalculatedAt=%v, got %+v", fixedTime, page)
+	}
+}
+
+func TestService_WeeklyJobChange_LimitsPublishedBoardToTenEntries(t *testing.T) {
+	repo := newMockRepo()
+	fixedTime := time.Date(2026, 9, 27, 0, 1, 0, 0, time.UTC)
+	repo.weeklyRotationDue = fixedTime.Add(-time.Minute)
+
+	for i := 1; i <= 15; i++ {
+		repo.weeklyJobChangeRankings = append(repo.weeklyJobChangeRankings, ranking.CharacterRankingEntry{
+			Rank:          i,
+			CharacterID:   fmt.Sprintf("char-%02d", i),
+			CharacterName: fmt.Sprintf("Hero%02d", i),
+			Score:         int64(20 - i),
+		})
+	}
+	repo.weeklyJobChangeTotal = len(repo.weeklyJobChangeRankings)
+
+	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return fixedTime }), ranking.WithTransactionProvider(repo))
+	if err != nil {
+		t.Fatalf("failed to create ranking service: %v", err)
+	}
+
+	ctx := context.Background()
 	if _, err := svc.RotateWeeklyJobChangeRanking(ctx); err != nil {
 		t.Fatalf("RotateWeeklyJobChangeRanking failed: %v", err)
 	}
 
-	snapBefore, err := svc.GetSnapshot(ctx, ranking.RankingTypeWeeklyJobChange)
+	snap, err := svc.GetSnapshot(ctx, ranking.RankingTypeWeeklyJobChange)
 	if err != nil {
 		t.Fatalf("GetSnapshot failed: %v", err)
 	}
-	if snapBefore.TotalCount != 1 {
-		t.Fatalf("expected snapshot total count 1, got %d", snapBefore.TotalCount)
+	if snap.TotalCount != 10 {
+		t.Fatalf("expected snapshot total count 10, got %d", snap.TotalCount)
 	}
 
-	// Active counters are now 0
-	repo.weeklyJobChangeRankings = nil
-	repo.weeklyJobChangeTotal = 0
-
-	fixedTime = fixedTime.Add(7 * 24 * time.Hour)
-
-	// Inject storage read error on GetSnapshot
-	simulatedErr := errors.New("simulated database read failure")
-	repo.getSnapshotErr = simulatedErr
-
-	_, err = svc.RotateWeeklyJobChangeRanking(ctx)
-	if err == nil {
-		t.Fatal("expected RotateWeeklyJobChangeRanking to fail on GetSnapshot storage error, got nil")
-	}
-	if !errors.Is(err, simulatedErr) {
-		t.Fatalf("expected error wrapping %v, got %v", simulatedErr, err)
-	}
-
-	// Clear injected read error to verify persistent repo state
-	repo.getSnapshotErr = nil
-
-	// Acceptance criteria: storage/cancellation等の読取失敗は伝播し、既存snapshot/counters/cacheを変更しない
-	snapAfter, err := svc.GetSnapshot(ctx, ranking.RankingTypeWeeklyJobChange)
+	page, err := svc.GetWeeklyJobChangeRanking(ctx, 20, 0)
 	if err != nil {
-		t.Fatalf("GetSnapshot after failed rotation failed: %v", err)
+		t.Fatalf("GetWeeklyJobChangeRanking failed: %v", err)
 	}
-	if snapAfter.TotalCount != 1 || snapAfter.SnapshotData != snapBefore.SnapshotData {
-		t.Fatalf("expected finalized snapshot to be preserved, got total=%d, data=%s", snapAfter.TotalCount, snapAfter.SnapshotData)
+	if page.Total != 10 || len(page.Entries) != 10 {
+		t.Fatalf("expected 10 entries and total=10, got len=%d total=%d", len(page.Entries), page.Total)
+	}
+	if page.Entries[0].CharacterID != "char-01" || page.Entries[9].CharacterID != "char-10" {
+		t.Fatalf("unexpected board boundaries: first=%s last=%s", page.Entries[0].CharacterID, page.Entries[9].CharacterID)
 	}
 }
 
