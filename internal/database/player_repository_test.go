@@ -312,7 +312,7 @@ func TestPlayerRepositoryUpdatePasswordHash(t *testing.T) {
 }
 
 func TestPlayerRepositoryListExcludesSystemPrincipal(t *testing.T) {
-	db := CreateTestDatabase(t, "players", "characters", "character_depots", "player_api_tokens")
+	db := CreateTestDatabase(t, "players", "characters", "character_depots", "character_activity", "player_api_tokens")
 	repository, err := NewPlayerRepository(db)
 	if err != nil {
 		t.Fatal(err)
@@ -438,5 +438,148 @@ func TestPlayerRepositoryProtectsSystemPrincipalMutations(t *testing.T) {
 	}
 	if got.LastIP != "" {
 		t.Fatalf("system last_ip = %q, want empty", got.LastIP)
+	}
+}
+
+func TestPlayerRepositoryListSortLdate(t *testing.T) {
+	db := CreateTestDatabase(t, "players", "characters", "character_depots", "character_activity", "player_api_tokens")
+	// Pin a single connection so SET SESSION time_zone applies to List queries below.
+	db.SetMaxOpenConns(1)
+
+	repository, err := NewPlayerRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	charRepo, err := NewCharacterRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ctx := context.Background()
+	base := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
+
+	mustSavePlayer := func(name, ip string, updatedAt time.Time) coreplayer.Player {
+		t.Helper()
+		p, err := coreplayer.New(name, "pass12345678901", base)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p.LastIP = ip
+		p.UpdatedAt = updatedAt
+		if err := repository.Save(ctx, p); err != nil {
+			t.Fatalf("Save(%s): %v", name, err)
+		}
+		return p
+	}
+	mustSaveCharacter := func(p coreplayer.Player) corecharacter.Character {
+		t.Helper()
+		c, err := corecharacter.NewWithOptions(p.Username, "job-01", "m", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.PlayerID = p.ID
+		if err := charRepo.Save(ctx, c); err != nil {
+			t.Fatalf("charRepo.Save(%s): %v", p.Username, err)
+		}
+		return c
+	}
+
+	// 1. Oldest updated_at, newest real gameplay save (+3h).
+	pSavedNewest := mustSavePlayer("delta", "10.0.0.4", base.Add(-4*time.Hour))
+	cSavedNewest := mustSaveCharacter(pSavedNewest)
+	savedNewestAt := base.Add(3 * time.Hour)
+	if _, err := db.ExecContext(ctx, `INSERT INTO character_activity (character_id, last_gameplay_at, is_baseline) VALUES (?, ?, FALSE)`, cSavedNewest.ID, savedNewestAt.Unix()); err != nil {
+		t.Fatal(err)
+	}
+
+	// 2. Character-less account: falls back to updated_at (+2h).
+	pCharless := mustSavePlayer("charless", "10.0.0.3", base.Add(2*time.Hour))
+
+	// 3. Baseline-only account: high last_gameplay_at must be ignored, falling back to updated_at (+1h).
+	pBaseline := mustSavePlayer("bravo", "10.0.0.2", base.Add(1*time.Hour))
+	cBaseline := mustSaveCharacter(pBaseline)
+	if _, err := db.ExecContext(ctx, `INSERT INTO character_activity (character_id, last_gameplay_at, is_baseline) VALUES (?, ?, TRUE)`, cBaseline.ID, base.Add(24*time.Hour).Unix()); err != nil {
+		t.Fatal(err)
+	}
+
+	// 4. Newest updated_at (+5h, e.g. recent login), but oldest real gameplay save (-1h).
+	pSavedOlder := mustSavePlayer("alpha", "10.0.0.1", base.Add(5*time.Hour))
+	cSavedOlder := mustSaveCharacter(pSavedOlder)
+	savedOlderAt := base.Add(-1 * time.Hour)
+	if _, err := db.ExecContext(ctx, `INSERT INTO character_activity (character_id, last_gameplay_at, is_baseline) VALUES (?, ?, FALSE)`, cSavedOlder.ID, savedOlderAt.Unix()); err != nil {
+		t.Fatal(err)
+	}
+
+	checkLdate := func(label string) {
+		t.Helper()
+		list, err := repository.List(ctx, "ldate")
+		if err != nil {
+			t.Fatalf("%s: List(ldate) failed: %v", label, err)
+		}
+		wantOrder := []string{pSavedNewest.ID, pCharless.ID, pBaseline.ID, pSavedOlder.ID}
+		if len(list) != len(wantOrder) {
+			t.Fatalf("%s: got %d players, want %d", label, len(list), len(wantOrder))
+		}
+		for i, wantID := range wantOrder {
+			if list[i].ID != wantID {
+				t.Fatalf("%s: index %d = %s, want %s (full order: %v)", label, i, list[i].ID, wantID, []string{list[0].ID, list[1].ID, list[2].ID, list[3].ID})
+			}
+		}
+		if list[0].LastSavedAt == nil || !list[0].LastSavedAt.Equal(savedNewestAt) {
+			t.Errorf("%s: savedNewest LastSavedAt = %v, want %v", label, list[0].LastSavedAt, savedNewestAt)
+		}
+		if list[1].LastSavedAt != nil {
+			t.Errorf("%s: charless LastSavedAt = %v, want nil", label, list[1].LastSavedAt)
+		}
+		if list[2].LastSavedAt != nil {
+			t.Errorf("%s: baseline LastSavedAt = %v, want nil", label, list[2].LastSavedAt)
+		}
+		if list[3].LastSavedAt == nil || !list[3].LastSavedAt.Equal(savedOlderAt) {
+			t.Errorf("%s: savedOlder LastSavedAt = %v, want %v", label, list[3].LastSavedAt, savedOlderAt)
+		}
+	}
+
+	checkLdate("default session timezone")
+
+	// Verify fallback conversion is independent of the MySQL session time zone.
+	if _, err := db.ExecContext(ctx, `SET SESSION time_zone = '+09:00'`); err != nil {
+		t.Fatalf("SET SESSION time_zone: %v", err)
+	}
+	checkLdate("+09:00 session timezone")
+
+	// Verify sort=updated_at still orders by players.updated_at DESC.
+	byUpdated, err := repository.List(ctx, "updated_at")
+	if err != nil {
+		t.Fatalf("List(updated_at) failed: %v", err)
+	}
+	wantUpdated := []string{pSavedOlder.ID, pCharless.ID, pBaseline.ID, pSavedNewest.ID}
+	for i, wantID := range wantUpdated {
+		if byUpdated[i].ID != wantID {
+			t.Fatalf("updated_at index %d = %s, want %s", i, byUpdated[i].ID, wantID)
+		}
+	}
+
+	// Verify sort=addr and sort=name remain unchanged.
+	byAddr, err := repository.List(ctx, "addr")
+	if err != nil {
+		t.Fatalf("List(addr) failed: %v", err)
+	}
+	wantAddr := []string{pSavedOlder.ID, pBaseline.ID, pCharless.ID, pSavedNewest.ID}
+	for i, wantID := range wantAddr {
+		if byAddr[i].ID != wantID {
+			t.Fatalf("addr index %d = %s, want %s", i, byAddr[i].ID, wantID)
+		}
+	}
+
+	byName, err := repository.List(ctx, "name")
+	if err != nil {
+		t.Fatalf("List(name) failed: %v", err)
+	}
+	// Character-less player has empty username "", sorting before "alpha", "bravo", "delta".
+	wantName := []string{pCharless.ID, pSavedOlder.ID, pBaseline.ID, pSavedNewest.ID}
+	for i, wantID := range wantName {
+		if byName[i].ID != wantID {
+			t.Fatalf("name index %d = %s, want %s", i, byName[i].ID, wantID)
+		}
 	}
 }

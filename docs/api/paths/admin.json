@@ -299,7 +299,7 @@
       "operationId": "listAdminPlayers",
       "parameters": [
         {
-          "description": "Sort order: addr (default: IP address asc), name (username asc), updated_at / ldate (desc)",
+          "description": "Sort order: addr (default: IP address asc), name (username asc), updated_at (account update desc), ldate (last gameplay save desc, falling back to updated_at)",
           "in": "query",
           "name": "sort",
           "required": false,

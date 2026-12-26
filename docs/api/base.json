@@ -480,6 +480,13 @@
           },
           "username": {
             "type": "string"
+          },
+          "last_saved_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -488,7 +495,8 @@
           "created_at",
           "updated_at",
           "last_ip",
-          "is_banned"
+          "is_banned",
+          "last_saved_at"
         ],
         "type": "object",
         "additionalProperties": false

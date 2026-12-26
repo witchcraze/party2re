@@ -20,16 +20,18 @@ import (
 
 func TestAdminListPlayers(t *testing.T) {
 	adminKey := "test-admin-secret"
-	now := time.Now().UTC()
+	now := time.Now().UTC().Truncate(time.Second)
+	savedTime := now.Add(-5 * time.Minute)
 	bannedTime := now.Add(-10 * time.Minute)
 
 	mockPlayers := []coreplayer.Player{
 		{
-			ID:        "p1",
-			Username:  "alice",
-			CreatedAt: now.Add(-1 * time.Hour),
-			UpdatedAt: now.Add(-30 * time.Minute),
-			LastIP:    "192.168.1.1",
+			ID:          "p1",
+			Username:    "alice",
+			CreatedAt:   now.Add(-1 * time.Hour),
+			UpdatedAt:   now.Add(-30 * time.Minute),
+			LastSavedAt: &savedTime,
+			LastIP:      "192.168.1.1",
 		},
 		{
 			ID:        "p2",
@@ -97,13 +99,14 @@ func TestAdminListPlayers(t *testing.T) {
 
 		var body struct {
 			Players []struct {
-				ID        string     `json:"id"`
-				Username  string     `json:"username"`
-				CreatedAt time.Time  `json:"created_at"`
-				UpdatedAt time.Time  `json:"updated_at"`
-				LastIP    string     `json:"last_ip"`
-				BannedAt  *time.Time `json:"banned_at"`
-				IsBanned  bool       `json:"is_banned"`
+				ID          string     `json:"id"`
+				Username    string     `json:"username"`
+				CreatedAt   time.Time  `json:"created_at"`
+				UpdatedAt   time.Time  `json:"updated_at"`
+				LastSavedAt *time.Time `json:"last_saved_at"`
+				LastIP      string     `json:"last_ip"`
+				BannedAt    *time.Time `json:"banned_at"`
+				IsBanned    bool       `json:"is_banned"`
 			} `json:"players"`
 			Total int `json:"total"`
 		}
@@ -116,8 +119,17 @@ func TestAdminListPlayers(t *testing.T) {
 		if body.Players[0].IsBanned || body.Players[0].BannedAt != nil {
 			t.Errorf("expected player 1 not banned, got banned")
 		}
+		if body.Players[0].LastSavedAt == nil || !body.Players[0].LastSavedAt.Equal(savedTime) {
+			t.Errorf("expected player 1 last_saved_at %v, got %v", savedTime, body.Players[0].LastSavedAt)
+		}
 		if !body.Players[1].IsBanned || body.Players[1].BannedAt == nil {
 			t.Errorf("expected player 2 banned, got not banned")
+		}
+		if body.Players[1].LastSavedAt != nil {
+			t.Errorf("expected player 2 last_saved_at nil, got %v", body.Players[1].LastSavedAt)
+		}
+		if !strings.Contains(rec.Body.String(), `"last_saved_at":null`) {
+			t.Errorf("expected explicit JSON null for unknown last_saved_at, got %s", rec.Body.String())
 		}
 	})
 

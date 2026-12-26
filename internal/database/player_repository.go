@@ -98,15 +98,23 @@ func (r *PlayerRepository) List(ctx context.Context, sort string) ([]coreplayer.
 	switch strings.ToLower(strings.TrimSpace(sort)) {
 	case "name":
 		orderBy = "username ASC"
-	case "ldate", "updated_at":
-		orderBy = "updated_at DESC, created_at DESC"
+	case "ldate":
+		orderBy = "COALESCE(a.last_gameplay_at, TIMESTAMPDIFF(SECOND, '1970-01-01 00:00:00', p.updated_at)) DESC, p.updated_at DESC, p.created_at DESC"
+	case "updated_at":
+		orderBy = "p.updated_at DESC, p.created_at DESC"
 	case "addr":
-		orderBy = "last_ip ASC, username ASC"
+		orderBy = "p.last_ip ASC, username ASC"
 	default:
-		orderBy = "last_ip ASC, username ASC" // legacy admin.cgi default is addr
+		orderBy = "p.last_ip ASC, username ASC" // legacy admin.cgi default is addr
 	}
 
-	query := fmt.Sprintf(`SELECT %s FROM players WHERE id <> ? ORDER BY %s`, playerSelectColumns, orderBy)
+	query := fmt.Sprintf(`
+		SELECT p.id, COALESCE(c.name, '') AS username, p.password_hash, p.banned_at, p.created_at, p.updated_at, p.last_ip, a.last_gameplay_at
+		FROM players p
+		LEFT JOIN characters c ON c.player_id = p.id
+		LEFT JOIN character_activity a ON a.character_id = c.id AND NOT a.is_baseline
+		WHERE p.id <> ?
+		ORDER BY %s`, orderBy)
 	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, query, coreplayer.SystemPlayerID)
 	if err != nil {
 		return nil, err
@@ -115,9 +123,30 @@ func (r *PlayerRepository) List(ctx context.Context, sort string) ([]coreplayer.
 
 	var players []coreplayer.Player
 	for rows.Next() {
-		p, err := scanPlayer(rows)
-		if err != nil {
+		var (
+			p        coreplayer.Player
+			bannedAt sql.NullTime
+			savedAt  sql.NullInt64
+		)
+		if err := rows.Scan(
+			&p.ID,
+			&p.Username,
+			&p.PasswordHash,
+			&bannedAt,
+			&p.CreatedAt,
+			&p.UpdatedAt,
+			&p.LastIP,
+			&savedAt,
+		); err != nil {
 			return nil, err
+		}
+		if bannedAt.Valid {
+			t := bannedAt.Time.UTC()
+			p.BannedAt = &t
+		}
+		if savedAt.Valid {
+			t := time.Unix(savedAt.Int64, 0).UTC()
+			p.LastSavedAt = &t
 		}
 		players = append(players, p)
 	}
