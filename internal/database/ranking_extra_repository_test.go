@@ -317,3 +317,83 @@ func TestRankingExtraRepository_Integration(t *testing.T) {
 		t.Fatalf("legend record for minimal entry %s not found", charID)
 	}
 }
+
+func TestRankingRepository_GetLegendInductees_NewestFirst(t *testing.T) {
+	t.Parallel()
+	db := CreateTestDatabase(t, "players", "characters", "character_depots", "legend_records", "guilds", "guild_members")
+
+	rankingRepo, err := NewRankingRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+
+	earlier, err := CreateTestCharacter(ctx, db, "LegEarlier")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sameFirst, err := CreateTestCharacter(ctx, db, "LegSame1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sameSecond, err := CreateTestCharacter(ctx, db, "LegSame2")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t0 := time.Date(2026, 9, 1, 10, 0, 0, 0, time.UTC)
+	t1 := time.Date(2026, 9, 2, 10, 0, 0, 0, time.UTC)
+
+	for _, entry := range []ranking.LegendEntry{
+		{
+			Category:      ranking.LegendCategoryJobMastery,
+			CharacterID:   earlier.ID,
+			CharacterName: earlier.Name,
+			Color:         "#ffffff",
+			Icon:          "job_01_m",
+			Message:       "first",
+			InductedAt:    t0,
+		},
+		{
+			Category:      ranking.LegendCategoryJobMastery,
+			CharacterID:   sameFirst.ID,
+			CharacterName: sameFirst.Name,
+			Color:         "#ffffff",
+			Icon:          "job_01_m",
+			Message:       "second",
+			InductedAt:    t1,
+		},
+		{
+			Category:      ranking.LegendCategoryJobMastery,
+			CharacterID:   sameSecond.ID,
+			CharacterName: sameSecond.Name,
+			Color:         "#ffffff",
+			Icon:          "job_01_m",
+			Message:       "third",
+			InductedAt:    t1,
+		},
+	} {
+		if ok, err := rankingRepo.RecordLegend(ctx, entry); err != nil || !ok {
+			t.Fatalf("RecordLegend(%s) failed: ok=%v err=%v", entry.CharacterID, ok, err)
+		}
+	}
+
+	inductees, err := rankingRepo.GetLegendInductees(ctx, ranking.LegendCategoryJobMastery)
+	if err != nil {
+		t.Fatalf("GetLegendInductees failed: %v", err)
+	}
+	if len(inductees) != 3 {
+		t.Fatalf("expected 3 inductees, got %d", len(inductees))
+	}
+	wantOrder := []string{sameSecond.ID, sameFirst.ID, earlier.ID}
+	for i, wantID := range wantOrder {
+		if inductees[i].CharacterID != wantID {
+			t.Fatalf("index %d: expected %s, got %s (full order: %s, %s, %s)",
+				i, wantID, inductees[i].CharacterID,
+				inductees[0].CharacterID, inductees[1].CharacterID, inductees[2].CharacterID)
+		}
+	}
+	if inductees[0].ID <= inductees[1].ID {
+		t.Fatalf("expected equal-timestamp tie-break by higher ID: %d <= %d", inductees[0].ID, inductees[1].ID)
+	}
+}
