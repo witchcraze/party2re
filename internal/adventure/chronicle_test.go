@@ -11,7 +11,7 @@ type chronicleRepositoryStub struct {
 	clearCounts []StageClearCount
 }
 
-func (r *chronicleRepositoryStub) Save(_ context.Context, _ Adventure) error {
+func (r *chronicleRepositoryStub) AddStageClear(context.Context, string, string, string) error {
 	return nil
 }
 

@@ -18,30 +18,3 @@ func SeasonToSubID(season string) int {
 		return 0
 	}
 }
-
-// SubIDToSeason maps a legacy sub-identity integer (1..4) to its seasonal variant name.
-func SubIDToSeason(subID int) string {
-	switch subID {
-	case 1:
-		return "spring"
-	case 2:
-		return "summer"
-	case 3:
-		return "autumn"
-	case 4:
-		return "winter"
-	default:
-		return ""
-	}
-}
-
-// NormalizeSeason fills whichever of the season name or legacy sub-identity is missing from the other.
-func NormalizeSeason(season string, subID int) (string, int) {
-	if subID == 0 {
-		subID = SeasonToSubID(season)
-	}
-	if season == "" {
-		season = SubIDToSeason(subID)
-	}
-	return season, subID
-}

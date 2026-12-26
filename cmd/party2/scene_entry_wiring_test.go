@@ -9,7 +9,6 @@ import (
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/depot"
-	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil"
@@ -97,7 +96,7 @@ func TestSceneEntryProductionWiring(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 50 {
-		if err := records.Save(ctx, adventure.Adventure{ID: id.New(), CharacterID: f.char.ID, StageID: "stage-01", IsCleared: true, Resolved: true}); err != nil {
+		if err := records.AddStageClear(ctx, f.char.ID, "stage-01", ""); err != nil {
 			t.Fatal(err)
 		}
 	}

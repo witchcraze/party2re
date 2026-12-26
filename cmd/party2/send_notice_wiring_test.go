@@ -40,7 +40,7 @@ func TestWireSendsNotifyRecipientHome_Integration(t *testing.T) {
 	ctx := context.Background()
 	assertNotice := func(wantItem, wantMoney int) {
 		t.Helper()
-		notices, err := soc.home.ListDeliveryNotices(ctx, f.recipient.ID, true)
+		notices, err := soc.home.ListDeliveryNotices(ctx, f.recipient.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -85,7 +85,7 @@ func TestWireDepotNoticeRollback_Integration(t *testing.T) {
 	if _, err := f.econ.depot.SendMoney(ctx, f.sender.ID, f.recipient.ID, 100); !errors.Is(err, errNoticeAfterWrite) {
 		t.Fatalf("failing money send: %v", err)
 	}
-	notices, err := soc.home.ListDeliveryNotices(ctx, f.recipient.ID, true)
+	notices, err := soc.home.ListDeliveryNotices(ctx, f.recipient.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func TestWireDepotNoticeRollback_Integration(t *testing.T) {
 	if _, err := f.econ.depot.SendMoney(ctx, f.sender.ID, f.recipient.ID, 100); err != nil {
 		t.Fatal(err)
 	}
-	notices, err = soc.home.ListDeliveryNotices(ctx, f.recipient.ID, true)
+	notices, err = soc.home.ListDeliveryNotices(ctx, f.recipient.ID)
 	if err != nil || len(notices) != 2 {
 		t.Fatalf("retry notices = %+v, %v", notices, err)
 	}

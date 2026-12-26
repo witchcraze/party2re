@@ -253,14 +253,11 @@ func TestGetJobMastery(t *testing.T) {
 		OldSP:    15, // job-02 threshold is 100 -> learning
 	}
 	jobRepo.data["char-3"] = corejob.CharacterJob{
-		CharacterID:   "char-3",
-		CurrentJobID:  "job-01",
-		MasteredJobs:  []string{"job-01"},
-		MasteredJobSP: map[string]int{"job-01": 80},
-		History: []corejob.Change{
-			{FromJobID: "job-03", ToJobID: "job-02"},
-			{FromJobID: "job-02", ToJobID: "job-01"},
-		},
+		CharacterID:    "char-3",
+		CurrentJobID:   "job-01",
+		MasteredJobs:   []string{"job-01"},
+		MasteredJobSP:  map[string]int{"job-01": 80},
+		RecordedJobIDs: []string{"job-03", "job-02"},
 	}
 	mastery, err = svc.GetJobMastery(ctx, "char-3")
 	if err != nil {
@@ -495,7 +492,7 @@ func TestGetJobMastery_PersistedJobRecordsAndZeroSP(t *testing.T) {
 	// 3. job-05: migration-only preserved SP (is_recorded = false, not in RecordedJobIDs)
 	jobState.RecordedJobSP["job-05"] = 50
 	// 4. job-06: history-only transition, unknown SP
-	jobState.History = append(jobState.History, corejob.Change{FromJobID: "job-06", ToJobID: "job-03"})
+	jobState.RecordedJobIDs = append(jobState.RecordedJobIDs, "job-06")
 	// 5. job-07: mastered without saved SP (legacy fallback)
 	jobState.MasteredJobs = append(jobState.MasteredJobs, "job-07")
 

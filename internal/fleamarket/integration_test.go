@@ -249,7 +249,7 @@ func TestFleaMarketListPurchaseCancel_Integration(t *testing.T) {
 	if len(remittances) != 1 || remittances[0].Amount != 600 || remittances[0].Source != depot.RemittanceFleaMarketPayment || remittances[0].SenderName != buyer.Name {
 		t.Fatalf("seller remittances = %+v", remittances)
 	}
-	notices, err := f.homes.ListDeliveryNotices(ctx, seller.ID, true)
+	notices, err := f.homes.ListDeliveryNotices(ctx, seller.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

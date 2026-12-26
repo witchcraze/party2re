@@ -192,7 +192,7 @@ func TestHomeServiceIntegration(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		notices, err := svc.ListDeliveryNotices(ctx, char1.ID, true)
+		notices, err := svc.ListDeliveryNotices(ctx, char1.ID)
 		if err != nil || len(notices) != 1 {
 			t.Fatalf("deduplicated flag = %+v, %v", notices, err)
 		}
@@ -202,7 +202,7 @@ func TestHomeServiceIntegration(t *testing.T) {
 		if err := svc.AddDeliveryFlag(ctx, char1.ID, "money_transfer", "flag"); err != nil {
 			t.Fatal(err)
 		}
-		notices, err = svc.ListDeliveryNotices(ctx, char1.ID, true)
+		notices, err = svc.ListDeliveryNotices(ctx, char1.ID)
 		if err != nil || len(notices) != 1 {
 			t.Fatalf("rearmed flag = %+v, %v", notices, err)
 		}
@@ -215,7 +215,7 @@ func TestHomeServiceIntegration(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		notices, err = svc.ListDeliveryNotices(ctx, char1.ID, true)
+		notices, err = svc.ListDeliveryNotices(ctx, char1.ID)
 		if err != nil || len(notices) != 3 || notices[0].ID != newer || notices[2].ID != older {
 			t.Fatalf("notice order = %+v, %v", notices, err)
 		}

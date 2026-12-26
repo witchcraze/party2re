@@ -19291,9 +19291,6 @@
           "id": {
             "type": "string"
           },
-          "is_cleared": {
-            "type": "boolean"
-          },
           "message": {
             "type": "string"
           },
@@ -19306,7 +19303,6 @@
           "character_id",
           "notice_type",
           "message",
-          "is_cleared",
           "created_at"
         ],
         "type": "object",
@@ -25100,22 +25096,6 @@
           "npc_speech"
         ]
       },
-      "CharacterJobChange": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "from_job_id": {
-            "type": "string"
-          },
-          "to_job_id": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "from_job_id",
-          "to_job_id"
-        ]
-      },
       "CharacterJob": {
         "type": "object",
         "additionalProperties": false,
@@ -25125,15 +25105,6 @@
           },
           "current_job_id": {
             "type": "string"
-          },
-          "history": {
-            "type": [
-              "array",
-              "null"
-            ],
-            "items": {
-              "$ref": "#/components/schemas/CharacterJobChange"
-            }
           },
           "mastered_jobs": {
             "type": [
@@ -25172,7 +25143,6 @@
         "required": [
           "character_id",
           "current_job_id",
-          "history",
           "mastered_jobs",
           "mastered_job_sp",
           "all_jobs_mastered"

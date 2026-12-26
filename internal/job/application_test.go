@@ -215,8 +215,8 @@ func TestServiceListAndChangeJob(t *testing.T) {
 	if updatedChar.JobID != "job-01" || updatedJob.CurrentJobID != "job-01" {
 		t.Fatalf("expected job job-01, got char=%s, job=%s", updatedChar.JobID, updatedJob.CurrentJobID)
 	}
-	if len(updatedJob.History) != 1 || updatedJob.History[0] != (corejob.Change{FromJobID: "starter", ToJobID: "job-01"}) {
-		t.Fatalf("expected job change history [{starter -> job-01}], got %#v", updatedJob.History)
+	if !slices.Equal(updatedJob.RecordedJobIDs, []string{"starter"}) {
+		t.Fatalf("recorded jobs = %v, want the departed starter", updatedJob.RecordedJobIDs)
 	}
 	if updatedChar.OverLevel {
 		t.Fatalf("expected OverLevel to be reset to false on job change, got %v", updatedChar.OverLevel)
@@ -733,7 +733,7 @@ func TestServiceFutureMemorySaveAndRecall(t *testing.T) {
 	}
 	state, _ := corejob.NewCharacterJob(char.ID, char.JobID)
 	state.RecordedJobSP = map[string]int{"job-05": 0, "job-01": 0}
-	state.History = []corejob.Change{{FromJobID: "job-05", ToJobID: "job-01"}, {FromJobID: "job-01", ToJobID: "job-05"}}
+	state.RecordedJobIDs = []string{"job-05", "job-01"}
 	repo := &repositoryStub{value: state}
 	charRepo := &charRepoStub{char: char}
 	futureRepo := &futureMemoryRepoStub{}

@@ -61,7 +61,7 @@ func TestDeliveryNoticePageBoundary(t *testing.T) {
 func (m *mockHomeRepo) ListDeliveryNoticesPage(_ context.Context, actor string, limit, offset int, before time.Time, beforeID string) ([]DeliveryNotice, error) {
 	var notices []DeliveryNotice
 	for _, n := range m.notices[actor] {
-		if !n.IsCleared && (before.IsZero() || n.CreatedAt.Before(before) || (n.CreatedAt.Equal(before) && n.ID < beforeID)) {
+		if before.IsZero() || n.CreatedAt.Before(before) || (n.CreatedAt.Equal(before) && n.ID < beforeID) {
 			notices = append(notices, n)
 		}
 	}

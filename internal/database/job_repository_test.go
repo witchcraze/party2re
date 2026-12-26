@@ -8,7 +8,7 @@ import (
 	corejob "github.com/witchcraze/party2re/internal/core/job"
 )
 
-func TestCharacterJobRepositoryPersistsAndLoadsHistory(t *testing.T) {
+func TestCharacterJobRepositoryPersistsAndLoads(t *testing.T) {
 	db := OpenTestDB(t)
 
 	character, err := CreateTestCharacter(context.Background(), db, "Job Test")
@@ -35,7 +35,6 @@ func TestCharacterJobRepositoryPersistsAndLoadsHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got.CharacterID != want.CharacterID || got.CurrentJobID != want.CurrentJobID ||
-		len(got.History) != 1 || got.History[0] != want.History[0] ||
 		len(got.MasteredJobs) != 2 || !got.IsMastered("vanguard") || !got.IsMastered("paladin") ||
 		!reflect.DeepEqual(got.RecordedJobSP, want.RecordedJobSP) || got.IsMastered("unmastered") {
 		t.Fatalf("FindByCharacterID() = %#v, want %#v", got, want)

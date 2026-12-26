@@ -142,8 +142,7 @@ func TestGameplayScenario_SleepWakeRescue(t *testing.T) {
 		t.Fatalf("rescue in the town charged a penalty: %s", idle.Result)
 	}
 	assertSleep(idle.Context, false)
-	a.assertRowCount(`SELECT COUNT(*) FROM rescue_records WHERE character_id = ?`, hero, 1)
-	a.assertRowCount(`SELECT COUNT(*) FROM rescue_records WHERE character_id = ? AND applied_at IS NOT NULL AND penalty_seconds = 90`, hero, 1)
+	a.assertRowCount(`SELECT COUNT(*) FROM rescue_records WHERE character_id = ?`, hero, 0)
 	a.restart()
 	observeSleep(false)
 	if !deadline().Equal(penaltyDeadline) {

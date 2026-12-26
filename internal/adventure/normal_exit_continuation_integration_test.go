@@ -439,7 +439,7 @@ func TestLivingExitContinuation(t *testing.T) {
 		}
 		var persisted int
 		if err := f.db.QueryRowContext(t.Context(), `
-			SELECT COUNT(*) FROM adventures WHERE character_id = ? AND resolved = TRUE
+			SELECT COUNT(*) FROM character_stage_clears WHERE character_id = ?
 		`, a.ID).Scan(&persisted); err != nil || persisted != 0 {
 			t.Fatalf("persisted=%d err=%v, want 0 rows", persisted, err)
 		}

@@ -168,7 +168,6 @@ func TestSoftBannedAccounts_ProductionWiring_Integration(t *testing.T) {
 				"DELETE FROM character_activity WHERE character_id IN (SELECT id FROM characters WHERE player_id = ?)",
 				"DELETE FROM character_profiles WHERE character_id IN (SELECT id FROM characters WHERE player_id = ?)",
 				"DELETE FROM character_jobs WHERE character_id IN (SELECT id FROM characters WHERE player_id = ?)",
-				"DELETE FROM character_job_history WHERE character_id IN (SELECT id FROM characters WHERE player_id = ?)",
 				"DELETE FROM inventory_items WHERE character_id IN (SELECT id FROM characters WHERE player_id = ?)",
 				"DELETE FROM characters WHERE player_id = ?",
 				"DELETE FROM players WHERE id = ?",

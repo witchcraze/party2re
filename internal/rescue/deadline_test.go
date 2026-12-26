@@ -25,7 +25,7 @@ func TestEmergencyRescue_PublicationUsesSavedDeadline(t *testing.T) {
 	if err != nil || remaining > 2*time.Minute || remaining < time.Minute {
 		t.Fatalf("sleep=%s err=%v", remaining, err)
 	}
-	if repo.records[0].AppliedAt.IsZero() {
+	if len(repo.records) != 0 {
 		t.Fatal("receipt was not confirmed")
 	}
 }

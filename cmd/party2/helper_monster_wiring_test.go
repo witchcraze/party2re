@@ -130,7 +130,7 @@ func TestCombinedSpeciesCatalogAndHelperGeneration(t *testing.T) {
 
 func TestHelperCompletesWithCapturedStageMonster(t *testing.T) {
 	db := database.CreateTestDatabase(t, append(helperWiringRequiredTables,
-		"run_receipts", "adventures", "character_adventure_unlocks", "character_jobs",
+		"run_receipts", "character_stage_clears", "character_adventure_unlocks", "character_jobs",
 		"character_job_masteries", "equipment_slots", "character_monster_book", "character_item_collection",
 		"character_custom_skills",
 	)...)

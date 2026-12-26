@@ -163,7 +163,7 @@ func (s *Service) GetHomeView(ctx context.Context, homeCharacterID, visitorChara
 		if err != nil {
 			return HomeView{}, fmt.Errorf("listing companion phrases: %w", err)
 		}
-		notices, err := s.repo.ListDeliveryNotices(ctx, homeCharacterID, true)
+		notices, err := s.repo.ListDeliveryNotices(ctx, homeCharacterID)
 		if err != nil {
 			return HomeView{}, fmt.Errorf("listing delivery notices: %w", err)
 		}

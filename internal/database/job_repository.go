@@ -32,17 +32,6 @@ func (r *CharacterJobRepository) Save(ctx context.Context, value corejob.Charact
 		`, value.CharacterID, value.CurrentJobID, value.AllJobsMastered); err != nil {
 			return err
 		}
-		if _, err := executor.ExecContext(txCtx, "DELETE FROM character_job_history WHERE character_id = ?", value.CharacterID); err != nil {
-			return err
-		}
-		for _, change := range value.History {
-			if _, err := executor.ExecContext(txCtx, `
-				INSERT INTO character_job_history (character_id, from_job_id, to_job_id)
-				VALUES (?, ?, ?)
-			`, value.CharacterID, change.FromJobID, change.ToJobID); err != nil {
-				return err
-			}
-		}
 		if _, err := executor.ExecContext(txCtx, "DELETE FROM character_job_masteries WHERE character_id = ?", value.CharacterID); err != nil {
 			return err
 		}
@@ -76,27 +65,6 @@ func (r *CharacterJobRepository) FindByCharacterID(ctx context.Context, characte
 	if err != nil {
 		return corejob.CharacterJob{}, err
 	}
-	rows, err := executor.QueryContext(ctx, `
-		SELECT from_job_id, to_job_id
-		FROM character_job_history
-		WHERE character_id = ?
-		ORDER BY id
-	`, characterID)
-	if err != nil {
-		return corejob.CharacterJob{}, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var change corejob.Change
-		if err := rows.Scan(&change.FromJobID, &change.ToJobID); err != nil {
-			return corejob.CharacterJob{}, err
-		}
-		value.History = append(value.History, change)
-	}
-	if err := rows.Err(); err != nil {
-		return corejob.CharacterJob{}, err
-	}
-
 	masteryRows, err := executor.QueryContext(ctx, `
 		SELECT job_id, mastered_sp
 		FROM character_job_masteries

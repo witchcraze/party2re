@@ -17,7 +17,7 @@ func templeService(t *testing.T, char corecharacter.Character, items ...string) 
 	t.Helper()
 	state, _ := corejob.NewCharacterJob(char.ID, char.JobID)
 	state.RecordedJobSP = map[string]int{"job-01": 30, "job-05": 12}
-	state.History = []corejob.Change{{FromJobID: "job-05", ToJobID: "job-01"}, {FromJobID: "job-01", ToJobID: "job-05"}}
+	state.RecordedJobIDs = []string{"job-05", "job-01"}
 	inv, _ := coreinventory.New(char.ID)
 	for _, id := range items {
 		instance, _ := item.NewInstance(id, 1)
@@ -204,10 +204,10 @@ func TestTempleStatusOfferFlags(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			state, _ := corejob.NewCharacterJob(tc.char.ID, tc.char.JobID)
 			state.RecordedJobSP = map[string]int{"job-01": 30}
-			state.History = []corejob.Change{{FromJobID: "job-01", ToJobID: "job-05"}}
+			state.RecordedJobIDs = []string{"job-01"}
 			if tc.recordedJobs >= 2 {
 				state.RecordedJobSP["job-05"] = 12
-				state.History = []corejob.Change{{FromJobID: "job-05", ToJobID: "job-01"}, {FromJobID: "job-01", ToJobID: "job-05"}}
+				state.RecordedJobIDs = []string{"job-05", "job-01"}
 			}
 			inv, _ := coreinventory.New(tc.char.ID)
 			for _, id := range tc.items {
@@ -318,7 +318,7 @@ func TestTempleStatusRecallGenderListsAndCanRecall(t *testing.T) {
 			state, _ := corejob.NewCharacterJob(char.ID, char.JobID)
 			state.RecordedJobSP = tc.recorded
 			for jobID := range tc.recorded {
-				state.History = append(state.History, corejob.Change{FromJobID: jobID, ToJobID: "job-01"})
+				state.RecordedJobIDs = append(state.RecordedJobIDs, jobID)
 			}
 			inv, _ := coreinventory.New(char.ID)
 			crystal, _ := item.NewInstance("item-168", 1)

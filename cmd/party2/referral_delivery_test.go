@@ -213,7 +213,7 @@ func TestRegistrationReferralLifecycle(t *testing.T) {
 					}
 				}
 			}
-			notices, err := f.home.ListDeliveryNotices(ctx, f.referrer.ID, false)
+			notices, err := f.home.ListDeliveryNotices(ctx, f.referrer.ID)
 			if err != nil || len(notices) != want {
 				t.Fatalf("notices=%+v err=%v", notices, err)
 			}

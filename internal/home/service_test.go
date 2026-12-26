@@ -313,32 +313,21 @@ func (m *mockHomeRepo) AddDeliveryNotice(ctx context.Context, notice DeliveryNot
 	return nil
 }
 
-func (m *mockHomeRepo) HasUnclearedDeliveryNotice(ctx context.Context, characterID, noticeType string) (bool, error) {
+func (m *mockHomeRepo) HasDeliveryNotice(ctx context.Context, characterID, noticeType string) (bool, error) {
 	for _, n := range m.notices[characterID] {
-		if !n.IsCleared && n.NoticeType == noticeType {
+		if n.NoticeType == noticeType {
 			return true, nil
 		}
 	}
 	return false, nil
 }
 
-func (m *mockHomeRepo) ListDeliveryNotices(ctx context.Context, characterID string, unclearedOnly bool) ([]DeliveryNotice, error) {
-	var list []DeliveryNotice
-	for _, n := range m.notices[characterID] {
-		if unclearedOnly && n.IsCleared {
-			continue
-		}
-		list = append(list, n)
-	}
-	return list, nil
+func (m *mockHomeRepo) ListDeliveryNotices(ctx context.Context, characterID string) ([]DeliveryNotice, error) {
+	return slices.Clone(m.notices[characterID]), nil
 }
 
 func (m *mockHomeRepo) ClearDeliveryNotices(ctx context.Context, characterID string, ids []string) error {
-	for i, n := range m.notices[characterID] {
-		if slices.Contains(ids, n.ID) {
-			m.notices[characterID][i].IsCleared = true
-		}
-	}
+	m.notices[characterID] = slices.DeleteFunc(m.notices[characterID], func(n DeliveryNotice) bool { return slices.Contains(ids, n.ID) })
 	return nil
 }
 
@@ -779,7 +768,7 @@ func TestHomeService(t *testing.T) {
 			t.Fatalf("AddDeliveryNotice failed: %v", err)
 		}
 
-		notices, err := service.ListDeliveryNotices(ctx, "char-1", true)
+		notices, err := service.ListDeliveryNotices(ctx, "char-1")
 		if err != nil || len(notices) != 1 {
 			t.Fatalf("expected 1 notice, got %d", len(notices))
 		}
@@ -789,7 +778,7 @@ func TestHomeService(t *testing.T) {
 			t.Fatalf("ClearDeliveryNotices failed: %v", err)
 		}
 
-		notices, _ = service.ListDeliveryNotices(ctx, "char-1", true)
+		notices, _ = service.ListDeliveryNotices(ctx, "char-1")
 		if len(notices) != 0 {
 			t.Errorf("expected 0 uncleared notices, got %d", len(notices))
 		}
@@ -800,14 +789,14 @@ func TestHomeService(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if notices, _ = service.ListDeliveryNotices(ctx, "char-1", true); len(notices) != 1 {
+		if notices, _ = service.ListDeliveryNotices(ctx, "char-1"); len(notices) != 1 {
 			t.Fatalf("flag notices = %d, want 1", len(notices))
 		}
 		// Acknowledging an unobserved ID clears nothing.
 		if err := service.ClearDeliveryNotices(ctx, "char-1", []string{"unobserved"}); err != nil {
 			t.Fatal(err)
 		}
-		if notices, _ = service.ListDeliveryNotices(ctx, "char-1", true); len(notices) != 1 {
+		if notices, _ = service.ListDeliveryNotices(ctx, "char-1"); len(notices) != 1 {
 			t.Fatalf("unobserved acknowledgment cleared %d notices", 1-len(notices))
 		}
 		if err := service.ClearDeliveryNotices(ctx, "char-1", []string{notices[0].ID}); err != nil {
@@ -816,7 +805,7 @@ func TestHomeService(t *testing.T) {
 		if err := service.AddDeliveryFlag(ctx, "char-1", "money_transfer", "flag"); err != nil {
 			t.Fatal(err)
 		}
-		if notices, _ = service.ListDeliveryNotices(ctx, "char-1", true); len(notices) != 1 {
+		if notices, _ = service.ListDeliveryNotices(ctx, "char-1"); len(notices) != 1 {
 			t.Fatalf("flag after clear = %d, want 1", len(notices))
 		}
 	})

@@ -2,9 +2,7 @@ package database
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"fmt"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -30,108 +28,26 @@ func TestAdventureRepositoryStageClearCounts(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	records := []adventure.Adventure{
-		{ID: id.New(), CharacterID: character.ID, StageID: "stage-01", IsCleared: true, Resolved: true},
-		{ID: id.New(), CharacterID: character.ID, StageID: "stage-01", IsCleared: true, Resolved: true},
-		{ID: id.New(), CharacterID: character.ID, StageID: "stage-01", IsCleared: false, Resolved: true},
-		{ID: id.New(), CharacterID: character.ID, StageID: "stage-02", IsCleared: false, Resolved: true},
-		{ID: id.New(), CharacterID: character.ID, StageID: "stage-03", IsCleared: true, Resolved: false},
+	// A rolled-back command counts nothing.
+	rollback := errors.New("rollback")
+	if err := RunInTx(ctx, db, func(ctx context.Context) error {
+		return errors.Join(repo.AddStageClear(ctx, character.ID, "stage-01", ""), rollback)
+	}); !errors.Is(err, rollback) {
+		t.Fatal(err)
 	}
-	for _, a := range records {
-		if err := repo.Save(ctx, a); err != nil {
-			t.Fatalf("Save(%s) error = %v", a.ID, err)
+	for _, clear := range [][2]string{{"stage-26", "winter"}, {"stage-26", "spring"}, {"stage-01", ""}, {"stage-26", "winter"}, {"stage-01", ""}, {"stage-01", ""}} {
+		if err := repo.AddStageClear(ctx, character.ID, clear[0], clear[1]); err != nil {
+			t.Fatal(err)
 		}
 	}
-
-	// Upsert an existing record to verify is_cleared updates without duplicating rows.
-	records[2].IsCleared = true
-	if err := repo.Save(ctx, records[2]); err != nil {
-		t.Fatalf("Save(update %s) error = %v", records[2].ID, err)
-	}
-
 	counts, err := repo.GetStageClearCounts(ctx, character.ID)
 	if err != nil {
 		t.Fatalf("GetStageClearCounts() error = %v", err)
 	}
 	want := []adventure.StageClearCount{
 		{StageID: "stage-01", ClearCount: 3},
-	}
-	if !reflect.DeepEqual(counts, want) {
-		t.Fatalf("GetStageClearCounts() = %+v, want %+v", counts, want)
-	}
-}
-
-func TestAdventureRepository_CoopAndSeasonalClears(t *testing.T) {
-	db := OpenTestDB(t)
-	ctx := context.Background()
-
-	character, err := CreateTestCharacter(ctx, db, "SeasonClr")
-	if err != nil {
-		t.Fatal(err)
-	}
-	RegisterCharacterCleanup(t, db, character)
-
-	repo, err := NewAdventureRepository(db)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	// 1. Stage 26 Spring clear (only Season set; normalized to SeasonalSubID=1)
-	advSpring := adventure.Adventure{
-		ID:          id.New(),
-		CharacterID: character.ID,
-		StageID:     "stage-26",
-		Season:      "spring",
-		IsCleared:   true,
-		Resolved:    true,
-	}
-	if err := repo.Save(ctx, advSpring); err != nil {
-		t.Fatalf("Save advSpring: %v", err)
-	}
-
-	// 2. Stage 26 Summer clear (only SeasonalSubID set; normalized to Season="summer")
-	advSummer := adventure.Adventure{
-		ID:            id.New(),
-		CharacterID:   character.ID,
-		StageID:       "stage-26",
-		SeasonalSubID: 2,
-		IsCleared:     true,
-		Resolved:      true,
-	}
-	if err := repo.Save(ctx, advSummer); err != nil {
-		t.Fatalf("Save advSummer: %v", err)
-	}
-
-	// 3. Retry saving advSummer (same run ID) - must be idempotent
-	if err := repo.Save(ctx, advSummer); err != nil {
-		t.Fatalf("Retry Save advSummer: %v", err)
-	}
-
-	// 4. Deterministic party run ID deduplicates retries across live crawl / retry.
-	hash := sha256.Sum256([]byte(fmt.Sprintf("party:%s:%s", "party-log-db-test", character.ID)))
-	partyAdvID := hex.EncodeToString(hash[:16])
-	livePartyAdv := adventure.Adventure{
-		ID:          partyAdvID,
-		CharacterID: character.ID,
-		StageID:     "stage-02",
-		IsCleared:   true,
-		Resolved:    true,
-	}
-	if err := repo.Save(ctx, livePartyAdv); err != nil {
-		t.Fatalf("Save livePartyAdv: %v", err)
-	}
-	if err := repo.Save(ctx, livePartyAdv); err != nil {
-		t.Fatalf("Retry Save livePartyAdv: %v", err)
-	}
-
-	counts, err := repo.GetStageClearCounts(ctx, character.ID)
-	if err != nil {
-		t.Fatalf("GetStageClearCounts: %v", err)
-	}
-	want := []adventure.StageClearCount{
-		{StageID: "stage-02", SeasonalSubID: 0, Season: "", ClearCount: 1},
 		{StageID: "stage-26", SeasonalSubID: 1, Season: "spring", ClearCount: 1},
-		{StageID: "stage-26", SeasonalSubID: 2, Season: "summer", ClearCount: 1},
+		{StageID: "stage-26", SeasonalSubID: 4, Season: "winter", ClearCount: 2},
 	}
 	if !reflect.DeepEqual(counts, want) {
 		t.Fatalf("GetStageClearCounts() = %+v, want %+v", counts, want)
@@ -255,38 +171,42 @@ func TestReduceAdventuresToClearRecordMigration(t *testing.T) {
 		t.Fatalf("migration record count = %d, err = %v", migCount, err)
 	}
 
+	// 194 turns the rows into counts.
+	for _, stmt := range []string{
+		`CREATE TABLE character_stage_clears (character_id CHAR(32) NOT NULL, stage_id VARCHAR(64) NOT NULL, season VARCHAR(32) NOT NULL DEFAULT '', clear_count INT NOT NULL, PRIMARY KEY (character_id, stage_id, season))`,
+		migrationStatement(t, "194_compact_character_records", "INSERT INTO character_stage_clears"),
+	} {
+		if _, err := conn.ExecContext(ctx, stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
 	repo, err := NewAdventureRepository(db)
 	if err != nil {
 		t.Fatal(err)
 	}
 	got, err := repo.GetStageClearCounts(ctx, char.ID)
-	if err != nil {
-		t.Fatalf("GetStageClearCounts after migration: %v", err)
-	}
 	want := []adventure.StageClearCount{
 		{StageID: "stage-01", ClearCount: 2},
 		{StageID: "stage-26", SeasonalSubID: 1, Season: "spring", ClearCount: 1},
 		{StageID: "stage-26", SeasonalSubID: 2, Season: "summer", ClearCount: 1},
 	}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("post-migration clear counts = %+v, want %+v", got, want)
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("post-migration clear counts = %+v, %v; want %+v", got, err, want)
 	}
+}
 
-	if err := repo.Save(ctx, adventure.Adventure{
-		ID:          id.New(),
-		CharacterID: char.ID,
-		StageID:     "stage-01",
-		IsCleared:   true,
-		Resolved:    true,
-	}); err != nil {
-		t.Fatalf("Save on migrated schema: %v", err)
-	}
-	gotAfter, err := repo.GetStageClearCounts(ctx, char.ID)
+// migrationStatement returns the migration's only statement starting with prefix.
+func migrationStatement(t *testing.T, version, prefix string) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("..", "..", "migrations", version+".sql"))
 	if err != nil {
-		t.Fatalf("GetStageClearCounts after Save: %v", err)
+		t.Fatal(err)
 	}
-	want[0].ClearCount = 3
-	if !reflect.DeepEqual(gotAfter, want) {
-		t.Fatalf("post-save clear counts = %+v, want %+v", gotAfter, want)
+	for _, stmt := range strings.Split(string(data), ";") {
+		if stmt = strings.TrimSpace(stmt); strings.HasPrefix(stmt, prefix) {
+			return stmt
+		}
 	}
+	t.Fatalf("%s has no statement starting with %q", version, prefix)
+	return ""
 }

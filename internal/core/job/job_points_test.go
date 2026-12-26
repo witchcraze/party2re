@@ -34,7 +34,7 @@ func TestRecordedJobPresenceDoesNotFollowSavedPoints(t *testing.T) {
 			t.Fatalf("SP/identity created a job record: %s", id)
 		}
 	}
-	c.History = []Change{{FromJobID: "previous", ToJobID: "current"}, {FromJobID: "missing-sp", ToJobID: "current"}}
+	c.RecordedJobIDs = []string{"previous", "missing-sp"}
 	if !c.HasRecordedJob("previous") || !c.HasRecordedJob("missing-sp") || c.HasRecordedJob("current") {
 		t.Fatal(c)
 	}

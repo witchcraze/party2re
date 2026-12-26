@@ -293,7 +293,6 @@ func TestHomeRepository_Database(t *testing.T) {
 			CharacterID: char1.ID,
 			NoticeType:  "item_transfer",
 			Message:     "500 G sent to depot",
-			IsCleared:   false,
 			CreatedAt:   now,
 		}
 
@@ -305,7 +304,7 @@ func TestHomeRepository_Database(t *testing.T) {
 			}
 		}
 
-		notices, err := repo.ListDeliveryNotices(ctx, char1.ID, true)
+		notices, err := repo.ListDeliveryNotices(ctx, char1.ID)
 		if err != nil || len(notices) != 2 {
 			t.Fatalf("expected 2 notices, got %d, err=%v", len(notices), err)
 		}
@@ -318,7 +317,7 @@ func TestHomeRepository_Database(t *testing.T) {
 			t.Fatalf("ClearDeliveryNotices failed: %v", err)
 		}
 
-		notices, _ = repo.ListDeliveryNotices(ctx, char1.ID, true)
+		notices, _ = repo.ListDeliveryNotices(ctx, char1.ID)
 		if len(notices) != 1 || notices[0].ID != later.ID {
 			t.Errorf("expected only the unacknowledged notice, got %+v", notices)
 		}

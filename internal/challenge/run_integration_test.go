@@ -266,7 +266,7 @@ func TestRunChallengeHarpsUseAdventureStage(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			db := database.CreateTestDatabase(t,
 				"players", "characters", "inventory_items", "equipment_slots", "character_custom_skills", "character_depots", "depot_items",
-				"character_jobs", "character_job_history", "character_job_masteries",
+				"character_jobs", "character_job_masteries",
 				"runs", "run_enrollments", "run_recipients", "run_receipts", "challenge_hall_of_fame")
 			f := newRunFixtureAtStage(t, db, 1, tc.stage)
 			ctx := context.Background()

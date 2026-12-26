@@ -15,18 +15,13 @@ func (c *testClock) Now() time.Time { return c.now }
 
 type repositoryStub struct {
 	mu      sync.Mutex
-	value   Adventure
 	saveErr error
 }
 
-func (r *repositoryStub) Save(_ context.Context, value Adventure) error {
+func (r *repositoryStub) AddStageClear(context.Context, string, string, string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.saveErr != nil {
-		return r.saveErr
-	}
-	r.value = value
-	return nil
+	return r.saveErr
 }
 
 func (r *repositoryStub) GetStageClearCounts(_ context.Context, _ string) ([]StageClearCount, error) {

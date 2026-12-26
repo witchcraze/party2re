@@ -14,8 +14,10 @@ import (
 
 type RescueRepository interface {
 	Save(ctx context.Context, record RescueRecord) error
-	FindLatestByCharacterID(ctx context.Context, characterID string) (RescueRecord, error)
-	MarkApplied(ctx context.Context, id string, at time.Time) error
+	// FindOwed returns the character's unapplied penalty, or ErrNoRescueRecord.
+	FindOwed(ctx context.Context, characterID string) (RescueRecord, error)
+	// Settle removes a penalty that was applied or lapsed.
+	Settle(ctx context.Context, id string) error
 }
 
 type CharacterRepository interface {
@@ -131,8 +133,8 @@ func (s *Service) Unstuck(ctx context.Context, characterID string) error {
 // an unconfirmed penalty still receives its sleep.
 //
 // The owed deadline is committed to rescue_records before Valkey is touched; the scene
-// and the sleep timer follow and the record is confirmed last. Any failure leaves the
-// record unconfirmed and the next rescue resumes it with the same deadline (#1100).
+// and the sleep timer follow and the record is removed last. Any failure leaves the
+// record, and the next rescue resumes it with the same deadline (#1100).
 // Transaction: separate RunInTx boundaries for the durable receipt and its application.
 // Lock Order: characters(2), held through application confirmation in the second boundary.
 func (s *Service) EmergencyRescue(ctx context.Context, characterID, reason string, now time.Time) (RescueRecord, error) {
@@ -171,18 +173,18 @@ func (s *Service) recordPenalty(ctx context.Context, characterID, reason string,
 		if err != nil {
 			return err
 		}
-		latest, err := s.rescues.FindLatestByCharacterID(ctx, characterID)
+		owed, err := s.rescues.FindOwed(ctx, characterID)
 		if err != nil && !errors.Is(err, ErrNoRescueRecord) {
 			return err
 		}
-		if err == nil && latest.AppliedAt.IsZero() {
+		if err == nil {
 			// An activity started since then does not cancel the owed sleep.
-			if latest.SleepUntil.After(now) {
-				rec = latest
+			if owed.SleepUntil.After(now) {
+				rec = owed
 				return nil
 			}
 			// A lapsed record neither pays for this rescue nor grants a wake recovery.
-			if err := s.rescues.MarkApplied(ctx, latest.ID, now); err != nil {
+			if err := s.rescues.Settle(ctx, owed.ID); err != nil {
 				return err
 			}
 		}
@@ -220,16 +222,16 @@ func (s *Service) applyPenalty(ctx context.Context, rec RescueRecord) (lapsed bo
 		if err != nil {
 			return err
 		}
-		latest, err := s.rescues.FindLatestByCharacterID(ctx, rec.CharacterID)
+		owed, err := s.rescues.FindOwed(ctx, rec.CharacterID)
+		if errors.Is(err, ErrNoRescueRecord) || err == nil && owed.ID != rec.ID {
+			return nil // another call settled it
+		}
 		if err != nil {
 			return err
 		}
-		if latest.ID != rec.ID || !latest.AppliedAt.IsZero() {
-			return nil
-		}
-		if appliedAt := time.Now().UTC(); !latest.SleepUntil.After(appliedAt) {
+		if !owed.SleepUntil.After(time.Now()) {
 			lapsed = true
-			return s.rescues.MarkApplied(ctx, rec.ID, appliedAt)
+			return s.rescues.Settle(ctx, rec.ID)
 		}
 		visit := char.GodVisit
 		switch err := s.ensureNoActivity(ctx, char); {
@@ -241,7 +243,7 @@ func (s *Service) applyPenalty(ctx context.Context, rec RescueRecord) (lapsed bo
 		case !errors.Is(err, ErrActivityRemaining):
 			return err
 		}
-		if err := s.timer.ExtendLockUntil(ctx, timer.CategorySleep, rec.CharacterID, latest.SleepUntil); err != nil {
+		if err := s.timer.ExtendLockUntil(ctx, timer.CategorySleep, rec.CharacterID, owed.SleepUntil); err != nil {
 			return err
 		}
 		if !char.PendingWake || char.GodVisit != visit {
@@ -250,7 +252,7 @@ func (s *Service) applyPenalty(ctx context.Context, rec RescueRecord) (lapsed bo
 				return err
 			}
 		}
-		return s.rescues.MarkApplied(ctx, rec.ID, time.Now().UTC())
+		return s.rescues.Settle(ctx, rec.ID)
 	})
 	return lapsed, err
 }

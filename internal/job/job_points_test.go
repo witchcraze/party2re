@@ -149,7 +149,7 @@ func TestFutureMemoryDoesNotCreateUnknownRecords(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	state.History = []corejob.Change{{FromJobID: "job-01", ToJobID: "job-02"}}
+	state.RecordedJobIDs = []string{"job-01"}
 	state.RecordedJobSP = map[string]int{"job-02": 9}
 	char := corecharacter.Character{JobID: "job-02", SP: 50, OldJobID: "job-01", OldSP: 17}
 	if err := refreshFutureMemoryPoints(&state, char); err != nil {
@@ -257,7 +257,7 @@ func TestExchangeJobRejectsUnrecordedAndUnknownSP(t *testing.T) {
 		state.RecordedJobSP = make(map[string]int)
 	}
 	state.RecordedJobSP["job-05"] = 30
-	state.History = append(state.History, corejob.Change{FromJobID: "job-06", ToJobID: "job-03"})
+	state.RecordedJobIDs = append(state.RecordedJobIDs, "job-06")
 
 	repo := &repositoryStub{value: state}
 	charRepo := &charRepoStub{char: char}

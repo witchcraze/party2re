@@ -50,12 +50,10 @@ const NPCName = "@巫女"
 // RamiaMemberName is the phoenix's place-member name while present.
 const RamiaMemberName = "不死鳥@"
 
-// RamiaAwakening represents a persistent record of Ramia being awakened at the altar.
+// RamiaAwakening is the latest awakening at the altar.
 type RamiaAwakening struct {
-	ID            string    `json:"id"`
 	CharacterID   string    `json:"character_id"`
 	CharacterName string    `json:"character_name"`
-	AwakenedAt    time.Time `json:"awakened_at"`
 	ExpiresAt     time.Time `json:"expires_at"`
 }
 
@@ -117,6 +115,7 @@ type DepotRepository interface {
 }
 
 type AltarRepository interface {
+	// SaveAwakening replaces the latest awakening.
 	SaveAwakening(ctx context.Context, awakening RamiaAwakening) error
 	GetLatestAwakening(ctx context.Context) (*RamiaAwakening, error)
 }

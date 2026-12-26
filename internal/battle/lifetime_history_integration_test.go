@@ -29,17 +29,16 @@ func TestLifetimeRecordedJobPresenceDatabaseAndStateRoundTrip(t *testing.T) {
 	for _, tc := range []struct {
 		name, target                string
 		points                      map[string]int
-		history                     []corejob.Change
+		history                     []string
 		mastered                    []string
 		explicit, recorded, unknown bool
 		wantSP                      int
 	}{
 		{name: "migrated current only", target: "job-82", points: map[string]int{"job-82": 111}},
 		{name: "migrated previous only", target: "job-36", points: map[string]int{"job-36": 17}},
-		{name: "departed unmastered zero", target: "job-01", points: map[string]int{"job-01": 0}, history: []corejob.Change{{FromJobID: "job-01", ToJobID: "job-82"}}, recorded: true},
-		{name: "departed unmastered positive", target: "job-01", points: map[string]int{"job-01": 17}, history: []corejob.Change{{FromJobID: "job-01", ToJobID: "job-82"}}, recorded: true, wantSP: 17},
-		{name: "departed unknown SP", target: "job-01", history: []corejob.Change{{FromJobID: "job-01", ToJobID: "job-82"}}, recorded: true, unknown: true},
-		{name: "rejoined current", target: "job-82", points: map[string]int{"job-82": 40}, history: []corejob.Change{{FromJobID: "job-82", ToJobID: "job-36"}, {FromJobID: "job-36", ToJobID: "job-82"}}, recorded: true, wantSP: 40},
+		{name: "departed unmastered zero", target: "job-01", points: map[string]int{"job-01": 0}, history: []string{"job-01"}, recorded: true},
+		{name: "departed unmastered positive", target: "job-01", points: map[string]int{"job-01": 17}, history: []string{"job-01"}, recorded: true, wantSP: 17},
+		{name: "rejoined current", target: "job-82", points: map[string]int{"job-82": 40}, history: []string{"job-82", "job-36"}, recorded: true, wantSP: 40},
 		{name: "mastery record", target: "job-01", points: map[string]int{"job-01": 80}, mastered: []string{"job-01"}, recorded: true, wantSP: 80},
 		{name: "explicit same-job record", target: "job-82", explicit: true, recorded: true},
 	} {
@@ -56,7 +55,7 @@ func TestLifetimeRecordedJobPresenceDatabaseAndStateRoundTrip(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			permanent.RecordedJobSP, permanent.History, permanent.MasteredJobs = tc.points, tc.history, tc.mastered
+			permanent.RecordedJobSP, permanent.RecordedJobIDs, permanent.MasteredJobs = tc.points, tc.history, tc.mastered
 			if tc.explicit {
 				if err := permanent.RecordJobSP(tc.target, tc.wantSP); err != nil {
 					t.Fatal(err)

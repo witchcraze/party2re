@@ -147,7 +147,7 @@ func (f contestPrizeFixture) medals(t *testing.T, characterID string) (stacks []
 
 func (f contestPrizeFixture) notices(t *testing.T, characterID string) []string {
 	t.Helper()
-	notices, err := f.soc.home.ListDeliveryNotices(context.Background(), characterID, true)
+	notices, err := f.soc.home.ListDeliveryNotices(context.Background(), characterID)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -94,18 +94,18 @@ func (r *HomeRepository) ListCompanionPhrases(ctx context.Context, characterID s
 // AddDeliveryNotice records an incoming delivery notice for a character.
 func (r *HomeRepository) AddDeliveryNotice(ctx context.Context, notice home.DeliveryNotice) error {
 	_, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `
-		INSERT INTO character_delivery_notices (id, character_id, notice_type, message, is_cleared, created_at)
-		VALUES (?, ?, ?, ?, ?, ?)
-	`, notice.ID, notice.CharacterID, notice.NoticeType, notice.Message, notice.IsCleared, notice.CreatedAt.UTC())
+		INSERT INTO character_delivery_notices (id, character_id, notice_type, message, created_at)
+		VALUES (?, ?, ?, ?, ?)
+	`, notice.ID, notice.CharacterID, notice.NoticeType, notice.Message, notice.CreatedAt.UTC())
 	return err
 }
 
-// HasUnclearedDeliveryNotice reports an uncleared notice of the type, locking
+// HasDeliveryNotice reports a waiting notice of the type, locking
 // the matching rows so a concurrent clear commits first or waits.
-func (r *HomeRepository) HasUnclearedDeliveryNotice(ctx context.Context, characterID, noticeType string) (bool, error) {
+func (r *HomeRepository) HasDeliveryNotice(ctx context.Context, characterID, noticeType string) (bool, error) {
 	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, `
 		SELECT id FROM character_delivery_notices
-		WHERE character_id = ? AND is_cleared = FALSE AND notice_type = ?
+		WHERE character_id = ? AND notice_type = ?
 		FOR UPDATE
 	`, characterID, noticeType)
 	if err != nil {
@@ -116,25 +116,15 @@ func (r *HomeRepository) HasUnclearedDeliveryNotice(ctx context.Context, charact
 	return found, rows.Err()
 }
 
-// ListDeliveryNotices retrieves delivery notices for a character, optionally filtering uncleared notices only.
-func (r *HomeRepository) ListDeliveryNotices(ctx context.Context, characterID string, unclearedOnly bool) ([]home.DeliveryNotice, error) {
-	query := `
-		SELECT id, character_id, notice_type, message, is_cleared, created_at
-		FROM character_delivery_notices
-		WHERE character_id = ?
-	`
-	if unclearedOnly {
-		query += ` AND is_cleared = FALSE`
-	}
-	query += ` ORDER BY created_at DESC, id DESC LIMIT 50`
-
-	return r.listDeliveryNotices(ctx, query, characterID)
+// ListDeliveryNotices returns the character's newest waiting notices.
+func (r *HomeRepository) ListDeliveryNotices(ctx context.Context, characterID string) ([]home.DeliveryNotice, error) {
+	return r.ListDeliveryNoticesPage(ctx, characterID, 50, 0, time.Time{}, "")
 }
 
-// ListDeliveryNoticesPage reads uncleared notices without changing their state.
+// ListDeliveryNoticesPage reads waiting notices without changing them.
 func (r *HomeRepository) ListDeliveryNoticesPage(ctx context.Context, characterID string, limit, offset int, beforeTime time.Time, beforeID string) ([]home.DeliveryNotice, error) {
-	query := `SELECT id, character_id, notice_type, message, is_cleared, created_at
-		FROM character_delivery_notices WHERE character_id = ? AND is_cleared = FALSE`
+	query := `SELECT id, character_id, notice_type, message, created_at
+		FROM character_delivery_notices WHERE character_id = ?`
 	args := []any{characterID}
 	if !beforeTime.IsZero() {
 		query += ` AND (created_at < ? OR (created_at = ? AND id < ?))`
@@ -154,7 +144,7 @@ func (r *HomeRepository) listDeliveryNotices(ctx context.Context, query string, 
 	notices := []home.DeliveryNotice{}
 	for rows.Next() {
 		var n home.DeliveryNotice
-		if err := rows.Scan(&n.ID, &n.CharacterID, &n.NoticeType, &n.Message, &n.IsCleared, &n.CreatedAt); err != nil {
+		if err := rows.Scan(&n.ID, &n.CharacterID, &n.NoticeType, &n.Message, &n.CreatedAt); err != nil {
 			return nil, err
 		}
 		notices = append(notices, n)
@@ -162,7 +152,7 @@ func (r *HomeRepository) listDeliveryNotices(ctx context.Context, query string, 
 	return notices, rows.Err()
 }
 
-// ClearDeliveryNotices marks the character's listed active notices as cleared.
+// ClearDeliveryNotices deletes the character's listed notices.
 func (r *HomeRepository) ClearDeliveryNotices(ctx context.Context, characterID string, noticeIDs []string) error {
 	if len(noticeIDs) == 0 {
 		return nil
@@ -173,9 +163,8 @@ func (r *HomeRepository) ClearDeliveryNotices(ctx context.Context, characterID s
 		args = append(args, id)
 	}
 	_, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `
-		UPDATE character_delivery_notices
-		SET is_cleared = TRUE
-		WHERE character_id = ? AND is_cleared = FALSE AND id IN (?`+strings.Repeat(",?", len(noticeIDs)-1)+`)
+		DELETE FROM character_delivery_notices
+		WHERE character_id = ? AND id IN (?`+strings.Repeat(",?", len(noticeIDs)-1)+`)
 	`, args...)
 	return err
 }
