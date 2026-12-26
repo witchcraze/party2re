@@ -10,12 +10,34 @@ import (
 	"testing"
 )
 
+// clearGitEnv removes inherited GIT_* variables (such as the absolute GIT_DIR
+// a pre-push hook sets in a linked worktree) for the duration of t so both
+// fixture setup and the code under test resolve the fixture repository.
+func clearGitEnv(t *testing.T) {
+	t.Helper()
+	for _, entry := range os.Environ() {
+		key, val, ok := strings.Cut(entry, "=")
+		if !ok || !strings.HasPrefix(key, "GIT_") {
+			continue
+		}
+		if err := os.Unsetenv(key); err != nil {
+			t.Fatalf("unset %s: %v", key, err)
+		}
+		t.Cleanup(func() {
+			if err := os.Setenv(key, val); err != nil {
+				t.Errorf("restore %s: %v", key, err)
+			}
+		})
+	}
+}
+
 // writeModule creates a real module: app -> lib -> base, testuser's external
 // test -> base, docuser -> assetreader (which embeds data/* and names
 // "../docs/spec.md" in a test), and openapireader (which joins "docs", "api",
 // "openapi.json" in a test).
 func writeModule(t *testing.T) {
 	t.Helper()
+	clearGitEnv(t)
 	files := map[string]string{
 		"go.mod":                       "module example.test\n\ngo 1.26\n",
 		"base/base.go":                 "package base\n",
@@ -131,5 +153,97 @@ func TestRunFailsWhenPackagesCannotBeListed(t *testing.T) {
 	var out, diag bytes.Buffer
 	if err := run(strings.NewReader("leaf/leaf.go\n"), &out, &diag); err == nil {
 		t.Fatalf("expected an error outside a module, got output %q", out.String())
+	}
+}
+
+func withoutGitEnv(environ []string) []string {
+	env := make([]string, 0, len(environ))
+	for _, entry := range environ {
+		if !strings.HasPrefix(entry, "GIT_") {
+			env = append(env, entry)
+		}
+	}
+	return env
+}
+
+func runCleanGit(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	cmd.Env = withoutGitEnv(os.Environ())
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v in %s: %v\n%s", args, dir, err, out)
+	}
+	return string(out)
+}
+
+func TestWriteModule_IsolatesFromLinkedWorktreeGitDir(t *testing.T) {
+	base := t.TempDir()
+	mainRepo := filepath.Join(base, "main")
+	worktree := filepath.Join(base, "wt")
+	if err := os.MkdirAll(mainRepo, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	runCleanGit(t, mainRepo, "init", "-q")
+	runCleanGit(t, mainRepo, "config", "user.name", "test")
+	runCleanGit(t, mainRepo, "config", "user.email", "test@example.com")
+	runCleanGit(t, mainRepo, "commit", "-q", "--allow-empty", "-m", "initial")
+	runCleanGit(t, mainRepo, "worktree", "add", "-q", "-b", "wt", worktree)
+
+	wtGitDir := strings.TrimSpace(runCleanGit(t, worktree, "rev-parse", "--absolute-git-dir"))
+	configPath := filepath.Join(mainRepo, ".git", "config")
+	configBefore, err := os.ReadFile(configPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	refsBefore := runCleanGit(t, mainRepo, "show-ref")
+	mainIndexPath := filepath.Join(mainRepo, ".git", "index")
+	mainIndexBefore, mainIndexErr := os.ReadFile(mainIndexPath)
+	wtIndexPath := filepath.Join(wtGitDir, "index")
+	wtIndexBefore, wtIndexErr := os.ReadFile(wtIndexPath)
+
+	// Simulate the pre-push hook environment in a linked worktree.
+	t.Setenv("GIT_DIR", wtGitDir)
+
+	t.Run("writeModule and run", func(t *testing.T) {
+		writeModule(t)
+		cwd, err := os.Getwd()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(filepath.Join(cwd, ".git")); err != nil {
+			t.Fatalf("fixture repository .git not created in %s: %v", cwd, err)
+		}
+		var out, diag bytes.Buffer
+		if err := run(strings.NewReader("leaf/leaf.go\n"), &out, &diag); err != nil {
+			t.Fatalf("run failed: %v", err)
+		}
+		if got := strings.Fields(out.String()); !slices.Equal(got, []string{"./leaf"}) {
+			t.Fatalf("patterns = %v, want [./leaf]", got)
+		}
+	})
+
+	configAfter, err := os.ReadFile(configPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(configBefore, configAfter) {
+		t.Errorf("caller repository config changed:\nbefore:\n%s\nafter:\n%s", configBefore, configAfter)
+	}
+	if bare := strings.TrimSpace(runCleanGit(t, mainRepo, "config", "--bool", "core.bare")); bare != "false" {
+		t.Errorf("core.bare = %q, want \"false\"", bare)
+	}
+	if refsAfter := runCleanGit(t, mainRepo, "show-ref"); refsAfter != refsBefore {
+		t.Errorf("caller repository refs changed:\nbefore:\n%s\nafter:\n%s", refsBefore, refsAfter)
+	}
+	mainIndexAfter, mainIndexAfterErr := os.ReadFile(mainIndexPath)
+	if (mainIndexErr == nil) != (mainIndexAfterErr == nil) || !bytes.Equal(mainIndexBefore, mainIndexAfter) {
+		t.Errorf("caller main index changed")
+	}
+	wtIndexAfter, wtIndexAfterErr := os.ReadFile(wtIndexPath)
+	if (wtIndexErr == nil) != (wtIndexAfterErr == nil) || !bytes.Equal(wtIndexBefore, wtIndexAfter) {
+		t.Errorf("caller worktree index changed")
 	}
 }
