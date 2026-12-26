@@ -375,6 +375,32 @@ func TestMigrate_FakeFaultInjection(t *testing.T) {
 		}
 	})
 
+	t.Run("uses the credentials of the database container", func(t *testing.T) {
+		fix := setupMigrateFakeFixture(t, defaultMigrations)
+		for name, script := range map[string]string{
+			"docker":  "#!/usr/bin/env bash\n[ \"$2\" = exec ] || exit 0\nshift 4\nMARIADB_USER=operator MARIADB_PASSWORD='s3 cret' exec \"$@\"\n",
+			"mariadb": "#!/usr/bin/env bash\nprintf '<%s>' \"$@\" >> \"$SQL_LOG\"\necho >> \"$SQL_LOG\"\ncase \"$*\" in *COUNT*) echo 0 ;; esac\n",
+		} {
+			if err := os.WriteFile(filepath.Join(fix.binDir, name), []byte(script), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		out, code := runCmd(t, fix.root, fix.env, "bash", "./scripts/migrate.sh")
+		if code != 0 {
+			t.Fatalf("expected exit 0, got %d:\n%s", code, out)
+		}
+		// Create the table, count, apply and record.
+		calls := strings.Split(strings.TrimSpace(readLog(t, fix.sqlLog)), "\n")
+		if len(calls) != 4 {
+			t.Fatalf("expected 4 mariadb calls, got %d:\n%s", len(calls), strings.Join(calls, "\n"))
+		}
+		for _, call := range calls {
+			if !strings.Contains(call, "<-u><operator><-ps3 cret><party2>") {
+				t.Errorf("mariadb was not called with the container's credentials: %s", call)
+			}
+		}
+	})
+
 	t.Run("healthy contrast applies unapplied migration and skips on second run", func(t *testing.T) {
 		fix := setupMigrateFakeFixture(t, defaultMigrations)
 		out1, code1 := runCmd(t, fix.root, fix.env, "bash", "./scripts/migrate.sh")

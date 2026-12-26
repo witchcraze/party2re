@@ -11,24 +11,7 @@ This document owns the settings of the application daemon. The development stack
 
 ## Optional variables
 
-Set a value under the `environment` key of the `app` service:
-
-```yaml
-services:
-  app:
-    environment:
-      PARTY2_LOG_LEVEL: "info"
-      PARTY2_MAX_PLAYERS: "999"
-      PARTY2_HOME_COMPANION_PHRASE_LIMIT: "30"
-      PARTY2_HOME_LETTER_LOG_LIMIT: "30"
-      PARTY2_HOME_LETTER_MAX_LENGTH: "500"
-      PARTY2_HOME_SLEEP_BASE_SECONDS: "300"
-      PARTY2_RESCUE_SLEEP_SECONDS: "600"
-      PARTY2_ACTION_WAIT_SECONDS: "4"
-      PARTY2_PLACE_LOG_LIMIT: "30"
-      PARTY2_PLACE_LOG_TTL_HOURS: "168"
-      PARTY2_PLACE_MEMBER_SECONDS: "300"
-```
+Set a value under the `environment` key of the `app` service.
 
 | Variable | Description | Example |
 | :--- | :--- | :--- |

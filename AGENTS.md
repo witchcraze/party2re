@@ -27,6 +27,7 @@ Use the documents according to these roles:
 - `docs/architecture/` — enduring software architecture.
 - `docs/design/` — enduring game/domain design.
 - `docs/development/` — enduring development procedures.
+- `docs/operations/` — enduring procedures for operators of the published image.
 - `docs/migration/feature-inventory.md` — frozen reconstruction snapshot; historical reference.
 - GitHub Issues, labels and milestones — current gaps, limitations and planned work.
 - GitHub PRs and Git history — detailed change history.

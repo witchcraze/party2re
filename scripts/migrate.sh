@@ -6,25 +6,29 @@ cd "$ROOT_DIR"
 
 DB_NAME="${PARTY2_DB_NAME:-party2}"
 
+# The container expands its own credentials, so COMPOSE_FILE can select any stack.
+run_mariadb() {
+    docker compose exec -T mariadb sh -c \
+        'exec mariadb -h 127.0.0.1 -u "$MARIADB_USER" -p"$MARIADB_PASSWORD" "$@"' sh "$DB_NAME" "$@"
+}
+
 echo "==> Ensuring services are healthy..."
 docker compose up -d --wait mariadb valkey
 
 # Ensure schema_migrations table exists
-docker compose exec -T mariadb mariadb -h 127.0.0.1 -u party2 -pparty2 "$DB_NAME" -e \
+run_mariadb -e \
     "CREATE TABLE IF NOT EXISTS schema_migrations (version VARCHAR(255) PRIMARY KEY, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);"
 
 echo "==> Applying database migrations..."
 for file in $(ls migrations/*.sql | sort); do
     version=$(basename "$file" .sql)
-    raw_applied=$(docker compose exec -T mariadb mariadb -h 127.0.0.1 -u party2 -pparty2 -N -e \
-        "SELECT COUNT(1) FROM schema_migrations WHERE version = '$version';" "$DB_NAME")
+    raw_applied=$(run_mariadb -N -e "SELECT COUNT(1) FROM schema_migrations WHERE version = '$version';")
     applied=$(printf '%s' "$raw_applied" | tr -d '[:space:]')
     case "$applied" in
         0)
             echo "  -> Applying $file..."
-            docker compose exec -T mariadb mariadb -h 127.0.0.1 -u party2 -pparty2 "$DB_NAME" < "$file"
-            docker compose exec -T mariadb mariadb -h 127.0.0.1 -u party2 -pparty2 "$DB_NAME" -e \
-                "INSERT IGNORE INTO schema_migrations (version) VALUES ('$version');"
+            run_mariadb < "$file"
+            run_mariadb -e "INSERT IGNORE INTO schema_migrations (version) VALUES ('$version');"
             ;;
         1)
             ;;
