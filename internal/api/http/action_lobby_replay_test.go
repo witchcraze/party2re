@@ -34,12 +34,12 @@ func (r *recordingLobbyArchive) GetLatest(context.Context, string, string, int, 
 	return replay.LatestArchive{}, nil
 }
 
-func (r *recordingLobbyArchive) StageLobbyScene(_ context.Context, partyID string, f runhost.SceneFacts) (bool, error) {
+func (r *recordingLobbyArchive) StageLobbyScene(_ context.Context, partyID string, f runhost.SceneFacts) error {
 	if r.stageErr != nil {
-		return false, r.stageErr
+		return r.stageErr
 	}
 	r.scenes = append(r.scenes, recordedLobbyScene{partyID: partyID, facts: f})
-	return true, nil
+	return nil
 }
 
 type lobbyReplayPartyStub struct {

@@ -200,13 +200,13 @@
           "table": "replay_latest_slots / replay_archive_copies",
           "tier": 8,
           "mode": "DELETE (one selected ID per statement)",
-          "note": "After run retirement, remove orphaned recipient references and obsolete retired copies selected from consistent reads."
+          "note": "After run retirement, remove orphaned recipient references and obsolete copies of ended runs selected from consistent reads."
         },
         {
           "table": "replay_scene_sources / replay_scenes",
           "tier": 8,
           "mode": "SELECT ... FOR UPDATE / DELETE",
-          "note": "One RunInTx per source. Recheck reachability after locking the source, then delete its scenes and source in that transaction."
+          "note": "One RunInTx per source. Recheck reachability after locking the source, then delete the scenes past the longest needed prefix, and the source when none is needed, in that transaction."
         }
       ],
       "note": "Scheduled worker delegates bounded retirement to RetireDisposedRuns after per-room timeout and timer projection."

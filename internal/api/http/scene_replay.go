@@ -18,7 +18,7 @@ import (
 // pre-run scenes for waiting Adventure party lobbies.
 type ReplayArchive interface {
 	GetLatest(ctx context.Context, playerID, characterID string, offset, limit int) (replay.LatestArchive, error)
-	StageLobbyScene(ctx context.Context, partyID string, f runhost.SceneFacts) (bool, error)
+	StageLobbyScene(ctx context.Context, partyID string, f runhost.SceneFacts) error
 }
 
 // WithReplay connects the replay scene and waiting-lobby scene staging.
@@ -72,8 +72,7 @@ func (h *Handler) recordLobbySceneWith(ctx context.Context, char corecharacter.C
 			return leader.Color, err
 		},
 	})
-	_, err = h.replay.StageLobbyScene(ctx, partyID, facts)
-	return err
+	return h.replay.StageLobbyScene(ctx, partyID, facts)
 }
 
 // ReplaySceneData is a page of the actor's latest personal Replay (replay.cgi).

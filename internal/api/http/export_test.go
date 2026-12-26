@@ -388,6 +388,6 @@ func (idleStages) FindByID(string) (adventure.Stage, error) {
 
 type idleReplay struct{ ReplayArchive }
 
-func (idleReplay) StageLobbyScene(context.Context, string, runhost.SceneFacts) (bool, error) {
-	return false, nil
+func (idleReplay) StageLobbyScene(context.Context, string, runhost.SceneFacts) error {
+	return nil
 }

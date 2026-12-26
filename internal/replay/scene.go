@@ -12,8 +12,12 @@ import (
 // SceneVersion identifies the persisted scene encoding; old scenes are never re-encoded.
 const SceneVersion = 1
 
-// MaxSourceBytes is the accumulated encoded size above which capture stops (docs/design/replay.md).
-const MaxSourceBytes int64 = 2097152
+// MaxSourceScenes stops a run's capture; MaxWaitingScenes keeps a waiting lobby's newest scenes
+// (docs/design/replay.md#ordering-and-limits).
+const (
+	MaxSourceScenes  = 1000
+	MaxWaitingScenes = 100
+)
 
 const sceneComments = 3
 
@@ -84,7 +88,7 @@ func Project(f runhost.SceneFacts) (Scene, error) {
 	return s, nil
 }
 
-// EncodeScene returns the stable persisted UTF-8 encoding whose length counts toward MaxSourceBytes.
+// EncodeScene returns the stable persisted encoding.
 func EncodeScene(s Scene) (string, error) {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)

@@ -19,9 +19,13 @@ Scenes are structured facts rendered by HTTP, like the [quest-room log](../archi
 - Every type-1 member has the leader's color, unopened chests are members, and the overlay images the renderer reads are never set.
 - **Decision (#3590, 2026-12-13):** waiting Adventure party lobbies stage pre-run scenes in Valkey ([keyspace](../architecture/valkey-keyspace.md)) so SQL retention never sweeps active lobbies. Start adopts them into the run's source; waiting-lobby leave commits a personal copy before deleting staging on last leave (timeout disposal discards them).
 
-## Ordering and byte budget
+## Ordering and limits
 
-**Decision (2026-11-04):** count persisted UTF-8 scene bytes. Capture stops once the total exceeds 2,097,152, so the last scene may cross it (`lib/system.cgi:1499–1521`).
+**Decision (#4645, 2026-12-26):** limits count scenes, not bytes. A run records its first 1,000 scenes, waiting ones included, and a waiting lobby keeps only its newest 100.
+
+- Legacy stops once the room's file exceeds 2,097,152 bytes (`lib/system.cgi:1499–1521`). That limit comes from appending to one file; 1,000 scenes is about what the file held.
+- Waiting scenes use memory and are copied into the run at its start, so lobby talk must not fill either. Dropping the oldest keeps the talk nearest the start and leaves the run at least 900 scenes.
+- Keeping a run's newest scenes was rejected: members who left earlier share its first scenes in their copies.
 
 An exit copies the scenes before its own to that character's only slot. An empty source keeps the previous copy. See [retention](../architecture/transient-run-state.md#individual-settlement-and-recovery) for the lifetime of archived scenes.
 

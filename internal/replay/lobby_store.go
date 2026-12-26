@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -30,7 +31,9 @@ type LobbyScene struct {
 // LobbySceneStore persists pre-run scenes for waiting Adventure party lobbies until
 // the run's start transaction adopts them or lobby disposal deletes them.
 type LobbySceneStore interface {
-	Append(ctx context.Context, partyID string, scene LobbyScene, limit int64) (bool, error)
+	// Append keeps the lobby's newest MaxWaitingScenes scenes.
+	Append(ctx context.Context, partyID string, scene LobbyScene) error
+	// Read returns at most the newest MaxWaitingScenes scenes, oldest first.
 	Read(ctx context.Context, partyID string) ([]LobbyScene, error)
 	Delete(ctx context.Context, partyID string) error
 }
@@ -51,42 +54,35 @@ func NewValkeyLobbySceneStore(client valkey.Client, idle timer.RoomIdle) *Valkey
 	return &ValkeyLobbySceneStore{client: client, ttl: idle.SafetyTTL()}
 }
 
-func lobbySceneKeys(partyID string) (scenesKey, bytesKey string, err error) {
+func lobbyScenesKey(partyID string) (string, error) {
 	if strings.TrimSpace(partyID) == "" {
-		return "", "", ErrInvalidReplay
+		return "", ErrInvalidReplay
 	}
-	// Hash tag keeps both keys in one slot for clustered Valkey Lua execution.
-	base := lobbySceneKeyPrefix + "{" + partyID + "}"
-	return base + ":scenes", base + ":bytes", nil
+	return lobbySceneKeyPrefix + "{" + partyID + "}:scenes", nil
 }
 
-func (s *ValkeyLobbySceneStore) Append(ctx context.Context, partyID string, scene LobbyScene, limit int64) (bool, error) {
-	scenesKey, bytesKey, err := lobbySceneKeys(partyID)
+func (s *ValkeyLobbySceneStore) Append(ctx context.Context, partyID string, scene LobbyScene) error {
+	key, err := lobbyScenesKey(partyID)
 	if err != nil {
-		return false, err
+		return err
 	}
 	raw, err := json.Marshal(scene)
 	if err != nil {
-		return false, err
+		return err
 	}
-	n, err := appendLobbySceneScript.Exec(ctx, s.client, []string{scenesKey, bytesKey}, []string{
-		strconv.FormatInt(limit, 10),
+	return appendLobbySceneScript.Exec(ctx, s.client, []string{key}, []string{
 		string(raw),
+		strconv.Itoa(MaxWaitingScenes),
 		strconv.FormatInt(int64(s.ttl/time.Second), 10),
-		strconv.Itoa(len(scene.SceneJSON)),
-	}).AsInt64()
-	if err != nil {
-		return false, err
-	}
-	return n == 1, nil
+	}).Error()
 }
 
 func (s *ValkeyLobbySceneStore) Read(ctx context.Context, partyID string) ([]LobbyScene, error) {
-	scenesKey, _, err := lobbySceneKeys(partyID)
+	key, err := lobbyScenesKey(partyID)
 	if err != nil {
 		return nil, err
 	}
-	raws, err := s.client.Do(ctx, s.client.B().Lrange().Key(scenesKey).Start(0).Stop(-1).Build()).AsStrSlice()
+	raws, err := s.client.Do(ctx, s.client.B().Lrange().Key(key).Start(-MaxWaitingScenes).Stop(-1).Build()).AsStrSlice()
 	if err != nil && !errors.Is(err, valkey.Nil) {
 		return nil, err
 	}
@@ -102,45 +98,32 @@ func (s *ValkeyLobbySceneStore) Read(ctx context.Context, partyID string) ([]Lob
 }
 
 func (s *ValkeyLobbySceneStore) Delete(ctx context.Context, partyID string) error {
-	scenesKey, bytesKey, err := lobbySceneKeys(partyID)
+	key, err := lobbyScenesKey(partyID)
 	if err != nil {
 		return err
 	}
-	return s.client.Do(ctx, s.client.B().Del().Key(scenesKey, bytesKey).Build()).Error()
+	return s.client.Do(ctx, s.client.B().Del().Key(key).Build()).Error()
 }
 
 // MemoryLobbySceneStore is the in-memory test adapter matching ValkeyLobbySceneStore semantics.
 type MemoryLobbySceneStore struct {
 	mu      sync.Mutex
-	byParty map[string]*memoryLobbyEntry
-}
-
-type memoryLobbyEntry struct {
-	scenes []LobbyScene
-	total  int64
+	byParty map[string][]LobbyScene
 }
 
 func NewMemoryLobbySceneStore() *MemoryLobbySceneStore { //lint:ignore production-deadcode in-memory test adapter (05-database-and-caching.md §4)
-	return &MemoryLobbySceneStore{byParty: make(map[string]*memoryLobbyEntry)}
+	return &MemoryLobbySceneStore{byParty: make(map[string][]LobbyScene)}
 }
 
-func (m *MemoryLobbySceneStore) Append(_ context.Context, partyID string, scene LobbyScene, limit int64) (bool, error) { //lint:ignore production-deadcode in-memory test adapter (05-database-and-caching.md §4)
+func (m *MemoryLobbySceneStore) Append(_ context.Context, partyID string, scene LobbyScene) error { //lint:ignore production-deadcode in-memory test adapter (05-database-and-caching.md §4)
 	if strings.TrimSpace(partyID) == "" {
-		return false, ErrInvalidReplay
+		return ErrInvalidReplay
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	e := m.byParty[partyID]
-	if e == nil {
-		e = &memoryLobbyEntry{}
-		m.byParty[partyID] = e
-	}
-	if e.total > limit {
-		return false, nil
-	}
-	e.scenes = append(e.scenes, scene)
-	e.total += int64(len(scene.SceneJSON))
-	return true, nil
+	scenes := append(m.byParty[partyID], scene)
+	m.byParty[partyID] = scenes[max(0, len(scenes)-MaxWaitingScenes):]
+	return nil
 }
 
 func (m *MemoryLobbySceneStore) Read(_ context.Context, partyID string) ([]LobbyScene, error) { //lint:ignore production-deadcode in-memory test adapter (05-database-and-caching.md §4)
@@ -149,13 +132,7 @@ func (m *MemoryLobbySceneStore) Read(_ context.Context, partyID string) ([]Lobby
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	e := m.byParty[partyID]
-	if e == nil {
-		return nil, nil
-	}
-	out := make([]LobbyScene, len(e.scenes))
-	copy(out, e.scenes)
-	return out, nil
+	return slices.Clone(m.byParty[partyID]), nil
 }
 
 func (m *MemoryLobbySceneStore) Delete(_ context.Context, partyID string) error { //lint:ignore production-deadcode in-memory test adapter (05-database-and-caching.md §4)

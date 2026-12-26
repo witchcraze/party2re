@@ -61,7 +61,7 @@ func openIdleRooms(t *testing.T, idle timer.RoomIdle) idleRooms {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.cmbt.replay.StageLobbyScene(ctx, lobby.Party.ID, runhost.SceneFacts{CommandID: "c", ActorID: actor}); err != nil {
+	if err := f.cmbt.replay.StageLobbyScene(ctx, lobby.Party.ID, runhost.SceneFacts{CommandID: "c", ActorID: actor}); err != nil {
 		t.Fatal(err)
 	}
 	f.keys["party"] = []string{party.DefaultLobbyKeyPrefix + lobby.Party.ID, party.DefaultCharacterKeyPrefix + actor, "party2:party:replay:{" + lobby.Party.ID + "}:scenes"}

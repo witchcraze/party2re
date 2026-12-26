@@ -17,7 +17,7 @@ type fakeArchiveRepo struct {
 	stored           replay.StoredArchive
 }
 
-func (f *fakeArchiveRepo) AppendScene(context.Context, string, string, string, string, int64) (bool, error) {
+func (f *fakeArchiveRepo) AppendScene(context.Context, string, string, string, string, int) (bool, error) {
 	return true, nil
 }
 func (f *fakeArchiveRepo) StageCopy(context.Context, string, string, string) (string, error) {

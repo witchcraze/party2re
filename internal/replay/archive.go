@@ -24,9 +24,9 @@ var (
 // ArchiveRepository persists scene sources, frozen copy intent and per-recipient latest slots.
 // Staging methods MUST join the caller's ambient transaction so rollback leaves no source or copy.
 type ArchiveRepository interface {
-	// AppendScene stores the encoded scene unless the run already holds commandID or its accumulated
-	// encoded bytes exceed limit; it reports whether this call appended.
-	AppendScene(ctx context.Context, runID, commandID, actorID, encoded string, limit int64) (bool, error)
+	// AppendScene stores the encoded scene unless the run already holds commandID or limit scenes;
+	// it reports whether this call appended.
+	AppendScene(ctx context.Context, runID, commandID, actorID, encoded string, limit int) (bool, error)
 	// StageCopy freezes the run's current scene prefix for recipientID; "" means an empty source.
 	StageCopy(ctx context.Context, runID, commandID, recipientID string) (string, error)
 	// PublishPending moves the slot to the newest pending copy newer than it whose frozen scenes all
@@ -76,22 +76,22 @@ func (s *ArchiveService) SetLobbyScenes(store LobbySceneStore) {
 }
 
 // StageLobbyScene projects one waiting Adventure party lobby operation into the lobby's staging store.
-func (s *ArchiveService) StageLobbyScene(ctx context.Context, partyID string, f runhost.SceneFacts) (bool, error) {
+func (s *ArchiveService) StageLobbyScene(ctx context.Context, partyID string, f runhost.SceneFacts) error {
 	if s.lobby == nil {
-		return false, nil
+		return nil
 	}
 	if blank(partyID, f.CommandID, f.ActorID) {
-		return false, ErrInvalidScene
+		return ErrInvalidScene
 	}
 	scene, err := Project(f)
 	if err != nil {
-		return false, err
+		return err
 	}
 	encoded, err := EncodeScene(scene)
 	if err != nil {
-		return false, err
+		return err
 	}
-	return s.lobby.Append(ctx, partyID, LobbyScene{CommandID: f.CommandID, ActorID: f.ActorID, SceneJSON: encoded}, MaxSourceBytes)
+	return s.lobby.Append(ctx, partyID, LobbyScene{CommandID: f.CommandID, ActorID: f.ActorID, SceneJSON: encoded})
 }
 
 // PrepareAdoptLobbyScenes reads staged pre-run scenes for partyID from the lobby store
@@ -117,7 +117,7 @@ func (s *ArchiveService) PrepareAdoptLobbyScenes(ctx context.Context, partyID st
 			return ErrInvalidReplay
 		}
 		for _, sc := range scenes {
-			if _, err := s.repo.AppendScene(txCtx, runID, sc.CommandID, sc.ActorID, sc.SceneJSON, MaxSourceBytes); err != nil {
+			if _, err := s.repo.AppendScene(txCtx, runID, sc.CommandID, sc.ActorID, sc.SceneJSON, MaxSourceScenes); err != nil {
 				return err
 			}
 		}
@@ -157,7 +157,7 @@ func (s *ArchiveService) PrepareLobbyExitCopy(ctx context.Context, partyID strin
 		}
 		sourceID := "party-exit:" + id.New()
 		for _, sc := range scenes {
-			if _, err := s.repo.AppendScene(txCtx, sourceID, sc.CommandID, sc.ActorID, sc.SceneJSON, MaxSourceBytes); err != nil {
+			if _, err := s.repo.AppendScene(txCtx, sourceID, sc.CommandID, sc.ActorID, sc.SceneJSON, MaxSourceScenes); err != nil {
 				return "", err
 			}
 		}
@@ -178,7 +178,7 @@ func (s *ArchiveService) StageScene(ctx context.Context, f runhost.SceneFacts) (
 	if err != nil {
 		return false, err
 	}
-	return s.repo.AppendScene(ctx, f.RunID, f.CommandID, f.ActorID, encoded, MaxSourceBytes)
+	return s.repo.AppendScene(ctx, f.RunID, f.CommandID, f.ActorID, encoded, MaxSourceScenes)
 }
 
 // StageExitCopy freezes the exiting participant's prefix; call it before that exit's own scene.

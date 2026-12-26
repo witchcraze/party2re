@@ -25,14 +25,14 @@ func NewReplayRepository(db *sql.DB) (*ReplayRepository, error) {
 	return &ReplayRepository{db: db}, nil
 }
 
-func (r *ReplayRepository) AppendScene(ctx context.Context, runID, commandID, actorID, encoded string, limit int64) (bool, error) {
+func (r *ReplayRepository) AppendScene(ctx context.Context, runID, commandID, actorID, encoded string, limit int) (bool, error) {
 	appended := false
 	err := RunInTx(ctx, r.db, func(txCtx context.Context) error {
 		exec := ExecutorFromContext(txCtx, r.db)
 		if _, err := exec.ExecContext(txCtx, `INSERT IGNORE INTO replay_scene_sources (run_id) VALUES (?)`, runID); err != nil {
 			return err
 		}
-		total, count, err := r.lockSceneSource(txCtx, runID)
+		count, err := r.lockSceneSource(txCtx, runID)
 		if err != nil {
 			return err
 		}
@@ -41,17 +41,16 @@ func (r *ReplayRepository) AppendScene(ctx context.Context, runID, commandID, ac
 		if err == nil || !errors.Is(err, sql.ErrNoRows) {
 			return err // duplicate command identity keeps its original scene
 		}
-		if total > limit {
+		if count >= limit {
 			return nil
 		}
 		if _, err := exec.ExecContext(txCtx,
-			`INSERT INTO replay_scenes (run_id, seq, command_id, actor_id, scene_json, encoded_bytes) VALUES (?, ?, ?, ?, ?, ?)`,
-			runID, count+1, commandID, actorID, encoded, len(encoded)); err != nil {
+			`INSERT INTO replay_scenes (run_id, seq, command_id, actor_id, scene_json) VALUES (?, ?, ?, ?, ?)`,
+			runID, count+1, commandID, actorID, encoded); err != nil {
 			return err
 		}
 		if _, err := exec.ExecContext(txCtx,
-			`UPDATE replay_scene_sources SET encoded_bytes = encoded_bytes + ?, scene_count = scene_count + 1 WHERE run_id = ?`,
-			len(encoded), runID); err != nil {
+			`UPDATE replay_scene_sources SET scene_count = scene_count + 1 WHERE run_id = ?`, runID); err != nil {
 			return err
 		}
 		appended = true
@@ -64,7 +63,7 @@ func (r *ReplayRepository) StageCopy(ctx context.Context, runID, commandID, reci
 	var copyID string
 	err := RunInTx(ctx, r.db, func(txCtx context.Context) error {
 		exec := ExecutorFromContext(txCtx, r.db)
-		_, count, err := r.lockSceneSource(txCtx, runID)
+		count, err := r.lockSceneSource(txCtx, runID)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil // absent source preserves the previous slot
 		}
@@ -90,10 +89,10 @@ func (r *ReplayRepository) StageCopy(ctx context.Context, runID, commandID, reci
 	return copyID, nil
 }
 
-func (r *ReplayRepository) lockSceneSource(ctx context.Context, runID string) (total int64, count int, err error) {
+func (r *ReplayRepository) lockSceneSource(ctx context.Context, runID string) (count int, err error) {
 	err = ExecutorFromContext(ctx, r.db).QueryRowContext(ctx,
-		`SELECT encoded_bytes, scene_count FROM replay_scene_sources WHERE run_id = ? FOR UPDATE`, runID).Scan(&total, &count)
-	return total, count, err
+		`SELECT scene_count FROM replay_scene_sources WHERE run_id = ? FOR UPDATE`, runID).Scan(&count)
+	return count, err
 }
 
 func (r *ReplayRepository) PublishPending(ctx context.Context, recipientID string) error {
