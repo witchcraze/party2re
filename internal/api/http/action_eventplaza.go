@@ -89,7 +89,7 @@ func eventPlazaRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, eventplaza.ErrItemUnavailable):
 		return http.StatusConflict, ErrorDetail{Code: "EVENTPLAZA_ITEM_UNAVAILABLE", Message: "The traveling merchant does not sell this item now."}
 	case errors.Is(err, eventplaza.ErrInsufficientGold):
-		return http.StatusConflict, ErrorDetail{Code: "EVENTPLAZA_INSUFFICIENT_GOLD", Message: "あいにく、お手持ちの金額ではお売りできませんねえ。"}
+		return http.StatusConflict, ErrorDetail{Code: "EVENTPLAZA_INSUFFICIENT_GOLD", Message: "Insufficient gold."}
 	case errors.Is(err, eventplaza.ErrCharacterNotFound), errors.Is(err, corecharacter.ErrNotFound):
 		return http.StatusNotFound, ErrorDetail{Code: "CHARACTER_NOT_FOUND", Message: "Character not found."}
 	default:

@@ -128,15 +128,15 @@ func TestFarmCommandErrors(t *testing.T) {
 		code, text     string
 		status         int
 	}{
-		{"farm_bring_home", `{"instance_id":"m1"}`, monster.ErrHomeFull, "FARM_HOME_FULL", "家が満員です。先にモンスターを預けてください。", 409},
-		{"farm_bring_home", `{"instance_id":"m1"}`, monster.ErrDuplicatePetNameAtHome, "FARM_HOME_NAME_TAKEN", "＠なづける", 409},
-		{"farm_rename", `{"instance_id":"m1","custom_name":"とても長いなまえです"}`, monster.ErrNameTooLong, "FARM_NAME_TOO_LONG", "8文字以内", 400},
+		{"farm_bring_home", `{"instance_id":"m1"}`, monster.ErrHomeFull, "FARM_HOME_FULL", "Your home is full. Deposit a monster first.", 409},
+		{"farm_bring_home", `{"instance_id":"m1"}`, monster.ErrDuplicatePetNameAtHome, "FARM_HOME_NAME_TAKEN", "Rename it first.", 409},
+		{"farm_rename", `{"instance_id":"m1","custom_name":"とても長いなまえです"}`, monster.ErrNameTooLong, "FARM_NAME_TOO_LONG", "8 characters or fewer", 400},
 		{"farm_rename", `{"instance_id":"m2","custom_name":"x"}`, monster.ErrInvalidLocation, "FARM_WRONG_LOCATION", "", 409},
 		{"farm_deposit", `{"instance_id":"m1"}`, monster.ErrInvalidLocation, "FARM_WRONG_LOCATION", "", 409},
-		{"farm_deposit", `{"instance_id":"m2"}`, monster.ErrBoxFull, "FARM_BOX_FULL", "すまんのう。預かり所は満員で、今は引き取れんのじゃ。", 409},
-		{"farm_send", `{"instance_id":"m1","recipient_name":"Bob"}`, monster.ErrRecipientBoxFull, "FARM_RECIPIENT_FULL", "Bobのモンスター預かり所に空きがないため、送れません。", 409},
-		{"farm_send", `{"instance_id":"m1","recipient_name":"勇者"}`, monster.ErrRecipientBoxFull, "FARM_RECIPIENT_FULL", "勇者のモンスター預かり所に空きがないため、送れません。", 409},
-		{"farm_send", `{"instance_id":"m1","recipient_name":"Bob"}`, monster.ErrRecipientNotFound, "RECIPIENT_NOT_FOUND", "Bobという名前のプレイヤーが見つかりません。", 404},
+		{"farm_deposit", `{"instance_id":"m2"}`, monster.ErrBoxFull, "FARM_BOX_FULL", "Your monster box is full.", 409},
+		{"farm_send", `{"instance_id":"m1","recipient_name":"Bob"}`, monster.ErrRecipientBoxFull, "FARM_RECIPIENT_FULL", "Bob's monster box is full.", 409},
+		{"farm_send", `{"instance_id":"m1","recipient_name":"勇者"}`, monster.ErrRecipientBoxFull, "FARM_RECIPIENT_FULL", "勇者's monster box is full.", 409},
+		{"farm_send", `{"instance_id":"m1","recipient_name":"Bob"}`, monster.ErrRecipientNotFound, "RECIPIENT_NOT_FOUND", "Player Bob was not found.", 404},
 		{"farm_release", `{"instance_id":"x"}`, monster.ErrForbidden, "FARM_MONSTER_NOT_FOUND", "", 404},
 		{"farm_release", `{"instance_id":"m1"}`, errors.New("private storage failure"), "EXECUTION_FAILED", "", 500},
 	} {
@@ -159,7 +159,7 @@ func TestFarmSendRejectsUnknownRecipientBeforeMutation(t *testing.T) {
 	_, router := f.router(t, "farm")
 	status, got := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("farm_send", `{"instance_id":"m1","recipient_name":"Nobody"}`), nil)
 	assertGatewayError(t, got, "RECIPIENT_NOT_FOUND")
-	if status != 404 || len(f.calls) != 0 || !strings.Contains(string(got["error"]), "Nobodyという名前のプレイヤーが見つかりません。") {
+	if status != 404 || len(f.calls) != 0 || !strings.Contains(string(got["error"]), "Player Nobody was not found.") {
 		t.Fatalf("unknown recipient: %d %s %v", status, got, f.calls)
 	}
 }

@@ -179,7 +179,7 @@ func TestFaithGatewayErrors(t *testing.T) {
 		status  int
 		message string
 	}{
-		{"altar_pray", altar.ErrInsufficientOrbs, "ALTAR_INSUFFICIENT_ORBS", 400, "まだ祈れません。オーブが足りないのです。どうか六つおそろえください。"},
+		{"altar_pray", altar.ErrInsufficientOrbs, "ALTAR_INSUFFICIENT_ORBS", 400, "You need all 6 orbs."},
 		{"altar_pray", altar.ErrRamiaAwakened, "ALTAR_RAMIA_AWAKENED", 409, "The phoenix is already awakened."},
 		{"altar_wish", altar.ErrRamiaNotAwakened, "ALTAR_RAMIA_NOT_AWAKENED", 409, "The phoenix is not awakened."},
 		{"altar_wish", altar.ErrInvalidWishItem, "ALTAR_INVALID_WISH_ITEM", 400, ""},

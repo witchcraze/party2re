@@ -32,17 +32,17 @@ func gvgRunRejection(err error) (int, ErrorDetail) {
 	var limit gvg.RoundLimitError
 	switch {
 	case errors.As(err, &limit):
-		return unprocessable("GVG_ROUND_LIMIT", strconv.Itoa(limit.Round)+"ラウンドになっても勝敗が決まりませんでした。「＠にげる」で部屋から出てください。")
+		return unprocessable("GVG_ROUND_LIMIT", strconv.Itoa(limit.Round)+" rounds passed without a winner. Use Flee to leave the room.")
 	case errors.Is(err, gvg.ErrNeedAtLeastTwoGuilds):
-		return unprocessable("GVG_NO_OPPONENT", "対戦相手となる別のギルドがそろっていません。")
+		return unprocessable("GVG_NO_OPPONENT", "There is no opposing guild.")
 	case errors.Is(err, gvg.ErrNotRoomLeader):
-		return http.StatusForbidden, ErrorDetail{Code: "GVG_NOT_LEADER", Message: "最初の「＠かいし」を実行できるのはリーダーだけです。"}
+		return http.StatusForbidden, ErrorDetail{Code: "GVG_NOT_LEADER", Message: "Only the room leader can start the battle."}
 	case errors.Is(err, gvg.ErrMatchFinished):
-		return unprocessable("GVG_MATCH_FINISHED", "このギルド戦は終了しています。「＠にげる」で退室してください。")
+		return unprocessable("GVG_MATCH_FINISHED", "The guild battle has ended. Use Flee to leave the room.")
 	case errors.Is(err, gvg.ErrNotDecided):
-		return unprocessable("GVG_NOT_DECIDED", "まだ勝負がついていません。")
+		return unprocessable("GVG_NOT_DECIDED", "The guild battle has not been decided yet.")
 	case errors.Is(err, gvg.ErrMatchAlreadyStarted):
-		return unprocessable("GVG_MATCH_ALREADY_STARTED", "ギルド戦はすでに始まっています")
+		return unprocessable("GVG_MATCH_ALREADY_STARTED", "The guild battle has already started.")
 	}
 	return gvgLeaveRejection(err)
 }
@@ -111,7 +111,7 @@ func gvgKickRejection(err error) (int, ErrorDetail) {
 func gvgLeaveRejection(err error) (int, ErrorDetail) {
 	switch {
 	case errors.Is(err, gvg.ErrRoomNotFound):
-		return http.StatusNotFound, ErrorDetail{Code: "GVG_ROOM_NOT_FOUND", Message: "ギルド戦の部屋が見つかりません"}
+		return http.StatusNotFound, ErrorDetail{Code: "GVG_ROOM_NOT_FOUND", Message: "GvG room not found."}
 	case errors.Is(err, gvg.ErrCharacterNotInRoom):
 		return http.StatusForbidden, ErrorDetail{Code: "GVG_NOT_IN_ROOM", Message: "Character is not in this GvG room."}
 	default:
@@ -199,33 +199,33 @@ func gvgEntryRejection(err error) (int, ErrorDetail) {
 	}
 	switch {
 	case errors.Is(err, gvg.ErrRoomNotFound):
-		return http.StatusNotFound, ErrorDetail{Code: "GVG_ROOM_NOT_FOUND", Message: "参加先のクエストはすでに解散しています。一覧を読み直してください。"}
+		return http.StatusNotFound, ErrorDetail{Code: "GVG_ROOM_NOT_FOUND", Message: "That guild battle room has already disbanded. Reload the list."}
 	case errors.Is(err, gvg.ErrInvalidPassword):
-		return http.StatusForbidden, ErrorDetail{Code: "GVG_PASSWORD_MISMATCH", Message: "合言葉が一致しないため、参加できません。入力を確認してください。"}
+		return http.StatusForbidden, ErrorDetail{Code: "GVG_PASSWORD_MISMATCH", Message: "The room password is incorrect."}
 	case errors.Is(err, gvg.ErrRoomNotRecruiting), errors.Is(err, gvg.ErrMatchAlreadyStarted):
-		return http.StatusConflict, ErrorDetail{Code: "GVG_NOT_RECRUITING", Message: "すでに進行中のため、途中からは参加できません。"}
+		return http.StatusConflict, ErrorDetail{Code: "GVG_NOT_RECRUITING", Message: "You cannot join a guild battle already in progress."}
 	case errors.Is(err, gvg.ErrRoomFull):
-		return http.StatusConflict, ErrorDetail{Code: "GVG_ROOM_FULL", Message: "満員のため参加できません。"}
+		return http.StatusConflict, ErrorDetail{Code: "GVG_ROOM_FULL", Message: "The guild battle room is full."}
 	case errors.Is(err, gvg.ErrAlreadyInRoom):
 		return http.StatusConflict, ErrorDetail{Code: "GVG_ACTOR_BUSY", Message: "Character is already in a room or another activity."}
 	case errors.Is(err, gvg.ErrGuildMemberLimitExceeded):
-		return http.StatusConflict, ErrorDetail{Code: "GVG_GUILD_LIMIT", Message: "同じギルドから参加できるのは4人までです。"}
+		return http.StatusConflict, ErrorDetail{Code: "GVG_GUILD_LIMIT", Message: "At most 4 members from the same guild can join."}
 	case errors.Is(err, gvg.ErrActorNotInGuild):
-		return unprocessable("GVG_NOT_IN_GUILD", "ギルドに所属していないため、ギルド戦には入れません。")
+		return unprocessable("GVG_NOT_IN_GUILD", "You must belong to a guild to enter a guild battle.")
 	case errors.Is(err, gvg.ErrFriendlyGuildCannotBattle):
-		return unprocessable("GVG_FRIENDLY_GUILD", "所属ギルドが仲良しギルドのため、ギルド戦には入れません。")
+		return unprocessable("GVG_FRIENDLY_GUILD", "Friendly guilds cannot enter guild battles.")
 	case errors.Is(err, gvg.ErrCharacterUnconscious):
-		return unprocessable("GVG_UNCONSCIOUS", "HPが尽きています。自宅に戻って休んでからやり直してください。")
+		return unprocessable("GVG_UNCONSCIOUS", "Your HP is depleted. Rest at Home and try again.")
 	case errors.Is(err, gvg.ErrCharacterExhausted):
-		return unprocessable("GVG_EXHAUSTED", "疲労がたまっているため出発できません。自宅で休んでからやり直してください。")
+		return unprocessable("GVG_EXHAUSTED", "You are too exhausted to set out. Rest at Home and try again.")
 	case errors.Is(err, gvg.ErrNeedJoinNotMet):
-		return unprocessable("GVG_JOIN_CONDITION", "このクエストの参加条件に合っていません。")
+		return unprocessable("GVG_JOIN_CONDITION", "You do not meet the join condition.")
 	case errors.Is(err, gvg.ErrInvalidMaxMembers):
-		return unprocessable("GVG_INVALID_MEMBERS", "参加人数を選び直してください")
+		return unprocessable("GVG_INVALID_MEMBERS", "Invalid number of participants.")
 	case errors.Is(err, gvg.ErrInvalidTargetWins):
-		return unprocessable("GVG_INVALID_TARGET_WINS", "勝利に必要な回数を選び直してください")
+		return unprocessable("GVG_INVALID_TARGET_WINS", "Invalid target win count.")
 	case errors.Is(err, gvg.ErrInvalidStage):
-		return unprocessable("GVG_INVALID_STAGE", "この会場では対戦できません")
+		return unprocessable("GVG_INVALID_STAGE", "Invalid guild battle arena.")
 	case errors.Is(err, gvg.ErrInvalidSpeed), errors.Is(err, gvg.ErrInvalidRoomName), errors.Is(err, coreplayer.ErrPasswordTooLong):
 		return http.StatusBadRequest, ErrorDetail{Code: "INVALID_ACTION_PARAMS", Message: "Invalid action parameters."}
 	default:

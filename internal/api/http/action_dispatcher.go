@@ -340,7 +340,7 @@ func mapAdmissionRejection(rej *playercontext.AdmissionError) (int, ErrorDetail)
 	case playercontext.AdmissionActionNotFound:
 		return http.StatusNotFound, ErrorDetail{Code: "ACTION_NOT_FOUND", Message: "Unknown action."}
 	case playercontext.AdmissionActionWait:
-		return http.StatusConflict, ErrorDetail{Code: "ACTION_WAIT", Message: "次の行動まで少しお待ちください。"}
+		return http.StatusConflict, ErrorDetail{Code: "ACTION_WAIT", Message: "Wait before performing another action."}
 	case playercontext.AdmissionSelectionMismatch:
 		return http.StatusConflict, ErrorDetail{Code: "ACTION_UNAVAILABLE", Message: "Action is unavailable for the current selection."}
 	case playercontext.AdmissionSleeping:
@@ -354,7 +354,7 @@ func sleepingStatusMessage(status playercontext.SleepStatus) string {
 	if status.Sleeping {
 		return sleepingMessage(status.RemainingSeconds)
 	}
-	return "休息が終わりました。起きてください。"
+	return "Sleep has finished. Wake up before acting."
 }
 
 func (h *Handler) writeActionRejection(w http.ResponseWriter, r *http.Request, playerID, charID, action string, status int, detail ErrorDetail) {
@@ -384,7 +384,7 @@ func (h *Handler) saveActivity(w http.ResponseWriter, r *http.Request, charID, a
 
 func (h *Handler) refreshActionContext(r *http.Request, playerID, charID, action string) (*PlayerContextResponse, *ErrorDetail) {
 	ctx := r.Context()
-	failure := &ErrorDetail{Code: "CONTEXT_REFRESH_FAILED", Message: "状態を再取得してください。操作を再送しないでください。"}
+	failure := &ErrorDetail{Code: "CONTEXT_REFRESH_FAILED", Message: "Could not refresh state. Reload context without resending the action."}
 	result, err := h.playerContext.Query(ctx, charID, playerID)
 	if err != nil {
 		h.logger.Error(ctx, "http.action.context_refresh", err, slog.String("action", action), slog.String("character_id", charID))

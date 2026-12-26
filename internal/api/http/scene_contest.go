@@ -114,7 +114,7 @@ func (h *Handler) registerContestCommands() {
 		}
 		vote, err := service.Vote(ctx, actor, p.EntryID, p.Comment)
 		if errors.Is(err, contest.ErrAlreadyVoted) && overview.ActiveRound != nil {
-			return ContestResult{}, contestRefusal{fmt.Sprintf("第%d回フォトコンテストでの一票は受け付け済みです。", overview.ActiveRound.Round), err}
+			return ContestResult{}, contestRefusal{fmt.Sprintf("You have already voted in photo contest round %d.", overview.ActiveRound.Round), err}
 		}
 		if err != nil {
 			return ContestResult{}, err
@@ -214,7 +214,7 @@ func (h *Handler) executePlaceScreenshot(ctx context.Context, actorID, title str
 	if err != nil {
 		if errors.Is(err, contest.ErrMaxPhotosReached) {
 			return nil, contestRefusal{
-				message: "アルバムがいっぱいです。フォトコン会場で「＠けす」を使って空きを作ってください。",
+				message: "Your album is full. Delete a photo at the Photo Contest to make space.",
 				err:     err,
 			}
 		}
@@ -286,17 +286,17 @@ func entryMessage(e contest.ContestEntry) string {
 func entryTitleMessage(err error) string {
 	switch {
 	case errors.Is(err, contest.ErrTitleEmpty):
-		return "この一枚に題名をつけてくださる？"
+		return "Enter a title for this photo."
 	case errors.Is(err, contest.ErrTitleTooLong):
-		return fmt.Sprintf("少し長いですわ。題名は%d文字以内に収めてくださる？", contest.MaxTitleLength)
+		return fmt.Sprintf("Title must be %d characters or fewer.", contest.MaxTitleLength)
 	case errors.Is(err, contest.ErrTitleHasFullwidthAt):
-		return "題名から「＠」を外してくださる？"
+		return "Title cannot contain fullwidth @."
 	case errors.Is(err, contest.ErrTitleHasForbiddenChars):
-		return "題名に「,;\"'&<>@」は使えませんわ。"
+		return "Title cannot contain , ; \" ' & < > or @."
 	case errors.Is(err, contest.ErrTitleHasWhitespace):
-		return "題名の空白を詰めてくださる？"
+		return "Title cannot contain whitespace."
 	default:
-		return "その題名は受け付けられませんわ。別の文字でお願いね。"
+		return "Title contains characters that cannot be used."
 	}
 }
 
@@ -322,11 +322,11 @@ func contestRejection(err error) (int, ErrorDetail) {
 	case errors.As(err, &refusal):
 		return http.StatusConflict, ErrorDetail{Code: "CONTEST_REFUSED", Message: refusal.message}
 	case errors.As(err, &entered):
-		return http.StatusConflict, ErrorDetail{Code: "CONTEST_ALREADY_ENTERED", Message: "追加の応募はできません。「" + entered.Title + "」で応募済みです。"}
+		return http.StatusConflict, ErrorDetail{Code: "CONTEST_ALREADY_ENTERED", Message: fmt.Sprintf("You have already entered this contest with \"%s\".", entered.Title)}
 	case errors.Is(err, contest.ErrDuplicateTitle):
-		return http.StatusConflict, ErrorDetail{Code: "CONTEST_DUPLICATE_TITLE", Message: "その題名はほかの応募作品に使われています。別の題名を選んでください。"}
+		return http.StatusConflict, ErrorDetail{Code: "CONTEST_DUPLICATE_TITLE", Message: "An entry with that title already exists. Choose another title."}
 	case errors.Is(err, contest.ErrConsecutiveEntryDisallowed):
-		return http.StatusConflict, ErrorDetail{Code: "CONTEST_CONSECUTIVE_ENTRY", Message: "今回の出品者は続けて応募できません。\n次の回が始まってから応募してください。"}
+		return http.StatusConflict, ErrorDetail{Code: "CONTEST_CONSECUTIVE_ENTRY", Message: "You cannot enter consecutive photo contests. Wait until the next contest."}
 	case errors.Is(err, contest.ErrPhotoNotFound), errors.Is(err, contest.ErrForbidden):
 		return http.StatusBadRequest, ErrorDetail{Code: "CONTEST_PHOTO_NOT_FOUND", Message: "Choose one of your observed photos."}
 	case errors.Is(err, contest.ErrEntryNotFound):

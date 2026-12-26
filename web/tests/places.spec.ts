@@ -257,12 +257,11 @@ test.describe("Guilds, contest and stores", () => {
       [400, "NAMING_INVALID_GENDER", "Choose m or f.", "性別は男か女を選んでください。"],
       [400, "PLANTATION_INVALID_SEED", "Choose one of the observed seeds.", "表示されている種から選んでください。"],
       [400, "PROFILE_FIELD_TOO_LONG", "Each profile field takes up to 160 characters.", "プロフィールの各項目は160文字以内で入力してください。"],
-      // Codes whose server messages are already Japanese keep those messages untouched.
-      [400, "HOME_INVALID_COLOR", "色は # の後に16進数を6桁入力してください。", "色は # の後に16進数を6桁入力してください。"],
-      [409, "HOME_NO_RESIDENTS", "家に仲間がいないので、言葉を教えられません。", "家に仲間がいないので、言葉を教えられません。"],
-      [409, "FARM_HOME_FULL", "家が満員です。先にモンスターを預けてください。", "家が満員です。先にモンスターを預けてください。"],
-      [400, "NAMING_INVALID_NAME", "新しい名前は8文字以内で入力してください。空白や一部の記号は使えません", "新しい名前は8文字以内で入力してください。空白や一部の記号は使えません"],
-      [409, "PLANTATION_INSUFFICIENT_GOLD", "所持金が足りないため、購入できません。", "所持金が足りないため、購入できません。"],
+      [400, "HOME_INVALID_COLOR", "Enter a 6-digit hex color code starting with #.", "色は # に続く6桁の16進数で入力してください。"],
+      [409, "HOME_NO_RESIDENTS", "There is no monster at Home to teach.", "自宅に言葉を教えられるモンスターがいません。"],
+      [409, "FARM_HOME_FULL", "Your home is full. Deposit a monster first.", "これ以上モンスターを自宅へ連れて帰れません。先に預けて空きを作ってください。"],
+      [400, "NAMING_INVALID_NAME", "Player name must be 1 to 8 characters without whitespace or prohibited characters.", "名前は空白や使えない文字を除き、1〜8文字で入力してください。"],
+      [409, "PLANTATION_INSUFFICIENT_GOLD", "Insufficient gold.", "所持金が足りません。"],
     ];
     await play(page, there, {
       [actionKey]: cases.map(([status, code, message]) => ({ status, json: { success: false, error: { code, message }, context: there } })),
@@ -274,32 +273,32 @@ test.describe("Guilds, contest and stores", () => {
     }
   });
 
-  test("the English view translates refusals whose server message is Japanese while Japanese keeps the server line", async ({ page }) => {
+  test("both locales translate migrated Gateway refusals whose server messages are English", async ({ page }) => {
     const leave = offer("guild_leave", "だったい", {}, []);
     const there = scene("facility", "guild", room, leave);
     const cases: [number, string, string, string][] = [
-      // Party, naming, helper, farm, and other Japanese-server refusal groups
-      [404, "PARTY_NOT_FOUND", "参加先のクエストはすでに解散しています。一覧を読み直してください。", "That party has already disbanded."],
-      [422, "PARTY_DAILY_ONCE_USED", "本日の限定ダンジョン探索はすでに終えています。自宅で睡眠をとると再度挑戦できます", "You have already explored today's daily dungeon. Sleep at Home to try again."],
-      [409, "NAMING_IN_GUILD", "改名はギルドを抜けてからじゃ。", "Leave your guild before changing your name."],
-      [409, "HELPER_GUILD_REQUIRED", "ギルド依頼はギルド所属の人向けの依頼なの。ギルドに入ってから引き受けてね。", "You must belong to a guild to accept this guild request."],
-      [409, "HELPER_CONDITION_UNMET", "やくそう 3 個 が足りていないようです。準備が整ったらまた声をかけてくださいね。", "You do not meet the request's requirements."],
-      [404, "RECIPIENT_NOT_FOUND", "たろうという名前のプレイヤーが見つかりません。", "That player does not exist."],
-      [409, "FARM_RECIPIENT_FULL", "たろうのモンスター預かり所に空きがないため、送れません。", "The recipient's monster box is full."],
-      [409, "GVG_GUILD_LIMIT", "同じギルドから参加できるのは4人までです。", "At most 4 members from the same guild can join."],
-      [400, "HOME_ITEM_CANNOT_USE", "やくそうを使えるのは戦闘中だけです。", "That item cannot be used here."],
-      [409, "CONTEST_ALREADY_ENTERED", "追加の応募はできません。「ゆうやけ」で応募済みです。", "You have already entered this photo contest."],
-      [409, "PLANTATION_ALREADY_FERTILIZED", "この畑にはすでにひりょうを使っています。", "Fertilizer has already been applied."],
-      [422, "PVP_TEAMS_NOT_CONFIGURED", "たろうは所属するパーティーをまだ選んでいません。", "Some players have not chosen a team yet."],
-      [422, "SEALING_ROOM_SEALED", "封印は終わっています。「＠にげる」で退室してください。", "This sealing room is already sealed."],
-      [403, "SPECTATE_PASSWORD_MISMATCH", "合言葉が一致しないため、見学できません。入力を確認してください。", "The spectator password is incorrect."],
-      [400, "ALTAR_INSUFFICIENT_ORBS", "まだ祈れません。オーブが足りないのです。どうか六つおそろえください。", "You need all 6 orbs."],
-      [409, "WISHINGWELL_JOB_MEMORY", "記憶から呼び戻した職のSPは、ここではお受けできません。", "You cannot spend SP from a remembered job."],
+      // Party, naming, helper, farm, and other migrated Gateway refusal groups
+      [404, "PARTY_NOT_FOUND", "That party has already disbanded. Reload the list.", "That party has already disbanded."],
+      [422, "PARTY_DAILY_ONCE_USED", "You have already explored today's daily dungeon. Sleep at Home to try again.", "You have already explored today's daily dungeon. Sleep at Home to try again."],
+      [409, "NAMING_IN_GUILD", "Leave your guild before changing your name.", "Leave your guild before changing your name."],
+      [409, "HELPER_GUILD_REQUIRED", "ギルド依頼 requires guild membership.", "You must belong to a guild to accept this guild request."],
+      [409, "HELPER_CONDITION_UNMET", "Not enough やくそう (3 required).", "You do not meet the request's requirements."],
+      [404, "RECIPIENT_NOT_FOUND", "Player たろう was not found.", "That player does not exist."],
+      [409, "FARM_RECIPIENT_FULL", "たろう's monster box is full.", "The recipient's monster box is full."],
+      [409, "GVG_GUILD_LIMIT", "At most 4 members from the same guild can join.", "At most 4 members from the same guild can join."],
+      [400, "HOME_ITEM_CANNOT_USE", "やくそう can only be used in battle.", "That item cannot be used here."],
+      [409, "CONTEST_ALREADY_ENTERED", 'You have already entered this contest with "ゆうやけ".', "You have already entered this photo contest."],
+      [409, "PLANTATION_ALREADY_FERTILIZED", "ひりょう has already been applied to this plot.", "Fertilizer has already been applied."],
+      [422, "PVP_TEAMS_NOT_CONFIGURED", "Team not chosen yet: たろう.", "Some players have not chosen a team yet."],
+      [422, "SEALING_ROOM_SEALED", "The seal is complete. Use Flee to leave the room.", "This sealing room is already sealed."],
+      [403, "SPECTATE_PASSWORD_MISMATCH", "The spectator password is incorrect.", "The spectator password is incorrect."],
+      [400, "ALTAR_INSUFFICIENT_ORBS", "You need all 6 orbs.", "You need all 6 orbs."],
+      [409, "WISHINGWELL_JOB_MEMORY", "You cannot spend SP from a remembered job.", "You cannot spend SP from a remembered job."],
     ];
     await play(page, there, {
       [actionKey]: [
         ...cases.map(([status, code, message]) => ({ status, json: { success: false, error: { code, message }, context: there } })),
-        { status: 404, json: { success: false, error: { code: "RECIPIENT_NOT_FOUND", message: "たろうという名前のプレイヤーが見つかりません。" }, context: there } },
+        { status: 404, json: { success: false, error: { code: "RECIPIENT_NOT_FOUND", message: "Player たろう was not found." }, context: there } },
       ],
     });
     for (const [, , , expectedEn] of cases) {
@@ -308,6 +307,6 @@ test.describe("Guilds, contest and stores", () => {
     }
     await page.getByRole("button", { name: "日本語" }).click();
     await page.getByRole("button", { name: "だったい" }).click();
-    await expect(page.locator("#play-status")).toHaveText("たろうという名前のプレイヤーが見つかりません。");
+    await expect(page.locator("#play-status")).toHaveText("指定したプレイヤーは見つかりません。名前を確認してください。");
   });
 });

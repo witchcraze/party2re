@@ -190,9 +190,11 @@
         "additionalProperties": false,
         "properties": {
           "code": {
+            "description": "Stable machine-readable error code for client branching.",
             "type": "string"
           },
           "message": {
+            "description": "Safe public explanation (plain English for Gateway actions and session checks, independent of locale).",
             "type": "string"
           }
         },

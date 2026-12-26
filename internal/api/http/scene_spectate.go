@@ -151,11 +151,11 @@ var spectateFacility = facility{
 func spectateRejection(err error) (int, ErrorDetail) {
 	switch {
 	case errors.Is(err, runhost.ErrNotFound), errors.Is(err, playercontext.ErrSelectionNotFound):
-		return http.StatusNotFound, ErrorDetail{Code: "SPECTATE_ROOM_NOT_FOUND", Message: "見学先のクエストはすでに解散しています。一覧を読み直してください。"}
+		return http.StatusNotFound, ErrorDetail{Code: "SPECTATE_ROOM_NOT_FOUND", Message: "The quest you tried to watch has already disbanded. Reload the list."}
 	case errors.Is(err, runhost.ErrSpectatorsNotAllowed):
-		return http.StatusForbidden, ErrorDetail{Code: "SPECTATE_NOT_ALLOWED", Message: "このクエストは見学を受け付けていません。"}
+		return http.StatusForbidden, ErrorDetail{Code: "SPECTATE_NOT_ALLOWED", Message: "Spectators are not allowed in this quest."}
 	case errors.Is(err, runhost.ErrInvalidPassword):
-		return http.StatusForbidden, ErrorDetail{Code: "SPECTATE_PASSWORD_MISMATCH", Message: "合言葉が一致しないため、見学できません。入力を確認してください。"}
+		return http.StatusForbidden, ErrorDetail{Code: "SPECTATE_PASSWORD_MISMATCH", Message: "The spectator password is incorrect."}
 	}
 	return navigationRejection(err)
 }

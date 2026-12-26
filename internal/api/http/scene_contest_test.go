@@ -190,16 +190,16 @@ func TestContestCommandErrors(t *testing.T) {
 		code, text     string
 		status         int
 	}{
-		{"contest_enter", `{"photo_id":"p-new","title":"ignored"}`, contest.ErrTitleEmpty, "CONTEST_REFUSED", "この一枚に題名をつけてくださる？", 409},
-		{"contest_enter", `{"photo_id":"p-new","title":"ignored"}`, contest.ErrTitleHasWhitespace, "CONTEST_REFUSED", "題名の空白を詰めてくださる？", 409},
-		{"contest_enter", `{"photo_id":"p-new","title":"ignored"}`, contest.ErrTitleHasFullwidthAt, "CONTEST_REFUSED", "題名から「＠」を外してくださる？", 409},
-		{"contest_enter", `{"photo_id":"p-new","title":"ignored"}`, contest.ErrTitleHasForbiddenChars, "CONTEST_REFUSED", `題名に「,;"'&<>@」は使えませんわ。`, 409},
-		{"contest_enter", `{"photo_id":"p-new","title":"ignored"}`, contest.ErrTitleTooLong, "CONTEST_REFUSED", "少し長いですわ。題名は40文字以内に収めてくださる？", 409},
-		{"contest_enter", `{"photo_id":"p-new","title":"ignored"}`, contest.ErrInvalidTitle, "CONTEST_REFUSED", "その題名は受け付けられませんわ。別の文字でお願いね。", 409},
-		{"contest_enter", `{"photo_id":"p-new","title":"夏"}`, contest.AlreadyEnteredError{Title: "春光"}, "CONTEST_ALREADY_ENTERED", "追加の応募はできません。「春光」で応募済みです。", 409},
-		{"contest_enter", `{"photo_id":"p-new","title":"夏"}`, contest.ErrDuplicateTitle, "CONTEST_DUPLICATE_TITLE", "その題名はほかの応募作品に使われています。別の題名を選んでください。", 409},
-		{"contest_enter", `{"photo_id":"p-new","title":"夏"}`, contest.ErrConsecutiveEntryDisallowed, "CONTEST_CONSECUTIVE_ENTRY", "今回の出品者は続けて応募できません。", 409},
-		{"contest_vote", `{"entry_id":"e9"}`, contest.ErrAlreadyVoted, "CONTEST_REFUSED", "第3回フォトコンテストでの一票は受け付け済みです。", 409},
+		{"contest_enter", `{"photo_id":"p-new","title":"ignored"}`, contest.ErrTitleEmpty, "CONTEST_REFUSED", "Enter a title for this photo.", 409},
+		{"contest_enter", `{"photo_id":"p-new","title":"ignored"}`, contest.ErrTitleHasWhitespace, "CONTEST_REFUSED", "Title cannot contain whitespace.", 409},
+		{"contest_enter", `{"photo_id":"p-new","title":"ignored"}`, contest.ErrTitleHasFullwidthAt, "CONTEST_REFUSED", "Title cannot contain fullwidth @.", 409},
+		{"contest_enter", `{"photo_id":"p-new","title":"ignored"}`, contest.ErrTitleHasForbiddenChars, "CONTEST_REFUSED", `Title cannot contain , ; " ' & < > or @.`, 409},
+		{"contest_enter", `{"photo_id":"p-new","title":"ignored"}`, contest.ErrTitleTooLong, "CONTEST_REFUSED", "Title must be 40 characters or fewer.", 409},
+		{"contest_enter", `{"photo_id":"p-new","title":"ignored"}`, contest.ErrInvalidTitle, "CONTEST_REFUSED", "Title contains characters that cannot be used.", 409},
+		{"contest_enter", `{"photo_id":"p-new","title":"夏"}`, contest.AlreadyEnteredError{Title: "春光"}, "CONTEST_ALREADY_ENTERED", `You have already entered this contest with "春光".`, 409},
+		{"contest_enter", `{"photo_id":"p-new","title":"夏"}`, contest.ErrDuplicateTitle, "CONTEST_DUPLICATE_TITLE", "An entry with that title already exists. Choose another title.", 409},
+		{"contest_enter", `{"photo_id":"p-new","title":"夏"}`, contest.ErrConsecutiveEntryDisallowed, "CONTEST_CONSECUTIVE_ENTRY", "You cannot enter consecutive photo contests.", 409},
+		{"contest_vote", `{"entry_id":"e9"}`, contest.ErrAlreadyVoted, "CONTEST_REFUSED", "You have already voted in photo contest round 3.", 409},
 		{"contest_vote", `{"entry_id":"x"}`, contest.ErrEntryNotFound, "CONTEST_ENTRY_NOT_FOUND", "", 400},
 		{"contest_photo_delete", `{"photo_id":"x"}`, contest.ErrPhotoNotFound, "CONTEST_PHOTO_NOT_FOUND", "", 400},
 		{"contest_enter", `{"photo_id":"p-new","title":"夏"}`, errors.New("private storage failure"), "EXECUTION_FAILED", "", 500},
@@ -282,11 +282,11 @@ func TestPlaceScreenshotCapturesServerPlaceAndRejectsInvalidScenes(t *testing.T)
 		t.Fatalf("unexpected screenshot result: %+v", res)
 	}
 
-	// Rejects at 20 stored photos with legacy message.
+	// Rejects at 20 stored photos with recovery instruction.
 	f.captureErr = contest.ErrMaxPhotosReached
 	status, got := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"place_screenshot"}`, nil)
 	assertGatewayError(t, got, "CONTEST_REFUSED")
-	if status != 409 || !strings.Contains(string(got["error"]), "＠けす") {
+	if status != 409 || !strings.Contains(string(got["error"]), "Delete a photo at the Photo Contest") {
 		t.Fatalf("expected 409 cap refusal, got %d %s", status, got)
 	}
 

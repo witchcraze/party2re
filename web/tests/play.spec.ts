@@ -136,13 +136,50 @@ test.describe("English", () => {
 
   test("a success whose refresh failed is completed by GET only", async ({ page }) => {
     const calls = await play(page, plaza, {
-      [actionKey]: { status: 200, json: { success: true, action: "scene_enter", result: {}, context: null, context_error: { code: "CONTEXT_REFRESH_FAILED", message: "x" } } },
+      [actionKey]: { status: 200, json: { success: true, action: "scene_enter", result: {}, context: null, context_error: { code: "CONTEXT_REFRESH_FAILED", message: "Could not refresh state. Reload context without resending the action." } } },
       [contextKey]: { status: 200, json: bank },
     });
     await page.getByRole("button", { name: "Bank" }).click();
     await expect(page.locator("#scene-title")).toHaveText("Bank");
     await expect(page.locator("#play-status")).toBeEmpty();
     expect(commands(calls)).toHaveLength(1);
+  });
+
+  test("migrated rejections, session-only refusal and refresh after success localize in both locales", async ({ page }) => {
+    const calls = await play(page, plaza, {
+      [actionKey]: [
+        { status: 409, json: { success: false, error: { code: "FARM_RECIPIENT_FULL", message: "Bob's monster box is full." }, context: plaza } },
+        { status: 409, json: { success: false, error: { code: "MEDAL_INSUFFICIENT", message: "Not enough small medals (5 required)." }, context: plaza } },
+        { status: 403, json: { success: false, error: { code: "SESSION_REQUIRED", message: "Sign in to do this. An API token cannot be used for this action." }, context: plaza } },
+        { status: 200, json: { success: true, action: "scene_enter", result: {}, context: null, context_error: { code: "CONTEXT_REFRESH_FAILED", message: "Could not refresh state. Reload context without resending the action." } } },
+      ],
+      [contextKey]: [{ status: 500, json: { error: "down" } }, { status: 200, json: bank }],
+    });
+
+    await page.getByRole("button", { name: "Bank" }).click();
+    await expect(page.locator("#play-status")).toHaveText("The recipient's monster box is full.");
+    await page.getByRole("button", { name: "日本語" }).click();
+    await expect(page.locator("#play-status")).toHaveText("相手のモンスター預かり所に空きがないため、送れません。");
+
+    await page.getByRole("button", { name: "銀行" }).click();
+    await expect(page.locator("#play-status")).toHaveText("小さなメダルが足りません。");
+    await page.getByRole("button", { name: "English" }).click();
+    await expect(page.locator("#play-status")).toHaveText("You do not have enough small medals.");
+
+    await page.getByRole("button", { name: "Bank" }).click();
+    await expect(page.locator("#play-status")).toHaveText("Sign in to do this. An API token cannot be used for this action.");
+    await page.getByRole("button", { name: "日本語" }).click();
+    await expect(page.locator("#play-status")).toHaveText("ログインしてから操作してください。APIトークンでは実行できません。");
+
+    await page.getByRole("button", { name: "銀行" }).click();
+    await expect(page.locator("#play-status")).toHaveText("ゲームの状態を読み込めませんでした。 しばらくしてから再読み込みしてください。");
+    await page.getByRole("button", { name: "English" }).click();
+    await expect(page.locator("#play-status")).toHaveText("Could not load the game state. Please reload in a moment.");
+    await page.locator("#play-reload").click();
+    await expect(page.locator("#scene-title")).toHaveText("Bank");
+    await expect(page.locator("#play-status")).toBeEmpty();
+    expect(commands(calls)).toHaveLength(4);
+    expect(count(calls, contextKey)).toBe(2);
   });
 
   test("an unavailable selection offers only its safe choices", async ({ page }) => {

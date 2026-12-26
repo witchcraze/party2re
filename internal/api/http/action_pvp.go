@@ -41,19 +41,19 @@ func pvpRunRejection(err error) (int, ErrorDetail) {
 	var limit pvp.RoundLimitError
 	switch {
 	case errors.As(err, &unset):
-		return unprocessable("PVP_TEAMS_NOT_CONFIGURED", strings.Join(unset.Names, "、")+"は所属するパーティーをまだ選んでいません。")
+		return unprocessable("PVP_TEAMS_NOT_CONFIGURED", "Team not chosen yet: "+strings.Join(unset.Names, ", ")+".")
 	case errors.As(err, &limit):
-		return unprocessable("PVP_ROUND_LIMIT", strconv.Itoa(limit.Round)+"ラウンドになっても勝敗が決まりませんでした。「＠にげる」で部屋から出てください。")
+		return unprocessable("PVP_ROUND_LIMIT", strconv.Itoa(limit.Round)+" rounds passed without a winner. Use Flee to leave the room.")
 	case errors.Is(err, pvp.ErrNeedAtLeastTwoTeams):
-		return unprocessable("PVP_NO_OPPONENT", "対戦相手となる別のパーティーがそろっていません。")
+		return unprocessable("PVP_NO_OPPONENT", "There is no opposing party.")
 	case errors.Is(err, pvp.ErrNotRoomLeader):
-		return http.StatusForbidden, ErrorDetail{Code: "PVP_NOT_LEADER", Message: "最初の「＠かいし」を実行できるのはリーダーだけです。"}
+		return http.StatusForbidden, ErrorDetail{Code: "PVP_NOT_LEADER", Message: "Only the room leader can start the battle."}
 	case errors.Is(err, pvp.ErrMatchFinished):
-		return unprocessable("PVP_MATCH_FINISHED", "この対戦は終了しています。「＠にげる」で退室してください。")
+		return unprocessable("PVP_MATCH_FINISHED", "The arena battle has ended. Use Flee to leave the room.")
 	case errors.Is(err, pvp.ErrNotDecided):
-		return unprocessable("PVP_NOT_DECIDED", "まだ勝負がついていません。")
+		return unprocessable("PVP_NOT_DECIDED", "The arena battle has not been decided yet.")
 	case errors.Is(err, pvp.ErrMatchAlreadyStarted):
-		return unprocessable("PVP_MATCH_ALREADY_STARTED", "対戦はすでに始まっています")
+		return unprocessable("PVP_MATCH_ALREADY_STARTED", "The arena battle has already started.")
 	case errors.Is(err, pvp.ErrRoomInactive):
 		return http.StatusConflict, ErrorDetail{Code: "PVP_ROOM_INACTIVE", Message: "PvP room expired due to inactivity."}
 	}
@@ -97,7 +97,7 @@ func pvpKickCommand(service PvPService) Option {
 func pvpLeaveRejection(err error) (int, ErrorDetail) {
 	switch {
 	case errors.Is(err, pvp.ErrRoomNotFound):
-		return http.StatusNotFound, ErrorDetail{Code: "PVP_ROOM_NOT_FOUND", Message: "闘技場の部屋が見つかりません"}
+		return http.StatusNotFound, ErrorDetail{Code: "PVP_ROOM_NOT_FOUND", Message: "PvP room not found."}
 	case errors.Is(err, pvp.ErrCharacterNotInRoom):
 		return http.StatusForbidden, ErrorDetail{Code: "PVP_NOT_IN_ROOM", Message: "Character is not in this PvP room."}
 	case errors.Is(err, pvp.ErrTransitionConflict):
@@ -110,7 +110,7 @@ func pvpLeaveRejection(err error) (int, ErrorDetail) {
 func pvpKickRejection(err error) (int, ErrorDetail) {
 	switch {
 	case errors.Is(err, pvp.ErrRoomNotFound):
-		return http.StatusNotFound, ErrorDetail{Code: "PVP_ROOM_NOT_FOUND", Message: "闘技場の部屋が見つかりません"}
+		return http.StatusNotFound, ErrorDetail{Code: "PVP_ROOM_NOT_FOUND", Message: "PvP room not found."}
 	case errors.Is(err, pvp.ErrNotRoomLeader):
 		return http.StatusForbidden, ErrorDetail{Code: "PVP_NOT_LEADER", Message: kickNotLeaderMessage}
 	case errors.Is(err, pvp.ErrCannotKickSelf):
@@ -207,7 +207,7 @@ func pvpCreateCommand(service PvPService) Option {
 		}, func(err error) (int, ErrorDetail) {
 			// Creation words the funds check without a room name (quest.cgi:488).
 			if errors.Is(err, pvp.ErrInsufficientBetFunds) {
-				return http.StatusUnprocessableEntity, ErrorDetail{Code: "PVP_INSUFFICIENT_BET", Message: "所持金が賭け金に足りません。金額を見直してください。"}
+				return http.StatusUnprocessableEntity, ErrorDetail{Code: "PVP_INSUFFICIENT_BET", Message: "You do not have enough gold for the bet."}
 			}
 			return pvpEntryRejection(err)
 		})(h)
@@ -244,7 +244,7 @@ func pvpTeamCommand(service PvPService) Option {
 			return http.StatusBadRequest, ErrorDetail{Code: "INVALID_ACTION_PARAMS", Message: "Invalid action parameters."}
 		case errors.Is(err, pvp.ErrMatchAlreadyStarted):
 			// vs_player.cgi:52
-			return http.StatusUnprocessableEntity, ErrorDetail{Code: "PVP_MATCH_ALREADY_STARTED", Message: "対戦が始まった後はパーティーを変えられません。"}
+			return http.StatusUnprocessableEntity, ErrorDetail{Code: "PVP_MATCH_ALREADY_STARTED", Message: "Cannot change teams after the arena battle has started."}
 		case errors.Is(err, pvp.ErrRoomInactive):
 			return http.StatusConflict, ErrorDetail{Code: "PVP_ROOM_INACTIVE", Message: "PvP room expired due to inactivity."}
 		}
@@ -260,13 +260,13 @@ func pvpEntryRejection(err error) (int, ErrorDetail) {
 	}
 	switch {
 	case errors.Is(err, pvp.ErrRoomNotFound):
-		return http.StatusNotFound, ErrorDetail{Code: "PVP_ROOM_NOT_FOUND", Message: "参加先のクエストはすでに解散しています。一覧を読み直してください。"}
+		return http.StatusNotFound, ErrorDetail{Code: "PVP_ROOM_NOT_FOUND", Message: "That arena room has already disbanded. Reload the list."}
 	case errors.Is(err, pvp.ErrInvalidPassword):
-		return http.StatusForbidden, ErrorDetail{Code: "PVP_PASSWORD_MISMATCH", Message: "合言葉が一致しないため、参加できません。入力を確認してください。"}
+		return http.StatusForbidden, ErrorDetail{Code: "PVP_PASSWORD_MISMATCH", Message: "The room password is incorrect."}
 	case errors.Is(err, pvp.ErrRoomNotRecruiting), errors.Is(err, pvp.ErrMatchAlreadyStarted):
-		return http.StatusConflict, ErrorDetail{Code: "PVP_NOT_RECRUITING", Message: "すでに進行中のため、途中からは参加できません。"}
+		return http.StatusConflict, ErrorDetail{Code: "PVP_NOT_RECRUITING", Message: "You cannot join an arena battle already in progress."}
 	case errors.Is(err, pvp.ErrRoomFull):
-		return http.StatusConflict, ErrorDetail{Code: "PVP_ROOM_FULL", Message: "満員のため参加できません。"}
+		return http.StatusConflict, ErrorDetail{Code: "PVP_ROOM_FULL", Message: "The arena room is full."}
 	case errors.Is(err, pvp.ErrRoomInactive):
 		return http.StatusConflict, ErrorDetail{Code: "PVP_ROOM_INACTIVE", Message: "PvP room expired due to inactivity."}
 	case errors.Is(err, pvp.ErrAlreadyInRoom):
@@ -274,23 +274,23 @@ func pvpEntryRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, pvp.ErrTransitionConflict):
 		return http.StatusConflict, ErrorDetail{Code: "PVP_TRANSITION_CONFLICT", Message: "PvP room changed; refresh before retrying."}
 	case errors.Is(err, pvp.ErrInsufficientBetFunds):
-		return unprocessable("PVP_INSUFFICIENT_BET", "この対戦の賭け金に対して所持金が足りません。")
+		return unprocessable("PVP_INSUFFICIENT_BET", "You do not have enough gold for this arena's bet.")
 	case errors.Is(err, pvp.ErrCharacterUnconscious):
-		return unprocessable("PVP_UNCONSCIOUS", "HPが尽きています。自宅に戻って休んでからやり直してください。")
+		return unprocessable("PVP_UNCONSCIOUS", "Your HP is depleted. Rest at Home and try again.")
 	case errors.Is(err, pvp.ErrCharacterExhausted):
-		return unprocessable("PVP_EXHAUSTED", "疲労がたまっているため出発できません。自宅で休んでからやり直してください。")
+		return unprocessable("PVP_EXHAUSTED", "You are too exhausted to set out. Rest at Home and try again.")
 	case errors.Is(err, pvp.ErrCharacterSleeping):
 		return unprocessable("PVP_ACTOR_SLEEPING", "Character is sleeping.")
 	case errors.Is(err, pvp.ErrNeedJoinNotMet):
-		return unprocessable("PVP_JOIN_CONDITION", "このクエストの参加条件に合っていません。")
+		return unprocessable("PVP_JOIN_CONDITION", "You do not meet the join condition.")
 	case errors.Is(err, pvp.ErrInvalidBet):
-		return unprocessable("PVP_INVALID_BET", "賭け金は"+strconv.Itoa(pvp.MinBet)+" G以上に設定してください。")
+		return unprocessable("PVP_INVALID_BET", "Bet must be at least "+strconv.Itoa(pvp.MinBet)+" G.")
 	case errors.Is(err, pvp.ErrInvalidMaxMembers):
-		return unprocessable("PVP_INVALID_MEMBERS", "参加人数を選び直してください")
+		return unprocessable("PVP_INVALID_MEMBERS", "Invalid number of participants.")
 	case errors.Is(err, pvp.ErrInvalidTargetWins):
-		return unprocessable("PVP_INVALID_TARGET_WINS", "勝利に必要な回数を選び直してください")
+		return unprocessable("PVP_INVALID_TARGET_WINS", "Invalid target win count.")
 	case errors.Is(err, pvp.ErrInvalidStage):
-		return unprocessable("PVP_INVALID_STAGE", "この会場では対戦できません")
+		return unprocessable("PVP_INVALID_STAGE", "Invalid arena.")
 	case errors.Is(err, pvp.ErrInvalidSpeed), errors.Is(err, pvp.ErrInvalidRoomName), errors.Is(err, coreplayer.ErrPasswordTooLong):
 		return http.StatusBadRequest, ErrorDetail{Code: "INVALID_ACTION_PARAMS", Message: "Invalid action parameters."}
 	default:

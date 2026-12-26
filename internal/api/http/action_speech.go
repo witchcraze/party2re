@@ -61,7 +61,7 @@ func (h *Handler) recipientByName(ctx context.Context, name string) (corecharact
 func speechRejection(err error) (int, ErrorDetail) {
 	var missing placelog.RecipientNotFoundError
 	if errors.As(err, &missing) {
-		return http.StatusNotFound, ErrorDetail{Code: "RECIPIENT_NOT_FOUND", Message: "宛先の「" + missing.Name + "」さんが見つかりません"}
+		return http.StatusNotFound, ErrorDetail{Code: "RECIPIENT_NOT_FOUND", Message: "Player " + missing.Name + " was not found."}
 	}
 	if errors.Is(err, placelog.ErrSpeakerForbidden) {
 		return http.StatusForbidden, ErrorDetail{Code: "FORBIDDEN", Message: "Speaker is not owned by the authenticated player."}

@@ -164,7 +164,7 @@ func tavernRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, tavern.ErrMenuItemNotFound):
 		return http.StatusBadRequest, ErrorDetail{Code: "TAVERN_ITEM_NOT_FOUND", Message: "Choose one of the observed menu items."}
 	case errors.Is(err, tavern.ErrInsufficientFunds):
-		return http.StatusConflict, ErrorDetail{Code: "TAVERN_INSUFFICIENT_FUNDS", Message: "あら、お代が少し足りないみたいよ"}
+		return http.StatusConflict, ErrorDetail{Code: "TAVERN_INSUFFICIENT_FUNDS", Message: "Insufficient gold."}
 	case errors.Is(err, tavern.ErrNoActiveDelivery):
 		return http.StatusConflict, ErrorDetail{Code: "TAVERN_NO_DELIVERY", Message: "No delivery order to cancel."}
 	default:

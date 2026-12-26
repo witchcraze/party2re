@@ -142,7 +142,7 @@ func oracleRejection(err error) (int, ErrorDetail) {
 	var short oracleGoldShort
 	switch {
 	case errors.As(err, &short):
-		return http.StatusConflict, ErrorDetail{Code: "ORACLE_INSUFFICIENT_GOLD", Message: short.name + "よ、手持ちのゴールドが足りないようじゃな"}
+		return http.StatusConflict, ErrorDetail{Code: "ORACLE_INSUFFICIENT_GOLD", Message: short.name + " does not have enough gold."}
 	case errors.Is(err, store.ErrCostumeNotAvailable), errors.Is(err, store.ErrItemUnavailableInHelperQuest):
 		return http.StatusBadRequest, ErrorDetail{Code: "ORACLE_COSTUME_UNAVAILABLE", Message: "Choose one of the observed costumes."}
 	case errors.Is(err, store.ErrInvalidWallpaper):

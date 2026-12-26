@@ -227,9 +227,9 @@ func lotteryRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, corecharacter.ErrNotFound):
 		return http.StatusNotFound, ErrorDetail{Code: "CHARACTER_NOT_FOUND", Message: "Character not found."}
 	case errors.Is(err, lottery.ErrInsufficientTickets):
-		return http.StatusConflict, ErrorDetail{Code: "LOTTERY_INSUFFICIENT_TICKETS", Message: fmt.Sprintf("福引には券が%d枚必要です。手持ちの枚数を確かめてくださいね。", lottery.StandardRaffleCost)}
+		return http.StatusConflict, ErrorDetail{Code: "LOTTERY_INSUFFICIENT_TICKETS", Message: fmt.Sprintf("Not enough raffle tickets (%d required).", lottery.StandardRaffleCost)}
 	case errors.Is(err, lottery.ErrInsufficientGold):
-		return http.StatusConflict, ErrorDetail{Code: "TAKARAKUJI_INSUFFICIENT_GOLD", Message: "宝くじを買うには所持金が足りません。"}
+		return http.StatusConflict, ErrorDetail{Code: "TAKARAKUJI_INSUFFICIENT_GOLD", Message: "Insufficient gold."}
 	case errors.Is(err, lottery.ErrAlreadyDrawn):
 		return http.StatusConflict, ErrorDetail{Code: "TAKARAKUJI_ROUND_CLOSED", Message: "The round is being drawn."}
 	default:

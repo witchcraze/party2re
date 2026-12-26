@@ -373,8 +373,8 @@ func toRunReceipt(r runhost.Receipt) RunReceiptResponse {
 
 const runBusyCode = "RUN_BUSY"
 
-// Every mode refuses a nonleader's first ＠すすむ alike (vs_monster.cgi:62, vs_challenge.cgi:43, vs_dungeon.cgi:59).
-const firstAdvanceMessage = "最初の「＠すすむ」を実行できるのはリーダーだけです。"
+// Every mode refuses a nonleader's first advance alike (vs_monster.cgi:62, vs_challenge.cgi:43, vs_dungeon.cgi:59).
+const firstAdvanceMessage = "Only the party leader can advance first."
 
 func runRejection(err error) (int, ErrorDetail) {
 	if status, detail := adventureActionRejection(err); status != 0 {
@@ -411,7 +411,7 @@ func runRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, runhost.ErrConflict):
 		return conflict("RUN_CONFLICT", "The run changed or the command identity was reused with other input. Observe again.")
 	case errors.Is(err, runhost.ErrCooldown):
-		return conflict("RUN_COOLDOWN", "次の行動まで少しお待ちください。")
+		return conflict("RUN_COOLDOWN", "Wait before performing another action.")
 	case errors.Is(err, runhost.ErrBusy), errors.Is(err, party.ErrMemberBusy), errors.Is(err, party.ErrAlreadyInParty):
 		return conflict(runBusyCode, "A participant has unfinished work.")
 	case errors.Is(err, adventure.ErrLeaderOnly):
@@ -421,7 +421,7 @@ func runRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, runhost.ErrNotFound), errors.Is(err, party.ErrNotFound):
 		return http.StatusNotFound, ErrorDetail{Code: "RUN_NOT_FOUND", Message: "Run not found."}
 	case errors.Is(err, party.ErrPartyNotRecruiting):
-		return conflict("PARTY_NOT_RECRUITING", "このパーティーの募集は終了しています")
+		return conflict("PARTY_NOT_RECRUITING", "The party is no longer recruiting.")
 	case errors.Is(err, runhost.ErrCharacterUnconscious), errors.Is(err, runhost.ErrActorUnconscious), errors.Is(err, adventure.ErrUnconsciousCharacter), errors.Is(err, party.ErrCharacterUnconscious):
 		return unprocessable("RUN_UNCONSCIOUS", "A fallen character cannot do that.")
 	case errors.Is(err, runhost.ErrCharacterExhausted), errors.Is(err, party.ErrCharacterExhausted):
@@ -433,9 +433,9 @@ func runRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, runhost.ErrTreasureLimitReached):
 		return unprocessable("RUN_TREASURE_LIMIT", "This character cannot open another box.")
 	case errors.As(err, &recall):
-		message := recall.ActorName + "には思い出せる職業の記憶がありません。"
+		message := recall.ActorName + " has no recorded jobs to recall."
 		if recall.HasHistory {
-			message = "思い出す職業を選んでください。"
+			message = "Choose a recorded job to recall."
 			if len(recall.RecordedJobs) != 0 {
 				message += "\n" + strings.Join(recall.RecordedJobs, " / ")
 			}

@@ -111,7 +111,7 @@ func medalActionRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, corecharacter.ErrNotFound):
 		return http.StatusNotFound, ErrorDetail{Code: "CHARACTER_NOT_FOUND", Message: "Character not found."}
 	case errors.As(err, &short):
-		return http.StatusConflict, ErrorDetail{Code: "MEDAL_INSUFFICIENT", Message: fmt.Sprintf("まだ足りんのう。その品なら小さなメダルを%d枚そろえておくれ。", short.cost)}
+		return http.StatusConflict, ErrorDetail{Code: "MEDAL_INSUFFICIENT", Message: fmt.Sprintf("Not enough small medals (%d required).", short.cost)}
 	case errors.Is(err, medal.ErrRewardNotFound):
 		return http.StatusBadRequest, ErrorDetail{Code: "MEDAL_REWARD_NOT_FOUND", Message: "Choose one of the observed rewards."}
 	default:

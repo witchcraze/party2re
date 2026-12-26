@@ -87,10 +87,7 @@ func (r WishingWellExchangeResult) placeEcho() commandEcho {
 	return commandEcho{verb: r.StatName, target: fmt.Sprint(r.SPConsumed), reply: r.Message}
 }
 
-const (
-	altarOrbsInsufficientReply = "まだ祈れません。オーブが足りないのです。どうか六つおそろえください。"
-	altarAwakeningReply        = "殻を破れ、不死鳥よ！　再びその翼で天を渡れ！"
-)
+const altarAwakeningReply = "殻を破れ、不死鳥よ！　再びその翼で天を渡れ！"
 
 func altarWishReply(res altar.WishResult) AltarWishResult {
 	msg := res.ItemName + "をお選びですね。冒険の途中でお使いなさい。異世界への道が開きます。"
@@ -167,7 +164,7 @@ func altarActionRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, corecharacter.ErrNotFound):
 		return http.StatusNotFound, ErrorDetail{Code: "CHARACTER_NOT_FOUND", Message: "Character not found."}
 	case errors.Is(err, altar.ErrInsufficientOrbs):
-		return http.StatusBadRequest, ErrorDetail{Code: "ALTAR_INSUFFICIENT_ORBS", Message: altarOrbsInsufficientReply}
+		return http.StatusBadRequest, ErrorDetail{Code: "ALTAR_INSUFFICIENT_ORBS", Message: "You need all 6 orbs."}
 	case errors.Is(err, altar.ErrRamiaAwakened):
 		return http.StatusConflict, ErrorDetail{Code: "ALTAR_RAMIA_AWAKENED", Message: "The phoenix is already awakened."}
 	case errors.Is(err, altar.ErrRamiaNotAwakened):
@@ -190,9 +187,9 @@ func wishingWellActionRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, wishingwell.ErrInsufficientSP):
 		return http.StatusBadRequest, ErrorDetail{Code: "WISHINGWELL_INSUFFICIENT_SP", Message: "Not enough SP."}
 	case errors.Is(err, wishingwell.ErrJobMemoryActive):
-		return http.StatusConflict, ErrorDetail{Code: "WISHINGWELL_JOB_MEMORY", Message: "記憶から呼び戻した職のSPは、ここではお受けできません。"}
+		return http.StatusConflict, ErrorDetail{Code: "WISHINGWELL_JOB_MEMORY", Message: "You cannot spend SP from a remembered job."}
 	case errors.Is(err, wishingwell.ErrOverLevelRestricted):
-		return http.StatusConflict, ErrorDetail{Code: "WISHINGWELL_OVER_LEVEL", Message: "限界を超えたあなたの能力は、SPの力ではもう伸ばせません。"}
+		return http.StatusConflict, ErrorDetail{Code: "WISHINGWELL_OVER_LEVEL", Message: "Characters with special strength cannot raise stats with SP."}
 	default:
 		return 0, ErrorDetail{}
 	}

@@ -658,8 +658,8 @@ func TestRunGatewayJobRecallRejection(t *testing.T) {
 		selection *runhost.JobRecallSelectionError
 		want      string
 	}{
-		{&runhost.JobRecallSelectionError{HasHistory: true, RecordedJobs: []string{"戦士", "騎士"}}, "思い出す職業を選んでください。\n戦士 / 騎士"},
-		{&runhost.JobRecallSelectionError{ActorName: "Hero"}, "Heroには思い出せる職業の記憶がありません。"},
+		{&runhost.JobRecallSelectionError{HasHistory: true, RecordedJobs: []string{"戦士", "騎士"}}, "Choose a recorded job to recall.\n戦士 / 騎士"},
+		{&runhost.JobRecallSelectionError{ActorName: "Hero"}, "Hero has no recorded jobs to recall."},
 	} {
 		if !tc.selection.HasHistory {
 			f.runs.obs.Round, f.runs.obs.Boxes = 0, nil
@@ -1509,7 +1509,7 @@ func TestRunGatewayRoundZeroKick(t *testing.T) {
 
 	f.runs.err = runhost.ErrKickSelf
 	status, got = f.post(router, "run_operation", `{"run_id":"run","version":3,"command_id":"k2","operation":"kick","target_id":"hero"}`)
-	if status != 422 || !strings.Contains(string(got["error"]), "自分自身を部屋から外すことはできません。") {
+	if status != 422 || !strings.Contains(string(got["error"]), "You cannot remove yourself from the room.") {
 		t.Fatalf("self: %d %s", status, got["error"])
 	}
 	assertGatewayError(t, got, "RUN_CANNOT_KICK_SELF")

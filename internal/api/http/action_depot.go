@@ -152,7 +152,7 @@ func depotActionRejection(err error) (int, ErrorDetail) {
 	var missing placelog.RecipientNotFoundError
 	switch {
 	case errors.As(err, &missing):
-		return http.StatusNotFound, ErrorDetail{Code: "RECIPIENT_NOT_FOUND", Message: missing.Name + "という名前のプレイヤーが見つかりません。"}
+		return http.StatusNotFound, ErrorDetail{Code: "RECIPIENT_NOT_FOUND", Message: "Player " + missing.Name + " was not found."}
 	case errors.Is(err, depot.ErrRecipientDepotFull):
 		return http.StatusBadRequest, ErrorDetail{Code: "DEPOT_RECIPIENT_FULL", Message: "Recipient depot is full."}
 	case errors.Is(err, depot.ErrDepotFull):

@@ -181,7 +181,7 @@ func TestDepotSendsRejectAnUnknownRecipientName(t *testing.T) {
 	} {
 		f := depotSendMoneyRouter(t)
 		status, got := gatewayRequest(t, f.router, "hero", "session", "application/json", saleGatewayBody(action, params), nil)
-		if status != 404 || f.executions != 0 || !strings.Contains(string(got["error"]), "Nobodyという名前のプレイヤーが見つかりません。") {
+		if status != 404 || f.executions != 0 || !strings.Contains(string(got["error"]), "Player Nobody was not found.") {
 			t.Fatalf("%s: %d %s", action, status, got["error"])
 		}
 		assertGatewayError(t, got, "RECIPIENT_NOT_FOUND")

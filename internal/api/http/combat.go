@@ -83,15 +83,15 @@ func challengeRunRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, challenge.ErrInvalidName):
 		return http.StatusBadRequest, ErrorDetail{Code: "CHALLENGE_INVALID_NAME", Message: "Challenge name must be 1 to 50 characters without whitespace or prohibited characters."}
 	case errors.Is(err, challenge.ErrTierNotFound), errors.Is(err, challenge.ErrJobLevelTooLow):
-		return unprocessable("CHALLENGE_STAGE_UNAVAILABLE", "この行き先は選べません")
+		return unprocessable("CHALLENGE_STAGE_UNAVAILABLE", "That challenge stage is not available.")
 	case errors.Is(err, challenge.ErrLevelTooHigh):
-		return unprocessable("CHALLENGE_LEVEL_LIMIT", "挑戦できるのはレベル99以下のキャラクターまでです。")
+		return unprocessable("CHALLENGE_LEVEL_LIMIT", "Only characters at level 99 or below can enter.")
 	case errors.Is(err, challenge.ErrNeedOverLvNotMet):
-		return unprocessable("CHALLENGE_LEVEL_LIMIT", "挑戦するにはレベル100以上が必要です。")
+		return unprocessable("CHALLENGE_LEVEL_LIMIT", "Level 100 or higher is required to enter.")
 	case errors.Is(err, challenge.ErrPendingLevelUp):
-		return unprocessable("CHALLENGE_LEVEL_UP_STOCKED", "未処理のレベルアップが残っているため挑戦できません。先にレベルアップを済ませてください。")
+		return unprocessable("CHALLENGE_LEVEL_UP_STOCKED", "You cannot take a challenge while a level-up is pending. Finish leveling up first.")
 	case errors.Is(err, challenge.ErrNeedJoinNotMet):
-		return unprocessable("CHALLENGE_JOIN_CONDITION", "このクエストの参加条件に合っていません。")
+		return unprocessable("CHALLENGE_JOIN_CONDITION", "You do not meet the join condition.")
 	case errors.Is(err, challenge.ErrTooManyPartyMembers):
 		return unprocessable("RUN_ROSTER_INVALID", "The run roster is not admissible.")
 	case errors.Is(err, challenge.ErrLeaderOnly):
@@ -99,7 +99,7 @@ func challengeRunRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, challenge.ErrActorFallen):
 		return unprocessable("RUN_UNCONSCIOUS", "A fallen character cannot do that.")
 	case errors.Is(err, challenge.ErrEnemiesRemain):
-		return unprocessable("RUN_ENEMIES_REMAIN", "残っている敵を倒してから、次のLv.へ進んでください。")
+		return unprocessable("RUN_ENEMIES_REMAIN", "Defeat all enemies before advancing to the next level.")
 	default:
 		return 0, ErrorDetail{}
 	}

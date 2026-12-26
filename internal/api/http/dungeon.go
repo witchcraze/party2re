@@ -44,7 +44,7 @@ func dungeonStartRejection(err error) (int, ErrorDetail) {
 	return runRejection(err)
 }
 
-const onceQuotaUsedMessage = "本日の限定ダンジョン探索はすでに終えています。自宅で睡眠をとると再度挑戦できます"
+const onceQuotaUsedMessage = "You have already explored today's daily dungeon. Sleep at Home to try again."
 
 // dungeonRunRejection maps the Dungeon room's entry and command errors
 // (quest.cgi:536–541, vs_dungeon.cgi:57–90).
@@ -56,7 +56,7 @@ func dungeonRunRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, dungeon.ErrInvalidQuestName):
 		return http.StatusBadRequest, ErrorDetail{Code: "DUNGEON_INVALID_NAME", Message: "Room name must be 1 to 50 characters without whitespace or prohibited characters."}
 	case errors.Is(err, dungeon.ErrDungeonNotFound), errors.Is(err, dungeon.ErrJobLevelRequired):
-		return unprocessable("DUNGEON_STAGE_UNAVAILABLE", "この行き先は選べません")
+		return unprocessable("DUNGEON_STAGE_UNAVAILABLE", "That dungeon is not available.")
 	case errors.Is(err, timer.ErrOnceQuotaUsed):
 		return unprocessable("DUNGEON_ONCE_USED", onceQuotaUsedMessage)
 	case errors.Is(err, dungeon.ErrLeaderOnly):
@@ -64,9 +64,9 @@ func dungeonRunRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, dungeon.ErrActorFallen):
 		return unprocessable("RUN_UNCONSCIOUS", "A fallen character cannot do that.")
 	case errors.Is(err, dungeon.ErrCombatActive):
-		return unprocessable("RUN_ENEMIES_REMAIN", "残っている敵を倒してから先へ進んでください。")
+		return unprocessable("RUN_ENEMIES_REMAIN", "Defeat all enemies before advancing.")
 	case errors.Is(err, dungeon.ErrMovementExhausted):
-		return unprocessable("DUNGEON_ROUND_LIMIT", "行動できる上限に達したため、これ以上は進めません。「＠にげる」で退室してください。")
+		return unprocessable("DUNGEON_ROUND_LIMIT", "You reached the action limit. Use Flee to leave the room.")
 	case errors.Is(err, dungeon.ErrNotStarted), errors.Is(err, dungeon.ErrAlreadyAdvanced), errors.Is(err, dungeon.ErrNoMiningSite):
 		return unprocessable("RUN_OPERATION_UNAVAILABLE", "That operation is not available now.")
 	default:

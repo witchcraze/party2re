@@ -145,8 +145,8 @@ func TestOracleCommandErrors(t *testing.T) {
 		code, text     string
 		status         int
 	}{
-		{"oracle_buy", `{"item_no":47}`, store.ErrInsufficientFunds, "ORACLE_INSUFFICIENT_GOLD", "勇者よ、手持ちのゴールドが足りないようじゃな", 409},
-		{"oracle_wallpaper", `{"wallpaper":"goods"}`, store.ErrInsufficientFunds, "ORACLE_INSUFFICIENT_GOLD", "勇者よ、手持ちのゴールドが足りないようじゃな", 409},
+		{"oracle_buy", `{"item_no":47}`, store.ErrInsufficientFunds, "ORACLE_INSUFFICIENT_GOLD", "勇者 does not have enough gold.", 409},
+		{"oracle_wallpaper", `{"wallpaper":"goods"}`, store.ErrInsufficientFunds, "ORACLE_INSUFFICIENT_GOLD", "勇者 does not have enough gold.", 409},
 		{"oracle_buy", `{"item_no":141}`, store.ErrCostumeNotAvailable, "ORACLE_COSTUME_UNAVAILABLE", "", 400},
 		{"oracle_buy", `{"item_no":47}`, store.ErrItemUnavailableInHelperQuest, "ORACLE_COSTUME_UNAVAILABLE", "", 400},
 		{"oracle_wallpaper", `{"wallpaper":"x"}`, store.ErrInvalidWallpaper, "ORACLE_INVALID_WALLPAPER", "", 400},

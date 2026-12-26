@@ -109,15 +109,15 @@ func plantationRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, plantation.ErrInvalidFertilizerID), errors.Is(err, plantation.ErrMissingFertilizerItem):
 		return http.StatusBadRequest, ErrorDetail{Code: "PLANTATION_INVALID_FERTILIZER", Message: "Choose one of the observed fertilizers."}
 	case errors.Is(err, plantation.ErrInsufficientGold):
-		return http.StatusConflict, ErrorDetail{Code: "PLANTATION_INSUFFICIENT_GOLD", Message: "所持金が足りないため、購入できません。"}
+		return http.StatusConflict, ErrorDetail{Code: "PLANTATION_INSUFFICIENT_GOLD", Message: "Insufficient gold."}
 	case errors.Is(err, plantation.ErrPlotAlreadySown):
-		return http.StatusConflict, ErrorDetail{Code: "PLANTATION_ALREADY_SOWN", Message: "畑にはすでに種がまいてあります。収穫してから次の種をまいてください。"}
+		return http.StatusConflict, ErrorDetail{Code: "PLANTATION_ALREADY_SOWN", Message: "A seed is already planted. Wait until harvest before planting another."}
 	case errors.As(err, &applied):
-		return http.StatusConflict, ErrorDetail{Code: "PLANTATION_ALREADY_FERTILIZED", Message: "この畑にはすでに" + applied.Name + "を使っています。"}
+		return http.StatusConflict, ErrorDetail{Code: "PLANTATION_ALREADY_FERTILIZED", Message: applied.Name + " has already been applied to this plot."}
 	case errors.Is(err, plantation.ErrNoActivePlot), errors.Is(err, plantation.ErrPlotNotFound):
-		return http.StatusConflict, ErrorDetail{Code: "PLANTATION_NO_PLOT", Message: "畑が空です。種を選んでまいてください。"}
+		return http.StatusConflict, ErrorDetail{Code: "PLANTATION_NO_PLOT", Message: "The plot is empty. Plant a seed first."}
 	case errors.Is(err, plantation.ErrCropNotMatured):
-		return http.StatusConflict, ErrorDetail{Code: "PLANTATION_NOT_MATURED", Message: "まだ収穫できません。種をまいた翌日以降にお越しください。"}
+		return http.StatusConflict, ErrorDetail{Code: "PLANTATION_NOT_MATURED", Message: "The plant is not ready to harvest yet. Come back tomorrow or later."}
 	default:
 		return 0, ErrorDetail{}
 	}

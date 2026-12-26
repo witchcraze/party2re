@@ -154,7 +154,7 @@ func TestEventPlazaBuyErrors(t *testing.T) {
 		status     int
 	}{
 		{eventplaza.ErrItemUnavailable, "EVENTPLAZA_ITEM_UNAVAILABLE", "", 409},
-		{eventplaza.ErrInsufficientGold, "EVENTPLAZA_INSUFFICIENT_GOLD", "あいにく、お手持ちの金額ではお売りできませんねえ。", 409},
+		{eventplaza.ErrInsufficientGold, "EVENTPLAZA_INSUFFICIENT_GOLD", "Insufficient gold.", 409},
 		{eventplaza.ErrCharacterNotFound, "CHARACTER_NOT_FOUND", "", 404},
 		{corecharacter.ErrNotFound, "CHARACTER_NOT_FOUND", "", 404},
 		{eventplaza.ErrDepotNotConfigured, "EXECUTION_FAILED", "", 500},

@@ -9,8 +9,7 @@ copied. Start with the browser locale and allow switching.
 
 Localize controls, commands, input labels, protocol choices and displayed error
 codes in both Japanese and English. Gateway clients branch on `code`. The public
-`message` is a safe English explanation independent of locale. During migration,
-some codes still rely on a Japanese server fallback.
+`message` is a safe English explanation independent of locale.
 
 Both views use [catalog names](content-data.md#display-names) unchanged. Game
 prose stays in Japanese, including dialogue, results, news, letters and logs.
@@ -148,4 +147,4 @@ Every command with a known outcome, rejections included, records the actor's [ga
 | Known domain/precondition rejection, refresh fails | Preserve original 4xx and `error`; `context: null`, `context_error` | Re-fetch GET context only. |
 | Unexpected execution error | 500, `success: false`, `error.code: EXECUTION_FAILED`; no context | Treat the mutation outcome as unknown; do not automatically resend. |
 
-`error` and `context_error` use `{ code, message }` (`CONTEXT_REFRESH_FAILED` with a safe public message on refresh error; omitted when refresh succeeds). Lost responses, timeouts, or 500 errors leave outcome unknown; any explicit POST retry must follow the command's receipt contract.
+Refresh failures populate `context_error` (`CONTEXT_REFRESH_FAILED`); it is omitted when refresh succeeds. Lost responses, timeouts, or 500 errors leave outcome unknown; any explicit POST retry must follow the command's receipt contract.

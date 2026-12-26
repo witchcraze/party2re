@@ -81,7 +81,7 @@ func WithSealingRooms(rooms SealingRoomService) Option {
 // sealingJoinRejection is add_member's refusal of a sealed room (quest.cgi:943–944).
 func sealingJoinRejection(err error) (int, ErrorDetail) {
 	if errors.Is(err, boss.ErrSealed) {
-		return http.StatusUnprocessableEntity, ErrorDetail{Code: "SEALING_ROOM_SEALED", Message: "すでに進行中のため、途中からは参加できません。"}
+		return http.StatusUnprocessableEntity, ErrorDetail{Code: "SEALING_ROOM_SEALED", Message: "This sealing room is already sealed."}
 	}
 	return runRejection(err)
 }
@@ -94,11 +94,11 @@ func sealingRunRejection(err error) (int, ErrorDetail) {
 	}
 	switch {
 	case errors.Is(err, boss.ErrNeedJoinNotMet):
-		return unprocessable("SEALING_JOIN_CONDITION", "このクエストの参加条件に合っていません。")
+		return unprocessable("SEALING_JOIN_CONDITION", "You do not meet the join condition.")
 	case errors.Is(err, boss.ErrEnemiesRemain):
-		return unprocessable("SEALING_ENEMIES_REMAIN", "残っている敵をすべて倒してから封印してください。")
+		return unprocessable("SEALING_ENEMIES_REMAIN", "Defeat all enemies before sealing.")
 	case errors.Is(err, boss.ErrSealed):
-		return unprocessable("SEALING_ROOM_SEALED", "封印は終わっています。「＠にげる」で退室してください。")
+		return unprocessable("SEALING_ROOM_SEALED", "The seal is complete. Use Flee to leave the room.")
 	}
 	return 0, ErrorDetail{}
 }

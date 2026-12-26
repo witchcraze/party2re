@@ -472,8 +472,8 @@ func TestPvPKickPlaceLog(t *testing.T) {
 	}
 
 	// Rejected self-kick writes no log row.
-	if status, raw := gatewayRequest(t, router, "hero", "p-hero", "application/json", `{"action":"pvp_kick","params":{"room_id":"`+room.Room.ID+`","target_character_id":"hero"}}`, nil); status != http.StatusUnprocessableEntity || !strings.Contains(string(raw["error"]), "自分自身を部屋から外すことはできません。") {
-		t.Fatalf("expected 422 self-kick with legacy text, got %d %s", status, raw)
+	if status, raw := gatewayRequest(t, router, "hero", "p-hero", "application/json", `{"action":"pvp_kick","params":{"room_id":"`+room.Room.ID+`","target_character_id":"hero"}}`, nil); status != http.StatusUnprocessableEntity || !strings.Contains(string(raw["error"]), "You cannot remove yourself from the room.") {
+		t.Fatalf("expected 422 self-kick, got %d %s", status, raw)
 	}
 	if len(placeLog.byPlace) != 0 {
 		t.Fatalf("rejected kick wrote log %+v", placeLog.byPlace)
@@ -560,12 +560,12 @@ func TestPvPRunRejectionTexts(t *testing.T) {
 		status        int
 		code, message string
 	}{
-		{pvp.UnsetColorsError{Names: []string{"A", "B"}}, 422, "PVP_TEAMS_NOT_CONFIGURED", "A、Bは所属するパーティーをまだ選んでいません。"},
-		{pvp.RoundLimitError{Round: 11}, 422, "PVP_ROUND_LIMIT", "11ラウンドになっても勝敗が決まりませんでした。「＠にげる」で部屋から出てください。"},
-		{pvp.ErrNeedAtLeastTwoTeams, 422, "PVP_NO_OPPONENT", "対戦相手となる別のパーティーがそろっていません。"},
-		{pvp.ErrNotRoomLeader, 403, "PVP_NOT_LEADER", "最初の「＠かいし」を実行できるのはリーダーだけです。"},
-		{pvp.ErrMatchFinished, 422, "PVP_MATCH_FINISHED", "この対戦は終了しています。「＠にげる」で退室してください。"},
-		{pvp.ErrNotDecided, 422, "PVP_NOT_DECIDED", "まだ勝負がついていません。"},
+		{pvp.UnsetColorsError{Names: []string{"A", "B"}}, 422, "PVP_TEAMS_NOT_CONFIGURED", "Team not chosen yet: A, B."},
+		{pvp.RoundLimitError{Round: 11}, 422, "PVP_ROUND_LIMIT", "11 rounds passed without a winner. Use Flee to leave the room."},
+		{pvp.ErrNeedAtLeastTwoTeams, 422, "PVP_NO_OPPONENT", "There is no opposing party."},
+		{pvp.ErrNotRoomLeader, 403, "PVP_NOT_LEADER", "Only the room leader can start the battle."},
+		{pvp.ErrMatchFinished, 422, "PVP_MATCH_FINISHED", "The arena battle has ended. Use Flee to leave the room."},
+		{pvp.ErrNotDecided, 422, "PVP_NOT_DECIDED", "The arena battle has not been decided yet."},
 	} {
 		status, detail := runRejection(tc.err)
 		if status != tc.status || detail.Code != tc.code || detail.Message != tc.message {
@@ -631,7 +631,7 @@ func TestPvPTeamGateway(t *testing.T) {
 	}{
 		{"choose", `{"room_id":"r1","team_color":"#FF3333"}`, nil, 200, ""},
 		{"unknown color", `{"room_id":"r1","team_color":"red"}`, pvp.ErrInvalidTeamColor, 400, ""},
-		{"started", `{"room_id":"r1","team_color":"#FF3333"}`, pvp.ErrMatchAlreadyStarted, 422, "対戦が始まった後はパーティーを変えられません。"},
+		{"started", `{"room_id":"r1","team_color":"#FF3333"}`, pvp.ErrMatchAlreadyStarted, 422, "Cannot change teams after the arena battle has started."},
 		{"not member", `{"room_id":"r1","team_color":"#FF3333"}`, pvp.ErrCharacterNotInRoom, 403, ""},
 		{"missing color", `{"room_id":"r1"}`, nil, 400, ""},
 	} {
@@ -675,16 +675,16 @@ func TestPvPEntryRejectionTexts(t *testing.T) {
 		status        int
 		code, message string
 	}{
-		{pvp.ErrRoomNotFound, 404, "PVP_ROOM_NOT_FOUND", "参加先のクエストはすでに解散しています。一覧を読み直してください。"},
-		{pvp.ErrInvalidPassword, 403, "PVP_PASSWORD_MISMATCH", "合言葉が一致しないため、参加できません。入力を確認してください。"},
-		{pvp.ErrRoomNotRecruiting, 409, "PVP_NOT_RECRUITING", "すでに進行中のため、途中からは参加できません。"},
-		{pvp.ErrRoomFull, 409, "PVP_ROOM_FULL", "満員のため参加できません。"},
-		{pvp.ErrInsufficientBetFunds, 422, "PVP_INSUFFICIENT_BET", "この対戦の賭け金に対して所持金が足りません。"},
-		{pvp.ErrInvalidBet, 422, "PVP_INVALID_BET", "賭け金は10 G以上に設定してください。"},
-		{pvp.ErrInvalidMaxMembers, 422, "PVP_INVALID_MEMBERS", "参加人数を選び直してください"},
-		{pvp.ErrInvalidTargetWins, 422, "PVP_INVALID_TARGET_WINS", "勝利に必要な回数を選び直してください"},
-		{pvp.ErrInvalidStage, 422, "PVP_INVALID_STAGE", "この会場では対戦できません"},
-		{pvp.ErrNeedJoinNotMet, 422, "PVP_JOIN_CONDITION", "このクエストの参加条件に合っていません。"},
+		{pvp.ErrRoomNotFound, 404, "PVP_ROOM_NOT_FOUND", "That arena room has already disbanded. Reload the list."},
+		{pvp.ErrInvalidPassword, 403, "PVP_PASSWORD_MISMATCH", "The room password is incorrect."},
+		{pvp.ErrRoomNotRecruiting, 409, "PVP_NOT_RECRUITING", "You cannot join an arena battle already in progress."},
+		{pvp.ErrRoomFull, 409, "PVP_ROOM_FULL", "The arena room is full."},
+		{pvp.ErrInsufficientBetFunds, 422, "PVP_INSUFFICIENT_BET", "You do not have enough gold for this arena's bet."},
+		{pvp.ErrInvalidBet, 422, "PVP_INVALID_BET", "Bet must be at least 10 G."},
+		{pvp.ErrInvalidMaxMembers, 422, "PVP_INVALID_MEMBERS", "Invalid number of participants."},
+		{pvp.ErrInvalidTargetWins, 422, "PVP_INVALID_TARGET_WINS", "Invalid target win count."},
+		{pvp.ErrInvalidStage, 422, "PVP_INVALID_STAGE", "Invalid arena."},
+		{pvp.ErrNeedJoinNotMet, 422, "PVP_JOIN_CONDITION", "You do not meet the join condition."},
 		{pvp.ErrInvalidRoomName, 400, "INVALID_ACTION_PARAMS", "Invalid action parameters."},
 	} {
 		if status, detail := pvpEntryRejection(tc.err); status != tc.status || detail.Code != tc.code || detail.Message != tc.message {

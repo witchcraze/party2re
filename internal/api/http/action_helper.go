@@ -146,15 +146,15 @@ func helperActionRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, helperquest.ErrQuestAlreadyDone):
 		return http.StatusConflict, ErrorDetail{Code: "HELPER_QUEST_COMPLETED", Message: "The request is already resolved."}
 	case errors.Is(err, helperquest.ErrGuildRequired):
-		message := "この依頼はギルドに所属している人向けなの。ギルドに入ってから引き受けてね。"
+		message := "You must belong to a guild to accept this guild request."
 		if hasQuest {
-			message = refusal.quest.Title + "はギルド所属の人向けの依頼なの。ギルドに入ってから引き受けてね。"
+			message = refusal.quest.Title + " requires guild membership."
 		}
 		return http.StatusConflict, ErrorDetail{Code: "HELPER_GUILD_REQUIRED", Message: message}
 	case errors.Is(err, helperquest.ErrInsufficientItems):
-		message := "必要な数に届いていないようです。預かり所や牧場を確認してみてください。"
+		message := "You do not have enough required items or monsters. Check your depot or farm."
 		if hasQuest {
-			message = helperDetail(refusal.quest) + " が足りていないようです。準備が整ったらまた声をかけてくださいね。"
+			message = fmt.Sprintf("Not enough %s (%d required).", refusal.quest.TargetName, refusal.quest.RequiredCount)
 		}
 		return http.StatusConflict, ErrorDetail{Code: "HELPER_CONDITION_UNMET", Message: message}
 	default:

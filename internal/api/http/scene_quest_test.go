@@ -223,7 +223,7 @@ func TestQuestSceneCreatesChallengeRooms(t *testing.T) {
 		t.Fatalf("create: %d %s %v", status, raw, lobbies.calls)
 	}
 	lobbies.err = challenge.ErrPendingLevelUp
-	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"challenge_create","params":{"name":"T","stage_id":"3","speed":3}}`, nil); status != 422 || !strings.Contains(string(raw["error"]), "挑戦できません") {
+	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"challenge_create","params":{"name":"T","stage_id":"3","speed":3}}`, nil); status != 422 || !strings.Contains(string(raw["error"]), "take a challenge while a level-up is pending") {
 		t.Fatalf("stocked level-up: %d %s", status, raw)
 	}
 	lobbies.parties = []party.PartySummary{{ID: "open", Kind: party.KindChallenge, MemberNames: []string{"Lead"}, CurrentMembers: 1, MaxMembers: 2, Status: party.StatusRecruiting}}
@@ -233,7 +233,7 @@ func TestQuestSceneCreatesChallengeRooms(t *testing.T) {
 		t.Fatalf("challenge row: %d %+v", status, rows)
 	}
 	store.selection.Subject = playercontext.Subject{Kind: "party", ID: "open"}
-	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"party_join","params":{"party_id":"open"}}`, nil); status != 422 || !strings.Contains(string(raw["error"]), "参加できません") {
+	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"party_join","params":{"party_id":"open"}}`, nil); status != 422 || !strings.Contains(string(raw["error"]), "join while a level-up is pending") {
 		t.Fatalf("joiner stocked level-up: %d %s", status, raw)
 	}
 }
@@ -376,8 +376,8 @@ func TestQuestScenePvPGvGEntry(t *testing.T) {
 	}
 	arenas.err, battles.err = pvp.ErrInvalidStage, gvg.ErrActorNotInGuild
 	for body, text := range map[string]string{
-		`{"action":"pvp_create","params":{"name":"Arena","bet":10,"stage":9}}`: "この会場では対戦できません",
-		`{"action":"gvg_join","params":{"room_id":"siege"}}`:                   "ギルドに所属していないため、ギルド戦には入れません。",
+		`{"action":"pvp_create","params":{"name":"Arena","bet":10,"stage":9}}`: "Invalid arena.",
+		`{"action":"gvg_join","params":{"room_id":"siege"}}`:                   "You must belong to a guild to enter a guild battle.",
 	} {
 		if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", body, nil); status != 422 || !strings.Contains(string(raw["error"]), text) {
 			t.Fatalf("%s: %d %s", body, status, raw)
@@ -535,8 +535,8 @@ func TestQuestSceneListsSealingRooms(t *testing.T) {
 		status int
 		code   string
 	}{
-		{boss.ErrSealed, 422, "すでに進行中のため、途中からは参加できません。"},
-		{boss.ErrNeedJoinNotMet, 422, "このクエストの参加条件に合っていません。"},
+		{boss.ErrSealed, 422, "This sealing room is already sealed."},
+		{boss.ErrNeedJoinNotMet, 422, "You do not meet the join condition."},
 		{runhost.ErrRoomFull, 422, "RUN_ROSTER_INVALID"},
 		{runhost.ErrNotFound, 404, "RUN_NOT_FOUND"},
 	} {
