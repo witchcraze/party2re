@@ -9,6 +9,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -648,5 +649,116 @@ func TestWaitingLobbyTimeoutMarkerAndRetention(t *testing.T) {
 	f.retire(100)
 	if n := f.count(`SELECT COUNT(*) FROM runs WHERE run_id='lobby-old'`); n != 0 {
 		t.Fatal("aged timed-out lobby marker survived retirement")
+	}
+}
+
+// The retention limit is exclusive: a late retry exactly 24 hours after disposal still finds its receipt.
+func TestRetireDisposedRunsKeepsRunAtExactRetention(t *testing.T) {
+	db := CreateTestDatabase(t, runRetentionTables...)
+	repo, err := NewRunRepository[retentionRun](db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := retentionFixture{t: t, db: db, repo: repo}
+	f.seed("exact", false, hours(24), nil, 1)
+	f.seed("past", false, hours(24), nil, 1)
+	if err := RunInTx(t.Context(), db, func(ctx context.Context) error {
+		tx := TxFromContext(ctx)
+		// A fixed session clock makes both ages exact.
+		if _, err := tx.ExecContext(ctx, `SET timestamp=UNIX_TIMESTAMP()`); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE runs SET disposed_at=UTC_TIMESTAMP(6) - INTERVAL 24 HOUR - INTERVAL IF(run_id='past',1,0) MICROSECOND`); err != nil {
+			return err
+		}
+		err := repo.RetireDisposedRuns(ctx, 24*time.Hour, 100)
+		_, reset := tx.ExecContext(ctx, `SET timestamp=DEFAULT`)
+		return errors.Join(err, reset)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if n := f.count(`SELECT COUNT(*) FROM run_receipts WHERE run_id='exact'`); n != 1 {
+		t.Fatalf("receipts at exactly 24 hours = %d, want 1", n)
+	}
+	if n := f.count(`SELECT COUNT(*) FROM runs WHERE run_id='past'`); n != 0 {
+		t.Fatal("run past 24 hours survived")
+	}
+}
+
+// A sweep whose deadline ends mid-batch deletes nothing of that batch, and the next one finishes it.
+func TestRetireDisposedRunsResumesAfterDeadline(t *testing.T) {
+	db := CreateTestDatabase(t, runRetentionTables...)
+	repo, err := NewRunRepository[retentionRun](db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := retentionFixture{t: t, db: db, repo: repo}
+	f.seed("slow", false, hours(25), nil, 2)
+	f.recipient("slow", "claimer", runhost.Recipient{Disposition: "timeout", Pending: runhost.Earnings{Gold: 5}})
+	if err := RunInTx(t.Context(), db, func(ctx context.Context) error {
+		var actor string
+		if err := TxFromContext(ctx).QueryRowContext(ctx, `SELECT character_id FROM run_recipients WHERE run_id='slow' FOR UPDATE`).Scan(&actor); err != nil {
+			return err
+		}
+		sweep, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+		defer cancel()
+		if err := repo.RetireDisposedRuns(sweep, 24*time.Hour, 100); err == nil {
+			t.Error("sweep passed a locked recipient")
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if n := f.count(`SELECT COUNT(*) FROM run_receipts WHERE run_id='slow'`) + f.count(`SELECT COUNT(*) FROM runs WHERE run_id='slow'`); n != 3 {
+		t.Fatalf("run and receipts after the deadline = %d, want 3", n)
+	}
+	f.retire(100)
+	if n := f.count(`SELECT COUNT(*) FROM run_receipts WHERE run_id='slow'`) + f.count(`SELECT COUNT(*) FROM runs WHERE run_id='slow'`); n != 0 {
+		t.Fatalf("rows after the next sweep = %d, want 0", n)
+	}
+	if n := f.count(`SELECT COUNT(*) FROM run_recipients WHERE run_id='slow'`); n != 1 {
+		t.Fatal("unpaid earnings lost")
+	}
+}
+
+// Sweeps of every kind share the tables, so they race each other and the claims of the runs they retire.
+func TestRetireDisposedRunsRacesClaims(t *testing.T) {
+	db := CreateTestDatabase(t, runRetentionTables...)
+	repo, err := NewRunRepository[retentionRun](db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := retentionFixture{t: t, db: db, repo: repo}
+	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
+	defer cancel()
+	cfg := GetStressConfig()
+	unpaid := runhost.Earnings{Gold: 5}
+	for op := range cfg.OpsPerWorker {
+		run := fmt.Sprintf("claim-%d", op)
+		f.seed(run, false, hours(25), nil, 3)
+		f.recipient(run, "earned", runhost.Recipient{Disposition: "timeout", Pending: unpaid})
+	}
+	var paid atomic.Int64
+	if result := RunConcurrentStressTest(t, cfg, func(worker, op int) error {
+		if worker%2 == 0 {
+			return repo.RetireDisposedRuns(ctx, 24*time.Hour, 2)
+		}
+		err := f.claim(fmt.Sprintf("claim-%d", op), "earned", unpaid)
+		if errors.Is(err, runhost.ErrConflict) {
+			return nil // another worker was paid first
+		}
+		if err == nil {
+			paid.Add(1)
+		}
+		return err
+	}); result.Failures != 0 {
+		t.Fatalf("sweep or claim failures = %d", result.Failures)
+	}
+	if got := paid.Load(); got != int64(cfg.OpsPerWorker) {
+		t.Fatalf("paid claims = %d, want one for each of %d runs", got, cfg.OpsPerWorker)
+	}
+	f.retire(cfg.OpsPerWorker*3 + 1)
+	if n := f.count(`SELECT (SELECT COUNT(*) FROM runs)+(SELECT COUNT(*) FROM run_receipts)+(SELECT COUNT(*) FROM run_recipients)`); n != 0 {
+		t.Fatalf("rows left = %d, want 0", n)
 	}
 }
