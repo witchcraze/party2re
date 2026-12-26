@@ -4,12 +4,14 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/go-sql-driver/mysql"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/guild"
@@ -487,6 +489,60 @@ func TestGuildApprovalRole_Stress(t *testing.T) {
 				t.Fatalf("unexpected leader: %+v", d.Guild)
 			}
 			t.Logf("%s: %+v", mode, res)
+		})
+	}
+}
+
+func TestGuildAssign_RepeatCurrentTitle(t *testing.T) {
+	dsn := os.Getenv("PARTY2_DB_DSN")
+	if dsn == "" {
+		t.Skip("PARTY2_DB_DSN is not configured")
+	}
+	cfg, err := mysql.ParseDSN(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, foundRows := range []bool{false, true} {
+		t.Run(fmt.Sprintf("clientFoundRows=%t", foundRows), func(t *testing.T) {
+			cfgCopy := *cfg
+			cfgCopy.ClientFoundRows = foundRows
+			t.Setenv("PARTY2_DB_DSN", cfgCopy.FormatDSN())
+
+			f := newApprovalRoleFixture(t)
+			ctx := f.ctx
+			outsider, err := database.CreateTestCharacter(ctx, f.db, "ArOutsider_"+id.New()[:8])
+			if err != nil {
+				t.Fatal(err)
+			}
+			registerGuildCharacterCleanup(t, f.db, outsider)
+
+			for attempt := 1; attempt <= 2; attempt++ {
+				outcome, err := f.service.Assign(ctx, f.g.ID, f.leader.ID, f.active.ID, "隊長")
+				if err != nil || outcome != guild.AssignRetitled {
+					t.Fatalf("assign attempt %d = (%q, %v), want (%q, nil)", attempt, outcome, err, guild.AssignRetitled)
+				}
+			}
+
+			_, member, err := f.repo.GetGuildByCharacter(ctx, f.active.ID)
+			if err != nil {
+				t.Fatalf("GetGuildByCharacter failed: %v", err)
+			}
+			if member.Title != "隊長" {
+				t.Fatalf("member.Title = %q, want %q", member.Title, "隊長")
+			}
+
+			var letterCount int
+			if err := f.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM character_letters WHERE recipient_character_id = ?", f.active.ID).Scan(&letterCount); err != nil {
+				t.Fatalf("count letters failed: %v", err)
+			}
+			if letterCount != 0 {
+				t.Fatalf("letterCount = %d, want 0", letterCount)
+			}
+
+			if _, err := f.service.Assign(ctx, f.g.ID, f.leader.ID, outsider.ID, "隊長"); !errors.Is(err, guild.ErrTargetNotMember) {
+				t.Fatalf("outsider assign err = %v, want %v", err, guild.ErrTargetNotMember)
+			}
 		})
 	}
 }

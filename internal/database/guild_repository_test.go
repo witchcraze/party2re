@@ -146,6 +146,9 @@ func TestGuildRepositoryLifecycle(t *testing.T) {
 	if err := guildRepo.AssignCustomRole(ctx, guildID, memberChar.ID, "親衛隊長"); err != nil {
 		t.Fatalf("AssignCustomRole failed: %v", err)
 	}
+	if err := guildRepo.AssignCustomRole(ctx, guildID, memberChar.ID, "親衛隊長"); err != nil {
+		t.Fatalf("repeated AssignCustomRole failed: %v", err)
+	}
 	_, updatedM, err := guildRepo.GetGuildByCharacter(ctx, memberChar.ID)
 	if err != nil || updatedM.Title != "親衛隊長" {
 		t.Errorf("updated member title = %v, err = %v", updatedM.Title, err)
