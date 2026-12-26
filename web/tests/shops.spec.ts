@@ -28,7 +28,7 @@ test.describe("Shops and Depot", () => {
       parent: "town",
       title: "武器屋",
       shop_type: "weapon",
-      quantity: { minimum: 1, maximum: 9999 },
+      quantity: { minimum: 1, maximum: 49 },
       items,
       batch_items,
       page: { mode: "offset", offset: 0, limit: 20, next: null },

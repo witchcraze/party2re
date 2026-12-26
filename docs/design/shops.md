@@ -10,7 +10,7 @@ Items requested by helper quests are not sold (`get_helper_item`, filtered by le
 
 ## Batch purchase and accessory synthesis
 
-- **Batch purchase (`まとめてかう`):** legacy splits typed names on `<>` and buys each one (`weapon.cgi:116`, `armor.cgi:115`, `item.cgi:137`), so a repeated name buys another unit; a `shop_batch_purchase` line's quantity stands for that repetition and always delivers past Depot capacity ([delivery capacity](depot.md#delivery-capacity-by-caller)).
+- **Batch purchase (`まとめてかう`):** legacy splits typed names on `<>` and buys each one (`weapon.cgi:116`, `armor.cgi:115`, `item.cgi:137`), so a repeated name buys another unit; a `shop_batch_purchase` line's quantity stands for that repetition and always delivers past Depot capacity ([delivery capacity](depot.md#delivery-capacity-by-caller)). One batch is capped at 49 units in total: legacy limits the escaped comment to 500 characters (`system.cgi:708-725`, `$max_comment`), fitting at most 49 shortest-named items (`<>` counts as 8 characters), and a fixed unit cap keeps that scale without making quantity-form limits depend on item name length.
 - **Accessory synthesis (`ごうせい`, `accessory.cgi:100–101,172–292`):** legacy fails when continuous `rand(100) > rate` (`accessory.cgi:184`), while Go succeeds when `random.Intn(100) < rate`; for integer rates both give the displayed percentage. Missing materials are a logged reply that changes nothing (`accessory.cgi:204–206`).
 - `get_depot` is an uncalled utility, not an omitted action.
 

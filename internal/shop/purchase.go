@@ -206,14 +206,15 @@ func (s *Service) BatchPurchase(ctx context.Context, characterID string, shopTyp
 	if !SupportsBatchPurchase(shopType) {
 		return BatchPurchaseResult{}, ErrInvalidShopType
 	}
-	if s.depots == nil {
-		return BatchPurchaseResult{}, ErrDepotNotConfigured
-	}
-
+	totalQuantity := 0
 	for _, it := range items {
-		if it.Quantity <= 0 || it.Quantity > MaxTransactionQuantity {
+		if it.Quantity <= 0 || it.Quantity > MaxTransactionQuantity-totalQuantity {
 			return BatchPurchaseResult{}, ErrInvalidQuantity
 		}
+		totalQuantity += it.Quantity
+	}
+	if s.depots == nil {
+		return BatchPurchaseResult{}, ErrDepotNotConfigured
 	}
 	active, err := s.activeHelperItems(ctx)
 	if err != nil {
@@ -241,7 +242,7 @@ func (s *Service) BatchPurchase(ctx context.Context, characterID string, shopTyp
 			}
 
 			totalPrice = 0
-			instances = make([]item.Instance, 0, len(items))
+			instances = make([]item.Instance, 0, totalQuantity)
 			names = make(map[string]string, len(items))
 			for _, it := range items {
 				if !slices.Contains(salesIDs, it.ItemDefinitionID) {
@@ -269,11 +270,21 @@ func (s *Service) BatchPurchase(ctx context.Context, characterID string, shopTyp
 				}
 				totalPrice = newTotal
 
-				inst, err := item.NewInstance(it.ItemDefinitionID, it.Quantity)
-				if err != nil {
-					return economy.ResourceCost{}, err
+				if def.IsStackable() {
+					inst, err := def.NewInstance(it.Quantity)
+					if err != nil {
+						return economy.ResourceCost{}, err
+					}
+					instances = append(instances, inst)
+				} else {
+					for range it.Quantity {
+						inst, err := def.NewInstance(1)
+						if err != nil {
+							return economy.ResourceCost{}, err
+						}
+						instances = append(instances, inst)
+					}
 				}
-				instances = append(instances, inst)
 				names[it.ItemDefinitionID] = def.Name
 			}
 

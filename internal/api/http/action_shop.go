@@ -153,8 +153,12 @@ func shopCommands() Option {
 			if err != nil {
 				return shopBatchPurchaseResponse{}, err
 			}
+			purchasedCount := 0
+			for _, inst := range res.Purchased {
+				purchasedCount += inst.Quantity
+			}
 			message, echo := batchPurchaseReply(batchPurchaseNPCMessage(p.ShopType, res.Character.Name), p.Items, res.ItemNames, res.TotalPrice)
-			return shopBatchPurchaseResponse{TotalPrice: res.TotalPrice, PurchasedCount: len(res.Purchased), NPCMessage: message, commandEcho: echo}, nil
+			return shopBatchPurchaseResponse{TotalPrice: res.TotalPrice, PurchasedCount: purchasedCount, NPCMessage: message, commandEcho: echo}, nil
 		}, shopActionRejection)(h)
 		withEchoCommand("shop_synthesize", func(ctx context.Context, actor string, p shopSynthesizeRequest) (shopSynthesizeResponse, error) {
 			res, err := h.shops.Synthesize(ctx, actor, p.RecipeTarget)
