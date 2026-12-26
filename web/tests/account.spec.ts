@@ -345,6 +345,21 @@ test("registration signs in, shows the new character and enters on Play", async 
   expect(enterBodies(calls)).toEqual([{ action: "presence_enter", params: { login_message: "" } }]);
 });
 
+test("a registration from a referral address names the referrer, also after visiting another page", async ({ page }) => {
+  const calls = await stubApi(page, { ...signedIn, "POST /players": { status: 201, json: { id: "player-1", username: "ゆうしゃ", created_at: "x" } } });
+  await page.route("**/guilds", (route) => route.fulfill({ status: 200, json: { generated_at: null, guilds: [] } }));
+  await page.goto("/?referrer=char-9");
+  await page.getByRole("link", { name: "Guild power" }).click();
+  await expect(page.locator("#page-content")).toContainText("None yet.");
+  await page.getByRole("link", { name: "Top page" }).click();
+  await page.getByRole("button", { name: "Register" }).click();
+  await page.locator("#register-username").fill("ゆうしゃ");
+  await page.locator("#register-form").getByLabel("Password").fill("correct horse battery");
+  await page.getByRole("button", { name: "@Register" }).click();
+  await expect(page.getByRole("heading", { name: "Registered as follows" })).toBeVisible();
+  expect(calls.find((r) => r.url().endsWith("/players"))!.postDataJSON()).toMatchObject({ referrer_character_id: "char-9" });
+});
+
 for (const [status, code, message] of [
   [409, "NAME_TAKEN", "That name is already registered."],
   [422, "INVALID_PASSWORD", "Passwords need at least 15 characters and must differ from the player name."],

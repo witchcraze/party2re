@@ -35,6 +35,11 @@ referral commit together.
 Registration rewards the referrer once. Delivery can exceed
 [Depot capacity](depot.md#capacity-formula).
 
+**Decision:** the referral address on the trajectory page and the
+[cards](#213-external-character-and-home-cards) opens the top page and keeps its ID through
+registration. Legacy advertises the same `index.cgi?<id>`, but the menu there links to a plain
+`new_entry.cgi` and loses the ID (`_side_menu.cgi:7,22`).
+
 ### 2.11 Character Name Uniqueness
 
 The character name is the only login name, so a rename changes it.
@@ -108,8 +113,6 @@ network data, credentials, biography, letters, inventory, bank balance and timer
   the Home card uses legacy's fallback background color and a placeholder icon.
 
 ### 2.14 Trajectory (軌跡)
-
-Legacy `player.cgi` publicly shows a character's milestone log (`write_memory`) and four completion rates; the trajectory serves both without a session.
 
 - **Decision:** an entry stores a kind and a plain-text message without HTML. Clients style an entry by its kind.
 - **Decision:** an entry is written in the transaction of the action it records, so a failed write fails the action. Legacy file writes had no such tie.

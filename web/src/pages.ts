@@ -5,7 +5,7 @@ import { byId, element } from "./dom";
 import { t, translate, type Language, type MessageKey } from "./i18n";
 import { coloredName, phraseWith, playerText, screenshot } from "./presence";
 import { day, deadline, facts } from "./scenes/facilities";
-import { table } from "./scenes/records";
+import { externalLink, monsterTable, profileLines, recordOf, table } from "./scenes/records";
 
 // The original's public side-menu pages (_side_menu.cgi), addressed by the URL fragment so that
 // following a link keeps the in-memory session and the browser's Back button works.
@@ -290,11 +290,31 @@ const legends = reads(
   ],
 );
 
+/** A link to another page of the same character, whose ID is the tab. */
+function recordLink(page: string, id: string, name: string, label: MessageKey, language: Language): HTMLElement {
+  const link = element("a");
+  link.href = `#${page}/${id}`;
+  link.append(...recordOf(name, label, language));
+  return line(link);
+}
+
+/** The address that names a character as the referrer of whoever registers from it. */
+function referral(id: string, language: Language): HTMLElement {
+  const address = element("input");
+  address.readOnly = true;
+  address.value = new URL(`/?${new URLSearchParams({ referrer: id })}`, location.origin).href;
+  const label = element("label");
+  label.append(element("span", t(language, "page.referral")), address);
+  return label;
+}
+
 /** A character's milestones (player.cgi), opened from the online and player lists; the tab is the character. */
 const trajectory = reads(
   (id) => api.GET("/characters/{id}/trajectory", { params: { path: { id } } }),
-  ({ name, completion_rates: rates, memories }, language) => [
-    title(...phraseWith(t(language, "record.of", { title: t(language, "page.trajectory") }), name)),
+  ({ name, completion_rates: rates, memories }, language, id) => [
+    title(...recordOf(name, "page.trajectory", language)),
+    recordLink("profile", id, name, "destination.home_profile", language),
+    recordLink("monster-book", id, name, "destination.home_monster_book", language),
     ...(["weapon", "armor", "item", "alchemy"] as const).map((kind) => element("p", `${t(language, `rate.${kind}`)} ${t(language, "record.complete", { percent: rates[kind] })}`)),
     list(
       memories.map((m) => [
@@ -306,6 +326,27 @@ const trajectory = reads(
       ]),
       language,
     ),
+    // A card is another document, so it opens beside the page and the in-memory session.
+    ...(["characters", "homes"] as const).map((card) => line(externalLink(t(language, `page.card.${card}`), new URL(`/share/${card}/${encodeURIComponent(id)}`, location.origin)))),
+    referral(id, language),
+  ],
+);
+
+const profile = reads(
+  (id) => api.GET("/characters/{id}/profile", { params: { path: { id } } }),
+  ({ character: { name }, profile: { fields } }, language, id) => [
+    title(...recordOf(name, "destination.home_profile", language)),
+    recordLink("player", id, name, "page.trajectory", language),
+    ...profileLines(fields, language),
+  ],
+);
+
+const monsterBook = reads(
+  (id) => api.GET("/characters/{id}/monster-book", { params: { path: { id } } }),
+  (book, language, id) => [
+    title(...recordOf(book.name, "destination.home_monster_book", language)),
+    recordLink("player", id, book.name, "page.trajectory", language),
+    monsterTable(book, language),
   ],
 );
 
@@ -324,6 +365,8 @@ const pages: Record<string, Page> = {
   jobs: { title: "menu.jobs", open: jobs },
   weekly: { title: "menu.weekly", open: weekly },
   player: { title: "page.trajectory", open: trajectory },
+  profile: { title: "destination.home_profile", open: profile },
+  "monster-book": { title: "destination.home_monster_book", open: monsterBook },
 };
 
 type Route = { name: string; page: Page; tab: string };

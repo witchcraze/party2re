@@ -18018,17 +18018,17 @@
               "aura_effect": {
                 "type": "integer"
               },
-              "bio_data": {
-                "type": "object",
-                "additionalProperties": {
-                  "type": "string",
-                  "maxLength": 160
+              "fields": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ProfileField"
                 }
               }
             },
             "required": [
               "avatar_url",
-              "aura_effect"
+              "aura_effect",
+              "fields"
             ],
             "additionalProperties": false
           }
@@ -22738,24 +22738,7 @@
           "fields": {
             "type": "array",
             "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "key": {
-                  "type": "string"
-                },
-                "label": {
-                  "type": "string"
-                },
-                "value": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "key",
-                "label",
-                "value"
-              ]
+              "$ref": "#/components/schemas/ProfileField"
             }
           }
         },
@@ -26530,6 +26513,26 @@
           "item_name"
         ],
         "type": "object"
+      },
+      "ProfileField": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "value"
+        ]
       }
     },
     "securitySchemes": {

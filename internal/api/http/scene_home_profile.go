@@ -32,18 +32,17 @@ var homeProfileLabels = map[string]string{
 	"reference": "どこでこのサイトを知りましたか？", "message": "何か一言",
 }
 
-type HomeProfileField struct {
+type ProfileField struct {
 	Key   string `json:"key"`
 	Label string `json:"label"`
 	Value string `json:"value"`
 }
 
 type HomeProfileSceneData struct {
-	Parent    string `json:"parent"`
-	OwnerID   string `json:"owner_id"`
-	OwnerName string `json:"owner_name"`
-	// Fields lists every legacy profile field in form order, empty ones included.
-	Fields []HomeProfileField `json:"fields"`
+	Parent    string         `json:"parent"`
+	OwnerID   string         `json:"owner_id"`
+	OwnerName string         `json:"owner_name"`
+	Fields    []ProfileField `json:"fields"`
 }
 
 type HomeAdventureRecordStage struct {
@@ -69,11 +68,16 @@ func (h *Handler) homeProfileSceneData(ctx context.Context, r playercontext.Resu
 	if err != nil {
 		return nil, err
 	}
-	data := HomeProfileSceneData{Parent: "home", OwnerID: owner, OwnerName: view.Character.Name, Fields: make([]HomeProfileField, 0, len(character.ProfileFields))}
+	return HomeProfileSceneData{Parent: "home", OwnerID: owner, OwnerName: view.Character.Name, Fields: profileFields(view.Profile.BioData)}, nil
+}
+
+// profileFields lists every profile field in form order, empty ones included.
+func profileFields(bio map[string]string) []ProfileField {
+	fields := make([]ProfileField, 0, len(character.ProfileFields))
 	for _, key := range character.ProfileFields {
-		data.Fields = append(data.Fields, HomeProfileField{Key: key, Label: homeProfileLabels[key], Value: view.Profile.BioData[key]})
+		fields = append(fields, ProfileField{Key: key, Label: homeProfileLabels[key], Value: bio[key]})
 	}
-	return data, nil
+	return fields
 }
 
 func (h *Handler) homeAdventureRecordSceneData(ctx context.Context, r playercontext.Result) (any, error) {

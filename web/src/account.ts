@@ -112,9 +112,12 @@ async function register(form: HTMLFormElement): Promise<void> {
   const data = new FormData(form);
   const username = String(data.get("username"));
   const password = String(data.get("password"));
+  const referrer = new URLSearchParams(location.search).get("referrer"); // the link on a trajectory page or share card
   show({ kind: "busy" });
   const result = await call(() =>
-    api.POST("/players", { body: { username, password, job_id: String(data.get("job_id")), gender: data.get("gender") === "f" ? "f" : "m" } }),
+    api.POST("/players", {
+      body: { username, password, job_id: String(data.get("job_id")), gender: data.get("gender") === "f" ? "f" : "m", ...(referrer && { referrer_character_id: referrer }) },
+    }),
   );
   if (result.ok) return signIn(username, password, (character) => show({ kind: "registered", character }), "register.done");
   if (outcomeUnknown(result)) {

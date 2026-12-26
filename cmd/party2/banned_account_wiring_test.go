@@ -208,6 +208,14 @@ func TestSoftBannedAccounts_ProductionWiring_Integration(t *testing.T) {
 		t.Fatalf("banned profile status = %d, want 404: %s", rec.Code, rec.Body.String())
 	}
 
+	for id, want := range map[string]int{charA: http.StatusNotFound, charB: http.StatusOK} {
+		rec = httptest.NewRecorder()
+		router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/characters/"+id+"/monster-book", nil))
+		if rec.Code != want {
+			t.Fatalf("monster book status = %d, want %d: %s", rec.Code, want, rec.Body.String())
+		}
+	}
+
 	postAction := func(action, params string) *httptest.ResponseRecorder {
 		t.Helper()
 		rec := httptest.NewRecorder()

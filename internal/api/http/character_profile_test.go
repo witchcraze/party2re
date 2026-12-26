@@ -60,10 +60,19 @@ func TestCharacterProfilePublicProjection(t *testing.T) {
 			if err := decoder.Decode(&got); err != nil {
 				t.Fatal(err)
 			}
-			profile := map[string]any{"avatar_url": "https://i.imgur.com/AvATest.gif", "aura_effect": json.Number("3")}
-			if len(tc.bio) != 0 {
-				profile["bio_data"] = map[string]any{"job": "Writer", "sex": "Self-described", "hobby": "Fishing"}
+			fields := got["profile"].(map[string]any)["fields"].([]any)
+			if len(fields) != len(character.ProfileFields) {
+				t.Fatalf("profile lists %d fields, want %d", len(fields), len(character.ProfileFields))
 			}
+			wantFields := make([]any, len(fields))
+			for i, key := range character.ProfileFields {
+				label := fields[i].(map[string]any)["label"]
+				if label == "" {
+					t.Errorf("field %q has no label", key)
+				}
+				wantFields[i] = map[string]any{"key": key, "label": label, "value": tc.bio[key]}
+			}
+			profile := map[string]any{"avatar_url": "https://i.imgur.com/AvATest.gif", "aura_effect": json.Number("3"), "fields": wantFields}
 			want := map[string]any{"character": map[string]any{"name": "Hero"}, "profile": profile}
 			if !reflect.DeepEqual(got, want) {
 				t.Errorf("public response = %v, want exactly %v", got, want)
