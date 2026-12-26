@@ -71,17 +71,9 @@ func WithLogger(logger logging.Logger) Option {
 	}
 }
 
-type errorResponse struct {
-	Error string `json:"error"`
-}
-
 func writeServerError(w http.ResponseWriter, status int, err error) {
 	recordFailure(w, status, err, "")
-	writeError(w, status, "internal server error")
-}
-
-func writeError(w http.ResponseWriter, status int, message string) {
-	writeJSON(w, status, errorResponse{Error: message})
+	writeAppError(w, status, "INTERNAL_SERVER_ERROR", "Internal server error.")
 }
 
 func writeJSON(w http.ResponseWriter, status int, body any) {

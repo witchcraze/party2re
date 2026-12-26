@@ -113,23 +113,23 @@ func TestCharacterTrajectory(t *testing.T) {
 		t.Fatalf("response = %v, want exactly %v", got, want)
 	}
 
-	assertError := func(rec *httptest.ResponseRecorder, wantStatus int, wantMsg string) {
+	assertError := func(rec *httptest.ResponseRecorder, wantStatus int, wantCode string) {
 		t.Helper()
 		if rec.Code != wantStatus {
 			t.Fatalf("status %d, want %d: %s", rec.Code, wantStatus, rec.Body.String())
 		}
-		var errBody map[string]string
+		var errBody apihttp.StructuredErrorResponse
 		if err := json.Unmarshal(rec.Body.Bytes(), &errBody); err != nil {
 			t.Fatalf("decode error body: %v", err)
 		}
-		if errBody["error"] != wantMsg {
-			t.Fatalf("error = %q, want %q", errBody["error"], wantMsg)
+		if errBody.Error.Code != wantCode || errBody.Error.Message == "" {
+			t.Fatalf("error = %+v, want code %q", errBody.Error, wantCode)
 		}
 	}
-	assertError(get("missing"), http.StatusNotFound, "character not found")
+	assertError(get("missing"), http.StatusNotFound, "CHARACTER_NOT_FOUND")
 	// Soft-banned characters fail Trajectory with ErrNotFound even after Get succeeds.
 	characters.trajectoryFn = func(context.Context, string) ([]character.Memory, error) { return nil, corecharacter.ErrNotFound }
-	assertError(get("c1"), http.StatusNotFound, "character not found")
+	assertError(get("c1"), http.StatusNotFound, "CHARACTER_NOT_FOUND")
 	characters.trajectoryFn = func(context.Context, string) ([]character.Memory, error) { return nil, errors.New("store down") }
-	assertError(get("c1"), http.StatusInternalServerError, "internal server error")
+	assertError(get("c1"), http.StatusInternalServerError, "INTERNAL_SERVER_ERROR")
 }

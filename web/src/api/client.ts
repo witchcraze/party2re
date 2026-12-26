@@ -19,11 +19,13 @@ api.use({
   },
 });
 
-/** An error code from a flat (`{code}`) or structured (`{error: {code}}`) error body. */
+/** The machine-readable error code from a structured (`{error: {code}}`) error body. */
 function errorCode(body: unknown): string | undefined {
   if (typeof body !== "object" || body === null) return undefined;
-  const { code, error } = body as { code?: unknown; error?: unknown };
-  return typeof code === "string" ? code : errorCode(error);
+  const { error } = body as { error?: unknown };
+  if (typeof error !== "object" || error === null) return undefined;
+  const { code } = error as { code?: unknown };
+  return typeof code === "string" ? code : undefined;
 }
 
 /** A failed request names a dictionary key; status and body are absent when no response arrived. */

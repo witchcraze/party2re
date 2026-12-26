@@ -81,9 +81,9 @@ func TestGetMyCharacter(t *testing.T) {
 					t.Fatalf("got character %q", got.ID)
 				}
 			} else {
-				var got struct{ Error string }
+				var got apihttp.StructuredErrorResponse
 				decodeResponseBody(t, rec.Body.Bytes(), &got)
-				if got.Error == "" || strings.Contains(rec.Body.String(), "private-") {
+				if got.Error.Code == "" || got.Error.Message == "" || strings.Contains(rec.Body.String(), "private-") {
 					t.Fatalf("unexpected error: %s", rec.Body)
 				}
 			}
@@ -164,17 +164,17 @@ func TestStandaloneCreationRetired(t *testing.T) {
 }
 
 func TestCharacterHandlersWriteError(t *testing.T) {
-	assertError := func(t *testing.T, rec *httptest.ResponseRecorder, wantStatus int, wantMsg string) {
+	assertError := func(t *testing.T, rec *httptest.ResponseRecorder, wantStatus int, wantCode string) {
 		t.Helper()
 		if rec.Code != wantStatus {
 			t.Fatalf("status = %d, want %d (%s)", rec.Code, wantStatus, rec.Body.String())
 		}
-		var body map[string]string
+		var body apihttp.StructuredErrorResponse
 		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 			t.Fatalf("decode error body: %v", err)
 		}
-		if body["error"] != wantMsg {
-			t.Fatalf("error = %q, want %q", body["error"], wantMsg)
+		if body.Error.Code != wantCode || body.Error.Message == "" {
+			t.Fatalf("error = %+v, want code %q", body.Error, wantCode)
 		}
 	}
 
@@ -194,10 +194,10 @@ func TestCharacterHandlersWriteError(t *testing.T) {
 			name       string
 			err        error
 			wantStatus int
-			wantMsg    string
+			wantCode   string
 		}{
-			{"not found", fmt.Errorf("wrap: %w", corecharacter.ErrNotFound), http.StatusNotFound, "character not found"},
-			{"internal", errors.New("secret db failure"), http.StatusInternalServerError, "internal server error"},
+			{"not found", fmt.Errorf("wrap: %w", corecharacter.ErrNotFound), http.StatusNotFound, "CHARACTER_NOT_FOUND"},
+			{"internal", errors.New("secret db failure"), http.StatusInternalServerError, "INTERNAL_SERVER_ERROR"},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				charSvc.getProfileFn = func(context.Context, string) (character.ProfileView, error) {
@@ -205,7 +205,7 @@ func TestCharacterHandlersWriteError(t *testing.T) {
 				}
 				rec := httptest.NewRecorder()
 				h.Router().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/characters/char-1/profile", nil))
-				assertError(t, rec, tc.wantStatus, tc.wantMsg)
+				assertError(t, rec, tc.wantStatus, tc.wantCode)
 			})
 		}
 	})

@@ -59,7 +59,7 @@ func (h *Handler) handleGetHomeView(w http.ResponseWriter, r *http.Request) {
 	view, err := h.homes.GetHomeView(r.Context(), r.PathValue("id"), "", "")
 	if err != nil {
 		if errors.Is(err, home.ErrCharacterNotFound) || errors.Is(err, corecharacter.ErrNotFound) {
-			writeError(w, http.StatusNotFound, "character not found")
+			writeAppError(w, http.StatusNotFound, "CHARACTER_NOT_FOUND", "Character not found.")
 			return
 		}
 		writeServerError(w, http.StatusInternalServerError, err)

@@ -61,16 +61,17 @@ func TestWriteAppError(t *testing.T) {
 	})
 }
 
-func TestWriteError(t *testing.T) {
+func TestWriteServerErrorAndFailureLog(t *testing.T) {
 	for _, tt := range []struct {
-		status   int
-		response string
-		logged   string
+		status int
+		code   string
+		msg    string
+		logged string
 	}{
-		{http.StatusBadRequest, "invalid request", ""},
-		{http.StatusUnprocessableEntity, "invalid request", ""},
-		{http.StatusInternalServerError, "internal server error", "save '[REDACTED]': invalid"},
-		{http.StatusServiceUnavailable, "internal server error", "save '[REDACTED]': invalid"},
+		{http.StatusBadRequest, "INVALID_REQUEST_BODY", "Invalid request.", ""},
+		{http.StatusUnprocessableEntity, "INVALID_NAME", "Invalid request.", ""},
+		{http.StatusInternalServerError, "INTERNAL_SERVER_ERROR", "Internal server error.", "save '[REDACTED]': invalid"},
+		{http.StatusServiceUnavailable, "INTERNAL_SERVER_ERROR", "Internal server error.", "save '[REDACTED]': invalid"},
 	} {
 		t.Run(http.StatusText(tt.status), func(t *testing.T) {
 			var output bytes.Buffer
@@ -80,18 +81,18 @@ func TestWriteError(t *testing.T) {
 				if tt.status >= http.StatusInternalServerError {
 					writeServerError(w, tt.status, errors.New("save 'secret-value': invalid"))
 				} else {
-					writeError(w, tt.status, "invalid request")
+					writeAppError(w, tt.status, tt.code, tt.msg)
 				}
 			})
 			rec := httptest.NewRecorder()
 			h.failureLogMiddleware(mux).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/things/private-id?token=secret-value", nil))
 
-			var resp errorResponse
+			var resp StructuredErrorResponse
 			if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 				t.Fatalf("decode response: %v", err)
 			}
-			if rec.Code != tt.status || resp.Error != tt.response {
-				t.Errorf("response = %d %q, want %d %q", rec.Code, resp.Error, tt.status, tt.response)
+			if rec.Code != tt.status || resp.Error.Code != tt.code || resp.Error.Message != tt.msg {
+				t.Errorf("response = %d %+v, want %d %q %q", rec.Code, resp.Error, tt.status, tt.code, tt.msg)
 			}
 			if tt.logged == "" {
 				if output.Len() != 0 {

@@ -1,8 +1,0 @@
-invalid_gender
-invalid_name
-invalid_password
-invalid_starter_job
-name_taken
-password_too_long
-registration_limit_reached
-wrong_password

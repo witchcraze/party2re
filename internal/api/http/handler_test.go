@@ -322,13 +322,13 @@ func TestHandleRegisterPlayer_CodedRejections(t *testing.T) {
 		status int
 		code   string
 	}{
-		{coreplayer.ErrRegistrationLimitReached, http.StatusConflict, "registration_limit_reached"},
-		{character.ErrNameAlreadyTaken, http.StatusConflict, "name_taken"},
-		{corecharacter.ErrInvalidName, http.StatusUnprocessableEntity, "invalid_name"},
-		{coreplayer.ErrInvalidPassword, http.StatusUnprocessableEntity, "invalid_password"},
-		{coreplayer.ErrPasswordTooLong, http.StatusUnprocessableEntity, "password_too_long"},
-		{corecharacter.ErrInvalidGender, http.StatusUnprocessableEntity, "invalid_gender"},
-		{corecharacter.ErrInvalidStarterJob, http.StatusUnprocessableEntity, "invalid_starter_job"},
+		{coreplayer.ErrRegistrationLimitReached, http.StatusConflict, "REGISTRATION_LIMIT_REACHED"},
+		{character.ErrNameAlreadyTaken, http.StatusConflict, "NAME_TAKEN"},
+		{corecharacter.ErrInvalidName, http.StatusUnprocessableEntity, "INVALID_NAME"},
+		{coreplayer.ErrInvalidPassword, http.StatusUnprocessableEntity, "INVALID_PASSWORD"},
+		{coreplayer.ErrPasswordTooLong, http.StatusUnprocessableEntity, "PASSWORD_TOO_LONG"},
+		{corecharacter.ErrInvalidGender, http.StatusUnprocessableEntity, "INVALID_GENDER"},
+		{corecharacter.ErrInvalidStarterJob, http.StatusUnprocessableEntity, "INVALID_STARTER_JOB"},
 	} {
 		ps := &stubPlayerService{registerFn: func(context.Context, string, string, corecharacter.CreationOptions) (coreplayer.Player, error) {
 			return coreplayer.Player{}, tc.err
@@ -418,7 +418,7 @@ func TestHandleLogin_AuthFailed(t *testing.T) {
 	if rec.Code != http.StatusUnauthorized {
 		t.Errorf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
 	}
-	if strings.TrimSpace(rec.Body.String()) != `{"error":"authentication failed"}` {
+	if strings.TrimSpace(rec.Body.String()) != `{"error":{"code":"AUTHENTICATION_FAILED","message":"Authentication failed."}}` {
 		t.Errorf("unexpected login rejection: %s", rec.Body)
 	}
 }
@@ -534,20 +534,20 @@ func TestHandleGetCharacter_NotFound(t *testing.T) {
 // -------------------------------------------------------------------
 
 func TestErrorResponseJSON(t *testing.T) {
-	// Verify error responses always contain an "error" field.
+	// Verify error responses always use the coded ErrorDetail envelope.
 	h := newTestHandler(t, &stubPlayerService{}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{})
 	rec := httptest.NewRecorder()
-	// Missing Content-Type triggers 415, which must still have the error key.
+	// Missing Content-Type triggers 415, which must use the coded envelope.
 	req := httptest.NewRequest(http.MethodPost, "/players", bytes.NewReader(nil))
 	h.Router().ServeHTTP(rec, req)
 
-	if rec.Code == http.StatusOK {
-		t.Errorf("expected an error status, got %d", rec.Code)
+	if rec.Code != http.StatusUnsupportedMediaType {
+		t.Errorf("expected 415 status, got %d", rec.Code)
 	}
-	var resp map[string]any
+	var resp apihttp.StructuredErrorResponse
 	decodeResponseBody(t, rec.Body.Bytes(), &resp)
-	if _, ok := resp["error"]; !ok {
-		t.Error("error response missing 'error' key")
+	if resp.Error.Code != "UNSUPPORTED_MEDIA_TYPE" || resp.Error.Message == "" {
+		t.Errorf("unexpected error response: %+v", resp.Error)
 	}
 }
 
@@ -800,12 +800,12 @@ func TestPlayerDeletionEndpoints(t *testing.T) {
 		if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 			t.Fatalf("expected structured error response, got %q: %v", rec.Body.String(), err)
 		}
-		if resp.Error.Code != "wrong_password" {
-			t.Fatalf("error code = %q, want %q", resp.Error.Code, "wrong_password")
+		if resp.Error.Code != "WRONG_PASSWORD" {
+			t.Fatalf("error code = %q, want %q", resp.Error.Code, "WRONG_PASSWORD")
 		}
 	}
 
-	t.Run("DELETE /players/me rejects ended session without wrong_password code", func(t *testing.T) {
+	t.Run("DELETE /players/me rejects ended session without WRONG_PASSWORD code", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodDelete, "/players/me", bytes.NewReader([]byte(`{"password":"correctpassword"}`)))
 		req.Header.Set("Authorization", "Bearer expired-session")
 		req.Header.Set("Content-Type", "application/json")
@@ -815,8 +815,10 @@ func TestPlayerDeletionEndpoints(t *testing.T) {
 		if rec.Code != http.StatusUnauthorized {
 			t.Fatalf("expected 401 Unauthorized, got %d", rec.Code)
 		}
-		if strings.Contains(rec.Body.String(), "wrong_password") {
-			t.Fatalf("ended session must not return wrong_password code: %s", rec.Body.String())
+		var resp apihttp.StructuredErrorResponse
+		decodeResponseBody(t, rec.Body.Bytes(), &resp)
+		if resp.Error.Code != "INVALID_SESSION" {
+			t.Fatalf("ended session error code = %q, want INVALID_SESSION", resp.Error.Code)
 		}
 	})
 
@@ -859,7 +861,7 @@ func TestPlayerDeletionEndpoints(t *testing.T) {
 				}
 			})
 
-			t.Run(path+" ("+auth.name+") rejects wrong password with wrong_password code", func(t *testing.T) {
+			t.Run(path+" ("+auth.name+") rejects wrong password with WRONG_PASSWORD code", func(t *testing.T) {
 				deletedPlayerID = ""
 				req := httptest.NewRequest(http.MethodDelete, path, bytes.NewReader([]byte(`{"password":"wrongpassword"}`)))
 				req.Header.Set("Authorization", "Bearer "+auth.token)

@@ -3,7 +3,6 @@ package http
 import (
 	"context"
 	"crypto/subtle"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -51,7 +50,7 @@ func (h *Handler) handleAdminSetMaintenance(w http.ResponseWriter, r *http.Reque
 	status, err := h.maintenance.SetMaintenance(r.Context(), req.Enabled, req.Message, req.EstimatedEndTime)
 	if err != nil {
 		if errors.Is(err, maintenance.ErrInvalidMessage) {
-			writeError(w, http.StatusBadRequest, "maintenance message is invalid or exceeds 500 characters")
+			writeAppError(w, http.StatusBadRequest, "MAINTENANCE_INVALID_MESSAGE", "Maintenance message is invalid or exceeds 500 characters.")
 			return
 		}
 		writeServerError(w, http.StatusInternalServerError, err)
@@ -103,15 +102,20 @@ func (h *Handler) maintenanceMiddleware(next http.Handler) http.Handler {
 			msg = st.Message
 		}
 
-		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.Header().Set("Retry-After", "300")
-		w.WriteHeader(http.StatusServiceUnavailable)
-		_ = json.NewEncoder(w).Encode(map[string]any{
-			"error":              msg,
-			"code":               "MAINTENANCE_MODE",
-			"estimated_end_time": st.EstimatedEndTime,
+		writeJSON(w, http.StatusServiceUnavailable, maintenanceErrorResponse{
+			Error: ErrorDetail{
+				Code:    "MAINTENANCE_MODE",
+				Message: msg,
+			},
+			EstimatedEndTime: st.EstimatedEndTime,
 		})
 	})
+}
+
+type maintenanceErrorResponse struct {
+	Error            ErrorDetail `json:"error"`
+	EstimatedEndTime *time.Time  `json:"estimated_end_time"`
 }
 
 // WithMaintenance configures the maintenance service for the Handler.

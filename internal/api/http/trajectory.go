@@ -48,7 +48,7 @@ func (h *Handler) handleGetCharacterTrajectory(w http.ResponseWriter, r *http.Re
 		err = h.fillTrajectory(r, charID, &res)
 	}
 	if errors.Is(err, corecharacter.ErrNotFound) {
-		writeError(w, http.StatusNotFound, "character not found")
+		writeAppError(w, http.StatusNotFound, "CHARACTER_NOT_FOUND", "Character not found.")
 		return
 	}
 	if err != nil {

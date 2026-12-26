@@ -61,7 +61,7 @@ for (const [name, online, form] of [["below", 998, true], ["at", 999, false], ["
 }
 
 test("a failed presence read keeps the form, since login itself is not gated", async ({ page }) => {
-  await stubApi(page, { "GET /api/v1/presence": { status: 500, json: { error: "boom" } } });
+  await stubApi(page, { "GET /api/v1/presence": { status: 500, json: { error: { code: "INTERNAL_SERVER_ERROR", message: "boom" } } } });
   await page.goto("/");
   await expect(page.locator("#login-form")).toBeVisible();
 });
@@ -94,8 +94,8 @@ test("a rejected message ends the new session and returns to the form", async ({
 });
 
 const failures: [string, Handlers, string][] = [
-  ["wrong credentials", { "POST /sessions": { status: 401, json: { error: "authentication failed" } } }, "Wrong player name or password."],
-  ["banned account", { "POST /sessions": { status: 403, json: { error: "player account is banned" } } }, "This account cannot be used."],
+  ["wrong credentials", { "POST /sessions": { status: 401, json: { error: { code: "AUTHENTICATION_FAILED", message: "Authentication failed." } } } }, "Wrong player name or password."],
+  ["banned account", { "POST /sessions": { status: 403, json: { error: { code: "PLAYER_BANNED", message: "Player account is banned." } } } }, "This account cannot be used."],
   ["unreachable server", { "POST /sessions": "abort" }, "Cannot reach the server."],
 ];
 for (const [name, handlers, message] of failures) {
@@ -109,7 +109,7 @@ for (const [name, handlers, message] of failures) {
 }
 
 test("a failed lookup resumes with GET and never logs in again", async ({ page }) => {
-  const calls = await stubApi(page, { ...signedIn, "GET /players/me/character": [{ status: 500, json: { error: "x" } }, { status: 200, json: hero }] });
+  const calls = await stubApi(page, { ...signedIn, "GET /players/me/character": [{ status: 500, json: { error: { code: "INTERNAL_SERVER_ERROR", message: "x" } } }, { status: 200, json: hero }] });
   await page.goto("/");
   await login(page, "ゆうしゃ", "");
   await expect(page.locator("#account-status")).toHaveText("Could not load your character. Please reload in a moment.");
@@ -120,7 +120,7 @@ test("a failed lookup resumes with GET and never logs in again", async ({ page }
 });
 
 test("an expired session during lookup returns to the form", async ({ page }) => {
-  await stubApi(page, { ...signedIn, "GET /players/me/character": { status: 401, json: { error: "session is invalid" } } });
+  await stubApi(page, { ...signedIn, "GET /players/me/character": { status: 401, json: { error: { code: "INVALID_SESSION", message: "Invalid session." } } } });
   await page.goto("/");
   await login(page, "ゆうしゃ", "");
   await expect(page.locator("#account-status")).toHaveText("Your login has expired. Please log in again.");
@@ -139,12 +139,12 @@ test("a session that ends during a pending logout stays signed out when the logo
   // Routes added later take precedence over the stubs.
   await page.route("**/api/v1/characters/char-1/context", async (route) => {
     await ended;
-    await route.fulfill({ status: 401, json: { error: "session is invalid" } });
+    await route.fulfill({ status: 401, json: { error: { code: "INVALID_SESSION", message: "Invalid session." } } });
   });
   await page.route("**/sessions", async (route) => {
     if (route.request().method() !== "DELETE") return route.fallback();
     await failed;
-    await route.fulfill({ status: 500, json: { error: "x" } });
+    await route.fulfill({ status: 500, json: { error: { code: "INTERNAL_SERVER_ERROR", message: "x" } } });
   });
   await page.locator("#play-reload").click(); // a read already in flight
   const logout = page.waitForRequest((r) => r.method() === "DELETE");
@@ -178,7 +178,7 @@ test("a deadline read that came due during a failed logout runs once the play vi
   await page.route("**/sessions", async (route) => {
     if (route.request().method() !== "DELETE") return route.fallback();
     await failed;
-    await route.fulfill({ status: 500, json: { error: "x" } });
+    await route.fulfill({ status: 500, json: { error: { code: "INTERNAL_SERVER_ERROR", message: "x" } } });
   });
   const logout = page.waitForRequest((r) => r.method() === "DELETE");
   await page.getByRole("button", { name: "Log out" }).click();
@@ -202,7 +202,7 @@ test("a play read ended by the pending logout itself does not report an expired 
   // The server revokes the session before the in-flight read is answered, and answers the logout last.
   await page.route("**/api/v1/characters/char-1/context", async (route) => {
     await revoked;
-    await route.fulfill({ status: 401, json: { error: "session is invalid" } });
+    await route.fulfill({ status: 401, json: { error: { code: "INVALID_SESSION", message: "Invalid session." } } });
   });
   let answered!: () => void;
   const read = new Promise<void>((resolve) => (answered = resolve));
@@ -242,14 +242,14 @@ test("a deadline read missed during a failed logout runs once a still-pending pl
     if (!stalled) return route.fallback();
     stalled = false;
     await readFailed;
-    await route.fulfill({ status: 500, json: { error: "x" } });
+    await route.fulfill({ status: 500, json: { error: { code: "INTERNAL_SERVER_ERROR", message: "x" } } });
   });
   let failLogout!: () => void;
   const logoutFailed = new Promise<void>((resolve) => (failLogout = resolve));
   await page.route("**/sessions", async (route) => {
     if (route.request().method() !== "DELETE") return route.fallback();
     await logoutFailed;
-    await route.fulfill({ status: 500, json: { error: "x" } });
+    await route.fulfill({ status: 500, json: { error: { code: "INTERNAL_SERVER_ERROR", message: "x" } } });
   });
   await page.locator("#play-reload").click(); // a read already in flight
   const logout = page.waitForRequest((r) => r.method() === "DELETE");
@@ -302,7 +302,7 @@ test("a known entry whose refresh failed keeps the success and reads context by 
       status: 200,
       json: { success: true, action: "presence_enter", result: {}, context: null, context_error: { code: "CONTEXT_REFRESH_FAILED", message: "x" } },
     },
-    "GET /api/v1/characters/char-1/context": [{ status: 500, json: { error: "x" } }, { status: 200, json: context }],
+    "GET /api/v1/characters/char-1/context": [{ status: 500, json: { error: { code: "INTERNAL_SERVER_ERROR", message: "x" } } }, { status: 200, json: context }],
   });
   await page.goto("/");
   await login(page, "ゆうしゃ", "");
@@ -346,8 +346,8 @@ test("registration signs in, shows the new character and enters on Play", async 
 });
 
 for (const [status, code, message] of [
-  [409, "name_taken", "That name is already registered."],
-  [422, "invalid_password", "Passwords need at least 15 characters and must differ from the player name."],
+  [409, "NAME_TAKEN", "That name is already registered."],
+  [422, "INVALID_PASSWORD", "Passwords need at least 15 characters and must differ from the player name."],
 ] as const) {
   test(`a rejected registration (${code}) stays on its form`, async ({ page }) => {
     await stubApi(page, { ...signedIn, "POST /players": { status, json: { error: { code, message: "x" } } } });
@@ -484,7 +484,7 @@ test("a held token can be revoked from any scene, asleep too, until the server c
     ...signedIn,
     "GET /api/v1/characters/char-1/context": { status: 200, json: town({ character: { is_sleeping: true }, scene: { kind: "activity", location_id: "sleep" } }) },
     "GET /player/token": metadata(held),
-    "DELETE /player/token": [{ status: 500, json: { error: "internal server error" } }, "abort", { status: 204 }],
+    "DELETE /player/token": [{ status: 500, json: { error: { code: "INTERNAL_SERVER_ERROR", message: "Internal server error." } } }, "abort", { status: 204 }],
   });
   await page.goto("/");
   await login(page, "ゆうしゃ", "");
@@ -500,7 +500,7 @@ test("a held token can be revoked from any scene, asleep too, until the server c
 });
 
 test("an ended session while checking the token signs out", async ({ page }) => {
-  await stubApi(page, { ...signedIn, "GET /player/token": { status: 401, json: { error: "invalid session" } } });
+  await stubApi(page, { ...signedIn, "GET /player/token": { status: 401, json: { error: { code: "INVALID_SESSION", message: "Invalid session." } } } });
   await page.goto("/");
   await login(page, "ゆうしゃ", "");
   await expect(page.locator("#account-status")).toHaveText("Your login has expired. Please log in again.");

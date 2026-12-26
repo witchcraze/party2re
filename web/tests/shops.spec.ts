@@ -123,7 +123,7 @@ test.describe("Shops and Depot", () => {
     const restocked = shop([product("weapon-04", "てつのやり", 80)]);
     const calls = await play(page, stale, {
       [actionKey]: [reply("shop_purchase", restocked, 404, "SHOP_ITEM_NOT_FOUND"), reply("shop_purchase", null, 400, "SHOP_INSUFFICIENT_FUNDS")],
-      [contextKey]: [{ status: 500, json: { error: "x" } }],
+      [contextKey]: [{ status: 500, json: { error: { code: "INTERNAL_SERVER_ERROR", message: "x" } } }],
     });
     await page.getByRole("button", { name: "こんぼう 50G" }).click();
     await expect(page.locator("#play-status")).toHaveText("That item is not sold here.");

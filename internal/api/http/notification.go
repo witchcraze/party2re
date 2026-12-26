@@ -48,7 +48,7 @@ func (h *Handler) handleGetNews(w http.ResponseWriter, r *http.Request) {
 	article, err := h.notifications.GetNews(r.Context(), id)
 	if err != nil {
 		if errors.Is(err, notification.ErrNewsNotFound) {
-			writeError(w, http.StatusNotFound, "news article not found")
+			writeAppError(w, http.StatusNotFound, "NEWS_NOT_FOUND", "News article not found.")
 			return
 		}
 		writeServerError(w, http.StatusInternalServerError, err)
@@ -72,7 +72,7 @@ func (h *Handler) handleCreateNews(w http.ResponseWriter, r *http.Request) {
 	article, err := h.notifications.PublishNews(r.Context(), req.Category, req.Title, req.Content)
 	if err != nil {
 		if message := newsInputMessage(err); message != "" {
-			writeError(w, http.StatusUnprocessableEntity, message)
+			writeAppError(w, http.StatusUnprocessableEntity, "NEWS_INVALID_INPUT", message)
 			return
 		}
 		writeServerError(w, http.StatusInternalServerError, err)

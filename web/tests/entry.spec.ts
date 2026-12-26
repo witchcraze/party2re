@@ -83,11 +83,11 @@ test.describe("presence states", () => {
   });
 
   const failures: [string, (page: Page) => Promise<void>, string][] = [
-    ["server error", (page) => stubPresence(page, 500, { error: "boom" }), "Please reload in a moment."],
-    ["rate limit", (page) => stubPresence(page, 429, { error: "slow down" }), "Too many requests. Please reload in a moment."],
-    ["maintenance", (page) => stubPresence(page, 503, { error: "x", code: "MAINTENANCE_MODE" }), "The game is under maintenance."],
-    ["unknown code", (page) => stubPresence(page, 503, { error: "x", code: "NOT_IN_DICTIONARY" }), "Please reload in a moment."],
-    ["prototype key", (page) => stubPresence(page, 503, { error: "x", code: "constructor" }), "Please reload in a moment."],
+    ["server error", (page) => stubPresence(page, 500, { error: { code: "INTERNAL_SERVER_ERROR", message: "boom" } }), "Please reload in a moment."],
+    ["rate limit", (page) => stubPresence(page, 429, { error: { code: "RATE_LIMIT_EXCEEDED", message: "slow down" } }), "Too many requests. Please reload in a moment."],
+    ["maintenance", (page) => stubPresence(page, 503, { error: { code: "MAINTENANCE_MODE", message: "x" }, estimated_end_time: null }), "The game is under maintenance."],
+    ["unknown code", (page) => stubPresence(page, 503, { error: { code: "NOT_IN_DICTIONARY", message: "x" } }), "Please reload in a moment."],
+    ["prototype key", (page) => stubPresence(page, 503, { error: { code: "constructor", message: "x" } }), "Please reload in a moment."],
     ["plain-text rate limit", (page) => stubRawPresence(page, 429, "text/plain", "Too Many Requests"), "Too many requests. Please reload in a moment."],
     ["HTML proxy error", (page) => stubRawPresence(page, 502, "text/html", "<h1>502 Bad Gateway</h1>"), "Please reload in a moment."],
     ["network", async (page) => void (await page.route("**/api/v1/presence", (route) => route.abort())), "Cannot reach the server."],
@@ -138,7 +138,7 @@ test.describe("untrusted text and URLs", () => {
 
   test("reflected markup in the URL and error bodies is not rendered", async ({ page }) => {
     const dialogs = await watchExecution(page);
-    await stubPresence(page, 500, { error: markup, code: quotes });
+    await stubPresence(page, 500, { error: { code: quotes, message: markup } });
     await page.goto(`/?q=${encodeURIComponent(markup)}#${encodeURIComponent(quotes)}`);
     await expect(page.locator("#online-status")).toHaveText(/しばらくしてから再読み込みしてください。$/);
     await expect(page.locator("body")).not.toContainText("onerror");
@@ -273,7 +273,7 @@ test.describe("entry notice freshness", () => {
   test("returning to the top page by signing out reads the notice again", async ({ page }) => {
     await stubApi(page, {
       ...signedIn,
-      "GET /api/v1/registration": [{ status: 500, json: { error: "boom" } }, { status: 200, json: enabled }],
+      "GET /api/v1/registration": [{ status: 500, json: { error: { code: "INTERNAL_SERVER_ERROR", message: "boom" } } }, { status: 200, json: enabled }],
     });
     const pages = [[screenshot("s1", "old")], [screenshot("s2", "new"), screenshot("s1", "old")]];
     await page.route("**/screenshots?*", (route) => {
