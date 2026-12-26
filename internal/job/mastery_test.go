@@ -732,3 +732,135 @@ func TestJobMasteryThresholds_PriestAndMagePreserveLegacyRequirements(t *testing
 		t.Fatalf("ChangeJob at SP 90 for mage mastered=%v, err=%v", state.IsMastered("job-06"), err)
 	}
 }
+
+func TestChangeJob_Job73MasteryThresholdAndSPRetention(t *testing.T) {
+	ctx := context.Background()
+
+	cases := []struct {
+		name         string
+		initialSP    int
+		wantMastered bool
+		wantReturnSP int
+	}{
+		{name: "49 SP does not master job-73", initialSP: 49, wantMastered: false, wantReturnSP: 0},
+		{name: "50 SP masters job-73 and retains SP", initialSP: 50, wantMastered: true, wantReturnSP: 50},
+		{name: "120 SP masters job-73 and restores 120 SP", initialSP: 120, wantMastered: true, wantReturnSP: 120},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			jobRepo := newMemoryJobRepository()
+			charRepo := newMemoryCharRepository()
+			invRepo := newMemoryInventoryRepository()
+
+			var masteryMemories int
+			svc, err := job.NewService(
+				jobRepo,
+				job.WithCharacterRepository(charRepo),
+				job.WithInventoryRepository(invRepo),
+				job.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})),
+				job.WithMemoryRecorder(func(_ context.Context, _ string, kind corecharacter.MemoryKind, _ string) error {
+					if kind == corecharacter.MemoryJobMaster {
+						masteryMemories++
+					}
+					return nil
+				}),
+			)
+			if err != nil {
+				t.Fatalf("failed to create job service: %v", err)
+			}
+
+			mastered := make([]string, 0, 72)
+			for i := 1; i <= 72; i++ {
+				mastered = append(mastered, fmt.Sprintf("job-%02d", i))
+			}
+
+			charID := "char-job73"
+			charRepo.data[charID] = corecharacter.Character{
+				ID:     charID,
+				Name:   "Freelancer",
+				JobID:  "job-73",
+				Level:  20,
+				SP:     tc.initialSP,
+				Gender: corecharacter.GenderMale,
+			}
+			jobRepo.data[charID] = corejob.CharacterJob{
+				CharacterID:     charID,
+				CurrentJobID:    "job-73",
+				MasteredJobs:    mastered,
+				AllJobsMastered: true,
+			}
+
+			// Leave job-73 -> job-01.
+			updated, res, err := svc.ChangeJob(ctx, charID, "job-01")
+			if err != nil {
+				t.Fatalf("ChangeJob(job-73 -> job-01): %v", err)
+			}
+			if res.IsMastered("job-73") != tc.wantMastered {
+				t.Fatalf("IsMastered(job-73) = %v, want %v", res.IsMastered("job-73"), tc.wantMastered)
+			}
+			if tc.wantMastered && res.MasteredJobID != "job-73" {
+				t.Fatalf("MasteredJobID = %q, want job-73", res.MasteredJobID)
+			}
+			if !tc.wantMastered && res.MasteredJobID != "" {
+				t.Fatalf("MasteredJobID = %q, want empty", res.MasteredJobID)
+			}
+			wantMemories := 0
+			if tc.wantMastered {
+				wantMemories = 1
+			}
+			if masteryMemories != wantMemories {
+				t.Fatalf("MemoryJobMaster count = %d, want %d", masteryMemories, wantMemories)
+			}
+			if got := res.MasteredCompletionJobCount(); got != 72 {
+				t.Fatalf("MasteredCompletionJobCount() = %d, want 72", got)
+			}
+
+			// Verify job master record reflects job-73 mastery status and threshold.
+			mastery, err := svc.GetJobMastery(ctx, charID)
+			if err != nil {
+				t.Fatalf("GetJobMastery: %v", err)
+			}
+			var job73 *job.JobProgress
+			for i := range mastery.Jobs {
+				if mastery.Jobs[i].JobID == "job-73" {
+					job73 = &mastery.Jobs[i]
+					break
+				}
+			}
+			if job73 == nil {
+				t.Fatal("job-73 not found in GetJobMastery")
+			}
+			if job73.MasterSP != 50 {
+				t.Fatalf("job-73 MasterSP = %d, want 50", job73.MasterSP)
+			}
+			wantStatus := job.JobStatusLearning
+			if tc.wantMastered {
+				wantStatus = job.JobStatusMastered
+			}
+			if job73.Status != wantStatus {
+				t.Fatalf("job-73 Status = %v, want %v", job73.Status, wantStatus)
+			}
+
+			// Change job-01 -> job-02 -> job-73 at level 20 each time.
+			updated.Level = 20
+			charRepo.data[charID] = updated
+			updated, _, err = svc.ChangeJob(ctx, charID, "job-02")
+			if err != nil {
+				t.Fatalf("ChangeJob(job-01 -> job-02): %v", err)
+			}
+			updated.Level = 20
+			charRepo.data[charID] = updated
+			updated, res, err = svc.ChangeJob(ctx, charID, "job-73")
+			if err != nil {
+				t.Fatalf("ChangeJob(job-02 -> job-73): %v", err)
+			}
+			if updated.SP != tc.wantReturnSP {
+				t.Fatalf("returned job-73 SP = %d, want %d", updated.SP, tc.wantReturnSP)
+			}
+			if got := res.MasteredCompletionJobCount(); got != 72 {
+				t.Fatalf("MasteredCompletionJobCount() after return = %d, want 72", got)
+			}
+		})
+	}
+}

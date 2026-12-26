@@ -72,7 +72,7 @@
   {"id":"job-70","name":"空竜の民","hp_growth":4,"mp_growth":5,"attack_growth":3,"defense_growth":2,"agility_growth":3,"required_job_ids":["job-70"],"mastery_sp":200,"c_mp_tier":4},
   {"id":"job-71","name":"駆鳥騎手","hp_growth":5,"mp_growth":3,"attack_growth":2,"defense_growth":3,"agility_growth":2,"required_item_id":"item-108","mastery_sp":150,"c_mp_tier":4},
   {"id":"job-72","name":"数理術士","hp_growth":3,"mp_growth":6,"attack_growth":1,"defense_growth":3,"agility_growth":3,"required_item_id":"item-109","mastery_sp":180,"c_mp_tier":2},
-  {"id":"job-73","name":"自在士","hp_growth":5,"mp_growth":5,"attack_growth":4,"defense_growth":4,"agility_growth":4,"c_mp_tier":4},
+  {"id":"job-73","name":"自在士","hp_growth":5,"mp_growth":5,"attack_growth":4,"defense_growth":4,"agility_growth":4,"mastery_sp":50,"c_mp_tier":4},
   {"id":"job-74","name":"剣闘士","hp_growth":4,"mp_growth":2,"attack_growth":5,"defense_growth":3,"agility_growth":2,"required_job_ids":["job-02","job-03","job-04","job-08"],"mastery_sp":150,"c_mp_tier":4},
   {"id":"job-75","name":"呪術師","hp_growth":3,"mp_growth":5,"attack_growth":3,"defense_growth":2,"agility_growth":1,"required_job_ids":["job-27","job-35","job-37","job-52","job-75","job-85","job-86"],"mastery_sp":140,"c_mp_tier":2},
   {"id":"job-76","name":"蓮華術師","hp_growth":2,"mp_growth":4,"attack_growth":3,"defense_growth":4,"agility_growth":4,"required_job_ids":["job-55","job-57","job-76"],"mastery_sp":130,"c_mp_tier":4},
