@@ -33,7 +33,7 @@ type Evaluator interface {
 }
 
 func defaultEvaluators() []Evaluator {
-	return []Evaluator{DeadGate{}, FatigueGate{}, SleepGate{}, CooldownGate{}, CurrencyGate{}, LocationGate{}}
+	return []Evaluator{DeadGate{}, FatigueGate{}, SleepGate{}, CooldownGate{}, LocationGate{}}
 }
 
 // Evaluate returns eligible top-level ActionIDs in catalog order. Execution

@@ -308,3 +308,21 @@ func TestShopKeeperRepliesPreserveDestinationAndVoice(t *testing.T) {
 		t.Fatalf("inspect voices not distinct: %q / %q", got, shopInspects[shop.ShopTypeArmor])
 	}
 }
+
+func TestShopPurchaseAtZeroGoldReturnsServiceRejection(t *testing.T) {
+	f, store, router := shopSceneRouter(t)
+	f.char.Money = 0
+	store.selection = playercontext.Selection{Destination: "shop_weapon"}
+
+	status, obs := navigationGET(t, router)
+	if status != 200 || !slices.ContainsFunc(obs.AvailableActions, func(a ContextAction) bool { return a.Action == "shop_purchase" }) {
+		t.Fatalf("shop_purchase not offered at 0 G: %d %+v", status, obs.AvailableActions)
+	}
+
+	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"shop_purchase","params":{"shop_type":"weapon","item_definition_id":"weapon-01"}}`, nil)
+	assertGatewayError(t, raw, "SHOP_INSUFFICIENT_FUNDS")
+	if status != 400 || f.writes != 0 || len(f.inv.Items) != 0 || f.char.Money != 0 {
+		t.Fatalf("expected 400 SHOP_INSUFFICIENT_FUNDS without writes: status=%d writes=%d items=%d money=%d body=%s", status, f.writes, len(f.inv.Items), f.char.Money, raw)
+	}
+	assertGatewayContext(t, raw)
+}

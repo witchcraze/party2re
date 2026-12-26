@@ -22,9 +22,6 @@ const (
 	// (e.g. active adventure or timed training).
 	GateCooldownCheck
 
-	// GateCurrencyCheck requires the character to have sufficient currency/gold to participate.
-	GateCurrencyCheck
-
 	// GateLocationCheck requires the character to have access to the relevant facility/location.
 	GateLocationCheck
 )
@@ -217,7 +214,7 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 		Category:       "economy",
 		OperationID:    "executeCharacterAction",
 		RequiredParams: []string{"amount"},
-		RequiredGates:  GateSleepCheck | GateCooldownCheck | GateCurrencyCheck | GateLocationCheck,
+		RequiredGates:  GateSleepCheck | GateCooldownCheck | GateLocationCheck,
 		LegacyVerb:     "あずける",
 	},
 	{
@@ -283,7 +280,7 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 		RequiredGates:  GateSleepCheck | GateCooldownCheck | GateLocationCheck,
 		LegacyVerb:     "おくる",
 	},
-	{ID: "depot_send_money", Label: "相手へゴールドを送る", Category: "economy", OperationID: "executeCharacterAction", RequiredParams: []string{"amount", "recipient_name"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateCurrencyCheck | GateLocationCheck, LegacyVerb: "おくる"},
+	{ID: "depot_send_money", Label: "相手へゴールドを送る", Category: "economy", OperationID: "executeCharacterAction", RequiredParams: []string{"amount", "recipient_name"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, LegacyVerb: "おくる"},
 	{
 		ID:             "depot_withdraw",
 		Label:          "預かり所からアイテムを引き出す",
@@ -294,14 +291,14 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 		LegacyVerb:     "ひきだす",
 	},
 	{ID: "fleamarket_list", Label: "フリーマーケット出品", Category: "economy", OperationID: "executeCharacterAction", RequiredParams: []string{"item_id", "price"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, LegacyVerb: "しゅっぴん"},
-	{ID: "fleamarket_purchase", Label: "フリーマーケット購入", Category: "economy", OperationID: "executeCharacterAction", RequiredParams: []string{"listing_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateCurrencyCheck | GateLocationCheck, LegacyVerb: "かう"},
+	{ID: "fleamarket_purchase", Label: "フリーマーケット購入", Category: "economy", OperationID: "executeCharacterAction", RequiredParams: []string{"listing_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, LegacyVerb: "かう"},
 	{ID: "fleamarket_cancel", Label: "フリーマーケット出品取消", Category: "economy", OperationID: "executeCharacterAction", RequiredParams: []string{"listing_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, LegacyVerb: "もどす"},
-	{ID: "house_build", LegacyVerb: "たてる", Label: "たてる", Category: "economy", OperationID: "executeCharacterAction", RequiredParams: []string{"town_id", "house_style"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateCurrencyCheck | GateLocationCheck},
-	{ID: "store_build", LegacyVerb: "みせ", Label: "みせ", Category: "economy", OperationID: "executeCharacterAction", RequiredParams: []string{"town_id", "house_style"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateCurrencyCheck | GateLocationCheck},
+	{ID: "house_build", LegacyVerb: "たてる", Label: "たてる", Category: "economy", OperationID: "executeCharacterAction", RequiredParams: []string{"town_id", "house_style"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "store_build", LegacyVerb: "みせ", Label: "みせ", Category: "economy", OperationID: "executeCharacterAction", RequiredParams: []string{"town_id", "house_style"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{ID: "store_list_gold", LegacyVerb: "しゅっぴん", Label: "しゅっぴん", Category: "economy", OperationID: "executeCharacterAction", RequiredParams: []string{"item_id", "price"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{ID: "store_list_barter", LegacyVerb: "こうかん", Label: "こうかん（出品）", Category: "economy", OperationID: "executeCharacterAction", RequiredParams: []string{"item_id", "wish_item_name"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{ID: "store_withdraw", LegacyVerb: "もどす", Label: "もどす", Category: "economy", OperationID: "executeCharacterAction", RequiredParams: []string{"sale_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
-	{ID: "store_buy", LegacyVerb: "かう", Label: "かう", Category: "economy", OperationID: "executeCharacterAction", RequiredParams: []string{"store_id", "sale_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateCurrencyCheck | GateLocationCheck},
+	{ID: "store_buy", LegacyVerb: "かう", Label: "かう", Category: "economy", OperationID: "executeCharacterAction", RequiredParams: []string{"store_id", "sale_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{ID: "store_trade", LegacyVerb: "こうかん", Label: "こうかん", Category: "economy", OperationID: "executeCharacterAction", RequiredParams: []string{"store_id", "sale_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{ID: "store_rename", LegacyVerb: "かんばん", Label: "かんばん", Category: "economy", OperationID: "executeCharacterAction", RequiredParams: []string{"store_name"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{ID: "store_wallpaper", LegacyVerb: "かべがみ", Label: "かべがみ", Category: "economy", OperationID: "executeCharacterAction", RequiredParams: []string{"wallpaper"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
@@ -312,9 +309,9 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 	// =========================================================================
 	// Category: shop (Commerce & Specialty Stores)
 	// =========================================================================
-	{ID: "shop_purchase", Label: "店でアイテム購入", Category: "shop", OperationID: "executeCharacterAction", RequiredParams: []string{"shop_type", "item_definition_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateCurrencyCheck | GateLocationCheck, LegacyVerb: "かう"},
+	{ID: "shop_purchase", Label: "店でアイテム購入", Category: "shop", OperationID: "executeCharacterAction", RequiredParams: []string{"shop_type", "item_definition_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, LegacyVerb: "かう"},
 	{ID: "shop_sell", Label: "店にアイテム売却", Category: "shop", OperationID: "executeCharacterAction", RequiredParams: []string{"shop_type", "item_instance_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, LegacyVerb: "うる"},
-	{ID: "shop_batch_purchase", Label: "まとめてかう", Category: "shop", OperationID: "executeCharacterAction", RequiredParams: []string{"shop_type", "items"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateCurrencyCheck | GateLocationCheck, LegacyVerb: "まとめてかう"},
+	{ID: "shop_batch_purchase", Label: "まとめてかう", Category: "shop", OperationID: "executeCharacterAction", RequiredParams: []string{"shop_type", "items"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, LegacyVerb: "まとめてかう"},
 	{ID: "shop_synthesize", Label: "装飾品合成", Category: "shop", OperationID: "executeCharacterAction", RequiredParams: []string{"recipe_target"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, LegacyVerb: "ごうせい"},
 	{
 		ID:             "gemstore_sell",
@@ -334,7 +331,7 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 		RequiredGates:  GateSleepCheck | GateCooldownCheck | GateLocationCheck,
 		LegacyVerb:     "せいとん",
 	},
-	{ID: "gemstore_buy", Label: "宝石購入", Category: "shop", OperationID: "executeCharacterAction", RequiredParams: []string{"gem_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateCurrencyCheck | GateLocationCheck, LegacyVerb: "かう"},
+	{ID: "gemstore_buy", Label: "宝石購入", Category: "shop", OperationID: "executeCharacterAction", RequiredParams: []string{"gem_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, LegacyVerb: "かう"},
 	{ID: "gemstore_send", Label: "宝石を送る", Category: "shop", OperationID: "executeCharacterAction", RequiredParams: []string{"recipient_name", "item_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, LegacyVerb: "おくる"},
 	{ID: "gemstore_synthesize", Label: "宝石加工", Category: "shop", OperationID: "executeCharacterAction", RequiredParams: []string{"recipe_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, LegacyVerb: "かこう"},
 	{ID: "gemstore_appraise", Label: "宝珠鑑定", Category: "shop", OperationID: "executeCharacterAction", RequiredParams: []string{"item_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, LegacyVerb: "かんてい"},
@@ -346,7 +343,7 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 		Category:       "shop",
 		OperationID:    "executeCharacterAction",
 		RequiredParams: []string{"item_id"},
-		RequiredGates:  GateSleepCheck | GateCooldownCheck | GateCurrencyCheck | GateLocationCheck,
+		RequiredGates:  GateSleepCheck | GateCooldownCheck | GateLocationCheck,
 		LegacyVerb:     "かう",
 	},
 	{ID: "park_divinate", Label: "うらない", Category: "npc", OperationID: "executeCharacterAction", RequiredParams: []string{}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, LegacyVerb: "うらない"},
