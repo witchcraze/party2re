@@ -196,7 +196,7 @@ func defeatFact(actor, target *corebattle.LifetimeActor, status corebattle.Statu
 // isUploadedIcon matches legacy _is_upload_icon (_battle.cgi:1824–1834) and
 // uploaded/external player avatar references so they are never captured.
 func isUploadedIcon(icon string) bool {
-	icon = strings.TrimSpace(icon)
+	icon = strings.ToLower(strings.TrimSpace(icon))
 	return icon == "upload" ||
 		strings.HasPrefix(icon, "upload/") ||
 		strings.HasPrefix(icon, "upload_") ||

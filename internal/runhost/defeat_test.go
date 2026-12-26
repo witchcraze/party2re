@@ -348,6 +348,7 @@ func TestRunDefeatRefusesUploadedIconCapture(t *testing.T) {
 		{name: "bare upload", icon: "upload", wantCapture: false},
 		{name: "upload asset id", icon: "upload_custom", wantCapture: false},
 		{name: "external https avatar", icon: "https://i.imgur.com/abc12.gif", wantCapture: false},
+		{name: "uppercase https avatar", icon: "HTTPS://i.imgur.com/abc12.gif", wantCapture: false},
 		{name: "external http avatar", icon: "http://example.com/a.gif", wantCapture: false},
 		{name: "data uri avatar", icon: "data:image/png;base64,AA==", wantCapture: false},
 		{name: "starter job icon", icon: "job_0_m", wantCapture: true},
