@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/database"
+	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/rescue"
 )
 
@@ -22,8 +23,8 @@ func TestRescueRepository_Integration(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 
 	rec := rescue.RescueRecord{
-		ID:             "test-rec-" + now.Format("150405"),
-		CharacterID:    "char-rescue-test",
+		ID:             id.New(),
+		CharacterID:    id.New(),
 		Reason:         "Client freeze rescue",
 		PenaltySeconds: 600,
 		CreatedAt:      now,
@@ -35,7 +36,7 @@ func TestRescueRepository_Integration(t *testing.T) {
 	}
 
 	// 2. FindOwed
-	latest, err := repo.FindOwed(ctx, "char-rescue-test")
+	latest, err := repo.FindOwed(ctx, rec.CharacterID)
 	if err != nil {
 		t.Fatalf("FindOwed failed: %v", err)
 	}
@@ -53,7 +54,7 @@ func TestRescueRepository_Integration(t *testing.T) {
 	if err := repo.Settle(ctx, rec.ID); err != nil {
 		t.Fatal(err)
 	}
-	if owed, err := repo.FindOwed(ctx, "char-rescue-test"); !errors.Is(err, rescue.ErrNoRescueRecord) {
+	if owed, err := repo.FindOwed(ctx, rec.CharacterID); !errors.Is(err, rescue.ErrNoRescueRecord) {
 		t.Fatalf("owed after settling = %+v, %v", owed, err)
 	}
 }
