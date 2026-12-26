@@ -86,7 +86,7 @@ func godWishNPCSpeech(res god.WishResult) string {
 
 func godActionRejection(err error) (int, ErrorDetail) {
 	switch {
-	case errors.Is(err, corecharacter.ErrNotFound), errors.Is(err, god.ErrCharacterNotFound):
+	case errors.Is(err, corecharacter.ErrNotFound):
 		return http.StatusNotFound, ErrorDetail{Code: "CHARACTER_NOT_FOUND", Message: "Character not found."}
 	case errors.Is(err, god.ErrNotAdmitted):
 		return http.StatusConflict, ErrorDetail{Code: "GOD_NOT_ADMITTED", Message: "No god visit is recorded."}

@@ -209,3 +209,52 @@ func TestGod_CanEnterRealm(t *testing.T) {
 		}
 	}
 }
+
+type failingCharacters struct {
+	*mockCharacterRepo
+	readErr error
+}
+
+func (f failingCharacters) FindByID(context.Context, string) (corecharacter.Character, error) {
+	return corecharacter.Character{}, f.readErr
+}
+
+func (f failingCharacters) FindByIDForUpdate(context.Context, string) (corecharacter.Character, error) {
+	return corecharacter.Character{}, f.readErr
+}
+
+func TestGod_CharacterReadErrors(t *testing.T) {
+	ctx := context.Background()
+	cause := errors.New("db down")
+	calls := []struct {
+		name string
+		run  func(*god.Service) error
+	}{
+		{"GetWishes", func(s *god.Service) error { _, err := s.GetWishes(ctx, "missing", god.RealmHeaven); return err }},
+		{"GrantWish", func(s *god.Service) error { _, err := s.GrantWish(ctx, "missing", god.WishMoney); return err }},
+		{"ForfeitVisit", func(s *god.Service) error { return s.ForfeitVisit(ctx, "missing") }},
+	}
+
+	for _, tc := range calls {
+		t.Run(tc.name+"/missing", func(t *testing.T) {
+			svc, err := god.NewService(newMockCharacterRepo(), god.WithTransactionProvider(txtest.Passthrough{}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := tc.run(svc); !errors.Is(err, corecharacter.ErrNotFound) {
+				t.Fatalf("err = %v, want %v", err, corecharacter.ErrNotFound)
+			}
+		})
+		t.Run(tc.name+"/failure", func(t *testing.T) {
+			repo := failingCharacters{mockCharacterRepo: newMockCharacterRepo(), readErr: cause}
+			svc, err := god.NewService(repo, god.WithTransactionProvider(txtest.Passthrough{}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = tc.run(svc)
+			if !errors.Is(err, cause) || errors.Is(err, corecharacter.ErrNotFound) {
+				t.Fatalf("err = %v, want %v and not %v", err, cause, corecharacter.ErrNotFound)
+			}
+		})
+	}
+}
