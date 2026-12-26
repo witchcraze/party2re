@@ -6,6 +6,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -282,19 +283,17 @@ func hasFieldReference(target fieldTarget, repoFiles map[string][]byte, fileASTs
 	return false
 }
 
-// loadRepoFiles reads and parses all .go files across the repository once.
+// loadRepoFiles reads and parses all .go files across the repository once,
+// skipping baseline and gitignored directories via walkRepoDir.
 func loadRepoFiles(repoRoot string, fset *token.FileSet) (map[string][]byte, map[string]*ast.File, error) {
 	repoFiles := make(map[string][]byte)
 	fileASTs := make(map[string]*ast.File)
 
-	err := filepath.Walk(repoRoot, func(path string, info os.FileInfo, err error) error {
+	err := walkRepoDir(repoRoot, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		if info.IsDir() || !strings.HasSuffix(path, ".go") {
-			return nil
-		}
-		if strings.Contains(path, "vendor") || strings.Contains(path, ".git") {
+		if d.IsDir() || !strings.HasSuffix(path, ".go") {
 			return nil
 		}
 		data, readErr := os.ReadFile(path)
@@ -552,5 +551,48 @@ type RegularDTO struct {
 	}
 	if fieldMap["RegularDTO.ActiveField"] {
 		t.Error("expected RegularDTO.ActiveField to have HasOptOut = false")
+	}
+}
+
+func TestUnusedDefinitionsLoadRepoFilesExcludesIgnoredDirs(t *testing.T) {
+	tmpDir := t.TempDir()
+	write := func(rel, content string) {
+		t.Helper()
+		full := filepath.Join(tmpDir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	write(".gitignore", "ignored-local/\n")
+	write("internal/sample/sample.go", "package sample\n\nconst HiddenConst = 1\n\ntype SampleDTO struct {\n\tHiddenField string\n}\n")
+
+	ignoredDirs := []string{".git", "vendor", ".cache", ".worktrees/branch", "ignored-local"}
+	for _, dir := range ignoredDirs {
+		write(dir+"/ref.go", "package ignored\nimport \"sample\"\nvar _ = sample.HiddenConst\nvar _ = sample.SampleDTO{HiddenField: \"x\"}\n")
+		if err := os.Symlink("already-removed.go", filepath.Join(tmpDir, filepath.FromSlash(dir), "dangling.go")); err != nil {
+			t.Logf("symlink unsupported: %v", err)
+		}
+	}
+
+	fset := token.NewFileSet()
+	repoFiles, fileASTs, err := loadRepoFiles(tmpDir, fset)
+	if err != nil {
+		t.Fatalf("loadRepoFiles failed: %v", err)
+	}
+	if len(repoFiles) != 1 || repoFiles["internal/sample/sample.go"] == nil {
+		t.Fatalf("expected only internal/sample/sample.go to be loaded, got %v", repoFiles)
+	}
+
+	consts := collectTargetConstants(fileASTs, fset)
+	if len(consts) != 1 || hasConstReference(consts[0], repoFiles, fileASTs, fset) {
+		t.Errorf("expected HiddenConst to have no reference when only ignored directories reference it")
+	}
+	fields := collectTargetDTOFields(fileASTs, fset)
+	if len(fields) != 1 || hasFieldReference(fields[0], repoFiles, fileASTs, fset) {
+		t.Errorf("expected HiddenField to have no reference when only ignored directories reference it")
 	}
 }

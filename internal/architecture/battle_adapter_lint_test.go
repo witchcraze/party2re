@@ -6,6 +6,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -107,25 +108,17 @@ func checkFileBattleAdapterRules(fset *token.FileSet, node *ast.File, filename s
 	return violations
 }
 
-// TestBattleAdapterLint_NoDirectParticipantFromCharacterInFeatures scans all production Go code
-// across the repository to ensure no feature package directly invokes corebattle.ParticipantBuilder.FromCharacter
-// (or defensive guards for retired NewParticipantFromCharacter* helpers), enforcing .agents/rules/03-architecture.md §11.
-func TestBattleAdapterLint_NoDirectParticipantFromCharacterInFeatures(t *testing.T) {
-	repoRoot := "../.."
+func collectBattleAdapterViolations(repoRoot string) ([]battleAdapterViolation, error) {
 	fset := token.NewFileSet()
 	var allViolations []battleAdapterViolation
 
-	err := filepath.Walk(repoRoot, func(path string, info os.FileInfo, err error) error {
+	err := walkRepoDir(repoRoot, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		if info.IsDir() {
+		if d.IsDir() {
 			rel, _ := filepath.Rel(repoRoot, path)
-			rel = filepath.ToSlash(rel)
-			if rel == ".git" || rel == "vendor" || rel == ".cache" {
-				return filepath.SkipDir
-			}
-			if allowedBattleAdapterDirs[rel] {
+			if allowedBattleAdapterDirs[filepath.ToSlash(rel)] {
 				return filepath.SkipDir
 			}
 			return nil
@@ -158,6 +151,14 @@ func TestBattleAdapterLint_NoDirectParticipantFromCharacterInFeatures(t *testing
 		return nil
 	})
 
+	return allViolations, err
+}
+
+// TestBattleAdapterLint_NoDirectParticipantFromCharacterInFeatures scans all production Go code
+// across the repository to ensure no feature package directly invokes corebattle.ParticipantBuilder.FromCharacter
+// (or defensive guards for retired NewParticipantFromCharacter* helpers), enforcing .agents/rules/03-architecture.md §11.
+func TestBattleAdapterLint_NoDirectParticipantFromCharacterInFeatures(t *testing.T) {
+	allViolations, err := collectBattleAdapterViolations("../..")
 	if err != nil {
 		t.Fatalf("failed to walk repository directory: %v", err)
 	}
@@ -297,5 +298,41 @@ func CreateMonster() (corebattle.Participant, error) {
 				t.Errorf("expected %d violation(s), got %d: %+v", tt.expectCount, len(violations), violations)
 			}
 		})
+	}
+}
+
+func TestBattleAdapterLint_ExcludesIgnoredDirs(t *testing.T) {
+	tmpDir := t.TempDir()
+	write := func(rel, content string) {
+		t.Helper()
+		full := filepath.Join(tmpDir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	badCode := `package feature
+import corebattle "github.com/witchcraze/party2re/internal/core/battle"
+func bad(char any) any { return corebattle.NewParticipantBuilder("id").FromCharacter(char) }
+`
+	write(".gitignore", "ignored-local/\n")
+	write("internal/feature/bad.go", badCode)
+
+	for _, dir := range []string{".git", "vendor", ".cache", ".worktrees/branch", "ignored-local"} {
+		write(dir+"/internal/feature/bad.go", badCode)
+		if err := os.Symlink("already-removed.go", filepath.Join(tmpDir, filepath.FromSlash(dir), "dangling.go")); err != nil {
+			t.Logf("symlink unsupported: %v", err)
+		}
+	}
+
+	violations, err := collectBattleAdapterViolations(tmpDir)
+	if err != nil {
+		t.Fatalf("collectBattleAdapterViolations failed: %v", err)
+	}
+	if len(violations) != 1 || violations[0].file != "internal/feature/bad.go" {
+		t.Fatalf("expected exactly 1 violation in internal/feature/bad.go, got %+v", violations)
 	}
 }

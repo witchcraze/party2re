@@ -6,6 +6,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -139,22 +140,14 @@ func hasCaller(target methodTarget, repoFiles map[string][]byte) bool {
 }
 
 // collectRepoFiles walks repoRoot and reads all .go files into memory,
-// skipping ignored directories (.git, vendor, .cache).
+// skipping baseline and gitignored directories via walkRepoDir.
 func collectRepoFiles(repoRoot string) (map[string][]byte, error) {
 	repoFiles := make(map[string][]byte)
-	err := filepath.Walk(repoRoot, func(path string, info os.FileInfo, err error) error {
+	err := walkRepoDir(repoRoot, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		if info.IsDir() {
-			rel, _ := filepath.Rel(repoRoot, path)
-			rel = filepath.ToSlash(rel)
-			if rel == ".git" || rel == "vendor" || rel == ".cache" {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if !strings.HasSuffix(path, ".go") {
+		if d.IsDir() || !strings.HasSuffix(path, ".go") {
 			return nil
 		}
 		data, readErr := os.ReadFile(path)
@@ -243,11 +236,16 @@ func TestDeadCodeRepoWalkExcludesIgnoredDirs(t *testing.T) {
 		filepath.Join(tmpDir, ".cache"),
 		filepath.Join(tmpDir, ".git"),
 		filepath.Join(tmpDir, "vendor"),
+		filepath.Join(tmpDir, ".worktrees", "branch"),
+		filepath.Join(tmpDir, "ignored-local"),
 	}
 	for _, d := range dirs {
 		if err := os.MkdirAll(d, 0755); err != nil {
 			t.Fatalf("failed to create dir %s: %v", d, err)
 		}
+	}
+	if err := os.WriteFile(filepath.Join(tmpDir, ".gitignore"), []byte("ignored-local/\n"), 0644); err != nil {
+		t.Fatalf("failed to write .gitignore: %v", err)
 	}
 
 	repoSrc := `package sample
@@ -262,6 +260,8 @@ type ItemRepository interface {
 	CalledInScript() error
 	CalledInTest() error
 	CacheHidden() error
+	WorktreeHidden() error
+	GitignoredHidden() error
 	RealOrphan() error
 }
 `
@@ -310,21 +310,20 @@ func TestSample(t *testing.T) {
 	}
 
 	// Ignored directory contents:
-	// 1. .cache/probe.go referencing CacheHidden: must NOT count as caller
-	cacheSrc := `package cache
-
-import "sample"
-
-func cached(r sample.ItemRepository) {
-	_ = r.CacheHidden()
-}
-`
-	if err := os.WriteFile(filepath.Join(tmpDir, ".cache", "probe.go"), []byte(cacheSrc), 0644); err != nil {
-		t.Fatalf("failed to write cache probe.go: %v", err)
+	// 1. .cache, .worktrees, and .gitignore-matched dirs referencing methods must NOT count as callers
+	ignoredFiles := map[string]string{
+		filepath.Join(".cache", "probe.go"):               "package cache\nimport \"sample\"\nfunc f(r sample.ItemRepository) { _ = r.CacheHidden() }\n",
+		filepath.Join(".worktrees", "branch", "probe.go"): "package wt\nimport \"sample\"\nfunc f(r sample.ItemRepository) { _ = r.WorktreeHidden() }\n",
+		filepath.Join("ignored-local", "probe.go"):        "package local\nimport \"sample\"\nfunc f(r sample.ItemRepository) { _ = r.GitignoredHidden() }\n",
+	}
+	for rel, src := range ignoredFiles {
+		if err := os.WriteFile(filepath.Join(tmpDir, rel), []byte(src), 0644); err != nil {
+			t.Fatalf("failed to write %s: %v", rel, err)
+		}
 	}
 
-	// 2. Dangling symlinks in .cache, .git, vendor: deterministic reproduction of vanished build artifacts
-	for _, dir := range []string{".cache", ".git", "vendor"} {
+	// 2. Dangling symlinks in ignored dirs: deterministic reproduction of vanished build artifacts
+	for _, dir := range []string{".cache", ".git", "vendor", ".worktrees", "ignored-local"} {
 		symlinkPath := filepath.Join(tmpDir, dir, "dangling.go")
 		if err := os.Symlink("already-removed.go", symlinkPath); err != nil {
 			t.Logf("symlink not supported on this filesystem: %v", err)
@@ -335,8 +334,8 @@ func cached(r sample.ItemRepository) {
 	if err != nil {
 		t.Fatalf("collectTargetMethods failed: %v", err)
 	}
-	if len(targets) != 5 {
-		t.Fatalf("expected 5 target methods, got %d", len(targets))
+	if len(targets) != 7 {
+		t.Fatalf("expected 7 target methods, got %d", len(targets))
 	}
 
 	repoFiles, err := collectRepoFiles(tmpDir)
@@ -348,8 +347,10 @@ func cached(r sample.ItemRepository) {
 	for filePath := range repoFiles {
 		rel, _ := filepath.Rel(tmpDir, filePath)
 		relSlash := filepath.ToSlash(rel)
-		if strings.HasPrefix(relSlash, ".cache/") || strings.HasPrefix(relSlash, ".git/") || strings.HasPrefix(relSlash, "vendor/") {
-			t.Errorf("repoFiles contains file from ignored directory: %s", relSlash)
+		for _, prefix := range []string{".cache/", ".git/", "vendor/", ".worktrees/", "ignored-local/"} {
+			if strings.HasPrefix(relSlash, prefix) {
+				t.Errorf("repoFiles contains file from ignored directory: %s", relSlash)
+			}
 		}
 	}
 
@@ -360,8 +361,8 @@ func cached(r sample.ItemRepository) {
 		orphanSet[o] = true
 	}
 
-	// Must detect RealOrphan and CacheHidden
-	for _, expected := range []string{"RealOrphan", "CacheHidden"} {
+	// Must detect RealOrphan, CacheHidden, WorktreeHidden, and GitignoredHidden
+	for _, expected := range []string{"RealOrphan", "CacheHidden", "WorktreeHidden", "GitignoredHidden"} {
 		found := false
 		for o := range orphanSet {
 			if strings.Contains(o, expected) {
