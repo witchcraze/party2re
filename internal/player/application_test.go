@@ -43,21 +43,22 @@ func newPrehashedTestPlayer(t *testing.T, username string, now time.Time) corepl
 }
 
 type playerRepositoryStub struct {
-	mu             sync.Mutex
-	value          coreplayer.Player
-	players        []coreplayer.Player
-	saveErr        error
-	usernameErr    error
-	findByIDErr    error
-	deleteErr      error
-	listErr        error
-	banErr         error
-	countActiveErr error
-	activeCount    *int
-	lockErr        error
-	passwordErr    error
-	loginIP        string
-	loginAt        time.Time
+	mu                sync.Mutex
+	value             coreplayer.Player
+	players           []coreplayer.Player
+	saveErr           error
+	usernameErr       error
+	findByIDErr       error
+	deleteErr         error
+	listErr           error
+	banErr            error
+	countActiveErr    error
+	activeCount       *int
+	lockErr           error
+	passwordErr       error
+	loginIP           string
+	loginAt           time.Time
+	onUpdateLastLogin func()
 }
 
 func (r *playerRepositoryStub) Save(_ context.Context, p coreplayer.Player) error {
@@ -153,6 +154,9 @@ func (r *playerRepositoryStub) UpdateLastLogin(ctx context.Context, id string, i
 	if r.value.ID == id {
 		r.value.LastIP = ip
 		r.value.UpdatedAt = at
+	}
+	if r.onUpdateLastLogin != nil {
+		r.onUpdateLastLogin()
 	}
 	return nil
 }
@@ -1410,6 +1414,196 @@ func TestChangePassword(t *testing.T) {
 			if err := service.ChangePassword(ctx, original.ID, "caller", testPlayerPassword, next); !errors.Is(err, storeErr) {
 				t.Errorf("%s: err = %v, want %v", tc.name, err, storeErr)
 			}
+		}
+	})
+}
+
+type trackingSessionMapStub struct {
+	mu       sync.Mutex
+	sessions map[string]coreplayer.Session
+	savedIDs []string
+}
+
+func newTrackingSessionMapStub() *trackingSessionMapStub {
+	return &trackingSessionMapStub{sessions: make(map[string]coreplayer.Session)}
+}
+
+func (r *trackingSessionMapStub) Save(_ context.Context, s coreplayer.Session) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.sessions[s.ID] = s
+	r.savedIDs = append(r.savedIDs, s.ID)
+	return nil
+}
+
+func (r *trackingSessionMapStub) FindByID(_ context.Context, id string) (coreplayer.Session, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	s, ok := r.sessions[id]
+	if !ok {
+		return coreplayer.Session{}, coreplayer.ErrInvalidSession
+	}
+	return s, nil
+}
+
+func (r *trackingSessionMapStub) Revoke(ctx context.Context, id string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if _, ok := r.sessions[id]; !ok {
+		return coreplayer.ErrInvalidSession
+	}
+	delete(r.sessions, id)
+	return nil
+}
+
+func (r *trackingSessionMapStub) DeleteByPlayerID(_ context.Context, playerID string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for id, s := range r.sessions {
+		if s.PlayerID == playerID {
+			delete(r.sessions, id)
+		}
+	}
+	return nil
+}
+
+func (r *trackingSessionMapStub) RevokeOthers(_ context.Context, playerID, keepID string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for id, s := range r.sessions {
+		if s.PlayerID == playerID && id != keepID {
+			delete(r.sessions, id)
+		}
+	}
+	return nil
+}
+
+func TestLoginConcurrentPasswordChange(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	const next = "new-password-for-eve"
+
+	t.Run("revokes session opened with old password during concurrent ChangePassword", func(t *testing.T) {
+		t.Parallel()
+		player := newPrehashedTestPlayer(t, "eve", time.Now())
+		players := &playerRepositoryStub{value: player}
+		sessions := newTrackingSessionMapStub()
+		apiTokens := newAPITokenRepositoryStub()
+		svc, err := NewService(players, sessions, WithAPITokenRepository(apiTokens), WithTransactionProvider(txtest.Passthrough{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		// 1. Owner logs in with old password and holds an API token.
+		ownerSession, err := svc.Login(ctx, "eve", testPlayerPassword)
+		if err != nil {
+			t.Fatalf("owner login: %v", err)
+		}
+		_, plaintextToken, err := svc.IssueAPIToken(ctx, player.ID, nil)
+		if err != nil {
+			t.Fatalf("issue api token: %v", err)
+		}
+
+		// 2. Interleave ChangePassword after the second login verifies the old password and before sessions.Save.
+		var changeErr error
+		players.onUpdateLastLogin = func() {
+			players.onUpdateLastLogin = nil
+			changeErr = svc.ChangePassword(ctx, player.ID, ownerSession.ID, testPlayerPassword, next)
+		}
+
+		secondSession, err := svc.Login(ctx, "eve", testPlayerPassword, "127.0.0.1")
+		if changeErr != nil {
+			t.Fatalf("interleaved ChangePassword: %v", changeErr)
+		}
+		if !errors.Is(err, coreplayer.ErrAuthentication) || secondSession.ID != "" {
+			t.Fatalf("second login = %#v, %v; want empty session and ErrAuthentication", secondSession, err)
+		}
+		if len(sessions.savedIDs) != 2 {
+			t.Fatalf("expected 2 saved sessions, got %d", len(sessions.savedIDs))
+		}
+		leakedSessionID := sessions.savedIDs[1]
+		if _, err := svc.Authenticate(ctx, leakedSessionID); !errors.Is(err, coreplayer.ErrAuthentication) {
+			t.Fatalf("authenticate with revoked second session = %v, want ErrAuthentication", err)
+		}
+
+		// 3. Owner session and API token survive; ordinary login with new password works.
+		if _, err := svc.Authenticate(ctx, ownerSession.ID); err != nil {
+			t.Fatalf("owner session should survive: %v", err)
+		}
+		if _, err := svc.Authenticate(ctx, plaintextToken); err != nil {
+			t.Fatalf("api token should survive: %v", err)
+		}
+		freshSession, err := svc.Login(ctx, "eve", next)
+		if err != nil {
+			t.Fatalf("ordinary login with new password: %v", err)
+		}
+		if _, err := svc.Authenticate(ctx, freshSession.ID); err != nil {
+			t.Fatalf("authenticate with fresh session: %v", err)
+		}
+	})
+
+	t.Run("revokes session and returns error when post-save FindByID fails", func(t *testing.T) {
+		t.Parallel()
+		storeErr := errors.New("database unavailable")
+		for _, tc := range []struct {
+			name        string
+			findByIDErr error
+			wantErr     error
+		}{
+			{"storage error", storeErr, storeErr},
+			{"missing player", coreplayer.ErrPlayerNotFound, coreplayer.ErrAuthentication},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+				player := newPrehashedTestPlayer(t, "eve", time.Now())
+				players := &playerRepositoryStub{value: player, findByIDErr: tc.findByIDErr}
+				sessions := newTrackingSessionMapStub()
+				svc, err := NewService(players, sessions, WithTransactionProvider(txtest.Passthrough{}))
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				sess, err := svc.Login(ctx, "eve", testPlayerPassword)
+				if !errors.Is(err, tc.wantErr) || sess.ID != "" {
+					t.Fatalf("Login = %#v, %v; want empty session and %v", sess, err, tc.wantErr)
+				}
+				if len(sessions.savedIDs) != 1 {
+					t.Fatalf("expected 1 saved session, got %d", len(sessions.savedIDs))
+				}
+				if _, err := sessions.FindByID(ctx, sessions.savedIDs[0]); !errors.Is(err, coreplayer.ErrInvalidSession) {
+					t.Fatalf("saved session should have been revoked, FindByID err = %v", err)
+				}
+			})
+		}
+	})
+
+	t.Run("revokes session with detached context when caller ctx is canceled before post-save FindByID", func(t *testing.T) {
+		t.Parallel()
+		player := newPrehashedTestPlayer(t, "eve", time.Now())
+		loginCtx, cancel := context.WithCancel(ctx)
+		players := &playerRepositoryStub{
+			value:             player,
+			findByIDErr:       context.Canceled,
+			onUpdateLastLogin: cancel,
+		}
+		sessions := newTrackingSessionMapStub()
+		svc, err := NewService(players, sessions, WithTransactionProvider(txtest.Passthrough{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		sess, err := svc.Login(loginCtx, "eve", testPlayerPassword, "127.0.0.1")
+		if !errors.Is(err, context.Canceled) || sess.ID != "" {
+			t.Fatalf("Login = %#v, %v; want empty session and context.Canceled", sess, err)
+		}
+		if len(sessions.savedIDs) != 1 {
+			t.Fatalf("expected 1 saved session, got %d", len(sessions.savedIDs))
+		}
+		if _, err := sessions.FindByID(ctx, sessions.savedIDs[0]); !errors.Is(err, coreplayer.ErrInvalidSession) {
+			t.Fatalf("saved session should have been revoked despite canceled caller ctx, FindByID err = %v", err)
 		}
 	})
 }
