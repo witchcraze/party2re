@@ -1518,6 +1518,24 @@ func TestValidateTitleAndComment(t *testing.T) {
 	if err := contest.ValidateComment("すてき\r\nKa\u0301"); err != nil {
 		t.Errorf("ValidateComment stripped = %v, want nil", err)
 	}
+	for _, ok := range []string{
+		"",
+		"   ",
+		strings.Repeat("あ", 500),
+		strings.Repeat(`"`, 83) + "ab", // 83 * len("&quot;") + 2 = 500
+	} {
+		if err := contest.ValidateComment(ok); err != nil {
+			t.Errorf("ValidateComment(len=%d) = %v, want nil", len(ok), err)
+		}
+	}
+	for _, tooLong := range []string{
+		strings.Repeat("あ", 501),
+		strings.Repeat(`"`, 83) + "abc", // 83 * 6 + 3 = 501
+	} {
+		if err := contest.ValidateComment(tooLong); !errors.Is(err, contest.ErrCommentTooLong) {
+			t.Errorf("ValidateComment(len=%d) = %v, want ErrCommentTooLong", len(tooLong), err)
+		}
+	}
 	for bad, wantErr := range map[string]error{
 		"bad\x00":             validation.ErrControlCharacter,
 		"\t良い写真":              validation.ErrControlCharacter,

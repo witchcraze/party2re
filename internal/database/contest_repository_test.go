@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -476,5 +478,151 @@ func TestContestEntryTitleExactCollation(t *testing.T) {
 				t.Fatalf("duplicate title insert err = %v, want MySQL 1062", err)
 			}
 		})
+	}
+}
+
+func TestContestVoteComment500Chars(t *testing.T) {
+	db := database.CreateTestDatabase(t, "players", "characters", "character_depots", "contest_rounds", "contest_entries", "contest_votes")
+	ctx := t.Context()
+
+	charRepo, err := database.NewCharacterRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo, err := database.NewContestRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc, err := contest.NewService(charRepo, repo, contest.WithTransactionProvider(database.NewTransactionProvider(db)))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	author, err := database.CreateTestCharacter(ctx, db, "Author")
+	if err != nil {
+		t.Fatal(err)
+	}
+	voter, err := database.CreateTestCharacter(ctx, db, "Voter")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	now := time.Now().UTC().Truncate(time.Second)
+	const roundNum = 1
+	if err := repo.SaveRound(ctx, contest.ContestRound{
+		Round:     roundNum,
+		Status:    contest.StatusActive,
+		StartTime: now,
+		EndTime:   now.Add(10 * 24 * time.Hour),
+		CreatedAt: now,
+		UpdatedAt: now,
+	}); err != nil {
+		t.Fatalf("SaveRound failed: %v", err)
+	}
+	entry := contest.ContestEntry{
+		ID:            id.New(),
+		Round:         roundNum,
+		CharacterID:   author.ID,
+		CharacterName: author.Name,
+		Title:         "春の一枚",
+		PhotoID:       id.New(),
+		CreatedAt:     now,
+		UpdatedAt:     now,
+	}
+	if err := repo.SaveEntry(ctx, entry); err != nil {
+		t.Fatalf("SaveEntry failed: %v", err)
+	}
+
+	comment500 := strings.Repeat("あ", 500)
+	if _, err := svc.Vote(ctx, voter.ID, entry.ID, comment500); err != nil {
+		t.Fatalf("Vote(500 chars) failed: %v", err)
+	}
+
+	votes, err := repo.ListVotesByEntryID(ctx, entry.ID)
+	if err != nil || len(votes) != 1 || votes[0].Comment != comment500 {
+		t.Fatalf("ListVotesByEntryID = (%+v, %v), want 1 vote with 500-char comment", votes, err)
+	}
+
+	if err := repo.SaveRound(ctx, contest.ContestRound{
+		Round:     roundNum,
+		Status:    contest.StatusSettled,
+		StartTime: now,
+		EndTime:   now.Add(10 * 24 * time.Hour),
+		CreatedAt: now,
+		UpdatedAt: now,
+	}); err != nil {
+		t.Fatalf("SaveRound settled failed: %v", err)
+	}
+
+	_, pastEntries, err := svc.GetPastResults(ctx)
+	if err != nil || len(pastEntries) != 1 {
+		t.Fatalf("GetPastResults = (%+v, %v), want 1 entry", pastEntries, err)
+	}
+	wantComment := fmt.Sprintf("%s: %s", voter.Name, comment500)
+	if len(pastEntries[0].Comments) != 1 || pastEntries[0].Comments[0] != wantComment {
+		t.Fatalf("past results comments = %+v, want [%q]", pastEntries[0].Comments, wantComment)
+	}
+}
+
+func TestWidenContestVoteCommentMigration(t *testing.T) {
+	source, err := os.ReadFile(filepath.Join("..", "..", "migrations", "189_widen_contest_vote_comment.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	db := database.CreateTestDatabase(t)
+	ctx := t.Context()
+	for _, query := range []string{
+		"CREATE TABLE schema_migrations (version VARCHAR(255) PRIMARY KEY)",
+		"CREATE TABLE contest_votes (id CHAR(32) NOT NULL PRIMARY KEY, round INT NOT NULL, entry_id CHAR(32) NOT NULL, voter_character_id CHAR(32) NOT NULL, voter_character_name VARCHAR(64) NOT NULL, comment VARCHAR(255) NOT NULL DEFAULT '') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+		"INSERT INTO contest_votes (id, round, entry_id, voter_character_id, voter_character_name, comment) VALUES ('v01', 1, 'e01', 'c01', 'Voter', '既存コメント')",
+	} {
+		if _, err := db.ExecContext(ctx, query); err != nil {
+			t.Fatalf("%s: %v", query, err)
+		}
+	}
+
+	for range 2 {
+		for _, stmt := range strings.Split(string(source), ";") {
+			if query := strings.TrimSpace(stmt); query != "" {
+				if _, err := db.ExecContext(ctx, query); err != nil {
+					t.Fatalf("apply migration 189: %v", err)
+				}
+			}
+		}
+	}
+
+	var colType, nullable string
+	var colDefault string
+	if err := db.QueryRowContext(ctx, `
+		SELECT COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT
+		FROM information_schema.COLUMNS
+		WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'contest_votes' AND COLUMN_NAME = 'comment'
+	`).Scan(&colType, &nullable, &colDefault); err != nil {
+		t.Fatalf("inspect contest_votes.comment: %v", err)
+	}
+	if colType != "varchar(500)" || nullable != "NO" || (colDefault != "" && colDefault != "''") {
+		t.Fatalf("contest_votes.comment = (%s, nullable=%s, default=%q), want (varchar(500), nullable=NO, default='')",
+			colType, nullable, colDefault)
+	}
+
+	var preserved string
+	if err := db.QueryRowContext(ctx, `SELECT comment FROM contest_votes WHERE id = 'v01'`).Scan(&preserved); err != nil || preserved != "既存コメント" {
+		t.Fatalf("preserved comment = %q, %v; want %q", preserved, err, "既存コメント")
+	}
+
+	comment500 := strings.Repeat("あ", 500)
+	if _, err := db.ExecContext(ctx, `
+		INSERT INTO contest_votes (id, round, entry_id, voter_character_id, voter_character_name, comment)
+		VALUES ('v02', 1, 'e01', 'c02', 'Voter2', ?)
+	`, comment500); err != nil {
+		t.Fatalf("insert 500-char comment after migration: %v", err)
+	}
+
+	var applied int
+	if err := db.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM schema_migrations WHERE version = '189_widen_contest_vote_comment'
+	`).Scan(&applied); err != nil || applied != 1 {
+		t.Fatalf("schema_migrations count = %d, %v; want 1", applied, err)
 	}
 }

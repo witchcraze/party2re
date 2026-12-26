@@ -100,7 +100,7 @@ func (s *Service) BroadcastCallout(ctx context.Context, guildID string, senderID
 		return ErrCharacterNotFound
 	}
 
-	sanitizedMessage, err := validation.ValidateSingleLine(message, MaxNoticeLength)
+	sanitizedMessage, err := validation.ValidateLegacyComment(message, 500)
 	if err != nil {
 		if errors.Is(err, validation.ErrEmpty) {
 			return ErrEmptyCalloutMessage
