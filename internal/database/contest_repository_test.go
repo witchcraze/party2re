@@ -533,9 +533,10 @@ func TestContestVoteComment500Chars(t *testing.T) {
 		t.Fatalf("SaveEntry failed: %v", err)
 	}
 
-	comment500 := strings.Repeat("あ", 500)
-	if _, err := svc.Vote(ctx, voter.ID, entry.ID, comment500); err != nil {
-		t.Fatalf("Vote(500 chars) failed: %v", err)
+	// NFD voiced kana (か + U+3099) is 1000 runes before NFC, 500 runes after NFC.
+	comment500 := strings.Repeat("が", 500)
+	if _, err := svc.Vote(ctx, voter.ID, entry.ID, strings.Repeat("か\u3099", 500)); err != nil {
+		t.Fatalf("Vote(500 NFD chars) failed: %v", err)
 	}
 
 	votes, err := repo.ListVotesByEntryID(ctx, entry.ID)

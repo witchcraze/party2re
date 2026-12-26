@@ -275,7 +275,7 @@ func (s *Service) Vote(
 	if err := ValidateComment(comment); err != nil {
 		return ContestVote{}, err
 	}
-	comment = strings.TrimSpace(comment)
+	comment = validation.SanitizeText(comment)
 
 	var vote ContestVote
 	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
