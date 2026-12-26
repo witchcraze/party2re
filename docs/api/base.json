@@ -9258,7 +9258,7 @@
                       "description": "Recalled as the previous job; differs from job_id. The held recall_item is consumed and decides the memory kind.",
                       "x-source": [
                         {
-                          "list": "/scene/data/recall_jobs",
+                          "list": "/scene/data/recall_old_jobs",
                           "value": "job_id",
                           "label": [
                             "name"
@@ -23141,6 +23141,12 @@
               "$ref": "#/components/schemas/JobOption"
             }
           },
+          "recall_old_jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobOption"
+            }
+          },
           "recall_item": {
             "type": "string",
             "enum": [
@@ -23171,6 +23177,7 @@
           "agility",
           "jobs",
           "recall_jobs",
+          "recall_old_jobs",
           "future_memories"
         ]
       },

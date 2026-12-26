@@ -137,9 +137,6 @@ func (s *Service) ExchangeJob(ctx context.Context, characterID, targetJobID, tar
 	if err != nil {
 		return corecharacter.Character{}, corejob.CharacterJob{}, err
 	}
-	if targetOldDef.RequiredGender != "" && targetOldDef.RequiredGender != char.Gender {
-		return corecharacter.Character{}, corejob.CharacterJob{}, corejob.ErrJobUnavailable
-	}
 	if _, ok := state.SavedSP(targetJobID); !ok {
 		return corecharacter.Character{}, corejob.CharacterJob{}, corejob.ErrJobUnavailable
 	}
@@ -168,8 +165,7 @@ func (s *Service) ExchangeJob(ctx context.Context, characterID, targetJobID, tar
 	var updatedState corejob.CharacterJob
 	_, err = s.economy.ExecuteTransaction(ctx, req, func(tc *economy.TxContext) error {
 		if tc.Character.OverLevel || tc.Character.JobMemory != nil ||
-			(targetDef.RequiredGender != "" && targetDef.RequiredGender != tc.Character.Gender) ||
-			(targetOldDef.RequiredGender != "" && targetOldDef.RequiredGender != tc.Character.Gender) {
+			(targetDef.RequiredGender != "" && targetDef.RequiredGender != tc.Character.Gender) {
 			return corejob.ErrJobUnavailable
 		}
 		st, err := s.loadState(tc.Context, tc.Character)

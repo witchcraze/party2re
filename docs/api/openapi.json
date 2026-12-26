@@ -8453,7 +8453,7 @@
                           "label": [
                             "name"
                           ],
-                          "list": "/scene/data/recall_jobs",
+                          "list": "/scene/data/recall_old_jobs",
                           "value": "job_id"
                         }
                       ]
@@ -18176,6 +18176,12 @@
             },
             "type": "array"
           },
+          "recall_old_jobs": {
+            "items": {
+              "$ref": "#/components/schemas/JobOption"
+            },
+            "type": "array"
+          },
           "sp": {
             "type": "integer"
           }
@@ -18188,6 +18194,7 @@
           "agility",
           "jobs",
           "recall_jobs",
+          "recall_old_jobs",
           "future_memories"
         ],
         "type": "object"

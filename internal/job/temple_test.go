@@ -55,6 +55,9 @@ func TestTempleStatusListsAcceptedChoices(t *testing.T) {
 	if got := ids(status.Recallable); !slices.Equal(got, []string{"job-01", "job-05"}) {
 		t.Fatalf("recallable %v", got)
 	}
+	if got := ids(status.RecallOld); !slices.Equal(got, []string{"job-01", "job-05"}) {
+		t.Fatalf("recallOld %v", got)
+	}
 	if status.RecallItem != "item-168" || len(status.FutureMemories) != 1 {
 		t.Fatalf("item %q memories %v", status.RecallItem, status.FutureMemories)
 	}
@@ -220,7 +223,7 @@ func TestTempleStatusOffersNoChangeOrRecallDuringMemoryOrBelowLevel(t *testing.T
 	} {
 		svc, _ := templeService(t, char, "item-168")
 		status, err := svc.TempleStatus(context.Background(), char.ID)
-		if err != nil || len(status.Recallable) != 0 || (char.JobMemory != nil && len(status.Changeable) != 0) {
+		if err != nil || len(status.Recallable) != 0 || len(status.RecallOld) != 0 || (char.JobMemory != nil && len(status.Changeable) != 0) {
 			t.Fatalf("%+v: %v %v %v", char, err, ids(status.Changeable), ids(status.Recallable))
 		}
 	}
@@ -251,5 +254,74 @@ func TestExchangeJobRequiresAHeldRecallItem(t *testing.T) {
 	svc.inventories = &errInventoryRepoStub{findErr: sentinel}
 	if _, _, err := svc.ExchangeJob(context.Background(), char.ID, "job-01", "job-05"); !errors.Is(err, sentinel) {
 		t.Fatalf("read error: %v", err)
+	}
+}
+
+func TestTempleStatusRecallGenderListsAndCanRecall(t *testing.T) {
+	cases := []struct {
+		name           string
+		recorded       map[string]int
+		wantRecallable []string
+		wantRecallOld  []string
+		wantCanRecall  bool
+	}{
+		{
+			name:           "one matching and one opposite-gender recorded job allows recall",
+			recorded:       map[string]int{"job-02": 30, "job-14": 100},
+			wantRecallable: []string{"job-02"},
+			wantRecallOld:  []string{"job-02", "job-14"},
+			wantCanRecall:  true,
+		},
+		{
+			name:           "only opposite-gender recorded jobs hides recall",
+			recorded:       map[string]int{"job-14": 100, "job-16": 140},
+			wantRecallable: []string{},
+			wantRecallOld:  []string{"job-14", "job-16"},
+			wantCanRecall:  false,
+		},
+		{
+			name:           "single matching recorded job hides recall",
+			recorded:       map[string]int{"job-02": 30},
+			wantRecallable: []string{"job-02"},
+			wantRecallOld:  []string{"job-02"},
+			wantCanRecall:  false,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			char := corecharacter.Character{ID: "c1", JobID: "job-01", Level: 25, Gender: corecharacter.GenderMale}
+			state, _ := corejob.NewCharacterJob(char.ID, char.JobID)
+			state.RecordedJobSP = tc.recorded
+			for jobID := range tc.recorded {
+				state.History = append(state.History, corejob.Change{FromJobID: jobID, ToJobID: "job-01"})
+			}
+			inv, _ := coreinventory.New(char.ID)
+			crystal, _ := item.NewInstance("item-168", 1)
+			_ = inv.Add(crystal)
+
+			svc, err := NewService(
+				&repositoryStub{value: state},
+				WithCharacterRepository(&charRepoStub{char: char}),
+				WithInventoryRepository(&inventoryRepoStub{inventory: inv}),
+				WithFutureMemoryRepository(&futureMemoryRepoStub{}),
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+			status, err := svc.TempleStatus(context.Background(), char.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := ids(status.Recallable); !slices.Equal(got, tc.wantRecallable) {
+				t.Fatalf("Recallable = %v, want %v", got, tc.wantRecallable)
+			}
+			if got := ids(status.RecallOld); !slices.Equal(got, tc.wantRecallOld) {
+				t.Fatalf("RecallOld = %v, want %v", got, tc.wantRecallOld)
+			}
+			if status.CanRecall != tc.wantCanRecall {
+				t.Fatalf("CanRecall = %v, want %v", status.CanRecall, tc.wantCanRecall)
+			}
+		})
 	}
 }

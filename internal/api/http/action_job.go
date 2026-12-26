@@ -70,6 +70,7 @@ type JobTempleSceneData struct {
 	PreviousJob    *PreviousJob                `json:"previous_job,omitempty"`
 	Jobs           []JobOption                 `json:"jobs"`
 	RecallJobs     []JobOption                 `json:"recall_jobs"`
+	RecallOldJobs  []JobOption                 `json:"recall_old_jobs"`
 	RecallItem     string                      `json:"recall_item,omitempty"`
 	JobMemory      corecharacter.JobMemoryKind `json:"job_memory,omitempty"`
 	FutureMemories []JobFutureMemory           `json:"future_memories"`
@@ -156,7 +157,7 @@ func (h *Handler) jobTempleSceneData(ctx context.Context, r playercontext.Result
 		return nil, err
 	}
 	char := r.Snapshot.Character
-	data := JobTempleSceneData{Parent: "town", StoredStats: storedStats(char), Jobs: jobOptions(status.Changeable), RecallJobs: jobOptions(status.Recallable),
+	data := JobTempleSceneData{Parent: "town", StoredStats: storedStats(char), Jobs: jobOptions(status.Changeable), RecallJobs: jobOptions(status.Recallable), RecallOldJobs: jobOptions(status.RecallOld),
 		RecallItem: status.RecallItem, FutureMemories: make([]JobFutureMemory, 0, len(status.FutureMemories)),
 		canRecall: status.CanRecall, canRestore: status.CanRestore, canRecallFuture: status.CanRecallFuture}
 	if char.OldJobID != "" {
