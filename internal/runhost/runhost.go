@@ -395,6 +395,7 @@ type Common struct {
 	// own number of seconds.
 	Speeds      map[int]time.Duration
 	PublishKick placelog.KickPublisher
+	Names       *QuestNames
 	Clock       Clock
 	RNG         random.Generator
 	CheckEntry  func(context.Context, string) error
@@ -447,7 +448,7 @@ type Service[R any, P Snapshot[R]] struct {
 func NewService[R any, P Snapshot[R]](cfg Config[R]) (*Service[R, P], error) {
 	if cfg.Kind == "" || cfg.Store == nil || cfg.Characters == nil || cfg.Inventories == nil || cfg.Builder == nil || cfg.Settler == nil || cfg.Jobs == nil || cfg.ExitEffects == nil || cfg.Clock == nil || cfg.Penalty == nil || cfg.Room == nil ||
 		cfg.JobAssetRunner == nil || cfg.JobAssetHelpers == nil || cfg.JobAssetDepots == nil || cfg.JobAssetEquipment == nil ||
-		cfg.Activity == nil || cfg.ActionWait == nil || cfg.PublishKick == nil || cfg.WaitingLog == nil || cfg.CheckEntry == nil || cfg.Blessings == nil || cfg.Appearances == nil {
+		cfg.Activity == nil || cfg.ActionWait == nil || cfg.PublishKick == nil || cfg.Names == nil || cfg.WaitingLog == nil || cfg.CheckEntry == nil || cfg.Blessings == nil || cfg.Appearances == nil {
 		return nil, ErrMissingDependency
 	}
 	if cfg.RNG == nil {
@@ -458,13 +459,6 @@ func NewService[R any, P Snapshot[R]](cfg Config[R]) (*Service[R, P], error) {
 	}
 	cfg.Idle = cfg.Idle.OrDefault()
 	return &Service[R, P]{cfg: cfg}, nil
-}
-
-func (s *Service[R, P]) maxMembers() int {
-	if s.cfg.MaxMembers > 0 {
-		return s.cfg.MaxMembers
-	}
-	return 4
 }
 
 // ID derives a run identity from an admission generation.

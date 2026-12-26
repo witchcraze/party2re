@@ -21,6 +21,8 @@ const (
 	CategoryDungeonOnce = "dungeon_once"
 	// CategoryActionWait is the legacy per-action wait ($m{wt}, lib/system.cgi:637-655).
 	CategoryActionWait = "action_wait"
+	// CategoryQuestName serializes quest creations under one name.
+	CategoryQuestName = "quest_name"
 	// DefaultKickWait is the action wait a kick imposes (lib/_skill.cgi:815, lib/_casino.cgi:167).
 	DefaultKickWait = time.Minute
 )

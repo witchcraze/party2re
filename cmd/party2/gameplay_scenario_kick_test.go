@@ -22,18 +22,19 @@ import (
 func TestGameplayScenario_RoundZeroRunKick(t *testing.T) {
 	t.Parallel()
 	a := newScenarioApp(t)
+	questRoom := questName("kickers")
 	a.kickWait = 90 * time.Second
 	a.restart()
 	leaderToken, leader := a.register()
 	memberToken, member := a.register()
 
 	a.enter(leaderToken, leader, a.context(leaderToken, leader), "quest")
-	a.offered(leaderToken, leader, a.context(leaderToken, leader), "party_create", map[string]any{"name": "kickers", "stage_id": "stage-00", "speed": 3, "max_members": 4}, http.StatusOK)
+	a.offered(leaderToken, leader, a.context(leaderToken, leader), "party_create", map[string]any{"name": questRoom, "stage_id": "stage-00", "speed": 3, "max_members": 4}, http.StatusOK)
 	quest := a.enter(memberToken, member, a.context(memberToken, member), "quest")
 	parties := sceneData[struct {
 		Parties []questPartyRow `json:"parties"`
 	}](t, quest).Parties
-	i := slices.IndexFunc(parties, func(p questPartyRow) bool { return p.Name == "kickers" })
+	i := slices.IndexFunc(parties, func(p questPartyRow) bool { return p.Name == questRoom })
 	if i < 0 {
 		t.Fatalf("lobby not listed: %+v", parties)
 	}
@@ -66,7 +67,7 @@ func TestGameplayScenario_RoundZeroRunKick(t *testing.T) {
 		Name string `json:"name"`
 		Text string `json:"text"`
 	}) bool {
-		return strings.HasPrefix(row.Text, "kickersのリーダー") && strings.HasSuffix(row.Text, "により部屋から外されました。")
+		return strings.HasPrefix(row.Text, questRoom+"のリーダー") && strings.HasSuffix(row.Text, "により部屋から外されました。")
 	}) {
 		t.Fatalf("quest place after kick: %+v", back.Scene)
 	}

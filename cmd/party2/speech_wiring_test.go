@@ -69,7 +69,7 @@ func TestSpeechServiceProductionWiringWithoutHTTP(t *testing.T) {
 
 	// 2. Waiting Adventure party lobby: admission, publish-before-renew, invite recording, and concurrent access.
 	created, err := f.cmbt.party.CreateParty(ctx, f.char.ID, party.CreatePartyRequest{
-		Name: "SpeechParty", StageID: "stage-00", Speed: 18, MaxMembers: 4, AllowSpectators: false,
+		Name: questName("SpeechParty"), StageID: "stage-00", Speed: 18, MaxMembers: 4, AllowSpectators: false,
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -1159,6 +1159,7 @@
   "error.PVP_TEAMS_NOT_CONFIGURED": "Some players have not chosen a team yet.",
   "error.PVP_TRANSITION_CONFLICT": "PvP room changed; refresh before retrying.",
   "error.PVP_UNCONSCIOUS": "Recover your HP first.",
+  "error.QUEST_NAME_TAKEN": "A quest with that name already exists. Choose another name.",
   "error.RECIPIENT_NOT_FOUND": "That player does not exist.",
   "error.RESCUE_ACTIVITY_REMAINING": "Feature activity remains; finish or recover it through its own actions.",
   "error.RESCUE_INVALID_CHARACTER_ID": "Invalid rescue character ID.",

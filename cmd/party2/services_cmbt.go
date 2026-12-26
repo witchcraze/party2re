@@ -129,6 +129,17 @@ func newCmbtServices(
 	if err != nil {
 		return nil, err
 	}
+	gvgRoomRepo, err := gvg.NewValkeyRoomRepository(valkeyClient, gvg.WithRepositoryIdle(soc.roomIdle))
+	if err != nil {
+		return nil, err
+	}
+	partyRepo := party.NewValkeyRepository(valkeyClient, party.WithLobbyIdle(soc.roomIdle))
+	sqlNames, err := database.NewQuestNameRepository(db)
+	if err != nil {
+		return nil, err
+	}
+	questNames := runhost.NewQuestNames(soc.timer, partyRepo.NameInUse, gvgRoomRepo.NameInUse, sqlNames.InUse)
+
 	pvpService, err := pvp.NewService(
 		pvpRoomRepo,
 		normalWriter(core),
@@ -142,12 +153,8 @@ func newCmbtServices(
 		pvp.WithKickWait(soc.kickWait),
 		pvp.WithRoomIdle(soc.roomIdle),
 		pvp.WithKickLog(soc.kickLog.Publish),
+		pvp.WithQuestNames(questNames),
 	)
-	if err != nil {
-		return nil, err
-	}
-
-	gvgRoomRepo, err := gvg.NewValkeyRoomRepository(valkeyClient, gvg.WithRepositoryIdle(soc.roomIdle))
 	if err != nil {
 		return nil, err
 	}
@@ -170,6 +177,7 @@ func newCmbtServices(
 		gvg.WithKickWait(soc.kickWait),
 		gvg.WithRoomIdle(soc.roomIdle),
 		gvg.WithKickLog(soc.kickLog.Publish),
+		gvg.WithQuestNames(questNames),
 	)
 	if err != nil {
 		return nil, err
@@ -220,7 +228,6 @@ func newCmbtServices(
 	if err != nil {
 		return nil, err
 	}
-	partyRepo := party.NewValkeyRepository(valkeyClient, party.WithLobbyIdle(soc.roomIdle))
 	onceQuota := timer.NewOnceQuota(soc.timer)
 	dungeonStages := &dungeonLobbyStages{}
 	var partyService *party.Service
@@ -245,6 +252,7 @@ func newCmbtServices(
 		party.WithKickWait(soc.kickWait),
 		party.WithRoomIdle(soc.roomIdle),
 		party.WithKickLog(partyKicks.Publish),
+		party.WithQuestNames(questNames),
 	)
 	if err != nil {
 		return nil, err
@@ -277,7 +285,7 @@ func newCmbtServices(
 	}
 	shared := runhost.Common{
 		Characters: core.charRepo, Inventories: core.invRepo, Builder: battleAdapter, Settler: battleAdapter, Appearances: appearances,
-		Jobs: core.jobCatalog, Penalty: soc.timer, Activity: core.activity, ActionWait: soc.actionWait, KickWait: soc.kickWait, Idle: soc.roomIdle, Speeds: soc.battleSpeeds, PublishKick: soc.kickLog.Publish, Clock: adventure.RealClock{},
+		Jobs: core.jobCatalog, Penalty: soc.timer, Activity: core.activity, ActionWait: soc.actionWait, KickWait: soc.kickWait, Idle: soc.roomIdle, Speeds: soc.battleSpeeds, PublishKick: soc.kickLog.Publish, Names: questNames, Clock: adventure.RealClock{},
 		JobAssetRunner: core.economy, JobAssetDepots: econ.depotRepo, JobAssetEquipment: econ.equipRepo,
 	}
 	// A waiting room's log opens its run's log (_battle.cgi:20).

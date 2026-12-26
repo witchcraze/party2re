@@ -9,7 +9,6 @@ import (
 
 	"github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	"github.com/witchcraze/party2re/internal/validation"
 )
 
 const (
@@ -160,14 +159,6 @@ func newSummary(p Party, joinOrder []Member) PartySummary {
 		Status:            p.Status,
 		CreatedAt:         p.CreatedAt,
 	}
-}
-
-// ValidatePartyName verifies party name constraints (quest.cgi:551–561).
-func ValidatePartyName(name string) error {
-	if _, err := validation.ValidateQuestName(name); err != nil {
-		return ErrInvalidPartyName
-	}
-	return nil
 }
 
 // ValidateNeedJoin validates participation condition constraints (quest.cgi).

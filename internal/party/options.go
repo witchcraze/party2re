@@ -7,6 +7,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/placelog"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 // Option configures Service dependencies.
@@ -37,6 +38,13 @@ func WithKickWait(wait time.Duration) Option {
 func WithKickLog(publish placelog.KickPublisher) Option {
 	return func(s *Service) {
 		s.publishKick = publish
+	}
+}
+
+// WithQuestNames configures the name rule shared by every quest kind.
+func WithQuestNames(names *runhost.QuestNames) Option {
+	return func(s *Service) {
+		s.names = names
 	}
 }
 

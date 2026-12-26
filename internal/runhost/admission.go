@@ -314,6 +314,11 @@ func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission, a
 			actor.TeamID = "allies"
 			r.Battle.Actors = append(r.Battle.Actors, actor)
 		}
+		if a.PartyID == "" {
+			if err := s.cfg.Names.CheckFree(ctx, a.Name); err != nil {
+				return err
+			}
+		}
 		if release, err = s.cfg.Room.Open(ctx, &run); err != nil {
 			return err
 		}
@@ -356,7 +361,9 @@ func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission, a
 		// Every solo start after retirement gets a new run ID; startKey deduplicates retries within retention.
 		startKey := s.ID(a.Generation)
 		newRunID := s.ID(a.Generation + ":" + id.New())
-		err = s.cfg.Store.WithSoloStartForUpdate(ctx, startKey, newRunID, admit)
+		err = s.cfg.Names.Hold(ctx, a.Name, func(ctx context.Context) error {
+			return s.cfg.Store.WithSoloStartForUpdate(ctx, startKey, newRunID, admit)
+		})
 	} else {
 		runID := s.ID(a.Generation)
 		err = s.cfg.Store.WithRunForUpdate(ctx, runID, true, func(ctx context.Context) error {
@@ -383,6 +390,13 @@ func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission, a
 		resolved.SoloAnnouncement = announced
 	}
 	return resolved, nil
+}
+
+func (s *Service[R, P]) maxMembers() int {
+	if s.cfg.MaxMembers > 0 {
+		return s.cfg.MaxMembers
+	}
+	return 4
 }
 
 func (s *Service[R, P]) actorRun(r *State, actor string, now time.Time) *ActorRun {

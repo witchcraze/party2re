@@ -234,6 +234,7 @@ func TestNewServiceRequiresDependencies(t *testing.T) {
 		"equipment":    func(c *runhost.Config[sysRun]) { c.JobAssetEquipment = nil },
 		"activity":     func(c *runhost.Config[sysRun]) { c.Activity = nil },
 		"action wait":  func(c *runhost.Config[sysRun]) { c.ActionWait = nil },
+		"quest names":  func(c *runhost.Config[sysRun]) { c.Names = nil },
 		"waiting log":  func(c *runhost.Config[sysRun]) { c.WaitingLog = nil },
 		"check entry":  func(c *runhost.Config[sysRun]) { c.CheckEntry = nil },
 		"blessings":    func(c *runhost.Config[sysRun]) { c.Blessings = nil },

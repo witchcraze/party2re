@@ -85,6 +85,11 @@ func WithKickLog(publish placelog.KickPublisher) Option {
 	}
 }
 
+// WithQuestNames configures the name rule shared by every quest kind.
+func WithQuestNames(names *runhost.QuestNames) Option {
+	return func(s *Service) { s.names = names }
+}
+
 type Service struct {
 	repo               RoomRepository
 	characters         CharacterRepository
@@ -99,6 +104,7 @@ type Service struct {
 	kickWait           time.Duration
 	idle               timer.RoomIdle
 	publishKick        placelog.KickPublisher
+	names              *runhost.QuestNames
 	onRecoveredLeave   func(context.Context, RecoveredLeave)
 	entryCheck         func(context.Context, string) error
 	clock              func() time.Time
@@ -143,7 +149,7 @@ func NewService(
 		opt(svc)
 	}
 	if svc.txProvider == nil || svc.transitions == nil || svc.settler == nil || svc.participantBuilder == nil ||
-		svc.timers == nil || svc.activity == nil || svc.actionWait == nil || svc.publishKick == nil {
+		svc.timers == nil || svc.activity == nil || svc.actionWait == nil || svc.publishKick == nil || svc.names == nil {
 		return nil, ErrInvalidDependencies
 	}
 
@@ -270,9 +276,14 @@ func (s *Service) CreateRoom(ctx context.Context, characterID string, req Create
 
 	members := []RoomMember{leaderMember}
 	detail := RoomDetail{Room: room, Members: members}
-	if err := s.repo.WithRoomLock(ctx, roomID, func(lockedCtx context.Context) error {
-		return s.commitTransition(lockedCtx, Transition{Kind: TransitionCreate, ActorID: char.ID, Detail: detail, AddedID: char.ID, LastActivityAt: now}, func(txCtx context.Context) error {
-			return s.deductBet(txCtx, char.ID, req.Bet)
+	if err := s.names.Hold(ctx, name, func(ctx context.Context) error {
+		if err := s.names.CheckFree(ctx, name); err != nil {
+			return err
+		}
+		return s.repo.WithRoomLock(ctx, roomID, func(lockedCtx context.Context) error {
+			return s.commitTransition(lockedCtx, Transition{Kind: TransitionCreate, ActorID: char.ID, Detail: detail, AddedID: char.ID, LastActivityAt: now}, func(txCtx context.Context) error {
+				return s.deductBet(txCtx, char.ID, req.Bet)
+			})
 		})
 	}); err != nil {
 		return RoomDetail{}, err

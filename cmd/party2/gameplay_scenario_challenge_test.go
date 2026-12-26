@@ -20,13 +20,14 @@ import (
 func TestGameplayScenario_ChallengeRoomLobby(t *testing.T) {
 	t.Parallel()
 	a := newScenarioApp(t)
+	questRoom := questName("trial")
 	leaderToken, leader := a.register()
 	memberToken, member := a.register()
 	thirdToken, third := a.register()
 	ctx := context.Background()
 
 	// Stage 1 needs one job change from its creator (quest.cgi:710–712).
-	create := map[string]any{"name": "trial", "stage_id": "1", "speed": 3}
+	create := map[string]any{"name": questRoom, "stage_id": "1", "speed": 3}
 	quest := a.enter(leaderToken, leader, a.context(leaderToken, leader), "quest")
 	if out := a.offered(leaderToken, leader, quest, "challenge_create", create, http.StatusUnprocessableEntity); out.Error.Code != "PARTY_STAGE_UNAVAILABLE" {
 		t.Fatalf("job-level gate: %+v", out.Error)
@@ -42,7 +43,7 @@ func TestGameplayScenario_ChallengeRoomLobby(t *testing.T) {
 		parties := sceneData[struct {
 			Parties []questPartyRow `json:"parties"`
 		}](t, quest).Parties
-		i := slices.IndexFunc(parties, func(p questPartyRow) bool { return p.Name == "trial" })
+		i := slices.IndexFunc(parties, func(p questPartyRow) bool { return p.Name == questRoom })
 		if i < 0 {
 			t.Fatalf("room not listed: %+v", parties)
 		}
@@ -88,7 +89,7 @@ func TestGameplayScenario_ChallengeRoomLobby(t *testing.T) {
 	list := sceneData[struct {
 		Parties []questPartyRow `json:"parties"`
 	}](t, a.command(thirdToken, third, "scene_back", map[string]any{}, http.StatusOK).Context).Parties
-	if i := slices.IndexFunc(list, func(p questPartyRow) bool { return p.Name == "trial" }); runs != 0 || i < 0 || len(list[i].MemberNames) != 2 {
+	if i := slices.IndexFunc(list, func(p questPartyRow) bool { return p.Name == questRoom }); runs != 0 || i < 0 || len(list[i].MemberNames) != 2 {
 		t.Fatalf("rejected start changed state: runs=%d rooms=%+v", runs, list)
 	}
 }

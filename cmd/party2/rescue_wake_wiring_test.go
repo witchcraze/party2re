@@ -188,7 +188,7 @@ func TestRescuePenaltyWakeProductionWiring(t *testing.T) {
 			t.Fatal(err)
 		}
 		entry, err := f.cmbt.normal.Enroll(ctx, f.char.PlayerID, id.New(), runhost.Admission{
-			ActorID: actor, Name: "InRunResume", StageID: adventure.StarterAdventure, Mode: adventure.CrawlModeNormal, Speed: 18,
+			ActorID: actor, Name: questName("InRunResume"), StageID: adventure.StarterAdventure, Mode: adventure.CrawlModeNormal, Speed: 18,
 		})
 		if err != nil {
 			t.Fatalf("enroll normal run: %v", err)

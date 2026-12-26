@@ -273,6 +273,8 @@ func pvpEntryRejection(err error) (int, ErrorDetail) {
 		return http.StatusConflict, ErrorDetail{Code: "PVP_ACTOR_BUSY", Message: "Character is already in a room or another activity."}
 	case errors.Is(err, pvp.ErrTransitionConflict):
 		return http.StatusConflict, ErrorDetail{Code: "PVP_TRANSITION_CONFLICT", Message: "PvP room changed; refresh before retrying."}
+	case errors.Is(err, runhost.ErrNameTaken):
+		return questNameTakenRejection()
 	case errors.Is(err, pvp.ErrInsufficientBetFunds):
 		return unprocessable("PVP_INSUFFICIENT_BET", "You do not have enough gold for this arena's bet.")
 	case errors.Is(err, pvp.ErrCharacterUnconscious):

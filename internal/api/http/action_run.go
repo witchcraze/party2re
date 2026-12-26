@@ -425,6 +425,8 @@ func runRejection(err error) (int, ErrorDetail) {
 		return http.StatusBadRequest, ErrorDetail{Code: "INVALID_ACTION_PARAMS", Message: "Invalid action parameters."}
 	case errors.Is(err, runhost.ErrConflict):
 		return conflict("RUN_CONFLICT", "The run changed or the command identity was reused with other input. Observe again.")
+	case errors.Is(err, runhost.ErrNameTaken):
+		return questNameTakenRejection()
 	case errors.Is(err, runhost.ErrCooldown):
 		return conflict("RUN_COOLDOWN", "Wait before performing another action.")
 	case errors.Is(err, runhost.ErrBusy), errors.Is(err, party.ErrMemberBusy), errors.Is(err, party.ErrAlreadyInParty):

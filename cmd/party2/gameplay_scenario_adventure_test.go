@@ -254,7 +254,7 @@ func TestGameplayScenario_NormalAdventureSoloRun(t *testing.T) {
 
 	a.enter(token, hero, a.context(token, hero), "quest")
 	quest := a.runContext(token, hero)
-	started := a.runCommand(token, hero, quest, "adventure_start", map[string]any{"name": "solo-quest", "stage_id": requireQuestStageID(t, quest.Scene.Data.Stages, "stage-00"), "speed": 3, "command_id": "start-1"}, http.StatusOK)
+	started := a.runCommand(token, hero, quest, "adventure_start", map[string]any{"name": questName("solo-quest"), "stage_id": requireQuestStageID(t, quest.Scene.Data.Stages, "stage-00"), "speed": 3, "command_id": "start-1"}, http.StatusOK)
 	run := started.Context.Scene.Data.Run
 	if started.Result.Version != 1 || started.Result.Round != 0 || run == nil || run.Round != 0 || run.LeaderID != hero ||
 		slices.ContainsFunc(run.Actors, func(a struct {
@@ -381,6 +381,7 @@ func TestGameplayScenario_NormalAdventureSoloRun(t *testing.T) {
 func TestGameplayScenario_NormalAdventurePartyRun(t *testing.T) {
 	t.Parallel()
 	a := newScenarioApp(t)
+	questRoom := questName("scenario")
 	leaderToken, leader := a.register()
 	memberToken, member := a.register()
 
@@ -391,12 +392,12 @@ func TestGameplayScenario_NormalAdventurePartyRun(t *testing.T) {
 	}
 	// Both meet at 冒険に出る: the leader creates, the member selects the lobby and joins.
 	leaderQuest := a.enter(leaderToken, leader, a.context(leaderToken, leader), "quest")
-	a.offered(leaderToken, leader, leaderQuest, "party_create", map[string]any{"name": "scenario", "stage_id": offeredQuestStageID(t, leaderQuest, "stage-01"), "speed": 3, "max_members": 4}, http.StatusOK)
+	a.offered(leaderToken, leader, leaderQuest, "party_create", map[string]any{"name": questRoom, "stage_id": offeredQuestStageID(t, leaderQuest, "stage-01"), "speed": 3, "max_members": 4}, http.StatusOK)
 	quest := a.enter(memberToken, member, a.context(memberToken, member), "quest")
 	parties := sceneData[struct {
 		Parties []questPartyRow `json:"parties"`
 	}](t, quest).Parties
-	i := slices.IndexFunc(parties, func(p questPartyRow) bool { return p.Name == "scenario" })
+	i := slices.IndexFunc(parties, func(p questPartyRow) bool { return p.Name == questRoom })
 	if i < 0 || len(parties[i].MemberNames) != 1 {
 		t.Fatalf("lobby not listed: %+v", parties)
 	}
@@ -432,7 +433,7 @@ func TestGameplayScenario_NormalAdventurePartyRun(t *testing.T) {
 		MemberNames []string `json:"member_names"`
 		MaxMembers  int      `json:"max_members"`
 	}) bool {
-		return r.Name == "scenario"
+		return r.Name == questRoom
 	}); j < 0 || len(runs[j].MemberNames) != 2 || runs[j].MaxMembers != 4 || runs[j].StageName == "" {
 		t.Fatalf("run not listed: %+v", runs)
 	}
@@ -509,7 +510,7 @@ func TestGameplayScenario_NormalAdventurePartyRun(t *testing.T) {
 	if !quest.offers("party_create") {
 		quest = a.enter(leaderToken, leader, quest, "quest")
 	}
-	a.offered(leaderToken, leader, quest, "party_create", map[string]any{"name": "next-lobby", "stage_id": offeredQuestStageID(t, quest, "stage-00"), "speed": 3, "max_members": 4}, http.StatusOK)
+	a.offered(leaderToken, leader, quest, "party_create", map[string]any{"name": questName("next-lobby"), "stage_id": offeredQuestStageID(t, quest, "stage-00"), "speed": 3, "max_members": 4}, http.StatusOK)
 	defer func() {
 		a.resetRateLimits(leaderToken)
 		a.elapseActionWait(leader)

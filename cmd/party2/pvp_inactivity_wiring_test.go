@@ -56,7 +56,7 @@ func TestPvPInactivityProductionWiring(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	room, err := f.cmbt.pvp.CreateRoom(ctx, f.char.ID, pvp.CreateRoomRequest{Name: "ProdIdle", Bet: 100})
+	room, err := f.cmbt.pvp.CreateRoom(ctx, f.char.ID, pvp.CreateRoomRequest{Name: questName("ProdIdle"), Bet: 100})
 	if err != nil {
 		t.Fatalf("CreateRoom: %v", err)
 	}

@@ -334,6 +334,8 @@ func partyLobbyRejection(err error) (int, ErrorDetail) {
 		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_STAGE_UNAVAILABLE", Message: "That quest stage is not available."}
 	case errors.Is(err, adventure.ErrCrawlModeLocked):
 		return adventureActionRejection(err)
+	case errors.Is(err, runhost.ErrNameTaken):
+		return questNameTakenRejection()
 	case errors.Is(err, timer.ErrOnceQuotaUsed):
 		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_DAILY_ONCE_USED", Message: onceQuotaUsedMessage}
 	default:

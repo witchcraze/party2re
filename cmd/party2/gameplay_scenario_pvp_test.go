@@ -122,6 +122,7 @@ func assertMatchBattleRows(t *testing.T, a *scenarioApp, runID, leader, rival st
 func TestGameplayScenario_PvPMatch(t *testing.T) {
 	t.Parallel()
 	a := newScenarioApp(t)
+	questRoom := questName("arena")
 	leaderPlayer, leaderName, leaderToken, leader := a.registerAccountViaHTTP(true)
 	rivalPlayer, _, rivalToken, rival := a.registerAccount(false)
 	ctx := context.Background()
@@ -137,7 +138,7 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 	changeCharacters := prepareMatchBattleRows(t, a, leader, rival)
 
 	// ＠とうぎじょう and ＠さんか from the quest list, then ＠ぱーてぃー in the lobby.
-	created := a.offered(leaderToken, leader, a.enter(leaderToken, leader, a.context(leaderToken, leader), "quest"), "pvp_create", map[string]any{"name": "arena", "password": "pw", "bet": 100, "max_members": 2, "target_wins": 2}, http.StatusOK)
+	created := a.offered(leaderToken, leader, a.enter(leaderToken, leader, a.context(leaderToken, leader), "quest"), "pvp_create", map[string]any{"name": questRoom, "password": "pw", "bet": 100, "max_members": 2, "target_wins": 2}, http.StatusOK)
 	var room pvp.RoomDetail
 	if err := json.Unmarshal(created.Result, &room); err != nil {
 		t.Fatal(err)
@@ -160,12 +161,12 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 		t.Fatalf("member's first かいし: %+v", early.Error)
 	}
 	lobby := a.runContext(leaderToken, leader)
-	if room := lobby.Scene.Data.PvP; lobby.Scene.Title != "arena(2先勝) 0回戦目" || room == nil || len(room.Actors) != 2 || room.Actors[0].ID != leader || !room.Actors[0].Leader || room.Actors[0].TeamID != pvp.ColorRed || room.Actors[1].TeamID != pvp.ColorBlue {
+	if room := lobby.Scene.Data.PvP; lobby.Scene.Title != questRoom+"(2先勝) 0回戦目" || room == nil || len(room.Actors) != 2 || room.Actors[0].ID != leader || !room.Actors[0].Leader || room.Actors[0].TeamID != pvp.ColorRed || room.Actors[1].TeamID != pvp.ColorBlue {
 		t.Fatalf("lobby: %+v", lobby.Scene)
 	}
 	// 見学可 is on by default, and a full room still admits a spectator.
 	watcherToken, watcher := a.register()
-	a.spectateWaitingMatch(watcherToken, watcher, pvp.DefaultRoomKeyPrefix+roomID, roomID, "arena(2先勝) 0回戦目", 2)
+	a.spectateWaitingMatch(watcherToken, watcher, pvp.DefaultRoomKeyPrefix+roomID, roomID, questRoom+"(2先勝) 0回戦目", 2)
 	client := a.valkey
 	a.valkey = failPvPRoomDelete{Client: client, key: pvp.DefaultRoomKeyPrefix + roomID}
 	a.restart()
@@ -226,7 +227,7 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 	if started.Result.Round != 1 || run == nil || run.RunID != started.Result.RunID || run.Round != 1 || run.Version != started.Result.Version || len(run.Actors) != 2 {
 		t.Fatalf("handoff: %+v / %+v", started.Result, run)
 	}
-	if started.Context.Scene.Title != "arena(2先勝) 1回戦目" || run.PvP == nil || run.PvP.RoomName != "arena" || run.PvP.TargetWins != 2 || run.PvP.Wins == nil || len(run.PvP.Wins) != 0 {
+	if started.Context.Scene.Title != questRoom+"(2先勝) 1回戦目" || run.PvP == nil || run.PvP.RoomName != questRoom || run.PvP.TargetWins != 2 || run.PvP.Wins == nil || len(run.PvP.Wins) != 0 {
 		t.Fatalf("match header: %q / %+v", started.Context.Scene.Title, run.PvP)
 	}
 	// The team choices logged in the waiting room open the run's log (vs_player.cgi:57–61, _battle.cgi:20).
@@ -337,7 +338,7 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 	a.restart()
 	standing := a.runContext(leaderToken, leader)
 	view := standing.Scene.Data.Run.PvP
-	if log := standing.Scene.PlaceLog; standing.Scene.Title != "arena(2先勝) 2回戦目" || view == nil || !slices.Equal(view.Wins, []matchWins{{pvp.ColorRed, "レッド", 1}}) ||
+	if log := standing.Scene.PlaceLog; standing.Scene.Title != questRoom+"(2先勝) 2回戦目" || view == nil || !slices.Equal(view.Wins, []matchWins{{pvp.ColorRed, "レッド", 1}}) ||
 		len(log) < 2 || log[0].Name != "＠" || log[0].Text != "レッド 1勝 / 第 2 ラウンド試合開始！" || log[1].Text != "＠かいし" {
 		t.Fatalf("round 2 standing: %q / %+v / %+v", standing.Scene.Title, view, standing.Scene.PlaceLog)
 	}

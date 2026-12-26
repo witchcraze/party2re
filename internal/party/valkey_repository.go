@@ -5,6 +5,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -175,24 +176,14 @@ func (r *ValkeyRepository) GetPartyForUpdate(ctx context.Context, id string) (Pa
 func (r *ValkeyRepository) ListParties(ctx context.Context, status string, limit, offset int) ([]PartySummary, int, error) {
 	limit, offset = pagination.NormalizeWithDefaults(limit, offset, 50, 100)
 
-	// In Valkey: Fetch IDs from sorted set
-	ids, err := r.client.Do(ctx, r.client.B().Zrevrange().Key(r.lobbiesIndexKey).Start(0).Stop(-1).Build()).AsStrSlice()
+	lobbies, err := r.openLobbies(ctx)
 	if err != nil {
 		return nil, 0, err
 	}
-
 	var summaries []PartySummary
-	for _, id := range ids {
-		state, err := r.readLobby(ctx, id)
-		if errors.Is(err, ErrNotFound) {
-			continue
-		}
-		if err != nil {
-			return nil, 0, err
-		}
-
+	for _, state := range lobbies {
 		p := state.Party.toParty()
-		if state.SleepUntil != 0 || (status != "" && p.Status != status) {
+		if status != "" && p.Status != status {
 			continue
 		}
 
@@ -218,6 +209,34 @@ func (r *ValkeyRepository) ListParties(ctx context.Context, status string, limit
 		end = total
 	}
 	return summaries[offset:end], total, nil
+}
+
+// openLobbies reads every indexed lobby whose idle timeout has not settled.
+func (r *ValkeyRepository) openLobbies(ctx context.Context) ([]storedLobbyState, error) {
+	ids, err := r.client.Do(ctx, r.client.B().Zrevrange().Key(r.lobbiesIndexKey).Start(0).Stop(-1).Build()).AsStrSlice()
+	if err != nil {
+		return nil, err
+	}
+	var lobbies []storedLobbyState
+	for _, id := range ids {
+		state, err := r.readLobby(ctx, id)
+		if errors.Is(err, ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if state.SleepUntil == 0 {
+			lobbies = append(lobbies, state)
+		}
+	}
+	return lobbies, nil
+}
+
+// NameInUse reports whether a waiting lobby of any kind has name.
+func (r *ValkeyRepository) NameInUse(ctx context.Context, name string) (bool, error) {
+	lobbies, err := r.openLobbies(ctx)
+	return slices.ContainsFunc(lobbies, func(l storedLobbyState) bool { return l.Party.Name == name }), err
 }
 
 // DeleteParty disbands/deletes a party lobby and purges its members from Valkey Master.

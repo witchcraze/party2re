@@ -10,6 +10,7 @@ import (
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 // Idle is a stub whose reads find nothing and whose waits do nothing.
@@ -27,6 +28,9 @@ func (Idle) GetActiveBlessing(context.Context, string) (battle.Blessing, error) 
 
 func (Idle) GetActiveAppearance(context.Context, string) (string, error) { return "", nil }
 
+// QuestNames has no store to read, so every name is free.
+func QuestNames() *runhost.QuestNames { return runhost.NewQuestNames(timertest.NewMemoryService()) }
+
 // WithStubs returns c with a stub in each nil field that production sets for
 // every run kind. Entry checks admit, reads find nothing and waits do nothing.
 // The asset runner and its repositories panic when called, so a test that runs
@@ -40,6 +44,9 @@ func WithStubs(c runhost.Common) runhost.Common {
 	}
 	if c.PublishKick == nil {
 		c.PublishKick = Idle{}.PublishKick
+	}
+	if c.Names == nil {
+		c.Names = QuestNames()
 	}
 	if c.WaitingLog == nil {
 		c.WaitingLog = func(context.Context, string) ([]placelog.Entry, error) { return nil, nil }

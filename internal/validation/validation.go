@@ -284,7 +284,7 @@ func validateName(name string, maxRunes int, prohibited string) (string, error) 
 		return "", ErrEmpty
 	}
 	normalized := norm.NFC.String(name)
-	if normalized == "" {
+	if normalized == "" || normalized == "0" { // "0" is Perl-false, so legacy reports it as missing.
 		return "", ErrEmpty
 	}
 	if strings.ContainsAny(normalized, prohibited) {
@@ -308,17 +308,6 @@ func validateName(name string, maxRunes int, prohibited string) (string, error) 
 	return normalized, nil
 }
 
-func validateCharacterName(name, prohibited string) (string, error) {
-	normalized, err := validateName(name, 8, prohibited)
-	if err != nil {
-		return "", err
-	}
-	if normalized == "0" {
-		return "", ErrEmpty
-	}
-	return normalized, nil
-}
-
 // ValidateCharacterName validates new character names (and recipient lookups) according to legacy Party2 rules and modern safety checks:
 // - Non-empty and not "0" (Perl-false in legacy new_entry.cgi:106)
 // - Max 8 runes (legacy: new_entry.cgi:114)
@@ -326,7 +315,7 @@ func validateCharacterName(name, prohibited string) (string, error) {
 // - No prohibited symbols ([,;\"\'&<>@＠]); \ and / are permitted on creation
 // - decode_pt CR/LF and combining-mark stripping, Unicode NFC normalization, and no control/zero-width/bidi/Zalgo characters
 func ValidateCharacterName(name string) (string, error) {
-	return validateCharacterName(name, TitleChars+FullwidthAt)
+	return validateName(name, 8, TitleChars+FullwidthAt)
 }
 
 // ValidateCharacterRename validates Naming Hall character renames according to legacy Party2 rules and modern safety checks:
@@ -336,7 +325,7 @@ func ValidateCharacterName(name string) (string, error) {
 // - No prohibited symbols ([,;\"\'&<>\\\/@＠]) (legacy: name_change.cgi:122)
 // - decode_pt CR/LF and combining-mark stripping, Unicode NFC normalization, and no control/zero-width/bidi/Zalgo characters
 func ValidateCharacterRename(name string) (string, error) {
-	return validateCharacterName(name, NameChars+FullwidthAt)
+	return validateName(name, 8, NameChars+FullwidthAt)
 }
 
 // ValidateGuildName validates guild names according to legacy Party2 rules and modern safety checks:

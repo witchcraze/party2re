@@ -27,6 +27,7 @@ func TestGameplayScenario_WaitingRoomLogLimitAcrossHandoff(t *testing.T) {
 	t.Parallel()
 	const limit = 40
 	a := newScenarioApp(t)
+	questRoom := questName("limit-party")
 	a.placeLogLimit = limit
 	a.restart()
 	ctx := context.Background()
@@ -73,7 +74,7 @@ func TestGameplayScenario_WaitingRoomLogLimitAcrossHandoff(t *testing.T) {
 	leaderQuest := a.enter(leaderToken, leader, a.context(leaderToken, leader), "quest")
 	var lobby party.PartyDetail
 	if err := json.Unmarshal(a.offered(leaderToken, leader, leaderQuest, "party_create", map[string]any{
-		"name": "limit-party", "stage_id": offeredQuestStageID(t, leaderQuest, "stage-00"), "speed": 3, "max_members": 4, "allow_spectators": true,
+		"name": questRoom, "stage_id": offeredQuestStageID(t, leaderQuest, "stage-00"), "speed": 3, "max_members": 4, "allow_spectators": true,
 	}, http.StatusOK).Result, &lobby); err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +83,7 @@ func TestGameplayScenario_WaitingRoomLogLimitAcrossHandoff(t *testing.T) {
 	rows := sceneData[struct {
 		Parties []questPartyRow `json:"parties"`
 	}](t, quest).Parties
-	idx := slices.IndexFunc(rows, func(p questPartyRow) bool { return p.Name == "limit-party" })
+	idx := slices.IndexFunc(rows, func(p questPartyRow) bool { return p.Name == questRoom })
 	if idx < 0 {
 		t.Fatalf("lobby not listed: %+v", rows)
 	}
@@ -150,7 +151,7 @@ func TestGameplayScenario_WaitingRoomLogLimitAcrossHandoff(t *testing.T) {
 	}
 	var arena pvp.RoomDetail
 	if err := json.Unmarshal(a.offered(pvpLeaderToken, pvpLeader, a.enter(pvpLeaderToken, pvpLeader, a.context(pvpLeaderToken, pvpLeader), "quest"), "pvp_create", map[string]any{
-		"name": "limit-pvp", "bet": 100, "max_members": 2, "target_wins": 1, "allow_spectators": true,
+		"name": questName("limit-pvp"), "bet": 100, "max_members": 2, "target_wins": 1, "allow_spectators": true,
 	}, http.StatusOK).Result, &arena); err != nil {
 		t.Fatal(err)
 	}
@@ -228,7 +229,7 @@ func TestGameplayScenario_WaitingRoomLogLimitAcrossHandoff(t *testing.T) {
 
 	var clanwar gvg.RoomDetail
 	if err := json.Unmarshal(a.offered(gvgLeaderToken, gvgLeader, a.enter(gvgLeaderToken, gvgLeader, a.context(gvgLeaderToken, gvgLeader), "quest"), "gvg_create", map[string]any{
-		"name": "limit-gvg", "target_wins": 1,
+		"name": questName("limit-gvg"), "target_wins": 1,
 	}, http.StatusOK).Result, &clanwar); err != nil {
 		t.Fatal(err)
 	}

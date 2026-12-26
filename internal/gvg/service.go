@@ -96,6 +96,11 @@ func WithExitClaimRepository(repo ExitClaimRepository) Option {
 	}
 }
 
+// WithQuestNames configures the name rule shared by every quest kind.
+func WithQuestNames(names *runhost.QuestNames) Option {
+	return func(s *Service) { s.names = names }
+}
+
 // Service manages the round-0 GvG lobby; RunService runs the match.
 type Service struct {
 	repo               RoomRepository
@@ -111,6 +116,7 @@ type Service struct {
 	kickWait           time.Duration
 	idle               timer.RoomIdle
 	publishKick        placelog.KickPublisher
+	names              *runhost.QuestNames
 	onRecoveredLeave   func(context.Context, RecoveredLeave)
 	sleep              SleepTimer
 	activity           ActivityReader
@@ -149,7 +155,7 @@ func NewService(
 		opt(s)
 	}
 	if s.txProvider == nil || s.settler == nil || s.exitClaims == nil || s.participantBuilder == nil ||
-		s.sleep == nil || s.activity == nil || s.actionWait == nil || s.publishKick == nil {
+		s.sleep == nil || s.activity == nil || s.actionWait == nil || s.publishKick == nil || s.names == nil {
 		return nil, ErrInvalidDependencies
 	}
 	return s, nil
@@ -312,7 +318,12 @@ func (s *Service) CreateRoom(ctx context.Context, creatorCharID string, req Crea
 	}
 
 	detail := RoomDetail{Room: room, Members: []GvGMember{member}}
-	if err := s.repo.PublishAdmission(ctx, detail, member); err != nil {
+	if err := s.names.Hold(ctx, name, func(ctx context.Context) error {
+		if err := s.names.CheckFree(ctx, name); err != nil {
+			return err
+		}
+		return s.repo.PublishAdmission(ctx, detail, member)
+	}); err != nil {
 		return RoomDetail{}, fmt.Errorf("publish gvg room creation: %w", err)
 	}
 

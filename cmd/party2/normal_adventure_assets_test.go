@@ -127,7 +127,7 @@ func TestNormalRunAssetMutationProduction(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			entry, err := combat.normal.Enroll(ctx, actor.PlayerID, id.New(), runhost.Admission{ActorID: actor.ID, Name: "solo-asset-run", StageID: adventure.StarterAdventure, Mode: "normal", Speed: 3})
+			entry, err := combat.normal.Enroll(ctx, actor.PlayerID, id.New(), runhost.Admission{ActorID: actor.ID, Name: questName("solo-asset-run"), StageID: adventure.StarterAdventure, Mode: "normal", Speed: 3})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -311,7 +311,7 @@ func TestNormalRunAssetMutationProduction(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	entry, err := combat.normal.Enroll(ctx, actor.PlayerID, id.New(), runhost.Admission{ActorID: actor.ID, Name: "solo-asset-run", StageID: adventure.StarterAdventure, Mode: "normal", Speed: 3})
+	entry, err := combat.normal.Enroll(ctx, actor.PlayerID, id.New(), runhost.Admission{ActorID: actor.ID, Name: questName("solo-asset-run"), StageID: adventure.StarterAdventure, Mode: "normal", Speed: 3})
 	if err != nil {
 		t.Fatal(err)
 	}

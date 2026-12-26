@@ -222,7 +222,7 @@ func TestExileVerdictWakeProductionWiring(t *testing.T) {
 		}
 
 		entry, err := f.cmbt.normal.Enroll(ctx, target.PlayerID, id.New(), runhost.Admission{
-			ActorID: target.ID, Name: "ExileRun", StageID: adventure.StarterAdventure, Mode: adventure.CrawlModeNormal, Speed: 18,
+			ActorID: target.ID, Name: questName("ExileRun"), StageID: adventure.StarterAdventure, Mode: adventure.CrawlModeNormal, Speed: 18,
 		})
 		if err != nil {
 			t.Fatal(err)

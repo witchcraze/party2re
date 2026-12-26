@@ -308,6 +308,7 @@ func TestNewService_RequiresDependencies(t *testing.T) {
 		"dungeon stages":           WithDungeonStages(nil),
 		"action wait writer":       WithActionWait(nil),
 		"kick log publisher":       WithKickLog(nil),
+		"quest names":              WithQuestNames(nil),
 	}
 	for missing, remove := range without {
 		svc, err := NewService(newMockPartyRepository(), newMockCharacterRepository(), &mockStageProvider{}, adventure.CalculateExitFatigue,

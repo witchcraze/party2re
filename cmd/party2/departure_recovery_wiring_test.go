@@ -52,7 +52,7 @@ func TestDepartureRecoveryProductionWiring(t *testing.T) {
 				}
 			} else {
 				lobby = placelog.QuestLobbyPlace
-				created, err := f.cmbt.pvp.CreateRoom(ctx, f.char.ID, pvp.CreateRoomRequest{Name: "Recovery", Bet: 10})
+				created, err := f.cmbt.pvp.CreateRoom(ctx, f.char.ID, pvp.CreateRoomRequest{Name: questName("Recovery"), Bet: 10})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -118,7 +118,7 @@ func TestPartyKickProductionWiring(t *testing.T) {
 	f := newHookWiringFixture(t, client)
 	peer := createAdditionalTestCharacter(t, f)
 	ctx := t.Context()
-	created, err := f.cmbt.party.CreateParty(ctx, f.char.ID, party.CreatePartyRequest{Name: "KickParty", StageID: "stage-00", Speed: 18, MaxMembers: 4})
+	created, err := f.cmbt.party.CreateParty(ctx, f.char.ID, party.CreatePartyRequest{Name: questName("KickParty"), StageID: "stage-00", Speed: 18, MaxMembers: 4})
 	if err != nil {
 		t.Fatal(err)
 	}
