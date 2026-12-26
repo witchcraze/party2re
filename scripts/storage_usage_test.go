@@ -51,4 +51,14 @@ func TestStorageUsageCompare(t *testing.T) {
 	if out, err := compare(t, same, same); err == nil {
 		t.Errorf("compare accepted files taken at the same time:\n%s", out)
 	}
+	for _, files := range [][2]string{{"sql.data\t1\n", same}, {same, "sql.data\t1\n"}, {"", same}} {
+		if out, err := compare(t, files[0], files[1]); err == nil || !strings.Contains(out, "need a time line") {
+			t.Errorf("compare %q: err %v, output:\n%s", files, err, out)
+		}
+	}
+
+	bad, err := exec.Command("bash", "storage_usage.sh", "comprae").CombinedOutput()
+	if err == nil || !strings.HasPrefix(string(bad), "Usage:") {
+		t.Errorf("unknown argument: err %v, output:\n%s", err, bad)
+	}
 }
