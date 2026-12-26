@@ -253,7 +253,7 @@ func (s *Service) TameMonster(ctx context.Context, characterID, monsterID, custo
 	}
 	for _, r := range customName {
 		// Server-owned encounter names can contain ordinary spaces.
-		if (r != ' ' && validation.IsWhitespace(r)) || strings.ContainsRune(validation.TitleChars, r) {
+		if r != ' ' && validation.IsWhitespace(r) {
 			return MonsterInstance{}, ErrInvalidName
 		}
 	}

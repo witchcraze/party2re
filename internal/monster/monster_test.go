@@ -377,6 +377,46 @@ func TestMonsterService_TameMonster_Whitespace(t *testing.T) {
 	}
 }
 
+func TestMonsterService_TameMonster_CatalogAtNames(t *testing.T) {
+	ctx := context.Background()
+	charRepo := newMockCharacterRepo()
+	monRepo := newMockMonsterRepo()
+	charRepo.characters["c1"] = corecharacter.Character{ID: "c1", Name: "Hero"}
+	svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct {
+		monsterID string
+		name      string
+	}{
+		{"monster-919_Phantom", "エクキュイス@ファントム"},
+		{"monster-919_EX_Phantom", "ディスキュイス@ファントム"},
+	}
+	for _, tc := range cases {
+		inst, err := svc.TameMonster(ctx, "c1", tc.monsterID, tc.name)
+		if err != nil {
+			t.Fatalf("TameMonster(%q, %q) failed: %v", tc.monsterID, tc.name, err)
+		}
+		if inst.CustomName != tc.name {
+			t.Fatalf("CustomName = %q, want %q", inst.CustomName, tc.name)
+		}
+	}
+
+	// Fill remaining box slots to capacity and confirm @ names report ErrBoxFull.
+	for i := len(cases); i < monster.BaseBoxCapacity; i++ {
+		if _, err := svc.TameMonster(ctx, "c1", "slime", fmt.Sprintf("fill-%d", i)); err != nil {
+			t.Fatalf("fill box %d: %v", i, err)
+		}
+	}
+	for _, tc := range cases {
+		if _, err := svc.TameMonster(ctx, "c1", tc.monsterID, tc.name); !errors.Is(err, monster.ErrBoxFull) {
+			t.Fatalf("full box TameMonster(%q, %q) = %v, want ErrBoxFull", tc.monsterID, tc.name, err)
+		}
+	}
+}
+
 func TestBoxCapacityForCharacter(t *testing.T) {
 	tests := []struct {
 		name        string
