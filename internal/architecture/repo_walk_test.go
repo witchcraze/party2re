@@ -125,7 +125,7 @@ func matchGlobSegments(pat, name []string) bool {
 				pat = pat[1:]
 			}
 			if len(pat) == 1 {
-				return true
+				return len(name) > 0
 			}
 			for i := 0; i <= len(name); i++ {
 				if matchGlobSegments(pat[1:], name[i:]) {
@@ -210,6 +210,8 @@ func TestWalkRepoDirSkipsBaselineAndGitignoredDirs(t *testing.T) {
 		"nested/**/scratch/",
 		"/partial/*",
 		"!/partial/keep/",
+		"tree/**",
+		"!tree/keep.txt",
 	}, "\n")+"\n")
 	write("web/.gitignore", "/node_modules/\n/dist/*\n!/dist/.gitkeep\n")
 
@@ -218,6 +220,8 @@ func TestWalkRepoDirSkipsBaselineAndGitignoredDirs(t *testing.T) {
 	write("internal/app/main.go", "package app\n")
 	write("sub/generated/kept.go", "package kept\n") // anchored /generated/ must not skip nested sub/generated
 	write("partial/keep/ok.go", "package keep\n")
+	write("tree/keep.txt", "keep\n")
+	write("tree/drop.txt", "drop\n")
 	write("web/src/app.ts", "export {}\n")
 	write("web/dist/.gitkeep", "")
 
@@ -232,6 +236,7 @@ func TestWalkRepoDirSkipsBaselineAndGitignoredDirs(t *testing.T) {
 		"generated",
 		"nested/a/b/scratch",
 		"partial/drop",
+		"tree/sub",
 		"web/node_modules",
 		"web/dist/assets",
 	}
@@ -283,11 +288,15 @@ func TestWalkRepoDirSkipsBaselineAndGitignoredDirs(t *testing.T) {
 		"internal/app/main.go",
 		"sub/generated/kept.go",
 		"partial/keep/ok.go",
+		"tree/keep.txt",
 		"web/src/app.ts",
 		"web/dist/.gitkeep",
 	} {
 		if !slices.Contains(visitedFiles, wantFile) {
 			t.Errorf("expected file %q to be visited; visited = %v", wantFile, visitedFiles)
 		}
+	}
+	if slices.Contains(visitedFiles, "tree/drop.txt") {
+		t.Errorf("ignored file %q was visited", "tree/drop.txt")
 	}
 }
