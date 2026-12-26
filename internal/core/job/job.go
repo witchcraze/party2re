@@ -190,11 +190,6 @@ func (c *CharacterJob) MasteredJobCount() int {
 	return len(c.MasteredJobs)
 }
 
-// HasMasteredAll reports whether the required number of jobs is mastered.
-func (c *CharacterJob) HasMasteredAll(required int) bool {
-	return required > 0 && c.MasteredJobCount() >= required
-}
-
 func (c *CharacterJob) IsMastered(jobID string) bool {
 	if c == nil {
 		return false

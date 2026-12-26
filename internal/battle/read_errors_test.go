@@ -36,7 +36,7 @@ func (r failingEquipmentRead) FindByCharacterID(context.Context, string) (coreeq
 
 func TestParticipantRepositoryReads(t *testing.T) {
 	storageErr := errors.New("storage unavailable")
-	for _, entry := range []string{"participant", "current HP", "buffered state", "lifetime"} {
+	for _, entry := range []string{"participant", "current HP", "lifetime"} {
 		for _, scenario := range []string{"optional omitted", "empty", "equipped", "inventory error", "equipment error", "inventory canceled", "equipment canceled"} {
 			t.Run(entry+"/"+scenario, func(t *testing.T) {
 				chars, invs, equips := newMockCharRepo(), newMockInvRepo(), newMockEquipRepo()
@@ -73,9 +73,6 @@ func TestParticipantRepositoryReads(t *testing.T) {
 					p, err = svc.BuildParticipant(ctx, "hero")
 				case "current HP":
 					p, err = svc.BuildParticipantWithCurrentHP(ctx, "hero", 10)
-				case "buffered state":
-					mp := 0
-					p, err = svc.BuildParticipantWithState(ctx, "hero", 10, &mp, nil)
 				case "lifetime":
 					var actor corebattle.LifetimeActor
 					actor, err = svc.BuildLifetimeActor(ctx, "hero", "")

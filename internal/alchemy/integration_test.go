@@ -73,8 +73,8 @@ func TestAlchemyIntegrationOvernightDepotSynthesis(t *testing.T) {
 	}
 
 	// 1. Unlock recipe-001 (2 herbs item-001 -> 1 super herb item-002)
-	if err := alcService.UnlockRecipe(ctx, createdChar.ID, "recipe-001"); err != nil {
-		t.Fatalf("UnlockRecipe failed: %v", err)
+	if err := alcRepo.SaveDiscoveredRecipe(ctx, createdChar.ID, "recipe-001", false); err != nil {
+		t.Fatalf("SaveDiscoveredRecipe failed: %v", err)
 	}
 
 	// 2. Put 5 herbs into Depot
@@ -258,8 +258,8 @@ func TestAlchemyIntegrationGearConsumptionAndRollback(t *testing.T) {
 		t.Run(recipeID, func(t *testing.T) {
 			charID, recipe := setup(t, recipeID)
 			svc := newService(t, alcRepo)
-			if err := svc.UnlockRecipe(ctx, charID, recipeID); err != nil {
-				t.Fatalf("UnlockRecipe failed: %v", err)
+			if err := alcRepo.SaveDiscoveredRecipe(ctx, charID, recipeID, false); err != nil {
+				t.Fatalf("SaveDiscoveredRecipe failed: %v", err)
 			}
 			if _, err := svc.Synthesize(ctx, charID, recipeID); err != nil {
 				t.Fatalf("Synthesize failed: %v", err)
@@ -282,8 +282,8 @@ func TestAlchemyIntegrationGearConsumptionAndRollback(t *testing.T) {
 	t.Run("recipe-043 rollback", func(t *testing.T) {
 		charID, recipe := setup(t, "recipe-043")
 		svc := newService(t, failingSynthesisStateRepo{alcRepo})
-		if err := svc.UnlockRecipe(ctx, charID, "recipe-043"); err != nil {
-			t.Fatalf("UnlockRecipe failed: %v", err)
+		if err := alcRepo.SaveDiscoveredRecipe(ctx, charID, "recipe-043", false); err != nil {
+			t.Fatalf("SaveDiscoveredRecipe failed: %v", err)
 		}
 		if _, err := svc.Synthesize(ctx, charID, "recipe-043"); err == nil {
 			t.Fatal("Synthesize succeeded, want synthesis state save error")
@@ -361,7 +361,7 @@ func TestAlchemyIntegrationConcurrentSynthesize(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := alcService.UnlockRecipe(ctx, char.ID, "recipe-001"); err != nil {
+	if err := alcRepo.SaveDiscoveredRecipe(ctx, char.ID, "recipe-001", false); err != nil {
 		t.Fatal(err)
 	}
 
@@ -480,8 +480,8 @@ func TestAlchemyIntegrationViewRecipes_LegendRollbackAndRetry(t *testing.T) {
 
 	// The 114th recipe is the final recipe to complete the compendium
 	finalRecipe := allRecipes[totalRecipes-1]
-	if err := alcService.UnlockRecipe(ctx, char.ID, finalRecipe.ID); err != nil {
-		t.Fatalf("UnlockRecipe failed: %v", err)
+	if err := alcRepo.SaveDiscoveredRecipe(ctx, char.ID, finalRecipe.ID, false); err != nil {
+		t.Fatalf("SaveDiscoveredRecipe failed: %v", err)
 	}
 
 	// 2. Put required ingredients for final recipe into Depot
@@ -701,7 +701,7 @@ func TestAlchemyIntegrationConcurrentClaimsDeliverOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := alcService.UnlockRecipe(ctx, char.ID, "recipe-001"); err != nil {
+	if err := alcRepo.SaveDiscoveredRecipe(ctx, char.ID, "recipe-001", false); err != nil {
 		t.Fatal(err)
 	}
 	dep, err := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)

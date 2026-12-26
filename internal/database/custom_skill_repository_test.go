@@ -90,7 +90,7 @@ func TestCustomSkillServiceGemBoxIntegration(t *testing.T) {
 		t.Fatalf("gemBoxRepo.Save() error = %v", err)
 	}
 
-	service, err := customskill.NewService(csRepo, charRepo, gemBoxRepo)
+	service, err := customskill.NewService(csRepo, charRepo, NewTransactionProvider(db))
 	if err != nil {
 		t.Fatal(err)
 	}

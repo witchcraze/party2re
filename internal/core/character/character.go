@@ -315,11 +315,6 @@ func (c *Character) DeductSmallMedals(amount int) error {
 	return nil
 }
 
-// HasSmallMedals returns true if the character has at least the specified amount of small medals.
-func (c *Character) HasSmallMedals(amount int) bool {
-	return amount >= 0 && c.SmallMedals >= amount
-}
-
 // AddSP safely credits skill points to the character, guarding against negative amounts.
 func (c *Character) AddSP(amount int) error {
 	if amount < 0 {

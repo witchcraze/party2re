@@ -203,11 +203,11 @@ func TestRestoredRecipes_SynthesisAndLearn(t *testing.T) {
 	}
 
 	// 2. Explicitly unlock recipe-113 and recipe-114
-	if err := svc.UnlockRecipe(ctx, char.ID, "recipe-113"); err != nil {
-		t.Fatalf("UnlockRecipe recipe-113 failed: %v", err)
+	if err := alchemyRepo.SaveDiscoveredRecipe(ctx, char.ID, "recipe-113", false); err != nil {
+		t.Fatalf("SaveDiscoveredRecipe recipe-113 failed: %v", err)
 	}
-	if err := svc.UnlockRecipe(ctx, char.ID, "recipe-114"); err != nil {
-		t.Fatalf("UnlockRecipe recipe-114 failed: %v", err)
+	if err := alchemyRepo.SaveDiscoveredRecipe(ctx, char.ID, "recipe-114", false); err != nil {
+		t.Fatalf("SaveDiscoveredRecipe recipe-114 failed: %v", err)
 	}
 
 	// 3. Prepare Depot with ingredients for recipe-113 (item-131 + item-022) and recipe-114 (item-012 + item-134)

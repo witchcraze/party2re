@@ -113,11 +113,6 @@ func NewDepotWithCapacity(characterID string, jobLv, exDepot, overDepot int) (De
 	}, nil
 }
 
-// SetItemDefinitionProvider configures the item definition provider for stackability resolution.
-func (d *Depot) SetItemDefinitionProvider(provider item.DefinitionProvider) {
-	d.ItemDefs = provider
-}
-
 // isStackable determines whether the given item definition ID represents a stackable item.
 func (d *Depot) isStackable(definitionID string) bool {
 	if d.ItemDefs != nil {

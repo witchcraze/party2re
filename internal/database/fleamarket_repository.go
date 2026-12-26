@@ -86,16 +86,6 @@ type scanner interface {
 	Scan(dest ...any) error
 }
 
-func (r *FleaMarketRepository) GetListingByID(ctx context.Context, listingID string) (fleamarket.Listing, error) {
-	row := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `
-		SELECT id, listing_no, seller_character_id, seller_name, item_id, item_name, item_category, enhancement_level,
-		       price, status, buyer_character_id, buyer_name, created_at, sold_at
-		FROM fleamarket_listings
-		WHERE id = ?
-	`, listingID)
-	return r.scanListing(row)
-}
-
 func (r *FleaMarketRepository) GetListingByIDForUpdate(ctx context.Context, listingID string) (fleamarket.Listing, error) {
 	row := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `
 		SELECT id, listing_no, seller_character_id, seller_name, item_id, item_name, item_category, enhancement_level,

@@ -387,7 +387,7 @@ func TestDepot_AddItem_EquipmentNeverStacks(t *testing.T) {
 
 	dep, _ := NewDepotWithCapacity("char-equip-stack-test", 0, 0, 0)
 	dep.Capacity = 3
-	dep.SetItemDefinitionProvider(catalog)
+	dep.ItemDefs = catalog
 
 	// 1. Add first unenhanced +0 sword (wea-01)
 	swordA, _ := item.NewInstanceWithEnhancement("wea-01", 1, 0)

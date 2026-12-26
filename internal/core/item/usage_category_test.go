@@ -258,9 +258,6 @@ func TestValidateUsageLocation(t *testing.T) {
 			}
 
 			def := item.Definition{ID: "test-item", Name: "Test", UsageCategory: tt.category}
-			if got := def.CanUseInCombat(); got != tt.combatOK {
-				t.Errorf("def.CanUseInCombat() = %v, want %v", got, tt.combatOK)
-			}
 			defErr := def.ValidateUsageLocation(tt.location)
 			if !errors.Is(defErr, tt.wantErr) {
 				t.Errorf("def.ValidateUsageLocation() error = %v, want %v", defErr, tt.wantErr)
@@ -290,9 +287,6 @@ func TestAll269ItemsCombatUsageMatrix(t *testing.T) {
 
 		if ref.UsageCategory == item.UsageCategoryCombatOnly {
 			// Must be allowed in combat
-			if !def.CanUseInCombat() {
-				t.Errorf("[%s: %s] expected CanUseInCombat() == true for Category 1", itemID, def.Name)
-			}
 			if !def.UsageCategory.IsUsableInCombatCommand() {
 				t.Errorf("[%s: %s] expected IsUsableInCombatCommand() == true for Category 1", itemID, def.Name)
 			}
@@ -302,9 +296,6 @@ func TestAll269ItemsCombatUsageMatrix(t *testing.T) {
 			combatAllowedCount++
 		} else {
 			// Must be rejected in combat command
-			if def.CanUseInCombat() {
-				t.Errorf("[%s: %s] expected CanUseInCombat() == false for Category %v", itemID, def.Name, ref.UsageCategory)
-			}
 			if def.UsageCategory.IsUsableInCombatCommand() {
 				t.Errorf("[%s: %s] expected IsUsableInCombatCommand() == false for Category %v", itemID, def.Name, ref.UsageCategory)
 			}

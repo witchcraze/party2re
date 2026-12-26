@@ -150,7 +150,3 @@ func saveGemBoxTx(ctx context.Context, executor sqlContextExecutor, value gemsto
 	}
 	return nil
 }
-
-func (r *GemBoxRepository) RunInTx(ctx context.Context, fn func(ctx context.Context) error) error {
-	return RunInTx(ctx, r.db, fn)
-}

@@ -83,7 +83,7 @@ func (f fleaDeliveryFixture) snapshot(t *testing.T) fleaDeliveryState {
 		state.Notices = append(state.Notices, notices)
 	}
 	var err error
-	state.Listing, err = f.econ.fleamarketRepo.GetListingByID(ctx, f.listing.ID)
+	state.Listing, err = f.econ.fleamarketRepo.GetListingByIDForUpdate(ctx, f.listing.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

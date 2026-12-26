@@ -116,7 +116,7 @@ func NewService(
 	return s
 }
 
-func (s *Service) SetRandomSource(r random.Source) {
+func (s *Service) SetRandomSource(r random.Source) { //lint:ignore production-deadcode deterministic random source seam for cross-package integration and wiring tests (cmd/party2, internal/database)
 	s.randomSource = r
 }
 

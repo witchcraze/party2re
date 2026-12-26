@@ -66,22 +66,6 @@ type Compendium struct {
 	Entries              []CompendiumEntry `json:"entries"`
 }
 
-func (s *Service) UnlockRecipe(ctx context.Context, characterID string, recipeID string) error {
-	characterID = strings.TrimSpace(characterID)
-	recipeID = strings.TrimSpace(recipeID)
-	if characterID == "" {
-		return ErrInvalidCharacterID
-	}
-	if recipeID == "" {
-		return ErrInvalidRecipeID
-	}
-
-	if _, err := s.recipes.FindByID(recipeID); err != nil {
-		return err
-	}
-	return s.repo.SaveDiscoveredRecipe(ctx, characterID, recipeID, false)
-}
-
 func (s *Service) LearnRecipe(ctx context.Context, characterID string, allowedBases []string) (Recipe, error) {
 	characterID = strings.TrimSpace(characterID)
 	if characterID == "" {

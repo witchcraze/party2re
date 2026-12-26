@@ -128,11 +128,6 @@ func (d Definition) IsCombatOnly() bool {
 	return d.UsageCategory.IsCombatOnly()
 }
 
-// CanUseInCombat returns whether the item definition can be actively used in combat command (@どうぐ).
-func (d Definition) CanUseInCombat() bool {
-	return d.UsageCategory.IsUsableInCombatCommand()
-}
-
 // IsStackable returns whether items of this definition can be stacked in storage.
 // In Party2 game rules, equipment items (weapons, armor, shields, accessories with Slot != SlotNone)
 // are non-stackable discrete gear, while non-equipment items (Slot == SlotNone) are stackable consumables/materials.
@@ -153,20 +148,6 @@ func (d Definition) NewInstanceWithEnhancement(quantity int, enhancementLevel in
 		return Instance{}, ErrInvalidInstance
 	}
 	return NewInstanceWithEnhancement(d.ID, quantity, enhancementLevel)
-}
-
-// ValidateInstance verifies that an instance satisfies the domain invariants for this definition.
-func (d Definition) ValidateInstance(inst Instance) error {
-	if inst.DefinitionID != d.ID {
-		return ErrInvalidInstance
-	}
-	if inst.Quantity <= 0 || inst.EnhancementLevel < 0 {
-		return ErrInvalidInstance
-	}
-	if (!d.IsStackable() || inst.EnhancementLevel > 0) && inst.Quantity > 1 {
-		return ErrInvalidInstance
-	}
-	return nil
 }
 
 // CanStackInstances reports whether instances a and b of this definition can be stacked together.

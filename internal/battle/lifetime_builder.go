@@ -76,7 +76,7 @@ func (s *Service) BuildLifetimeActorFromCharacter(ctx context.Context, char core
 	if s.jobHistory == nil {
 		return corebattle.LifetimeActor{}, ErrInvalidRequest
 	}
-	p, inv, err := s.buildParticipantFromCharacter(ctx, char, nil)
+	p, inv, err := s.buildParticipantFromCharacter(ctx, char)
 	if err != nil {
 		return corebattle.LifetimeActor{}, err
 	}

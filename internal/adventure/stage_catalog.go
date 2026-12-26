@@ -127,7 +127,7 @@ func (c *StageCatalog) now() time.Time {
 }
 
 // SetNowFunc configures a custom time source for catalog access checks.
-func (c *StageCatalog) SetNowFunc(fn func() time.Time) {
+func (c *StageCatalog) SetNowFunc(fn func() time.Time) { //lint:ignore production-deadcode deterministic clock seam for cross-package tests (internal/party)
 	if c != nil {
 		c.nowFunc = fn
 	}

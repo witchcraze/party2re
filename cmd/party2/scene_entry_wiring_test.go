@@ -32,7 +32,11 @@ func TestSceneEntryProductionWiring(t *testing.T) {
 	}
 	nothing("nothing started")
 
-	if err := f.econ.alchemy.UnlockRecipe(ctx, f.char.ID, "recipe-001"); err != nil {
+	alcRepo, err := database.NewAlchemyRepository(f.db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := alcRepo.SaveDiscoveredRecipe(ctx, f.char.ID, "recipe-001", false); err != nil {
 		t.Fatal(err)
 	}
 	dep, err := depot.FindOrCreate(ctx, f.econ.depotRepo, f.char)

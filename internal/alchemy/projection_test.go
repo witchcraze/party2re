@@ -53,7 +53,7 @@ func TestGetCompendium_LearnedUncraftedHidesProduct(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()
 	svc, _, _, _, char := setupTestService(t, &now)
-	if err := svc.UnlockRecipe(ctx, char.ID, "rec-super-herb"); err != nil {
+	if err := svc.repo.SaveDiscoveredRecipe(ctx, char.ID, "rec-super-herb", false); err != nil {
 		t.Fatal(err)
 	}
 
@@ -81,7 +81,7 @@ func TestSynthesize_FirstCraftHidesProductUntilClaim(t *testing.T) {
 	ctx := context.Background()
 	simTime := time.Date(2026, 9, 12, 20, 0, 0, 0, timer.JST)
 	svc, _, depotRepo, _, char := setupTestService(t, &simTime)
-	_ = svc.UnlockRecipe(ctx, char.ID, "rec-super-herb")
+	_ = svc.repo.SaveDiscoveredRecipe(ctx, char.ID, "rec-super-herb", false)
 	dep, _ := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 	dep.Capacity = 10
 	h, _ := coreitem.NewInstance("item-001", 4)

@@ -2,8 +2,10 @@ package blackmarket_test
 
 import (
 	"context"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
+	"os"
 	"reflect"
 	"testing"
 
@@ -252,7 +254,14 @@ func TestCatalogLoading(t *testing.T) {
 		t.Fatalf("expected 46 items in test verification set, got %d", len(expectedSacrifices))
 	}
 
-	sacrifices := catalog.Sacrifices()
+	rawSacrifices, err := os.ReadFile("data/blackmarket_sacrifices.json")
+	if err != nil {
+		t.Fatalf("read blackmarket_sacrifices.json: %v", err)
+	}
+	var sacrifices []blackmarket.SacrificeYield
+	if err := jsonv2.Unmarshal(rawSacrifices, &sacrifices, jsonv2.RejectUnknownMembers(true)); err != nil {
+		t.Fatalf("unmarshal blackmarket_sacrifices.json: %v", err)
+	}
 	if len(sacrifices) != 46 {
 		t.Errorf("expected 46 sacrifices in catalog, got %d", len(sacrifices))
 	}

@@ -47,7 +47,7 @@ func TestDepotRepositoryPreservesItemOrder(t *testing.T) {
 		if err != nil || !reflect.DeepEqual(got.Items, want) {
 			t.Fatalf("public reload: %+v, error=%v, want=%+v", got.Items, err, want)
 		}
-		if err := repo.RunInTx(ctx, func(txCtx context.Context) error {
+		if err := RunInTx(ctx, db, func(txCtx context.Context) error {
 			got, err := repo.FindByCharacterIDForUpdate(txCtx, actor.ID)
 			if err != nil {
 				return err
@@ -176,7 +176,8 @@ func TestDepotRepositoryExecuteTransaction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	service, err := depot.NewService(depotRepo, charRepo, invRepo, depot.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, depotRepo)), depot.WithTransactionProvider(depotRepo), depot.WithItemDefinitionProvider(catalog))
+	txProvider := NewTransactionProvider(db)
+	service, err := depot.NewService(depotRepo, charRepo, invRepo, depot.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, txProvider)), depot.WithTransactionProvider(txProvider), depot.WithItemDefinitionProvider(catalog))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -303,7 +304,7 @@ func TestDepotRepositoryFindByCharacterIDForUpdateReadsLatestCommittedData(t *te
 
 	// Trx 1 acquires lock on char's depot, adds itemFromTrx1, but holds transaction open
 	go func() {
-		_ = repo.RunInTx(ctx, func(tx1Ctx context.Context) error {
+		_ = RunInTx(ctx, db, func(tx1Ctx context.Context) error {
 			dep1, err := repo.FindByCharacterIDForUpdate(tx1Ctx, char.ID)
 			if err != nil {
 				t.Errorf("Trx 1 FindByCharacterIDForUpdate error: %v", err)
@@ -331,7 +332,7 @@ func TestDepotRepositoryFindByCharacterIDForUpdateReadsLatestCommittedData(t *te
 	// Trx 2 tries to call FindByCharacterIDForUpdate concurrently.
 	// It must block until Trx 1 commits, then read Trx 1's newly committed item (not stale snapshot).
 	go func() {
-		trx2Done <- repo.RunInTx(ctx, func(tx2Ctx context.Context) error {
+		trx2Done <- RunInTx(ctx, db, func(tx2Ctx context.Context) error {
 			dep2, err := repo.FindByCharacterIDForUpdate(tx2Ctx, char.ID)
 			if err != nil {
 				return err
@@ -413,7 +414,7 @@ func TestDepotRepositoryPriorNonLockingReadPreventsStaleSnapshotAndItemLoss(t *t
 	// Tx 2 starts first and executes a non-locking SELECT on an InnoDB table
 	go func() {
 		defer notifyEstablished()
-		tx2Done <- repo.RunInTx(ctx, func(tx2Ctx context.Context) error {
+		tx2Done <- RunInTx(ctx, db, func(tx2Ctx context.Context) error {
 			defer notifyEstablished()
 			var dummy string
 			if err := ExecutorFromContext(tx2Ctx, db).QueryRowContext(tx2Ctx, "SELECT id FROM characters WHERE id = ?", char.ID).Scan(&dummy); err != nil {
@@ -463,7 +464,7 @@ func TestDepotRepositoryPriorNonLockingReadPreventsStaleSnapshotAndItemLoss(t *t
 	}
 
 	// Tx 1 modifies depot and commits
-	err = repo.RunInTx(ctx, func(tx1Ctx context.Context) error {
+	err = RunInTx(ctx, db, func(tx1Ctx context.Context) error {
 		dep1, err := repo.FindByCharacterIDForUpdate(tx1Ctx, char.ID)
 		if err != nil {
 			return err
