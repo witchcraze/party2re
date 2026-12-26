@@ -17,7 +17,7 @@
       "source_ref": "internal/database/pvp_transition_repository.go#PvPTransitionRepository.CommitTransition",
       "transaction_type": "RunInTx",
       "lock_sequence": [
-        {"table": "pvp_room_transitions", "tier": 0, "mode": "INSERT / SELECT ... FOR UPDATE", "note": "Unique financial version; reject pending or terminal transitions."},
+        {"table": "pvp_room_transitions", "tier": 0, "mode": "INSERT / SELECT ... FOR UPDATE", "note": "Unique financial version; reject pending transitions and any version of a deleted room."},
         {"table": "characters", "tier": 2, "mode": "SELECT ... FOR UPDATE (ascending ID)", "note": "Callback updates wallets through CharacterRepository (inactivity timeout sets pending wake), and on LeaveRoom delegates exit settlement via PostBattleSettler.ApplyPostBattleResult (tier 2 character -> tier 3 inventory/equipment -> tier 5 depot) and postExitHook (tier 2 character -> tier 8 tavern_character_status) inside the ambient SQL transaction."},
         {"table": "pvp_character_claims", "tier": 8, "mode": "INSERT unique character ID", "note": "Admission conflict rolls back the debit and room claim."}
       ]
@@ -27,7 +27,7 @@
       "source_ref": "internal/database/pvp_transition_repository.go#PvPTransitionRepository.AcknowledgeTransition",
       "transaction_type": "RunInTx",
       "lock_sequence": [
-        {"table": "pvp_room_transitions", "tier": 0, "mode": "SELECT ... FOR UPDATE", "note": "Acknowledge only the published version."},
+        {"table": "pvp_room_transitions", "tier": 0, "mode": "SELECT ... FOR UPDATE / UPDATE, or DELETE once the room is disbanded", "note": "Acknowledge only the published version."},
         {"table": "pvp_character_claims", "tier": 8, "mode": "DELETE scoped to character and room", "note": "Release departed claims only after cache publication; the first かいし handoff, disband and timeout release all participants."}
       ]
     },
