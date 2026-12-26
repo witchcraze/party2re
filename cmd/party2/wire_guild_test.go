@@ -8,10 +8,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/contest"
 	core_scheduling "github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/logging"
+	"github.com/witchcraze/party2re/internal/lottery"
 	"github.com/witchcraze/party2re/internal/ranking"
 	"github.com/witchcraze/party2re/internal/scheduling"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
@@ -176,9 +178,13 @@ func TestWireGuildSchedules_PropagatesStartupErrors(t *testing.T) {
 
 	scheduleErr := errors.New("valkey unavailable")
 	directQueue := &mockSchedRepo{scheduleErr: scheduleErr}
-	directSched := scheduling.NewService(directQueue)
-	if err := (&socServices{guild: svc, sched: directSched}).registerWorkerHandlers(nil, nil); !errors.Is(err, scheduleErr) {
-		t.Fatalf("registerWorkerHandlers error = %v, want %v", err, scheduleErr)
+	directSoc := &socServices{
+		guild:  svc,
+		sched:  scheduling.NewService(directQueue),
+		worker: scheduling.NewWorker(directQueue, time.Second, logging.Nop()),
+	}
+	if err := registerGuildWorker(directSoc); !errors.Is(err, scheduleErr) {
+		t.Fatalf("registerGuildWorker error = %v, want %v", err, scheduleErr)
 	}
 
 	queue := &threadSafeGuildSchedRepo{
@@ -189,13 +195,30 @@ func TestWireGuildSchedules_PropagatesStartupErrors(t *testing.T) {
 			return nil
 		},
 	}
+	sched := scheduling.NewService(queue)
+	lotterySvc, err := lottery.NewService(
+		wiringLotteryRepo{round: lottery.TakarakujiRound{RoundID: 1, DrawDate: rankingNow.Add(time.Hour)}},
+		lottery.WithTransactionProvider(txtest.Passthrough{}),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	contestSvc, err := contest.NewService(
+		&stubCharRepo{},
+		&stubContestRepo{activeRound: contest.ContestRound{Round: 1, Status: contest.StatusActive, StartTime: rankingNow, EndTime: rankingNow.Add(time.Hour)}},
+		contest.WithServiceScheduler(sched),
+		contest.WithTransactionProvider(txtest.Passthrough{}),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
 	soc := &socServices{
 		ranking: rankingSvc,
 		guild:   svc,
-		sched:   scheduling.NewService(queue),
+		sched:   sched,
 		worker:  scheduling.NewWorker(queue, time.Second, logging.Nop()),
 	}
-	if err := registerWorkers(soc, &cmbtServices{}, &miscServices{}); !errors.Is(err, scheduleErr) {
+	if err := registerWorkers(soc, stubSweepCmbtServices(), stubMiscWorkerServices(lotterySvc, contestSvc)); !errors.Is(err, scheduleErr) {
 		t.Fatalf("registerWorkers error = %v, want %v", err, scheduleErr)
 	}
 }
@@ -221,7 +244,7 @@ func TestGuildPeriodicReconciliationWired(t *testing.T) {
 		sched:  scheduling.NewService(queue),
 		worker: scheduling.NewWorker(queue, 5*time.Millisecond, logging.Nop()),
 	}
-	if err := soc.registerWorkerHandlers(nil, nil); err != nil {
+	if err := registerGuildWorker(soc); err != nil {
 		t.Fatal(err)
 	}
 

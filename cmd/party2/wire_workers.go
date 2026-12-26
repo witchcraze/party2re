@@ -4,50 +4,46 @@ import (
 	"context"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/character"
 	"github.com/witchcraze/party2re/internal/contest"
 	"github.com/witchcraze/party2re/internal/guild"
+	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/lottery"
 	"github.com/witchcraze/party2re/internal/ranking"
+	"github.com/witchcraze/party2re/internal/scheduling"
 )
 
 func registerWorkers(soc *socServices, cmbt *cmbtServices, misc *miscServices) error {
 	if err := registerRankingWorker(soc); err != nil {
 		return err
 	}
-	if cmbt.pvp != nil {
-		soc.worker.RegisterReconciler("pvp_inactivity_sweep", cmbt.pvp.SweepInactiveRooms)
+	soc.worker.RegisterReconciler("pvp_inactivity_sweep", cmbt.pvp.SweepInactiveRooms)
+	registerCasinoIdleSweep(soc.worker, misc.casino)
+	soc.worker.RegisterReconciler("party_lobby_idle_sweep", cmbt.party.SweepIdle)
+	soc.worker.RegisterReconciler("normal_run_idle_sweep", cmbt.normal.SweepIdle)
+	soc.worker.RegisterReconciler("challenge_run_idle_sweep", cmbt.challenge.SweepIdle)
+	soc.worker.RegisterReconciler("boss_run_idle_sweep", cmbt.boss.SweepIdle)
+	soc.worker.RegisterReconciler("pvp_run_idle_sweep", cmbt.pvpRuns.SweepIdle)
+	registerGvGIdleSweep(soc.worker, cmbt.gvg)
+	soc.worker.RegisterReconciler("gvg_run_idle_sweep", cmbt.gvgRuns.SweepIdle)
+	soc.worker.RegisterReconciler("dungeon_run_idle_sweep", cmbt.dungeon.SweepIdle)
+	if err := registerLotteryWorker(soc, misc.lottery); err != nil {
+		return err
 	}
-	if misc.casino != nil {
-		soc.worker.RegisterReconciler("casino_room_idle_sweep", misc.casino.PurgeIdleRooms)
+	if err := registerGuildWorker(soc); err != nil {
+		return err
 	}
-	if cmbt.party != nil {
-		soc.worker.RegisterReconciler("party_lobby_idle_sweep", cmbt.party.SweepIdle)
-	}
-	if cmbt.normal != nil {
-		soc.worker.RegisterReconciler("normal_run_idle_sweep", cmbt.normal.SweepIdle)
-	}
-	if cmbt.challenge != nil {
-		soc.worker.RegisterReconciler("challenge_run_idle_sweep", cmbt.challenge.SweepIdle)
-	}
-	if cmbt.boss != nil {
-		soc.worker.RegisterReconciler("boss_run_idle_sweep", cmbt.boss.SweepIdle)
-	}
-	if cmbt.pvpRuns != nil {
-		soc.worker.RegisterReconciler("pvp_run_idle_sweep", cmbt.pvpRuns.SweepIdle)
-	}
-	if cmbt.gvg != nil {
-		soc.worker.RegisterReconciler("gvg_lobby_idle_sweep", cmbt.gvg.SweepIdle)
-	}
-	if cmbt.gvgRuns != nil {
-		soc.worker.RegisterReconciler("gvg_run_idle_sweep", cmbt.gvgRuns.SweepIdle)
-	}
-	if cmbt.dungeon != nil {
-		soc.worker.RegisterReconciler("dungeon_run_idle_sweep", cmbt.dungeon.SweepIdle)
-	}
+	return registerContestWorker(soc.worker, misc.contest)
+}
 
-	return soc.registerWorkerHandlers(misc.lottery, misc.contest)
+func registerCasinoIdleSweep(worker *scheduling.Worker, svc *casino.Service) {
+	worker.RegisterReconciler("casino_room_idle_sweep", svc.PurgeIdleRooms)
+}
+
+func registerGvGIdleSweep(worker *scheduling.Worker, svc *gvg.Service) {
+	worker.RegisterReconciler("gvg_lobby_idle_sweep", svc.SweepIdle)
 }
 
 // registerInactivityExpiry registers the handler even while disabled, so a run reserved
@@ -81,43 +77,33 @@ func registerRankingWorker(soc *socServices) error {
 	return nil
 }
 
-func (s *socServices) registerWorkerHandlers(lotteryService *lottery.Service, contestService *contest.Service) error {
-	if lotteryService != nil {
-		draw := lottery.NewDrawHandler(lotteryService, lottery.WithScheduler(s.sched))
-		if s.worker != nil {
-			s.worker.RegisterHandler(lottery.ActionTypeTakarakujiDraw, draw)
-			s.worker.RegisterReconciler(lottery.ActionTypeTakarakujiDraw, draw.Reconcile)
-		}
-		if s.sched != nil {
-			if err := draw.Reconcile(context.Background()); err != nil {
-				return err
-			}
-		}
+func registerLotteryWorker(soc *socServices, lotteryService *lottery.Service) error {
+	draw := lottery.NewDrawHandler(lotteryService, lottery.WithScheduler(soc.sched))
+	if err := draw.Reconcile(context.Background()); err != nil {
+		return err
 	}
-	if s.guild != nil {
-		inactivity := guild.NewInactivityCheckHandler(s.guild, guild.WithScheduler(s.sched))
-		if s.worker != nil {
-			s.worker.RegisterHandler(guild.ActionTypeGuildInactivityCheck, inactivity)
-			s.worker.RegisterReconciler(guild.ActionTypeGuildInactivityCheck, inactivity.Reconcile)
-			s.worker.RegisterReconciler("guild_point_decay", s.guild.DecayDailyGuildPoints)
-		}
-		if s.sched != nil {
-			if err := inactivity.Reconcile(context.Background()); err != nil {
-				return err
-			}
-		}
+	soc.worker.RegisterHandler(lottery.ActionTypeTakarakujiDraw, draw)
+	soc.worker.RegisterReconciler(lottery.ActionTypeTakarakujiDraw, draw.Reconcile)
+	return nil
+}
+
+func registerGuildWorker(soc *socServices) error {
+	inactivity := guild.NewInactivityCheckHandler(soc.guild, guild.WithScheduler(soc.sched))
+	if err := inactivity.Reconcile(context.Background()); err != nil {
+		return err
 	}
-	if contestService != nil {
-		handler := contest.NewContestSettlementHandler(contestService)
-		if s.worker != nil {
-			s.worker.RegisterHandler(contest.ActionTypeContestSettlement, handler)
-			s.worker.RegisterReconciler(contest.ActionTypeContestSettlement, handler.Reconcile)
-		}
-		if s.sched != nil {
-			if err := handler.Reconcile(context.Background()); err != nil {
-				return err
-			}
-		}
+	soc.worker.RegisterHandler(guild.ActionTypeGuildInactivityCheck, inactivity)
+	soc.worker.RegisterReconciler(guild.ActionTypeGuildInactivityCheck, inactivity.Reconcile)
+	soc.worker.RegisterReconciler("guild_point_decay", soc.guild.DecayDailyGuildPoints)
+	return nil
+}
+
+func registerContestWorker(worker *scheduling.Worker, contestService *contest.Service) error {
+	handler := contest.NewContestSettlementHandler(contestService)
+	if err := handler.Reconcile(context.Background()); err != nil {
+		return err
 	}
+	worker.RegisterHandler(contest.ActionTypeContestSettlement, handler)
+	worker.RegisterReconciler(contest.ActionTypeContestSettlement, handler.Reconcile)
 	return nil
 }
