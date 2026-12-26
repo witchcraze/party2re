@@ -226,7 +226,7 @@ func ValidateLegacyComment(input string, maxLength int) (string, error) {
 
 // ValidateVerbatimLine validates text that is stored exactly as given: no trimming,
 // normalization or repair, and empty input is allowed. It applies the shared
-// safety checks plus malformed UTF-8 and Unicode line/paragraph separators.
+// safety checks plus malformed UTF-8.
 func ValidateVerbatimLine(input string, maxRunes int) error {
 	if !utf8.ValidString(input) {
 		return ErrControlCharacter
@@ -236,9 +236,6 @@ func ValidateVerbatimLine(input string, maxRunes int) error {
 	}
 	consecutiveCombining := 0
 	for _, r := range input {
-		if r == ' ' || r == ' ' {
-			return ErrControlCharacter
-		}
 		if err := checkSafeRune(r, &consecutiveCombining); err != nil {
 			return err
 		}
@@ -381,11 +378,11 @@ func OfferedMatchStages(jobLevel int) []int {
 	return ids
 }
 
-// checkSafeRune is the shared safety predicate: it rejects control, invisible,
-// bidi-override and excessive combining characters. combining carries the run
-// of consecutive combining marks across calls.
+// checkSafeRune is the shared safety predicate: it rejects control, Unicode
+// line/paragraph separator, invisible, bidi-override and excessive combining
+// characters. combining carries the run of consecutive combining marks across calls.
 func checkSafeRune(r rune, combining *int) error {
-	if isC0OrC1Control(r) {
+	if isC0OrC1Control(r) || r == '\u2028' || r == '\u2029' {
 		return ErrControlCharacter
 	}
 	if isZeroWidth(r) {

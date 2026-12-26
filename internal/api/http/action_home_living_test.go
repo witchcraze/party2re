@@ -215,3 +215,18 @@ func TestHomeCompanionCommandsPassPresentCharacterCount(t *testing.T) {
 		t.Errorf("service called despite member read error: %v", f.talkCharacters)
 	}
 }
+
+func TestHomePhraseTeachRejectsUnicodeLineAndParagraphSeparators(t *testing.T) {
+	f, _, router := homeSceneRouter(t)
+	for _, body := range []string{
+		`{"action":"home_phrase_teach","params":{"phrase":"a\u2028b"}}`,
+		`{"action":"home_phrase_teach","params":{"phrase":"a\u2029b"}}`,
+	} {
+		if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", body, nil); status != 400 {
+			t.Fatalf("body=%s: status = %d, want 400 (body=%s)", body, status, raw)
+		}
+	}
+	if len(f.living) != 0 {
+		t.Fatalf("home service should not be called on rejected phrase, got calls %v", f.living)
+	}
+}

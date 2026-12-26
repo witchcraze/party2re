@@ -175,6 +175,16 @@ func TestValidatePhrase(t *testing.T) {
 			expectErr: validation.ErrControlCharacter,
 		},
 		{
+			name:      "phrase with Unicode line separator U+2028",
+			phrase:    "a\u2028b",
+			expectErr: validation.ErrControlCharacter,
+		},
+		{
+			name:      "phrase with Unicode paragraph separator U+2029",
+			phrase:    "a\u2029b",
+			expectErr: validation.ErrControlCharacter,
+		},
+		{
 			name:      "phrase with zero-width character",
 			phrase:    "Hello\uFEFFWorld",
 			expectErr: validation.ErrZeroWidth,
