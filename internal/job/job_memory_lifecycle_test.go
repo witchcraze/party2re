@@ -365,7 +365,12 @@ func TestJobMemory_TemporaryLifecycle_Item243(t *testing.T) {
 // A future recall can leave no previous job; the memory started then still restores.
 func TestJobMemory_RestoresAnEmptyPreviousJob(t *testing.T) {
 	ctx := context.Background()
-	svc, charRepo, jobRepo, _ := setupJobMemoryService(t)
+	var memories []string
+	svc, charRepo, jobRepo, _ := setupJobMemoryService(t, job.WithMemoryRecorder(
+		func(_ context.Context, _ string, _ corecharacter.MemoryKind, content string) error {
+			memories = append(memories, content)
+			return nil
+		}))
 	charRepo.chars["c1"] = corecharacter.Character{ID: "c1", Name: "Hero", JobID: "job-03", SP: 80, OldJobID: "job-04", OldSP: 100,
 		JobMemory: &corecharacter.JobMemory{Kind: corecharacter.JobMemoryKindPersistent, JobID: "job-01", SP: 50}}
 	jobRepo.jobs["c1"], _ = corejob.NewCharacterJob("c1", "job-03")
@@ -373,6 +378,9 @@ func TestJobMemory_RestoresAnEmptyPreviousJob(t *testing.T) {
 	char, state, err := svc.RestoreJobMemory(ctx, "c1")
 	if err != nil || char.JobMemory != nil || char.JobID != "job-01" || char.SP != 50 || char.OldJobID != "" || state.CurrentJobID != "job-01" {
 		t.Fatalf("restored %+v, state %+v, err %v", char, state, err)
+	}
+	if !slices.Equal(memories, []string{"戦士に戻った。"}) {
+		t.Fatalf("memories = %q", memories)
 	}
 }
 

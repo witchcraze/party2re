@@ -70,8 +70,11 @@ func (s *Service) RestoreJobMemory(ctx context.Context, characterID string) (cor
 		if err := s.repository.Save(tc.Context, st); err != nil {
 			return err
 		}
-		if err := s.memories.Record(tc.Context, characterID, corecharacter.MemoryJobRevert,
-			s.jobName(tc.Character.JobID)+"と"+s.jobName(tc.Character.OldJobID)+"の組み合わせに戻った。"); err != nil {
+		restoredJobs := s.jobName(tc.Character.JobID)
+		if tc.Character.OldJobID != "" {
+			restoredJobs += "と" + s.jobName(tc.Character.OldJobID) + "の組み合わせ"
+		}
+		if err := s.memories.Record(tc.Context, characterID, corecharacter.MemoryJobRevert, restoredJobs+"に戻った。"); err != nil {
 			return err
 		}
 		restored = tc.Character
