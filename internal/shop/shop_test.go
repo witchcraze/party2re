@@ -354,25 +354,25 @@ func TestSellOneUnitFromStack(t *testing.T) {
 	char := createTestCharacter(t, charRepo, "Hero", 100)
 
 	inv, _ := invRepo.FindByCharacterID(context.Background(), char.ID)
-	herbInst, err := item.NewInstance("item-001", 5)
+	swordInst, err := item.NewInstance("weapon-01", 5)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// An older inventory can still contain a stack.
-	inv.Items = []item.Instance{herbInst}
+	// An older non-tool hand row can still contain a stack.
+	inv.Items = []item.Instance{swordInst}
 	_ = invRepo.Save(context.Background(), inv)
 
-	// Herb price = 30 G -> one unit sells for 15 G and the stack keeps the rest.
-	result, err := service.Sell(context.Background(), char.ID, shop.ShopTypeItem, herbInst.ID)
+	// Sword price = 100 G -> one unit sells for 50 G and the stack keeps the rest.
+	result, err := service.Sell(context.Background(), char.ID, shop.ShopTypeWeapon, swordInst.ID)
 	if err != nil {
 		t.Fatalf("Sell() error = %v", err)
 	}
 
-	if result.TotalPayout != 15 {
-		t.Errorf("TotalPayout = %d, want 15", result.TotalPayout)
+	if result.TotalPayout != 50 {
+		t.Errorf("TotalPayout = %d, want 50", result.TotalPayout)
 	}
-	if result.Character.Money != 115 {
-		t.Errorf("Character.Money = %d, want 115", result.Character.Money)
+	if result.Character.Money != 150 {
+		t.Errorf("Character.Money = %d, want 150", result.Character.Money)
 	}
 	if len(result.Inventory.Items) != 1 || result.Inventory.Items[0].Quantity != 4 {
 		t.Errorf("Inventory items = %#v, want 1 item with quantity 4", result.Inventory.Items)
@@ -646,8 +646,8 @@ func TestService_Concurrent_Sell_And_Purchase(t *testing.T) {
 	char := createTestCharacter(t, charRepo, "TrdHero", 1000)
 	inv, _ := invRepo.FindByCharacterID(context.Background(), char.ID)
 
-	// Add 10 herbs for selling
-	herbInst, _ := item.NewInstance("item-001", 10)
+	// Add a single-unit held herb for selling
+	herbInst, _ := item.NewInstance("item-001", 1)
 	_ = inv.Add(herbInst)
 	_ = invRepo.Save(context.Background(), inv)
 

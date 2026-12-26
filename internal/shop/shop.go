@@ -308,6 +308,15 @@ func (s *Service) Sell(ctx context.Context, characterID string, shopType ShopTyp
 		if item.LegacyHandKindByID(instance.DefinitionID) != handKind(shopType) {
 			return ErrNotInShopHand
 		}
+		if handKind(shopType) == 3 {
+			held, ok := tc.Inventory.HeldTool()
+			if !ok {
+				return ErrAmbiguousToolHand
+			}
+			if held.ID != itemInstanceID {
+				return ErrNotInShopHand
+			}
+		}
 		definition, err := s.catalog.FindByID(instance.DefinitionID)
 		if err != nil {
 			return ErrItemNotFound
