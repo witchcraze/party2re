@@ -39,16 +39,12 @@ func (m *mockFleaMarketRepo) CreateListing(ctx context.Context, listing fleamark
 	return nil
 }
 
-func (m *mockFleaMarketRepo) GetListingByID(ctx context.Context, id string) (fleamarket.Listing, error) {
+func (m *mockFleaMarketRepo) GetListingByIDForUpdate(ctx context.Context, id string) (fleamarket.Listing, error) {
 	l, ok := m.listings[id]
 	if !ok {
 		return fleamarket.Listing{}, fleamarket.ErrListingNotFound
 	}
 	return l, nil
-}
-
-func (m *mockFleaMarketRepo) GetListingByIDForUpdate(ctx context.Context, id string) (fleamarket.Listing, error) {
-	return m.GetListingByID(ctx, id)
 }
 
 func (m *mockFleaMarketRepo) ListActiveListings(ctx context.Context, limit, offset int) ([]fleamarket.Listing, int, error) {

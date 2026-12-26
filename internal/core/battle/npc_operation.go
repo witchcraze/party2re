@@ -9,17 +9,6 @@ var (
 	npcTailsAfterField  = [...]string{"item-206-operation-tail", "item-202-npc-tail", "item-208-combat-tail", "guardian-mp-tail", "item-246-combat-tail"}
 )
 
-// BeginNPCAction keeps NPC cures separate from the player extension/tail path.
-// Capture equipment/field facts before calling. A rejection can leave s changed;
-// ApplyNPCOperation runs it on isolated state.
-func (s *LifetimeState) BeginNPCAction(c *EquipmentTailContext, rng random.Generator) (StatusDecision, error) {
-	decision, err := s.beginNPCAction(c, rng)
-	if err == nil && decision.NormalAction {
-		err = s.actor(c.ActorID).BeginNormalAction(true, false, false, rng)
-	}
-	return decision, err
-}
-
 func (s *LifetimeState) beginNPCAction(c *EquipmentTailContext, rng random.Generator) (StatusDecision, error) {
 	if c == nil || rng == nil {
 		return StatusDecision{}, ErrInvalidRequest

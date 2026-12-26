@@ -18,7 +18,7 @@ func TestNPCResponseCureSkipsActionButReachesFieldAndItemTails(t *testing.T) {
 		t.Fatal(err)
 	}
 	rng := &targetRNG{t: t, draws: []float64{0, 0, 0}}
-	decision, err := s.BeginNPCAction(&c, rng)
+	decision, err := s.beginNPCAction(&c, rng)
 	if err != nil || decision.NormalAction || a.Status != "" {
 		t.Fatal(decision, a, err)
 	}
@@ -83,8 +83,8 @@ func TestNPCActualConfusionAndPurificationBoundaries(t *testing.T) {
 	s, c := equipmentTailFixture(true, 1)
 	a := s.actor("self")
 	a.Status = StatusConfusion
-	rng := &targetRNG{t: t, draws: []float64{.25, .9}}
-	d, err := s.BeginNPCAction(&c, rng)
+	rng := &targetRNG{t: t, draws: []float64{.25}}
+	d, err := s.beginNPCAction(&c, rng)
 	if err != nil || !d.NormalAction || a.Status != "" {
 		t.Fatal(d, a, err)
 	}
@@ -95,8 +95,8 @@ func TestNPCActualConfusionAndPurificationBoundaries(t *testing.T) {
 		t.Fatal(player, err)
 	}
 	a.Status, a.Extended, a.ExtendedTurns = StatusSleep, ExtendedPurification, 1
-	rng = &targetRNG{t: t, draws: []float64{.9}}
-	d, err = s.BeginNPCAction(&c, rng)
+	rng = &targetRNG{t: t}
+	d, err = s.beginNPCAction(&c, rng)
 	if err != nil || !d.NormalAction || a.Status != "" {
 		t.Fatal(d, a, err)
 	}
@@ -187,7 +187,7 @@ func TestNPCLoadoutNegativeCostsRejectedAndClamped(t *testing.T) {
 		s.actor("self").NPCLoadout = loadout
 		before := s.callbackCopy()
 		rng := &targetRNG{t: t}
-		if _, err := s.BeginNPCAction(&c, rng); !errors.Is(err, ErrInvalidParticipant) || !reflect.DeepEqual(s, before) {
+		if _, err := s.beginNPCAction(&c, rng); !errors.Is(err, ErrInvalidParticipant) || !reflect.DeepEqual(s, before) {
 			t.Fatalf("loadout=%+v: err=%v state=%+v", loadout, err, s)
 		}
 		rng.done()

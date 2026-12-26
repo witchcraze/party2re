@@ -52,10 +52,10 @@ func TestFleaMarketRepository_Database(t *testing.T) {
 		t.Fatalf("failed to create listing: %v", err)
 	}
 
-	// 2. GetListingByID
-	fetched, err := repo.GetListingByID(ctx, listingID)
+	// 2. GetListingByIDForUpdate
+	fetched, err := repo.GetListingByIDForUpdate(ctx, listingID)
 	if err != nil {
-		t.Fatalf("GetListingByID failed: %v", err)
+		t.Fatalf("GetListingByIDForUpdate failed: %v", err)
 	}
 	if fetched.ID != listingID || fetched.SellerName != seller.Name || fetched.Price != 250 || fetched.Number != 7 {
 		t.Errorf("unexpected fetched listing: %+v", fetched)
@@ -107,9 +107,9 @@ func TestFleaMarketRepository_Database(t *testing.T) {
 		t.Fatalf("UpdateListing failed: %v", err)
 	}
 
-	updated, err := repo.GetListingByID(ctx, listingID)
+	updated, err := repo.GetListingByIDForUpdate(ctx, listingID)
 	if err != nil {
-		t.Fatalf("GetListingByID after update failed: %v", err)
+		t.Fatalf("GetListingByIDForUpdate after update failed: %v", err)
 	}
 	if updated.Status != fleamarket.StatusSold || updated.BuyerName == nil || *updated.BuyerName != buyer.Name {
 		t.Errorf("unexpected updated listing: %+v", updated)

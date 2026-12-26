@@ -126,29 +126,6 @@ func TestInstance_CanStackWith(t *testing.T) {
 	}
 }
 
-func TestDefinition_ValidateInstance(t *testing.T) {
-	weapon := Definition{ID: "weapon-01", Name: "Sword", Price: 100, Slot: SlotMainHand}
-	herb := Definition{ID: "item-001", Name: "Herb", Price: 30}
-
-	validWeapon, _ := NewInstanceWithEnhancement("weapon-01", 1, 0)
-	invalidWeaponQty := Instance{ID: "w-2", DefinitionID: "weapon-01", Quantity: 2, EnhancementLevel: 0}
-	wrongDefInstance, _ := NewInstance("item-001", 1)
-	validHerb, _ := NewInstance("item-001", 10)
-
-	if err := weapon.ValidateInstance(validWeapon); err != nil {
-		t.Errorf("expected valid weapon, got %v", err)
-	}
-	if err := weapon.ValidateInstance(invalidWeaponQty); !errors.Is(err, ErrInvalidInstance) {
-		t.Errorf("expected ErrInvalidInstance for weapon quantity > 1, got %v", err)
-	}
-	if err := weapon.ValidateInstance(wrongDefInstance); !errors.Is(err, ErrInvalidInstance) {
-		t.Errorf("expected ErrInvalidInstance for wrong definition, got %v", err)
-	}
-	if err := herb.ValidateInstance(validHerb); err != nil {
-		t.Errorf("expected valid herb stack, got %v", err)
-	}
-}
-
 func TestIsStackableID(t *testing.T) {
 	// From default catalog
 	if !IsStackableID("item-001") {

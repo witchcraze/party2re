@@ -79,7 +79,7 @@ func TestGemBoxRepositoryConcurrentAdjacentSaveNoDeadlock(t *testing.T) {
 			operations[worker] = func() error {
 				signalReady := sync.OnceFunc(ready.Done)
 				defer signalReady()
-				err := repo.RunInTx(roundCtx, func(txCtx context.Context) error {
+				err := RunInTx(roundCtx, db, func(txCtx context.Context) error {
 					box, err := repo.FindByCharacterIDForUpdate(txCtx, characterID)
 					if err != nil {
 						return err

@@ -258,8 +258,8 @@ func TestSynthesize_RequiresZeroGoldFeeAndConsumesFromDepot(t *testing.T) {
 	svc, charRepo, depotRepo, _, char := setupTestService(t, &now)
 
 	// Unlock recipe first
-	if err := svc.UnlockRecipe(ctx, char.ID, "rec-super-herb"); err != nil {
-		t.Fatalf("UnlockRecipe failed: %v", err)
+	if err := svc.repo.SaveDiscoveredRecipe(ctx, char.ID, "rec-super-herb", false); err != nil {
+		t.Fatalf("SaveDiscoveredRecipe failed: %v", err)
 	}
 
 	// Prepare Depot with materials
@@ -317,8 +317,8 @@ func TestSynthesize_ConsumesEveryGearInstanceBeforeStarting(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
-	if err := svc.UnlockRecipe(ctx, char.ID, "rec-blade-fusion"); err != nil {
-		t.Fatalf("UnlockRecipe failed: %v", err)
+	if err := svc.repo.SaveDiscoveredRecipe(ctx, char.ID, "rec-blade-fusion", false); err != nil {
+		t.Fatalf("SaveDiscoveredRecipe failed: %v", err)
 	}
 
 	// Two identical gear instances followed by an unrelated item: the second
@@ -363,8 +363,8 @@ func TestSynthesize_ConsumesEveryGearInstanceForRealRecipes(t *testing.T) {
 			depotRepo := newMemoryDepotRepo()
 			alchemyRepo := newMemoryAlchemyRepo()
 			svc, char := newConsumptionTestService(t, alchemyRepo, depotRepo, recipe)
-			if err := svc.UnlockRecipe(ctx, char.ID, recipeID); err != nil {
-				t.Fatalf("UnlockRecipe failed: %v", err)
+			if err := alchemyRepo.SaveDiscoveredRecipe(ctx, char.ID, recipeID, false); err != nil {
+				t.Fatalf("SaveDiscoveredRecipe failed: %v", err)
 			}
 
 			gear1, _ := coreitem.NewInstance(gearID, 1)
@@ -419,8 +419,8 @@ func TestSynthesize_ConsumesMultiQuantityStacksInIngredientOrder(t *testing.T) {
 	alchemyRepo := newMemoryAlchemyRepo()
 	recipe, _ := NewRecipe("rec-blade-herb", "Blade and Herb", "item-002", 1, []Ingredient{{"item-001", 3}, {"weapon-06", 2}})
 	svc, char := newConsumptionTestService(t, alchemyRepo, depotRepo, recipe)
-	if err := svc.UnlockRecipe(ctx, char.ID, "rec-blade-herb"); err != nil {
-		t.Fatalf("UnlockRecipe failed: %v", err)
+	if err := alchemyRepo.SaveDiscoveredRecipe(ctx, char.ID, "rec-blade-herb", false); err != nil {
+		t.Fatalf("SaveDiscoveredRecipe failed: %v", err)
 	}
 
 	// Herb comes first in the recipe and its 3 units span two slots. Removing the
@@ -457,8 +457,8 @@ func TestSynthesize_RejectsShortfallAcrossDuplicateIngredients(t *testing.T) {
 	// need 4 blades and the depot holds 3.
 	recipe, _ := NewRecipe("rec-blade-pair", "Blade Pair", "item-002", 1, []Ingredient{{"weapon-06", 2}, {"weapon-06", 2}})
 	svc, char := newConsumptionTestService(t, alchemyRepo, depotRepo, recipe)
-	if err := svc.UnlockRecipe(ctx, char.ID, "rec-blade-pair"); err != nil {
-		t.Fatalf("UnlockRecipe failed: %v", err)
+	if err := alchemyRepo.SaveDiscoveredRecipe(ctx, char.ID, "rec-blade-pair", false); err != nil {
+		t.Fatalf("SaveDiscoveredRecipe failed: %v", err)
 	}
 
 	blade, _ := coreitem.NewInstance("weapon-06", 3)
@@ -503,8 +503,8 @@ func TestSynthesize_RollsBackWhenDepotSaveFails(t *testing.T) {
 	alchemyRepo := newMemoryAlchemyRepo()
 	recipe, _ := NewRecipe("rec-blade-fusion", "Fuse Blades", "item-002", 1, []Ingredient{{"weapon-06", 2}})
 	svc, char := newConsumptionTestService(t, alchemyRepo, depotRepo, recipe)
-	if err := svc.UnlockRecipe(ctx, char.ID, "rec-blade-fusion"); err != nil {
-		t.Fatalf("UnlockRecipe failed: %v", err)
+	if err := svc.repo.SaveDiscoveredRecipe(ctx, char.ID, "rec-blade-fusion", false); err != nil {
+		t.Fatalf("SaveDiscoveredRecipe failed: %v", err)
 	}
 
 	blade1, _ := coreitem.NewInstance("weapon-06", 1)
@@ -538,7 +538,7 @@ func TestSynthesize_FailsWhenMaterialsMissing(t *testing.T) {
 	now := time.Now().UTC()
 	svc, _, _, _, char := setupTestService(t, &now)
 
-	_ = svc.UnlockRecipe(ctx, char.ID, "rec-super-herb")
+	_ = svc.repo.SaveDiscoveredRecipe(ctx, char.ID, "rec-super-herb", false)
 
 	_, err := svc.Synthesize(ctx, char.ID, "rec-super-herb")
 	if !errors.Is(err, ErrInsufficientMaterials) {
@@ -575,7 +575,7 @@ func TestSynthesize_FailsWhenSynthesisInProgress(t *testing.T) {
 	now := time.Date(2026, 9, 12, 10, 0, 0, 0, timer.JST)
 	svc, _, depotRepo, _, char := setupTestService(t, &now)
 
-	_ = svc.UnlockRecipe(ctx, char.ID, "rec-super-herb")
+	_ = svc.repo.SaveDiscoveredRecipe(ctx, char.ID, "rec-super-herb", false)
 	dep, _ := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 	dep.Capacity = 10
 	h1, _ := coreitem.NewInstance("item-001", 10)
@@ -599,7 +599,7 @@ func TestSynthesize_CompletesOnlyThroughSleep(t *testing.T) {
 	simTime := time.Date(2026, 9, 12, 20, 0, 0, 0, timer.JST)
 	svc, _, depotRepo, _, char := setupTestService(t, &simTime)
 
-	_ = svc.UnlockRecipe(ctx, char.ID, "rec-super-herb")
+	_ = svc.repo.SaveDiscoveredRecipe(ctx, char.ID, "rec-super-herb", false)
 	dep, _ := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 	dep.Capacity = 10
 	h1, _ := coreitem.NewInstance("item-001", 2)
@@ -650,7 +650,7 @@ func TestSynthesize_HomeSleepHookCompletion(t *testing.T) {
 	simTime := time.Date(2026, 9, 12, 14, 0, 0, 0, timer.JST)
 	svc, _, depotRepo, _, char := setupTestService(t, &simTime)
 
-	_ = svc.UnlockRecipe(ctx, char.ID, "rec-super-herb")
+	_ = svc.repo.SaveDiscoveredRecipe(ctx, char.ID, "rec-super-herb", false)
 	dep, _ := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 	dep.Capacity = 10
 	h1, _ := coreitem.NewInstance("item-001", 2)
@@ -689,8 +689,8 @@ func TestSynthesize_HomeSleepHookCompletion(t *testing.T) {
 func craftAll(t *testing.T, svc *Service, depotRepo *memoryDepotRepo, charID string) {
 	t.Helper()
 	ctx := context.Background()
-	_ = svc.UnlockRecipe(ctx, charID, "rec-super-herb")
-	_ = svc.UnlockRecipe(ctx, charID, "rec-dragon-grass")
+	_ = svc.repo.SaveDiscoveredRecipe(ctx, charID, "rec-super-herb", false)
+	_ = svc.repo.SaveDiscoveredRecipe(ctx, charID, "rec-dragon-grass", false)
 	dep, _ := depot.NewDepotWithCapacity(charID, 0, 0, 0)
 	dep.Capacity = 10
 	h1, _ := coreitem.NewInstance("item-001", 10)
@@ -726,7 +726,7 @@ func TestViewRecipes_AwardsCompAlcOnceOnFirstCompleteView(t *testing.T) {
 		return nil
 	})
 
-	_ = svc.UnlockRecipe(ctx, char.ID, "rec-super-herb")
+	_ = svc.repo.SaveDiscoveredRecipe(ctx, char.ID, "rec-super-herb", false)
 	partial, err := svc.ViewRecipes(ctx, char.ID)
 	if err != nil {
 		t.Fatalf("ViewRecipes before completion: %v", err)
@@ -835,8 +835,8 @@ func TestSynthesize_DepotNotFound_ReturnsErrInsufficientMaterials(t *testing.T) 
 	svc, _, _, _, char := setupTestService(t, &now)
 
 	// Unlock recipe
-	if err := svc.UnlockRecipe(ctx, char.ID, "rec-super-herb"); err != nil {
-		t.Fatalf("UnlockRecipe failed: %v", err)
+	if err := svc.repo.SaveDiscoveredRecipe(ctx, char.ID, "rec-super-herb", false); err != nil {
+		t.Fatalf("SaveDiscoveredRecipe failed: %v", err)
 	}
 
 	// Character has NO depot record saved

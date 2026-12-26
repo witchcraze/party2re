@@ -26,3 +26,8 @@ func WithValkeyCacheTTL(ttl time.Duration) ValkeyOption {
 		}
 	}
 }
+
+// InvalidateMemoryCache clears the local in-memory cache in tests.
+func (r *ValkeyRepository) InvalidateMemoryCache() {
+	r.invalidateMemoryCache()
+}

@@ -225,11 +225,6 @@ func TestCatalog(t *testing.T) {
 		if it.Price != exp.expPrice {
 			t.Errorf("item %s: expected price %d, got %d", exp.id, exp.expPrice, it.Price)
 		}
-
-		byDef, ok := catalog.FindByDefinitionID(exp.defID)
-		if !ok || byDef.ID != exp.id {
-			t.Errorf("FindByDefinitionID(%s) failed to return %s", exp.defID, exp.id)
-		}
 	}
 
 	// Fictional Dragon Quest items must be purged

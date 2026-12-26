@@ -121,36 +121,3 @@ func (s *Service) checkItemCollectionCompletion(ctx context.Context, characterID
 	}
 	return s.completeMilestone(ctx, characterID, CompletionItem, "comp_ite", "%sのアイテム図鑑に全種類がそろいました。")
 }
-
-// RecoverMissingLegends inspects all 4 collection milestone completions for a character and re-inducts
-// any missing Hall of Fame records idempotently. This serves as the recovery procedure for existing completed
-// records that lost Hall of Fame induction due to prior persistence failures.
-func (s *Service) RecoverMissingLegends(ctx context.Context, characterID string) error {
-	if characterID == "" {
-		return ErrInvalidCharacterID
-	}
-	if s.legend == nil {
-		return nil
-	}
-	milestones := []struct {
-		kind     CompletionKind
-		category string
-	}{
-		{CompletionMonsterBook, "comp_mon"},
-		{CompletionWeapon, "comp_wea"},
-		{CompletionArmor, "comp_arm"},
-		{CompletionItem, "comp_ite"},
-	}
-	for _, m := range milestones {
-		completed, err := s.repo.IsCompleted(ctx, characterID, m.kind)
-		if err != nil {
-			return fmt.Errorf("check %s completion: %w", m.kind, err)
-		}
-		if completed {
-			if err := s.legend.RecordLegend(ctx, m.category, characterID); err != nil {
-				return fmt.Errorf("recover legend for %s (%s): %w", m.kind, m.category, err)
-			}
-		}
-	}
-	return nil
-}

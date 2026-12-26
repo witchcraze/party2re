@@ -255,23 +255,6 @@ func TestCharacterJob_HelperMethods(t *testing.T) {
 		}
 	})
 
-	t.Run("HasMasteredAll", func(t *testing.T) {
-		c, _ := NewCharacterJob("char-1", "job-01")
-		if c.HasMasteredAll(0) {
-			t.Fatal("expected false for required <= 0")
-		}
-		if c.HasMasteredAll(-1) {
-			t.Fatal("expected false for negative required")
-		}
-		if c.HasMasteredAll(1) {
-			t.Fatal("expected false when 0 mastered")
-		}
-		c.Master("job-01")
-		if !c.HasMasteredAll(1) {
-			t.Fatal("expected true when 1 mastered and 1 required")
-		}
-	})
-
 	t.Run("RestoreCurrentJob", func(t *testing.T) {
 		var nilJob *CharacterJob
 		nilJob.RestoreCurrentJob("job-02")

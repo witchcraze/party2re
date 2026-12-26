@@ -144,7 +144,7 @@ func (r *ValkeyRepository) SetStatus(ctx context.Context, status Status) error {
 				_ = r.client.Do(delCtx, delCmd).Error() //lint:ignore error-swallow best-effort stale cache eviction before returning the SET error
 				cancel()
 			}
-			r.InvalidateMemoryCache()
+			r.invalidateMemoryCache()
 			return err
 		}
 	}
@@ -154,8 +154,7 @@ func (r *ValkeyRepository) SetStatus(ctx context.Context, status Status) error {
 	return nil
 }
 
-// InvalidateMemoryCache clears the local in-memory cache, forcing the next GetStatus to query Valkey/fallback.
-func (r *ValkeyRepository) InvalidateMemoryCache() {
+func (r *ValkeyRepository) invalidateMemoryCache() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.hasCached = false

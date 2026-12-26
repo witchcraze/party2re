@@ -47,7 +47,8 @@ func TestDepotLifecycle_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	depotService, err := depot.NewService(depotRepo, charRepo, invRepo, depot.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, depotRepo)), depot.WithTransactionProvider(depotRepo), depot.WithItemDefinitionProvider(catalog))
+	txProvider := database.NewTransactionProvider(db)
+	depotService, err := depot.NewService(depotRepo, charRepo, invRepo, depot.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, txProvider)), depot.WithTransactionProvider(txProvider), depot.WithItemDefinitionProvider(catalog))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -244,7 +245,8 @@ func TestConcurrentDepotExpansion(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	depotService, err := depot.NewService(depotRepo, charRepo, invRepo, depot.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, depotRepo)), depot.WithTransactionProvider(depotRepo))
+	txProvider := database.NewTransactionProvider(db)
+	depotService, err := depot.NewService(depotRepo, charRepo, invRepo, depot.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, txProvider)), depot.WithTransactionProvider(txProvider))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -457,7 +459,8 @@ func expansionDBFixture(t *testing.T, count, funds int, failSave bool) (*depot.S
 	if failSave {
 		storage = failingDepotSave{depots}
 	}
-	svc, err := depot.NewService(storage, chars, inventories, depot.WithEconomy(txtest.NewEconomy(t, chars, inventories, depots)), depot.WithTransactionProvider(depots))
+	txProvider := database.NewTransactionProvider(db)
+	svc, err := depot.NewService(storage, chars, inventories, depot.WithEconomy(txtest.NewEconomy(t, chars, inventories, txProvider)), depot.WithTransactionProvider(txProvider))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -624,10 +627,11 @@ func TestSendMoneyAndItemToSelf_Integration(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	txProvider := database.NewTransactionProvider(db)
 	svc, err := depot.NewService(
 		depotRepo, charRepo, invRepo,
-		depot.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, depotRepo)),
-		depot.WithTransactionProvider(depotRepo),
+		depot.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, txProvider)),
+		depot.WithTransactionProvider(txProvider),
 		depot.WithItemDefinitionProvider(catalog),
 		depot.WithEquipmentRepository(equipRepo),
 		depot.WithRemittanceRepository(depotRepo),
@@ -719,10 +723,11 @@ func TestSendToSelfConcurrentWithPeer_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	txProvider := database.NewTransactionProvider(db)
 	svc, err := depot.NewService(
 		depotRepo, charRepo, invRepo,
-		depot.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, depotRepo)),
-		depot.WithTransactionProvider(depotRepo),
+		depot.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, txProvider)),
+		depot.WithTransactionProvider(txProvider),
 		depot.WithRemittanceRepository(depotRepo),
 	)
 	if err != nil {

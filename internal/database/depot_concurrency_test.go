@@ -127,7 +127,7 @@ func TestDepotRepositoryConcurrentAdjacentSaveNoDeadlock(t *testing.T) {
 			operations[worker] = func() error {
 				signalReady := sync.OnceFunc(ready.Done)
 				defer signalReady() // Release the peer even if locking fails.
-				err := repo.RunInTx(roundCtx, func(txCtx context.Context) error {
+				err := RunInTx(roundCtx, db, func(txCtx context.Context) error {
 					dep, err := repo.FindByCharacterIDForUpdate(txCtx, characterID)
 					if err != nil {
 						return err

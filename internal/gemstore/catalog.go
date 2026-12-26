@@ -174,13 +174,6 @@ func (c *Catalog) FindGemByName(name string) (Gem, bool) {
 	return g, ok
 }
 
-// AllGems returns all registered gems.
-func (c *Catalog) AllGems() []Gem {
-	result := make([]Gem, len(c.allGems))
-	copy(result, c.allGems)
-	return result
-}
-
 // GemRank returns the catalog index of the gem for sorting (lower is earlier).
 // gems.json lists gems in legacy @gems number order, so this is that order.
 func (c *Catalog) GemRank(id string) int {

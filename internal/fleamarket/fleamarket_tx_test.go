@@ -668,7 +668,7 @@ func TestFleaMarketService_PurchaseListing_PaymentHoldFailureRollsBack(t *testin
 	if len(buyerDepot.Items) != 0 {
 		t.Errorf("expected buyer depot empty after rollback, got %+v", buyerDepot.Items)
 	}
-	persistedListing, _ := repo.GetListingByID(ctx, listing.ID)
+	persistedListing, _ := repo.GetListingByIDForUpdate(ctx, listing.ID)
 	if persistedListing.Status != fleamarket.StatusActive {
 		t.Errorf("expected listing active after rollback, got %s", persistedListing.Status)
 	}

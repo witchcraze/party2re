@@ -702,7 +702,7 @@ func TestConcurrencyStressFleaMarketPurchaseVsCancel(t *testing.T) {
 		}
 
 		// Verify listing status is sold
-		finalListing, err := fleaMarketRepo.GetListingByID(ctx, listing.ID)
+		finalListing, err := fleaMarketRepo.GetListingByIDForUpdate(ctx, listing.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -761,7 +761,7 @@ func TestConcurrencyStressFleaMarketPurchaseVsCancel(t *testing.T) {
 			t.Fatalf("Phase 2 iter %d: Both operations failed! buyErr: %v, cancelErr: %v", iter, buyErr, cancelErr)
 		}
 
-		finalListing, err := fleaMarketRepo.GetListingByID(ctx, listing.ID)
+		finalListing, err := fleaMarketRepo.GetListingByIDForUpdate(ctx, listing.ID)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -45,13 +45,13 @@ func (s *Service) BuildParticipant(ctx context.Context, characterID string) (cor
 	if err != nil {
 		return corebattle.Participant{}, ErrCharacterNotFound
 	}
-	p, _, err := s.buildParticipantFromCharacter(ctx, char, nil)
+	p, _, err := s.buildParticipantFromCharacter(ctx, char)
 	return p, err
 }
 
-// buildParticipantFromCharacter also returns the inventory it read (after any
-// buffered consumptions), so callers derive further facts from the same read.
-func (s *Service) buildParticipantFromCharacter(ctx context.Context, char corecharacter.Character, consumed []corebattle.ConsumedItem) (corebattle.Participant, coreinventory.Inventory, error) {
+// buildParticipantFromCharacter also returns the inventory it read,
+// so callers derive further facts from the same read.
+func (s *Service) buildParticipantFromCharacter(ctx context.Context, char corecharacter.Character) (corebattle.Participant, coreinventory.Inventory, error) {
 	charID := char.ID
 
 	var inv coreinventory.Inventory
@@ -70,9 +70,6 @@ func (s *Service) buildParticipantFromCharacter(ctx context.Context, char corech
 			return corebattle.Participant{}, coreinventory.Inventory{}, err
 		}
 		equip = loadedEquip
-	}
-	if err := consumeBufferedItems(&inv, &equip, consumed); err != nil {
-		return corebattle.Participant{}, coreinventory.Inventory{}, err
 	}
 
 	p, err := BuildParticipantFromDataWithRNG(char, inv, equip, s.rng)

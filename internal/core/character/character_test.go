@@ -202,11 +202,6 @@ func TestCharacterMoneyEncapsulation(t *testing.T) {
 func TestCharacterSmallMedalsEncapsulation(t *testing.T) {
 	c := Character{SmallMedals: 10}
 
-	// HasSmallMedals
-	if !c.HasSmallMedals(5) || !c.HasSmallMedals(10) || c.HasSmallMedals(11) || c.HasSmallMedals(-1) {
-		t.Errorf("unexpected HasSmallMedals results")
-	}
-
 	// AddSmallMedals
 	if err := c.AddSmallMedals(5); err != nil || c.SmallMedals != 15 {
 		t.Errorf("AddSmallMedals(5) failed: medals=%d, err=%v", c.SmallMedals, err)

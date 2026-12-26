@@ -165,7 +165,3 @@ func saveDepotTx(ctx context.Context, executor sqlContextExecutor, value depot.D
 	}
 	return nil
 }
-
-func (r *DepotRepository) RunInTx(ctx context.Context, fn func(ctx context.Context) error) error {
-	return RunInTx(ctx, r.db, fn)
-}

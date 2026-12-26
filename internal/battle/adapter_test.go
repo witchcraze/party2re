@@ -2,6 +2,8 @@ package battle_test
 
 import (
 	"context"
+	"errors"
+	"reflect"
 	"slices"
 	"sync"
 	"testing"
@@ -744,5 +746,61 @@ func TestApplyPostBattleResult_CrystalRewards(t *testing.T) {
 	savedClamped, _ := charRepo.FindByID(ctx, "char-crystal")
 	if savedClamped.Crystal != 999999 {
 		t.Errorf("expected character crystal clamped to 999999, got %d", savedClamped.Crystal)
+	}
+}
+
+func TestApplyPostBattleResult_RejectsInvalidConsumedItems(t *testing.T) {
+	ctx := context.Background()
+	inst, err := coreitem.NewInstance(battle.ItemDokuroAmulet, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		name    string
+		entry   corebattle.ConsumedItem
+		wantErr error
+	}{
+		{"foreign instance", corebattle.ConsumedItem{ID: inst.DefinitionID, InstanceID: "foreign", Quantity: 1}, coreinventory.ErrItemNotFound},
+		{"excess quantity", corebattle.ConsumedItem{ID: inst.DefinitionID, Quantity: 2}, coreinventory.ErrItemNotFound},
+		{"zero quantity", corebattle.ConsumedItem{ID: inst.DefinitionID, Quantity: 0}, coreinventory.ErrInvalidQuantity},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			charRepo, invRepo, equipRepo := newMockCharRepo(), newMockInvRepo(), newMockEquipRepo()
+			charRepo.characters["hero"] = corecharacter.Character{
+				ID: "hero", Stats: corecharacter.Stats{HP: 100, MaxHP: 100, MP: 30, MaxMP: 50},
+			}
+			invRepo.inventories["hero"] = coreinventory.Inventory{CharacterID: "hero", Items: []coreitem.Instance{inst}}
+			equipRepo.equipments["hero"] = coreequipment.Equipment{
+				CharacterID: "hero", Slots: map[coreitem.Slot]string{coreitem.SlotAccessory: inst.ID},
+			}
+			txRunner, err := economy.NewService(charRepo, invRepo, economy.WithTransactionProvider(&mockTxProvider{}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			svc := newService(t,
+				battle.WithCharacterRepository(charRepo),
+				battle.WithInventoryRepository(invRepo),
+				battle.WithEquipmentRepository(equipRepo),
+				battle.WithTransactionRunner(txRunner),
+			)
+			_, err = svc.ApplyPostBattleResult(ctx, battle.ApplyPostBattleRequest{
+				CharacterIDs: []string{"hero"},
+				BattleResult: corebattle.PartyBattleResult{
+					Outcome:       corebattle.OutcomeWin,
+					RemainingHP:   map[string]int{"hero": 5},
+					ConsumedItems: map[string][]corebattle.ConsumedItem{"hero": {tc.entry}},
+				},
+			})
+			if !errors.Is(err, tc.wantErr) {
+				t.Fatalf("ApplyPostBattleResult(%+v) error = %v, want %v", tc.entry, err, tc.wantErr)
+			}
+			if !reflect.DeepEqual(invRepo.inventories["hero"].Items, []coreitem.Instance{inst}) {
+				t.Fatalf("inventory mutated on rejection: %+v", invRepo.inventories["hero"].Items)
+			}
+			if equipRepo.equipments["hero"].Slots[coreitem.SlotAccessory] != inst.ID {
+				t.Fatalf("equipment mutated on rejection: %+v", equipRepo.equipments["hero"].Slots)
+			}
+		})
 	}
 }

@@ -22,9 +22,8 @@ type Item struct {
 
 // Catalog holds all available secret shop items.
 type Catalog struct {
-	items   []Item
-	byID    map[string]Item
-	byDefID map[string]Item
+	items []Item
+	byID  map[string]Item
 }
 
 // LoadDefaultCatalog loads the embedded secret shop items.
@@ -40,19 +39,16 @@ func LoadCatalog(data []byte) (*Catalog, error) {
 	}
 
 	byID := make(map[string]Item, len(items))
-	byDefID := make(map[string]Item, len(items))
 	for _, item := range items {
 		if item.ID == "" || item.ItemDefinitionID == "" || item.Price <= 0 {
 			return nil, fmt.Errorf("invalid secret shop item: %+v", item)
 		}
 		byID[item.ID] = item
-		byDefID[item.ItemDefinitionID] = item
 	}
 
 	return &Catalog{
-		items:   items,
-		byID:    byID,
-		byDefID: byDefID,
+		items: items,
+		byID:  byID,
 	}, nil
 }
 
@@ -64,11 +60,5 @@ func (c *Catalog) Items() []Item {
 // FindByID finds an item by secret item ID.
 func (c *Catalog) FindByID(id string) (Item, bool) {
 	item, ok := c.byID[id]
-	return item, ok
-}
-
-// FindByDefinitionID finds an item by core item definition ID.
-func (c *Catalog) FindByDefinitionID(defID string) (Item, bool) {
-	item, ok := c.byDefID[defID]
 	return item, ok
 }

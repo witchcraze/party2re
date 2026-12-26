@@ -2,7 +2,9 @@ package gemstore_test
 
 import (
 	"context"
+	jsonv2 "encoding/json/v2"
 	"errors"
+	"os"
 	"slices"
 	"testing"
 
@@ -36,10 +38,23 @@ var (
 	legacySales100 = legacyNos(1, 2, 6, 9, 10, 11, 13, 14, 16, 18, 19, 22, [2]int{28, 35}, [2]int{38, 44}, 46, 47, 49, 50, 52, [2]int{54, 62}, 66, 68, 70, 73, 74, [2]int{75, 81}, [2]int{87, 97})
 )
 
-// The catalog lists gems in legacy number order, so legacy number n is AllGems()[n-1].
-func gemIDsForLegacyNos(t *testing.T, c *gemstore.Catalog, nos []int) []string {
+// data/gems.json lists gems in legacy number order, so legacy number n is loadAllGems(t)[n-1].
+func loadAllGems(t *testing.T) []gemstore.Gem {
 	t.Helper()
-	all := c.AllGems()
+	raw, err := os.ReadFile("data/gems.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var all []gemstore.Gem
+	if err := jsonv2.Unmarshal(raw, &all, jsonv2.RejectUnknownMembers(true)); err != nil {
+		t.Fatal(err)
+	}
+	return all
+}
+
+func gemIDsForLegacyNos(t *testing.T, nos []int) []string {
+	t.Helper()
+	all := loadAllGems(t)
 	ids := make([]string, 0, len(nos))
 	for _, n := range nos {
 		ids = append(ids, all[n-1].ID)
@@ -52,9 +67,14 @@ func TestCatalog_GemsFollowLegacyNumberOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	all := c.AllGems()
+	all := loadAllGems(t)
 	if len(all) != 97 {
 		t.Fatalf("catalog has %d gems, want legacy 1..97", len(all))
+	}
+	for i, g := range all {
+		if _, ok := c.FindGemByID(g.ID); !ok || c.GemRank(g.ID) != i {
+			t.Errorf("catalog rank(%q) = %d, want %d", g.ID, c.GemRank(g.ID), i)
+		}
 	}
 	for no, name := range map[int]string{1: "攻撃の宝珠Ⅰ", 3: "攻撃の天珠Ⅰ", 37: "大防装の天珠", 86: "秘技の天珠", 87: "呼出の宝珠", 92: "特令の天珠", 93: "攻減の宝珠", 97: "魔減の宝珠"} {
 		if all[no-1].Name != name {
@@ -82,7 +102,7 @@ func TestCatalog_SalesMatchLegacyTiers(t *testing.T) {
 		for _, g := range c.GetGemsForJobLevel(tt.jobLevel) {
 			got = append(got, g.ID)
 		}
-		if want := gemIDsForLegacyNos(t, c, tt.nos); !slices.Equal(got, want) {
+		if want := gemIDsForLegacyNos(t, tt.nos); !slices.Equal(got, want) {
 			t.Errorf("job_lv %d: got %d gems %v, want %d %v", tt.jobLevel, len(got), got, len(want), want)
 		}
 	}
@@ -93,7 +113,7 @@ func TestGemStore_BuyGem_EnforcesSalesTier(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	all := c.AllGems()
+	all := loadAllGems(t)
 	for _, tt := range []struct {
 		name     string
 		jobLevel int
