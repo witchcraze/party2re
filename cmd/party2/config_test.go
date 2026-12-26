@@ -218,6 +218,12 @@ func TestConfigFromEnv(t *testing.T) {
 			{"PARTY2_ACTION_WAIT_SECONDS", 4, func(c Config) int { return int(c.ActionWait / time.Second) }},
 			{"PARTY2_PLACE_LOG_LIMIT", 30, func(c Config) int { return c.PlaceLog.Limit }},
 			{"PARTY2_PLACE_LOG_TTL_HOURS", 168, func(c Config) int { return int(c.PlaceLog.TTL / time.Hour) }},
+			{"PARTY2_PLACE_MEMBER_SECONDS", 300, func(c Config) int { return int(c.PlaceMemberTTL / time.Second) }},
+			{"PARTY2_KICK_WAIT_SECONDS", 60, func(c Config) int { return int(c.KickWait / time.Second) }},
+			{"PARTY2_HOME_LETTER_WAIT_SECONDS", 30, func(c Config) int { return int(c.Home.LetterWait / time.Second) }},
+			{"PARTY2_EXILE_GUILTY_SLEEP_SECONDS", 3600, func(c Config) int { return int(c.Exile.GuiltySleep / time.Second) }},
+			{"PARTY2_EXILE_ACQUITTAL_SLEEP_SECONDS", 432000, func(c Config) int { return int(c.Exile.AcquittalSleep / time.Second) }},
+			{"PARTY2_EXILE_CANCEL_WAIT_SECONDS", 10800, func(c Config) int { return int(c.Exile.CancelWait / time.Second) }},
 		} {
 			for _, tc := range []struct {
 				envVal   string
@@ -249,6 +255,24 @@ func TestConfigFromEnv(t *testing.T) {
 			t.Fatal("expected error for invalid PARTY2_TRUSTED_PROXIES, got nil")
 		}
 	})
+}
+
+func TestResolvePeriodCap(t *testing.T) {
+	for _, tc := range []struct {
+		raw  string
+		unit time.Duration
+		want time.Duration
+	}{
+		{"2147483647", time.Second, 2147483647 * time.Second},
+		{"2147483648", time.Second, 24 * time.Hour},
+		{"10000000000", time.Second, 24 * time.Hour}, // would overflow a Duration
+		{"596523", time.Hour, 596523 * time.Hour},
+		{"596524", time.Hour, 24 * time.Hour},
+	} {
+		if got := resolvePeriod("TEST", tc.raw, 24*time.Hour, tc.unit); got != tc.want {
+			t.Errorf("%s x %v = %v, want %v", tc.raw, tc.unit, got, tc.want)
+		}
+	}
 }
 
 func TestConfigStructParallelCreation(t *testing.T) {

@@ -19,6 +19,7 @@ import (
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/core/random"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/placelog"
@@ -372,10 +373,12 @@ type Common struct {
 	Jobs        job.DefinitionProvider
 	WaitingLog  func(context.Context, string) ([]placelog.Entry, error)
 	// LogLimit caps the rows kept in State.Log; non-positive uses placelog.DefaultLimit.
-	LogLimit    int
-	Penalty     Penalty
-	Activity    ActivityReader
-	ActionWait  ActionWait
+	LogLimit   int
+	Penalty    Penalty
+	Activity   ActivityReader
+	ActionWait ActionWait
+	// KickWait is a kicked member's action wait; non-positive uses timer.DefaultKickWait.
+	KickWait    time.Duration
 	PublishKick placelog.KickPublisher
 	Clock       Clock
 	RNG         random.Generator
@@ -434,6 +437,9 @@ func NewService[R any, P Snapshot[R]](cfg Config[R]) (*Service[R, P], error) {
 	}
 	if cfg.RNG == nil {
 		cfg.RNG = random.Default()
+	}
+	if cfg.KickWait <= 0 {
+		cfg.KickWait = timer.DefaultKickWait
 	}
 	return &Service[R, P]{cfg: cfg}, nil
 }

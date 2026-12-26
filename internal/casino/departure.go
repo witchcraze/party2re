@@ -12,8 +12,6 @@ import (
 	"github.com/witchcraze/party2re/internal/placelog"
 )
 
-const KickActionWait = 60 * time.Second
-
 var ErrDepartureRecovery = errors.New("casino departure requires recovery")
 
 // ActionWaitWriter extends a kicked member's action wait until an absolute deadline.
@@ -64,6 +62,15 @@ func WithActionWait(writer ActionWaitWriter) Option {
 	}
 }
 
+// WithKickWait overrides timer.DefaultKickWait for new kicks; a non-positive wait is ignored.
+func WithKickWait(wait time.Duration) Option {
+	return func(s *Service) {
+		if wait > 0 {
+			s.kickWait = wait
+		}
+	}
+}
+
 // WithKickLog configures the publisher of a kick's lobby and room rows.
 func WithKickLog(publish placelog.KickPublisher) Option {
 	return func(s *Service) {
@@ -101,7 +108,7 @@ func (s *Service) publishDeparture(ctx context.Context, d Departure) error {
 			LeaderName: d.LeaderName,
 			TargetID:   d.Member.CharacterID,
 			TargetName: d.Member.CharacterName,
-			OccurredAt: d.WaitUntil.Add(-KickActionWait),
+			OccurredAt: d.Detail.Room.UpdatedAt,
 		})
 	}
 	return nil

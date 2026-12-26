@@ -40,7 +40,7 @@ func TestLetterThrottleAndRetention(t *testing.T) {
 	send := func(t *testing.T, from, to corecharacter.Character, at time.Time, limit int) home.Letter {
 		t.Helper()
 		letter := letterAt(from, to, at)
-		if err := repo.CreateLetter(ctx, letter, limit); err != nil {
+		if err := repo.CreateLetter(ctx, letter, limit, home.DefaultLetterWait); err != nil {
 			t.Fatalf("CreateLetter at %s: %v", at, err)
 		}
 		return letter
@@ -85,13 +85,21 @@ func TestLetterThrottleAndRetention(t *testing.T) {
 	t.Run("wait boundary", func(t *testing.T) {
 		a, b := newChar(t), newChar(t)
 		first := send(t, a, b, t0, limit)
-		err := repo.CreateLetter(ctx, letterAt(a, b, t0.Add(29*time.Second)), limit)
+		err := repo.CreateLetter(ctx, letterAt(a, b, t0.Add(29*time.Second)), limit, home.DefaultLetterWait)
 		if !errors.Is(err, home.ErrLetterThrottled) {
 			t.Fatalf("expected ErrLetterThrottled at 29s, got %v", err)
 		}
 		assertIDs(t, inboxIDs(t, b), first.ID)
 		second := send(t, a, b, t0.Add(30*time.Second), limit)
 		assertIDs(t, inboxIDs(t, b), second.ID, first.ID)
+
+		const wait = 5 * time.Second
+		if err := repo.CreateLetter(ctx, letterAt(a, b, t0.Add(34*time.Second)), limit, wait); !errors.Is(err, home.ErrLetterThrottled) {
+			t.Fatalf("expected ErrLetterThrottled before the configured wait, got %v", err)
+		}
+		if err := repo.CreateLetter(ctx, letterAt(a, b, t0.Add(35*time.Second)), limit, wait); err != nil {
+			t.Fatalf("configured wait elapsed: %v", err)
+		}
 	})
 
 	t.Run("another sender resets the check", func(t *testing.T) {
@@ -113,7 +121,7 @@ func TestLetterThrottleAndRetention(t *testing.T) {
 		if err := repo.DeleteLetter(ctx, first.ID, a.ID, home.LetterBoxOutbox); err != nil {
 			t.Fatal(err)
 		}
-		err := repo.CreateLetter(ctx, letterAt(a, b, t0.Add(time.Second)), limit)
+		err := repo.CreateLetter(ctx, letterAt(a, b, t0.Add(time.Second)), limit, home.DefaultLetterWait)
 		if !errors.Is(err, home.ErrLetterThrottled) {
 			t.Fatalf("expected ErrLetterThrottled, got %v", err)
 		}
@@ -173,7 +181,7 @@ func TestLetterThrottleAndRetention(t *testing.T) {
 		a, b, c := newChar(t), newChar(t), newChar(t)
 		first := send(t, c, b, t0, limit)
 		second := send(t, a, b, t0.Add(time.Second), limit)
-		err := repo.CreateLetter(ctx, letterAt(a, b, t0.Add(2*time.Second)), 1)
+		err := repo.CreateLetter(ctx, letterAt(a, b, t0.Add(2*time.Second)), 1, home.DefaultLetterWait)
 		if !errors.Is(err, home.ErrLetterThrottled) {
 			t.Fatalf("expected ErrLetterThrottled, got %v", err)
 		}
@@ -186,7 +194,7 @@ func TestLetterThrottleAndRetention(t *testing.T) {
 		assertIDs(t, inboxIDs(t, a), first.ID)
 		assertIDs(t, outboxIDs(t, a), first.ID)
 
-		err := repo.CreateLetter(ctx, letterAt(a, a, t0.Add(29*time.Second)), 2)
+		err := repo.CreateLetter(ctx, letterAt(a, a, t0.Add(29*time.Second)), 2, home.DefaultLetterWait)
 		if !errors.Is(err, home.ErrLetterThrottled) {
 			t.Fatalf("expected ErrLetterThrottled at 29s, got %v", err)
 		}
@@ -265,7 +273,7 @@ func TestLetterThrottleAndRetention(t *testing.T) {
 		a, b := newChar(t), newChar(t)
 		fns := make([]func() error, 8)
 		for i := range fns {
-			fns[i] = func() error { return repo.CreateLetter(ctx, letterAt(a, b, t0), limit) }
+			fns[i] = func() error { return repo.CreateLetter(ctx, letterAt(a, b, t0), limit, home.DefaultLetterWait) }
 		}
 		delivered := 0
 		for _, err := range testutil.RunRace(fns...) {
@@ -295,7 +303,7 @@ func TestLetterThrottleAndRetention(t *testing.T) {
 						continue
 					}
 					at := t0.Add(time.Duration(offset) * time.Minute)
-					fns = append(fns, func() error { return repo.CreateLetter(ctx, letterAt(from, to, at), logLimit) })
+					fns = append(fns, func() error { return repo.CreateLetter(ctx, letterAt(from, to, at), logLimit, home.DefaultLetterWait) })
 				}
 			}
 		}

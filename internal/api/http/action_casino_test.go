@@ -875,7 +875,7 @@ func TestCasinoKickWaitSurvivesConcurrentLeaveClaimRelease(t *testing.T) {
 
 			// Failed leave's claim.Release() must NOT delete the 60s kick wait.
 			rem, err := waits.GetRemainingLock(ctx, timer.CategoryActionWait, peerID)
-			if err != nil || rem <= 58*time.Second || rem > casino.KickActionWait {
+			if err != nil || rem <= 58*time.Second || rem > timer.DefaultKickWait {
 				t.Fatalf("kick wait lost after leave claim release: rem=%v err=%v", rem, err)
 			}
 			status, raw := gatewayRequest(t, router, peerID, "peer-session", "application/json", `{"action":"scene_enter","params":{"destination":"town"}}`, ctx)

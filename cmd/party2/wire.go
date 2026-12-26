@@ -54,12 +54,14 @@ func wireApp(
 		return nil, err
 	}
 	soc.home.SetCompanionPhraseLimit(cfg.Home.CompanionPhraseLimit)
-	soc.home.SetLetterLimits(cfg.Home.LetterLogLimit, cfg.Home.LetterMaxLength)
+	soc.home.SetLetterLimits(cfg.Home.LetterLogLimit, cfg.Home.LetterMaxLength, cfg.Home.LetterWait)
+	soc.exile.SetWaits(cfg.Exile)
 	home.WithBaseSleepDuration(cfg.Home.SleepBase)(soc.home)
 	soc.placeLog = placelog.New(valkeyClient, cfg.PlaceLog)
 	soc.kickLog = placelog.KickLog{Log: soc.placeLog, Speakers: core.charRepo, Rows: http.KickRows}
 	soc.placeMembers = placelog.NewMembers(valkeyClient, cfg.PlaceMemberTTL)
 	soc.actionWait = playercontext.NewActionWaitImposer(soc.timer, cfg.ActionWait)
+	soc.kickWait = cfg.KickWait
 	adventureRecords, err := database.NewAdventureRepository(db)
 	if err != nil {
 		return nil, err

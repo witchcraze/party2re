@@ -27,12 +27,12 @@ func (w *waitRecorder) ImposeActionWaitUntil(_ context.Context, characterID stri
 }
 
 // The leader's round-0 kick removes a member without settlement under a
-// 60 s wait and logs the kick echo (_skill.cgi:163–164,796–837).
+// configured wait and logs the kick echo (_skill.cgi:163–164,796–837).
 func TestRunRoundZeroKickIntegration(t *testing.T) {
 	f := newSysFixture(t, 6)
 	ctx := context.Background()
 	wait := &waitRecorder{waits: map[string]time.Time{}}
-	f.cfg.Common.ActionWait = wait
+	f.cfg.Common.ActionWait, f.cfg.Common.KickWait = wait, 90*time.Second
 	var kicks []placelog.Kick
 	f.cfg.Common.PublishKick = func(_ context.Context, k placelog.Kick) { kicks = append(kicks, k) }
 	f.restart(t)
@@ -97,7 +97,7 @@ func TestRunRoundZeroKickIntegration(t *testing.T) {
 	if !slices.Equal(kicks, published) {
 		t.Fatalf("published kicks = %+v, want %+v", kicks, published)
 	}
-	if until := wait.waits[b.ID]; !until.Equal(f.clock.Now().Add(60 * time.Second)) {
+	if until := wait.waits[b.ID]; !until.Equal(f.clock.Now().Add(90 * time.Second)) {
 		t.Fatalf("wait = %v", until)
 	}
 	r := f.room(t, slot)

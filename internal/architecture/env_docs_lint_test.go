@@ -21,11 +21,13 @@ const (
 	envDocsRequiredMarker  = "**Required**"
 	envDocsComposeFile     = "docs/operations/deployment.md"
 	envDocsComposeHeading  = "## Docker Compose example"
+	envDocsDevCompose      = "compose.yaml"
 	envDocsIgnore          = "//lint:ignore env-docs"
 )
 
 var (
 	envDocsTableRow = regexp.MustCompile("^\\| `([A-Z][A-Z0-9_]*)`")
+	envDocsPeriod   = regexp.MustCompile("_(SECONDS|HOURS)$")
 	envDocsName     = regexp.MustCompile("`([A-Z][A-Z0-9_]*)`")
 )
 
@@ -237,6 +239,25 @@ func findEnvDocProblems(reads []envRead, envDoc, composeDoc string) []string {
 	return problems
 }
 
+// findUnpassedPeriods lists documented wait and period settings the development stack does not pass through.
+func findUnpassedPeriods(envDoc, devCompose string) []string {
+	var problems []string
+	for name := range parseEnvTable(envDoc).Rows {
+		if passed := name + ": ${" + name + ":-}\n"; envDocsPeriod.MatchString(name) && !strings.Contains(devCompose, " "+passed) {
+			problems = append(problems, fmt.Sprintf("%s: pass %s through to the app service as %s", envDocsDevCompose, name, strings.TrimSpace(passed)))
+		}
+	}
+	sort.Strings(problems)
+	return problems
+}
+
+func TestFindUnpassedPeriods(t *testing.T) {
+	const doc = "| `A_SECONDS` | x |\n| `B_HOURS` | x |\n| `C_LIMIT` | x |\n"
+	if got := findUnpassedPeriods(doc, "      A_SECONDS: ${A_SECONDS:-}\n      B_HOURS: \"1\"\n"); len(got) != 1 || !strings.Contains(got[0], "pass B_HOURS") {
+		t.Errorf("problems = %v, want only B_HOURS", got)
+	}
+}
+
 func TestEnvironmentVariablesAreDocumented(t *testing.T) {
 	repoRoot, err := filepath.Abs("../..")
 	if err != nil {
@@ -257,7 +278,12 @@ func TestEnvironmentVariablesAreDocumented(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	devCompose, err := os.ReadFile(filepath.Join(repoRoot, envDocsDevCompose))
+	if err != nil {
+		t.Fatal(err)
+	}
 	problems = append(problems, findEnvDocProblems(reads, string(envDoc), string(composeDoc))...)
+	problems = append(problems, findUnpassedPeriods(string(envDoc), string(devCompose))...)
 	for _, problem := range problems {
 		t.Error(problem)
 	}

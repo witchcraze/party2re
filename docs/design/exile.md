@@ -4,7 +4,7 @@ Player-run petitions put a character to **sleep** without deleting or banning an
 
 ## Legacy findings and intentional departures
 
-- **Board-wide withdrawal lock (`exile.cgi:29,140-141`):** measures the 3-hour window from the last write to the whole board, not per petition.
+- **Board-wide withdrawal lock (`exile.cgi:29,140-141`):** measures the withdrawal wait from the last write to the whole board, not per petition.
 - **Off-by-one petition cap (`exile.cgi:26,97`):** counts each existing row before checking the limit of 3, so a 4th petition is admitted and once any applicant holds 4, nobody can file.
 - **Broad opposition withdrawal (`exile.cgi:139-150`):** `exile_oppose` withdraws every open petition filed by the actor regardless of `target_name` before matching votes, and refuses the whole command during the withdrawal lock.
 - **Verdict sleep replacement (`system.cgi:861`):** replaces any remaining sleep, even a longer one.

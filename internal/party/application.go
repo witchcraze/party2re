@@ -27,6 +27,7 @@ type Service struct {
 	sleep                SleepTimer
 	activity             ActivityReader
 	actionWait           ActionWaitWriter
+	kickWait             time.Duration
 	publishKick          placelog.KickPublisher
 	tavernExit           TavernExitSettler
 	challengeStages      ChallengeStages
@@ -82,7 +83,7 @@ func NewService(
 		return nil, errors.New("exit fatigue function is nil")
 	}
 
-	s := &Service{repo: repo, charRepo: charRepo, stages: stages, exitFatigue: exitFatigue}
+	s := &Service{repo: repo, charRepo: charRepo, stages: stages, exitFatigue: exitFatigue, kickWait: timer.DefaultKickWait}
 
 	for _, opt := range opts {
 		opt(s)
@@ -425,7 +426,7 @@ func (s *Service) now() time.Time {
 }
 
 // KickMember removes a member from the recruiting lobby (leader only) and
-// imposes the legacy 60-second action wait (_skill.cgi:796-837).
+// imposes the kick wait (_skill.cgi:796-837).
 func (s *Service) KickMember(ctx context.Context, partyID, leaderCharID, targetCharID string) (KickResult, error) {
 	if leaderCharID == targetCharID {
 		return KickResult{}, ErrCannotKickSelf
@@ -454,11 +455,11 @@ func (s *Service) KickMember(ctx context.Context, partyID, leaderCharID, targetC
 			return err
 		}
 
-		// Impose the 60s wait before removing the member (lib/_skill.cgi:815-817),
+		// Impose the wait before removing the member (lib/_skill.cgi:815-817),
 		// so a wait write failure never removes the target without a wait or
 		// requires a compensatory AddMember that could overwrite another lobby.
 		now := s.now()
-		if err := s.actionWait.ImposeActionWaitUntil(txCtx, targetCharID, now.Add(KickActionWait)); err != nil {
+		if err := s.actionWait.ImposeActionWaitUntil(txCtx, targetCharID, now.Add(s.kickWait)); err != nil {
 			return err
 		}
 		if err := s.repo.RemoveMember(txCtx, partyID, targetCharID); err != nil {

@@ -170,10 +170,10 @@ func TestKickMemberActionWaitAndConsistency(t *testing.T) {
 	noRows := WithKickLog(func(_ context.Context, k placelog.Kick) { t.Errorf("failed kick published %+v", k) })
 	now := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
 
-	t.Run("success imposes 60s wait before removing member and publishes the rows once", func(t *testing.T) {
+	t.Run("success imposes the configured wait before removing member and publishes the rows once", func(t *testing.T) {
 		waits := &recordingKickWait{}
 		var kicks []placelog.Kick
-		svc, repo, _ := setupTestService(t, WithClock(func() time.Time { return now }), WithActionWait(waits),
+		svc, repo, _ := setupTestService(t, WithClock(func() time.Time { return now }), WithActionWait(waits), WithKickWait(90*time.Second),
 			WithKickLog(func(_ context.Context, k placelog.Kick) { kicks = append(kicks, k) }))
 		repo.parties["p"] = Party{ID: "p", Name: "冒険の旅", LeaderCharacterID: "leader", Status: StatusRecruiting}
 		repo.members["p"] = map[string]Member{
@@ -185,8 +185,8 @@ func TestKickMemberActionWaitAndConsistency(t *testing.T) {
 		svc.repo = kickOrderRepo{
 			Repository: repo,
 			onRemove: func() error {
-				if !waits.waits["member"].Equal(now.Add(KickActionWait)) {
-					t.Fatalf("RemoveMember ran before 60s wait was set: %+v", waits.waits)
+				if !waits.waits["member"].Equal(now.Add(90 * time.Second)) {
+					t.Fatalf("RemoveMember ran before the wait was set: %+v", waits.waits)
 				}
 				return nil
 			},

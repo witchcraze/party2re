@@ -117,7 +117,7 @@ func TestHomeRepository_Database(t *testing.T) {
 			CreatedAt:            now,
 		}
 
-		err = repo.CreateLetter(ctx, l, home.DefaultLetterLogLimit)
+		err = repo.CreateLetter(ctx, l, home.DefaultLetterLogLimit, home.DefaultLetterWait)
 		if err != nil {
 			t.Fatalf("CreateLetter failed: %v", err)
 		}
@@ -203,7 +203,7 @@ func TestHomeRepository_Database(t *testing.T) {
 			IsRead:               false,
 			CreatedAt:            now.Add(time.Minute),
 		}
-		if err := repo.CreateLetter(ctx, l2, home.DefaultLetterLogLimit); err != nil {
+		if err := repo.CreateLetter(ctx, l2, home.DefaultLetterLogLimit, home.DefaultLetterWait); err != nil {
 			t.Fatalf("CreateLetter 2 failed: %v", err)
 		}
 

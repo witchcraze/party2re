@@ -294,7 +294,7 @@ func TestAccountDeletionRollsBackOnFailure(t *testing.T) {
 					RecipientCharacterID: pair[1].ID, RecipientName: pair[1].Name,
 					Content: "rollback", Color: "#123456", IsDeletedBySender: i == 1,
 					CreatedAt: time.Now().UTC().Add(time.Duration(i) * time.Minute)}
-				if err := homes.CreateLetter(ctx, letter, 100); err != nil {
+				if err := homes.CreateLetter(ctx, letter, 100, home.DefaultLetterWait); err != nil {
 					t.Fatal(err)
 				}
 				letter, err = homes.GetLetterByID(ctx, letter.ID)
@@ -452,7 +452,7 @@ func TestMutualCharacterDeletionDoesNotDeadlock(t *testing.T) {
 			l := home.Letter{ID: id.New(), SenderCharacterID: from.ID, SenderName: from.Name,
 				RecipientCharacterID: to.ID, RecipientName: to.Name, Content: "mutual", Color: "#000000",
 				CreatedAt: base.Add(time.Duration(i) * time.Minute)}
-			if err := homes.CreateLetter(ctx, l, 100); err != nil {
+			if err := homes.CreateLetter(ctx, l, 100, home.DefaultLetterWait); err != nil {
 				t.Fatal(err)
 			}
 			letters = append(letters, l.ID)

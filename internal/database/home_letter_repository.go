@@ -15,7 +15,7 @@ import (
 // CreateLetter delivers a letter unless the sender is throttled, then keeps the newest logLimit letters
 // in the recipient's inbox and the sender's outbox. Both character rows are locked in ascending ID order
 // (Rank 2), serializing the throttle check and both limits.
-func (r *HomeRepository) CreateLetter(ctx context.Context, letter home.Letter, logLimit int) error {
+func (r *HomeRepository) CreateLetter(ctx context.Context, letter home.Letter, logLimit int, wait time.Duration) error {
 	var readAt sql.NullTime
 	if letter.ReadAt != nil {
 		readAt = sql.NullTime{Time: letter.ReadAt.UTC(), Valid: true}
@@ -47,7 +47,7 @@ func (r *HomeRepository) CreateLetter(ctx context.Context, letter home.Letter, l
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
-		if err == nil && home.IsLetterThrottled(letter.SenderCharacterID, latestSenderID, latestAt, letter.CreatedAt) {
+		if err == nil && home.IsLetterThrottled(letter.SenderCharacterID, latestSenderID, latestAt, letter.CreatedAt, wait) {
 			return home.ErrLetterThrottled
 		}
 

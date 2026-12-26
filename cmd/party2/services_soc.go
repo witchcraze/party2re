@@ -54,6 +54,7 @@ type socServices struct {
 	kickLog      placelog.KickLog
 	placeMembers *placelog.Members
 	actionWait   playercontext.ActionWaitImposer
+	kickWait     time.Duration
 	exile        *exile.Service
 	exileRepo    *database.ExileRepository
 }

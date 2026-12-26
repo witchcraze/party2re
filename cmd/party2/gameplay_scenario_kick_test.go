@@ -18,10 +18,12 @@ import (
 )
 
 // The leader's round-0 ＠きっく sends a member back to the quest place under
-// a 60 s wait with a private notice (_skill.cgi:163–164,796–837).
+// the configured wait with a private notice (_skill.cgi:163–164,796–837).
 func TestGameplayScenario_RoundZeroRunKick(t *testing.T) {
 	t.Parallel()
 	a := newScenarioApp(t)
+	a.kickWait = 90 * time.Second
+	a.restart()
 	leaderToken, leader := a.register()
 	memberToken, member := a.register()
 
@@ -50,7 +52,7 @@ func TestGameplayScenario_RoundZeroRunKick(t *testing.T) {
 	if run := kicked.Context.Scene.Data.Run; run == nil || len(run.Actors) != 1 || len(kicked.Context.Scene.PlaceLog) == 0 || !strings.HasSuffix(kicked.Context.Scene.PlaceLog[0].Text, "を部屋から外しました。") {
 		t.Fatalf("leader after kick: %+v", kicked.Context.Scene)
 	}
-	if wait := time.UnixMilli(a.actionWaitDeadline(member)); time.Until(wait) < 50*time.Second {
+	if wait := time.UnixMilli(a.actionWaitDeadline(member)); time.Until(wait) <= time.Minute {
 		t.Fatalf("kicked member wait ends at %v", wait)
 	}
 	// The started lobby the member had selected is gone; going back lands in the quest place.

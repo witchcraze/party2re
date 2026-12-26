@@ -9,6 +9,7 @@ import (
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/placelog"
@@ -120,8 +121,8 @@ func TestPvPKickIntegration(t *testing.T) {
 	if err := svc.RecoverCharacterDeparture(ctx, c2.ID); err != nil {
 		t.Fatalf("RecoverCharacterDeparture: %v", err)
 	}
-	if !waits.waits[c2.ID].Equal(now.Add(pvp.KickActionWait)) {
-		t.Fatalf("wait = %v, want %v", waits.waits[c2.ID], now.Add(pvp.KickActionWait))
+	if !waits.waits[c2.ID].Equal(now.Add(timer.DefaultKickWait)) {
+		t.Fatalf("wait = %v, want %v", waits.waits[c2.ID], now.Add(timer.DefaultKickWait))
 	}
 	if claim, err := svc.GetCharacterClaim(ctx, c2.ID); err != nil || claim != "" {
 		t.Fatalf("expected claim released after recovery, got %q err=%v", claim, err)

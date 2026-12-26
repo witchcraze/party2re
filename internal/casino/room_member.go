@@ -163,7 +163,7 @@ func (s *Service) SpectateRoom(ctx context.Context, roomID string, characterID s
 	return detail, nil
 }
 
-// KickMember commits a kick departure and the target's 60 s wait deadline before publishing room state (party2/lib/_casino.cgi:148-187).
+// KickMember commits a kick departure and the target's wait deadline before publishing room state (party2/lib/_casino.cgi:148-187).
 func (s *Service) KickMember(ctx context.Context, roomID string, leaderID string, targetID string) error {
 	if leaderID == "" || targetID == "" {
 		return ErrInvalidCharacterID
@@ -244,7 +244,7 @@ func (s *Service) KickMember(ctx context.Context, roomID string, leaderID string
 			Kicked:       true,
 			LeaderID:     leaderID,
 			LeaderName:   leaderName,
-			WaitUntil:    now.Add(KickActionWait),
+			WaitUntil:    now.Add(s.kickWait),
 		}
 		if err := s.commitDeparture(lockedCtx, &d, false, false, RoomMember{}); err != nil {
 			return err

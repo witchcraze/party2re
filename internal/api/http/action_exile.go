@@ -76,7 +76,7 @@ func exileVoteReply(r exile.VoteResult, approve bool) string {
 	case r.Verdict == exile.VerdictGuilty:
 		return fmt.Sprintf("賛成%d票、反対%d票。判決を言い渡す。%sを有罪とし、追放する！", r.Approvals, r.Oppositions, name)
 	case r.Verdict == exile.VerdictAcquitted:
-		return fmt.Sprintf("賛成%d票、反対%d票。判決を言い渡す。%sは無罪だ。申請した%sに%d日間の眠りを命じる！", r.Approvals, r.Oppositions, name, r.Petition.ApplicantName, exile.AcquittalDays)
+		return fmt.Sprintf("賛成%d票、反対%d票。判決を言い渡す。%sは無罪だ。申請した%sに%sの眠りを命じる！", r.Approvals, r.Oppositions, name, r.Petition.ApplicantName, exile.SleepText(r.ApplicantSleep))
 	case approve:
 		return fmt.Sprintf("%sの追放に賛成だな。現在、賛成%d票、反対%d票だ。", name, r.Approvals, r.Oppositions)
 	default:

@@ -70,6 +70,7 @@ func newTestMiscServices(db *sql.DB, core *coreServices, soc *socServices, econ 
 	soc.kickLog = placelog.KickLog{Log: soc.placeLog, Speakers: core.charRepo, Rows: apihttp.KickRows}
 	soc.placeMembers = placelog.NewMembers(client, time.Minute)
 	soc.actionWait = playercontext.NewActionWaitImposer(soc.timer, playercontext.DefaultActionWait)
+	soc.kickWait = 90 * time.Second // distinct from the default each room service falls back to
 	econ.initStore(core, soc.guildRepo, soc.timer, client, storeDelivery{soc.delivery})
 	return newMiscServices(db, core, soc, econ, client)
 }

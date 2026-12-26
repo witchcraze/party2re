@@ -143,9 +143,9 @@ type spacedLetters struct {
 }
 
 func (l *spacedLetters) SendLetter(ctx context.Context, senderID, recipientID, content string) error {
-	at := l.base.Add(time.Duration(l.sent.Add(1)) * home.LetterThrottleSeconds * time.Second)
+	at := l.base.Add(time.Duration(l.sent.Add(1)) * home.DefaultLetterWait)
 	return l.homes.CreateLetter(ctx, home.Letter{ID: id.New(), SenderCharacterID: senderID, SenderName: "s",
-		RecipientCharacterID: recipientID, RecipientName: "r", Content: content, Color: "#FFFFFF", CreatedAt: at}, 100000)
+		RecipientCharacterID: recipientID, RecipientName: "r", Content: content, Color: "#FFFFFF", CreatedAt: at}, 100000, home.DefaultLetterWait)
 }
 
 // Applications lock applicant and master, rejections lock master and applicant; crossing two

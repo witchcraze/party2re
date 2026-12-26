@@ -3,6 +3,8 @@ package exile
 
 import (
 	"errors"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -10,14 +12,37 @@ import (
 const (
 	MinJobLevel       = 50
 	RequiredVotes     = 10
-	GuiltySleep       = time.Hour
-	AcquittalDays     = 5
-	AcquittalSleep    = AcquittalDays * 24 * time.Hour
 	MaxOpenPetitions  = 3 // compared after incrementing per existing row, so a 4th petition is admitted
-	CancelLockWindow  = 3 * time.Hour
 	MaxCommandLength  = 500
 	petitionSyntaxLen = 17 // escaped "＠ついほう>" and "＠りゆう>" around the name and reason
 )
+
+// Waits are the periods the board imposes.
+type Waits struct {
+	GuiltySleep    time.Duration // $vote_sleep_time
+	AcquittalSleep time.Duration // $penalty_day
+	CancelWait     time.Duration // $c_hour
+}
+
+// DefaultWaits returns the legacy periods.
+func DefaultWaits() Waits {
+	return Waits{GuiltySleep: time.Hour, AcquittalSleep: 5 * 24 * time.Hour, CancelWait: 3 * time.Hour}
+}
+
+// SleepText words a verdict's sleep, such as 5日間 or 1時間30分間.
+func SleepText(d time.Duration) string {
+	text := ""
+	for _, u := range []struct {
+		size time.Duration
+		name string
+	}{{24 * time.Hour, "日"}, {time.Hour, "時間"}, {time.Minute, "分"}, {time.Second, "秒"}} {
+		if n := d / u.size; n > 0 {
+			text += strconv.FormatInt(int64(n), 10) + u.name
+			d %= u.size
+		}
+	}
+	return strings.TrimSuffix(text, "間") + "間"
+}
 
 var (
 	ErrInvalidTarget      = errors.New("exile target name and reason are required")
@@ -96,6 +121,8 @@ type VoteResult struct {
 	Approvals   int        `json:"approvals"`
 	Oppositions int        `json:"oppositions"`
 	Verdict     Verdict    `json:"verdict,omitempty"`
+	// ApplicantSleep is the period an acquittal imposes on the applicant.
+	ApplicantSleep time.Duration `json:"-"`
 }
 
 // Board is the eligible actor's view; ineligible actors see no petitions.
