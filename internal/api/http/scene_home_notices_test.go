@@ -18,7 +18,7 @@ func (r *homeSceneRepository) ListDeliveryNoticesPage(_ context.Context, actor s
 	}
 	var notices []home.DeliveryNotice
 	for _, n := range r.notices {
-		if !n.IsCleared && (before.IsZero() || n.CreatedAt.Before(before) || (n.CreatedAt.Equal(before) && n.ID < beforeID)) {
+		if before.IsZero() || n.CreatedAt.Before(before) || (n.CreatedAt.Equal(before) && n.ID < beforeID) {
 			notices = append(notices, n)
 		}
 	}
@@ -60,7 +60,7 @@ func TestHomeNoticesScene(t *testing.T) {
 					t.Fatalf("observation: %d %+v", status, response)
 				}
 				for _, n := range data.Notices {
-					if n.IsCleared || seen[n.ID] {
+					if seen[n.ID] {
 						t.Fatalf("cleared/duplicate: %+v", n)
 					}
 					seen[n.ID] = true

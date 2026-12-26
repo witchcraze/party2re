@@ -19,33 +19,21 @@ func NewAdventureRepository(db *sql.DB) (*AdventureRepository, error) {
 	return &AdventureRepository{db: db}, nil
 }
 
-func (r *AdventureRepository) Save(ctx context.Context, value adventure.Adventure) error {
-	season, subID := adventure.NormalizeSeason(value.Season, value.SeasonalSubID)
-
+func (r *AdventureRepository) AddStageClear(ctx context.Context, characterID, stageID, season string) error {
 	_, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `
-		INSERT INTO adventures
-			(id, character_id, adventure_type, is_cleared, seasonal_sub_id, season, resolved)
-		VALUES (?, ?, ?, ?, ?, ?, ?)
-		ON DUPLICATE KEY UPDATE
-			is_cleared = VALUES(is_cleared),
-			seasonal_sub_id = VALUES(seasonal_sub_id),
-			season = VALUES(season),
-			resolved = VALUES(resolved)
-	`, value.ID, value.CharacterID, value.StageID, value.IsCleared, subID, season, value.Resolved)
+		INSERT INTO character_stage_clears (character_id, stage_id, season, clear_count)
+		VALUES (?, ?, ?, 1)
+		ON DUPLICATE KEY UPDATE clear_count = clear_count + 1
+	`, characterID, stageID, season)
 	return err
 }
 
 func (r *AdventureRepository) GetStageClearCounts(ctx context.Context, characterID string) ([]adventure.StageClearCount, error) {
 	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, `
-		SELECT
-			adventure_type,
-			seasonal_sub_id,
-			season,
-			COUNT(*) AS clear_count
-		FROM adventures
-		WHERE character_id = ? AND resolved = TRUE AND is_cleared = TRUE
-		GROUP BY adventure_type, seasonal_sub_id, season
-		ORDER BY adventure_type ASC, seasonal_sub_id ASC
+		SELECT stage_id, season, clear_count
+		FROM character_stage_clears
+		WHERE character_id = ?
+		ORDER BY stage_id, FIELD(season, 'spring', 'summer', 'autumn', 'winter')
 	`, characterID)
 	if err != nil {
 		return nil, err
@@ -55,15 +43,11 @@ func (r *AdventureRepository) GetStageClearCounts(ctx context.Context, character
 	var counts []adventure.StageClearCount
 	for rows.Next() {
 		var item adventure.StageClearCount
-		var seasonStr string
-		if err := rows.Scan(&item.StageID, &item.SeasonalSubID, &seasonStr, &item.ClearCount); err != nil {
+		if err := rows.Scan(&item.StageID, &item.Season, &item.ClearCount); err != nil {
 			return nil, err
 		}
-		item.Season, item.SeasonalSubID = adventure.NormalizeSeason(seasonStr, item.SeasonalSubID)
+		item.SeasonalSubID = adventure.SeasonToSubID(item.Season)
 		counts = append(counts, item)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return counts, nil
+	return counts, rows.Err()
 }

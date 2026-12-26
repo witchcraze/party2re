@@ -155,7 +155,6 @@ type DeliveryNotice struct {
 	NoticeType  string `json:"notice_type"`
 	//lint:ignore presentation persisted delivery notice body supplied by the producer
 	Message   string    `json:"message"`
-	IsCleared bool      `json:"is_cleared"`
 	CreatedAt time.Time `json:"created_at"`
 }
 

@@ -73,7 +73,7 @@ func (f fleaDeliveryFixture) snapshot(t *testing.T) fleaDeliveryState {
 		if err != nil {
 			t.Fatal(err)
 		}
-		notices, err := f.soc.home.ListDeliveryNotices(ctx, actor, false)
+		notices, err := f.soc.home.ListDeliveryNotices(ctx, actor)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -2,6 +2,7 @@ package rescue_test
 
 import (
 	"context"
+	"errors"
 	"os"
 	"sync"
 	"testing"
@@ -77,12 +78,8 @@ func TestRescueServiceIntegration_ConcurrentRescueAddsOnePenalty(t *testing.T) {
 		}
 	}
 
-	var records, unapplied int
-	if err := db.QueryRowContext(ctx, `SELECT COUNT(*), COUNT(*) - COUNT(applied_at) FROM rescue_records WHERE character_id = ?`, char.ID).Scan(&records, &unapplied); err != nil {
-		t.Fatal(err)
-	}
-	if records != 1 || unapplied != 0 {
-		t.Fatalf("records=%d unapplied=%d, want one confirmed record", records, unapplied)
+	if owed, err := rescueRepo.FindOwed(ctx, char.ID); !errors.Is(err, rescue.ErrNoRescueRecord) {
+		t.Fatalf("still owed after the rescues: %+v, %v", owed, err)
 	}
 	rem, err := timerSvc.GetRemainingLock(ctx, timer.CategorySleep, char.ID)
 	if err != nil || rem < time.Hour+590*time.Second || rem > time.Hour+600*time.Second {
@@ -90,8 +87,5 @@ func TestRescueServiceIntegration_ConcurrentRescueAddsOnePenalty(t *testing.T) {
 	}
 	if inTown, err := scene.InTown(ctx, char.ID); err != nil || !inTown {
 		t.Fatalf("rescue left the character outside the town (err %v)", err)
-	}
-	if latest, err := rescueRepo.FindLatestByCharacterID(ctx, char.ID); err != nil || !latest.SleepUntil.After(now.Add(time.Hour)) {
-		t.Fatalf("latest rescue record = %+v (err %v)", latest, err)
 	}
 }

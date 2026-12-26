@@ -3,6 +3,7 @@ package rescue
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -12,7 +13,7 @@ import (
 )
 
 type stubRescueRepo struct {
-	records          []RescueRecord
+	records, settled []RescueRecord // still owed, and applied or lapsed
 	saveErr, markErr error
 }
 
@@ -24,7 +25,7 @@ func (r *stubRescueRepo) Save(_ context.Context, record RescueRecord) error {
 	return nil
 }
 
-func (r *stubRescueRepo) FindLatestByCharacterID(_ context.Context, characterID string) (RescueRecord, error) {
+func (r *stubRescueRepo) FindOwed(_ context.Context, characterID string) (RescueRecord, error) {
 	for _, rec := range r.records {
 		if rec.CharacterID == characterID {
 			return rec, nil
@@ -33,13 +34,15 @@ func (r *stubRescueRepo) FindLatestByCharacterID(_ context.Context, characterID 
 	return RescueRecord{}, ErrNoRescueRecord
 }
 
-func (r *stubRescueRepo) MarkApplied(_ context.Context, id string, at time.Time) error {
+func (r *stubRescueRepo) Settle(_ context.Context, id string) error {
 	if r.markErr != nil {
 		return r.markErr
 	}
-	for i := range r.records {
-		if r.records[i].ID == id && r.records[i].AppliedAt.IsZero() {
-			r.records[i].AppliedAt = at
+	for i, rec := range r.records {
+		if rec.ID == id {
+			r.records = slices.Delete(slices.Clone(r.records), i, i+1)
+			r.settled = append(r.settled, rec)
+			return nil
 		}
 	}
 	return nil
@@ -150,10 +153,10 @@ func TestEmergencyRescueSuccess(t *testing.T) {
 		t.Fatal("rescue left the character outside the town")
 	}
 	assertSleep(t, timerSvc, 600*time.Second)
-	if len(rescueRepo.records) != 1 || rescueRepo.records[0].AppliedAt.IsZero() {
-		t.Fatalf("expected one confirmed record, got %+v", rescueRepo.records)
+	if len(rescueRepo.records) != 0 || len(rescueRepo.settled) != 1 {
+		t.Fatalf("expected one settled record, got %+v and owed %+v", rescueRepo.settled, rescueRepo.records)
 	}
-	if got := rescueRepo.records[0].SleepUntil.Sub(now); got != DefaultPenalty {
+	if got := rescueRepo.settled[0].SleepUntil.Sub(now); got != DefaultPenalty {
 		t.Fatalf("sleep_until = now+%v, want %v", got, DefaultPenalty)
 	}
 	if !chars.characters["char-1"].PendingWake {
@@ -164,10 +167,7 @@ func TestEmergencyRescueSuccess(t *testing.T) {
 func TestEmergencyRescue_ConsecutiveRescuesDoNotDoublePenalty(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()
-	rescueRepo := &stubRescueRepo{records: []RescueRecord{{
-		ID: "rec-0", CharacterID: "char-1", Reason: "First rescue", PenaltySeconds: 600,
-		CreatedAt: now.Add(-2 * time.Hour), SleepUntil: now.Add(-110 * time.Minute), AppliedAt: now.Add(-2 * time.Hour),
-	}}}
+	rescueRepo := &stubRescueRepo{} // the first rescue was settled
 	timerSvc := timertest.NewMemoryService()
 	svc := newTestService(rescueRepo, heroRepo(), &stubScene{}, timerSvc)
 
@@ -175,15 +175,15 @@ func TestEmergencyRescue_ConsecutiveRescuesDoNotDoublePenalty(t *testing.T) {
 	if err != nil {
 		t.Fatalf("EmergencyRescue failed: %v", err)
 	}
-	if rec.ID == "rec-0" || rec.PenaltySeconds != 600 {
+	if rec.ID == "" || rec.PenaltySeconds != 600 {
 		t.Fatalf("expected a new flat penalty, got %+v", rec)
 	}
 	assertSleep(t, timerSvc, 600*time.Second)
 
 	// The character is in the town now: a repeated request is idle and adds nothing.
 	again, err := svc.EmergencyRescue(ctx, "char-1", "Third click", now)
-	if err != nil || again.ID != "" || again.PenaltySeconds != 0 || len(rescueRepo.records) != 2 {
-		t.Fatalf("repeat rescue = %+v, %v (records %d)", again, err, len(rescueRepo.records))
+	if err != nil || again.ID != "" || again.PenaltySeconds != 0 || len(rescueRepo.settled) != 1 {
+		t.Fatalf("repeat rescue = %+v, %v (settled %d)", again, err, len(rescueRepo.settled))
 	}
 	assertSleep(t, timerSvc, 600*time.Second)
 }
@@ -277,7 +277,7 @@ func TestEmergencyRescue_PartialFailuresResumeWithOnePenalty(t *testing.T) {
 			} else {
 				assertSleep(t, base, time.Hour)
 			}
-			if got := len(repo.records) == 1 && repo.records[0].AppliedAt.IsZero(); got != tc.wantRecord || (!tc.wantRecord && len(repo.records) != 0) {
+			if got := len(repo.records) == 1; got != tc.wantRecord || (!tc.wantRecord && len(repo.records) != 0) {
 				t.Fatalf("records after failure: %+v", repo.records)
 			}
 			if scene.town != tc.wantCleared {
@@ -296,8 +296,8 @@ func TestEmergencyRescue_PartialFailuresResumeWithOnePenalty(t *testing.T) {
 			if err != nil || rec.PenaltySeconds != 600 {
 				t.Fatalf("retry = %+v, %v", rec, err)
 			}
-			if len(repo.records) != 1 || repo.records[0].AppliedAt.IsZero() || repo.records[0].ID != rec.ID {
-				t.Fatalf("retry must confirm exactly one record: %+v", repo.records)
+			if len(repo.records) != 0 || len(repo.settled) != 1 || repo.settled[0].ID != rec.ID {
+				t.Fatalf("retry must settle exactly one record: %+v, owed %+v", repo.settled, repo.records)
 			}
 			if tc.wantRecord && rec.Reason != "stuck" {
 				t.Fatalf("retry did not resume the unconfirmed record: %+v", rec)
@@ -325,7 +325,7 @@ func TestEmergencyRescue_ResumeNeverShortensSleep(t *testing.T) {
 	svc := newTestService(repo, heroRepo(), &stubScene{town: true}, timerSvc)
 
 	rec, err := svc.EmergencyRescue(ctx, "char-1", "retry", now)
-	if err != nil || rec.ID != "rec-0" || repo.records[0].AppliedAt.IsZero() {
+	if err != nil || rec.ID != "rec-0" || len(repo.records) != 0 {
 		t.Fatalf("resume = %+v, %v (%+v)", rec, err, repo.records)
 	}
 	assertSleep(t, timerSvc, time.Hour)
@@ -455,7 +455,7 @@ func TestEmergencyRescue_ResumeAppliesOwedSleepDuringNewActivity(t *testing.T) {
 	svc.SetActivityReader(&stubActivityReader{kinds: []string{"dungeon"}})
 
 	rec, err := svc.EmergencyRescue(ctx, "char-1", "retry", time.Now().UTC())
-	if err != nil || rec.Reason != "stuck" || repo.records[0].AppliedAt.IsZero() {
+	if err != nil || rec.Reason != "stuck" || len(repo.records) != 0 {
 		t.Fatalf("resume during activity = %+v, %v (%+v)", rec, err, repo.records)
 	}
 	assertSleep(t, base, 600*time.Second)
@@ -483,17 +483,17 @@ func TestEmergencyRescue_LapsedRecordIsRetired(t *testing.T) {
 			timers := timertest.NewMemoryService()
 
 			rec, err := newTestService(repo, chars, scene, timers).EmergencyRescue(ctx, "char-1", "new", now)
-			if err != nil || repo.records[len(repo.records)-1].AppliedAt.IsZero() {
+			if err != nil || len(repo.records) != 0 || repo.settled[0].ID != "lapsed" {
 				t.Fatalf("rescue = %+v, %v (%+v)", rec, err, repo.records)
 			}
 			if town {
-				if rec.ID != "" || rec.PenaltySeconds != 0 || scene.clears != 0 || len(repo.records) != 1 || chars.characters["char-1"].PendingWake {
+				if rec.ID != "" || rec.PenaltySeconds != 0 || scene.clears != 0 || len(repo.settled) != 1 || chars.characters["char-1"].PendingWake {
 					t.Fatalf("lapsed record changed an idle character: %+v scene=%+v records=%+v", rec, scene, repo.records)
 				}
 				assertSleep(t, timers, 0)
 				return
 			}
-			if rec.ID == "lapsed" || rec.Reason != "new" || rec.PenaltySeconds != 600 || !scene.town || len(repo.records) != 2 {
+			if rec.ID == "lapsed" || rec.Reason != "new" || rec.PenaltySeconds != 600 || !scene.town || len(repo.settled) != 2 {
 				t.Fatalf("new rescue not charged in full: %+v scene=%+v records=%+v", rec, scene, repo.records)
 			}
 			assertSleep(t, timers, 600*time.Second)
@@ -510,7 +510,7 @@ type lapsingTx struct {
 
 func (tx *lapsingTx) RunInTx(ctx context.Context, fn func(context.Context) error) error {
 	err := fn(ctx)
-	if tx.times > 0 && len(tx.repo.records) > 0 && tx.repo.records[0].AppliedAt.IsZero() {
+	if tx.times > 0 && len(tx.repo.records) > 0 {
 		tx.times--
 		tx.repo.records[0].SleepUntil = time.Now().Add(-time.Second)
 	}
@@ -535,8 +535,8 @@ func TestEmergencyRescue_RecordLapsingBeforeApplicationIsReplaced(t *testing.T) 
 			if err != nil || rec.Reason != "stuck" || rec.PenaltySeconds != 600 {
 				t.Fatalf("rescue = %+v, %v", rec, err)
 			}
-			if len(repo.records) != 2 || repo.records[0].ID != rec.ID || repo.records[0].AppliedAt.IsZero() || repo.records[1].AppliedAt.IsZero() {
-				t.Fatalf("records = %+v", repo.records)
+			if len(repo.records) != 0 || len(repo.settled) != 2 || repo.settled[1].ID != rec.ID {
+				t.Fatalf("settled = %+v, owed %+v", repo.settled, repo.records)
 			}
 			if scene.clears != 1 || !chars.characters["char-1"].PendingWake {
 				t.Fatalf("scene=%+v character=%+v", scene, chars.characters["char-1"])
@@ -552,7 +552,7 @@ func TestEmergencyRescue_RecordLapsingBeforeApplicationIsReplaced(t *testing.T) 
 		if rec, err := svc.EmergencyRescue(ctx, "char-1", "stuck", time.Now().UTC()); !errors.Is(err, errPenaltyLapsed) || rec.ID != "" {
 			t.Fatalf("rescue = %+v, %v", rec, err)
 		}
-		if scene.clears != 0 || chars.characters["char-1"].PendingWake || len(repo.records) != 2 || repo.records[0].AppliedAt.IsZero() {
+		if scene.clears != 0 || chars.characters["char-1"].PendingWake || len(repo.records) != 0 || len(repo.settled) != 2 {
 			t.Fatalf("scene=%+v character=%+v records=%+v", scene, chars.characters["char-1"], repo.records)
 		}
 		assertSleep(t, timers, 0)

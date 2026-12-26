@@ -309,7 +309,7 @@ func (f *transitionFixture) assertConservedFunds(t *testing.T, leaderMoney, memb
 	if err := f.db.QueryRowContext(ctx, "SELECT COALESCE(SUM(amount), 0), COUNT(*) FROM character_pending_remittances WHERE character_id IN (?, ?)", f.leader.ID, f.member.ID).Scan(&held, &receipts); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM character_delivery_notices WHERE character_id IN (?, ?) AND is_cleared = FALSE", f.leader.ID, f.member.ID).Scan(&notices); err != nil {
+	if err := f.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM character_delivery_notices WHERE character_id IN (?, ?)", f.leader.ID, f.member.ID).Scan(&notices); err != nil {
 		t.Fatal(err)
 	}
 	if held != prizes*200 || notices != prizes || receipts != prizes {

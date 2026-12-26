@@ -2,10 +2,12 @@ package database_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/witchcraze/party2re/internal/database"
+	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/rescue"
 )
 
@@ -21,8 +23,8 @@ func TestRescueRepository_Integration(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 
 	rec := rescue.RescueRecord{
-		ID:             "test-rec-" + now.Format("150405"),
-		CharacterID:    "char-rescue-test",
+		ID:             id.New(),
+		CharacterID:    id.New(),
 		Reason:         "Client freeze rescue",
 		PenaltySeconds: 600,
 		CreatedAt:      now,
@@ -33,10 +35,10 @@ func TestRescueRepository_Integration(t *testing.T) {
 		t.Fatalf("Save rescue record failed: %v", err)
 	}
 
-	// 2. FindLatestByCharacterID
-	latest, err := repo.FindLatestByCharacterID(ctx, "char-rescue-test")
+	// 2. FindOwed
+	latest, err := repo.FindOwed(ctx, rec.CharacterID)
 	if err != nil {
-		t.Fatalf("FindLatestByCharacterID failed: %v", err)
+		t.Fatalf("FindOwed failed: %v", err)
 	}
 	if latest.ID != rec.ID {
 		t.Errorf("expected ID %s, got %s", rec.ID, latest.ID)
@@ -46,5 +48,13 @@ func TestRescueRepository_Integration(t *testing.T) {
 	}
 	if latest.PenaltySeconds != 600 {
 		t.Errorf("expected penalty 600, got %d", latest.PenaltySeconds)
+	}
+
+	// 3. A settled penalty is gone.
+	if err := repo.Settle(ctx, rec.ID); err != nil {
+		t.Fatal(err)
+	}
+	if owed, err := repo.FindOwed(ctx, rec.CharacterID); !errors.Is(err, rescue.ErrNoRescueRecord) {
+		t.Fatalf("owed after settling = %+v, %v", owed, err)
 	}
 }

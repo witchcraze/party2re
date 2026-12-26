@@ -104,7 +104,7 @@ func (f storeDeliveryFixture) snapshot(t *testing.T) storeDeliveryState {
 		if err != nil {
 			t.Fatal(err)
 		}
-		notices, err := f.soc.home.ListDeliveryNotices(ctx, actor, false)
+		notices, err := f.soc.home.ListDeliveryNotices(ctx, actor)
 		if err != nil {
 			t.Fatal(err)
 		}

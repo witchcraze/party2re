@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -140,8 +139,8 @@ func TestCelestialWishSynchronizesJobStateAcrossDatabaseReload(t *testing.T) {
 			if sp, ok := loaded.SavedSP("job-01"); !ok || sp != tc.sp || loaded.IsMastered("job-01") != tc.wantMastered {
 				t.Fatalf("departure record: sp=%d ok=%v state=%+v", sp, ok, loaded)
 			}
-			if !slices.Contains(loaded.History, corejob.Change{FromJobID: "job-01", ToJobID: "job-70"}) || guild.calls != 0 {
-				t.Fatalf("history=%v guildCalls=%d", loaded.History, guild.calls)
+			if !loaded.HasRecordedJob("job-01") || guild.calls != 0 {
+				t.Fatalf("recorded=%v guildCalls=%d", loaded.RecordedJobIDs, guild.calls)
 			}
 
 			// A following normal change departs job-70, not the stale job-01.
@@ -157,7 +156,7 @@ func TestCelestialWishSynchronizesJobStateAcrossDatabaseReload(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if sp, _ := loaded.SavedSP("job-70"); changed.OldJobID != "job-70" || sp != 40 || loaded.CurrentJobID != "job-02" || !slices.Contains(loaded.History, corejob.Change{FromJobID: "job-70", ToJobID: "job-02"}) {
+			if sp, _ := loaded.SavedSP("job-70"); changed.OldJobID != "job-70" || sp != 40 || loaded.CurrentJobID != "job-02" || !loaded.HasRecordedJob("job-70") {
 				t.Fatalf("follow-up change: char=%+v state=%+v", changed, loaded)
 			}
 			if prior, _ := loaded.SavedSP("job-01"); prior != tc.sp {

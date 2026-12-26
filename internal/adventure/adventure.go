@@ -16,19 +16,9 @@ var (
 	ErrInvalidQuestName     = errors.New("quest name must be 1 to 50 characters without whitespace or prohibited characters")
 )
 
-// Adventure represents a persisted per-run stage clear record.
-type Adventure struct {
-	ID            string
-	CharacterID   string
-	StageID       string
-	Season        string
-	SeasonalSubID int
-	IsCleared     bool
-	Resolved      bool
-}
-
 type Repository interface {
-	Save(ctx context.Context, value Adventure) error
+	// AddStageClear counts one clear; season is empty except for the seasonal stage.
+	AddStageClear(ctx context.Context, characterID, stageID, season string) error
 	GetStageClearCounts(ctx context.Context, characterID string) ([]StageClearCount, error)
 }
 

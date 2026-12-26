@@ -60,8 +60,8 @@ func (s *failingNormalStore) SaveRunReceipt(ctx context.Context, receipt runhost
 func TestUnsealClock_Stage19AllPaths_SQLIntegration(t *testing.T) {
 	db := database.CreateTestDatabase(t,
 		"players", "characters", "inventory_items", "equipment_slots",
-		"character_depots", "depot_items", "character_jobs", "character_job_history", "character_job_masteries",
-		"adventures",
+		"character_depots", "depot_items", "character_jobs", "character_job_masteries",
+		"character_stage_clears",
 		"runs", "run_enrollments",
 		"run_recipients", "run_receipts",
 		"boss_unseal_clock",

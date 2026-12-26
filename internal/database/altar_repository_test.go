@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/altar"
-	"github.com/witchcraze/party2re/internal/id"
 )
 
 func TestNewAltarRepositoryNilDB(t *testing.T) {
@@ -36,26 +35,21 @@ func TestAltarRepositorySaveAndGetLatest(t *testing.T) {
 	}
 
 	now := time.Now().Truncate(time.Second)
-	awakening := altar.RamiaAwakening{
-		ID:            id.New(),
-		CharacterID:   char.ID,
-		CharacterName: char.Name,
-		AwakenedAt:    now,
-		ExpiresAt:     now.Add(30 * time.Minute),
+	// The second awakening replaces the first.
+	for _, awakening := range []altar.RamiaAwakening{
+		{CharacterID: "earlier", CharacterName: "Earlier", ExpiresAt: now.Add(time.Minute)},
+		{CharacterID: char.ID, CharacterName: char.Name, ExpiresAt: now.Add(30 * time.Minute)},
+	} {
+		if err := altarRepo.SaveAwakening(ctx, awakening); err != nil {
+			t.Fatalf("SaveAwakening error = %v", err)
+		}
+		latest, err := altarRepo.GetLatestAwakening(ctx)
+		if err != nil || latest == nil || latest.CharacterID != awakening.CharacterID || latest.CharacterName != awakening.CharacterName || !latest.ExpiresAt.Equal(awakening.ExpiresAt) {
+			t.Fatalf("latest awakening = %+v, %v; want %+v", latest, err, awakening)
+		}
 	}
-
-	if err := altarRepo.SaveAwakening(ctx, awakening); err != nil {
-		t.Fatalf("SaveAwakening error = %v", err)
-	}
-
-	latest, err := altarRepo.GetLatestAwakening(ctx)
-	if err != nil {
-		t.Fatalf("GetLatestAwakening error = %v", err)
-	}
-	if latest == nil {
-		t.Fatal("expected latest awakening, got nil")
-	}
-	if latest.ID != awakening.ID || latest.CharacterID != awakening.CharacterID || latest.CharacterName != awakening.CharacterName {
-		t.Fatalf("unexpected latest awakening: %+v, want %+v", latest, awakening)
+	var rows int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM altar_ramia_awakening`).Scan(&rows); err != nil || rows != 1 {
+		t.Fatalf("awakening rows = %d, %v; want 1", rows, err)
 	}
 }

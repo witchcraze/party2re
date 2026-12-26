@@ -75,7 +75,7 @@ graph TD
 
 ### 2. Character Progression, Jobs & Skills
 - [`progression.md`](progression.md) — Level-up orb scope, Job-49 growth-bound pitfall, delayed OverLevel cap behavior, and rebirth elimination.
-- [`jobs-and-skills.md`](jobs-and-skills.md) — Migrated job history, unrecorded SP, and stable job ID decisions.
+- [`jobs-and-skills.md`](jobs-and-skills.md) — Job record and stable job ID decisions.
 - [`items-and-equipment.md`](items-and-equipment.md) — Quest-entry item exceptions, hand-field mapping, and non-legacy equipment metadata.
 - [`god.md`](god.md) — Heaven and Underworld wish decisions and legacy pitfalls.
 

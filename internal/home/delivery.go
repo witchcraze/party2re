@@ -20,30 +20,29 @@ func (s *Service) AddDeliveryNotice(ctx context.Context, characterID, noticeType
 		CharacterID: characterID,
 		NoticeType:  cleanType,
 		Message:     strings.TrimSpace(message),
-		IsCleared:   false,
 		CreatedAt:   s.nowFunc().UTC(),
 	}
 	return s.repo.AddDeliveryNotice(ctx, notice)
 }
 
-// AddDeliveryFlag records a notice unless one of the same type is uncleared,
+// AddDeliveryFlag records a notice unless one of the same type is waiting,
 // as legacy money_flag.cgi shows one message for any number of remittances.
 // Callers serialize on the recipient's character lock.
 func (s *Service) AddDeliveryFlag(ctx context.Context, characterID, noticeType, message string) error {
-	pending, err := s.repo.HasUnclearedDeliveryNotice(ctx, characterID, noticeType)
+	pending, err := s.repo.HasDeliveryNotice(ctx, characterID, noticeType)
 	if err != nil || pending {
 		return err
 	}
 	return s.AddDeliveryNotice(ctx, characterID, noticeType, message)
 }
 
-// ListDeliveryNotices returns delivery notices for a character.
-func (s *Service) ListDeliveryNotices(ctx context.Context, characterID string, unclearedOnly bool) ([]DeliveryNotice, error) {
-	return s.repo.ListDeliveryNotices(ctx, characterID, unclearedOnly)
+// ListDeliveryNotices returns the character's waiting delivery notices.
+func (s *Service) ListDeliveryNotices(ctx context.Context, characterID string) ([]DeliveryNotice, error) {
+	return s.repo.ListDeliveryNotices(ctx, characterID)
 }
 
-// ClearDeliveryNotices marks the owner's listed notices as cleared; IDs that
-// are unknown, already cleared or another character's are ignored.
+// ClearDeliveryNotices deletes the owner's listed notices; IDs that are
+// unknown, already cleared or another character's are ignored.
 func (s *Service) ClearDeliveryNotices(ctx context.Context, characterID string, noticeIDs []string) error {
 	if len(noticeIDs) == 0 {
 		return nil
@@ -51,7 +50,7 @@ func (s *Service) ClearDeliveryNotices(ctx context.Context, characterID string, 
 	return s.repo.ClearDeliveryNotices(ctx, characterID, noticeIDs)
 }
 
-// ListDeliveryNoticesPage returns the owner's uncleared notices and a stable continuation.
+// ListDeliveryNoticesPage returns the owner's waiting notices and a stable continuation.
 func (s *Service) ListDeliveryNoticesPage(ctx context.Context, characterID, playerID string, limit, offset int, cursor string) (pagination.CursorPage[DeliveryNotice], error) {
 	owner, err := s.charReader.FindByID(ctx, characterID)
 	if err != nil {

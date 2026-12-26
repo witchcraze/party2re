@@ -12,8 +12,13 @@ import (
 )
 
 func TestRemoveNonLegacyRankingsMigration(t *testing.T) {
-	db := database.CreateTestDatabase(t, "players", "characters", "adventures", "ranking_snapshots", "schema_migrations")
+	db := database.CreateTestDatabase(t, "players", "characters", "ranking_snapshots", "schema_migrations")
 	ctx := context.Background()
+
+	// 194 dropped this table; the migration only needs its index.
+	if _, err := db.ExecContext(ctx, "CREATE TABLE adventures (character_id CHAR(32) NOT NULL, outcome VARCHAR(32) NOT NULL)"); err != nil {
+		t.Fatal(err)
+	}
 
 	// Recreate the pre-139 indexes if absent so the migration's DROP INDEX path is exercised too.
 	for _, stmt := range []string{

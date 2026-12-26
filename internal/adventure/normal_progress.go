@@ -2,8 +2,6 @@ package adventure
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"slices"
 
@@ -139,40 +137,27 @@ func (s *NormalRunService) createTreasureEncounter(ctx context.Context, r *Norma
 
 // creditStageClear writes add_clear_stage (vs_monster.cgi:107-123,269-307)
 // for every real member currently in r.Roster using the current stage and
-// stage-26 season only.
+// stage-26 season only. The caller clears ClearPending in the same command
+// transaction, so a retry never counts a clear twice.
 func (s *NormalRunService) creditStageClear(ctx context.Context, r *NormalRun) error {
-	season, subID := "", 0
+	season := ""
 	if r.Stage.ID == "stage-26" {
 		season = r.RecordSeason
 		if season == "" {
 			season = r.Stage.Season
 		}
-		subID = SeasonToSubID(season)
-		if subID == 0 {
+		if SeasonToSubID(season) == 0 {
 			return nil
 		}
 	}
 	ids := slices.Clone(r.Roster)
 	slices.Sort(ids)
 	for _, actor := range ids {
-		if err := s.cfg.History.Save(ctx, Adventure{
-			ID:            stageClearID(r.ID, r.Version, actor),
-			CharacterID:   actor,
-			StageID:       r.Stage.ID,
-			Season:        season,
-			SeasonalSubID: subID,
-			IsCleared:     true,
-			Resolved:      true,
-		}); err != nil {
+		if err := s.cfg.History.AddStageClear(ctx, actor, r.Stage.ID, season); err != nil {
 			return err
 		}
 	}
 	return nil
-}
-
-func stageClearID(runID string, version int, actorID string) string {
-	h := sha256.Sum256([]byte(fmt.Sprintf("%s:%s:clear:%d:%s", normalRunKind, runID, version, actorID)))
-	return hex.EncodeToString(h[:16])
 }
 
 // resetContext is the all-member reset frame with the requester's saved level.

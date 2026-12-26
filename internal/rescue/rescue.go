@@ -21,6 +21,7 @@ var (
 	errPenaltyLapsed      = errors.New("rescue penalty lapsed before it was applied")
 )
 
+// RescueRecord is a penalty. It is stored only while the character still owes its sleep.
 type RescueRecord struct {
 	ID             string    `json:"id"`
 	CharacterID    string    `json:"character_id"`
@@ -29,6 +30,4 @@ type RescueRecord struct {
 	CreatedAt      time.Time `json:"created_at"`
 	// SleepUntil is the owed sleep deadline: prior remaining sleep plus the penalty.
 	SleepUntil time.Time `json:"-"`
-	// AppliedAt is zero until SleepUntil reaches the sleep timer or lapses unapplied.
-	AppliedAt time.Time `json:"-"`
 }

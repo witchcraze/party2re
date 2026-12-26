@@ -27,7 +27,7 @@ type rescueGatewayFixture struct {
 	saves, clears              int
 	saveErr, clearErr, findErr error
 	remaining                  []string
-	outside                    bool
+	outside, settled           bool
 	activityErr                error
 	before, after              time.Time
 }
@@ -68,15 +68,15 @@ func (f *rescueGatewayFixture) Save(ctx context.Context, rec rescue.RescueRecord
 	return nil
 }
 
-func (f *rescueGatewayFixture) FindLatestByCharacterID(context.Context, string) (rescue.RescueRecord, error) {
-	if f.saved.ID != "" {
+func (f *rescueGatewayFixture) FindOwed(context.Context, string) (rescue.RescueRecord, error) {
+	if f.saved.ID != "" && !f.settled {
 		return f.saved, nil
 	}
 	return rescue.RescueRecord{}, rescue.ErrNoRescueRecord
 }
 
-func (f *rescueGatewayFixture) MarkApplied(_ context.Context, _ string, at time.Time) error {
-	f.saved.AppliedAt = at
+func (f *rescueGatewayFixture) Settle(context.Context, string) error {
+	f.settled = true
 	return nil
 }
 
@@ -93,9 +93,9 @@ func (f *rescueGatewayFixture) RunInTx(ctx context.Context, fn func(context.Cont
 	return fn(ctx)
 }
 
-// visibleRescue drops the internal deadline fields that the JSON result omits.
+// visibleRescue drops the internal deadline that the JSON result omits.
 func visibleRescue(r rescue.RescueRecord) rescue.RescueRecord {
-	r.SleepUntil, r.AppliedAt = time.Time{}, time.Time{}
+	r.SleepUntil = time.Time{}
 	return r
 }
 

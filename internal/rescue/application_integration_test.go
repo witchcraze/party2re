@@ -77,12 +77,12 @@ func (f *rescueFixture) enter(t *testing.T, ctx context.Context, scene string) {
 	}
 }
 
-// state checks the latest receipt and the saved scene; the town has no record.
+// state checks whether a penalty is still owed, and the saved scene; the town has no record.
 func (f *rescueFixture) state(t *testing.T, ctx context.Context, applied bool, scene string) rescue.RescueRecord {
 	t.Helper()
-	rec, err := f.records.FindLatestByCharacterID(ctx, f.char.ID)
-	if err != nil || !rec.AppliedAt.IsZero() != applied {
-		t.Fatalf("receipt applied=%v: %+v, %v", applied, rec, err)
+	rec, err := f.records.FindOwed(ctx, f.char.ID)
+	if applied && !errors.Is(err, rescue.ErrNoRescueRecord) || !applied && err != nil {
+		t.Fatalf("applied=%v: %+v, %v", applied, rec, err)
 	}
 	if n, err := f.scene.Load(ctx, f.char.ID); err != nil || n.Destination != scene {
 		t.Fatalf("scene=%+v, %v; want %q", n, err, scene)
@@ -150,7 +150,7 @@ func TestRescueIntegration_DelayedDuplicatePreservesLaterScene(t *testing.T) {
 	if err != nil || fast.ID != pending.ID {
 		t.Fatalf("concurrent rescue=%+v, %v", fast, err)
 	}
-	confirmed := f.state(t, ctx, true, "")
+	f.state(t, ctx, true, "")
 	if remaining, err := f.timers.GetRemainingLock(ctx, timer.CategorySleep, f.char.ID); err != nil || remaining < 590*time.Second {
 		t.Fatalf("healthy sleep=%s, %v", remaining, err)
 	}
@@ -165,10 +165,7 @@ func TestRescueIntegration_DelayedDuplicatePreservesLaterScene(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	after := f.state(t, ctx, true, "quest")
-	if !after.AppliedAt.Equal(confirmed.AppliedAt) {
-		t.Fatal("confirmation was replayed")
-	}
+	f.state(t, ctx, true, "quest")
 	if locked, err := f.timers.IsLocked(ctx, timer.CategorySleep, f.char.ID); err != nil || locked {
 		t.Fatalf("expired sleep recreated: %v, %v", locked, err)
 	}
@@ -267,8 +264,8 @@ type failedConfirmation struct{ rescue.RescueRepository }
 
 var errRescueStore = errors.New("injected rescue store failure")
 
-func (r failedConfirmation) MarkApplied(ctx context.Context, id string, at time.Time) error {
-	if err := r.RescueRepository.MarkApplied(ctx, id, at); err != nil {
+func (r failedConfirmation) Settle(ctx context.Context, id string) error {
+	if err := r.RescueRepository.Settle(ctx, id); err != nil {
 		return err
 	}
 	return errRescueStore
@@ -324,13 +321,9 @@ func TestRescueIntegration_FailureRecoveryKeepsReceiptAndDeadline(t *testing.T) 
 			if err != nil || rec.ID != before.ID {
 				t.Fatalf("retry=%+v, %v", rec, err)
 			}
-			after := f.state(t, ctx, true, "")
-			if !after.SleepUntil.Equal(before.SleepUntil) {
+			f.state(t, ctx, true, "")
+			if !rec.SleepUntil.Equal(before.SleepUntil) {
 				t.Fatal("retry changed deadline")
-			}
-			var count int
-			if err := f.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM rescue_records WHERE character_id = ?`, f.char.ID).Scan(&count); err != nil || count != 1 {
-				t.Fatalf("records=%d, %v", count, err)
 			}
 			if remaining, err := f.timers.GetRemainingLock(ctx, timer.CategorySleep, f.char.ID); err != nil || remaining < time.Hour+590*time.Second || remaining > time.Hour+600*time.Second {
 				t.Fatalf("sleep after retry=%s, %v", remaining, err)

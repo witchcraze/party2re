@@ -13796,15 +13796,6 @@
           "current_job_id": {
             "type": "string"
           },
-          "history": {
-            "items": {
-              "$ref": "#/components/schemas/CharacterJobChange"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
           "mastered_job_sp": {
             "additionalProperties": {
               "type": "integer"
@@ -13839,26 +13830,9 @@
         "required": [
           "character_id",
           "current_job_id",
-          "history",
           "mastered_jobs",
           "mastered_job_sp",
           "all_jobs_mastered"
-        ],
-        "type": "object"
-      },
-      "CharacterJobChange": {
-        "additionalProperties": false,
-        "properties": {
-          "from_job_id": {
-            "type": "string"
-          },
-          "to_job_id": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "from_job_id",
-          "to_job_id"
         ],
         "type": "object"
       },
@@ -17194,9 +17168,6 @@
           "id": {
             "type": "string"
           },
-          "is_cleared": {
-            "type": "boolean"
-          },
           "message": {
             "type": "string"
           },
@@ -17209,7 +17180,6 @@
           "character_id",
           "notice_type",
           "message",
-          "is_cleared",
           "created_at"
         ],
         "type": "object"

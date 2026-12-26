@@ -19,7 +19,7 @@ type pvpRecoveryRescueState struct {
 	rescue.RescueRepository
 }
 
-func (pvpRecoveryRescueState) FindLatestByCharacterID(context.Context, string) (rescue.RescueRecord, error) {
+func (pvpRecoveryRescueState) FindOwed(context.Context, string) (rescue.RescueRecord, error) {
 	return rescue.RescueRecord{}, rescue.ErrNoRescueRecord
 }
 

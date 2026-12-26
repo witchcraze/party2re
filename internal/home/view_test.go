@@ -27,7 +27,7 @@ func (r *viewRepository) GetUnreadLetterCount(context.Context, string) (int, err
 	}
 	return 1, nil
 }
-func (r *viewRepository) ListDeliveryNotices(context.Context, string, bool) ([]DeliveryNotice, error) {
+func (r *viewRepository) ListDeliveryNotices(context.Context, string) ([]DeliveryNotice, error) {
 	r.privateReads++
 	if r.fail == "" || r.fail == "notices" {
 		return nil, r.err

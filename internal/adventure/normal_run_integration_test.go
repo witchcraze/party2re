@@ -62,8 +62,8 @@ type normalHistory struct {
 	fail atomic.Bool
 }
 
-func (r *normalHistory) Save(ctx context.Context, v adventure.Adventure) error {
-	if err := r.AdventureRepository.Save(ctx, v); err != nil {
+func (r *normalHistory) AddStageClear(ctx context.Context, characterID, stageID, season string) error {
+	if err := r.AdventureRepository.AddStageClear(ctx, characterID, stageID, season); err != nil {
 		return err
 	}
 	if r.fail.Load() {
@@ -407,7 +407,7 @@ func TestNormalRunRollbackDefeatExitAndChronicle(t *testing.T) {
 	}
 	var persisted int
 	if err := f.db.QueryRowContext(context.Background(), `
-		SELECT COUNT(*) FROM adventures WHERE character_id = ? AND resolved = TRUE
+		SELECT COUNT(*) FROM character_stage_clears WHERE character_id = ?
 	`, c.ID).Scan(&persisted); err != nil || persisted != 0 {
 		t.Fatal(persisted, err)
 	}

@@ -296,12 +296,12 @@ func TestNormalRunPairedCommandExitAndCleanupStress(t *testing.T) {
 				}
 				var count int
 				if err := f.db.QueryRowContext(context.Background(), `
-					SELECT COUNT(*) FROM adventures WHERE character_id = ? AND resolved = TRUE
+					SELECT COUNT(*) FROM character_stage_clears WHERE character_id = ?
 				`, before.ID).Scan(&count); err != nil {
 					t.Fatal(err)
 				}
 				if count != 0 {
-					t.Fatal("non-clear exit or cleanup wrote adventures row", count)
+					t.Fatal("non-clear exit or cleanup wrote a clear", count)
 				}
 			}
 		})
@@ -325,8 +325,8 @@ func TestNormalRunFloor10ExitCreditsNoClear(t *testing.T) {
 		t.Fatalf("floor-10 exit without floor-11 entry credited clear: %+v err=%v", counts, err)
 	}
 	var rows int
-	if err := f.db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM adventures WHERE character_id = ?`, f.actors[0].ID).Scan(&rows); err != nil || rows != 0 {
-		t.Fatalf("adventures rows = %d err=%v, want 0", rows, err)
+	if err := f.db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM character_stage_clears WHERE character_id = ?`, f.actors[0].ID).Scan(&rows); err != nil || rows != 0 {
+		t.Fatalf("clear rows = %d err=%v, want 0", rows, err)
 	}
 }
 
@@ -499,7 +499,7 @@ func TestNormalRunPartyFloor11ClearCreditAndRollback(t *testing.T) {
 		t.Fatalf("departed member credited clear: %+v err=%v", counts, err)
 	}
 	var npcRows int
-	if err := f.db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM adventures WHERE character_id = 'npc-helper'`).Scan(&npcRows); err != nil || npcRows != 0 {
+	if err := f.db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM character_stage_clears WHERE character_id = 'npc-helper'`).Scan(&npcRows); err != nil || npcRows != 0 {
 		t.Fatalf("npc rows = %d err=%v", npcRows, err)
 	}
 }

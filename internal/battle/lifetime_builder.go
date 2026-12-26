@@ -146,11 +146,6 @@ func (s *Service) BuildLifetimeActorFromCharacter(ctx context.Context, char core
 		a.HeldToolID = inv.HeldToolID()
 	}
 	a.JobHistory = make(map[string]*int)
-	for _, change := range history.History {
-		if change.FromJobID != "" {
-			a.JobHistory[change.FromJobID] = nil
-		}
-	}
 	for _, ids := range [][]string{history.MasteredJobs, history.RecordedJobIDs} {
 		for _, id := range ids {
 			if id != "" {

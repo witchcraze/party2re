@@ -6,7 +6,6 @@ import (
 
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
-	"github.com/witchcraze/party2re/internal/id"
 )
 
 // GetStatus queries the current altar status, Ramia presence, and character progression.
@@ -79,10 +78,8 @@ func (s *Service) Pray(ctx context.Context, characterID string) (PrayResult, err
 
 		now := s.nowFunc()
 		awakening := RamiaAwakening{
-			ID:            id.New(),
 			CharacterID:   char.ID,
 			CharacterName: char.Name,
-			AwakenedAt:    now,
 			ExpiresAt:     now.Add(RamiaStayDuration),
 		}
 

@@ -117,7 +117,7 @@ func (r *homeSceneRepository) ListCompanionPhrases(context.Context, string) ([]h
 	r.privateReads++
 	return r.phrases, r.privateErr
 }
-func (r *homeSceneRepository) ListDeliveryNotices(context.Context, string, bool) ([]home.DeliveryNotice, error) {
+func (r *homeSceneRepository) ListDeliveryNotices(context.Context, string) ([]home.DeliveryNotice, error) {
 	r.privateReads++
 	return r.notices, nil
 }

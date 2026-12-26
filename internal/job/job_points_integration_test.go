@@ -56,7 +56,7 @@ func TestFutureMemoryUnmasteredSPDatabaseRoundTripAndRollback(t *testing.T) {
 		}
 		state.RecordedJobSP = map[string]int{"job-01": 1, "job-02": 2}
 		if tc.recorded {
-			state.History = []corejob.Change{{FromJobID: "job-01", ToJobID: "job-02"}, {FromJobID: "job-02", ToJobID: "job-01"}}
+			state.RecordedJobIDs = []string{"job-01", "job-02"}
 		}
 		if err := jobs.Save(ctx, state); err != nil {
 			t.Fatal(err)
@@ -195,9 +195,6 @@ func TestChangeJobRecordsPresenceAcrossDatabaseReload(t *testing.T) {
 			t.Fatal(state, err)
 		}
 		if sameJob {
-			if len(state.History) != 0 {
-				t.Fatal("invented a cross-job transition", state)
-			}
 			// A preservation-only partial save cannot erase a confirmed record.
 			if err := jobs.Save(ctx, corejob.CharacterJob{CharacterID: char.ID, CurrentJobID: char.JobID, RecordedJobSP: map[string]int{"job-01": 0}}); err != nil {
 				t.Fatal(err)
@@ -240,7 +237,6 @@ func TestJobMasteryDatabaseProjectionRegression(t *testing.T) {
 	// - RecordMastery("job-01", 80, 80) -> RecordJobSP("job-01", 0)
 	// - RecordJobSP("job-02", 17)
 	// - job-05: migration-only preservation (is_recorded=false directly in character_job_points)
-	// - job-06: history-only transition without saved SP
 	// - job-07: mastered without saved SP (in character_job_masteries)
 	// - job-08: untouched control
 	jobs, err := database.NewCharacterJobRepository(db)
@@ -259,7 +255,6 @@ func TestJobMasteryDatabaseProjectionRegression(t *testing.T) {
 		t.Fatal(err)
 	}
 	state.RecordMastery("job-07", 80, 80)
-	state.History = append(state.History, corejob.Change{FromJobID: "job-06", ToJobID: "job-03"})
 
 	if err := jobs.Save(ctx, state); err != nil {
 		t.Fatal(err)
@@ -336,11 +331,6 @@ func TestJobMasteryDatabaseProjectionRegression(t *testing.T) {
 	j05 := findProgress("job-05")
 	if j05.Status != job.JobStatusUnlearned || j05.CurrentSP != 0 {
 		t.Errorf("job-05: expected unlearned / SP 0, got %s / SP %d", j05.Status, j05.CurrentSP)
-	}
-	// job-06: history-only, learning, SP 0
-	j06 := findProgress("job-06")
-	if j06.Status != job.JobStatusLearning || j06.CurrentSP != 0 {
-		t.Errorf("job-06: expected learning / SP 0, got %s / SP %d", j06.Status, j06.CurrentSP)
 	}
 	// job-07: mastered without saved SP, fallback to masterSP
 	j07 := findProgress("job-07")

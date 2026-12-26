@@ -43,15 +43,9 @@ type Definition struct {
 	CMPTier        int                  `json:"c_mp_tier"`
 }
 
-type Change struct {
-	FromJobID string `json:"from_job_id"`
-	ToJobID   string `json:"to_job_id"`
-}
-
 type CharacterJob struct {
 	CharacterID     string         `json:"character_id"`
 	CurrentJobID    string         `json:"current_job_id"`
-	History         []Change       `json:"history"`
 	MasteredJobs    []string       `json:"mastered_jobs"`
 	MasteredJobSP   map[string]int `json:"mastered_job_sp"`
 	RecordedJobSP   map[string]int `json:"recorded_job_sp,omitempty"` // Known SP does not prove a job record exists.
@@ -100,10 +94,7 @@ func (c CharacterJob) HasRecordedJob(jobID string) bool {
 	if jobID == "" {
 		return false
 	}
-	if slices.Contains(c.RecordedJobIDs, jobID) || c.IsMastered(jobID) {
-		return true
-	}
-	return slices.ContainsFunc(c.History, func(change Change) bool { return change.FromJobID == jobID })
+	return slices.Contains(c.RecordedJobIDs, jobID) || c.IsMastered(jobID)
 }
 
 func NewCharacterJob(characterID, currentJobID string) (CharacterJob, error) {
@@ -124,7 +115,7 @@ func (c *CharacterJob) ChangeTo(target Definition, level int, gender corecharact
 	if target.ID == SuppinJobID && !c.AllJobsMastered {
 		return ErrJobUnavailable
 	}
-	c.transitionTo(target.ID)
+	c.CurrentJobID = target.ID
 	return nil
 }
 
@@ -134,19 +125,12 @@ func (c *CharacterJob) Grant(target Definition) error {
 	if c == nil || c.CharacterID == "" || c.CurrentJobID == "" || target.ID == "" {
 		return ErrInvalidCharacter
 	}
-	c.transitionTo(target.ID)
+	c.CurrentJobID = target.ID
 	return nil
 }
 
-func (c *CharacterJob) transitionTo(targetID string) {
-	if targetID != c.CurrentJobID {
-		c.History = append(c.History, Change{FromJobID: c.CurrentJobID, ToJobID: targetID})
-		c.CurrentJobID = targetID
-	}
-}
-
-// RestoreCurrentJob sets the active job identifier without validating level or
-// recording history transitions (e.g. when recalling a future memory snapshot).
+// RestoreCurrentJob sets the active job identifier without validating level
+// (e.g. when recalling a future memory snapshot).
 func (c *CharacterJob) RestoreCurrentJob(jobID string) {
 	if c == nil || strings.TrimSpace(jobID) == "" {
 		return

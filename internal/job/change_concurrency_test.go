@@ -516,7 +516,7 @@ func TestChangeJob_Integration_RevalidatePrerequisitesUnderLock(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if finalJob.CurrentJobID != tc.startJobID || len(finalJob.History) != 0 {
+			if finalJob.CurrentJobID != tc.startJobID || len(finalJob.RecordedJobIDs) != 0 {
 				t.Fatalf("expected job state untouched, got %+v", finalJob)
 			}
 			mems, err := memRepo.ListMemories(ctx, char.ID, 10)
@@ -730,7 +730,7 @@ func TestChangeJob_Integration_RevalidatePrerequisitesUnderLock(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if finalJob.CurrentJobID != "job-01" || len(finalJob.History) != 0 {
+		if finalJob.CurrentJobID != "job-01" || len(finalJob.RecordedJobIDs) != 0 {
 			t.Fatalf("expected job state untouched, got %+v", finalJob)
 		}
 		mems, err := memRepo.ListMemories(ctx, char.ID, 10)

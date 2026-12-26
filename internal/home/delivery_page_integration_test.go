@@ -61,7 +61,7 @@ func TestDeliveryNoticesPageIntegration(t *testing.T) {
 				t.Fatalf("repeat: %+v %v", again, err)
 			}
 			for i, n := range first.Items {
-				if n.ID != noticeID(count-i) || n.IsCleared || again.Items[i].ID != n.ID {
+				if n.ID != noticeID(count-i) || again.Items[i].ID != n.ID {
 					t.Fatalf("order/mutation: %+v", n)
 				}
 			}
@@ -92,7 +92,7 @@ func TestDeliveryNoticesPageIntegration(t *testing.T) {
 					t.Fatalf("continuation: %+v %v", page, err)
 				}
 				for i, n := range page.Items {
-					if n.ID != noticeID(remaining-i) || n.IsCleared {
+					if n.ID != noticeID(remaining-i) {
 						t.Fatalf("skipped/duplicate: %+v", n)
 					}
 				}

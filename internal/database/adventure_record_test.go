@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/adventure"
-	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
 )
 
@@ -58,16 +57,11 @@ func TestAdventureRecordPersistenceAndEntry(t *testing.T) {
 	// Counts come from clears across stages/seasons, including a cleared run
 	// whose actor later fell.
 	for i := range 50 {
-		season := ""
-		subID := 0
-		stage := "stage-01"
+		stage, season := "stage-01", ""
 		if i >= 25 {
-			stage = "stage-26"
-			subID = 1 + i%4
-			season = adventure.SubIDToSeason(subID)
+			stage, season = "stage-26", []string{"spring", "summer", "autumn", "winter"}[i%4]
 		}
-		if err := repo.Save(ctx, adventure.Adventure{ID: id.New(), CharacterID: c.ID, StageID: stage,
-			Season: season, SeasonalSubID: subID, IsCleared: true, Resolved: true}); err != nil {
+		if err := repo.AddStageClear(ctx, c.ID, stage, season); err != nil {
 			t.Fatal(err)
 		}
 	}
