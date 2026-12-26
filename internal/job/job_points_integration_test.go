@@ -322,15 +322,15 @@ func TestJobMasteryDatabaseProjectionRegression(t *testing.T) {
 	if j02.Status != job.JobStatusLearning || j02.CurrentSP != 17 {
 		t.Errorf("job-02: expected learning / SP 17, got %s / SP %d", j02.Status, j02.CurrentSP)
 	}
-	// job-03: current job, SP 9
+	// job-03: unrecorded current job (only History.ToJobID), unlearned, SP 0
 	j03 := findProgress("job-03")
-	if j03.Status != job.JobStatusLearning || j03.CurrentSP != 9 {
-		t.Errorf("job-03: expected learning / SP 9, got %s / SP %d", j03.Status, j03.CurrentSP)
+	if j03.Status != job.JobStatusUnlearned || j03.CurrentSP != 0 {
+		t.Errorf("job-03: expected unlearned / SP 0, got %s / SP %d", j03.Status, j03.CurrentSP)
 	}
-	// job-04: old job, SP 11
+	// job-04: unrecorded old job, unlearned, SP 0
 	j04 := findProgress("job-04")
-	if j04.Status != job.JobStatusLearning || j04.CurrentSP != 11 {
-		t.Errorf("job-04: expected learning / SP 11, got %s / SP %d", j04.Status, j04.CurrentSP)
+	if j04.Status != job.JobStatusUnlearned || j04.CurrentSP != 0 {
+		t.Errorf("job-04: expected unlearned / SP 0, got %s / SP %d", j04.Status, j04.CurrentSP)
 	}
 	// job-05: migration-only, unlearned, SP 0
 	j05 := findProgress("job-05")

@@ -225,7 +225,7 @@ func TestGetJobMastery(t *testing.T) {
 		t.Error("expected AllJobsMastered=false")
 	}
 
-	// 3. Character currently learning job-01 (SP 20/80)
+	// 3. Unrecorded current job (SP 20/80) remains unlearned until departed
 	charRepo.data["char-2"] = corecharacter.Character{
 		ID:    "char-2",
 		JobID: "job-01",
@@ -235,12 +235,12 @@ func TestGetJobMastery(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if mastery.MasteredCount != 0 || mastery.LearningCount != 1 || mastery.UnlearnedCount != 86 {
+	if mastery.MasteredCount != 0 || mastery.LearningCount != 0 || mastery.UnlearnedCount != 87 {
 		t.Errorf("unexpected counts: mastered=%d, learning=%d, unlearned=%d",
 			mastery.MasteredCount, mastery.LearningCount, mastery.UnlearnedCount)
 	}
-	if mastery.Jobs[0].JobID != "job-01" || mastery.Jobs[0].Status != job.JobStatusLearning ||
-		mastery.Jobs[0].CurrentSP != 20 || mastery.Jobs[0].MasterSP != 80 {
+	if mastery.Jobs[0].JobID != "job-01" || mastery.Jobs[0].Status != job.JobStatusUnlearned ||
+		mastery.Jobs[0].CurrentSP != 0 || mastery.Jobs[0].MasterSP != 80 {
 		t.Errorf("unexpected job-01 progress: %+v", mastery.Jobs[0])
 	}
 
@@ -309,6 +309,39 @@ func TestGetJobMastery(t *testing.T) {
 	}
 	if mastery.MasteredCount != 72 {
 		t.Errorf("expected 72 mastered, got %d", mastery.MasteredCount)
+	}
+	if mastery.LearningCount != 0 || mastery.UnlearnedCount != 15 {
+		t.Errorf("expected 0 learning / 15 unlearned, got learning=%d unlearned=%d", mastery.LearningCount, mastery.UnlearnedCount)
+	}
+
+	// 6. 42 mastered jobs with an unrecorded current job at mastery SP (issue #4617)
+	mastered42 := make([]string, 0, 42)
+	for i := 2; i <= 43; i++ {
+		mastered42 = append(mastered42, fmt.Sprintf("job-%02d", i))
+	}
+	charRepo.data["char-42"] = corecharacter.Character{
+		ID:    "char-42",
+		JobID: "job-01",
+		SP:    80,
+	}
+	jobRepo.data["char-42"] = corejob.CharacterJob{
+		CharacterID:  "char-42",
+		CurrentJobID: "job-01",
+		MasteredJobs: mastered42,
+	}
+	mastery, err = svc.GetJobMastery(ctx, "char-42")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if mastery.MasteredCount != 42 || mastery.LearningCount != 0 || mastery.UnlearnedCount != 45 {
+		t.Errorf("unexpected counts: mastered=%d, learning=%d, unlearned=%d",
+			mastery.MasteredCount, mastery.LearningCount, mastery.UnlearnedCount)
+	}
+	if mastery.MasteryPercentage != 48 {
+		t.Errorf("expected 48%% mastery, got %d%%", mastery.MasteryPercentage)
+	}
+	if mastery.Jobs[0].JobID != "job-01" || mastery.Jobs[0].Status != job.JobStatusUnlearned || mastery.Jobs[0].CurrentSP != 0 {
+		t.Errorf("expected unrecorded job-01 unlearned / SP 0, got %+v", mastery.Jobs[0])
 	}
 }
 
@@ -494,16 +527,16 @@ func TestGetJobMastery_PersistedJobRecordsAndZeroSP(t *testing.T) {
 		t.Errorf("job-02: expected learning / SP 17, got %s / SP %d", j02.Status, j02.CurrentSP)
 	}
 
-	// job-03: live current job must return learning and CurrentSP == 9
+	// job-03: unrecorded current job (only History.ToJobID) must remain unlearned with SP 0
 	j03 := findProgress("job-03")
-	if j03.Status != job.JobStatusLearning || j03.CurrentSP != 9 {
-		t.Errorf("job-03: expected learning / SP 9, got %s / SP %d", j03.Status, j03.CurrentSP)
+	if j03.Status != job.JobStatusUnlearned || j03.CurrentSP != 0 {
+		t.Errorf("job-03: expected unlearned / SP 0, got %s / SP %d", j03.Status, j03.CurrentSP)
 	}
 
-	// job-04: live old job must return learning and CurrentSP == 11
+	// job-04: unrecorded old job must remain unlearned with SP 0
 	j04 := findProgress("job-04")
-	if j04.Status != job.JobStatusLearning || j04.CurrentSP != 11 {
-		t.Errorf("job-04: expected learning / SP 11, got %s / SP %d", j04.Status, j04.CurrentSP)
+	if j04.Status != job.JobStatusUnlearned || j04.CurrentSP != 0 {
+		t.Errorf("job-04: expected unlearned / SP 0, got %s / SP %d", j04.Status, j04.CurrentSP)
 	}
 
 	// job-05: migration-only preserved SP without record presence must remain unlearned
@@ -524,16 +557,16 @@ func TestGetJobMastery_PersistedJobRecordsAndZeroSP(t *testing.T) {
 		t.Errorf("job-07: expected mastered / SP %d, got %s / SP %d", j07.MasterSP, j07.Status, j07.CurrentSP)
 	}
 
-	// Check counts: mastered = 2 (job-01, job-07), learning = 4 (job-02, job-03, job-04, job-06)
+	// Check counts: mastered = 2 (job-01, job-07), learning = 2 (job-02, job-06)
 	if mastery.MasteredCount != 2 {
 		t.Errorf("expected MasteredCount=2, got %d", mastery.MasteredCount)
 	}
-	if mastery.LearningCount != 4 {
-		t.Errorf("expected LearningCount=4, got %d", mastery.LearningCount)
+	if mastery.LearningCount != 2 {
+		t.Errorf("expected LearningCount=2, got %d", mastery.LearningCount)
 	}
 }
 
-func TestGetJobMastery_LiveSPPriorityOverSavedSP(t *testing.T) {
+func TestGetJobMastery_RecordedSPAndMasteryUsedOverLiveValues(t *testing.T) {
 	ctx := context.Background()
 	jobRepo := newMemoryJobRepository()
 	charRepo := newMemoryCharRepository()
@@ -546,21 +579,20 @@ func TestGetJobMastery_LiveSPPriorityOverSavedSP(t *testing.T) {
 		t.Fatalf("failed to create job service: %v", err)
 	}
 
+	// Recorded unmastered job active again at mastery SP still shows recorded learning state and SP.
 	charID := "char-priority"
-	char := corecharacter.Character{
+	charRepo.data[charID] = corecharacter.Character{
 		ID:       charID,
 		JobID:    "job-01",
-		SP:       5, // live current SP
+		SP:       80, // live SP reached mastery threshold, not yet departed
 		OldJobID: "job-02",
-		OldSP:    7, // live old SP
+		OldSP:    7, // live old SP differs from recorded SP
 	}
-	charRepo.data[charID] = char
 
 	jobState, err := corejob.NewCharacterJob(charID, "job-01")
 	if err != nil {
 		t.Fatal(err)
 	}
-	// SavedSP has different values
 	if err := jobState.RecordJobSP("job-01", 30); err != nil {
 		t.Fatal(err)
 	}
@@ -576,15 +608,40 @@ func TestGetJobMastery_LiveSPPriorityOverSavedSP(t *testing.T) {
 
 	for _, j := range mastery.Jobs {
 		if j.JobID == "job-01" {
-			if j.CurrentSP != 5 {
-				t.Errorf("job-01: expected live SP 5 to override saved SP 30, got %d", j.CurrentSP)
+			if j.Status != job.JobStatusLearning || j.CurrentSP != 30 {
+				t.Errorf("job-01: expected recorded learning / SP 30, got %s / SP %d", j.Status, j.CurrentSP)
 			}
 		}
 		if j.JobID == "job-02" {
-			if j.CurrentSP != 7 {
-				t.Errorf("job-02: expected live OldSP 7 to override saved SP 40, got %d", j.CurrentSP)
+			if j.Status != job.JobStatusLearning || j.CurrentSP != 40 {
+				t.Errorf("job-02: expected recorded learning / SP 40, got %s / SP %d", j.Status, j.CurrentSP)
 			}
 		}
+	}
+
+	// Recorded mastered job active again with different live SP still shows recorded SP.
+	charMasteredID := "char-mastered-active"
+	charRepo.data[charMasteredID] = corecharacter.Character{
+		ID:    charMasteredID,
+		JobID: "job-01",
+		SP:    5,
+	}
+	masteredState, err := corejob.NewCharacterJob(charMasteredID, "job-01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	masteredState.RecordMastery("job-01", 95, 80)
+	if err := masteredState.RecordJobSP("job-01", 95); err != nil {
+		t.Fatal(err)
+	}
+	jobRepo.data[charMasteredID] = masteredState
+
+	mastery, err = svc.GetJobMastery(ctx, charMasteredID)
+	if err != nil {
+		t.Fatalf("GetJobMastery failed: %v", err)
+	}
+	if mastery.Jobs[0].JobID != "job-01" || mastery.Jobs[0].Status != job.JobStatusMastered || mastery.Jobs[0].CurrentSP != 95 {
+		t.Errorf("job-01: expected recorded mastered / SP 95, got %+v", mastery.Jobs[0])
 	}
 }
 
@@ -662,8 +719,8 @@ func TestJobMasteryThresholds_PriestAndMagePreserveLegacyRequirements(t *testing
 	if priestEntry.MasterSP != 100 {
 		t.Fatalf("job-05 MasterSP = %d, want 100 (must not regress to SP 6)", priestEntry.MasterSP)
 	}
-	if priestEntry.Status != job.JobStatusLearning {
-		t.Fatalf("job-05 with SP 6 status = %v, want Learning (mastery is at SP 100)", priestEntry.Status)
+	if priestEntry.Status != job.JobStatusUnlearned {
+		t.Fatalf("unrecorded job-05 status = %v, want Unlearned before departure", priestEntry.Status)
 	}
 
 	// Verify ChangeJob departure mastery threshold for priest
@@ -703,8 +760,8 @@ func TestJobMasteryThresholds_PriestAndMagePreserveLegacyRequirements(t *testing
 	if mageEntry.MasterSP != 90 {
 		t.Fatalf("job-06 MasterSP = %d, want 90 (must not regress to SP 8)", mageEntry.MasterSP)
 	}
-	if mageEntry.Status != job.JobStatusLearning {
-		t.Fatalf("job-06 with SP 8 status = %v, want Learning (mastery is at SP 90)", mageEntry.Status)
+	if mageEntry.Status != job.JobStatusUnlearned {
+		t.Fatalf("unrecorded job-06 status = %v, want Unlearned before departure", mageEntry.Status)
 	}
 
 	// Verify ChangeJob departure mastery threshold for mage
