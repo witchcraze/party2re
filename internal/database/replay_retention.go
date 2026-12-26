@@ -8,7 +8,9 @@ import (
 
 const replayCopyInSlot = `EXISTS (SELECT 1 FROM replay_latest_slots l WHERE l.recipient_id=c.recipient_id AND l.copy_id=c.id)`
 
-const unusedReplaySource = `NOT EXISTS (SELECT 1 FROM runs r WHERE r.run_id=s.run_id)
+// unusedReplaySource matches scenes no live run can extend and no reader can reach. A disposed run
+// keeps its row for receipts, which do not need them.
+const unusedReplaySource = `NOT EXISTS (SELECT 1 FROM runs r WHERE r.run_id=s.run_id AND r.state_json IS NOT NULL)
 AND NOT EXISTS (SELECT 1 FROM replay_archive_copies c WHERE c.run_id=s.run_id
                 AND (c.status='pending' OR ` + replayCopyInSlot + `))`
 
@@ -28,7 +30,7 @@ WHERE NOT EXISTS (SELECT 1 FROM characters u WHERE u.id=l.recipient_id) ORDER BY
 	// Read status and slot from one snapshot. A non-pending copy outside its slot cannot become reachable again.
 	copies, err := r.runIDs(ctx, `SELECT c.id FROM replay_archive_copies c
 WHERE NOT EXISTS (SELECT 1 FROM characters u WHERE u.id=c.recipient_id)
-   OR (c.status<>'pending' AND NOT `+replayCopyInSlot+` AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.run_id=c.run_id))
+   OR (c.status<>'pending' AND NOT `+replayCopyInSlot+` AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.run_id=c.run_id AND r.state_json IS NOT NULL))
 ORDER BY c.seq LIMIT ?`, limit)
 	if err != nil {
 		return err

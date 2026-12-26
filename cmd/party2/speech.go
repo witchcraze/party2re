@@ -61,8 +61,7 @@ func partySceneRecorder(getParty func(context.Context, string) (party.PartyDetai
 				return leader.Color, err
 			},
 		})
-		_, err = archive.StageLobbyScene(ctx, partyID, facts)
-		return err
+		return archive.StageLobbyScene(ctx, partyID, facts)
 	}
 }
 

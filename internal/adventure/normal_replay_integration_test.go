@@ -561,7 +561,7 @@ func TestNormalRunReplayWaitingPartyLobbyLifecycle(t *testing.T) {
 
 	// Stage two pre-run scenes in the waiting Adventure party lobby.
 	for i, text := range []string{"ロビー発言1", "ロビー発言2"} {
-		ok, err := f.scenes.StageLobbyScene(t.Context(), lobbyID, runhost.SceneFacts{
+		err := f.scenes.StageLobbyScene(t.Context(), lobbyID, runhost.SceneFacts{
 			CommandID: fmt.Sprintf("lobby-cmd-%d", i+1),
 			ActorID:   f.actors[0].ID,
 			SceneView: runhost.SceneView{Title: "はじまりの森", Floor: 0, Background: adventure.StarterAdventure, Color: f.actors[0].Color},
@@ -569,8 +569,8 @@ func TestNormalRunReplayWaitingPartyLobbyLifecycle(t *testing.T) {
 			Actors:    []corebattle.LifetimeActor{actor0, actor1},
 			Log:       []runhost.LogRow{{Entry: placelog.Entry{Name: f.actors[0].Name, Text: text}}},
 		})
-		if err != nil || !ok {
-			t.Fatalf("StageLobbyScene %d = (%v, %v)", i+1, ok, err)
+		if err != nil {
+			t.Fatalf("StageLobbyScene %d: %v", i+1, err)
 		}
 	}
 
@@ -621,12 +621,12 @@ func TestNormalRunReplayWaitingPartyLobbyLifecycle(t *testing.T) {
 		t.Fatalf("CreateParty disposed: %v", err)
 	}
 	t.Cleanup(func() { _ = lobbyStore.Delete(context.Background(), disposed.Party.ID) })
-	if ok, err := f.scenes.StageLobbyScene(t.Context(), disposed.Party.ID, runhost.SceneFacts{
+	if err := f.scenes.StageLobbyScene(t.Context(), disposed.Party.ID, runhost.SceneFacts{
 		CommandID: "disposed-cmd", ActorID: f.actors[0].ID,
 		SceneView: runhost.SceneView{Title: "はじまりの森", Floor: 0, Background: adventure.StarterAdventure},
 		Team:      "allies", Actors: []corebattle.LifetimeActor{actor0},
-	}); err != nil || !ok {
-		t.Fatalf("StageLobbyScene disposed = (%v, %v)", ok, err)
+	}); err != nil {
+		t.Fatalf("StageLobbyScene disposed: %v", err)
 	}
 	if _, err := adm.service.LeaveParty(t.Context(), disposed.Party.ID, f.actors[0].ID); err != nil {
 		t.Fatalf("LeaveParty disposed: %v", err)
@@ -675,7 +675,7 @@ func TestNormalRunReplayWaitingPartyLeaveCopiesScenes(t *testing.T) {
 
 	stageText := func(pid string, actor corecharacter.Character, cid, text string) {
 		t.Helper()
-		ok, err := f.scenes.StageLobbyScene(t.Context(), pid, runhost.SceneFacts{
+		err := f.scenes.StageLobbyScene(t.Context(), pid, runhost.SceneFacts{
 			CommandID: cid,
 			ActorID:   actor.ID,
 			SceneView: runhost.SceneView{Title: "はじまりの森", Floor: 0, Background: adventure.StarterAdventure, Color: actor.Color},
@@ -683,8 +683,8 @@ func TestNormalRunReplayWaitingPartyLeaveCopiesScenes(t *testing.T) {
 			Actors:    []corebattle.LifetimeActor{actor0, actor1},
 			Log:       []runhost.LogRow{{Entry: placelog.Entry{Name: actor.Name, Text: text}}},
 		})
-		if err != nil || !ok {
-			t.Fatalf("StageLobbyScene(%s) = (%v, %v)", cid, ok, err)
+		if err != nil {
+			t.Fatalf("StageLobbyScene(%s): %v", cid, err)
 		}
 	}
 

@@ -129,44 +129,33 @@ func titles(a replay.LatestArchive) string {
 	return strings.Join(out, ",")
 }
 
-func TestReplayArchiveByteBudgetCountsPersistedUTF8(t *testing.T) {
+func TestReplayArchiveStopsAtSceneLimit(t *testing.T) {
 	f := newArchiveFixture(t)
 	ctx := context.Background()
 	run := f.run()
-	empty, err := replay.Project(sceneFacts(run, "big", ""))
+	repo, err := database.NewReplayRepository(f.db)
 	if err != nil {
 		t.Fatal(err)
 	}
-	base, err := replay.EncodeScene(empty)
+	raw, err := replay.EncodeScene(replay.Scene{Version: replay.SceneVersion, Title: "one"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	need := int(replay.MaxSourceBytes) - len(base)
-	title := strings.Repeat("あ", need/3) + strings.Repeat("a", need%3)
-	if !f.scene(run, "big", title) {
-		t.Fatal("scene below the limit was suppressed")
-	}
-	var total, persisted int64
-	if err := f.db.QueryRowContext(ctx, `SELECT s.encoded_bytes, (SELECT SUM(LENGTH(scene_json)) FROM replay_scenes WHERE run_id = s.run_id)
-		FROM replay_scene_sources s WHERE s.run_id = ?`, run).Scan(&total, &persisted); err != nil {
-		t.Fatal(err)
-	}
-	if total != replay.MaxSourceBytes || persisted != total {
-		t.Fatalf("total=%d persisted=%d", total, persisted)
-	}
-	if !f.scene(run, "equal", "crosses") {
-		t.Fatal("scene at exactly the limit must append whole")
-	}
-	if f.scene(run, "above", "suppressed") {
-		t.Fatal("scene above the limit must be suppressed")
+	for _, tc := range []struct {
+		command string
+		want    bool
+	}{{"first", true}, {"last", true}, {"over", false}} {
+		if got, err := repo.AppendScene(ctx, run, tc.command, "actor", raw, 2); err != nil || got != tc.want {
+			t.Fatalf("append %s = %v, %v, want %v", tc.command, got, err, tc.want)
+		}
 	}
 	rec := f.rec()
 	f.exit(run, "exit", rec)
 	if err := f.svc.Publish(ctx, rec); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.latest(rec); len(got.Scenes) != 2 || got.Scenes[1].Title != "crosses" || got.Scenes[0].Title != title {
-		t.Fatalf("archive has %d scenes", len(got.Scenes))
+	if got := f.latest(rec); len(got.Scenes) != 2 {
+		t.Fatalf("archive has %d scenes, want the two within the limit", len(got.Scenes))
 	}
 }
 

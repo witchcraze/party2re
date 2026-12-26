@@ -3,7 +3,9 @@ package replay_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -47,28 +49,21 @@ func runLobbySceneStoreContract(t *testing.T, store replay.LobbySceneStore, part
 		t.Fatalf("initial Read = (%v, %v), want empty", got, err)
 	}
 
-	s1 := replay.LobbyScene{CommandID: "c1", ActorID: "a1", SceneJSON: strings.Repeat("a", 10)}
-	s2 := replay.LobbyScene{CommandID: "c2", ActorID: "a2", SceneJSON: strings.Repeat("b", 15)}
-	s3 := replay.LobbyScene{CommandID: "c3", ActorID: "a3", SceneJSON: strings.Repeat("c", 5)}
-
-	// Limit 20: s1 (total 0 <= 20 -> total 10), s2 (total 10 <= 20 -> total 25, crosses limit),
-	// s3 (total 25 > 20 -> rejected, matching legacy > 2097152).
-	if ok, err := store.Append(ctx, partyID, s1, 20); err != nil || !ok {
-		t.Fatalf("Append s1 = (%v, %v), want (true, nil)", ok, err)
+	// One scene past the limit drops the oldest, so the talk nearest the start remains.
+	var want []replay.LobbyScene
+	for i := range replay.MaxWaitingScenes + 1 {
+		scene := replay.LobbyScene{CommandID: fmt.Sprintf("c%d", i), ActorID: "a", SceneJSON: "{}"}
+		if err := store.Append(ctx, partyID, scene); err != nil {
+			t.Fatalf("Append %d: %v", i, err)
+		}
+		want = append(want, scene)
 	}
-	if ok, err := store.Append(ctx, partyID, s2, 20); err != nil || !ok {
-		t.Fatalf("Append s2 = (%v, %v), want (true, nil)", ok, err)
-	}
-	if ok, err := store.Append(ctx, partyID, s3, 20); err != nil || ok {
-		t.Fatalf("Append s3 = (%v, %v), want (false, nil)", ok, err)
-	}
-
 	got, err = store.Read(ctx, partyID)
 	if err != nil {
 		t.Fatalf("Read: %v", err)
 	}
-	if len(got) != 2 || got[0] != s1 || got[1] != s2 {
-		t.Fatalf("Read = %+v, want [%+v, %+v]", got, s1, s2)
+	if !slices.Equal(got, want[1:]) {
+		t.Fatalf("Read = %d scenes from %+v, want the newest %d in order", len(got), got[0], replay.MaxWaitingScenes)
 	}
 
 	if err := store.Delete(ctx, partyID); err != nil {
@@ -88,9 +83,12 @@ type recordingArchiveRepo struct {
 	stageEr  error
 }
 
-func (r *recordingArchiveRepo) AppendScene(_ context.Context, runID, commandID, _, _ string, _ int64) (bool, error) {
+func (r *recordingArchiveRepo) AppendScene(_ context.Context, runID, commandID, _, _ string, limit int) (bool, error) {
 	if r.appendEr != nil {
 		return false, r.appendEr
+	}
+	if limit != replay.MaxSourceScenes {
+		return false, fmt.Errorf("limit %d", limit)
 	}
 	r.appended = append(r.appended, runID+":"+commandID)
 	return true, nil
@@ -143,9 +141,8 @@ func TestArchiveServiceStageAndAdoptLobbyScenes(t *testing.T) {
 		Actors:    []corebattle.LifetimeActor{{ID: "hero", Name: "Hero", TeamID: "allies", HP: 100, MaxHP: 100, Tension: 1}},
 		Log:       []runhost.LogRow{{Entry: placelog.Entry{Name: "Hero", Text: "よろしく"}}},
 	}
-	ok, err := svc.StageLobbyScene(ctx, "party-1", facts)
-	if err != nil || !ok {
-		t.Fatalf("StageLobbyScene = (%v, %v), want (true, nil)", ok, err)
+	if err := svc.StageLobbyScene(ctx, "party-1", facts); err != nil {
+		t.Fatalf("StageLobbyScene: %v", err)
 	}
 	adoptFn, err = svc.PrepareAdoptLobbyScenes(ctx, "party-1")
 	if err != nil || adoptFn == nil {
@@ -203,7 +200,7 @@ func TestArchiveServicePrepareLobbyExitCopy(t *testing.T) {
 
 	// Populated lobby stages scenes under a fresh party-exit source and freezes a copy for recipient.
 	for _, cid := range []string{"cmd-1", "cmd-2"} {
-		ok, err := svc.StageLobbyScene(ctx, "party-1", runhost.SceneFacts{
+		err := svc.StageLobbyScene(ctx, "party-1", runhost.SceneFacts{
 			CommandID: cid,
 			ActorID:   "hero",
 			SceneView: runhost.SceneView{Title: "はじまりの森", Floor: 0, Background: "stage-00", Color: "#FF0000"},
@@ -211,8 +208,8 @@ func TestArchiveServicePrepareLobbyExitCopy(t *testing.T) {
 			Actors:    []corebattle.LifetimeActor{{ID: "hero", Name: "Hero", TeamID: "allies", HP: 100, MaxHP: 100, Tension: 1}},
 			Log:       []runhost.LogRow{{Entry: placelog.Entry{Name: "Hero", Text: "よろしく"}}},
 		})
-		if err != nil || !ok {
-			t.Fatalf("StageLobbyScene %s = (%v, %v)", cid, ok, err)
+		if err != nil {
+			t.Fatalf("StageLobbyScene %s: %v", cid, err)
 		}
 	}
 

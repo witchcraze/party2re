@@ -200,7 +200,7 @@
           "table": "replay_latest_slots / replay_archive_copies",
           "tier": 8,
           "mode": "DELETE (one selected ID per statement)",
-          "note": "After run retirement, remove orphaned recipient references and obsolete retired copies selected from consistent reads."
+          "note": "After run retirement, remove orphaned recipient references and obsolete copies of ended runs selected from consistent reads."
         },
         {
           "table": "replay_scene_sources / replay_scenes",

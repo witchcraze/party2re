@@ -56,7 +56,7 @@ func TestRetireDisposedRunsKeepsReachableReplay(t *testing.T) {
 			t.Fatalf("archived prefix starts with %q, err=%v", first.Title, err)
 		}
 	}
-	for _, run := range []string{"old", "live", "orphan", "shared", "next", "orphan-pending"} {
+	for _, run := range []string{"old", "live", "orphan", "shared", "next", "orphan-pending", "ended", "ended-pending"} {
 		if err := appendRetentionScene(ctx, archive, run, "one"); err != nil {
 			t.Fatal(err)
 		}
@@ -65,6 +65,8 @@ func TestRetireDisposedRunsKeepsReachableReplay(t *testing.T) {
 	f.seed("live", true, nil, nil, 0)
 	f.seed("shared", true, nil, nil, 0)
 	f.seed("next", true, nil, nil, 0)
+	f.seed("ended", false, hours(0), nil, 1)
+	f.seed("ended-pending", false, hours(0), nil, 1)
 	old := stage("old", "a", a.ID)
 	if err := appendRetentionScene(ctx, archive, "old", "two"); err != nil {
 		t.Fatal(err)
@@ -78,6 +80,11 @@ func TestRetireDisposedRunsKeepsReachableReplay(t *testing.T) {
 	f.exec(`INSERT INTO replay_latest_slots (recipient_id,copy_id,copy_seq)
 SELECT recipient_id,id,seq FROM replay_archive_copies WHERE id=?`, orphanCopy)
 	stage("orphan-pending", "deleted-exit", "deleted-pending-only")
+	c, err := CreateTestCharacterWithFunds(ctx, db, "replay-c", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	endedPending := stage("ended-pending", "c-exit", c.ID)
 	f.retire(100)
 
 	if n := f.count(`SELECT COUNT(*) FROM run_receipts WHERE run_id='old'`) + f.count(`SELECT COUNT(*) FROM runs WHERE run_id='old'`); n != 0 {
@@ -101,9 +108,19 @@ SELECT recipient_id,id,seq FROM replay_archive_copies WHERE id=?`, orphanCopy)
 		t.Fatalf("live source has %d scenes, want 1", n)
 	}
 
+	// An ended run keeps its receipts for retries, but only scenes a copy still needs.
+	if n := f.count(`SELECT COUNT(*) FROM runs WHERE run_id LIKE 'ended%'`) + f.count(`SELECT COUNT(*) FROM run_receipts WHERE run_id LIKE 'ended%'`); n != 4 {
+		t.Fatalf("ended runs kept %d rows, want 4", n)
+	}
+	if n := f.count(`SELECT COUNT(*) FROM replay_scenes WHERE run_id='ended'`) + f.count(`SELECT COUNT(*) FROM replay_scene_sources WHERE run_id='ended'`); n != 0 {
+		t.Fatalf("ended run without a copy left %d replay rows", n)
+	}
+	publish(c.ID)
+	latest(c.ID, endedPending, 1)
+
 	stage("shared", "a-shared", a.ID)
 	publish(a.ID)
-	f.exec(`UPDATE runs SET state_json=NULL, disposed_at=UTC_TIMESTAMP(6) - INTERVAL 25 HOUR WHERE run_id='shared'`)
+	f.exec(`UPDATE runs SET state_json=NULL, disposed_at=UTC_TIMESTAMP(6) WHERE run_id='shared'`)
 	next := stage("next", "a-next", a.ID)
 	publish(a.ID)
 	f.retire(100)
@@ -179,7 +196,7 @@ func appendRetentionScene(ctx context.Context, archive *ReplayRepository, run, c
 	if err != nil {
 		return err
 	}
-	if appended, err := archive.AppendScene(ctx, run, command, "actor", raw, replay.MaxSourceBytes); err != nil || !appended {
+	if appended, err := archive.AppendScene(ctx, run, command, "actor", raw, replay.MaxSourceScenes); err != nil || !appended {
 		return fmt.Errorf("append %s/%s: appended=%v err=%v", run, command, appended, err)
 	}
 	return nil
