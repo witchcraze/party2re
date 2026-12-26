@@ -102,8 +102,7 @@ listens, but `/health` does not check them again. Logs are JSON lines:
 
 A new image can need migrations that an existing volume does not have.
 Migrations can drop tables and cannot be reversed, so returning to an older
-image needs a backup of both volumes taken while the stack is stopped
-([#4653](https://github.com/witchcraze/party2re/issues/4653) tracks a verified procedure).
+image needs a [backup](backup-and-restore.md) taken before the upgrade.
 
 Run this in the directory of `compose.yaml`. Use the tag from `compose.yaml` if
 it is not `main`:
@@ -146,8 +145,8 @@ per row (`data` + `index`, divided by `rows`):
 
 Keep more space free than this estimate. While the cleanup is stopped, each day adds
 another day of rows. Valkey writes a new append-only file beside the old one, which
-can reach 64 MiB or twice its last rewritten size first. Each local backup, and a
-restore, needs up to the full size of the volumes again.
+can reach 64 MiB or twice its last rewritten size first. A [restore](backup-and-restore.md#restore)
+needs the full size of the volumes again, and each local backup its compressed size.
 
 ## Existing MariaDB and Valkey
 
