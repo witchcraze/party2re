@@ -332,8 +332,9 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 		}
 		switch nav := result.(type) {
 		case sceneEnterResult:
-			sel := nav.Selection
-			outcome.NavigationTarget = &sel
+			outcome.NavigationTarget = &nav.Selection
+		case sceneBackResult:
+			outcome.NavigationTarget = &nav.Selection
 		case playercontext.Selection:
 			outcome.NavigationTarget = &nav
 		}

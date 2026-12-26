@@ -196,7 +196,8 @@ a new identity. Characters join idempotently while the battle runs without
 renewing room activity, and last personal exit checks whether the run survives
 with its enemy state (`_battle.cgi:1331`); the idle sweep deletes surviving empty
 rooms after the idle timeout and times out occupied ones normally. Banishment
-releases enrollment without exit settlement. Puppeted members keep a
+releases enrollment without exit settlement, but the saved battle line
+[holds its place](../design/boss.md#rules-and-decisions). Puppeted members keep a
 spectator-only enrollment until にげる, disposal, or timeout ends the watch
 without character write-back.
 

@@ -1173,6 +1173,7 @@
   "error.RUN_NOT_LEADER": "Only the party leader can do that.",
   "error.RUN_NO_TREASURE": "No unopened treasure box remains.",
   "error.RUN_OPERATION_UNAVAILABLE": "That operation is not available now.",
+  "error.RUN_PLACE_HELD": "Your name is still in this room, so you cannot join. Watch the room, then go back to leave it.",
   "error.RUN_ROSTER_INVALID": "The run roster is not admissible.",
   "error.RUN_TREASURE_LIMIT": "This character cannot open another box.",
   "error.RUN_UNCONSCIOUS": "A fallen character cannot do that.",

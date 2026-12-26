@@ -16,8 +16,8 @@ var npcSkills = append(skill.NPCDefaultSeed(), corebattle.CallbackBinding{
 	Invocation:    corebattle.CallbackInvocation{Kind: "entry", EntryID: dejonEntry},
 })
 
-// dejon banishes every fallen participant (vs_king.cgi:80–98). The host removes
-// banished players from the room and prunes fallen NPCs after the command.
+// dejon banishes every fallen participant (vs_king.cgi:80–98). The host ends
+// banished players' membership and prunes fallen NPCs after the command.
 var dejon = corebattle.CallbackDefinition{
 	Validate: func(*corebattle.LifetimeState, *corebattle.CallbackContext) error { return nil },
 	Execute: func(s *corebattle.LifetimeState, _ *corebattle.CallbackContext, _ random.Generator) error {

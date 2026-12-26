@@ -558,7 +558,7 @@ func TestSealingRoomDejonRemovesFallenPlayers(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := f.room(t)
-	if r.Actor(a.ID) != nil || r.Actor(c.ID) != nil || len(r.Roster) != 1 || r.Recipients[a.ID].Disposition != runhost.DispositionRemoved || !r.Retained {
+	if !r.HoldsPlace(a.ID) || !r.HoldsPlace(c.ID) || len(r.Roster) != 1 || r.Recipients[a.ID].Disposition != runhost.DispositionRemoved || !r.Retained {
 		t.Fatalf("dejon: roster=%v recipient=%+v retained=%v", r.Roster, r.Recipients[a.ID], r.Retained)
 	}
 	wantOp := runhost.LoggedOperation{First: runhost.LoggedStep{Name: "空間追放"}}
@@ -601,13 +601,25 @@ func TestSealingRoomDejonRemovesFallenPlayers(t *testing.T) {
 	if _, err := f.command(b, runID, "attack", leader); err != nil {
 		t.Fatal(err)
 	}
-	if npc := f.room(t).Log[len(f.room(t).Log)-1]; npc.SpeakerKind != placelog.SpeakerNPC || npc.Operation == nil || *npc.Operation != wantOp || len(npc.Narration) != 0 {
-		t.Fatalf("dejon with no fallen players: log row = %+v (op=%+v narration=%+v), want empty narration", npc, npc.Operation, npc.Narration)
+	// The second Dejon meets both standing lines, then the response drops them.
+	r = f.room(t)
+	if npc := r.Log[len(r.Log)-1]; npc.SpeakerKind != placelog.SpeakerNPC || npc.Operation == nil || *npc.Operation != wantOp || !reflect.DeepEqual(npc.Narration, wantNarration) {
+		t.Fatalf("second dejon log row = %+v (op=%+v narration=%+v)", npc, npc.Operation, npc.Narration)
+	}
+	if got := f.character(t, a.ID).Tired; got != a.Tired+80 || r.Actor(a.ID) != nil || r.Actor(c.ID) != nil {
+		t.Fatalf("second dejon: tired = %d, want join 20 + 2 dejon 60; actors=%+v", got, r.Battle.Actors)
+	}
+	if _, err := f.command(b, runID, "attack", leader); err != nil {
+		t.Fatal(err)
+	}
+	r = f.room(t)
+	if npc := r.Log[len(r.Log)-1]; npc.Operation == nil || *npc.Operation != wantOp || len(npc.Narration) != 0 || f.character(t, a.ID).Tired != a.Tired+80 {
+		t.Fatalf("dejon with no fallen lines: log row = %+v", npc)
 	}
 	if got := ledger(); got.Gold != 0 {
 		t.Fatalf("paid stock came back: %+v", got)
 	}
-	// A banished player may join again while the room is unsealed, carrying only the ledger's stock.
+	// With the line gone the player may join again, carrying only the ledger's stock.
 	f.join(t, a, runID)
 	if got := f.room(t).Recipients[a.ID]; got.Disposition != "" || got.Pending.Gold != 0 {
 		t.Fatalf("rejoined recipient = %+v", got)
@@ -643,7 +655,7 @@ func TestSealingRoomDejonBanishesFallenNPCs(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := f.room(t)
-	if r.Actor(minion) != nil || r.Actor(a.ID) != nil || r.Actor("summoned-1") != nil || r.Actor("summoned-2") != nil {
+	if r.Actor(minion) != nil || !r.HoldsPlace(a.ID) || r.Actor("summoned-1") != nil || r.Actor("summoned-2") != nil {
 		t.Fatalf("fallen actors not removed after dejon: actors=%+v", r.Battle.Actors)
 	}
 	if !slices.Equal(r.Roster, []string{b.ID}) || !slices.Equal(r.Enemies, []string{leader}) {
@@ -681,7 +693,7 @@ func TestSealingRoomDejonBanishesFallenNPCs(t *testing.T) {
 		t.Fatalf("dejon NPC log row = %+v (op=%+v narration=%+v), want speaker=%q name=%q op=%+v narration=%+v", npc, npc.Operation, npc.Narration, placelog.SpeakerNPC, "王", wantOp, wantNarration)
 	}
 
-	// Second phase: NPC-only banishment with zero fallen players.
+	// Second phase: no member has fallen.
 	f.editRun(t, runID, func(r *boss.Run) {
 		r.Battle.Actors = append(r.Battle.Actors, corebattle.LifetimeActor{
 			Participant: corebattle.Participant{ID: "summoned-3", Name: "身代わり", TeamID: r.Actor(b.ID).TeamID, HP: 0, MaxHP: 100, Gear: &corebattle.BattleGearStats{}},
@@ -699,6 +711,7 @@ func TestSealingRoomDejonBanishesFallenNPCs(t *testing.T) {
 		t.Fatalf("surviving player tired after NPC-only dejon = %d, want %d", got, b.Tired+20)
 	}
 	wantNPCOnlyNarration := []runhost.LoggedNarration{
+		{Kind: corebattle.NarrateBanished, Target: &runhost.LoggedName{Name: a.Name}}, // the line still standing from the first phase
 		{Kind: corebattle.NarrateBanished, Target: &runhost.LoggedName{Name: "身代わり", NPC: true}},
 	}
 	if npc := r.Log[len(r.Log)-1]; npc.SpeakerKind != placelog.SpeakerNPC || npc.Name != "王" || npc.Operation == nil || *npc.Operation != wantOp || !reflect.DeepEqual(npc.Narration, wantNPCOnlyNarration) {

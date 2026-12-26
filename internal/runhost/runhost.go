@@ -42,6 +42,7 @@ var (
 	ErrNoUnopenedTreasure   = errors.New("no unopened treasure boxes remaining")
 	ErrTreasureLimitReached = errors.New("character has reached treasure inspection limit")
 	ErrRoomFull             = errors.New("run has no free member slot")
+	ErrPlaceHeld            = errors.New("banished character still holds a place in the room")
 	// ErrMissingDependency is a wiring defect, never a player-facing rejection.
 	ErrMissingDependency = errors.New("run service dependency is required")
 )
@@ -328,8 +329,8 @@ type SystemRoom[R any] interface {
 	Join(r *R, c *corecharacter.Character) error
 	// Retain reports whether r survives its last member's exit.
 	Retain(r *R) bool
-	// Banish applies the room's effects to a member a room NPC banished
-	// (vs_king.cgi dejon); the host removes the member without settlement.
+	// Banish applies the room's effects to a player a room NPC banished
+	// (vs_king.cgi dejon); the host ends the membership without settlement.
 	Banish(r *R, c *corecharacter.Character) error
 }
 
@@ -360,6 +361,8 @@ type Effects struct {
 	Round             *RoundResult
 	// Registered names the held items a chest newly entered in the item collection.
 	Registered []string
+	// Reformed reports that ＠まえ or ＠うしろ rewrote the member order.
+	Reformed bool
 	// Settled writes the room's own records after the settler and before the
 	// retained-earnings claim (Rank 8).
 	Settled func(context.Context) error

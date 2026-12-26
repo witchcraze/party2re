@@ -12,6 +12,10 @@ import (
 type stubSpectateRooms struct{}
 
 func (stubSpectateRooms) AdmitSpectator(context.Context, string, string) error { return nil }
+func (stubSpectateRooms) LeaveRoom(context.Context, string, string, string) (*runhost.DeliveryOutcome, error) {
+	return nil, nil
+}
+
 func (stubSpectateRooms) SpectateRoom(context.Context, string, string) (*runhost.Spectation, error) {
 	return nil, nil
 }

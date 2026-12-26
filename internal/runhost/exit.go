@@ -22,7 +22,7 @@ func (s *Service[R, P]) prepareExit(run *R, actor string, maxHP, maxMP int, requ
 		return ErrNotParticipant
 	}
 	p := r.Recipients[actor]
-	if p.Disposition != "" {
+	if p.Disposition != "" && !r.HoldsPlace(actor) {
 		return ErrConflict
 	}
 	// Ordinary exit forfeits only unfinished conditional stock; unconditional earnings survive.
@@ -58,7 +58,7 @@ func (s *Service[R, P]) finishExit(ctx context.Context, run *R, actor string) (*
 	}
 	r := P(run).Host()
 	r.Roster = slices.DeleteFunc(r.Roster, func(id string) bool { return id == actor })
-	r.Battle.Actors = slices.DeleteFunc(r.Battle.Actors, func(a corebattle.LifetimeActor) bool { return a.ID == actor })
+	r.removeActors([]string{actor})
 	if r.LeaderID == actor {
 		r.LeaderID = ""
 		if len(r.Roster) > 0 {
@@ -207,23 +207,64 @@ func (s *Service[R, P]) PendingSleepPenalty(ctx context.Context, actor string) (
 	return facts.Recipient.PenaltyUntil, facts.Recipient.TimerPending, nil
 }
 
-// banish removes the members a room NPC banished in this command (vs_king.cgi
-// dejon): no exit settlement and no deletion check.
-func (s *Service[R, P]) banish(ctx context.Context, run *R) ([]string, error) {
-	r := P(run).Host()
-	var gone []string
-	for _, id := range r.Roster {
-		if a := r.Actor(id); a != nil && a.Banished {
-			gone = append(gone, id)
+// banishedTeam is the color of a banished player's line. Legacy gives it the
+// NPC color, but read_member lists no fallen member of another color, so the
+// line stands on neither side (_battle.cgi:486–494).
+const banishedTeam = "banished"
+
+// HoldsPlace reports whether actor's banished line still stands in the room.
+func (r *State) HoldsPlace(actor string) bool {
+	a := r.Actor(actor)
+	return a != nil && a.TeamID == banishedTeam
+}
+
+// places lists the banished players whose line still stands.
+func (r *State) places() []string {
+	var ids []string
+	for _, a := range r.Battle.Actors {
+		if a.TeamID == banishedTeam {
+			ids = append(ids, a.ID)
 		}
 	}
-	if len(gone) == 0 {
-		return nil, nil
-	}
-	if s.cfg.SystemRoom == nil {
-		return nil, ErrMissingDependency
-	}
-	for _, id := range gone {
+	return ids
+}
+
+// Occupied is the head count add_member and the quest list read: members and
+// standing banished lines (quest.cgi:977–1002).
+func (r *State) Occupied() int { return len(r.Roster) + len(r.places()) }
+
+// freesPlaces reports whether the command rebuilt legacy @members from the two
+// sides, which drops the banished lines on neither: an NPC's response, unless a
+// formation had listed them as enemies (_npc_action.cgi:151, _skill.cgi:894–930),
+// job78's treasure retry or job79's time skip (_skill.cgi:6210–6215,6269).
+func (fx *Effects) freesPlaces() bool {
+	return fx.Responder != "" && !fx.Reformed || slices.ContainsFunc(fx.Narration, func(f LoggedNarration) bool {
+		return f.Kind == corebattle.NarrateTreasureScented || f.Kind == corebattle.NarrateTimeMoves
+	})
+}
+
+// banish ends the membership of the players a room NPC banished in this command
+// (vs_king.cgi dejon): no exit settlement and no deletion check. Their fallen
+// lines stay as places, because npc_turn restores the party after the action;
+// a line already standing is charged again. freed drops the lines that stood
+// before this command.
+func (s *Service[R, P]) banish(ctx context.Context, run *R, freed bool) ([]string, error) {
+	r := P(run).Host()
+	standing := r.places()
+	var gone []string
+	for _, id := range slices.Concat(r.Roster, standing) {
+		a := r.Actor(id)
+		if a == nil || !a.Banished {
+			continue
+		}
+		if s.cfg.SystemRoom == nil {
+			return nil, ErrMissingDependency
+		}
+		a.Banished = false
+		if a.TeamID != banishedTeam {
+			a.TeamID = banishedTeam
+			gone = append(gone, id)
+		}
 		c, err := s.cfg.Characters.FindByID(ctx, id)
 		if errors.Is(err, corecharacter.ErrNotFound) {
 			continue // a deleted member is skipped (system.cgi regist_you_data)
@@ -239,11 +280,14 @@ func (s *Service[R, P]) banish(ctx context.Context, run *R) ([]string, error) {
 		}
 	}
 	r.removeMembers(gone)
+	if freed {
+		r.removeActors(standing)
+	}
 	return gone, nil
 }
 
-// removeMembers takes ids out of the room without settlement, forfeiting
-// unfinished conditional stock; unreleased earnings stay in the ledger.
+// removeMembers ends ids' membership without settlement, forfeiting unfinished
+// conditional stock; unreleased earnings stay in the ledger.
 func (r *State) removeMembers(ids []string) {
 	for _, id := range ids {
 		p := r.Recipients[id]
@@ -253,6 +297,9 @@ func (r *State) removeMembers(ids []string) {
 		delete(r.Records, id)
 	}
 	r.Roster = slices.DeleteFunc(r.Roster, func(id string) bool { return slices.Contains(ids, id) })
+}
+
+func (r *State) removeActors(ids []string) {
 	r.Battle.Actors = slices.DeleteFunc(r.Battle.Actors, func(a corebattle.LifetimeActor) bool { return slices.Contains(ids, a.ID) })
 }
 

@@ -134,7 +134,7 @@ func (room sealingRoom) Join(r *Run, c *corecharacter.Character) error {
 		return runhost.ErrConflict
 	case r.Round >= sealedRound:
 		return ErrSealed
-	case len(r.Roster) >= stage.MaxMembers:
+	case r.Occupied() >= stage.MaxMembers:
 		return runhost.ErrRoomFull
 	}
 	if err := corecharacter.ValidateNeedJoin(stage.NeedJoin, *c); err != nil {
@@ -145,14 +145,14 @@ func (room sealingRoom) Join(r *Run, c *corecharacter.Character) error {
 }
 
 // Retain is nigeru's last-exit check (_battle.cgi:1331): the room survives
-// while its leader boss lives. A defeated NPC leaves the roster at save
-// (_battle.cgi:523), so a missing leader counts as defeated.
+// while its leader boss lives or a banished line stands. A defeated NPC leaves
+// the roster at save (_battle.cgi:523), so a missing leader counts as defeated.
 func (sealingRoom) Retain(r *Run) bool {
 	a := r.Actor(r.Leader)
-	return a != nil && a.HP > 0
+	return a != nil && a.HP > 0 || r.Occupied() > len(r.Roster)
 }
 
-// Banish is dejon's effect on the removed player's data (vs_king.cgi:80–98).
+// Banish is dejon's effect on the banished player's data (vs_king.cgi:80–98).
 func (sealingRoom) Banish(_ *Run, c *corecharacter.Character) error {
 	c.AddTired(30)
 	return nil

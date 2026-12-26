@@ -55,6 +55,10 @@ func (h *routedHost) AdmitSpectator(_ context.Context, roomID, password string) 
 	return nil
 }
 
+func (*routedHost) LeaveRoom(context.Context, string, string, string) (*runhost.DeliveryOutcome, error) {
+	return nil, nil
+}
+
 func (h *routedHost) SpectateRoom(_ context.Context, _, roomID string) (*runhost.Spectation, error) {
 	if !h.runs[roomID] {
 		return nil, nil

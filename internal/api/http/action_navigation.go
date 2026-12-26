@@ -17,6 +17,13 @@ type sceneEnterParams struct {
 	Destination string `json:"destination"`
 }
 
+// sceneBackResult adds the Tavern delivery settled when a banished player
+// leaves the sealing room it watched.
+type sceneBackResult struct {
+	playercontext.Selection
+	DeliveryNotice string `json:"delivery_notice,omitempty"`
+}
+
 type sceneHomeParams struct {
 	OwnerName string `json:"owner_name"`
 }
@@ -105,8 +112,20 @@ func (h *Handler) registerNavigation(service *playercontext.Service) {
 	navigationCommand(h, "scene_page", func(ctx context.Context, owner, actor string, p playercontext.PageParams, _ playercontext.Result) (playercontext.Selection, error) {
 		return service.Page(ctx, owner, actor, p)
 	})
-	navigationCommand(h, "scene_back", func(ctx context.Context, owner, actor string, _ struct{}, _ playercontext.Result) (playercontext.Selection, error) {
-		return service.Back(ctx, owner, actor)
+	navigationCommand(h, "scene_back", func(ctx context.Context, owner, actor string, _ struct{}, current playercontext.Result) (sceneBackResult, error) {
+		var result sceneBackResult
+		if n := current.Navigation; n != nil && n.Selection.Destination == "spectate" && h.spectatedRooms != nil {
+			delivery, err := h.spectatedRooms.LeaveRoom(ctx, owner, actor, n.Selection.Subject.ID)
+			if err != nil {
+				return result, err
+			}
+			if delivery != nil {
+				result.DeliveryNotice = deliveryNoticeText(delivery.ItemName, delivery.Paid)
+			}
+		}
+		var err error
+		result.Selection, err = service.Back(ctx, owner, actor)
+		return result, err
 	})
 }
 

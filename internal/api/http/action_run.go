@@ -444,6 +444,8 @@ func runRejection(err error) (int, ErrorDetail) {
 		return unprocessable("RUN_UNCONSCIOUS", "A fallen character cannot do that.")
 	case errors.Is(err, runhost.ErrCharacterExhausted), errors.Is(err, party.ErrCharacterExhausted):
 		return unprocessable("RUN_EXHAUSTED", "Character must rest before adventuring.")
+	case errors.Is(err, runhost.ErrPlaceHeld):
+		return conflict("RUN_PLACE_HELD", "Your name is still in this room. Watch the room, then go back to leave it.")
 	case errors.Is(err, runhost.ErrKickSelf):
 		return unprocessable("RUN_CANNOT_KICK_SELF", kickSelfMessage)
 	case errors.Is(err, runhost.ErrNoUnopenedTreasure):

@@ -116,7 +116,11 @@ func (s *Service[R, P]) Join(ctx context.Context, player, actor, runID, key stri
 		if slices.Contains(r.Roster, actor) {
 			return ErrBusy
 		}
-		if len(r.Roster) >= s.maxMembers() {
+		// add_member refuses a name the room still lists (quest.cgi:977).
+		if r.HoldsPlace(actor) {
+			return ErrPlaceHeld
+		}
+		if r.Occupied() >= s.maxMembers() {
 			return ErrRoomFull
 		}
 		// JoinRun replaces exited or removed recipients and carries their

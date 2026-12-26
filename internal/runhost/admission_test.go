@@ -146,7 +146,7 @@ func TestBanishRequiresSystemRoom(t *testing.T) {
 	run := &testRun{State: State{Roster: []string{"a"}, Battle: corebattle.LifetimeState{Actors: []corebattle.LifetimeActor{
 		{Participant: corebattle.Participant{ID: "a"}, Banished: true},
 	}}}}
-	if _, err := svc.banish(t.Context(), run); !errors.Is(err, ErrMissingDependency) {
+	if _, err := svc.banish(t.Context(), run, false); !errors.Is(err, ErrMissingDependency) {
 		t.Fatalf("banish err = %v, want ErrMissingDependency", err)
 	}
 }

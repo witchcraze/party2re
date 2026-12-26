@@ -88,7 +88,7 @@ func (s *RunService) QuestRooms(ctx context.Context) ([]QuestRoom, error) {
 		stage := s.byID[r.Admission.StageID]
 		row := r.QuestRoom()
 		row.LeaderName, row.MaxMembers, row.NeedJoin = r.LeaderName, stage.MaxMembers, stage.NeedJoin
-		out = append(out, QuestRoom{QuestRoom: row, Joinable: r.Round < sealedRound && len(r.Roster) < stage.MaxMembers})
+		out = append(out, QuestRoom{QuestRoom: row, Joinable: r.Round < sealedRound && r.Occupied() < stage.MaxMembers})
 	}
 	return out, nil
 }

@@ -62,10 +62,14 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 		if r.Encoding != 1 || r.Kind != s.cfg.Kind {
 			return ErrRecovery
 		}
-		if !r.Enrolled(cmd.ActorID) || r.Recipients[cmd.ActorID].PlayerID != cmd.PlayerID {
+		// A banished player is no longer enrolled; its exit comes from LeaveRoom,
+		// where a spectator holds no current version.
+		place := cmd.Action == "exit" && r.HoldsPlace(cmd.ActorID)
+		if !place && !r.Enrolled(cmd.ActorID) || r.Recipients[cmd.ActorID].PlayerID != cmd.PlayerID {
 			return ErrForbidden
 		}
-		if r.Version != cmd.Version {
+		version := r.Version
+		if !place && version != cmd.Version {
 			return ErrConflict
 		}
 		if r.TimedOut {
@@ -89,7 +93,8 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 		var deleted map[string]bool
 		var requester corecharacter.Character
 		ctx = commandContext(ctx, r.ID)
-		if err := economy.LockInOrder(ctx, r.Roster, func(ctx context.Context, id string) error {
+		// A standing place may be charged or settled too.
+		if err := economy.LockInOrder(ctx, slices.Concat(r.Roster, r.places()), func(ctx context.Context, id string) error {
 			c, err := s.cfg.Characters.FindByIDForUpdate(ctx, id)
 			if errors.Is(err, corecharacter.ErrNotFound) && id != cmd.ActorID {
 				if deleted == nil {
@@ -107,10 +112,26 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 			if id == cmd.ActorID {
 				requester = c
 			}
-			ids = append(ids, id)
+			if id == cmd.ActorID || !r.HoldsPlace(id) {
+				ids = append(ids, id)
+			}
 			return nil
 		}); err != nil {
 			return err
+		}
+		if place {
+			active, err := s.cfg.Store.FindActorRun(ctx, cmd.ActorID)
+			if err != nil {
+				return err
+			}
+			if active != nil {
+				return ErrBusy
+			}
+			// The ledger, not this snapshot, owns a removed recipient's stock;
+			// the retained claim below pays it.
+			p := r.Recipients[cmd.ActorID]
+			p.Pending = Earnings{}
+			r.Recipients[cmd.ActorID] = p
 		}
 		now := s.cfg.Clock.Now()
 		scene := s.beginScene(run, cmd.ID, cmd.ActorID)
@@ -219,6 +240,15 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 			}
 			if releaseStock {
 				recipient := r.Recipients[cmd.ActorID]
+				for _, own := range retained {
+					if own.RunID != r.ID {
+						continue
+					}
+					// Only a place's exit claims this run's own ledger row.
+					if recipient.Applied, err = AddEarnings(own.Recipient.Applied, own.Recipient.Pending); err != nil {
+						return err
+					}
+				}
 				recipient.Applied, err = AddEarnings(recipient.Applied, recipient.Pending)
 				if err != nil {
 					return err
@@ -229,7 +259,7 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 					return err
 				}
 			}
-			if left, err = s.banish(ctx, run); err != nil {
+			if left, err = s.banish(ctx, run, effects.freesPlaces()); err != nil {
 				return err
 			}
 			if kicked != "" {
@@ -307,7 +337,7 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 				return err
 			}
 		}
-		if err := s.cfg.Store.SaveRun(ctx, *run, cmd.Version); err != nil {
+		if err := s.cfg.Store.SaveRun(ctx, *run, version); err != nil {
 			return err
 		}
 		savedKickAttempt := ""
