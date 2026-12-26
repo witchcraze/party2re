@@ -327,7 +327,7 @@ const trajectory = reads(
       language,
     ),
     // A card is another document, so it opens beside the page and the in-memory session.
-    ...(["characters", "homes"] as const).map((card) => line(externalLink(t(language, `page.card.${card}`), new URL(`/share/${card}/${id}`, location.origin)))),
+    ...(["characters", "homes"] as const).map((card) => line(externalLink(t(language, `page.card.${card}`), new URL(`/share/${card}/${encodeURIComponent(id)}`, location.origin)))),
     referral(id, language),
   ],
 );
