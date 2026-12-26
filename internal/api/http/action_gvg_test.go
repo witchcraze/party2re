@@ -65,10 +65,10 @@ func TestGvGKickGateway(t *testing.T) {
 		message string
 	}{
 		{"kick", nil, 200, "Allyを部屋から外しました。"},
-		{"not leader", gvg.ErrNotRoomLeader, 403, "メンバーを外せるのはリーダーだけです。"},
-		{"kick self", gvg.ErrCannotKickSelf, 422, "自分自身を部屋から外すことはできません。"},
-		{"started", gvg.ErrMatchAlreadyStarted, 422, "進行中のため、メンバーを外せません。"},
-		{"room gone", gvg.ErrRoomNotFound, 404, "ギルド戦の部屋が見つかりません"},
+		{"not leader", gvg.ErrNotRoomLeader, 403, "Only the room leader can remove members."},
+		{"kick self", gvg.ErrCannotKickSelf, 422, "You cannot remove yourself from the room."},
+		{"started", gvg.ErrMatchAlreadyStarted, 422, "Cannot remove members after the activity has started."},
+		{"room gone", gvg.ErrRoomNotFound, 404, "GvG room not found."},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newGatewayFixture(t)
@@ -218,12 +218,12 @@ func TestGvGRunRejectionTexts(t *testing.T) {
 		status        int
 		code, message string
 	}{
-		{gvg.RoundLimitError{Round: 11}, 422, "GVG_ROUND_LIMIT", "11ラウンドになっても勝敗が決まりませんでした。「＠にげる」で部屋から出てください。"},
-		{gvg.ErrNeedAtLeastTwoGuilds, 422, "GVG_NO_OPPONENT", "対戦相手となる別のギルドがそろっていません。"},
-		{fmt.Errorf("start: %w", gvg.ErrNeedAtLeastTwoGuilds), 422, "GVG_NO_OPPONENT", "対戦相手となる別のギルドがそろっていません。"},
-		{gvg.ErrNotRoomLeader, 403, "GVG_NOT_LEADER", "最初の「＠かいし」を実行できるのはリーダーだけです。"},
-		{gvg.ErrMatchFinished, 422, "GVG_MATCH_FINISHED", "このギルド戦は終了しています。「＠にげる」で退室してください。"},
-		{gvg.ErrNotDecided, 422, "GVG_NOT_DECIDED", "まだ勝負がついていません。"},
+		{gvg.RoundLimitError{Round: 11}, 422, "GVG_ROUND_LIMIT", "11 rounds passed without a winner. Use Flee to leave the room."},
+		{gvg.ErrNeedAtLeastTwoGuilds, 422, "GVG_NO_OPPONENT", "There is no opposing guild."},
+		{fmt.Errorf("start: %w", gvg.ErrNeedAtLeastTwoGuilds), 422, "GVG_NO_OPPONENT", "There is no opposing guild."},
+		{gvg.ErrNotRoomLeader, 403, "GVG_NOT_LEADER", "Only the room leader can start the battle."},
+		{gvg.ErrMatchFinished, 422, "GVG_MATCH_FINISHED", "The guild battle has ended. Use Flee to leave the room."},
+		{gvg.ErrNotDecided, 422, "GVG_NOT_DECIDED", "The guild battle has not been decided yet."},
 	} {
 		status, detail := runRejection(tc.err)
 		if status != tc.status || detail.Code != tc.code || detail.Message != tc.message {
@@ -239,18 +239,18 @@ func TestGvGEntryRejectionTexts(t *testing.T) {
 		status        int
 		code, message string
 	}{
-		{gvg.ErrRoomNotFound, 404, "GVG_ROOM_NOT_FOUND", "参加先のクエストはすでに解散しています。一覧を読み直してください。"},
-		{gvg.ErrInvalidPassword, 403, "GVG_PASSWORD_MISMATCH", "合言葉が一致しないため、参加できません。入力を確認してください。"},
-		{gvg.ErrMatchAlreadyStarted, 409, "GVG_NOT_RECRUITING", "すでに進行中のため、途中からは参加できません。"},
-		{gvg.ErrRoomFull, 409, "GVG_ROOM_FULL", "満員のため参加できません。"},
-		{gvg.ErrGuildMemberLimitExceeded, 409, "GVG_GUILD_LIMIT", "同じギルドから参加できるのは4人までです。"},
-		{fmt.Errorf("join: %w", gvg.ErrGuildMemberLimitExceeded), 409, "GVG_GUILD_LIMIT", "同じギルドから参加できるのは4人までです。"},
-		{gvg.ErrActorNotInGuild, 422, "GVG_NOT_IN_GUILD", "ギルドに所属していないため、ギルド戦には入れません。"},
-		{gvg.ErrFriendlyGuildCannotBattle, 422, "GVG_FRIENDLY_GUILD", "所属ギルドが仲良しギルドのため、ギルド戦には入れません。"},
-		{fmt.Errorf("create: %w", gvg.ErrFriendlyGuildCannotBattle), 422, "GVG_FRIENDLY_GUILD", "所属ギルドが仲良しギルドのため、ギルド戦には入れません。"},
-		{gvg.ErrInvalidMaxMembers, 422, "GVG_INVALID_MEMBERS", "参加人数を選び直してください"},
-		{gvg.ErrInvalidStage, 422, "GVG_INVALID_STAGE", "この会場では対戦できません"},
-		{gvg.ErrInvalidTargetWins, 422, "GVG_INVALID_TARGET_WINS", "勝利に必要な回数を選び直してください"},
+		{gvg.ErrRoomNotFound, 404, "GVG_ROOM_NOT_FOUND", "That guild battle room has already disbanded. Reload the list."},
+		{gvg.ErrInvalidPassword, 403, "GVG_PASSWORD_MISMATCH", "The room password is incorrect."},
+		{gvg.ErrMatchAlreadyStarted, 409, "GVG_NOT_RECRUITING", "You cannot join a guild battle already in progress."},
+		{gvg.ErrRoomFull, 409, "GVG_ROOM_FULL", "The guild battle room is full."},
+		{gvg.ErrGuildMemberLimitExceeded, 409, "GVG_GUILD_LIMIT", "At most 4 members from the same guild can join."},
+		{fmt.Errorf("join: %w", gvg.ErrGuildMemberLimitExceeded), 409, "GVG_GUILD_LIMIT", "At most 4 members from the same guild can join."},
+		{gvg.ErrActorNotInGuild, 422, "GVG_NOT_IN_GUILD", "You must belong to a guild to enter a guild battle."},
+		{gvg.ErrFriendlyGuildCannotBattle, 422, "GVG_FRIENDLY_GUILD", "Friendly guilds cannot enter guild battles."},
+		{fmt.Errorf("create: %w", gvg.ErrFriendlyGuildCannotBattle), 422, "GVG_FRIENDLY_GUILD", "Friendly guilds cannot enter guild battles."},
+		{gvg.ErrInvalidMaxMembers, 422, "GVG_INVALID_MEMBERS", "Invalid number of participants."},
+		{gvg.ErrInvalidStage, 422, "GVG_INVALID_STAGE", "Invalid guild battle arena."},
+		{gvg.ErrInvalidTargetWins, 422, "GVG_INVALID_TARGET_WINS", "Invalid target win count."},
 		{gvg.ErrInvalidSpeed, 400, "INVALID_ACTION_PARAMS", "Invalid action parameters."},
 	} {
 		if status, detail := gvgEntryRejection(tc.err); status != tc.status || detail.Code != tc.code || detail.Message != tc.message {

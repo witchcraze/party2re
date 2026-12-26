@@ -177,7 +177,7 @@ func gemStoreActionRejection(err error) (int, ErrorDetail) {
 	var missing placelog.RecipientNotFoundError
 	switch {
 	case errors.As(err, &missing):
-		return http.StatusNotFound, ErrorDetail{Code: "RECIPIENT_NOT_FOUND", Message: missing.Name + "さんのお名前は見つかりませんでした。"}
+		return http.StatusNotFound, ErrorDetail{Code: "RECIPIENT_NOT_FOUND", Message: "Player " + missing.Name + " was not found."}
 	case errors.Is(err, corecharacter.ErrNotFound):
 		return http.StatusNotFound, ErrorDetail{Code: "CHARACTER_NOT_FOUND", Message: "Character not found."}
 	case errors.Is(err, gemstore.ErrGemNotFound):

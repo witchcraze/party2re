@@ -40,9 +40,9 @@ func newWakeResponse(r home.WakeResult) wakeResponse {
 	return wakeResponse{Recovered: r.Recovered, Message: msg, Character: toCharacterResponse(r.Character)}
 }
 
-// sleepingMessage is the remaining-time line legacy sleep.cgi shows while asleep.
+// sleepingMessage formats the remaining sleep duration for ACTION_SLEEPING.
 func sleepingMessage(remainingSeconds int) string {
-	return fmt.Sprintf("眠っています。起きられるまであと%d分%02d秒", remainingSeconds/60, remainingSeconds%60)
+	return fmt.Sprintf("You are sleeping (%dm%02ds remaining).", remainingSeconds/60, remainingSeconds%60)
 }
 
 // newHomeItemUseResponse composes ＠つかう's text. Legacy announces
@@ -157,12 +157,12 @@ func homeItemEffectText(actor, itemName string, o home.HomeItemOutcome) string {
 	}
 }
 
-// itemRefusalMessage is legacy's ＠つかう refusal (lib/home.cgi:284,293,335).
+// itemRefusalMessage formats the Home item refusal for HOME_ITEM_CANNOT_USE.
 func itemRefusalMessage(r home.ItemRefusal) string {
 	if r.CombatOnly {
-		return r.ItemName + "を使えるのは戦闘中だけです。"
+		return r.ItemName + " can only be used in battle."
 	}
-	return r.ItemName + "は家で使える品ではありません。"
+	return r.ItemName + " cannot be used at Home."
 }
 
 // cosplayLabel returns the costume label shown when changing into an outfit.

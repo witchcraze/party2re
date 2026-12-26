@@ -278,15 +278,15 @@ func homeActionRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, home.ErrAlreadyOwnsHouse):
 		return http.StatusConflict, ErrorDetail{Code: "HOME_ALREADY_OWNED", Message: "You already own a house."}
 	case errors.Is(err, corecharacter.ErrInvalidColor):
-		return http.StatusBadRequest, ErrorDetail{Code: "HOME_INVALID_COLOR", Message: "色は # の後に16進数を6桁入力してください。"}
+		return http.StatusBadRequest, ErrorDetail{Code: "HOME_INVALID_COLOR", Message: "Enter a 6-digit hex color code starting with #."}
 	case errors.Is(err, home.ErrItemNotFound):
 		return http.StatusNotFound, ErrorDetail{Code: "HOME_ITEM_NOT_FOUND", Message: "Choose one of the observed home items."}
 	case errors.Is(err, home.ErrCannotUseHere):
-		return http.StatusBadRequest, ErrorDetail{Code: "HOME_ITEM_CANNOT_USE", Message: "家で使える品を選んでください。"}
+		return http.StatusBadRequest, ErrorDetail{Code: "HOME_ITEM_CANNOT_USE", Message: "Choose an item that can be used at Home."}
 	case errors.Is(err, home.ErrNoPetsAtHome):
-		return http.StatusConflict, ErrorDetail{Code: "HOME_NO_RESIDENTS", Message: "家に仲間がいないので、言葉を教えられません。"}
+		return http.StatusConflict, ErrorDetail{Code: "HOME_NO_RESIDENTS", Message: "There is no monster at Home to teach."}
 	case errors.Is(err, home.ErrPhraseTooLong):
-		return http.StatusBadRequest, ErrorDetail{Code: "HOME_PHRASE_TOO_LONG", Message: "教える言葉は120文字以内にしてください。"}
+		return http.StatusBadRequest, ErrorDetail{Code: "HOME_PHRASE_TOO_LONG", Message: "Phrase must be 120 characters or fewer."}
 	case errors.Is(err, home.ErrEmptyPhrase), isTextValidationError(err):
 		return http.StatusBadRequest, ErrorDetail{Code: "HOME_INVALID_PHRASE", Message: "Phrase must be one nonempty line of plain text."}
 	case errors.Is(err, home.ErrPhraseNotFound):
@@ -295,7 +295,7 @@ func homeActionRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, home.ErrLetterNotFound), errors.Is(err, home.ErrForbidden):
 		return http.StatusNotFound, ErrorDetail{Code: "HOME_LETTER_NOT_FOUND", Message: "Choose one of the observed letters."}
 	case errors.Is(err, home.ErrLetterThrottled):
-		return http.StatusTooManyRequests, ErrorDetail{Code: "HOME_LETTER_THROTTLED", Message: "手紙を送れませんでした。次の送信まで少しお待ちください。"}
+		return http.StatusTooManyRequests, ErrorDetail{Code: "HOME_LETTER_THROTTLED", Message: "Letters are being sent too quickly. Wait before sending another."}
 	case errors.Is(err, home.ErrEmptyContent), errors.Is(err, home.ErrContentTooLong), errors.As(err, new(invalidLetterError)):
 		return http.StatusBadRequest, ErrorDetail{Code: "HOME_INVALID_LETTER", Message: "Letter must be nonempty plain text within the length limit."}
 	default:

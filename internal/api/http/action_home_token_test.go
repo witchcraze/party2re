@@ -30,22 +30,28 @@ func TestHomeTokenIssue(t *testing.T) {
 		}
 	})
 	for _, tc := range []struct {
-		name, token, code string
-		scene             playercontext.Selection
-		err               error
-		status, issued    int
+		name, token, code, message string
+		scene                      playercontext.Selection
+		err                        error
+		status, issued             int
 	}{
-		{"an API token", gatewayAPIToken, "SESSION_REQUIRED", playercontext.Selection{Destination: "home"}, nil, 403, 0},
-		{"another player's home", "session", "ACTION_UNAVAILABLE", playercontext.Selection{Destination: "home", Subject: playercontext.Subject{Kind: "home", ID: "other"}}, nil, 409, 0},
-		{"town", "session", "ACTION_UNAVAILABLE", playercontext.Selection{Destination: "town"}, nil, 409, 0},
-		{"a past expiration", "session", "TOKEN_EXPIRATION_INVALID", playercontext.Selection{Destination: "home"}, coreplayer.ErrInvalidAPITokenExpiration, 400, 1},
-		{"a storage failure", "session", "EXECUTION_FAILED", playercontext.Selection{Destination: "home"}, errors.New("storage"), 500, 1},
+		{"an API token", gatewayAPIToken, "SESSION_REQUIRED", sessionRequiredMessage, playercontext.Selection{Destination: "home"}, nil, 403, 0},
+		{"another player's home", "session", "ACTION_UNAVAILABLE", "", playercontext.Selection{Destination: "home", Subject: playercontext.Subject{Kind: "home", ID: "other"}}, nil, 409, 0},
+		{"town", "session", "ACTION_UNAVAILABLE", "", playercontext.Selection{Destination: "town"}, nil, 409, 0},
+		{"a past expiration", "session", "TOKEN_EXPIRATION_INVALID", "Choose an expiration in the future.", playercontext.Selection{Destination: "home"}, coreplayer.ErrInvalidAPITokenExpiration, 400, 1},
+		{"a storage failure", "session", "EXECUTION_FAILED", "", playercontext.Selection{Destination: "home"}, errors.New("storage"), 500, 1},
 	} {
 		t.Run(tc.name+" is refused", func(t *testing.T) {
 			f, store, router := homeSceneRouter(t)
 			store.selection, f.issueErr = tc.scene, tc.err
 			status, raw := gatewayRequest(t, router, "hero", tc.token, "application/json", issue, nil)
 			assertGatewayError(t, raw, tc.code)
+			if tc.message != "" {
+				var detail ErrorDetail
+				if err := json.Unmarshal(raw["error"], &detail); err != nil || detail.Message != tc.message {
+					t.Fatalf("error = %s, want message %q (%v)", raw["error"], tc.message, err)
+				}
+			}
 			if status != tc.status || len(f.issued) != tc.issued {
 				t.Fatalf("%d, issued to %v", status, f.issued)
 			}

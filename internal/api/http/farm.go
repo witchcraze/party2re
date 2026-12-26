@@ -128,17 +128,17 @@ func farmRejection(err error) (int, ErrorDetail) {
 	var full farmRecipientFullError
 	switch {
 	case errors.As(err, &missing):
-		return http.StatusNotFound, ErrorDetail{Code: "RECIPIENT_NOT_FOUND", Message: missing.Name + "という名前のプレイヤーが見つかりません。"}
+		return http.StatusNotFound, ErrorDetail{Code: "RECIPIENT_NOT_FOUND", Message: "Player " + missing.Name + " was not found."}
 	case errors.As(err, &full):
-		return http.StatusConflict, ErrorDetail{Code: "FARM_RECIPIENT_FULL", Message: full.name + "のモンスター預かり所に空きがないため、送れません。"}
+		return http.StatusConflict, ErrorDetail{Code: "FARM_RECIPIENT_FULL", Message: full.name + "'s monster box is full."}
 	case errors.Is(err, monster.ErrHomeFull):
-		return http.StatusConflict, ErrorDetail{Code: "FARM_HOME_FULL", Message: "家が満員です。先にモンスターを預けてください。"}
+		return http.StatusConflict, ErrorDetail{Code: "FARM_HOME_FULL", Message: "Your home is full. Deposit a monster first."}
 	case errors.Is(err, monster.ErrDuplicatePetNameAtHome):
-		return http.StatusConflict, ErrorDetail{Code: "FARM_HOME_NAME_TAKEN", Message: "家のモンスターと名前が重なっています。「＠なづける」で別の名前をつけてください。"}
+		return http.StatusConflict, ErrorDetail{Code: "FARM_HOME_NAME_TAKEN", Message: "A monster at Home already has that name. Rename it first."}
 	case errors.Is(err, monster.ErrBoxFull):
-		return http.StatusConflict, ErrorDetail{Code: "FARM_BOX_FULL", Message: "すまんのう。預かり所は満員で、今は引き取れんのじゃ。"}
+		return http.StatusConflict, ErrorDetail{Code: "FARM_BOX_FULL", Message: "Your monster box is full."}
 	case errors.Is(err, monster.ErrNameTooLong):
-		return http.StatusBadRequest, ErrorDetail{Code: "FARM_NAME_TOO_LONG", Message: "名前が長すぎます。8文字以内にしてください。"}
+		return http.StatusBadRequest, ErrorDetail{Code: "FARM_NAME_TOO_LONG", Message: "Monster name must be 8 characters or fewer."}
 	case errors.Is(err, monster.ErrInvalidName):
 		return http.StatusBadRequest, ErrorDetail{Code: "FARM_INVALID_NAME", Message: "Monster name contains whitespace or a forbidden character."}
 	case errors.Is(err, monster.ErrInvalidLocation):

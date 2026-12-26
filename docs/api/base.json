@@ -3179,10 +3179,12 @@
         "type": "object",
         "properties": {
           "code": {
-            "type": "string"
+            "type": "string",
+            "description": "Stable machine-readable error code for client branching."
           },
           "message": {
-            "type": "string"
+            "type": "string",
+            "description": "Safe public explanation (plain English for Gateway actions and session checks, independent of locale)."
           }
         },
         "required": [

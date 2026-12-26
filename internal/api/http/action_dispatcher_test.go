@@ -439,7 +439,8 @@ func TestActionGatewayOutcomeAndRefresh(t *testing.T) {
 					if err := json.Unmarshal(got["context_error"], &detail); err != nil {
 						t.Fatal(err)
 					}
-					if string(got["context"]) != "null" || detail.Code != "CONTEXT_REFRESH_FAILED" || strings.Contains(detail.Message, "secret") {
+					if string(got["context"]) != "null" || detail.Code != "CONTEXT_REFRESH_FAILED" || strings.Contains(detail.Message, "secret") ||
+						detail.Message != "Could not refresh state. Reload context without resending the action." {
 						t.Fatalf("partial/leaked refresh: %s", got)
 					}
 				}
@@ -605,8 +606,8 @@ func TestActionGatewayEntryExclusionAndSharedGuard(t *testing.T) {
 				}
 				wantCode := "ACTION_UNAVAILABLE"
 				sleepMessage := map[string]string{
-					"shared sleeping":     "眠っています。起きられるまであと5分05秒",
-					"shared pending wake": "休息が終わりました。起きてください。",
+					"shared sleeping":     "You are sleeping (5m05s remaining).",
+					"shared pending wake": "Sleep has finished. Wake up before acting.",
 				}[condition]
 				if sleepMessage != "" {
 					wantCode = "ACTION_SLEEPING"
@@ -862,7 +863,7 @@ func TestActionGatewayRunBusyFallback(t *testing.T) {
 			wantCode    string
 			wantMessage string
 		}{
-			{"partyLobbyRejection", partyLobbyRejection, "PARTY_NOT_RECRUITING", "すでに進行中のため、途中からは参加できません。"},
+			{"partyLobbyRejection", partyLobbyRejection, "PARTY_NOT_RECRUITING", "You cannot join a party already in progress."},
 			{"runRejection", runRejection, runBusyCode, "A participant has unfinished work."},
 		} {
 			t.Run(tc.name, func(t *testing.T) {

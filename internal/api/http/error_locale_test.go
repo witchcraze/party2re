@@ -15,19 +15,19 @@ import (
 
 // Codes whose message is not a constant, with where its text comes from.
 var computedMessages = map[string]string{
-	"ACTION_SLEEPING":            "sleepingStatusMessage returns legacy sleep text",
-	"CONTEST_REFUSED":            "contest refusal table holds legacy text",
+	"ACTION_SLEEPING":            "sleepingStatusMessage formats remaining sleep duration",
+	"CONTEST_REFUSED":            "contestRefusal formats photo and contest validation refusals",
 	"GUILD_INVALID_INPUT":        "guildInputMessage maps validation errors",
-	"HELPER_CONDITION_UNMET":     "local legacy line",
-	"HELPER_GUILD_REQUIRED":      "local legacy line",
+	"HELPER_CONDITION_UNMET":     "formats required quest target and count",
+	"HELPER_GUILD_REQUIRED":      "formats guild-only quest title",
 	"MAINTENANCE_MODE":           "operator-set maintenance message",
-	"RUN_JOB_RECALL_UNAVAILABLE": "legacy line with the actor's name",
-	"HOME_ITEM_CANNOT_USE":       "itemRefusalMessage returns legacy text with the item name",
+	"RUN_JOB_RECALL_UNAVAILABLE": "formats actor name and recorded job history",
+	"HOME_ITEM_CANNOT_USE":       "itemRefusalMessage formats item usage refusal with item name",
 }
 
 func TestGatewayErrorDictionaries(t *testing.T) {
 	ja, en := loadLocale(t, "ja.json"), loadLocale(t, "en.json")
-	// Existing Japanese server messages only (#4104). Remove each with its translation.
+	// REST-only Japanese messages outside Gateway migration (#4104, #4392).
 	raw, err := os.ReadFile("testdata/japanese_error_fallbacks.txt")
 	if err != nil {
 		t.Fatal(err)

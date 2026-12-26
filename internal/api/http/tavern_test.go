@@ -192,7 +192,7 @@ func TestTavernOrderWithEmptyWallet(t *testing.T) {
 				return
 			}
 			assertGatewayError(t, raw, "TAVERN_INSUFFICIENT_FUNDS")
-			if status != 409 || !strings.Contains(string(raw["error"]), "あら、お代が少し足りないみたいよ") {
+			if status != 409 || !strings.Contains(string(raw["error"]), "Insufficient gold.") {
 				t.Fatalf("hungry at 0G: %d %s", status, raw)
 			}
 		})

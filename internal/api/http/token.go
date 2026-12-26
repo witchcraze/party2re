@@ -102,7 +102,7 @@ func homeTokenRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, errSessionRequired):
 		return http.StatusForbidden, ErrorDetail{Code: "SESSION_REQUIRED", Message: sessionRequiredMessage}
 	case errors.Is(err, coreplayer.ErrInvalidAPITokenExpiration):
-		return http.StatusBadRequest, ErrorDetail{Code: "TOKEN_EXPIRATION_INVALID", Message: "有効期限は未来の日時を指定してください"}
+		return http.StatusBadRequest, ErrorDetail{Code: "TOKEN_EXPIRATION_INVALID", Message: "Choose an expiration in the future."}
 	default:
 		return 0, ErrorDetail{}
 	}

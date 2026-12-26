@@ -294,8 +294,8 @@ func TestLotteryCommandErrors(t *testing.T) {
 		code, text    string
 		status        int
 	}{
-		{"lottery", "lottery_raffle", lottery.ErrInsufficientTickets, "LOTTERY_INSUFFICIENT_TICKETS", "福引には券が3枚必要です。手持ちの枚数を確かめてくださいね。", 409},
-		{"takarakuji", "takarakuji_buy", lottery.ErrInsufficientGold, "TAKARAKUJI_INSUFFICIENT_GOLD", "宝くじを買うには所持金が足りません。", 409},
+		{"lottery", "lottery_raffle", lottery.ErrInsufficientTickets, "LOTTERY_INSUFFICIENT_TICKETS", "Not enough raffle tickets (3 required).", 409},
+		{"takarakuji", "takarakuji_buy", lottery.ErrInsufficientGold, "TAKARAKUJI_INSUFFICIENT_GOLD", "Insufficient gold.", 409},
 		{"lottery", "lottery_raffle", errors.New("private storage failure"), "EXECUTION_FAILED", "", 500},
 	} {
 		t.Run(tc.code, func(t *testing.T) {

@@ -15,7 +15,10 @@ import (
 // namingNPCName is a clean-room name; the original's belongs to another game (rule 00 §3).
 const namingNPCName = "@命名師"
 
-var genderLabels = map[corecharacter.Gender]string{corecharacter.GenderMale: "男", corecharacter.GenderFemale: "女"}
+var (
+	genderLabels        = map[corecharacter.Gender]string{corecharacter.GenderMale: "男", corecharacter.GenderFemale: "女"}
+	englishGenderLabels = map[corecharacter.Gender]string{corecharacter.GenderMale: "male", corecharacter.GenderFemale: "female"}
+)
 
 type nameChangeRequest struct {
 	Name string `json:"name"`
@@ -58,10 +61,11 @@ type NamingResult struct {
 	commandEcho
 }
 
-// genderRefusal carries the facts of seitenkan's $mes lines.
+// genderRefusal carries actor facts for gender-change rejection messages.
 type genderRefusal struct {
 	error
-	name, job, to string
+	name, job string
+	to        corecharacter.Gender
 }
 
 func (e genderRefusal) Unwrap() error { return e.error }
@@ -96,7 +100,7 @@ func namingCommands(characters CharacterService) Option {
 			}
 			char, err := characters.ChangeGender(ctx, actor, p.Gender)
 			if err != nil {
-				return NamingResult{}, genderRefusal{err, before.Name, h.jobName(before.JobID), to}
+				return NamingResult{}, genderRefusal{err, before.Name, h.jobName(before.JobID), p.Gender}
 			}
 			return namingResult(char, commandEcho{
 				target: to,
@@ -132,17 +136,17 @@ func namingResult(char corecharacter.Character, echo commandEcho) NamingResult {
 func nameChangeRejection(err error) (int, ErrorDetail) {
 	switch {
 	case errors.Is(err, character.ErrInvalidName):
-		return http.StatusBadRequest, ErrorDetail{Code: "NAMING_INVALID_NAME", Message: "新しい名前は8文字以内で入力してください。空白や一部の記号は使えません"}
+		return http.StatusBadRequest, ErrorDetail{Code: "NAMING_INVALID_NAME", Message: "Player name must be 1 to 8 characters without whitespace or prohibited characters."}
 	case errors.Is(err, character.ErrNameAlreadyTaken), errors.Is(err, character.ErrSameName):
-		return http.StatusConflict, ErrorDetail{Code: "NAMING_NAME_TAKEN", Message: "その名前はもう使われています。別の名前を選んでください。"}
+		return http.StatusConflict, ErrorDetail{Code: "NAMING_NAME_TAKEN", Message: "A player with that name already exists. Choose another name."}
 	case errors.Is(err, character.ErrInsufficientGold):
-		return http.StatusConflict, ErrorDetail{Code: "NAMING_INSUFFICIENT_GOLD", Message: fmt.Sprintf("手持ちが足りんようじゃ。改名料は%d Gじゃぞ。", character.NameChangeCost)}
+		return http.StatusConflict, ErrorDetail{Code: "NAMING_INSUFFICIENT_GOLD", Message: fmt.Sprintf("Not enough gold (%d G required to change name).", character.NameChangeCost)}
 	case errors.Is(err, character.ErrInGuildDisallowed):
-		return http.StatusConflict, ErrorDetail{Code: "NAMING_IN_GUILD", Message: "改名はギルドを抜けてからじゃ。"}
+		return http.StatusConflict, ErrorDetail{Code: "NAMING_IN_GUILD", Message: "Leave your guild before changing your name."}
 	case errors.Is(err, character.ErrExileInvolvedDisallowed):
-		return http.StatusConflict, ErrorDetail{Code: "NAMING_EXILE_INVOLVED", Message: "お主の関わる追放投票が片づくまで、改名はお預けじゃ。"}
+		return http.StatusConflict, ErrorDetail{Code: "NAMING_EXILE_INVOLVED", Message: "You cannot change your name while involved in an exile petition."}
 	case errors.Is(err, character.ErrActiveMarketDisallowed):
-		return http.StatusConflict, ErrorDetail{Code: "NAMING_FLEAMARKET_LISTED", Message: "フリーマーケットにお主の出品が残っておる。改名はそのあとじゃ。"}
+		return http.StatusConflict, ErrorDetail{Code: "NAMING_FLEAMARKET_LISTED", Message: "You cannot change your name while you have a Flea Market listing."}
 	case errors.Is(err, corecharacter.ErrNotFound):
 		return http.StatusNotFound, ErrorDetail{Code: "CHARACTER_NOT_FOUND", Message: "Character not found."}
 	default:
@@ -153,9 +157,9 @@ func nameChangeRejection(err error) (int, ErrorDetail) {
 func passwordChangeRejection(err error) (int, ErrorDetail) {
 	switch {
 	case errors.Is(err, coreplayer.ErrAuthentication):
-		return http.StatusForbidden, ErrorDetail{Code: "NAMING_WRONG_PASSWORD", Message: "変更できませんでした。現在のパスワードを確認してください"}
+		return http.StatusForbidden, ErrorDetail{Code: "NAMING_WRONG_PASSWORD", Message: "The current password is incorrect."}
 	case errors.Is(err, coreplayer.ErrInvalidPassword), errors.Is(err, coreplayer.ErrPasswordTooLong):
-		return http.StatusBadRequest, ErrorDetail{Code: "NAMING_INVALID_PASSWORD", Message: "パスワードは15文字以上、72バイト以内で、プレイヤー名と同じものは使えません"}
+		return http.StatusBadRequest, ErrorDetail{Code: "NAMING_INVALID_PASSWORD", Message: "Password must be at least 15 characters, at most 72 bytes, and differ from your player name."}
 	case errors.Is(err, corecharacter.ErrNotFound):
 		return http.StatusNotFound, ErrorDetail{Code: "CHARACTER_NOT_FOUND", Message: "Character not found."}
 	default:
@@ -170,11 +174,11 @@ func genderChangeRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, character.ErrInvalidGender):
 		return http.StatusBadRequest, ErrorDetail{Code: "NAMING_INVALID_GENDER", Message: "Choose m or f."}
 	case errors.Is(err, character.ErrSameGender):
-		return http.StatusConflict, ErrorDetail{Code: "NAMING_SAME_GENDER", Message: fmt.Sprintf("%sよ、今も%sじゃ。変えるところがないぞ。", facts.name, facts.to)}
+		return http.StatusConflict, ErrorDetail{Code: "NAMING_SAME_GENDER", Message: fmt.Sprintf("%s is already %s.", facts.name, englishGenderLabels[facts.to])}
 	case errors.Is(err, character.ErrInsufficientGold):
-		return http.StatusConflict, ErrorDetail{Code: "NAMING_INSUFFICIENT_GOLD", Message: facts.to + "に変えたいのか。あいにく手持ちが足りんぞ。"}
+		return http.StatusConflict, ErrorDetail{Code: "NAMING_INSUFFICIENT_GOLD", Message: fmt.Sprintf("Not enough gold to change gender to %s (%d G required).", englishGenderLabels[facts.to], character.GenderChangeCost)}
 	case errors.Is(err, character.ErrGenderIncompatibleWithJob):
-		return http.StatusConflict, ErrorDetail{Code: "NAMING_JOB_GENDER_FIXED", Message: fmt.Sprintf("%sのままでは性別を変えられんのじゃ。", facts.job)}
+		return http.StatusConflict, ErrorDetail{Code: "NAMING_JOB_GENDER_FIXED", Message: fmt.Sprintf("Cannot change gender while job is %s.", facts.job)}
 	case errors.Is(err, corecharacter.ErrNotFound):
 		return http.StatusNotFound, ErrorDetail{Code: "CHARACTER_NOT_FOUND", Message: "Character not found."}
 	default:

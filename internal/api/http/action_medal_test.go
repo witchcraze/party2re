@@ -181,10 +181,10 @@ func TestMedalAndHelperCommandErrors(t *testing.T) {
 		code, text            string
 		status                int
 	}{
-		{"medal", "medal_claim", `{"item_id":"item-013"}`, medal.ErrInsufficientMedals, "MEDAL_INSUFFICIENT", "まだ足りんのう。その品なら小さなメダルを5枚そろえておくれ。", 409},
+		{"medal", "medal_claim", `{"item_id":"item-013"}`, medal.ErrInsufficientMedals, "MEDAL_INSUFFICIENT", "Not enough small medals (5 required).", 409},
 		{"medal", "medal_claim", `{"item_id":"x"}`, medal.ErrRewardNotFound, "MEDAL_REWARD_NOT_FOUND", "", 400},
-		{"helper", "helper_complete", `{"quest_id":"q1"}`, helperquest.ErrInsufficientItems, "HELPER_CONDITION_UNMET", "こんぼう 2 本 が足りていないようです。準備が整ったらまた声をかけてくださいね。", 409},
-		{"helper", "helper_complete", `{"quest_id":"q1"}`, helperquest.ErrGuildRequired, "HELPER_GUILD_REQUIRED", "道楽で集めたくてその7はギルド所属の人向けの依頼なの。ギルドに入ってから引き受けてね。", 409},
+		{"helper", "helper_complete", `{"quest_id":"q1"}`, helperquest.ErrInsufficientItems, "HELPER_CONDITION_UNMET", "Not enough こんぼう (2 required).", 409},
+		{"helper", "helper_complete", `{"quest_id":"q1"}`, helperquest.ErrGuildRequired, "HELPER_GUILD_REQUIRED", "道楽で集めたくてその7 requires guild membership.", 409},
 		{"helper", "helper_complete", `{"quest_id":"gone"}`, helperquest.ErrQuestNotFound, "HELPER_QUEST_NOT_FOUND", "", 400},
 		{"helper", "helper_complete", `{"quest_id":"q1"}`, helperquest.ErrQuestAlreadyDone, "HELPER_QUEST_COMPLETED", "", 409},
 		{"helper", "helper_complete", `{"quest_id":"q1"}`, errors.New("private storage failure"), "EXECUTION_FAILED", "", 500},

@@ -121,14 +121,14 @@ func TestPlantationCommandErrors(t *testing.T) {
 		code, text     string
 		status         int
 	}{
-		{"plantation_sow", `{"seed_id":"red"}`, plantation.ErrPlotAlreadySown, "PLANTATION_ALREADY_SOWN", "畑にはすでに種がまいてあります。収穫してから次の種をまいてください。", 409},
-		{"plantation_sow", `{"seed_id":"red"}`, plantation.ErrInsufficientGold, "PLANTATION_INSUFFICIENT_GOLD", "所持金が足りないため、購入できません。", 409},
+		{"plantation_sow", `{"seed_id":"red"}`, plantation.ErrPlotAlreadySown, "PLANTATION_ALREADY_SOWN", "A seed is already planted. Wait until harvest before planting another.", 409},
+		{"plantation_sow", `{"seed_id":"red"}`, plantation.ErrInsufficientGold, "PLANTATION_INSUFFICIENT_GOLD", "Insufficient gold.", 409},
 		{"plantation_sow", `{"seed_id":"x"}`, plantation.ErrInvalidSeedID, "PLANTATION_INVALID_SEED", "", 400},
-		{"plantation_fertilize", `{"fertilizer_id":"lime"}`, plantation.FertilizerAppliedError{Name: "骨粉"}, "PLANTATION_ALREADY_FERTILIZED", "この畑にはすでに骨粉を使っています。", 409},
-		{"plantation_fertilize", `{"fertilizer_id":"lime"}`, plantation.ErrNoActivePlot, "PLANTATION_NO_PLOT", "畑が空です。種を選んでまいてください。", 409},
+		{"plantation_fertilize", `{"fertilizer_id":"lime"}`, plantation.FertilizerAppliedError{Name: "骨粉"}, "PLANTATION_ALREADY_FERTILIZED", "骨粉 has already been applied to this plot.", 409},
+		{"plantation_fertilize", `{"fertilizer_id":"lime"}`, plantation.ErrNoActivePlot, "PLANTATION_NO_PLOT", "The plot is empty. Plant a seed first.", 409},
 		{"plantation_fertilize", `{"fertilizer_id":"kupo_nut"}`, plantation.ErrMissingFertilizerItem, "PLANTATION_INVALID_FERTILIZER", "", 400},
-		{"plantation_harvest", `{}`, plantation.ErrNoActivePlot, "PLANTATION_NO_PLOT", "畑が空です。種を選んでまいてください。", 409},
-		{"plantation_harvest", `{}`, plantation.ErrCropNotMatured, "PLANTATION_NOT_MATURED", "まだ収穫できません。種をまいた翌日以降にお越しください。", 409},
+		{"plantation_harvest", `{}`, plantation.ErrNoActivePlot, "PLANTATION_NO_PLOT", "The plot is empty. Plant a seed first.", 409},
+		{"plantation_harvest", `{}`, plantation.ErrCropNotMatured, "PLANTATION_NOT_MATURED", "The plant is not ready to harvest yet. Come back tomorrow or later.", 409},
 		{"plantation_harvest", `{}`, errors.New("private storage failure"), "EXECUTION_FAILED", "", 500},
 	} {
 		t.Run(tc.action+tc.code, func(t *testing.T) {

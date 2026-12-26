@@ -188,8 +188,7 @@ test.describe("Town facilities", () => {
       ["TAKARAKUJI_ROUND_CLOSED", "The round is being drawn.", "今は抽選中のため購入できません。"],
       ["TAVERN_NO_DELIVERY", "No delivery order to cancel.", "取り消せるデリバリー予約はありません。"],
       ["WISHINGWELL_INSUFFICIENT_SP", "Not enough SP.", "SPが足りません。"],
-      // A code whose server message is already Japanese keeps that message.
-      ["TAVERN_INSUFFICIENT_FUNDS", "あら、お代が少し足りないみたいよ", "あら、お代が少し足りないみたいよ"],
+      ["TAVERN_INSUFFICIENT_FUNDS", "Insufficient gold.", "所持金が足りません。"],
     ];
     await play(page, there, {
       [actionKey]: cases.map(([code, message]) => ({ status: 400, json: { success: false, error: { code, message }, context: there } })),

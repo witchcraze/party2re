@@ -104,7 +104,7 @@ func TestGemStoreSendRejectsAnUnknownRecipientName(t *testing.T) {
 	f := &gemStoreGatewayFixture{gatewayFixture: newGatewayFixture(t)}
 	status, got := gatewayRequest(t, f.router(t, timertest.NewMemoryService()), "hero", "session", "application/json",
 		saleGatewayBody("gemstore_send", `{"recipient_name":"Nobody","item_id":"owned-gem"}`), nil)
-	if status != 404 || f.executions != 0 || !strings.Contains(string(got["error"]), "Nobodyさんのお名前は見つかりませんでした。") {
+	if status != 404 || f.executions != 0 || !strings.Contains(string(got["error"]), "Player Nobody was not found.") {
 		t.Fatalf("%d %s", status, got["error"])
 	}
 	assertGatewayError(t, got, "RECIPIENT_NOT_FOUND")
@@ -116,7 +116,7 @@ func TestGemStoreSendMapsARecipientDeletedAfterLookup(t *testing.T) {
 	f.executionErr = fmt.Errorf("lock recipient: %w", corecharacter.ErrNotFound)
 	status, got := gatewayRequest(t, f.router(t, timertest.NewMemoryService()), "hero", "session", "application/json",
 		saleGatewayBody("gemstore_send", `{"recipient_name":"Friend","item_id":"owned-gem"}`), nil)
-	if status != 404 || f.executions != 1 || !strings.Contains(string(got["error"]), "Friendさんのお名前は見つかりませんでした。") {
+	if status != 404 || f.executions != 1 || !strings.Contains(string(got["error"]), "Player Friend was not found.") {
 		t.Fatalf("%d %s", status, got["error"])
 	}
 	assertGatewayError(t, got, "RECIPIENT_NOT_FOUND")

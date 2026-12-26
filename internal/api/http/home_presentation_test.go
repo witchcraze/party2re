@@ -21,7 +21,7 @@ func TestHomeSleepAndWakeMessages(t *testing.T) {
 	if got := newWakeResponse(home.WakeResult{Character: char}); got.Recovered || got.Message != "Heroはすでに目覚めています" {
 		t.Errorf("already awake wake = %+v", got)
 	}
-	if got := sleepingMessage(305); got != "眠っています。起きられるまであと5分05秒" {
+	if got := sleepingMessage(305); got != "You are sleeping (5m05s remaining)." {
 		t.Errorf("sleeping message = %q", got)
 	}
 }
@@ -101,9 +101,9 @@ func TestHomeItemRefusalRejection(t *testing.T) {
 		err  error
 		want string
 	}{
-		{home.ItemRefusal{ItemName: "薬草", CombatOnly: true}, "薬草を使えるのは戦闘中だけです。"},
-		{fmt.Errorf("wrapped: %w", home.ItemRefusal{ItemName: "薬草"}), "薬草は家で使える品ではありません。"},
-		{home.ErrCannotUseHere, "家で使える品を選んでください。"},
+		{home.ItemRefusal{ItemName: "薬草", CombatOnly: true}, "薬草 can only be used in battle."},
+		{fmt.Errorf("wrapped: %w", home.ItemRefusal{ItemName: "薬草"}), "薬草 cannot be used at Home."},
+		{home.ErrCannotUseHere, "Choose an item that can be used at Home."},
 	} {
 		status, detail := homeActionRejection(tc.err)
 		if status != http.StatusBadRequest || detail.Code != "HOME_ITEM_CANNOT_USE" || detail.Message != tc.want {
