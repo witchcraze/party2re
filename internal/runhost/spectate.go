@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
+	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/validation"
 )
 
@@ -127,12 +128,35 @@ func (s *Service[R, P]) SpectateRoom(ctx context.Context, spectator, roomID stri
 	return view, nil
 }
 
+// LeaveRoom is a spectator's にげる. It changes nothing, except for a banished
+// player whose line still stands: nigeru finds the line and settles a member's
+// exit (_battle.cgi:1192–1218).
+func (s *Service[R, P]) LeaveRoom(ctx context.Context, player, actor, roomID string) (*DeliveryOutcome, error) {
+	if err := s.authorize(ctx, player, actor); err != nil {
+		return nil, err
+	}
+	run, err := s.roomRun(ctx, roomID)
+	if err != nil || run == nil {
+		return nil, err
+	}
+	r := P(run).Host()
+	if !r.HoldsPlace(actor) {
+		return nil, nil
+	}
+	receipt, err := s.Command(ctx, Command{PlayerID: player, ActorID: actor, RunID: r.ID, ID: id.New(), Version: r.Version, Action: "exit"})
+	if !errors.Is(err, ErrRecovery) && (errors.Is(err, ErrForbidden) || errors.Is(err, ErrNotFound)) {
+		return nil, nil // the place or the room went since the read above
+	}
+	return receipt.Delivery, err
+}
+
 // Spectating is the ＠けんがく port of one kind's rooms, started or waiting.
-// AdmitSpectator answers ErrNotFound, and SpectateRoom nil, for a room it does
-// not hold.
+// AdmitSpectator answers ErrNotFound, SpectateRoom nil, and LeaveRoom nothing,
+// for a room it does not hold.
 type Spectating interface {
 	AdmitSpectator(ctx context.Context, roomID, password string) error
 	SpectateRoom(ctx context.Context, spectator, roomID string) (*Spectation, error)
+	LeaveRoom(ctx context.Context, player, actor, roomID string) (*DeliveryOutcome, error)
 }
 
 // SpectatedRooms asks each kind in turn; the first that holds the room decides.
@@ -152,6 +176,16 @@ func (rooms SpectatedRooms) SpectateRoom(ctx context.Context, spectator, roomID 
 		view, err := kind.SpectateRoom(ctx, spectator, roomID)
 		if err != nil || view != nil {
 			return view, err
+		}
+	}
+	return nil, nil
+}
+
+func (rooms SpectatedRooms) LeaveRoom(ctx context.Context, player, actor, roomID string) (*DeliveryOutcome, error) {
+	for _, kind := range rooms {
+		delivery, err := kind.LeaveRoom(ctx, player, actor, roomID)
+		if err != nil || delivery != nil {
+			return delivery, err
 		}
 	}
 	return nil, nil
@@ -186,6 +220,11 @@ func (find WaitingRooms) SpectateRoom(ctx context.Context, spectator, roomID str
 		return nil, err
 	}
 	return &room.Spectation, nil
+}
+
+// LeaveRoom does nothing: a waiting room has no banished lines.
+func (WaitingRooms) LeaveRoom(context.Context, string, string, string) (*DeliveryOutcome, error) {
+	return nil, nil
 }
 
 // admitSpectator is けんがく's check order, whatever the round or head count

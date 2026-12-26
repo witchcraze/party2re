@@ -63,7 +63,7 @@ test.describe("Battle screen", () => {
 
   for (const [kind, { facts, details, mode, field }] of Object.entries(kinds)) {
     test(`a ${kind} battle is fought, left and watched with its room's facts in text`, async ({ page }) => {
-      const calls = await play(page, fight(facts), { [actionKey]: [ok("run_operation", fight(facts), receipt), ok("run_exit", watching(facts), { ...receipt, disposition: "exit" }), ok("scene_back", quest)] });
+      const calls = await play(page, fight(facts), { [actionKey]: [ok("run_operation", fight(facts), receipt), ok("run_exit", watching(facts), { ...receipt, disposition: "exit" }), ok("scene_back", quest, { delivery_notice: "シチューが届きました。" })] });
       const shown = async () => {
         await expect(page.locator("#members li")).toHaveText(["ゆうしゃ HP 9/10 sleep defending frenzy (4)"]);
         await expect(page.locator("#foes li")).toHaveText(["てき HP 9/10 high tension"]);
@@ -82,6 +82,7 @@ test.describe("Battle screen", () => {
       await shown();
       await page.locator("#actions button").click();
       await expect(page.locator("#scene-title")).toHaveText("Adventuring Parties");
+      await expect(page.locator("#play-result li")).toHaveText(["シチューが届きました。"]);
       expect(commands(calls).map((c) => c.action)).toEqual(["run_operation", "run_exit", "scene_back"]);
     });
   }

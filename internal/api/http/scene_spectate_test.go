@@ -21,6 +21,9 @@ type spectatedRunStub struct {
 	reads, admissions int
 	pwHash            string
 	viewer            string
+	left              []string
+	delivery          *runhost.DeliveryOutcome
+	leaveErr          error
 	run, lobbyRun     *runhost.Spectation
 	err               error
 }
@@ -48,6 +51,11 @@ func (s *spectatedRunStub) SpectateRoom(_ context.Context, viewer, roomID string
 		return s.lobbyRun, s.err
 	}
 	return nil, s.err
+}
+
+func (s *spectatedRunStub) LeaveRoom(_ context.Context, player, actor, roomID string) (*runhost.DeliveryOutcome, error) {
+	s.left = append(s.left, player+"/"+actor+"/"+roomID)
+	return s.delivery, s.leaveErr
 }
 
 type spectatedLobbyStub struct {
@@ -202,9 +210,29 @@ func TestSpectateEntersConfinedRoomScene(t *testing.T) {
 	if status, _ := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_enter","params":{"destination":"town"}}`, nil); status == 200 || store.selection.Destination != "spectate" {
 		t.Fatalf("left by scene_enter: %d %+v", status, store.selection)
 	}
-	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_back","params":{}}`, nil); status != 200 || store.selection != (playercontext.Selection{Destination: "quest"}) {
-		t.Fatalf("scene_back: %d %s %+v", status, raw, store.selection)
+	// にげる asks the room first: a failure keeps the actor watching.
+	for _, tc := range []struct {
+		err  error
+		want int
+	}{
+		{errors.New("store unavailable"), 500},
+		{errors.Join(runhost.ErrRecovery, runhost.ErrBusy), 500}, // unknown commit
+		{runhost.ErrBusy, 409},
+		{runhost.ErrConflict, 409},
+		{runhost.ErrForbidden, 403},
+	} {
+		runs.leaveErr = tc.err
+		if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_back","params":{}}`, nil); status != tc.want || store.selection.Destination != "spectate" {
+			t.Fatalf("leave failed with %v: %d %s %+v", tc.err, status, raw, store.selection)
+		}
 	}
+	runs.left, runs.leaveErr, runs.delivery = nil, nil, &runhost.DeliveryOutcome{ItemName: "シチュー", Paid: true}
+	status, raw = gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_back","params":{}}`, nil)
+	if status != 200 || store.selection != (playercontext.Selection{Destination: "quest"}) || len(runs.left) != 1 || !strings.HasSuffix(runs.left[0], "/run-1") ||
+		!strings.Contains(string(raw["result"]), `"destination":"quest"`) || !strings.Contains(string(raw["result"]), "シチュー") {
+		t.Fatalf("scene_back: %d %s %+v left=%v", status, raw, store.selection, runs.left)
+	}
+	runs.delivery = nil
 	runs.reads, lobbies.reads = 0, 0
 
 	// A waiting lobby is watched until its run starts, talking in its own log,

@@ -1485,14 +1485,6 @@ func TestRunReceiptReportsReplayCopy(t *testing.T) {
 	}
 }
 
-func TestRunReceiptKeepsRemovalDispositionCompatible(t *testing.T) {
-	for _, disposition := range []string{"removed", "dejon"} {
-		if got := toRunReceipt(runhost.Receipt{Disposition: disposition}).Disposition; got != "dejon" {
-			t.Errorf("receipt disposition for %q = %q, want dejon", disposition, got)
-		}
-	}
-}
-
 // The leader's round-0 ＠きっく goes through run_operation (_skill.cgi:796–837);
 // the run host notifies the target.
 func TestRunGatewayRoundZeroKick(t *testing.T) {

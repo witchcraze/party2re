@@ -303,6 +303,19 @@ func (r *RunRepository[R, P]) SaveRunRecipient(ctx context.Context, id, actor st
 	return nil
 }
 
+func (r *RunRepository[R, P]) FindRunRecipient(ctx context.Context, id, actor string) (runhost.Recipient, error) {
+	var recipient runhost.Recipient
+	var data []byte
+	err := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `SELECT recipient_json FROM run_recipients WHERE run_id=? AND character_id=?`, id, actor).Scan(&data)
+	if errors.Is(err, sql.ErrNoRows) {
+		return recipient, runhost.ErrRecovery
+	}
+	if err != nil {
+		return recipient, err
+	}
+	return recipient, json.Unmarshal(data, &recipient)
+}
+
 func (r *RunRepository[R, P]) FindRunReceipt(ctx context.Context, id, key string) (*runhost.Receipt, error) {
 	var data []byte
 	err := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `SELECT receipt_json FROM run_receipts WHERE run_id=? AND command_id=?`, id, key).Scan(&data)

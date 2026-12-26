@@ -38,7 +38,8 @@ type QuestRoom struct {
 	Round      int    `json:"round"`
 	LeaderName string `json:"leader_name"`
 	// MemberNames follows the roster: the leader first (admission order;
-	// exit promotes Roster[0]), then join order.
+	// exit promotes Roster[0]), then join order; banished players whose place
+	// stands come last.
 	MemberNames []string `json:"member_names"`
 	MaxMembers  int      `json:"max_members"`
 	Bet         int      `json:"bet,omitempty"`
@@ -70,7 +71,7 @@ func (r *State) QuestRoom() QuestRoom {
 		names[a.ID] = a.Name
 	}
 	members := make([]string, 0, len(r.Roster))
-	for _, id := range r.Roster {
+	for _, id := range slices.Concat(r.Roster, r.places()) {
 		members = append(members, names[id])
 	}
 	a := r.Admission

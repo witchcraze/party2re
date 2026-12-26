@@ -54,5 +54,6 @@ func (s *Service[R, P]) removeKicked(ctx context.Context, r *State, id string, n
 		return err
 	}
 	r.removeMembers([]string{id})
+	r.removeActors([]string{id})
 	return nil
 }

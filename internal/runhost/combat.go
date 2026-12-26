@@ -168,6 +168,7 @@ func (s *Service[R, P]) execute(ctx context.Context, run *R, cmd Command, reques
 	}
 	if result.NormalAction && (op.First.EntryID == "front" || op.First.EntryID == "back") {
 		r.syncFormation()
+		fx.Reformed = true
 	}
 	// Enemies a callback moved out of the frame sit out this operation's
 	// response and return last for the next request.

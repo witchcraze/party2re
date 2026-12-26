@@ -420,7 +420,7 @@ const results: ResultViews = {
   run_operation: runReceipt,
   run_recover: runReceipt,
   run_spectate: message,
-  scene_back: logged,
+  scene_back: (r) => (r.delivery_notice ? [r.delivery_notice] : []),
   scene_enter: logged,
   scene_home: logged,
   scene_page: logged,

@@ -13324,7 +13324,7 @@
             "then": {
               "properties": {
                 "result": {
-                  "$ref": "#/components/schemas/NavigationSelection"
+                  "$ref": "#/components/schemas/SceneBackResult"
                 }
               },
               "type": "object"
@@ -22345,6 +22345,45 @@
         ],
         "type": "object"
       },
+      "SceneBackResult": {
+        "additionalProperties": false,
+        "description": "Selected parent scene plus the Tavern delivery settled when a banished player leaves a watched sealing room.",
+        "properties": {
+          "cursor": {
+            "maxLength": 512,
+            "pattern": "^[a-zA-Z0-9_=-]{0,512}$",
+            "type": "string"
+          },
+          "delivery_notice": {
+            "description": "Formatted standing Tavern delivery notice rendered on participant exit; omitted when no standing delivery was settled.",
+            "type": "string"
+          },
+          "destination": {
+            "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+            "type": "string"
+          },
+          "limit": {
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "offset": {
+            "maximum": 1000000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/NavigationSubject"
+          }
+        },
+        "required": [
+          "destination",
+          "subject",
+          "offset",
+          "limit"
+        ],
+        "type": "object"
+      },
       "SceneDestination": {
         "additionalProperties": false,
         "properties": {
@@ -25557,7 +25596,7 @@
       },
       "SpectateSceneData": {
         "additionalProperties": false,
-        "description": "A spectated quest room (＠けんがく): the run once it started, else the waiting Party, PvP or GvG room. Navigation offers only scene_back while the room stands; reading changes nothing.",
+        "description": "A spectated quest room (＠けんがく): the run once it started, else the waiting Party, PvP or GvG room. Navigation offers only scene_back while the room stands; reading changes nothing. For a banished player whose place still stands, scene_back settles a member's exit.",
         "properties": {
           "lobby": {
             "$ref": "#/components/schemas/SpectatedRunView"

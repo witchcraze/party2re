@@ -151,7 +151,7 @@ func (r *State) operations(cmd Command, ctx OperationContext, room []Choice) (*o
 	}
 	ops := &operations{run: r, actor: r.Actor(actorID), ctx: ctx, byKey: make(map[string]candidate)}
 	if !slices.Contains(r.Roster, actorID) {
-		if ops.actor != nil {
+		if ops.actor != nil && !r.HoldsPlace(actorID) {
 			return nil, ErrForbidden
 		}
 		ops.addShared()

@@ -353,9 +353,6 @@ func toRunReceipt(r runhost.Receipt) RunReceiptResponse {
 	out := RunReceiptResponse{RunID: r.Command.RunID, CommandID: r.Command.ID, Version: r.Version, Round: r.Round, Disposition: r.Disposition, Box: r.Box,
 		Recipient: runRecipient(r.Recipient),
 		Tames:     toMonsterTames(map[string][]battle.MonsterTameResult{r.Command.ActorID: r.MonsterTames})[r.Command.ActorID], BlockedByStatus: r.BlockedByStatus}
-	if r.Disposition == runhost.DispositionRemoved {
-		out.Disposition = "dejon" // Preserve the existing Gateway receipt value on retries across the migration.
-	}
 	if !r.Recipient.PenaltyUntil.IsZero() {
 		until := r.Recipient.PenaltyUntil.UTC()
 		out.Recipient.PenaltyUntil = &until
@@ -444,6 +441,8 @@ func runRejection(err error) (int, ErrorDetail) {
 		return unprocessable("RUN_UNCONSCIOUS", "A fallen character cannot do that.")
 	case errors.Is(err, runhost.ErrCharacterExhausted), errors.Is(err, party.ErrCharacterExhausted):
 		return unprocessable("RUN_EXHAUSTED", "Character must rest before adventuring.")
+	case errors.Is(err, runhost.ErrPlaceHeld):
+		return conflict("RUN_PLACE_HELD", "Your name is still in this room. Watch the room, then go back to leave it.")
 	case errors.Is(err, runhost.ErrKickSelf):
 		return unprocessable("RUN_CANNOT_KICK_SELF", kickSelfMessage)
 	case errors.Is(err, runhost.ErrNoUnopenedTreasure):

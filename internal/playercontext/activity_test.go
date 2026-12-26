@@ -269,6 +269,10 @@ type stubSpectating struct {
 	err  error
 }
 
+func (stubSpectating) LeaveRoom(context.Context, string, string, string) (*runhost.DeliveryOutcome, error) {
+	return nil, nil
+}
+
 func (s stubSpectating) SpectateRoom(context.Context, string, string) (*runhost.Spectation, error) {
 	return s.room, s.err
 }
