@@ -23,10 +23,8 @@ func (h *Handler) handleAdminDecayGuildPoints(w http.ResponseWriter, r *http.Req
 	}
 
 	var req adminDecayGuildPointsRequest
-	if r.ContentLength > 0 {
-		if !decodeJSON(w, r, &req) {
-			return
-		}
+	if !decodeOptionalJSON(w, r, &req) {
+		return
 	}
 
 	applied, err := h.guild.DecayGuildPoints(r.Context(), req.Factor)
