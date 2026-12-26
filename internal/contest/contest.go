@@ -32,7 +32,7 @@ var (
 	ErrForbidden                  = errors.New("forbidden: resource belongs to another character")
 	ErrCharacterNotFound          = errors.New("character not found")
 	ErrContestNotReadyToSettle    = errors.New("contest round is still active and has not reached its end time")
-	ErrCommentTooLong             = errors.New("comment exceeds maximum length of 100 characters")
+	ErrCommentTooLong             = errors.New("comment exceeds maximum length of 500 characters")
 	ErrScheduleFailed             = errors.New("contest settlement schedule failed")
 	ErrRoundTransitionConflict    = errors.New("contest round transition conflict")
 )
@@ -44,7 +44,6 @@ const (
 	MinEntriesForContest     = 5
 	ContestCycleDays         = 10
 	MaxTitleLength           = 40
-	MaxCommentLength         = 100
 
 	StatusPreparing = "preparing"
 	StatusActive    = "active"
@@ -222,10 +221,14 @@ func ValidateComment(comment string) error {
 	if err := validation.CheckText(stripped); err != nil {
 		return err
 	}
-	if utf8.RuneCountInString(strings.TrimSpace(stripped)) > MaxCommentLength {
+	_, err := validation.ValidateLegacyComment(stripped, 500)
+	if errors.Is(err, validation.ErrEmpty) {
+		return nil
+	}
+	if errors.Is(err, validation.ErrTooLong) {
 		return ErrCommentTooLong
 	}
-	return nil
+	return err
 }
 
 // CharacterRepository defines character data operations for Contest service.

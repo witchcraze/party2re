@@ -536,11 +536,38 @@ func TestService_BroadcastCallout(t *testing.T) {
 		}
 	})
 
-	t.Run("fails on message too long", func(t *testing.T) {
-		svc, _ := guild.NewService(&mockGuildRepo{}, guild.WithTransactionProvider(txtest.Passthrough{}))
-		err := svc.BroadcastCallout(ctx, guildID, member1, strings.Repeat("あ", guild.MaxNoticeLength+1))
-		if !errors.Is(err, guild.ErrCalloutMessageTooLong) {
-			t.Errorf("expected ErrCalloutMessageTooLong, got %v", err)
+	t.Run("accepts 500-character callout and rejects 501 or escaped overflow", func(t *testing.T) {
+		letterSender := &mockLetterSender{}
+		repo := &mockGuildRepo{
+			getGuildFn: func(ctx context.Context, gID string) (guild.Guild, []guild.Member, error) {
+				return guild.Guild{ID: guildID, Name: "騎士団"}, []guild.Member{
+					{GuildID: guildID, CharacterID: member1, Role: guild.RoleMember},
+				}, nil
+			},
+			addPointsFn: func(ctx context.Context, gID string, pts int64) error { return nil },
+		}
+		svc, _ := guild.NewService(repo, guild.WithLetterSender(letterSender), guild.WithTransactionProvider(txtest.Passthrough{}))
+
+		msg500 := strings.Repeat("あ", 500)
+		if err := svc.BroadcastCallout(ctx, guildID, member1, msg500); err != nil {
+			t.Fatalf("500-char callout failed: %v", err)
+		}
+		// 83 * len("&quot;") + 2 = 500
+		escaped500 := strings.Repeat(`"`, 83) + "ab"
+		if err := svc.BroadcastCallout(ctx, guildID, member1, escaped500); err != nil {
+			t.Fatalf("500-escaped-char callout failed: %v", err)
+		}
+		if len(letterSender.letters) != 2 || letterSender.letters[0].Content != msg500 || letterSender.letters[1].Content != escaped500 {
+			t.Fatalf("unexpected delivered callouts: %+v", letterSender.letters)
+		}
+
+		for _, tooLong := range []string{
+			strings.Repeat("あ", 501),
+			strings.Repeat(`"`, 83) + "abc", // 83 * 6 + 3 = 501
+		} {
+			if err := svc.BroadcastCallout(ctx, guildID, member1, tooLong); !errors.Is(err, guild.ErrCalloutMessageTooLong) {
+				t.Errorf("BroadcastCallout(len=%d) = %v, want ErrCalloutMessageTooLong", len(tooLong), err)
+			}
 		}
 	})
 

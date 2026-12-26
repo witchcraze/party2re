@@ -8799,7 +8799,7 @@
                   "additionalProperties": false,
                   "properties": {
                     "message": {
-                      "description": "Letter sent to every roster row, including pending applicants (200 characters).",
+                      "description": "Letter sent to every roster row, including pending applicants (500 characters).",
                       "type": "string",
                       "x-source": "player"
                     }
