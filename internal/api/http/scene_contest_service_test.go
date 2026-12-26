@@ -59,6 +59,10 @@ func (r *contestSceneRepository) GetActiveRound(context.Context) (contest.Contes
 	return contest.ContestRound{Round: 3, Status: contest.StatusActive}, nil
 }
 
+func (r *contestSceneRepository) GetActiveRoundForUpdate(ctx context.Context) (contest.ContestRound, error) {
+	return r.GetActiveRound(ctx)
+}
+
 func (r *contestSceneRepository) GetPreparingRound(context.Context) (contest.ContestRound, error) {
 	return contest.ContestRound{}, contest.ErrContestNotFound
 }
