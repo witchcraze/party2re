@@ -277,6 +277,7 @@ func TestSleepAndWake_Lifecycle(t *testing.T) {
 func TestSleep_JobMemoryReversal(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
+	covered := &corecharacter.JobMemory{Kind: corecharacter.JobMemoryKindPersistent, JobID: "monk", SP: 7}
 	charRepo := &mockCharRepo{
 		chars: map[string]corecharacter.Character{
 			"c1": {
@@ -292,6 +293,7 @@ func TestSleep_JobMemoryReversal(t *testing.T) {
 					SP:       20,
 					OldJobID: "apprentice",
 					OldSP:    15,
+					Covered:  covered,
 				},
 			},
 		},
@@ -325,8 +327,8 @@ func TestSleep_JobMemoryReversal(t *testing.T) {
 	}
 
 	updated := charRepo.chars["c1"]
-	if updated.JobMemory != nil {
-		t.Fatalf("expected JobMemory to be cleared, got %+v", updated.JobMemory)
+	if updated.JobMemory != covered {
+		t.Fatalf("expected only the covered persistent JobMemory to remain, got %+v", updated.JobMemory)
 	}
 	if updated.JobID != "mage" || updated.SP != 20 {
 		t.Fatalf("expected Character.JobID to be restored to mage (SP 20), got JobID=%s, SP=%d", updated.JobID, updated.SP)

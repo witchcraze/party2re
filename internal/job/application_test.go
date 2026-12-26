@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
@@ -599,6 +600,7 @@ func TestServiceAllJobsCompletionNotification(t *testing.T) {
 	for i := 1; i <= 71; i++ {
 		state.Master(fmt.Sprintf("job-%02d", i))
 	}
+	_ = state.RecordJobSP("job-72", 0)
 	repo := &repositoryStub{value: state}
 	charRepo := &charRepoStub{char: char}
 	newsPub := &mockNewsPublisher{}
@@ -626,7 +628,7 @@ func TestServiceAllJobsCompletionNotification(t *testing.T) {
 	}
 	newsPub.err, newsPub.published, completionMemories = nil, nil, 0
 
-	// Departing 72nd completion job with sufficient SP completes all jobs.
+	// Departing the already recorded 72nd completion job with sufficient SP completes all jobs.
 	_, _, err = svc.ChangeJob(ctx, char.ID, "job-01")
 	if err != nil {
 		t.Fatal(err)
@@ -654,6 +656,55 @@ func TestServiceAllJobsCompletionNotification(t *testing.T) {
 	}
 	if len(newsPub.published) != 1 || completionMemories != 1 {
 		t.Fatalf("expected completion notifications to remain 1, got news=%d memories=%d", len(newsPub.published), completionMemories)
+	}
+}
+
+// The 72nd job mastered on its first departure completes at the next change
+// (job_change.cgi:256-301), which also unlocks job-73.
+func TestServiceAllJobsCompletionWaitsAfterFirstDeparture(t *testing.T) {
+	ctx := context.Background()
+	char := corecharacter.Character{ID: "char-1", Name: "Hero", JobID: "job-72", Level: 25, SP: 500, Gender: corecharacter.GenderMale}
+	state, _ := corejob.NewCharacterJob(char.ID, char.JobID)
+	for i := 1; i <= 71; i++ {
+		state.Master(fmt.Sprintf("job-%02d", i))
+	}
+	repo := &repositoryStub{value: state}
+	charRepo := &charRepoStub{char: char}
+	news := &mockNewsPublisher{}
+	svc, err := NewService(repo, WithCharacterRepository(charRepo), WithInventoryRepository(&inventoryRepoStub{}),
+		withTestEconomy(t), WithNewsPublisher(news.PublishNews))
+	if err != nil {
+		t.Fatal(err)
+	}
+	offersSuppin := func() bool {
+		t.Helper()
+		charRepo.char.Level = 25
+		status, err := svc.TempleStatus(ctx, char.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return slices.ContainsFunc(status.Changeable, func(d corejob.Definition) bool { return d.ID == corejob.SuppinJobID })
+	}
+
+	_, first, err := svc.ChangeJob(ctx, char.ID, "job-01")
+	if err != nil || first.MasteredJobID != "job-72" || first.CompletedAll || first.AllJobsMastered || len(news.published) != 0 {
+		t.Fatalf("first departure: %+v news=%v err=%v", first, news.published, err)
+	}
+	if offersSuppin() {
+		t.Fatal("job-73 offered before completion")
+	}
+	if _, _, err := svc.ChangeJob(ctx, char.ID, corejob.SuppinJobID); !errors.Is(err, corejob.ErrJobUnavailable) {
+		t.Fatalf("job-73 before completion: %v", err)
+	}
+	_, second, err := svc.ChangeJob(ctx, char.ID, "job-02")
+	if err != nil || !second.CompletedAll || len(news.published) != 1 {
+		t.Fatalf("next change: %+v news=%v err=%v", second, news.published, err)
+	}
+	if !offersSuppin() {
+		t.Fatal("job-73 not offered after completion")
+	}
+	if _, third, err := svc.ChangeJob(ctx, char.ID, corejob.SuppinJobID); err != nil || third.CompletedAll || len(news.published) != 1 {
+		t.Fatalf("job-73: %+v news=%v err=%v", third, news.published, err)
 	}
 }
 

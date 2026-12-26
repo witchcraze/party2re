@@ -25,6 +25,8 @@ type JobMemory struct {
 	SP       int           `json:"sp"`
 	OldJobID string        `json:"old_job_id"`
 	OldSP    int           `json:"old_sp"`
+	// Covered is the persistent memory a temporary one was started over.
+	Covered *JobMemory `json:"covered,omitempty"`
 }
 
 // IsTemporary reports whether this JobMemory is sleep-scoped (item-243).
@@ -36,6 +38,18 @@ func (m *JobMemory) IsTemporary() bool {
 // Empty or unspecified Kind defaults to persistent for backward compatibility.
 func (m *JobMemory) IsPersistent() bool {
 	return m != nil && m.Kind != JobMemoryKindTemporary
+}
+
+// HoldsPersistent reports whether a persistent memory is active, on its own or
+// covered by a temporary one.
+func (m *JobMemory) HoldsPersistent() bool {
+	return m.IsPersistent() || (m != nil && m.Covered != nil)
+}
+
+// CanStartOver reports whether a memory of kind may start while m is active:
+// only a temporary one, and only over a persistent one (job_change.cgi:119-139).
+func (kind JobMemoryKind) CanStartOver(m *JobMemory) bool {
+	return m == nil || (kind == JobMemoryKindTemporary && m.IsPersistent())
 }
 
 // FutureMemory represents a saved snapshot of a character's state created via
@@ -127,13 +141,15 @@ func (c *Character) ApplyFutureMemory(memory FutureMemory, currentSP, oldSP int)
 	return nil
 }
 
-// RevertJobMemory restores character's original job and SP from JobMemory if present.
+// RevertJobMemory restores the job and SP pair held by the active JobMemory and
+// brings back the persistent memory it covered, if any.
 func (c *Character) RevertJobMemory() bool {
 	if c == nil || c.JobMemory == nil {
 		return false
 	}
 	memory := *c.JobMemory
-	_ = c.ApplyJobMemory(memory.JobID, memory.SP, memory.OldJobID, memory.OldSP)
-	c.JobMemory = nil
+	c.JobID, c.SP = memory.JobID, memory.SP
+	c.OldJobID, c.OldSP = memory.OldJobID, memory.OldSP
+	c.JobMemory = memory.Covered
 	return true
 }

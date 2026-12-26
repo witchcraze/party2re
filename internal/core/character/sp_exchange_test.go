@@ -126,6 +126,13 @@ func TestCharacter_ApplySPExchange_Errors(t *testing.T) {
 		t.Errorf("expected temporary JobMemory to allow SP exchange, got %v", err)
 	}
 
+	// 5c. A persistent JobMemory covered by a temporary one still blocks SP exchange
+	charTempMemory.JobMemory = &corecharacter.JobMemory{Kind: corecharacter.JobMemoryKindTemporary, JobID: "job-02",
+		Covered: &corecharacter.JobMemory{Kind: corecharacter.JobMemoryKindPersistent, JobID: "job-01"}}
+	if _, err := charTempMemory.ApplySPExchange(corecharacter.SPExchangeMaxHP, 1); err != corecharacter.ErrJobMemoryActive {
+		t.Errorf("expected ErrJobMemoryActive with both memories active, got %v", err)
+	}
+
 	// 6. Invalid stat
 	if _, err := char.ApplySPExchange(corecharacter.SPExchangeStat("invalid"), 1); err != corecharacter.ErrInvalidTargetStat {
 		t.Errorf("expected ErrInvalidTargetStat, got %v", err)

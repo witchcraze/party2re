@@ -122,11 +122,16 @@ func (s *Service) ChangeJob(ctx context.Context, characterID string, targetJobID
 			return err
 		}
 		mastered, completed := currentState.MasteredJobCount(), currentState.AllJobsMastered
+		// Legacy counts only jobs that already had a record, so a job mastered on
+		// its first departure completes at the next change (job_change.cgi:256-301).
+		counted := currentState.HasRecordedJob(currentState.CurrentJobID) || !corejob.IsCompletionJob(currentState.CurrentJobID)
 		if err := s.recordDeparture(tc.Context, &currentState, tc.Character.SP); err != nil {
 			return err
 		}
-		if err := s.checkAndNotifyCompletion(tc.Context, tc.Character.Name, &currentState); err != nil {
-			return err
+		if counted {
+			if err := s.checkAndNotifyCompletion(tc.Context, tc.Character.Name, &currentState); err != nil {
+				return err
+			}
 		}
 		if currentState.MasteredJobCount() > mastered {
 			result.MasteredJobID = currentState.CurrentJobID
@@ -249,7 +254,7 @@ func (s *Service) buildChangeContextNoItems(char corecharacter.Character, state 
 		CasinoWins:       char.CasinoWins,
 		MonsterKills:     char.MonsterKills,
 		MaoCount:         char.MaoCount,
-		AllJobsMastered:  state.AllJobsMastered || state.HasMasteredAllCompletionJobs(),
+		AllJobsMastered:  state.AllJobsMastered,
 		HasRequiredItem:  true, // item possession is verified separately (see needsItemPossession above)
 		HasEquippedArmor: true, // armor presence is verified separately (see needArmor above)
 	}

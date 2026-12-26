@@ -137,6 +137,30 @@ func TestTempleStatusOfferFlags(t *testing.T) {
 			canRecallFuture: false,
 		},
 		{
+			name: "persistent job memory with item-243 offers a temporary recall",
+			char: corecharacter.Character{
+				ID: "c1", JobID: "job-05", OldJobID: "job-01", Level: 25, Gender: corecharacter.GenderMale,
+				JobMemory: &corecharacter.JobMemory{Kind: corecharacter.JobMemoryKindPersistent, JobID: "job-02"},
+			},
+			items:          []string{"item-243"},
+			recordedJobs:   2,
+			futureMemories: 1,
+			canRecall:      true,
+			canRestore:     false,
+		},
+		{
+			name: "both job memories hide all memory commands",
+			char: corecharacter.Character{
+				ID: "c1", JobID: "job-05", OldJobID: "job-01", Level: 25, Gender: corecharacter.GenderMale,
+				JobMemory: &corecharacter.JobMemory{Kind: corecharacter.JobMemoryKindTemporary, JobID: "job-01", Covered: &corecharacter.JobMemory{Kind: corecharacter.JobMemoryKindPersistent, JobID: "job-02"}},
+			},
+			items:          []string{"item-243"},
+			recordedJobs:   2,
+			futureMemories: 1,
+			canRecall:      false,
+			canRestore:     false,
+		},
+		{
 			name: "temporary job memory hides all memory commands",
 			char: corecharacter.Character{
 				ID: "c1", JobID: "job-05", OldJobID: "job-01", Level: 25, Gender: corecharacter.GenderMale,

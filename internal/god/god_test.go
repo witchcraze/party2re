@@ -329,6 +329,14 @@ func TestGod_GrantWish_Heaven(t *testing.T) {
 		t.Errorf("expected ErrWishRequirement + ErrLimitBreakUnavailable for temporary JobMemory, got %v", err)
 	}
 
+	// A temporary JobMemory over a persistent one still fails limit break.
+	char.JobMemory = &corecharacter.JobMemory{Kind: corecharacter.JobMemoryKindTemporary, JobID: "job-02",
+		Covered: &corecharacter.JobMemory{Kind: corecharacter.JobMemoryKindPersistent, JobID: "job-01"}}
+	repo.characters[char.ID] = char
+	if _, err = svc.GrantWish(ctx, "char_hero", "wish_limit_break_level"); !errors.Is(err, god.ErrLimitBreakUnavailable) {
+		t.Errorf("expected ErrLimitBreakUnavailable with both memories active, got %v", err)
+	}
+
 	// Persistent JobMemory allows limit break (god.cgi:121 checks only tmp_job_memory)
 	char.JobMemory = &corecharacter.JobMemory{
 		Kind:  corecharacter.JobMemoryKindPersistent,

@@ -172,8 +172,8 @@ func TestExchangeJobTrajectoryDatabaseSnapshotsAndRollback(t *testing.T) {
 			if err != nil || inv.Quantity(itemID) != 0 {
 				t.Fatalf("recall item not consumed: inventory=%+v err=%v", inv, err)
 			}
-			if _, _, err := svc.ExchangeJob(ctx, char.ID, "job-03", "job-04"); !errors.Is(err, corejob.ErrJobUnavailable) {
-				t.Fatalf("overlapping recall: %v", err)
+			if _, _, err := svc.ExchangeJob(ctx, char.ID, "job-03", "job-04"); !errors.Is(err, job.ErrRequiredItem) {
+				t.Fatalf("recall without an item: %v", err)
 			}
 			if itemID == "item-243" {
 				if _, _, err := svc.RestoreJobMemory(ctx, char.ID); !errors.Is(err, corejob.ErrJobUnavailable) {
@@ -182,11 +182,47 @@ func TestExchangeJobTrajectoryDatabaseSnapshotsAndRollback(t *testing.T) {
 				assertSnapshot(corecharacter.MemoryJobRecall, "job-03", 80, 1, "ThirdとFourthの記憶がよみがえった。")
 				return
 			}
+
+			// item-243 covers the persistent memory; both survive reload, and
+			// ending the temporary one brings the persistent one back.
+			token, err = item.NewInstance("item-243", 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := inv.Add(token); err != nil {
+				t.Fatal(err)
+			}
+			if err := inventories.Save(ctx, inv); err != nil {
+				t.Fatal(err)
+			}
+			if _, _, err := svc.ExchangeJob(ctx, char.ID, "job-04", "job-03"); err != nil {
+				t.Fatal(err)
+			}
+			assertSnapshot(corecharacter.MemoryJobRecall, "job-04", 100, 2, "FourthとThirdの記憶がよみがえった。")
+			both, err := chars.FindByID(ctx, char.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantMemory := &corecharacter.JobMemory{Kind: corecharacter.JobMemoryKindTemporary, JobID: "job-03", SP: 80,
+				OldJobID: "job-04", OldSP: 100, Covered: stored.JobMemory}
+			if !reflect.DeepEqual(both.JobMemory, wantMemory) {
+				t.Fatalf("both memories after reload = %+v, want %+v", both.JobMemory, wantMemory)
+			}
+			both.RevertJobMemory()
+			if err := chars.Update(ctx, both); err != nil {
+				t.Fatal(err)
+			}
+			if err := svc.RestoreActiveJob(ctx, char.ID, both.JobID); err != nil {
+				t.Fatal(err)
+			}
+			if slept, err := chars.FindByID(ctx, char.ID); err != nil || !reflect.DeepEqual(slept, stored) {
+				t.Fatalf("after the temporary memory ended: %+v, want %+v (err %v)", slept, stored, err)
+			}
 			assertRollback(func() error { _, _, err := svc.RestoreJobMemory(ctx, char.ID); return err })
 			if _, _, err := svc.RestoreJobMemory(ctx, char.ID); err != nil {
 				t.Fatal(err)
 			}
-			assertSnapshot(corecharacter.MemoryJobRevert, "job-01", 50, 2, "FirstとSecondの組み合わせに戻った。")
+			assertSnapshot(corecharacter.MemoryJobRevert, "job-01", 50, 3, "FirstとSecondの組み合わせに戻った。")
 			stored, err = chars.FindByID(ctx, char.ID)
 			if err != nil || stored.JobMemory != nil || stored.OldJobID != "job-02" || stored.OldSP != 40 {
 				t.Fatalf("revert state=%+v err=%v", stored, err)
