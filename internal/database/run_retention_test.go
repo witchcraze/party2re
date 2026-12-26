@@ -702,8 +702,8 @@ func TestRetireDisposedRunsResumesAfterDeadline(t *testing.T) {
 		}
 		sweep, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 		defer cancel()
-		if err := repo.RetireDisposedRuns(sweep, 24*time.Hour, 100); err == nil {
-			t.Error("sweep passed a locked recipient")
+		if err := repo.RetireDisposedRuns(sweep, 24*time.Hour, 100); !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("sweep behind a locked recipient = %v, want DeadlineExceeded", err)
 		}
 		return nil
 	}); err != nil {
@@ -738,7 +738,7 @@ func TestRetireDisposedRunsRacesClaims(t *testing.T) {
 		f.seed(run, false, hours(25), nil, 3)
 		f.recipient(run, "earned", runhost.Recipient{Disposition: "timeout", Pending: unpaid})
 	}
-	var paid atomic.Int64
+	paid := make([]atomic.Int64, cfg.OpsPerWorker)
 	if result := RunConcurrentStressTest(t, cfg, func(worker, op int) error {
 		if worker%2 == 0 {
 			return repo.RetireDisposedRuns(ctx, 24*time.Hour, 2)
@@ -748,14 +748,16 @@ func TestRetireDisposedRunsRacesClaims(t *testing.T) {
 			return nil // another worker was paid first
 		}
 		if err == nil {
-			paid.Add(1)
+			paid[op].Add(1)
 		}
 		return err
 	}); result.Failures != 0 {
 		t.Fatalf("sweep or claim failures = %d", result.Failures)
 	}
-	if got := paid.Load(); got != int64(cfg.OpsPerWorker) {
-		t.Fatalf("paid claims = %d, want one for each of %d runs", got, cfg.OpsPerWorker)
+	for op := range paid {
+		if got := paid[op].Load(); got != 1 {
+			t.Errorf("claim-%d paid %d times, want once", op, got)
+		}
 	}
 	f.retire(cfg.OpsPerWorker*3 + 1)
 	if n := f.count(`SELECT (SELECT COUNT(*) FROM runs)+(SELECT COUNT(*) FROM run_receipts)+(SELECT COUNT(*) FROM run_recipients)`); n != 0 {
