@@ -3,8 +3,10 @@ package shop_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 
+	coreequipment "github.com/witchcraze/party2re/internal/core/equipment"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/shop"
@@ -136,4 +138,108 @@ func TestGetSaleOfferRejectsAmbiguousToolHand(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestSellRejectsAmbiguousToolHand(t *testing.T) {
+	ctx := context.Background()
+	catalog, err := item.DefaultCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	makeItem := func(defID string, qty int) item.Instance {
+		inst, err := item.NewInstance(defID, qty)
+		if err != nil {
+			t.Fatalf("NewInstance(%s, %d): %v", defID, qty, err)
+		}
+		return inst
+	}
+
+	for _, tc := range []struct {
+		name  string
+		items func() ([]item.Instance, string)
+	}{
+		{
+			name: "multiple kind-3 rows",
+			items: func() ([]item.Instance, string) {
+				weapon := makeItem("weapon-01", 1)
+				herb := makeItem("item-001", 1)
+				hiyaku := makeItem("item-180", 1)
+				return []item.Instance{weapon, herb, hiyaku}, herb.ID
+			},
+		},
+		{
+			name: "stacked kind-3 row",
+			items: func() ([]item.Instance, string) {
+				weapon := makeItem("weapon-01", 1)
+				stacked := makeItem("item-180", 2)
+				return []item.Instance{weapon, stacked}, stacked.ID
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			chars := newCharacterRepoStub()
+			invs := newInventoryRepoStub()
+			equips := newEquipmentRepoStub()
+			char := createTestCharacter(t, chars, "Hero", 100)
+			svc, err := shop.NewService(chars, invs, catalog, shop.WithEquipmentRepository(equips), shop.WithTransactionProvider(&mockTxProvider{}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			items, targetID := tc.items()
+			if err := invs.Save(ctx, coreinventory.Inventory{CharacterID: char.ID, Items: items}); err != nil {
+				t.Fatal(err)
+			}
+			eq, err := coreequipment.New(char.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			eq.Slots[item.SlotAccessory] = targetID
+			if err := equips.Save(ctx, eq); err != nil {
+				t.Fatal(err)
+			}
+
+			for _, shopType := range []shop.ShopType{shop.ShopTypeItem, shop.ShopTypeAccessory} {
+				if _, err := svc.Sell(ctx, char.ID, shopType, targetID); !errors.Is(err, shop.ErrAmbiguousToolHand) {
+					t.Fatalf("%s Sell() error = %v, want %v", shopType, err, shop.ErrAmbiguousToolHand)
+				}
+			}
+
+			gotChar, _ := chars.FindByID(ctx, char.ID)
+			gotInv, _ := invs.FindByCharacterID(ctx, char.ID)
+			gotEq, _ := equips.FindByCharacterIDForUpdate(ctx, char.ID)
+			if gotChar.Money != 100 || !reflect.DeepEqual(gotInv.Items, items) || gotEq.Slots[item.SlotAccessory] != targetID {
+				t.Fatalf("rejected sale mutated state: money=%d items=%+v eq=%+v", gotChar.Money, gotInv.Items, gotEq.Slots)
+			}
+
+			// Weapon hand remains unaffected by tool-hand ambiguity.
+			if _, err := svc.Sell(ctx, char.ID, shop.ShopTypeWeapon, items[0].ID); err != nil {
+				t.Fatalf("weapon Sell() error = %v", err)
+			}
+		})
+	}
+
+	t.Run("single-unit tool hand sells normally", func(t *testing.T) {
+		for _, shopType := range []shop.ShopType{shop.ShopTypeItem, shop.ShopTypeAccessory} {
+			chars := newCharacterRepoStub()
+			invs := newInventoryRepoStub()
+			char := createTestCharacter(t, chars, "Hero", 100)
+			svc, err := shop.NewService(chars, invs, catalog, shop.WithTransactionProvider(&mockTxProvider{}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			weapon := makeItem("weapon-01", 1)
+			herb := makeItem("item-001", 1)
+			if err := invs.Save(ctx, coreinventory.Inventory{CharacterID: char.ID, Items: []item.Instance{weapon, herb}}); err != nil {
+				t.Fatal(err)
+			}
+			res, err := svc.Sell(ctx, char.ID, shopType, herb.ID)
+			if err != nil {
+				t.Fatalf("%s Sell() error = %v", shopType, err)
+			}
+			if res.SoldInstance.ID != herb.ID || res.Character.Money <= 100 || len(res.Inventory.Items) != 1 || res.Inventory.Items[0].ID != weapon.ID {
+				t.Fatalf("%s Sell() result = %+v", shopType, res)
+			}
+		}
+	})
 }

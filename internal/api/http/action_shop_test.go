@@ -62,6 +62,27 @@ func TestShopSellUsesObservedHandOffer(t *testing.T) {
 	}
 }
 
+func TestShopSellRejectsAmbiguousToolHand(t *testing.T) {
+	f, store, router := shopSceneRouter(t)
+	herb, _ := coreitem.NewInstance("item-001", 1)
+	hiyaku, _ := coreitem.NewInstance("item-180", 1)
+	f.inv.Items = []coreitem.Instance{herb, hiyaku}
+	f.char.Money = 100
+	for _, tc := range []struct {
+		scene    string
+		shopType string
+	}{
+		{"shop_item", "item"},
+		{"shop_accessory", "accessory"},
+	} {
+		store.selection.Destination = tc.scene
+		status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"shop_sell","params":{"shop_type":"`+tc.shopType+`","item_instance_id":"`+herb.ID+`"}}`, nil)
+		if status != 409 || !strings.Contains(string(raw["error"]), "SHOP_AMBIGUOUS_TOOL_HAND") || f.writes != 0 || f.char.Money != 100 || len(f.inv.Items) != 2 {
+			t.Fatalf("%s ambiguous shop_sell: %d %s", tc.scene, status, raw)
+		}
+	}
+}
+
 type shopCommandService struct {
 	ShopService
 	batch      []shop.BatchPurchaseItemRequest
