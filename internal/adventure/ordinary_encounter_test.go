@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	corejob "github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/stagedata"
 )
@@ -81,8 +83,8 @@ func (r *ordinaryRNG) Float64() float64 { r.calls++; return r.value }
 func (r *ordinaryRNG) Intn(n int) int   { return int(r.Float64() * float64(n)) }
 
 func ordinaryParty() []corebattle.LifetimeActor {
-	return []corebattle.LifetimeActor{{Participant: corebattle.Participant{ID: "a", TeamID: "party", HP: 500, MaxHP: 1000, MP: 10, MaxMP: 200, Attack: 80, Defense: 60, Agility: 40, BaseStats: corebattle.BattleBaseStats{Attack: 50, Defense: 40, Agility: 30}}, Jobs: corebattle.BattleJobs{JobID: "job-01", SP: 80, OldJobID: "job-02", OldSP: 5}},
-		{Participant: corebattle.Participant{ID: "b", TeamID: "party", HP: 0, MaxHP: 200, MaxMP: 50, Attack: 25, Defense: 15, Agility: 10}, Jobs: corebattle.BattleJobs{JobID: "job-03", SP: 20, OldJobID: "starter", OldSP: 9}}}
+	return []corebattle.LifetimeActor{{Participant: corebattle.Participant{ID: "a", Name: "Alice", Icon: "chr_012", TeamID: "party", HP: 500, MaxHP: 1000, MP: 10, MaxMP: 200, Attack: 80, Defense: 60, Agility: 40, BaseStats: corebattle.BattleBaseStats{Attack: 50, Defense: 40, Agility: 30}}, Jobs: corebattle.BattleJobs{JobID: "job-01", SP: 80, OldJobID: "job-02", OldSP: 5}},
+		{Participant: corebattle.Participant{ID: "b", Name: "Bob", Icon: "job_3_f", TeamID: "party", HP: 0, MaxHP: 200, MaxMP: 50, Attack: 25, Defense: 15, Agility: 10}, Jobs: corebattle.BattleJobs{JobID: "job-03", SP: 20, OldJobID: "starter", OldSP: 9}}}
 }
 
 func TestOrdinaryCatalogAllSourcePositions(t *testing.T) {
@@ -240,6 +242,9 @@ func TestOrdinaryStage15SnapshotAndGeneratedSlots(t *testing.T) {
 	if actors[0].HP != 900 || actors[0].Attack != 72 || actors[1].HP != 180 || actors[0].Temporary != corebattle.TemporaryReflectMagic || actors[0].Jobs != party[0].Jobs {
 		t.Fatal("party copy did not retain current stats and max resources")
 	}
+	if actors[0].Name != "Alice" || actors[0].Icon != "chr_012" || actors[1].Name != "Bob" || actors[1].Icon != "job_3_f" {
+		t.Fatalf("boss echoes = %+v, want party member names and icons", actors)
+	}
 	if actors[0].ExperienceReward != 21 || actors[0].GoldReward != 9 || actors[1].ExperienceReward != 3 || actors[1].GoldReward != 1 {
 		t.Fatal("boss copies did not retain their respective member row rewards")
 	}
@@ -269,6 +274,16 @@ func TestOrdinaryStage15SnapshotAndGeneratedSlots(t *testing.T) {
 		}
 		if actors[0].Jobs.JobID != want || actors[0].Jobs.OldJobID != "job-36" || actors[0].Jobs.OldSP != 999 {
 			t.Fatalf("generated jobs: %+v", actors[0].Jobs)
+		}
+		wantName, wantIcon := "----", "job_0_m"
+		if draw > 0 {
+			wantName, wantIcon = "スネークマスター", "job_87_f"
+		}
+		if actors[0].Name != wantName+"A" || actors[0].Icon != wantIcon {
+			t.Fatalf("generated actor = (%q, %q), want (%q, %q)", actors[0].Name, actors[0].Icon, wantName+"A", wantIcon)
+		}
+		if encounter.Pool[0].Name != wantName || encounter.Pool[0].Icon != wantIcon {
+			t.Fatalf("generated pool = (%q, %q), want (%q, %q)", encounter.Pool[0].Name, encounter.Pool[0].Icon, wantName, wantIcon)
 		}
 		if actors[0].ExperienceReward != 21 || actors[0].GoldReward != 9 {
 			t.Fatal("generated enemy did not retain the requester's row rewards")
@@ -306,5 +321,122 @@ func TestOrdinaryNPCSkippedHeadRotationAndReload(t *testing.T) {
 	before := append([]string(nil), loaded.Enemies...)
 	if loaded.NextNPC(now, time.Duration(loaded.Admission.Speed)*time.Second) != "" || !reflect.DeepEqual(before, loaded.Enemies) {
 		t.Fatal("no eligible NPC changed order")
+	}
+}
+
+type queuedFloatRNG struct {
+	draws []float64
+	idx   int
+}
+
+func (r *queuedFloatRNG) Float64() float64 {
+	v := r.draws[r.idx%len(r.draws)]
+	r.idx++
+	return v
+}
+
+func (r *queuedFloatRNG) Intn(n int) int { return int(r.Float64() * float64(n)) }
+
+func TestOrdinaryStage15AllJobsAndSingleGenderFallback(t *testing.T) {
+	jobsCatalog, err := corejob.InitialCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	summoner := ordinaryParty()[0]
+	for jobIdx := range 88 {
+		jobID := fmt.Sprintf("job-%02d", jobIdx)
+		if jobIdx == 0 {
+			jobID = "starter"
+		}
+		def, err := jobsCatalog.FindByID(jobID)
+		if err != nil {
+			t.Fatalf("missing job %s: %v", jobID, err)
+		}
+		for _, tc := range []struct {
+			name       string
+			genderDraw float64
+			drawn      corecharacter.Gender
+		}{
+			{name: "male", genderDraw: 0.1, drawn: corecharacter.GenderMale},
+			{name: "female", genderDraw: 0.7, drawn: corecharacter.GenderFemale},
+		} {
+			rng := &queuedFloatRNG{draws: []float64{tc.genderDraw, (float64(jobIdx) + 0.1) / 88.0}}
+			pool := stage15SummonPool(summoner, rng)
+			if len(pool) != 10 {
+				t.Fatalf("pool len = %d, want 10", len(pool))
+			}
+			got := pool[0]
+			wantGender := tc.drawn
+			if def.RequiredGender != "" {
+				wantGender = def.RequiredGender
+			}
+			wantIcon := corecharacter.JobAppearance(jobID, wantGender)
+			if wantIcon == "" {
+				t.Fatalf("JobAppearance(%q, %q) returned empty", jobID, wantGender)
+			}
+			if got.Name != def.Name || strings.Contains(got.Name, "Generated combatant") || strings.Contains(got.Name, "Party echo") {
+				t.Fatalf("job %s (%s): Name = %q, want %q", jobID, tc.name, got.Name, def.Name)
+			}
+			if got.Icon != wantIcon {
+				t.Fatalf("job %s (%s): Icon = %q, want %q", jobID, tc.name, got.Icon, wantIcon)
+			}
+			if got.EncounterIdentity != generatedEncounterIdentity(jobID) || got.SpeciesID != "generated-job:"+jobID {
+				t.Fatalf("job %s (%s): identity=(%q, %q)", jobID, tc.name, got.EncounterIdentity, got.SpeciesID)
+			}
+		}
+	}
+}
+
+func TestOrdinaryEnemyNamesAppendSpawnLetters(t *testing.T) {
+	stages, err := InitialStageCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog, err := InitialMonsterCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	stage, err := stages.FindByID("stage-00")
+	if err != nil {
+		t.Fatal(err)
+	}
+	party := ordinaryParty()
+
+	// Draw 3 enemies of the first species on an ordinary floor.
+	rng := &queuedFloatRNG{draws: []float64{0.99, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}}
+	encounter, err := stage.BuildOrdinaryEncounter(catalog, party, party[0], 1, CrawlModeNormal, "e", rng)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(encounter.Actors) < 2 {
+		t.Fatalf("expected repeated enemies, got %d", len(encounter.Actors))
+	}
+	firstSpecies, err := catalog.FindByID(stage.Ordinary.MonsterIDs[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, a := range encounter.Actors {
+		suffix := string(rune('A' + i))
+		if a.Name != firstSpecies.Name+suffix {
+			t.Fatalf("actor[%d].Name = %q, want %q", i, a.Name, firstSpecies.Name+suffix)
+		}
+		if a.EncounterIdentity != firstSpecies.EncounterIdentity+suffix {
+			t.Fatalf("actor[%d].EncounterIdentity = %q, want %q", i, a.EncounterIdentity, firstSpecies.EncounterIdentity+suffix)
+		}
+	}
+
+	// Boss floor keeps table names without spawn letters.
+	bossEnc, err := stage.BuildOrdinaryEncounter(catalog, party, party[0], BossFloor, CrawlModeNormal, "b", &ordinaryRNG{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, bossID := range stage.Ordinary.BossRosters[0] {
+		boss, err := catalog.FindByID(bossID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if bossEnc.Actors[i].Name != boss.Name {
+			t.Fatalf("boss[%d].Name = %q, want %q", i, bossEnc.Actors[i].Name, boss.Name)
+		}
 	}
 }

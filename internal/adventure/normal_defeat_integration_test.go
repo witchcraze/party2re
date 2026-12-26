@@ -9,6 +9,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/battle"
+	"github.com/witchcraze/party2re/internal/collection"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/id"
@@ -195,3 +196,207 @@ func TestNormalRunStage26DefeatAdjustsRowEXP(t *testing.T) {
 		})
 	}
 }
+
+type explicitRunMonsterRecorder struct{ svc *collection.Service }
+
+func (r explicitRunMonsterRecorder) RecordMonsterDefeat(ctx context.Context, characterID string, record battle.DefeatedMonsterRecord) (bool, bool, error) {
+	return r.svc.RecordMonsterDefeat(ctx, characterID, collection.DefeatedMonsterRecord{
+		MonsterID:        record.MonsterID,
+		SpeciesID:        record.SpeciesID,
+		MonsterName:      record.MonsterName,
+		Habitat:          record.Habitat,
+		Icon:             record.Icon,
+		Strong:           record.Strong,
+		HP:               record.HP,
+		MP:               record.MP,
+		Attack:           record.Attack,
+		Defense:          record.Defense,
+		Agility:          record.Agility,
+		ExperienceReward: record.ExperienceReward,
+		GoldReward:       record.GoldReward,
+	})
+}
+
+func TestNormalRunStage15AndOrdinaryCaptureThroughSettlement(t *testing.T) {
+	ctx := context.Background()
+	for _, tc := range []struct {
+		name            string
+		setup           func(t *testing.T, f *normalFixture, leaderID string) (adventure.Stage, corebattle.LifetimeActor)
+		wantCaptured    bool
+		wantMonsterID   string
+		wantMonsterName string
+		wantIcon        string
+	}{
+		{
+			name: "stage15 generated enemy",
+			setup: func(t *testing.T, f *normalFixture, leaderID string) (adventure.Stage, corebattle.LifetimeActor) {
+				stage15, err := f.cfg.Stages.FindByID("stage-15")
+				if err != nil {
+					t.Fatal(err)
+				}
+				member := corebattle.LifetimeActor{
+					Participant: corebattle.Participant{ID: leaderID, Name: "Alice", Icon: "chr_012", TeamID: "party", HP: 100, MaxHP: 100, MP: 50, MaxMP: 50, Attack: 10, Defense: 10, Agility: 10},
+					Jobs:        corebattle.BattleJobs{JobID: "job-01", SP: 10},
+				}
+				enc, err := stage15.BuildOrdinaryEncounter(f.cfg.Monsters, []corebattle.LifetimeActor{member}, member, 1, adventure.CrawlModeNormal, "gen", &scriptedFloatRNG{draws: []float64{0.1, 14.1 / 88.0}})
+				if err != nil || len(enc.Actors) == 0 {
+					t.Fatalf("stage15 ordinary encounter: %+v %v", enc, err)
+				}
+				enemy := enc.Actors[0]
+				enemy.HP, enemy.Status = 1, corebattle.StatusKinju
+				return stage15, enemy
+			},
+			wantCaptured: true, wantMonsterID: "generated-job:job-14", wantMonsterName: "踊り子", wantIcon: "job_14_f",
+		},
+		{
+			name: "stage15 boss echo",
+			setup: func(t *testing.T, f *normalFixture, leaderID string) (adventure.Stage, corebattle.LifetimeActor) {
+				stage15, err := f.cfg.Stages.FindByID("stage-15")
+				if err != nil {
+					t.Fatal(err)
+				}
+				member := corebattle.LifetimeActor{
+					Participant: corebattle.Participant{ID: leaderID, Name: "Alice", Icon: "chr_012", TeamID: "party", HP: 100, MaxHP: 100, MP: 50, MaxMP: 50, Attack: 10, Defense: 10, Agility: 10},
+					Jobs:        corebattle.BattleJobs{JobID: "job-01", SP: 10},
+				}
+				enc, err := stage15.BuildOrdinaryEncounter(f.cfg.Monsters, []corebattle.LifetimeActor{member}, member, adventure.BossFloor, adventure.CrawlModeNormal, "echo", &scriptedFloatRNG{draws: []float64{0.1}})
+				if err != nil || len(enc.Actors) != 1 {
+					t.Fatalf("stage15 boss encounter: %+v %v", enc, err)
+				}
+				enemy := enc.Actors[0]
+				enemy.HP, enemy.Status = 1, corebattle.StatusKinju
+				return stage15, enemy
+			},
+			wantCaptured: true, wantMonsterID: "party-echo:%s", wantMonsterName: "Alice", wantIcon: "chr_012",
+		},
+		{
+			name: "stage15 uploaded echo refused",
+			setup: func(t *testing.T, f *normalFixture, leaderID string) (adventure.Stage, corebattle.LifetimeActor) {
+				stage15, err := f.cfg.Stages.FindByID("stage-15")
+				if err != nil {
+					t.Fatal(err)
+				}
+				member := corebattle.LifetimeActor{
+					Participant: corebattle.Participant{ID: leaderID, Name: "Alice", Icon: "upload/alice.gif", TeamID: "party", HP: 100, MaxHP: 100, MP: 50, MaxMP: 50, Attack: 10, Defense: 10, Agility: 10},
+					Jobs:        corebattle.BattleJobs{JobID: "job-01", SP: 10},
+				}
+				enc, err := stage15.BuildOrdinaryEncounter(f.cfg.Monsters, []corebattle.LifetimeActor{member}, member, adventure.BossFloor, adventure.CrawlModeNormal, "echo-up", &scriptedFloatRNG{draws: []float64{0.1}})
+				if err != nil || len(enc.Actors) != 1 {
+					t.Fatalf("stage15 boss encounter: %+v %v", enc, err)
+				}
+				enemy := enc.Actors[0]
+				enemy.HP, enemy.Status = 1, corebattle.StatusKinju
+				return stage15, enemy
+			},
+			wantCaptured: false,
+		},
+		{
+			name: "ordinary enemy strips suffix",
+			setup: func(t *testing.T, f *normalFixture, leaderID string) (adventure.Stage, corebattle.LifetimeActor) {
+				stage0, err := f.cfg.Stages.FindByID("stage-00")
+				if err != nil {
+					t.Fatal(err)
+				}
+				member := corebattle.LifetimeActor{
+					Participant: corebattle.Participant{ID: leaderID, Name: "Alice", Icon: "chr_012", TeamID: "party", HP: 100, MaxHP: 100},
+				}
+				enc, err := stage0.BuildOrdinaryEncounter(f.cfg.Monsters, []corebattle.LifetimeActor{member}, member, 1, adventure.CrawlModeNormal, "ord", &scriptedFloatRNG{draws: []float64{0.0}})
+				if err != nil || len(enc.Actors) == 0 {
+					t.Fatalf("stage0 ordinary encounter: %+v %v", enc, err)
+				}
+				enemy := enc.Actors[0]
+				enemy.HP, enemy.Status = 1, corebattle.StatusKinju
+				if enemy.Name != battle.CleanMonsterName(enemy.Name)+"A" {
+					t.Fatalf("ordinary enemy name = %q, want suffix A", enemy.Name)
+				}
+				return stage0, enemy
+			},
+			wantCaptured: true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newNormalFixture(t, 1)
+			leader := f.actors[0]
+			monRepo, err := database.NewMonsterRepository(f.db)
+			if err != nil {
+				t.Fatal(err)
+			}
+			tamer, err := monster.NewService(f.chars, monRepo, monster.WithTransactionProvider(database.NewTransactionProvider(f.db)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			colRepo, err := database.NewCollectionRepository(f.db)
+			if err != nil {
+				t.Fatal(err)
+			}
+			colSvc, err := collection.NewService(colRepo, 100, 100)
+			if err != nil {
+				t.Fatal(err)
+			}
+			settler := f.cfg.Settler.(*battle.Service)
+			settler.SetMonsterTamer(explicitRunMonsterTamer{tamer})
+			settler.SetMonsterDefeatRecorder(explicitRunMonsterRecorder{colSvc})
+
+			stage, enemy := tc.setup(t, f, leader.ID)
+			cmd := combatRoom(t, f, leader, func(r *adventure.NormalRun) {
+				r.Stage = stage
+			}, enemy)
+			cmd.ID, cmd.Action, cmd.TargetID = id.New(), "attack", enemy.ID
+			res, err := f.svc.Command(ctx, cmd)
+			if err != nil {
+				t.Fatal(err)
+			}
+			box, err := monRepo.ListByCharacterID(ctx, leader.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			book, _, err := colSvc.GetMonsterBook(ctx, leader.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !tc.wantCaptured {
+				if len(res.MonsterTames) != 0 || len(box) != 0 || len(book) != 0 {
+					t.Fatalf("uploaded icon capture was not refused: tames=%+v box=%+v book=%+v", res.MonsterTames, box, book)
+				}
+				return
+			}
+			wantID := tc.wantMonsterID
+			if wantID == "party-echo:%s" {
+				wantID = "party-echo:" + leader.ID
+			}
+			if wantID == "" {
+				wantID = enemy.SpeciesID
+			}
+			wantName := tc.wantMonsterName
+			if wantName == "" {
+				wantName = battle.CleanMonsterName(enemy.Name)
+			}
+			wantIcon := tc.wantIcon
+			if wantIcon == "" {
+				wantIcon = enemy.Icon
+			}
+			if len(res.MonsterTames) != 1 || !res.MonsterTames[0].Success || res.MonsterTames[0].MonsterID != wantID || res.MonsterTames[0].MonsterName != wantName {
+				t.Fatalf("tames = %+v, want id=%q name=%q", res.MonsterTames, wantID, wantName)
+			}
+			if len(box) != 1 || box[0].MonsterID != wantID || box[0].CustomName != wantName {
+				t.Fatalf("ranch = %+v, want id=%q name=%q", box, wantID, wantName)
+			}
+			if len(book) != 1 || book[0].MonsterID != wantID || book[0].MonsterName != wantName || book[0].Icon != wantIcon {
+				t.Fatalf("monster book = %+v, want (%q, %q, %q)", book, wantID, wantName, wantIcon)
+			}
+		})
+	}
+}
+
+type scriptedFloatRNG struct {
+	draws []float64
+	idx   int
+}
+
+func (r *scriptedFloatRNG) Float64() float64 {
+	v := r.draws[r.idx%len(r.draws)]
+	r.idx++
+	return v
+}
+
+func (r *scriptedFloatRNG) Intn(n int) int { return int(r.Float64() * float64(n)) }

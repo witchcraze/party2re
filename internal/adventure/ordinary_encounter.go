@@ -54,8 +54,8 @@ func (s Stage) BuildOrdinaryEncounter(catalog *MonsterCatalog, party []corebattl
 	var pool, bosses []Monster
 	if table.PartyCopy {
 		for i, a := range party {
-			m := Monster{ID: fmt.Sprintf("copy-%d", i), EncounterIdentity: "party-echo:" + a.ID, Name: fmt.Sprintf("Party echo %d", i+1), HP: a.MaxHP, MP: a.MaxMP, Attack: a.Attack, Defense: a.Defense, Agility: a.Agility, ExperienceReward: a.ExperienceReward, GoldReward: a.GoldReward,
-				Combat: &corebattle.LifetimeActor{Jobs: a.Jobs, OriginalJobs: a.Jobs, Temporary: corebattle.TemporaryReflectMagic, CrystalReward: 5, NPCLoadout: &corebattle.NPCLoadout{Source: "ff97fc5:stage/15.cgi:15"}}}
+			m := Monster{ID: fmt.Sprintf("copy-%d", i), EncounterIdentity: "party-echo:" + a.ID, Name: a.Name, HP: a.MaxHP, MP: a.MaxMP, Attack: a.Attack, Defense: a.Defense, Agility: a.Agility, ExperienceReward: a.ExperienceReward, GoldReward: a.GoldReward,
+				Combat: &corebattle.LifetimeActor{Participant: corebattle.Participant{Icon: a.Icon}, Jobs: a.Jobs, OriginalJobs: a.Jobs, Temporary: corebattle.TemporaryReflectMagic, CrystalReward: 5, NPCLoadout: &corebattle.NPCLoadout{Source: "ff97fc5:stage/15.cgi:15"}}}
 			bosses = append(bosses, m)
 		}
 		pool = stage15GeneratedMonsters(requester, rng)
@@ -90,7 +90,9 @@ func (s Stage) BuildOrdinaryEncounter(catalog *MonsterCatalog, party []corebattl
 		for i := range actors {
 			actors[i].ID = fmt.Sprintf("%s-%d", encounterID, i)
 			if i < stagedata.MaxEncounterEnemies {
-				actors[i].EncounterIdentity += string(rune('A' + i))
+				suffix := string(rune('A' + i))
+				actors[i].Name += suffix
+				actors[i].EncounterIdentity += suffix
 			}
 			actors[i].TeamID = "enemies"
 		}

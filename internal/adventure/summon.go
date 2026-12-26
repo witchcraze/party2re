@@ -2,10 +2,15 @@ package adventure
 
 import (
 	"fmt"
+	"sync"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	corejob "github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/core/random"
 )
+
+var stage15JobCatalog = sync.OnceValues(corejob.InitialCatalog)
 
 // SummonPool resolves the current stage table in source position order.
 func (s Stage) SummonPool(catalog *MonsterCatalog) []corebattle.LifetimeActor {
@@ -29,23 +34,36 @@ func (c *MonsterCatalog) payloads(ids []string) []corebattle.LifetimeActor {
 }
 
 // stage15GeneratedMonsters builds the ten stage15 generated entries from the
-// current summoner, consuming the appearance and job draws per entry.
+// current summoner, drawing gender and job per entry (stage/15.cgi:40-62).
 func stage15GeneratedMonsters(summoner corebattle.LifetimeActor, rng random.Generator) []Monster {
+	jobsCatalog, _ := stage15JobCatalog()
 	pool := make([]Monster, 0, 10)
 	for i := range 10 {
-		// The source's appearance draw precedes its job draw, even with native art.
-		rng.Float64()
+		gender := corecharacter.GenderFemale
+		if rng.Float64()*2 < 1 {
+			gender = corecharacter.GenderMale
+		}
 		job := int(rng.Float64() * 88)
 		jobID := fmt.Sprintf("job-%02d", job)
 		if job == 0 {
 			jobID = "starter"
 		}
+		name := jobID
+		if jobsCatalog != nil {
+			if def, err := jobsCatalog.FindByID(jobID); err == nil {
+				name = def.Name
+				if def.RequiredGender != "" {
+					gender = def.RequiredGender
+				}
+			}
+		}
+		icon := corecharacter.JobAppearance(jobID, gender)
 		jobs := corebattle.BattleJobs{JobID: jobID, SP: summoner.Jobs.SP, OldJobID: "job-36", OldSP: 999}
 		pool = append(pool, Monster{
 			ID:                fmt.Sprintf("generated-%d", i),
 			EncounterIdentity: generatedEncounterIdentity(jobID),
 			SpeciesID:         "generated-job:" + jobID,
-			Name:              fmt.Sprintf("Generated combatant %d", i+1),
+			Name:              name,
 			HP:                summoner.MaxHP,
 			MP:                summoner.MaxMP,
 			Attack:            summoner.BaseStats.Attack,
@@ -53,7 +71,7 @@ func stage15GeneratedMonsters(summoner corebattle.LifetimeActor, rng random.Gene
 			Agility:           summoner.BaseStats.Agility,
 			ExperienceReward:  summoner.ExperienceReward,
 			GoldReward:        summoner.GoldReward,
-			Combat:            &corebattle.LifetimeActor{Jobs: jobs, OriginalJobs: jobs, NPCLoadout: &corebattle.NPCLoadout{Source: "ff97fc5:stage/15.cgi:47"}},
+			Combat:            &corebattle.LifetimeActor{Participant: corebattle.Participant{Icon: icon}, Jobs: jobs, OriginalJobs: jobs, NPCLoadout: &corebattle.NPCLoadout{Source: "ff97fc5:stage/15.cgi:47"}},
 		})
 	}
 	return pool

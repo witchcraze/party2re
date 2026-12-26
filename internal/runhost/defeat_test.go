@@ -337,3 +337,47 @@ func TestRunBlankNameKeepsCrystalForCommand(t *testing.T) {
 		})
 	}
 }
+
+func TestRunDefeatRefusesUploadedIconCapture(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		icon        string
+		wantCapture bool
+	}{
+		{name: "legacy upload path", icon: "upload/custom.gif", wantCapture: false},
+		{name: "bare upload", icon: "upload", wantCapture: false},
+		{name: "upload asset id", icon: "upload_custom", wantCapture: false},
+		{name: "external https avatar", icon: "https://i.imgur.com/abc12.gif", wantCapture: false},
+		{name: "uppercase https avatar", icon: "HTTPS://i.imgur.com/abc12.gif", wantCapture: false},
+		{name: "external http avatar", icon: "http://example.com/a.gif", wantCapture: false},
+		{name: "data uri avatar", icon: "data:image/png;base64,AA==", wantCapture: false},
+		{name: "starter job icon", icon: "job_0_m", wantCapture: true},
+		{name: "job icon", icon: "job_14_f", wantCapture: true},
+		{name: "costume icon", icon: "chr_012", wantCapture: true},
+		{name: "monster icon", icon: "mon_001", wantCapture: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r, role, requester := runRewardFixture()
+			target := r.Actor("enemy")
+			target.Name = "踊り子A"
+			target.Icon = tc.icon
+			rng := &rewardDraws{values: []int{1}, floats: []float64{0}}
+			var effects Effects
+			port := defeatRewards(&r, RoomCombat{}, requester, battle.BlessingNone, false, rng, &effects)
+			ctx := &corebattle.DefeatContext{EquipmentResetContext: corebattle.EquipmentResetContext{TargetContext: role}, Rewards: port}
+			if _, err := r.Battle.ApplyDefeat(ctx, "enemy", rng); err != nil {
+				t.Fatal(err)
+			}
+			// Capture draw is always consumed before checking the icon (_battle.cgi:241).
+			if !slices.Equal(rng.calls, []int{50, 200}) {
+				t.Fatalf("rng calls = %v, want [50 200]", rng.calls)
+			}
+			if len(effects.Defeats) != 1 || effects.Defeats[0].Capture != tc.wantCapture {
+				t.Fatalf("defeats = %+v, want capture=%v", effects.Defeats, tc.wantCapture)
+			}
+			if got := effects.Defeats[0].Monster; got.MonsterName != "踊り子" || got.Icon != tc.icon {
+				t.Fatalf("monster record = %+v, want name=踊り子 icon=%q", got, tc.icon)
+			}
+		})
+	}
+}

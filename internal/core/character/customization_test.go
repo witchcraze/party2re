@@ -59,6 +59,9 @@ func TestJobAppearance(t *testing.T) {
 		gender character.Gender
 		want   string
 	}{
+		{name: "starter male", jobID: "starter", gender: character.GenderMale, want: "job_0_m"},
+		{name: "starter female", jobID: "starter", gender: character.GenderFemale, want: "job_0_f"},
+		{name: "starter invalid gender", jobID: "starter", gender: "", want: ""},
 		{name: "leading zero male", jobID: "job-01", gender: character.GenderMale, want: "job_1_m"},
 		{name: "two digit female", jobID: "job-12", gender: character.GenderFemale, want: "job_12_f"},
 		{name: "uppercase padded job rejected", jobID: " JOB-03 ", gender: character.GenderFemale, want: ""},
