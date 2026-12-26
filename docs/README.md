@@ -8,6 +8,7 @@ During Version 1.0 reconstruction, the original Party2 project defines game beha
 | [`architecture/`](architecture/) | Component boundaries and persistence contracts | Composition roots, public interfaces, migrations |
 | [`design/README.md`](design/README.md) | Game rules, formulas, and state transitions | Original CGI behavior and explicitly approved changes |
 | [`development/`](development/) | Repository workflows and validation | Makefile, scripts, hooks, CI |
+| [`operations/`](operations/) | Deploying and upgrading the published image | Publish workflow, Dockerfile, migrations, a started example |
 | [`migration/legacy-cgi-mapping.md`](migration/legacy-cgi-mapping.md) | Navigation from legacy behavior to reconstruction targets | Legacy script, current source, and owning design documents |
 | [`migration/feature-inventory.md`](migration/feature-inventory.md) | Frozen reconstruction snapshot at its stated date/revision | Historical evidence; consult open Issues for current gaps |
 | GitHub Issues, labels and milestones | Current gaps, limitations and planned work | Open ticket state and native dependencies |

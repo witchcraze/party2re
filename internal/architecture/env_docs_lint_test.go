@@ -19,8 +19,8 @@ const (
 	envDocsRequiredHeading = "## Required variables"
 	envDocsOptionalHeading = "## Optional variables"
 	envDocsRequiredMarker  = "**Required**"
-	envDocsComposeFile     = "README.md"
-	envDocsComposeHeading  = "### Docker Compose での起動例"
+	envDocsComposeFile     = "docs/operations/deployment.md"
+	envDocsComposeHeading  = "## Docker Compose example"
 	envDocsIgnore          = "//lint:ignore env-docs"
 )
 
