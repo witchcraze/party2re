@@ -399,6 +399,8 @@ func TestRunVictoryNoticesShareTheNPCRow(t *testing.T) {
 	row := runhost.LogRow{Entry: placelog.Entry{SpeakerKind: placelog.SpeakerNPC}, Narration: slices.Concat([]runhost.LoggedNarration{
 		{Kind: corebattle.NarrateMonsterRose, Actor: hero, Name: "スライム"},
 		{Kind: corebattle.NarrateMonsterJoined, Actor: hero, Name: "スライム"},
+		{Kind: corebattle.NarrateMonsterBookCompleted, Actor: hero, Name: "スライム"},
+		{Kind: corebattle.NarrateMonsterBookRegistered, Actor: hero, Name: "スライム"},
 		{Kind: corebattle.NarrateSkillOrb, Item: "スキルの宝珠"},
 		{Kind: corebattle.NarrateLevelUp, Actor: hero, Amount: 2},
 	}, gains, []runhost.LoggedNarration{{Kind: corebattle.NarrateSkillLearned, Actor: hero, Name: "ためる"}})}
@@ -407,7 +409,7 @@ func TestRunVictoryNoticesShareTheNPCRow(t *testing.T) {
 	}, gains)}
 	got := runLogEntries([]runhost.LogRow{row, stock})
 	const total = "ＨＰ＋5 ＭＰ＋4 攻撃力＋3 守備力＋2 素早さ＋1 "
-	if got[0].Name != "スライム" || got[0].Text != "倒れたスライムが身を起こし、こちらへ歩み寄ってきた。スライムは仲間になりたそうに、Heroのモンスター預かり所へと駆けていった。スキルの宝珠が光を放った。HeroはLv.2に上がった！"+total+"\nHeroはためるを習得した！" {
+	if got[0].Name != "スライム" || got[0].Text != "倒れたスライムが身を起こし、こちらへ歩み寄ってきた。スライムは仲間になりたそうに、Heroのモンスター預かり所へと駆けていった。Heroのモンスターブックに全種類がそろいました！\nモンスターブックにスライムが加わりました。スキルの宝珠が光を放った。HeroはLv.2に上がった！"+total+"\nHeroはためるを習得した！" {
 		t.Errorf("tame and level-up row: %q %q", got[0].Name, got[0].Text)
 	}
 	if got[1].Text != "スキルの宝珠が光を放った。\nHeroはLv.4に上がった！"+total {

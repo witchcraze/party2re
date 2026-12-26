@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 	"testing"
 	"time"
 
@@ -61,8 +62,8 @@ type collectionRecordCall struct {
 	Category    string
 }
 
-func (m *mockCollectionRecorder) RecordMonsterDefeat(context.Context, string, collection.DefeatedMonsterRecord) error {
-	return nil
+func (m *mockCollectionRecorder) RecordMonsterDefeat(context.Context, string, collection.DefeatedMonsterRecord) (bool, error) {
+	return false, nil
 }
 
 func (m *mockCollectionRecorder) GetMonsterBook(context.Context, string) ([]collection.MonsterBookEntry, error) {
@@ -85,19 +86,19 @@ func (m *mockCollectionRecorder) IsCompleted(context.Context, string, collection
 	return false, nil
 }
 
-func (m *mockCollectionRecorder) RecordHeldItems(ctx context.Context, charID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) error {
+func (m *mockCollectionRecorder) RecordHeldItems(ctx context.Context, charID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) ([]string, error) {
 	var opts []collection.Option
 	if m.catalog != nil {
 		opts = append(opts, collection.WithItemDefinitionProvider(m.catalog))
 	}
 	svc, err := collection.NewService(m, 0, 0, opts...)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	return svc.RecordHeldItems(ctx, charID, inv, fallbackNames...)
 }
 
-func (m *mockCollectionRecorder) RecordItemDiscovered(_ context.Context, charID, itemID, itemName string, category coreitem.CollectionCategory) error {
+func (m *mockCollectionRecorder) RecordItemDiscovered(_ context.Context, charID, itemID, itemName string, category coreitem.CollectionCategory) (bool, error) {
 	m.records = append(m.records, fmt.Sprintf("%s:%s:%s", charID, itemID, category))
 	m.calls = append(m.calls, collectionRecordCall{
 		CharacterID: charID,
@@ -105,7 +106,7 @@ func (m *mockCollectionRecorder) RecordItemDiscovered(_ context.Context, charID,
 		ItemName:    itemName,
 		Category:    string(category),
 	})
-	return m.err
+	return m.err == nil, m.err
 }
 
 type mockHelperProvider struct {
@@ -473,7 +474,7 @@ func TestOracleService_BuyCostumeItem(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuyCostumeItem failed: %v", err)
 	}
-	if res.DeliveredTo != "inventory" || res.ItemName != "ピンクスカート" || res.Price != 300 {
+	if res.DeliveredTo != "inventory" || res.ItemName != "ピンクスカート" || res.Price != 300 || !slices.Equal(res.Registered, []string{"ピンクスカート"}) {
 		t.Errorf("unexpected buy result: %+v", res)
 	}
 

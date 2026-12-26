@@ -31,6 +31,7 @@ func toMonsterTames(results map[string][]battle.MonsterTameResult) map[string][]
 					{Kind: corebattle.NarrateMonsterJoined, Actor: actor, Name: result.MonsterName},
 				})
 			}
+			result.Registered, result.Completed = false, false // The run log announces these.
 			response[id] = append(response[id], monsterTameResponse{MonsterTameResult: result, Message: message})
 		}
 	}

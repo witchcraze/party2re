@@ -139,6 +139,7 @@ func (s *Service) Wish(ctx context.Context, characterID string, itemID string) (
 		}
 
 		deliveredTo := "inventory"
+		var registered []string
 
 		if !inv.IsFull(itemID) {
 			inst, err := coreitem.NewInstance(itemID, 1)
@@ -152,7 +153,7 @@ func (s *Service) Wish(ctx context.Context, characterID string, itemID string) (
 				return err
 			}
 			if s.collector != nil {
-				if err := s.collector.RecordHeldItems(txCtx, char.ID, inv); err != nil {
+				if registered, err = s.collector.RecordHeldItems(txCtx, char.ID, inv); err != nil {
 					return err
 				}
 			}
@@ -186,6 +187,7 @@ func (s *Service) Wish(ctx context.Context, characterID string, itemID string) (
 			ItemID:        itemDef.ID,
 			ItemName:      itemDef.Name,
 			DeliveredTo:   deliveredTo,
+			Registered:    registered,
 		}
 		return nil
 	})

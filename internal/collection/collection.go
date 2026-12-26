@@ -85,11 +85,12 @@ type CompletionProgress struct {
 }
 
 type Repository interface {
-	RecordMonsterDefeat(ctx context.Context, characterID string, record DefeatedMonsterRecord) error
+	// RecordMonsterDefeat and RecordItemDiscovered report whether the entry is new.
+	RecordMonsterDefeat(ctx context.Context, characterID string, record DefeatedMonsterRecord) (bool, error)
 	GetMonsterBook(ctx context.Context, characterID string) ([]MonsterBookEntry, error)
 	GetMonsterBookCount(ctx context.Context, characterID string) (int, error)
 
-	RecordItemDiscovered(ctx context.Context, characterID, itemID, itemName string, category item.CollectionCategory) error
+	RecordItemDiscovered(ctx context.Context, characterID, itemID, itemName string, category item.CollectionCategory) (bool, error)
 	GetItemCollection(ctx context.Context, characterID, category string) ([]ItemCollectionEntry, error)
 
 	// MarkCompleted records 100% completion milestone for a collection kind (e.g. "monster_book", "item").
@@ -186,13 +187,15 @@ func (s *Service) SetLegendInductor(inductor LegendInductor) {
 	s.legend = inductor
 }
 
-func (s *Service) RecordMonsterDefeat(ctx context.Context, characterID string, record DefeatedMonsterRecord) error {
+// RecordMonsterDefeat reports whether the monster is new to the book and
+// whether it completed the book.
+func (s *Service) RecordMonsterDefeat(ctx context.Context, characterID string, record DefeatedMonsterRecord) (added, completed bool, err error) {
 	if characterID == "" {
-		return ErrInvalidCharacterID
+		return false, false, ErrInvalidCharacterID
 	}
 	storageID := cmp.Or(record.SpeciesID, record.MonsterID)
 	if storageID == "" {
-		return ErrInvalidMonsterID
+		return false, false, ErrInvalidMonsterID
 	}
 	record.MonsterID = storageID
 	if record.Strong == 0 && (record.HP > 0 || record.Attack > 0 || record.Defense > 0 || record.Agility > 0) {
@@ -201,10 +204,12 @@ func (s *Service) RecordMonsterDefeat(ctx context.Context, characterID string, r
 	if record.Icon == "" {
 		record.Icon = deriveMonsterIcon(storageID)
 	}
-	if err := s.repo.RecordMonsterDefeat(ctx, characterID, record); err != nil {
-		return err
+	added, err = s.repo.RecordMonsterDefeat(ctx, characterID, record)
+	if err != nil {
+		return false, false, err
 	}
-	return s.checkMonsterBookCompletion(ctx, characterID)
+	completed, err = s.checkMonsterBookCompletion(ctx, characterID)
+	return added, completed, err
 }
 
 // CalculateStrong calculates combat strength metric matching legacy Perl CGI (party2/lib/_battle.cgi:1380-1383):
@@ -253,19 +258,21 @@ func (s *Service) itemCatalog() (item.DefinitionProvider, error) {
 	return item.DefaultCatalog()
 }
 
-func (s *Service) recordItem(ctx context.Context, characterID, itemID, name string, handKind int) error {
+func (s *Service) recordItem(ctx context.Context, characterID, itemID, name string, handKind int) (bool, error) {
 	category := item.LegacyCollectionCategory(handKind)
-	if err := s.repo.RecordItemDiscovered(ctx, characterID, itemID, name, category); err != nil {
-		return err
+	added, err := s.repo.RecordItemDiscovered(ctx, characterID, itemID, name, category)
+	if err != nil {
+		return false, err
 	}
 	switch category {
 	case item.CollectionWeapon:
-		return s.checkWeaponCollectionCompletion(ctx, characterID)
+		err = s.checkWeaponCollectionCompletion(ctx, characterID)
 	case item.CollectionArmor:
-		return s.checkArmorCollectionCompletion(ctx, characterID)
+		err = s.checkArmorCollectionCompletion(ctx, characterID)
 	default:
-		return s.checkItemCollectionCompletion(ctx, characterID)
+		err = s.checkItemCollectionCompletion(ctx, characterID)
 	}
+	return added, err
 }
 
 func parseItemNumber(itemID string) (int, bool) {

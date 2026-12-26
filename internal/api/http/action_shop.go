@@ -128,7 +128,7 @@ func shopCommands() Option {
 			if err != nil {
 				return shopPurchaseResponse{}, err
 			}
-			message := lines.hand(res.ItemName, res.Character.Name)
+			message := lines.hand(res.ItemName, res.Character.Name) + registeredNotice(res.Registered)
 			if res.TransferredToDepot {
 				message = lines.depot(res.ItemName, res.Character.Name)
 			}

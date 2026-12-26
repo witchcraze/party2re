@@ -69,7 +69,7 @@ func WithEventPlaza(service EventPlazaService) Option {
 			if err != nil {
 				return EventPlazaBuyResult{}, err
 			}
-			message := fmt.Sprintf("%s、お受け取りください。毎度どうも！", bought.Item.Name)
+			message := fmt.Sprintf("%s、お受け取りください。毎度どうも！", bought.Item.Name) + registeredNotice(bought.Registered)
 			if bought.TransferredToDepot {
 				message = fmt.Sprintf("%sなら預かり所に届けました。%sさん、そちらでお受け取りくださいね。", bought.Item.Name, char.Name)
 			}

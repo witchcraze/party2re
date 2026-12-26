@@ -34,7 +34,11 @@ func (f *oracleFixture) GetOracleStatus(context.Context, string) (*store.OracleS
 
 func (f *oracleFixture) BuyCostumeItem(ctx context.Context, actor string, itemNo int) (*store.CostumeBuyResult, error) {
 	_, err := f.execute(ctx, actor, 0)
-	return &store.CostumeBuyResult{ItemNo: itemNo, ItemName: "ネコミミメイド", Price: 300, DeliveredTo: f.deliveredTo}, err
+	res := &store.CostumeBuyResult{ItemNo: itemNo, ItemName: "ネコミミメイド", Price: 300, DeliveredTo: f.deliveredTo}
+	if f.deliveredTo == string(depot.DeliveredToInventory) {
+		res.Registered = []string{"旅人の服"}
+	}
+	return res, err
 }
 
 func (f *oracleFixture) BuyHomeWallpaper(ctx context.Context, actor, wallpaper string) (*store.HomeWallpaperResult, error) {
@@ -119,7 +123,7 @@ func TestOracleTownListOmitsTheBlackMarket(t *testing.T) {
 
 func TestOraclePurchaseReplies(t *testing.T) {
 	for _, tc := range []struct{ action, params, deliveredTo, actor, want string }{
-		{"oracle_buy", `{"item_no":47}`, string(depot.DeliveredToInventory), "＠かう>ネコミミメイド", "ネコミミメイドだね。さあ、受け取りな"},
+		{"oracle_buy", `{"item_no":47}`, string(depot.DeliveredToInventory), "＠かう>ネコミミメイド", "ネコミミメイドだね。さあ、受け取りな\nアイテム図鑑に旅人の服が加わりました。"},
 		{"oracle_buy", `{"item_no":47}`, string(depot.DeliveredToDepot), "＠かう>ネコミミメイド", "ネコミミメイドは勇者の預かり所へ届けておいたよん"},
 		{"oracle_wallpaper", `{"wallpaper":"goods"}`, "", "＠かべがみ>goods", "勇者の自宅の壁紙を「goods」に仕上げておいたよん"},
 	} {

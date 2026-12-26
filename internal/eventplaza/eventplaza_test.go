@@ -148,17 +148,19 @@ type mockCollectionRecorder struct {
 	err      error
 }
 
-func (m *mockCollectionRecorder) RecordHeldItems(_ context.Context, _ string, inv coreinventory.Inventory, _ ...map[string]string) error {
+func (m *mockCollectionRecorder) RecordHeldItems(_ context.Context, _ string, inv coreinventory.Inventory, _ ...map[string]string) ([]string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.err != nil {
-		return m.err
+		return nil, m.err
 	}
+	var added []string
 	for _, held := range inv.Items {
+		added = append(added, held.DefinitionID)
 		m.recorded = append(m.recorded, held.DefinitionID)
 		m.calls = append(m.calls, held.DefinitionID)
 	}
-	return nil
+	return added, nil
 }
 
 func TestCatalogLoading_ParityWithLegacyCGI(t *testing.T) {
@@ -318,6 +320,9 @@ func TestPurchaseBazaarItem_InventoryAndDepotRouting(t *testing.T) {
 
 	if len(recorderMock.calls) != 1 || recorderMock.calls[0] != "item-072" {
 		t.Errorf("expected item-072 recorded, got %+v", recorderMock.calls)
+	}
+	if !slices.Equal(res.Registered, []string{"item-072"}) {
+		t.Errorf("registered = %v", res.Registered)
 	}
 
 	// 2. Second purchase while consumable slot is now occupied -> Delivered to Depot (must NOT record collection)

@@ -20,42 +20,42 @@ const (
 // The Hall of Fame induction (LegendInductor) is a mandatory persistent milestone and must succeed
 // before marking completion. If legend induction fails, completion is not finalized and the error
 // is returned to the caller so the failure is never masked as success.
-// The trajectory entry and news are written only when newly completed.
-func (s *Service) completeMilestone(ctx context.Context, characterID string, kind CompletionKind, legendCategory, formatMsg string) error {
+// The trajectory entry and news are written only when newly completed, which it reports.
+func (s *Service) completeMilestone(ctx context.Context, characterID string, kind CompletionKind, legendCategory, formatMsg string) (bool, error) {
 	s.milestoneMu.Lock()
 	defer s.milestoneMu.Unlock()
 
 	completed, err := s.repo.IsCompleted(ctx, characterID, kind)
 	if err != nil {
-		return fmt.Errorf("check %s completion: %w", kind, err)
+		return false, fmt.Errorf("check %s completion: %w", kind, err)
 	}
 	if completed {
-		return nil
+		return false, nil
 	}
 	if s.legend != nil {
 		if err := s.legend.RecordLegend(ctx, legendCategory, characterID); err != nil {
-			return fmt.Errorf("record legend for %s (%s): %w", kind, legendCategory, err)
+			return false, fmt.Errorf("record legend for %s (%s): %w", kind, legendCategory, err)
 		}
 	}
 	newlyCompleted, err := s.repo.MarkCompleted(ctx, characterID, kind)
 	if err != nil {
-		return fmt.Errorf("mark %s completed: %w", kind, err)
+		return false, fmt.Errorf("mark %s completed: %w", kind, err)
 	}
 	if newlyCompleted {
 		if err := s.memories.Record(ctx, characterID, corecharacter.MemoryCompletion, completionMemories[kind]); err != nil {
-			return fmt.Errorf("record %s memory: %w", kind, err)
+			return false, fmt.Errorf("record %s memory: %w", kind, err)
 		}
 	}
 	if newlyCompleted && s.newsPub != nil {
 		char, err := s.charRepo.FindByID(ctx, characterID)
 		if err != nil {
-			return fmt.Errorf("find character for %s news: %w", kind, err)
+			return false, fmt.Errorf("find character for %s news: %w", kind, err)
 		}
 		if err := s.newsPub.PublishNews(ctx, "collection", fmt.Sprintf(formatMsg, char.Name)); err != nil {
-			return fmt.Errorf("publish %s news: %w", kind, err)
+			return false, fmt.Errorf("publish %s news: %w", kind, err)
 		}
 	}
-	return nil
+	return newlyCompleted, nil
 }
 
 // completionMemories are the legacy trajectory lines per completion kind.
@@ -66,16 +66,16 @@ var completionMemories = map[CompletionKind]string{
 	CompletionItem:        "Item Complete!!",
 }
 
-func (s *Service) checkMonsterBookCompletion(ctx context.Context, characterID string) error {
+func (s *Service) checkMonsterBookCompletion(ctx context.Context, characterID string) (bool, error) {
 	if s.totalMonsters <= 0 {
-		return nil
+		return false, nil
 	}
 	count, err := s.repo.GetMonsterBookCount(ctx, characterID)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if count < s.totalMonsters {
-		return nil
+		return false, nil
 	}
 	return s.completeMilestone(ctx, characterID, CompletionMonsterBook, "comp_mon", "%sのモンスターブックに全種類がそろいました。")
 }
@@ -91,7 +91,8 @@ func (s *Service) checkWeaponCollectionCompletion(ctx context.Context, character
 	if !progress.IsCompleted {
 		return nil
 	}
-	return s.completeMilestone(ctx, characterID, CompletionWeapon, "comp_wea", "%sの武器図鑑に全種類がそろいました。")
+	_, err = s.completeMilestone(ctx, characterID, CompletionWeapon, "comp_wea", "%sの武器図鑑に全種類がそろいました。")
+	return err
 }
 
 func (s *Service) checkArmorCollectionCompletion(ctx context.Context, characterID string) error {
@@ -105,7 +106,8 @@ func (s *Service) checkArmorCollectionCompletion(ctx context.Context, characterI
 	if !progress.IsCompleted {
 		return nil
 	}
-	return s.completeMilestone(ctx, characterID, CompletionArmor, "comp_arm", "%sの防具図鑑に全種類がそろいました。")
+	_, err = s.completeMilestone(ctx, characterID, CompletionArmor, "comp_arm", "%sの防具図鑑に全種類がそろいました。")
+	return err
 }
 
 func (s *Service) checkItemCollectionCompletion(ctx context.Context, characterID string) error {
@@ -119,5 +121,6 @@ func (s *Service) checkItemCollectionCompletion(ctx context.Context, characterID
 	if !progress.IsCompleted {
 		return nil
 	}
-	return s.completeMilestone(ctx, characterID, CompletionItem, "comp_ite", "%sのアイテム図鑑に全種類がそろいました。")
+	_, err = s.completeMilestone(ctx, characterID, CompletionItem, "comp_ite", "%sのアイテム図鑑に全種類がそろいました。")
+	return err
 }

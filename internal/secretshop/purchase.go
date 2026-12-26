@@ -21,6 +21,8 @@ type PurchaseResult struct {
 	RemainingGold       int    `json:"remaining_gold"`
 	InventoryInstanceID string `json:"inventory_instance_id"`
 	TransferredToDepot  bool   `json:"transferred_to_depot"`
+	// Registered names the held items this purchase newly entered in the item collection.
+	Registered []string `json:"-"`
 }
 
 // PurchaseItem buys one unit, as legacy ＠かう does (secret.cgi kau): into the
@@ -35,6 +37,7 @@ func (s *Service) PurchaseItem(ctx context.Context, characterID string, itemID s
 		totalPrice         int
 		grantedID          string
 		transferredToDepot bool
+		registered         []string
 	)
 
 	res, err := s.economy.ExecuteTransaction(ctx, economy.TransactionRequest{
@@ -81,7 +84,7 @@ func (s *Service) PurchaseItem(ctx context.Context, characterID string, itemID s
 			grantedID = newInst.ID
 
 			if s.collectionRecorder != nil {
-				if err := s.collectionRecorder.RecordHeldItems(tc, tc.Character.ID, tc.Inventory); err != nil {
+				if registered, err = s.collectionRecorder.RecordHeldItems(tc, tc.Character.ID, tc.Inventory); err != nil {
 					return err
 				}
 			}
@@ -131,5 +134,6 @@ func (s *Service) PurchaseItem(ctx context.Context, characterID string, itemID s
 		RemainingGold:       res.Character.Money,
 		InventoryInstanceID: grantedID,
 		TransferredToDepot:  transferredToDepot,
+		Registered:          registered,
 	}, nil
 }

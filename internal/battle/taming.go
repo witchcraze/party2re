@@ -16,6 +16,9 @@ type MonsterTameResult struct {
 	Success     bool   `json:"success"`
 	BoxFull     bool   `json:"box_full"`
 	TamerName   string `json:"tamer_name"`
+	// Registered: the monster is new to the book; Completed: it completed the book.
+	Registered bool `json:"registered,omitempty"`
+	Completed  bool `json:"completed,omitempty"`
 }
 
 // MonsterTamer handles saving a tamed monster to storage.
@@ -63,9 +66,10 @@ type DefeatedMonsterRecord struct {
 	GoldReward       int
 }
 
-// MonsterDefeatRecorder registers defeated monsters into the monster book.
+// MonsterDefeatRecorder registers defeated monsters into the monster book and
+// reports whether the entry is new and whether it completed the book.
 type MonsterDefeatRecorder interface {
-	RecordMonsterDefeat(ctx context.Context, characterID string, record DefeatedMonsterRecord) error
+	RecordMonsterDefeat(ctx context.Context, characterID string, record DefeatedMonsterRecord) (added, completed bool, err error)
 }
 
 // Strong calculates combat strength metric matching legacy Perl CGI (party2/lib/_battle.cgi:1380-1383):

@@ -50,13 +50,14 @@ func (s *Service) deliverExplicitCaptures(ctx context.Context, char corecharacte
 		if err != nil && !full {
 			return err
 		}
+		var added, completed bool
 		if !full && s.monsterRecorder != nil {
-			if err := s.monsterRecorder.RecordMonsterDefeat(ctx, char.ID, m); err != nil {
+			if added, completed, err = s.monsterRecorder.RecordMonsterDefeat(ctx, char.ID, m); err != nil {
 				return err
 			}
 		}
 		resp.MonsterTames[char.ID] = append(resp.MonsterTames[char.ID], MonsterTameResult{
-			MonsterID: tameID, MonsterName: m.MonsterName, Success: !full, BoxFull: full, TamerName: char.Name,
+			MonsterID: tameID, MonsterName: m.MonsterName, Success: !full, BoxFull: full, TamerName: char.Name, Registered: added, Completed: completed,
 		})
 	}
 	return nil

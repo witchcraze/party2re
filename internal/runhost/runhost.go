@@ -355,6 +355,8 @@ type Effects struct {
 	Response          *LoggedOperation
 	ResponseNarration []LoggedNarration
 	Round             *RoundResult
+	// Registered names the held items a chest newly entered in the item collection.
+	Registered []string
 	// Settled writes the room's own records after the settler and before the
 	// retained-earnings claim (Rank 8).
 	Settled func(context.Context) error

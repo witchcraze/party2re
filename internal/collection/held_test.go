@@ -25,9 +25,9 @@ type heldMockRepo struct {
 	failAt int // 1-based call index to fail on when > 0
 }
 
-func (m *heldMockRepo) RecordItemDiscovered(ctx context.Context, charID, itemID, itemName string, category coreitem.CollectionCategory) error {
+func (m *heldMockRepo) RecordItemDiscovered(ctx context.Context, charID, itemID, itemName string, category coreitem.CollectionCategory) (bool, error) {
 	if m.err != nil && (m.failAt == 0 || len(m.calls)+1 >= m.failAt) {
-		return m.err
+		return false, m.err
 	}
 	m.calls = append(m.calls, heldCall{
 		CharacterID: charID,
@@ -74,7 +74,7 @@ func TestRecordHeldItems_DefaultCatalog(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := svc.RecordHeldItems(ctx, "char-1", inv1); err != nil {
+	if _, err := svc.RecordHeldItems(ctx, "char-1", inv1); err != nil {
 		t.Fatalf("RecordHeldItems(inv1) failed: %v", err)
 	}
 
@@ -90,7 +90,7 @@ func TestRecordHeldItems_DefaultCatalog(t *testing.T) {
 		if err := inv.Add(inst); err != nil {
 			t.Fatal(err)
 		}
-		if err := svc.RecordHeldItems(ctx, "char-1", inv); err != nil {
+		if _, err := svc.RecordHeldItems(ctx, "char-1", inv); err != nil {
 			t.Fatalf("RecordHeldItems(%s) failed: %v", id, err)
 		}
 	}
@@ -140,7 +140,7 @@ func TestRecordHeldItems_CustomCatalogAndFallbacks(t *testing.T) {
 		"weapon-01": "上書きされない名前",
 		"item-044":  "ピンクスカート",
 	}
-	if err := svc.RecordHeldItems(ctx, "char-2", inv, fallback); err != nil {
+	if _, err := svc.RecordHeldItems(ctx, "char-2", inv, fallback); err != nil {
 		t.Fatalf("RecordHeldItems failed: %v", err)
 	}
 
@@ -171,14 +171,14 @@ func TestRecordHeldItems_EmptyAndValidationAndErrorPropagation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.RecordHeldItems(ctx, "char-empty", emptyInv); err != nil {
+	if _, err := svc.RecordHeldItems(ctx, "char-empty", emptyInv); err != nil {
 		t.Fatalf("empty inventory returned error: %v", err)
 	}
 	if len(repo.calls) != 0 {
 		t.Fatalf("expected 0 calls for empty inventory, got %+v", repo.calls)
 	}
 
-	if err := svc.RecordHeldItems(ctx, "", emptyInv); !errors.Is(err, collection.ErrInvalidCharacterID) {
+	if _, err := svc.RecordHeldItems(ctx, "", emptyInv); !errors.Is(err, collection.ErrInvalidCharacterID) {
 		t.Fatalf("empty characterID = %v, want ErrInvalidCharacterID", err)
 	}
 
@@ -192,7 +192,7 @@ func TestRecordHeldItems_EmptyAndValidationAndErrorPropagation(t *testing.T) {
 		{ID: "2", DefinitionID: "armor-01", Quantity: 1},
 		{ID: "3", DefinitionID: "item-001", Quantity: 1},
 	}
-	if err := svc.RecordHeldItems(ctx, "char-fail", inv); !errors.Is(err, boom) {
+	if _, err := svc.RecordHeldItems(ctx, "char-fail", inv); !errors.Is(err, boom) {
 		t.Fatalf("RecordHeldItems error = %v, want %v", err, boom)
 	}
 	if len(repo.calls) != 1 || repo.calls[0].ItemID != "weapon-01" {
@@ -207,4 +207,52 @@ func mustDefName(t *testing.T, cat coreitem.DefinitionProvider, id string) strin
 		t.Fatalf("FindByID(%q): %v", id, err)
 	}
 	return def.Name
+}
+
+// Only new entries are named, in legacy hand order whatever the inventory order.
+func TestRecordHeldItems_ReturnsOnlyNewEntries(t *testing.T) {
+	ctx := context.Background()
+	svc, err := collection.NewService(&mockCollectionRepo{}, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog, err := coreitem.DefaultCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	hands := func(ids ...string) (inv coreinventory.Inventory) {
+		for _, id := range ids {
+			inv.Items = append(inv.Items, coreitem.Instance{DefinitionID: id, Quantity: 1})
+		}
+		return inv
+	}
+	for _, tc := range []struct{ held, want []string }{
+		{[]string{"armor-01"}, []string{"armor-01"}},
+		{[]string{"item-071", "armor-01", "weapon-01"}, []string{"weapon-01", "item-071"}},
+		{[]string{"item-071", "armor-01", "weapon-01"}, nil},
+	} {
+		var want []string
+		for _, id := range tc.want {
+			want = append(want, mustDefName(t, catalog, id))
+		}
+		if got, err := svc.RecordHeldItems(ctx, "char-1", hands(tc.held...)); err != nil || !slices.Equal(got, want) {
+			t.Fatalf("held %v: got %v, %v; want %v", tc.held, got, err, want)
+		}
+	}
+}
+
+func TestRecordMonsterDefeat_ReportsNewEntryAndCompletion(t *testing.T) {
+	svc, err := collection.NewService(&mockCollectionRepo{}, 2, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, tc := range []struct {
+		id               string
+		added, completed bool
+	}{{"monster-001", true, false}, {"monster-001", false, false}, {"monster-002", true, true}, {"monster-002", false, false}} {
+		added, completed, err := svc.RecordMonsterDefeat(context.Background(), "char-1", collection.DefeatedMonsterRecord{MonsterID: tc.id})
+		if err != nil || added != tc.added || completed != tc.completed {
+			t.Fatalf("defeat %d: added=%t completed=%t err=%v, want %t %t", i, added, completed, err, tc.added, tc.completed)
+		}
+	}
 }

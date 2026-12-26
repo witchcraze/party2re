@@ -123,17 +123,19 @@ type recordedItem struct {
 	ItemID      string
 }
 
-func (m *mockCollectionRecorder) RecordHeldItems(_ context.Context, characterID string, inv coreinventory.Inventory, _ ...map[string]string) error {
+func (m *mockCollectionRecorder) RecordHeldItems(_ context.Context, characterID string, inv coreinventory.Inventory, _ ...map[string]string) ([]string, error) {
 	if m.err != nil {
-		return m.err
+		return nil, m.err
 	}
+	var added []string
 	for _, held := range inv.Items {
+		added = append(added, held.DefinitionID)
 		m.calls = append(m.calls, recordedItem{
 			CharacterID: characterID,
 			ItemID:      held.DefinitionID,
 		})
 	}
-	return nil
+	return added, nil
 }
 
 func setupTest(t *testing.T, opts ...secretshop.Option) (*secretshop.Service, *mockCharacterRepo, *mockInventoryRepo, *secretshop.Catalog) {
@@ -491,6 +493,9 @@ func TestPurchaseItem_RecordsCollectionDiscovery(t *testing.T) {
 	}
 	if res.TransferredToDepot {
 		t.Fatal("expected item to be in inventory")
+	}
+	if !slices.Equal(res.Registered, []string{"item-010"}) {
+		t.Fatalf("registered = %v", res.Registered)
 	}
 
 	if len(recorder.calls) != 1 {

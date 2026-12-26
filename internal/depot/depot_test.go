@@ -181,17 +181,19 @@ type memoryCollectionRecorder struct {
 	err      error
 }
 
-func (m *memoryCollectionRecorder) RecordHeldItems(_ context.Context, _ string, inv coreinventory.Inventory, _ ...map[string]string) error {
+func (m *memoryCollectionRecorder) RecordHeldItems(_ context.Context, _ string, inv coreinventory.Inventory, _ ...map[string]string) ([]string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.err != nil {
-		return m.err
+		return nil, m.err
 	}
+	var added []string
 	for _, held := range inv.Items {
+		added = append(added, held.DefinitionID)
 		m.recorded = append(m.recorded, held.DefinitionID)
 		m.calls = append(m.calls, held.DefinitionID)
 	}
-	return nil
+	return added, nil
 }
 
 func TestCalculateCapacity(t *testing.T) {
@@ -515,7 +517,7 @@ func TestDepositAndWithdrawItem(t *testing.T) {
 	}
 
 	// Verify collection was recorded on withdrawal
-	if len(collector.recorded) != 1 || collector.recorded[0] != "item-001" {
+	if len(collector.recorded) != 1 || collector.recorded[0] != "item-001" || !slices.Equal(dep.Registered, collector.recorded) {
 		t.Errorf("expected item-001 recorded in collection, got %v", collector.recorded)
 	}
 

@@ -49,6 +49,7 @@ func (s *Service[R, P]) roomAction(ctx context.Context, run *R, cmd Command, req
 			boxes := []TreasureBox{*box}
 			UpdateTreasureDeliveries(boxes, chestResp)
 			*box = boxes[0]
+			result.Registered = chestResp.RegisteredItems[cmd.ActorID]
 			if drops := chestResp.InventoryDrops[cmd.ActorID]; len(drops) > 0 {
 				r.Actor(cmd.ActorID).SetHeldTool(drops[0].DefinitionID)
 			}

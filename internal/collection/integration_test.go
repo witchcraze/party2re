@@ -31,7 +31,7 @@ func TestCollectionServiceDatabaseIntegration(t *testing.T) {
 	}
 
 	// 2. Record monster defeats
-	_ = svc.RecordMonsterDefeat(ctx, char.ID, collection.DefeatedMonsterRecord{
+	_, _, _ = svc.RecordMonsterDefeat(ctx, char.ID, collection.DefeatedMonsterRecord{
 		MonsterID:        "mon_dragon",
 		MonsterName:      "Red Dragon",
 		Habitat:          "Volcano",
@@ -43,7 +43,7 @@ func TestCollectionServiceDatabaseIntegration(t *testing.T) {
 		ExperienceReward: 500,
 		GoldReward:       300,
 	})
-	_ = svc.RecordMonsterDefeat(ctx, char.ID, collection.DefeatedMonsterRecord{
+	_, _, _ = svc.RecordMonsterDefeat(ctx, char.ID, collection.DefeatedMonsterRecord{
 		MonsterID:        "mon_phoenix",
 		MonsterName:      "Phoenix",
 		Habitat:          "Peak",
@@ -122,7 +122,7 @@ func TestCollectionServiceDatabaseIntegration_VerifiedIconDeduplication(t *testi
 
 	// Two encounters of species monster-110 count as one discovery
 	// and preserve the first capture's immutable snapshot.
-	if err := svc.RecordMonsterDefeat(ctx, char.ID, collection.DefeatedMonsterRecord{
+	if _, _, err := svc.RecordMonsterDefeat(ctx, char.ID, collection.DefeatedMonsterRecord{
 		MonsterID:        "ordinary-08-monster-143",
 		SpeciesID:        "monster-110",
 		MonsterName:      "イタズラ妖精",
@@ -137,7 +137,7 @@ func TestCollectionServiceDatabaseIntegration_VerifiedIconDeduplication(t *testi
 	}); err != nil {
 		t.Fatalf("first capture failed: %v", err)
 	}
-	if err := svc.RecordMonsterDefeat(ctx, char.ID, collection.DefeatedMonsterRecord{
+	if _, _, err := svc.RecordMonsterDefeat(ctx, char.ID, collection.DefeatedMonsterRecord{
 		MonsterID:        "ex-26-boss-658",
 		SpeciesID:        "monster-110",
 		MonsterName:      "イタズラ妖精EX",
@@ -166,7 +166,7 @@ func TestCollectionServiceDatabaseIntegration_VerifiedIconDeduplication(t *testi
 	}
 
 	// Distinct supported icon counts separately and completes the 2-entry test book.
-	if err := svc.RecordMonsterDefeat(ctx, char.ID, collection.DefeatedMonsterRecord{
+	if _, _, err := svc.RecordMonsterDefeat(ctx, char.ID, collection.DefeatedMonsterRecord{
 		MonsterID:   "ordinary-08-monster-144",
 		SpeciesID:   "monster-111",
 		MonsterName: "別種妖精",
@@ -234,7 +234,7 @@ func TestCollectionServiceDatabaseIntegration_IconChangeAndPreGACoexistence(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.RecordMonsterDefeat(ctx, hatchChar.ID, collection.DefeatedMonsterRecord{
+	if _, _, err := svc.RecordMonsterDefeat(ctx, hatchChar.ID, collection.DefeatedMonsterRecord{
 		MonsterID:   "king2-boss-0",
 		SpeciesID:   "monster-710",
 		MonsterName: "暗黒竜",
@@ -243,7 +243,7 @@ func TestCollectionServiceDatabaseIntegration_IconChangeAndPreGACoexistence(t *t
 	}); err != nil {
 		t.Fatalf("pre-hatch capture failed: %v", err)
 	}
-	if err := svc.RecordMonsterDefeat(ctx, hatchChar.ID, collection.DefeatedMonsterRecord{
+	if _, _, err := svc.RecordMonsterDefeat(ctx, hatchChar.ID, collection.DefeatedMonsterRecord{
 		MonsterID:   "king2-boss-0",
 		SpeciesID:   "monster-712",
 		MonsterName: "暗黒竜",
@@ -271,7 +271,7 @@ func TestCollectionServiceDatabaseIntegration_IconChangeAndPreGACoexistence(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := collectionRepo.RecordMonsterDefeat(ctx, legacyChar.ID, collection.DefeatedMonsterRecord{
+	if _, err := collectionRepo.RecordMonsterDefeat(ctx, legacyChar.ID, collection.DefeatedMonsterRecord{
 		MonsterID:   "ordinary-08-monster-143",
 		MonsterName: "イタズラ妖精",
 		Habitat:     "森",
@@ -284,7 +284,7 @@ func TestCollectionServiceDatabaseIntegration_IconChangeAndPreGACoexistence(t *t
 	}
 	legendCallsBefore, memoriesBefore, newsBefore := legend.calls, memories, news
 
-	if err := svc.RecordMonsterDefeat(ctx, legacyChar.ID, collection.DefeatedMonsterRecord{
+	if _, _, err := svc.RecordMonsterDefeat(ctx, legacyChar.ID, collection.DefeatedMonsterRecord{
 		MonsterID:   "ex-26-boss-658",
 		SpeciesID:   "monster-110",
 		MonsterName: "イタズラ妖精",

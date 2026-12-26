@@ -30,8 +30,8 @@ type collectionLog struct {
 
 var errCollection = errors.New("collection unavailable")
 
-func (c *collectionLog) RecordMonsterDefeat(context.Context, string, collection.DefeatedMonsterRecord) error {
-	return nil
+func (c *collectionLog) RecordMonsterDefeat(context.Context, string, collection.DefeatedMonsterRecord) (bool, error) {
+	return false, nil
 }
 
 func (c *collectionLog) GetMonsterBook(context.Context, string) ([]collection.MonsterBookEntry, error) {
@@ -54,25 +54,25 @@ func (c *collectionLog) IsCompleted(context.Context, string, collection.Completi
 	return false, nil
 }
 
-func (c *collectionLog) RecordHeldItems(ctx context.Context, charID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) error {
+func (c *collectionLog) RecordHeldItems(ctx context.Context, charID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) ([]string, error) {
 	svc, err := collection.NewService(c, 0, 0)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	return svc.RecordHeldItems(ctx, charID, inv, fallbackNames...)
 }
 
-func (c *collectionLog) RecordItemDiscovered(_ context.Context, characterID, itemID, _ string, _ item.CollectionCategory) error {
+func (c *collectionLog) RecordItemDiscovered(_ context.Context, characterID, itemID, _ string, _ item.CollectionCategory) (bool, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.fail {
-		return errCollection
+		return false, errCollection
 	}
 	if c.items == nil {
 		c.items = map[string][]string{}
 	}
 	c.items[characterID] = append(c.items[characterID], itemID)
-	return nil
+	return true, nil
 }
 
 func (c *collectionLog) of(id string) []string {
@@ -168,6 +168,10 @@ func TestRunMap0TreasureDeliversOnce(t *testing.T) {
 	}
 	if got := f.handItems(t, 0); !reflect.DeepEqual(got, []string{"item-001"}) || !reflect.DeepEqual(log.of(f.actors[0].ID), []string{"item-001"}) {
 		t.Fatal("hand or collection", got, log.of(f.actors[0].ID))
+	}
+	rows := f.run(t, runID).Log
+	if got := rows[len(rows)-1].Treasure; got == nil || !reflect.DeepEqual(got.Registered, []string{first.Box.ItemName}) {
+		t.Fatalf("treasure row = %+v, want the registered %s", got, first.Box.ItemName)
 	}
 	f.restart(t)
 	if again, err := f.svc.Command(ctx, failed); err != nil || !reflect.DeepEqual(again, first) || len(f.handItems(t, 0)) != 1 {

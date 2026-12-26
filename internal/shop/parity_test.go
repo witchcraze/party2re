@@ -26,11 +26,13 @@ type mockCollectionRecorder struct {
 	recorded []string
 }
 
-func (m *mockCollectionRecorder) RecordHeldItems(_ context.Context, _ string, inv coreinventory.Inventory, _ ...map[string]string) error {
+func (m *mockCollectionRecorder) RecordHeldItems(_ context.Context, _ string, inv coreinventory.Inventory, _ ...map[string]string) ([]string, error) {
+	var added []string
 	for _, held := range inv.Items {
+		added = append(added, held.DefinitionID)
 		m.recorded = append(m.recorded, held.DefinitionID)
 	}
-	return nil
+	return added, nil
 }
 
 func setupParityTest(t *testing.T) (*shop.Service, *characterRepoStub, *inventoryRepoStub, *depotRepoStub, *mockHelperProvider, *mockCollectionRecorder) {

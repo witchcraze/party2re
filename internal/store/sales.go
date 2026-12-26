@@ -116,7 +116,7 @@ func (s *Service) listItem(ctx context.Context, depotItemInstanceID string, sale
 			return err
 		}
 		if s.collection != nil {
-			if err := s.collection.RecordHeldItems(txCtx, characterID, inv); err != nil {
+			if sale.Registered, err = s.collection.RecordHeldItems(txCtx, characterID, inv); err != nil {
 				return err
 			}
 		}

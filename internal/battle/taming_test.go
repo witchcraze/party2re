@@ -71,13 +71,13 @@ type mockMonsterDefeatRecorder struct {
 	err     error
 }
 
-func (m *mockMonsterDefeatRecorder) RecordMonsterDefeat(ctx context.Context, characterID string, record battle.DefeatedMonsterRecord) error {
+func (m *mockMonsterDefeatRecorder) RecordMonsterDefeat(ctx context.Context, characterID string, record battle.DefeatedMonsterRecord) (added, completed bool, err error) {
 	if m.err != nil {
-		return m.err
+		return false, false, m.err
 	}
 	m.calls = append(m.calls, characterID+":"+record.MonsterID+":"+record.MonsterName+":"+record.Habitat)
 	m.records = append(m.records, record)
-	return nil
+	return true, false, nil
 }
 
 func TestStrongAndIsStrong(t *testing.T) {

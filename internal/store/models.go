@@ -93,6 +93,8 @@ type Sale struct {
 	WishItemDefinitionID string    `json:"-"`
 	WishItemName         string    `json:"wish_item_name"`
 	CreatedAt            time.Time `json:"created_at"`
+	// Registered names the held items this listing newly entered in the item collection.
+	Registered []string `json:"-"`
 }
 
 type Interior struct {

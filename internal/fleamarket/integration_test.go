@@ -28,22 +28,22 @@ type testFleaCollectionRecorder struct {
 	records []string
 }
 
-func (r *testFleaCollectionRecorder) RecordHeldItems(ctx context.Context, charID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) error {
+func (r *testFleaCollectionRecorder) RecordHeldItems(ctx context.Context, charID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) ([]string, error) {
 	svc, err := collection.NewService(r, 0, 0)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	return svc.RecordHeldItems(ctx, charID, inv, fallbackNames...)
 }
 
-func (r *testFleaCollectionRecorder) RecordItemDiscovered(_ context.Context, characterID, itemID, itemName string, category item.CollectionCategory) error {
+func (r *testFleaCollectionRecorder) RecordItemDiscovered(_ context.Context, characterID, itemID, itemName string, category item.CollectionCategory) (bool, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.err != nil {
-		return r.err
+		return false, r.err
 	}
 	r.records = append(r.records, fmt.Sprintf("%s:%s:%s:%s", characterID, itemID, itemName, category))
-	return nil
+	return true, nil
 }
 
 type sqlFleaPaymentHolder struct {

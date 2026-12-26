@@ -8,11 +8,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/witchcraze/party2re/internal/altar"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/secretshop"
 	"github.com/witchcraze/party2re/internal/shop"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
@@ -64,7 +66,12 @@ type shopCommandService struct {
 	ShopService
 	batch      []shop.BatchPurchaseItemRequest
 	synthesize string
+	registered []string
 	err        error
+}
+
+func (s *shopCommandService) PurchaseInShop(context.Context, string, shop.ShopType, string) (shop.PurchaseResult, error) {
+	return shop.PurchaseResult{ItemName: "銅の剣", Registered: s.registered}, s.err
 }
 
 func (s *shopCommandService) BatchPurchase(_ context.Context, _ string, kind shop.ShopType, items []shop.BatchPurchaseItemRequest) (shop.BatchPurchaseResult, error) {
@@ -334,4 +341,29 @@ func TestShopPurchaseAtZeroGoldReturnsServiceRejection(t *testing.T) {
 		t.Fatalf("expected 400 SHOP_INSUFFICIENT_FUNDS without writes: status=%d writes=%d items=%d money=%d body=%s", status, f.writes, len(f.inv.Items), f.char.Money, raw)
 	}
 	assertGatewayContext(t, raw)
+}
+
+// add_collection's line follows only a purchase that registered something (weapon.cgi:69–73).
+func TestShopPurchaseNamesRegisteredItems(t *testing.T) {
+	hand := shopLines[shop.ShopTypeWeapon].hand("銅の剣", "Hero")
+	for _, tc := range []struct {
+		registered []string
+		want       string
+	}{{[]string{"銅の剣"}, hand + "\nアイテム図鑑に銅の剣が加わりました。"}, {nil, hand}} {
+		_, store, router := shopSceneRouter(t, func(h *Handler) {
+			h.shops = &shopCommandService{ShopService: h.shops, registered: tc.registered}
+		})
+		store.selection = playercontext.Selection{Destination: "shop_weapon"}
+		status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"shop_purchase","params":{"shop_type":"weapon","item_definition_id":"weapon-02"}}`, nil)
+		if got := tavernResult[shopPurchaseResponse](t, raw); status != 200 || got.NPCMessage != tc.want {
+			t.Fatalf("%d %s", status, raw)
+		}
+	}
+	secret := toSecretShopPurchaseResponse(&secretshop.PurchaseResult{Registered: []string{"銅の剣"}})
+	wish := altarWishReply(altar.WishResult{DeliveredTo: "inventory", Registered: []string{"銅の剣"}})
+	for _, reply := range []string{secret.placeEcho().reply, secret.NPCMessage, wish.placeEcho().reply} {
+		if !strings.HasSuffix(reply, "\nアイテム図鑑に銅の剣が加わりました。") {
+			t.Errorf("reply %q does not name the registration", reply)
+		}
+	}
 }

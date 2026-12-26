@@ -90,7 +90,7 @@ func (r WishingWellExchangeResult) placeEcho() commandEcho {
 const altarAwakeningReply = "殻を破れ、不死鳥よ！　再びその翼で天を渡れ！"
 
 func altarWishReply(res altar.WishResult) AltarWishResult {
-	msg := res.ItemName + "をお選びですね。冒険の途中でお使いなさい。異世界への道が開きます。"
+	msg := res.ItemName + "をお選びですね。冒険の途中でお使いなさい。異世界への道が開きます。" + registeredNotice(res.Registered)
 	if res.DeliveredTo == "depot" {
 		msg = fmt.Sprintf("%sは%sの預かり所に届けました。冒険の途中でお使いなさい。異世界への道が開きます。", res.ItemName, res.CharacterName)
 	}

@@ -58,7 +58,11 @@ func (f *plazaFixture) PurchaseBazaarItem(ctx context.Context, actor, itemID str
 	if _, err := f.execute(ctx, actor, 0); err != nil {
 		return eventplaza.BazaarPurchaseResult{}, err
 	}
-	return eventplaza.BazaarPurchaseResult{Item: plazaHerb, RemainingGold: 400, TransferredToDepot: f.depot}, nil
+	res := eventplaza.BazaarPurchaseResult{Item: plazaHerb, RemainingGold: 400, TransferredToDepot: f.depot}
+	if !f.depot {
+		res.Registered = []string{"旅人の服"}
+	}
+	return res, nil
 }
 
 func newPlazaFixture(t *testing.T, tier, nextTier int) *plazaFixture {
@@ -129,7 +133,7 @@ func TestEventPlazaBuyUsesTheTierBeforeItsVisit(t *testing.T) {
 	for _, tc := range []struct {
 		depot bool
 		reply string
-	}{{false, "魔法の粉、お受け取りください。毎度どうも！"}, {true, "魔法の粉なら預かり所に届けました。勇者さん、そちらでお受け取りくださいね。"}} {
+	}{{false, "魔法の粉、お受け取りください。毎度どうも！\nアイテム図鑑に旅人の服が加わりました。"}, {true, "魔法の粉なら預かり所に届けました。勇者さん、そちらでお受け取りくださいね。"}} {
 		f := newPlazaFixture(t, 1, 0)
 		f.depot = tc.depot
 		_, router := f.router(t, "eventplaza")

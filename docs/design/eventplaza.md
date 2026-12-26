@@ -6,7 +6,6 @@ The Event Plaza (`internal/eventplaza`, legacy `lib/event.cgi`) is the town plaz
 
 - **The count precedes the cleanup.** `party.cgi:17–29` loads `lib/event.cgi` before `read_member`, so each request selects the merchant from the raw stored rows: expired and duplicate rows still count, the request's own refresh does not, and the merchant's own row counts for the next request. A cleaned-count rule must not silently replace this. Every command, rejected ones included, is a visit ([#2714](https://github.com/witchcraze/party2re/issues/2714)); an observation shows the merchant the next command will meet and changes nothing.
 - Expired visitor rows survive a plaza nobody visits for at most a day; legacy keeps them until the next visit.
-- Only a purchase into the hand registers the item collection (`event.cgi:94–101`); a [Depot delivery](depot.md#delivery-capacity-by-caller) does not.
 
 ## Sealing crowd
 

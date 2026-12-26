@@ -114,7 +114,7 @@ func runTreasureText(t runhost.TreasureResult) string {
 	text := fmt.Sprintf("宝箱から%sが見つかった！", t.Item)
 	switch t.DeliveredTo {
 	case "inventory":
-		return text + t.Item + "を手元に収めた。"
+		return text + t.Item + "を手元に収めた。" + registeredNotice(t.Registered)
 	case "lost":
 		return text + fmt.Sprintf("しかし、%sの預かり所に空きがなく、%sは%sを受け取れなかった。", t.Opener, t.Opener, t.Item)
 	}

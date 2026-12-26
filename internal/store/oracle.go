@@ -46,6 +46,8 @@ type CostumeBuyResult struct {
 	ItemName    string `json:"item_name"`
 	Price       int    `json:"price"`
 	DeliveredTo string `json:"delivered_to"`
+	// Registered names the held items this purchase newly entered in the item collection.
+	Registered []string `json:"-"`
 }
 
 type HomeWallpaperResult struct {
@@ -234,9 +236,10 @@ func (s *Service) BuyCostumeItem(ctx context.Context, characterID string, itemNo
 			return ErrInsufficientFunds
 		}
 
+		var registered []string
 		// Legacy goods.cgi:70-80 only calls add_collection when the item enters an empty tool hand.
 		if s.collection != nil && deliveredTo == depot.DeliveredToInventory {
-			if err := s.collection.RecordHeldItems(tc, characterID, tc.Inventory, map[string]string{defID: selected.Name}); err != nil {
+			if registered, err = s.collection.RecordHeldItems(tc, characterID, tc.Inventory, map[string]string{defID: selected.Name}); err != nil {
 				return err
 			}
 		}
@@ -246,6 +249,7 @@ func (s *Service) BuyCostumeItem(ctx context.Context, characterID string, itemNo
 			ItemName:    selected.Name,
 			Price:       selected.Price,
 			DeliveredTo: string(deliveredTo),
+			Registered:  registered,
 		}
 		return nil
 	})

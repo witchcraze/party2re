@@ -35,7 +35,7 @@ func TestBlackMarketCommandsEcho(t *testing.T) {
 func TestFleaMarketCommandsEcho(t *testing.T) {
 	// Go listings have no display number, so purchase and cancel name the item.
 	for _, tc := range []echoCase{
-		{"fleamarket_list", `{"item_id":"owned-item","price":300}`, "＠しゅっぴん>はやぶさの剣＠ねだん>300", "はやぶさの剣を300 Gで棚に並べておいたぞ。"},
+		{"fleamarket_list", `{"item_id":"owned-item","price":300}`, "＠しゅっぴん>はやぶさの剣＠ねだん>300", "はやぶさの剣を300 Gで棚に並べておいたぞ。\nアイテム図鑑に旅人の服が加わりました。"},
 		{"fleamarket_purchase", `{"listing_id":"listing-1"}`, "＠かう>3", "お買い上げありがとな！"},
 		{"fleamarket_cancel", `{"listing_id":"listing-1"}`, "＠もどす>3", "出品を取り下げたぜ。はやぶさの剣は返しておいたぞ。"},
 	} {

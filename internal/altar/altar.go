@@ -96,6 +96,8 @@ type WishResult struct {
 	ItemID        string `json:"item_id"`
 	ItemName      string `json:"item_name"`
 	DeliveredTo   string `json:"delivered_to"` // "inventory" or "depot"
+	// Registered names the held items this wish newly entered in the item collection.
+	Registered []string `json:"-"`
 }
 
 type CharacterRepository interface {
@@ -128,7 +130,7 @@ type ItemDefinitionProvider interface {
 }
 
 type CollectionRecorder interface {
-	RecordHeldItems(ctx context.Context, characterID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) error
+	RecordHeldItems(ctx context.Context, characterID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) ([]string, error)
 }
 
 type Option func(*Service)

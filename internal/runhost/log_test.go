@@ -129,17 +129,17 @@ func TestWriteLogRespectsConfiguredLimit(t *testing.T) {
 	}
 }
 
-// The full depot and the accepted ending follow their own monster, in order.
+// The full depot, the accepted ending and the monster book's notices follow their own monster, in order.
 func TestConcludeTamesFollowsEachRisenMonster(t *testing.T) {
 	rose := func(name string) LoggedNarration {
 		return LoggedNarration{Kind: corebattle.NarrateMonsterRose, Name: name}
 	}
-	got := concludeTames([]LoggedNarration{rose("a"), rose("b"), {Kind: corebattle.NarrateLevelUp}}, []battle.MonsterTameResult{{Success: true}, {BoxFull: true}})
+	got := concludeTames([]LoggedNarration{rose("a"), rose("b"), rose("c"), {Kind: corebattle.NarrateLevelUp}}, []battle.MonsterTameResult{{Success: true}, {BoxFull: true}, {Success: true, Registered: true, Completed: true}})
 	var lines []string
 	for _, f := range got {
 		lines = append(lines, string(f.Kind)+f.Name)
 	}
-	if want := []string{"monster_rosea", "monster_joineda", "monster_roseb", "monster_turned_awayb", "level_up"}; !slices.Equal(lines, want) {
+	if want := []string{"monster_rosea", "monster_joineda", "monster_roseb", "monster_turned_awayb", "monster_rosec", "monster_joinedc", "monster_book_completedc", "monster_book_registeredc", "level_up"}; !slices.Equal(lines, want) {
 		t.Fatalf("got %v, want %v", lines, want)
 	}
 }
