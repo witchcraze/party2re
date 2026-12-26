@@ -138,7 +138,7 @@ func TestJobEncounterSQLTreasureNoticeSkipsReadyNPC(t *testing.T) {
 	})
 	before := readStockRoom(t, f, run)
 	if before.Round != adventure.BossFloor ||
-		len(before.Boxes) != 1 || !before.Boxes[0].IsUnopened() || before.NextNPC(f.clock.Now()) != "ready-foe" {
+		len(before.Boxes) != 1 || !before.Boxes[0].IsUnopened() || before.NextNPC(f.clock.Now(), time.Duration(before.Admission.Speed)*time.Second) != "ready-foe" {
 		t.Fatal("fixture needs an unopened chest and a ready NPC outside the treasure floor")
 	}
 
@@ -178,7 +178,7 @@ func TestJobEncounterSQLTimeRestoresHeadLastForNextRequest(t *testing.T) {
 	}
 	f.restart(t)
 	f.clock.add(3 * time.Second)
-	if after.NextNPC(f.clock.Now()) != want[0] {
+	if after.NextNPC(f.clock.Now(), time.Duration(after.Admission.Speed)*time.Second) != want[0] {
 		t.Fatal("wrong response after reload", after)
 	}
 }

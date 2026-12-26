@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
+	"time"
+
+	"github.com/witchcraze/party2re/internal/casino"
 )
 
 type casinoSceneData struct {
@@ -123,6 +126,11 @@ func TestGameplayScenario_CasinoDoppelRoom(t *testing.T) {
 func TestGameplayScenario_CasinoKickWait(t *testing.T) {
 	t.Parallel()
 	a := newIsolatedScenarioApp(t)
+	a.configure = func(cfg *Config) {
+		cfg.CasinoSpeeds = map[casino.RoomSpeed]time.Duration{casino.SpeedNormal: 40 * time.Second}
+		cfg.RoomIdle.Timeout = 3 * time.Hour
+	}
+	a.restart()
 	leaderToken, leader := a.register()
 	childToken, child := a.register()
 
@@ -145,14 +153,18 @@ func TestGameplayScenario_CasinoKickWait(t *testing.T) {
 		t.Fatalf("create: %s %v", opened.Result, err)
 	}
 
+	if ttl, err := a.valkey.Do(t.Context(), a.valkey.B().Ttl().Key(casino.DefaultCharacterKeyPrefix+leader).Build()).AsInt64(); err != nil || ttl <= 2*60*60 {
+		t.Fatalf("room mapping lives %d s, %v; want the configured idle timeout", ttl, err)
+	}
+
 	a.elapseActionWait(child)
 	selected := a.command(childToken, child, "scene_select", map[string]any{"target_kind": "room", "target_id": room.RoomID}, http.StatusOK).Context
 	a.offered(childToken, child, selected, "casino_room_join", nil, http.StatusOK)
 	a.elapseActionWait(leader)
 
 	kicked := a.offered(leaderToken, leader, a.context(leaderToken, leader), "casino_room_kick", map[string]any{"target_character_id": child}, http.StatusOK).Context
-	if kicked.Character.ActionWaitMS <= 4000 || kicked.Character.ActionWaitMS > 18000 {
-		t.Fatalf("leader kick wait %d ms, want room speed", kicked.Character.ActionWaitMS)
+	if kicked.Character.ActionWaitMS <= 18000 || kicked.Character.ActionWaitMS > 40000 {
+		t.Fatalf("leader kick wait %d ms, want the configured room speed", kicked.Character.ActionWaitMS)
 	}
 
 	childCtx := a.context(childToken, child)

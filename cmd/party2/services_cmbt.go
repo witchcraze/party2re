@@ -101,7 +101,7 @@ func newCmbtServices(
 		return nil, err
 	}
 
-	pvpRoomRepo, err := pvp.NewValkeyRoomRepository(valkeyClient)
+	pvpRoomRepo, err := pvp.NewValkeyRoomRepository(valkeyClient, pvp.WithRepositoryIdle(soc.roomIdle))
 	if err != nil {
 		return nil, err
 	}
@@ -140,13 +140,14 @@ func newCmbtServices(
 		pvp.WithActivityReader(core.activity),
 		pvp.WithActionWait(soc.actionWait),
 		pvp.WithKickWait(soc.kickWait),
+		pvp.WithRoomIdle(soc.roomIdle),
 		pvp.WithKickLog(soc.kickLog.Publish),
 	)
 	if err != nil {
 		return nil, err
 	}
 
-	gvgRoomRepo, err := gvg.NewValkeyRoomRepository(valkeyClient)
+	gvgRoomRepo, err := gvg.NewValkeyRoomRepository(valkeyClient, gvg.WithRepositoryIdle(soc.roomIdle))
 	if err != nil {
 		return nil, err
 	}
@@ -167,6 +168,7 @@ func newCmbtServices(
 		gvg.WithActivityReader(core.activity),
 		gvg.WithActionWait(soc.actionWait),
 		gvg.WithKickWait(soc.kickWait),
+		gvg.WithRoomIdle(soc.roomIdle),
 		gvg.WithKickLog(soc.kickLog.Publish),
 	)
 	if err != nil {
@@ -181,7 +183,7 @@ func newCmbtServices(
 	if err != nil {
 		return nil, err
 	}
-	replayArchive.SetLobbyScenes(replay.NewValkeyLobbySceneStore(valkeyClient, party.DefaultLobbyTTL))
+	replayArchive.SetLobbyScenes(replay.NewValkeyLobbySceneStore(valkeyClient, soc.roomIdle))
 
 	customSkillService, err := customskill.NewService(customSkillRepo, normalWriter(core), core.txProvider)
 	if err != nil {
@@ -218,7 +220,7 @@ func newCmbtServices(
 	if err != nil {
 		return nil, err
 	}
-	partyRepo := party.NewValkeyRepository(valkeyClient)
+	partyRepo := party.NewValkeyRepository(valkeyClient, party.WithLobbyIdle(soc.roomIdle))
 	onceQuota := timer.NewOnceQuota(soc.timer)
 	dungeonStages := &dungeonLobbyStages{}
 	var partyService *party.Service
@@ -241,6 +243,7 @@ func newCmbtServices(
 		party.WithDungeonStages(dungeonStages),
 		party.WithActionWait(soc.actionWait),
 		party.WithKickWait(soc.kickWait),
+		party.WithRoomIdle(soc.roomIdle),
 		party.WithKickLog(partyKicks.Publish),
 	)
 	if err != nil {
@@ -274,7 +277,7 @@ func newCmbtServices(
 	}
 	shared := runhost.Common{
 		Characters: core.charRepo, Inventories: core.invRepo, Builder: battleAdapter, Settler: battleAdapter, Appearances: appearances,
-		Jobs: core.jobCatalog, Penalty: soc.timer, Activity: core.activity, ActionWait: soc.actionWait, KickWait: soc.kickWait, PublishKick: soc.kickLog.Publish, Clock: adventure.RealClock{},
+		Jobs: core.jobCatalog, Penalty: soc.timer, Activity: core.activity, ActionWait: soc.actionWait, KickWait: soc.kickWait, Idle: soc.roomIdle, Speeds: soc.battleSpeeds, PublishKick: soc.kickLog.Publish, Clock: adventure.RealClock{},
 		JobAssetRunner: core.economy, JobAssetDepots: econ.depotRepo, JobAssetEquipment: econ.equipRepo,
 	}
 	// A waiting room's log opens its run's log (_battle.cgi:20).

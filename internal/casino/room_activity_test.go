@@ -13,6 +13,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/casino"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil"
 	"github.com/witchcraze/party2re/internal/testutil/casinotest"
@@ -64,7 +65,7 @@ func TestCharacterRoomObservationUsesActualAdmission(t *testing.T) {
 	for _, state := range []string{"expired", "disbanded"} {
 		room.UpdatedAt = time.Now()
 		if state == "expired" {
-			room.UpdatedAt = time.Now().Add(-casino.IdleRoomTimeout - time.Hour)
+			room.UpdatedAt = time.Now().Add(-timer.DefaultIdleTimeout - time.Hour)
 		} else {
 			room.Status = casino.RoomStatusDisbanded
 		}
@@ -169,7 +170,7 @@ func TestRenewRoomRejectsOutsidersAndPreservesConcurrentAdmissions(t *testing.T)
 	}
 
 	got, _ := repo.GetRoom(ctx, "room")
-	got.UpdatedAt = time.Now().UTC().Add(-casino.IdleRoomTimeout - time.Minute)
+	got.UpdatedAt = time.Now().UTC().Add(-timer.DefaultIdleTimeout - time.Minute)
 	if err := repo.UpdateRoom(ctx, *got); err != nil {
 		t.Fatal(err)
 	}
@@ -285,7 +286,7 @@ func TestRenewRoomSpeechPublishAndBoundedRecovery(t *testing.T) {
 	for _, state := range []string{"expired", "disbanded"} {
 		cur := *snapshot
 		if state == "expired" {
-			cur.UpdatedAt = time.Now().UTC().Add(-casino.IdleRoomTimeout - time.Minute)
+			cur.UpdatedAt = time.Now().UTC().Add(-timer.DefaultIdleTimeout - time.Minute)
 		} else {
 			cur.UpdatedAt = time.Now().UTC()
 			cur.Status = casino.RoomStatusDisbanded
@@ -344,8 +345,8 @@ func TestRoomActivityAndServicePorts(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			got := casino.RoomActivity(view, controls)
-			if got.Kind != "casino" || got.ID != "c1" || got.Role != tc.role || got.Pace != time.Duration(casino.SpeedFast)*time.Second || !slices.Equal(got.Actions, tc.wantActs) {
+			got := casino.RoomActivity(view, controls, 7*time.Second)
+			if got.Kind != "casino" || got.ID != "c1" || got.Role != tc.role || got.Pace != 7*time.Second || !slices.Equal(got.Actions, tc.wantActs) {
 				t.Fatalf("got=%+v wantRole=%s wantActs=%v", got, tc.role, tc.wantActs)
 			}
 		})

@@ -11,6 +11,7 @@ import (
 	valkeygo "github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/casino"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
 	"github.com/witchcraze/party2re/internal/testutil/casinotest"
@@ -75,7 +76,7 @@ func TestCharacterAdmission_StaleMappingRejoin(t *testing.T) {
 			if _, err := svc.LeaveRoom(ctx, a.Room.ID, mover); err != nil {
 				t.Fatal(err)
 			}
-			if err := raw.Do(ctx, raw.B().Set().Key(casino.DefaultCharacterKeyPrefix+mover).Value(a.Room.ID).Ex(casino.DefaultLobbyTTL).Build()).Error(); err != nil {
+			if err := raw.Do(ctx, raw.B().Set().Key(casino.DefaultCharacterKeyPrefix+mover).Value(a.Room.ID).Ex(timer.DefaultIdleTimeout).Build()).Error(); err != nil {
 				t.Fatal(err)
 			}
 			if contender == "absent-mapping" {

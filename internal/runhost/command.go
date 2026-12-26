@@ -131,7 +131,7 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 		var op *LoggedOperation
 		switch {
 		case cmd.Action == "cleanup":
-			if !now.After(r.LastActivity.Add(idleTimeout)) {
+			if !now.After(r.LastActivity.Add(s.cfg.Idle.Timeout)) {
 				return ErrConflict
 			}
 			if err := s.timeout(ctx, run, now); err != nil {
@@ -144,7 +144,7 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 			effects.RoomActivity, effects.ActorActivity = true, true
 			op = &LoggedOperation{First: r.loggedStep(stockLabel, "", "")}
 		case cmd.Action == "chest" || cmd.Action == "exit" || cmd.Action == "kick" || slices.Contains(s.cfg.Room.Actions(), cmd.Action):
-			if err := r.Ready(cmd.ActorID, now); err != nil {
+			if err := s.ready(r, cmd.ActorID, now); err != nil {
 				return err
 			}
 			// Names are taken before the operation changes the room.

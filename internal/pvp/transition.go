@@ -41,11 +41,14 @@ type Transition struct {
 	RemovedIDs     []string
 	ForfeitedPool  int
 	LastActivityAt time.Time
-	PenaltyUntil   time.Time
-	PenaltyUntils  map[string]time.Time `json:"PenaltyUntils,omitempty"`
-	Leave          *RecoveredLeave      `json:"Leave,omitempty"`
-	Kick           *KickFacts           `json:"Kick,omitempty"`
-	Pending        bool
+	// IdleTimeout is the longest gap CommitTransition accepts since the previous
+	// activity; the service sets it on every commit.
+	IdleTimeout   time.Duration `json:"-"`
+	PenaltyUntil  time.Time
+	PenaltyUntils map[string]time.Time `json:"PenaltyUntils,omitempty"`
+	Leave         *RecoveredLeave      `json:"Leave,omitempty"`
+	Kick          *KickFacts           `json:"Kick,omitempty"`
+	Pending       bool
 }
 
 func (t Transition) penaltyUntilFor(characterID string) time.Time {
@@ -119,6 +122,7 @@ func (s *Service) commitSQL(ctx context.Context, t Transition, mutate func(conte
 	t.Version = version + 1
 	t.Detail.Room.FinancialVersion = t.Version
 	t.Pending = true
+	t.IdleTimeout = s.idle.Timeout
 	t.PasswordHash = t.Detail.Room.PasswordHash
 	if t.LastActivityAt.IsZero() {
 		t.LastActivityAt = t.Detail.Room.LastActivityAt
@@ -186,9 +190,9 @@ func (s *Service) publishTransition(ctx context.Context, t Transition) (Transiti
 		return s.cleanupInactiveRoom(timeoutCtx, t, now)
 	}
 
-	ttl := DefaultLobbyTTL
+	ttl := s.idle.Timeout
 	if !t.LastActivityAt.IsZero() {
-		ttl = t.LastActivityAt.Add(InactivityTimeout).Sub(now)
+		ttl = t.LastActivityAt.Add(s.idle.Timeout).Sub(now)
 	}
 	if ttl < time.Second {
 		ttl = time.Second

@@ -374,7 +374,7 @@ func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission, a
 	return resolved, nil
 }
 
-func actorRun(r *State, actor string, now time.Time) *ActorRun {
+func (s *Service[R, P]) actorRun(r *State, actor string, now time.Time) *ActorRun {
 	role := RoleMember
 	switch {
 	case r.Watching(actor):
@@ -389,7 +389,7 @@ func actorRun(r *State, actor string, now time.Time) *ActorRun {
 		Round:        r.Round,
 		LeaderID:     r.LeaderID,
 		Role:         role,
-		IdleDue:      now.After(r.LastActivity.Add(idleTimeout)),
+		IdleDue:      now.After(r.LastActivity.Add(s.cfg.Idle.Timeout)),
 		LastActivity: r.LastActivity,
 		Recipient:    r.Recipients[actor],
 	}
@@ -419,7 +419,7 @@ func (s *Service[R, P]) GetActorRun(ctx context.Context, player, actor string) (
 	if err != nil || r == nil {
 		return nil, err
 	}
-	return actorRun(r, actor, s.cfg.Clock.Now()), nil
+	return s.actorRun(r, actor, s.cfg.Clock.Now()), nil
 }
 
 // HasActiveRun exposes admission only; full run observations still require ownership.

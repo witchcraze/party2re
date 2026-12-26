@@ -10,6 +10,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/adventure"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
@@ -399,5 +400,50 @@ func TestObserveRunAdmitsInputTravelTools(t *testing.T) {
 				t.Fatalf("expected banned %s to keep tool gated: obs=%+v err=%v", tc.tool, banned, err)
 			}
 		})
+	}
+}
+
+// Configured seconds replace the option's own number for the player and the
+// NPC, and the configured idle timeout and sleep replace theirs.
+func TestRunUsesConfiguredPaceAndIdle(t *testing.T) {
+	f := combatFixture(t, 1)
+	const pace = 10 * time.Second // option 3
+	idle := timer.RoomIdle{Timeout: 3 * time.Hour, Sleep: 5 * time.Hour}
+	f.cfg.Common.Speeds, f.cfg.Common.Idle = map[int]time.Duration{3: pace}, idle
+	f.restart(t)
+	var acted time.Time
+	cmd := combatRoom(t, f, f.actors[0], func(r *adventure.NormalRun) {
+		acted = f.clock.Now()
+		r.LastActions["foe"] = acted.Add(time.Nanosecond)
+	}, runEnemy("foe", 9000))
+
+	f.clock.add(pace - 3*time.Second - time.Nanosecond) // combatRoom already waited 3 seconds
+	if _, err := f.svc.Command(t.Context(), combatCommand(cmd, "early", "attack", "foe", "")); !errors.Is(err, runhost.ErrCooldown) {
+		t.Fatalf("before the pace: %v", err)
+	}
+	f.clock.add(time.Nanosecond)
+	obs, err := f.svc.ObserveRun(t.Context(), cmd.PlayerID, cmd.ActorID)
+	if err != nil || !obs.ReadyAt.Equal(acted.Add(pace)) || !obs.IdleAt.Equal(obs.LastActivity.Add(idle.Timeout)) || obs.Speed != 3 {
+		t.Fatalf("observation %+v %v", obs, err)
+	}
+	cmd.Version = accepted(t, f, combatCommand(cmd, "first", "attack", "foe", "")).Version
+	if r := readStockRoom(t, f, cmd.RunID); !r.LastActions["foe"].Equal(acted.Add(time.Nanosecond)) {
+		t.Fatal("the NPC answered before its pace")
+	}
+	f.clock.add(pace)
+	cmd.Version = accepted(t, f, combatCommand(cmd, "second", "attack", "foe", "")).Version
+	r := readStockRoom(t, f, cmd.RunID)
+	if !r.LastActions["foe"].Equal(f.clock.Now()) {
+		t.Fatal("the NPC did not answer at its pace")
+	}
+
+	f.clock.add(idle.Timeout)
+	if _, err := f.svc.Command(t.Context(), combatCommand(cmd, "cleanup", "cleanup", "", "")); !errors.Is(err, runhost.ErrConflict) {
+		t.Fatalf("cleanup at the timeout: %v", err)
+	}
+	f.clock.add(time.Nanosecond)
+	until := f.clock.Now().Add(idle.Sleep)
+	if receipt, err := f.svc.Command(t.Context(), combatCommand(cmd, "cleanup-2", "cleanup", "", "")); err != nil || !receipt.Recipient.PenaltyUntil.Equal(until) {
+		t.Fatalf("cleanup past the timeout: %+v %v, want sleep until %v", receipt.Recipient, err, until)
 	}
 }

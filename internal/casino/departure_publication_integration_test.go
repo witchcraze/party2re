@@ -12,6 +12,7 @@ import (
 
 	valkeygo "github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/casino"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/testutil"
 )
@@ -26,7 +27,7 @@ type departureEvidenceFault struct {
 
 func (r departureEvidenceFault) CommitDeparture(ctx context.Context, d *casino.Departure, mutate func(context.Context) error) error {
 	if r.commitMode == "expired" {
-		d.Detail.Room.UpdatedAt = time.Now().Add(-casino.DefaultLobbyTTL - time.Minute)
+		d.Detail.Room.UpdatedAt = time.Now().Add(-timer.DefaultIdleTimeout - time.Minute)
 	}
 	if r.commitMode == "rollback" {
 		return r.DepartureRepository.CommitDeparture(ctx, d, func(ctx context.Context) error {
@@ -446,7 +447,7 @@ func TestDepartureRecovery_LostValkeyAndExpiry(t *testing.T) {
 					t.Fatalf("lost mapping not restored: %+v %v", view, err)
 				}
 				ttl, err := raw.Do(ctx, raw.B().Pttl().Key(casino.DefaultRoomKeyPrefix+f.roomID).Build()).ToInt64()
-				if err != nil || ttl > time.Until(d.Detail.Room.UpdatedAt.Add(casino.IdleRoomTimeout+time.Hour)).Milliseconds()+100 {
+				if err != nil || ttl > time.Until(d.Detail.Room.UpdatedAt.Add(timer.RoomIdle{}.SafetyTTL())).Milliseconds()+100 {
 					t.Fatalf("recovery extended deadline: ttl=%d %v", ttl, err)
 				}
 			}

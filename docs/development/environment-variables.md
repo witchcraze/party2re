@@ -40,6 +40,10 @@ Unless a row states otherwise, a limit, wait or period is a positive integer and
 | `PARTY2_RESCUE_SLEEP_SECONDS` | Seconds of sleep a [rescue](../design/rescue-and-helper.md#emergency-rescue) adds (default `600`, twice the legacy `$sleep_time`), independent of the Home sleep base. Unset or empty uses `600`; any other value must be a positive integer up to `2147483647`, otherwise startup fails. | `60` |
 | `PARTY2_ACTION_WAIT_SECONDS` | Seconds every Gateway command except rescue, wake, speech and `presence_refresh` is blocked after a successful command (default `4`, legacy `$act_time`). See [action wait](../architecture/place-log.md#action-wait). | `2` |
 | `PARTY2_KICK_WAIT_SECONDS` | Action wait in seconds a kick (`きっく`) imposes on the removed member in every room and run (default `60`). | `10` |
+| `PARTY2_ROOM_IDLE_SECONDS` | Seconds without activity after which a casino room, waiting quest room or run is cleaned up (default `1800`). An open room may keep its old limit until its next activity. | `120` |
+| `PARTY2_ROOM_IDLE_SLEEP_SECONDS` | Seconds its members then sleep, counted from each member's last save (default `3600`). A value below the idle time leaves an inactive member no sleep. | `600` |
+| `PARTY2_BATTLE_SPEED_SECONDS` | Seconds between one actor's actions in a run for さくさく, まったり and じっくり, as three positive integers separated by commas (default `3,18,25`, legacy `%speeds`). | `1,2,3` |
+| `PARTY2_CASINO_SPEED_SECONDS` | The same for the wait after a casino room command (default `12,18,28`). | `1,2,3` |
 | `PARTY2_EXILE_GUILTY_SLEEP_SECONDS` | Seconds an [exiled](../design/exile.md) character sleeps (default `3600`, legacy `$vote_sleep_time`). | `60` |
 | `PARTY2_EXILE_ACQUITTAL_SLEEP_SECONDS` | Seconds the applicant sleeps after an acquittal (default `432000`, 5 days, legacy `$penalty_day`). | `120` |
 | `PARTY2_EXILE_CANCEL_WAIT_SECONDS` | Seconds after the last write to the exile board during which petitions cannot be withdrawn (default `10800`, legacy `$c_hour`). | `30` |

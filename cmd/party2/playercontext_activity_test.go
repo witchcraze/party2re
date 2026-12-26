@@ -18,6 +18,7 @@ import (
 	"github.com/witchcraze/party2re/internal/casino"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/party"
@@ -386,7 +387,7 @@ func TestCasinoActivityReaderPreservesDiscoveryAcrossRoomRenewal(t *testing.T) {
 	}
 
 	// Unreadable blank mapping must return an error, not false idle.
-	if err := client.Do(ctx, client.B().Set().Key(casino.DefaultCharacterKeyPrefix+leader).Value("").Ex(casino.DefaultLobbyTTL).Build()).Error(); err != nil {
+	if err := client.Do(ctx, client.B().Set().Key(casino.DefaultCharacterKeyPrefix+leader).Value("").Ex(timer.DefaultIdleTimeout).Build()).Error(); err != nil {
 		t.Fatal(err)
 	}
 	if facts, err := activities.ReadAll(ctx, "owner-"+leader, leader); facts != nil || !errors.Is(err, casino.ErrInvalidRoomMapping) {

@@ -2752,7 +2752,7 @@
                       "x-source": "player"
                     },
                     "speed": {
-                      "description": "Per-actor action interval in seconds.",
+                      "description": "Pace option. The instance sets how many seconds each option makes an actor wait.",
                       "enum": [
                         3,
                         18,
@@ -2847,7 +2847,7 @@
                       "x-source": "player"
                     },
                     "speed": {
-                      "description": "Per-actor action interval in seconds.",
+                      "description": "Pace option. The instance sets how many seconds each option makes an actor wait.",
                       "enum": [
                         3,
                         18,
@@ -2917,7 +2917,7 @@
                       "x-source": "player"
                     },
                     "speed": {
-                      "description": "Per-actor action interval in seconds.",
+                      "description": "Pace option. The instance sets how many seconds each option makes an actor wait.",
                       "enum": [
                         3,
                         18,
@@ -2994,7 +2994,7 @@
                       "x-source": "player"
                     },
                     "speed": {
-                      "description": "Per-actor action interval in seconds.",
+                      "description": "Pace option. The instance sets how many seconds each option makes an actor wait.",
                       "enum": [
                         3,
                         18,
@@ -3089,7 +3089,7 @@
                       "x-source": "player"
                     },
                     "speed": {
-                      "description": "Per-actor action interval in seconds.",
+                      "description": "Pace option. The instance sets how many seconds each option makes an actor wait.",
                       "enum": [
                         3,
                         18,
@@ -3167,7 +3167,7 @@
                       "x-source": "player"
                     },
                     "speed": {
-                      "description": "Per-actor action interval in seconds.",
+                      "description": "Pace option. The instance sets how many seconds each option makes an actor wait.",
                       "enum": [
                         3,
                         18,
@@ -4992,7 +4992,7 @@
                       "x-source": "player"
                     },
                     "speed": {
-                      "description": "Per-actor action interval in seconds.",
+                      "description": "Pace option. The instance sets how many seconds each option makes an actor wait.",
                       "enum": [
                         3,
                         18,
@@ -5570,7 +5570,7 @@
                       "x-source": "player"
                     },
                     "speed": {
-                      "description": "Per-actor action interval in seconds.",
+                      "description": "Pace option. The instance sets how many seconds each option makes an actor wait.",
                       "enum": [
                         3,
                         18,

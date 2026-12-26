@@ -21,7 +21,7 @@ type lobbyTimeoutPayload struct {
 }
 
 func (r *ValkeyRepository) BeginLobbyTimeout(ctx context.Context, id string, now time.Time, memberDeadlines map[string]time.Time) ([]Member, map[string]time.Time, error) {
-	payload := lobbyTimeoutPayload{DefaultMS: now.Add(lobbyIdleSleep).UnixMilli()}
+	payload := lobbyTimeoutPayload{DefaultMS: now.Add(r.idle.Sleep).UnixMilli()}
 	if len(memberDeadlines) > 0 {
 		payload.MembersMS = make(map[string]int64, len(memberDeadlines))
 		for charID, until := range memberDeadlines {

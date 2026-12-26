@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/valkey-io/valkey-go"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/pvp"
 )
 
@@ -71,7 +72,7 @@ func TestPvPValkeyCommandRejectionIntegration(t *testing.T) {
 			f.prepare(t, kind)
 			ctx := context.Background()
 			wrongTypeKey := pvp.DefaultRoomKeyPrefix + f.room.Room.ID + ":fault"
-			if err := f.client.Do(ctx, f.client.B().Set().Key(wrongTypeKey).Value("wrongtype").Ex(pvp.DefaultLobbyTTL).Build()).Error(); err != nil {
+			if err := f.client.Do(ctx, f.client.B().Set().Key(wrongTypeKey).Value("wrongtype").Ex(timer.DefaultIdleTimeout).Build()).Error(); err != nil {
 				t.Fatal(err)
 			}
 			t.Cleanup(func() {

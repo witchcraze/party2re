@@ -75,7 +75,7 @@ func newTestMiscServices(db *sql.DB, core *coreServices, soc *socServices, econ 
 	return newMiscServices(db, core, soc, econ, client)
 }
 
-func newHookWiringFixture(t *testing.T, client valkeygo.Client) hookWiringFixture {
+func newHookWiringFixture(t *testing.T, client valkeygo.Client, configure ...func(*socServices)) hookWiringFixture {
 	t.Helper()
 	db, char := newHomePetCharacter(t)
 	core, err := newCoreServices(db, client)
@@ -96,6 +96,9 @@ func newHookWiringFixture(t *testing.T, client valkeygo.Client) hookWiringFixtur
 	}
 	if err := core.initPlayerAndChar(soc.guild, econ.fleamarketRepo, soc.notification, soc.exileRepo, soc.delivery.DeliverReferral, imageUnlocks{adventureRecords}, 100, logging.Nop()); err != nil {
 		t.Fatal(err)
+	}
+	for _, set := range configure {
+		set(soc)
 	}
 	misc, err := newTestMiscServices(db, core, soc, econ, client)
 	if err != nil {

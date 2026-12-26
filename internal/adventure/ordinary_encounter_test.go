@@ -288,14 +288,14 @@ func TestOrdinarySuppliedStateAndHardScaling(t *testing.T) {
 func TestOrdinaryNPCSkippedHeadRotationAndReload(t *testing.T) {
 	now := time.Unix(1000, 0)
 	r := NormalRun{State: runhost.State{Admission: runhost.Admission{Speed: 18}, Enemies: []string{"a", "b", "c"}, LastActions: map[string]time.Time{"a": now, "b": now.Add(-18 * time.Second)}, Battle: corebattle.LifetimeState{Actors: []corebattle.LifetimeActor{{Participant: corebattle.Participant{ID: "a", HP: 10}, NPC: true}, {Participant: corebattle.Participant{ID: "b", HP: 10}, NPC: true}, {Participant: corebattle.Participant{ID: "c", HP: 0}, NPC: true}}}}}
-	if r.NextNPC(now) != "b" {
+	if r.NextNPC(now, time.Duration(r.Admission.Speed)*time.Second) != "b" {
 		t.Fatal("wrong eligible member")
 	}
 	r.Actor("b").HP = 0 // The selected actor can fall during its own action/tails.
 	if err := r.RecordNPCResponse("b", now); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(r.Enemies, []string{"b", "c", "a"}) || r.LastActions["a"] != now || r.NextNPC(now) != "" {
+	if !reflect.DeepEqual(r.Enemies, []string{"b", "c", "a"}) || r.LastActions["a"] != now || r.NextNPC(now, time.Duration(r.Admission.Speed)*time.Second) != "" {
 		t.Fatal("rotation/timestamps")
 	}
 	data, _ := json.Marshal(r)
@@ -304,7 +304,7 @@ func TestOrdinaryNPCSkippedHeadRotationAndReload(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := append([]string(nil), loaded.Enemies...)
-	if loaded.NextNPC(now) != "" || !reflect.DeepEqual(before, loaded.Enemies) {
+	if loaded.NextNPC(now, time.Duration(loaded.Admission.Speed)*time.Second) != "" || !reflect.DeepEqual(before, loaded.Enemies) {
 		t.Fatal("no eligible NPC changed order")
 	}
 }

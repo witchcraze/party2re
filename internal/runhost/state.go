@@ -41,9 +41,9 @@ func (r *State) unsealingParty() []corebattle.LifetimeActor {
 	return party
 }
 
-// Ready rejects an actor whose action interval has not elapsed at now.
-func (r *State) Ready(actor string, now time.Time) error {
-	if now.Before(r.LastActions[actor].Add(time.Duration(r.Admission.Speed) * time.Second)) {
+// ready rejects an actor whose action interval has not elapsed at now.
+func (s *Service[R, P]) ready(r *State, actor string, now time.Time) error {
+	if now.Before(r.LastActions[actor].Add(s.pace(r))) {
 		return ErrCooldown
 	}
 	return nil

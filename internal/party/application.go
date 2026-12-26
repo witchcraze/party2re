@@ -28,6 +28,7 @@ type Service struct {
 	activity             ActivityReader
 	actionWait           ActionWaitWriter
 	kickWait             time.Duration
+	idle                 timer.RoomIdle
 	publishKick          placelog.KickPublisher
 	tavernExit           TavernExitSettler
 	challengeStages      ChallengeStages
@@ -83,7 +84,7 @@ func NewService(
 		return nil, errors.New("exit fatigue function is nil")
 	}
 
-	s := &Service{repo: repo, charRepo: charRepo, stages: stages, exitFatigue: exitFatigue, kickWait: timer.DefaultKickWait}
+	s := &Service{repo: repo, charRepo: charRepo, stages: stages, exitFatigue: exitFatigue, kickWait: timer.DefaultKickWait, idle: timer.RoomIdle{}.OrDefault()}
 
 	for _, opt := range opts {
 		opt(s)

@@ -54,7 +54,7 @@ type kickReceipt struct {
 
 // expiry is that of the room saved with the kick, so the claim on the rows
 // outlasts every room that still names it.
-func (r kickReceipt) expiry() time.Time { return r.OccurredAt.Add(DefaultLobbyTTL) }
+func (r kickReceipt) expiry(safetyTTL time.Duration) time.Time { return r.OccurredAt.Add(safetyTTL) }
 
 // KickMember is the leader's pre-start ＠きっく (_skill.cgi:796–837). Under the
 // room lock and the run host's waiting-lobby boundary it removes the target

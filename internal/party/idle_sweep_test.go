@@ -920,3 +920,24 @@ func TestSweepIdleSkipsDeferralOnParentCancel(t *testing.T) {
 		t.Fatalf("RetryLobbyTimeout called %d times on parent cancel, want 0", spy.retryCalls)
 	}
 }
+
+func TestSweepIdleUsesConfiguredIdle(t *testing.T) {
+	idle := timer.RoomIdle{Timeout: 3 * time.Hour, Sleep: 5 * time.Hour}
+	start := time.Now().UTC().Truncate(time.Millisecond)
+	now := start
+	clock := func() time.Time { return now }
+	repo := party.NewMemoryRepository(party.WithLobbyClock(clock), party.WithLobbyIdle(idle))
+	sleep := &sleepRecorder{deadlines: make(map[string][]time.Time)}
+	service := newIdleService(t, repo, repo, sleep, clock)
+	party.WithRoomIdle(idle)(service)
+	seedIdleLobby(t, repo, sampleTestParty("idle", "leader", "Lobby"))
+
+	now = start.Add(idle.Timeout)
+	if err := service.SweepIdle(t.Context()); err != nil || len(sleep.deadlines) != 0 {
+		t.Fatalf("at the timeout: %v, %v", sleep.deadlines, err)
+	}
+	now = now.Add(time.Millisecond)
+	if err := service.SweepIdle(t.Context()); err != nil || len(sleep.deadlines["leader"]) != 1 || !sleep.deadlines["leader"][0].Equal(now.Add(idle.Sleep)) {
+		t.Fatalf("past the timeout: %v, %v", sleep.deadlines, err)
+	}
+}

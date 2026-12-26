@@ -123,7 +123,7 @@ func TestPvPInactivity_ClockBoundariesAndRefreshingEvents(t *testing.T) {
 	}
 
 	// At exactly +1800s from SelectTeam, room is NOT inactive yet (strictly > 1800s).
-	*now = now.Add(pvp.InactivityTimeout)
+	*now = now.Add(timer.DefaultIdleTimeout)
 	if _, err := svc.SelectTeam(ctx, bob.ID, room.Room.ID, pvp.ColorBlue); err != nil {
 		t.Fatalf("expected active at exact 1800s boundary, got %v", err)
 	}
@@ -131,7 +131,7 @@ func TestPvPInactivity_ClockBoundariesAndRefreshingEvents(t *testing.T) {
 	lastAct := *now
 
 	// At lastAct + 1801s, LeaveRoom triggers inactivity cleanup for both participants.
-	*now = lastAct.Add(pvp.InactivityTimeout + time.Second)
+	*now = lastAct.Add(timer.DefaultIdleTimeout + time.Second)
 	if _, err := svc.LeaveRoom(ctx, bob.ID, room.Room.ID); err != nil {
 		t.Fatalf("LeaveRoom timeout cleanup: %v", err)
 	}
@@ -176,7 +176,7 @@ func TestPvPInactivity_ConnectivityErrorAndInterruptedRetry(t *testing.T) {
 		svc, _ := pvp.NewService(rooms, chars, pvptest.WithStubs(), pvp.WithTransitionRepository(trans), pvp.WithTimerService(timers), pvp.WithClock(func() time.Time { return now }), pvp.WithTransactionProvider(txtest.Passthrough{}))
 		room, _ := svc.CreateRoom(ctx, alice.ID, pvp.CreateRoomRequest{Name: "ConnErr", Bet: 100})
 
-		now = t0.Add(pvp.InactivityTimeout + time.Minute)
+		now = t0.Add(timer.DefaultIdleTimeout + time.Minute)
 		downSvc, _ := pvp.NewService(failingReadRooms{RoomRepository: rooms, err: storageErr}, chars, pvptest.WithStubs(), pvp.WithTransitionRepository(trans), pvp.WithTimerService(timers), pvp.WithClock(func() time.Time { return now }), pvp.WithTransactionProvider(txtest.Passthrough{}))
 		if _, err := downSvc.LeaveRoom(ctx, alice.ID, room.Room.ID); !errors.Is(err, storageErr) {
 			t.Fatalf("expected storageErr, got %v", err)
@@ -208,13 +208,13 @@ func TestPvPInactivity_ConnectivityErrorAndInterruptedRetry(t *testing.T) {
 		room, _ := svc.CreateRoom(ctx, alice.ID, pvp.CreateRoomRequest{Name: "Retry", Bet: 100})
 		_, _ = svc.JoinRoom(ctx, bob.ID, room.Room.ID, "")
 
-		timeoutAt := t0.Add(pvp.InactivityTimeout + time.Second)
+		timeoutAt := t0.Add(timer.DefaultIdleTimeout + time.Second)
 		now = timeoutAt
 		if _, err := svc.LeaveRoom(ctx, alice.ID, room.Room.ID); !errors.Is(err, timerErr) {
 			t.Fatalf("expected timerErr, got %v", err)
 		}
 		until, pending, err := svc.GetPendingSleepPenalty(ctx, bob.ID)
-		wantUntil := timeoutAt.Add(pvp.InactivitySleepDuration)
+		wantUntil := timeoutAt.Add(timer.DefaultIdleSleep)
 		if err != nil || !pending || !until.Equal(wantUntil) {
 			t.Fatalf("pending penalty=(%s, %v, %v), want (%s, true, nil)", until, pending, err, wantUntil)
 		}
@@ -255,7 +255,7 @@ func TestPvPInactivity_LazyCleanupOnOtherMutations(t *testing.T) {
 
 			room, _ := svc.CreateRoom(ctx, alice.ID, pvp.CreateRoomRequest{Name: "Lazy-" + op, Bet: 100, MaxMembers: 3})
 
-			*now = t0.Add(pvp.InactivityTimeout + time.Second)
+			*now = t0.Add(timer.DefaultIdleTimeout + time.Second)
 			var err error
 			switch op {
 			case "select":
@@ -305,12 +305,12 @@ func TestPvPInactivity_LongerSleepAndPendingLeaveBeforeTimeout(t *testing.T) {
 		if err := timers.SetLockUntil(ctx, timer.CategorySleep, alice.ID, longer); err != nil {
 			t.Fatal(err)
 		}
-		*now = t0.Add(pvp.InactivityTimeout + time.Second)
+		*now = t0.Add(timer.DefaultIdleTimeout + time.Second)
 		if _, err := svc.LeaveRoom(ctx, alice.ID, room.Room.ID); err != nil {
 			t.Fatal(err)
 		}
 		rem, err := timers.GetRemainingLock(ctx, timer.CategorySleep, alice.ID)
-		if err != nil || rem <= pvp.InactivitySleepDuration+5*time.Minute {
+		if err != nil || rem <= timer.DefaultIdleSleep+5*time.Minute {
 			t.Fatalf("longer sleep was shortened: rem=%s err=%v", rem, err)
 		}
 	})
@@ -341,7 +341,7 @@ func TestPvPInactivity_LongerSleepAndPendingLeaveBeforeTimeout(t *testing.T) {
 		}
 
 		// After T0+5m+1801s, Alice triggers LeaveRoom -> Bob's pending leave finishes without penalty, Alice times out.
-		now = now.Add(pvp.InactivityTimeout + time.Second)
+		now = now.Add(timer.DefaultIdleTimeout + time.Second)
 		if _, err := svc.LeaveRoom(ctx, alice.ID, room.Room.ID); err != nil {
 			t.Fatalf("LeaveRoom: %v", err)
 		}
@@ -375,7 +375,7 @@ func TestPvPInactivity_LongerSleepAndPendingLeaveBeforeTimeout(t *testing.T) {
 
 		svc, _ := pvp.NewService(rooms, chars, pvptest.WithStubs(), pvp.WithTransitionRepository(trans), pvp.WithTimerService(ft), pvp.WithClock(func() time.Time { return now }), pvp.WithTransactionProvider(txtest.Passthrough{}))
 		room, _ := svc.CreateRoom(ctx, alice.ID, pvp.CreateRoomRequest{Name: "ExpiredPenalty", Bet: 100})
-		now = t0.Add(pvp.InactivityTimeout + time.Second) // still in past (> 90m ago), so PenaltyUntil < time.Now()
+		now = t0.Add(timer.DefaultIdleTimeout + time.Second) // still in past (> 90m ago), so PenaltyUntil < time.Now()
 		if _, err := svc.LeaveRoom(ctx, alice.ID, room.Room.ID); !errors.Is(err, timerErr) {
 			t.Fatalf("expected timerErr, got %v", err)
 		}
@@ -422,7 +422,7 @@ func TestPvPSweepInactiveRooms_OnlyOverdueRooms(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	*now = t0.Add(pvp.InactivityTimeout + time.Second)
+	*now = t0.Add(timer.DefaultIdleTimeout + time.Second)
 	if err := svc.SweepInactiveRooms(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -461,7 +461,7 @@ func TestPvPSweepInactiveRooms_SkipsContendedRoomAndSurfacesStorageErrors(t *tes
 			t.Fatal(err)
 		}
 
-		*now = t0.Add(time.Minute + pvp.InactivityTimeout + time.Second)
+		*now = t0.Add(time.Minute + timer.DefaultIdleTimeout + time.Second)
 		held := make(chan struct{})
 		release := make(chan struct{})
 		holderDone := make(chan error, 1)
@@ -571,7 +571,7 @@ func TestPvPSweepInactiveRooms_SkipsContendedRoomAndSurfacesStorageErrors(t *tes
 		if _, err := svc.CreateRoom(ctx, alice.ID, pvp.CreateRoomRequest{Name: "ErrRoom", Bet: 100}); err != nil {
 			t.Fatal(err)
 		}
-		now = t0.Add(pvp.InactivityTimeout + time.Second)
+		now = t0.Add(timer.DefaultIdleTimeout + time.Second)
 		failLocks.Store(true)
 		if err := svc.SweepInactiveRooms(ctx); !errors.Is(err, storageErr) {
 			t.Fatalf("SweepInactiveRooms returned %v, want %v", err, storageErr)
@@ -651,7 +651,7 @@ func TestPvPWaitingRoomSpectating(t *testing.T) {
 	if err := waiting.AdmitSpectator(ctx, "gone", ""); !errors.Is(err, runhost.ErrNotFound) {
 		t.Fatalf("missing room: %v", err)
 	}
-	*now = t0.Add(pvp.InactivityTimeout + time.Second)
+	*now = t0.Add(timer.DefaultIdleTimeout + time.Second)
 	if view, err := waiting.SpectateRoom(ctx, "viewer", roomID); err != nil || view != nil {
 		t.Fatalf("timed-out room: %+v %v", view, err)
 	}

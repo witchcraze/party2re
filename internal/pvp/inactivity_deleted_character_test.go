@@ -69,7 +69,7 @@ func TestPvPInactivity_SkipsDeletedCharacter(t *testing.T) {
 	delete(charRepo.characters, alice.ID)
 	charRepo.mu.Unlock()
 
-	now = t0.Add(pvp.InactivityTimeout + time.Second)
+	now = t0.Add(timer.DefaultIdleTimeout + time.Second)
 	if err := svc.SweepInactiveRooms(ctx); err != nil {
 		t.Fatalf("SweepInactiveRooms with deleted member: %v", err)
 	}
@@ -129,7 +129,7 @@ func TestPvPInactivity_FailsOnUnexpectedCharRepoError(t *testing.T) {
 	charRepo.failID = alice.ID
 	charRepo.failErr = wantErr
 
-	now = t0.Add(pvp.InactivityTimeout + time.Second)
+	now = t0.Add(timer.DefaultIdleTimeout + time.Second)
 	if err := svc.SweepInactiveRooms(ctx); !errors.Is(err, wantErr) {
 		t.Fatalf("SweepInactiveRooms err=%v, want %v", err, wantErr)
 	}

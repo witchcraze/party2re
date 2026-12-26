@@ -90,13 +90,13 @@ func (s *Service[R, P]) timeout(ctx context.Context, run *R, now time.Time) erro
 		if err != nil {
 			return err
 		}
-		until := now.Add(time.Hour)
+		until := now.Add(s.cfg.Idle.Sleep)
 		lastSave, err := s.cfg.Activity.LastSave(ctx, id)
 		if err != nil {
 			return err
 		}
 		if !lastSave.IsZero() {
-			until = lastSave.UTC().Add(time.Hour)
+			until = lastSave.UTC().Add(s.cfg.Idle.Sleep)
 		}
 		p := r.Recipients[id]
 		p.Disposition, p.TimerPending, p.PenaltyUntil = "timeout", until.After(now), until

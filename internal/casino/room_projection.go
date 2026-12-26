@@ -260,7 +260,7 @@ func (s *Service) GetRoomView(ctx context.Context, roomID, playerID, characterID
 		if err != nil {
 			return err
 		}
-		if detail.Room.Status == RoomStatusDisbanded || detail.Room.UpdatedAt.Before(time.Now().UTC().Add(-IdleRoomTimeout)) {
+		if detail.Room.Status == RoomStatusDisbanded || detail.Room.UpdatedAt.Before(time.Now().UTC().Add(-s.idle.Timeout)) {
 			return ErrRoomNotFound
 		}
 		admitted := false

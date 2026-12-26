@@ -39,7 +39,7 @@ func (s *Service) HasCharacterRoom(ctx context.Context, characterID string) (boo
 	if err != nil {
 		return false, err
 	}
-	if room.Status == RoomStatusDisbanded || room.UpdatedAt.Before(time.Now().UTC().Add(-IdleRoomTimeout)) {
+	if room.Status == RoomStatusDisbanded || room.UpdatedAt.Before(time.Now().UTC().Add(-s.idle.Timeout)) {
 		return false, nil
 	}
 	members, err := s.roomRepo.ListMembers(ctx, roomID)
@@ -98,8 +98,21 @@ type RoomActivitySnapshot struct {
 	Controls RoomControls
 }
 
+// WithSpeeds overrides the wait of each speed option; a missing option waits its
+// own number of seconds.
+func WithSpeeds(speeds map[RoomSpeed]time.Duration) Option {
+	return func(s *Service) { s.speeds = speeds }
+}
+
+func (s *Service) pace(speed RoomSpeed) time.Duration {
+	if d := s.speeds[speed]; d > 0 {
+		return d
+	}
+	return time.Duration(speed) * time.Second
+}
+
 // RoomActivity maps an admitted room view and its controls to Gateway activity facts.
-func RoomActivity(view *RoomView, controls RoomControls) playercontext.Activity {
+func RoomActivity(view *RoomView, controls RoomControls, pace time.Duration) playercontext.Activity {
 	activity := playercontext.Activity{
 		Kind:  "casino",
 		ID:    view.Room.ID,
@@ -109,7 +122,7 @@ func RoomActivity(view *RoomView, controls RoomControls) playercontext.Activity 
 		// Rooms register no ＠ささやき (_casino.cgi:10–33).
 		Actions: []string{"casino_room_leave", "place_say", "place_screenshot"},
 		// Room commands use the room speed as their wait (_casino.cgi:57,114).
-		Pace: time.Duration(view.Room.Speed) * time.Second,
+		Pace: pace,
 	}
 	if controls.CanStart {
 		activity.Actions = append(activity.Actions, "casino_room_start", "casino_room_kick")
@@ -141,7 +154,7 @@ func (s *Service) ReadActivity(ctx context.Context, playerID, characterID string
 	if err != nil {
 		return nil, err
 	}
-	a := RoomActivity(view, controls)
+	a := RoomActivity(view, controls, s.pace(view.Room.Speed))
 	a.Detail = &RoomActivitySnapshot{Coins: account.Coins, View: *view, Controls: controls}
 	return &a, nil
 }
@@ -171,7 +184,7 @@ func (s *Service) RenewRoom(ctx context.Context, roomID, characterID string, pub
 			return err
 		}
 		now := time.Now().UTC()
-		if room.Status == RoomStatusDisbanded || room.UpdatedAt.Before(now.Add(-IdleRoomTimeout)) {
+		if room.Status == RoomStatusDisbanded || room.UpdatedAt.Before(now.Add(-s.idle.Timeout)) {
 			return ErrRoomNotFound
 		}
 		members, err := s.roomRepo.ListMembersForUpdate(lockedCtx, roomID)

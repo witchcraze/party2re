@@ -161,7 +161,7 @@ func TestPvPInactivityCleanupConcurrentIntegration(t *testing.T) {
 	}
 
 	// Simulate room expiration in Valkey after 1801s of inactivity.
-	timeoutAt := now.Add(pvp.InactivityTimeout + time.Second)
+	timeoutAt := now.Add(timer.DefaultIdleTimeout + time.Second)
 	clock.Store(timeoutAt.UnixNano())
 	losePvPRoom(t, f)
 
@@ -179,7 +179,7 @@ func TestPvPInactivityCleanupConcurrentIntegration(t *testing.T) {
 
 	assertPvPForfeited(t, f)
 	tr, err := f.store.FindTransition(ctx, room.Room.ID)
-	wantUntil := timeoutAt.Add(pvp.InactivitySleepDuration)
+	wantUntil := timeoutAt.Add(timer.DefaultIdleSleep)
 	if err != nil || tr.Pending || tr.Kind != pvp.TransitionTimeout || tr.Detail.Room.Status != pvp.StatusDisbanded || !tr.PenaltyUntil.Equal(wantUntil) {
 		t.Fatalf("unexpected timeout transition: %+v %v", tr, err)
 	}
@@ -255,7 +255,7 @@ func TestPvPInactivityInterruptedCleanupIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	timeoutAt := now.Add(pvp.InactivityTimeout + time.Second)
+	timeoutAt := now.Add(timer.DefaultIdleTimeout + time.Second)
 	now = timeoutAt
 	ft.armed.Store(true)
 	if _, err := svc.LeaveRoom(ctx, f.leader.ID, room.Room.ID); !errors.Is(err, timerErr) {
@@ -280,7 +280,7 @@ func TestPvPInactivityInterruptedCleanupIntegration(t *testing.T) {
 	if _, err := restarted.LeaveRoom(ctx, f.member.ID, room.Room.ID); err != nil {
 		t.Fatalf("retry LeaveRoom: %v", err)
 	}
-	wantUntil := timeoutAt.Add(pvp.InactivitySleepDuration)
+	wantUntil := timeoutAt.Add(timer.DefaultIdleSleep)
 	if exp := pexpireAt(t, f.client, timer.PrefixTimer+timer.CategorySleep+":"+f.member.ID); exp != wantUntil.UnixMilli() {
 		t.Fatalf("member sleep=%d, want %d (must not reset on retry)", exp, wantUntil.UnixMilli())
 	}
@@ -334,9 +334,9 @@ func TestPvPJoinDeadlineBoundariesIntegration(t *testing.T) {
 		offset    time.Duration
 		wantAllow bool
 	}{
-		{name: "sub-second remaining TTL", offset: pvp.InactivityTimeout - 500*time.Millisecond, wantAllow: true},
-		{name: "exact 1800s deadline", offset: pvp.InactivityTimeout, wantAllow: true},
-		{name: "just after 1800s deadline", offset: pvp.InactivityTimeout + time.Millisecond, wantAllow: false},
+		{name: "sub-second remaining TTL", offset: timer.DefaultIdleTimeout - 500*time.Millisecond, wantAllow: true},
+		{name: "exact 1800s deadline", offset: timer.DefaultIdleTimeout, wantAllow: true},
+		{name: "just after 1800s deadline", offset: timer.DefaultIdleTimeout + time.Millisecond, wantAllow: false},
 	} {
 		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
@@ -404,8 +404,8 @@ func TestPvPJoinDeadlineBoundariesIntegration(t *testing.T) {
 			if !gotLeader.PendingWake {
 				t.Fatal("leader missing PendingWake on timeout")
 			}
-			if exp := pexpireAt(t, f.client, timer.PrefixTimer+timer.CategorySleep+":"+f.leader.ID); exp != at.Add(pvp.InactivitySleepDuration).UnixMilli() {
-				t.Fatalf("leader sleep=%d want %d", exp, at.Add(pvp.InactivitySleepDuration).UnixMilli())
+			if exp := pexpireAt(t, f.client, timer.PrefixTimer+timer.CategorySleep+":"+f.leader.ID); exp != at.Add(timer.DefaultIdleSleep).UnixMilli() {
+				t.Fatalf("leader sleep=%d want %d", exp, at.Add(timer.DefaultIdleSleep).UnixMilli())
 			}
 			if claim, err := f.service.GetCharacterClaim(ctx, f.leader.ID); err != nil || claim != "" {
 				t.Fatalf("leader retained claim %q err=%v", claim, err)
@@ -427,7 +427,7 @@ func TestPvPJoinDeadlineBoundariesIntegration(t *testing.T) {
 		f.room = room
 		f.roomIDs[room.Room.ID] = true
 
-		clock.Store(t0.Add(pvp.InactivityTimeout + time.Second).UnixNano())
+		clock.Store(t0.Add(timer.DefaultIdleTimeout + time.Second).UnixNano())
 		storageErr := errors.New("valkey unavailable")
 		f.rooms.RoomRepository = unavailablePvPRooms{RoomRepository: f.rooms.RoomRepository, err: storageErr}
 
@@ -495,7 +495,7 @@ func TestPvPJoinCrossingDeadlineAndRecoveryIntegration(t *testing.T) {
 		var clock atomic.Int64
 		clock.Store(t0.UnixNano())
 
-		timeoutAt := t0.Add(pvp.InactivityTimeout + time.Second)
+		timeoutAt := t0.Add(timer.DefaultIdleTimeout + time.Second)
 		armed := atomic.Bool{}
 		wrappedStore := &afterCommitTransitionRepo{
 			TransitionRepository: f.store,
@@ -523,14 +523,14 @@ func TestPvPJoinCrossingDeadlineAndRecoveryIntegration(t *testing.T) {
 		f.roomIDs[room.Room.ID] = true
 
 		// Join admitted at T+1799s; clock crosses T+1801s right after SQL commit before publishTransition.
-		clock.Store(t0.Add(pvp.InactivityTimeout - time.Second).UnixNano())
+		clock.Store(t0.Add(timer.DefaultIdleTimeout - time.Second).UnixNano())
 		armed.Store(true)
 		if _, err := svc.JoinRoom(ctx, f.member.ID, room.Room.ID, ""); !errors.Is(err, pvp.ErrRoomInactive) {
 			t.Fatalf("expected ErrRoomInactive when publication crosses deadline, got %v", err)
 		}
 
 		tr, err := f.store.FindTransition(ctx, room.Room.ID)
-		if err != nil || tr.Pending || tr.Kind != pvp.TransitionTimeout || tr.Detail.Room.Status != pvp.StatusDisbanded || !tr.PenaltyUntil.Equal(timeoutAt.Add(pvp.InactivitySleepDuration)) {
+		if err != nil || tr.Pending || tr.Kind != pvp.TransitionTimeout || tr.Detail.Room.Status != pvp.StatusDisbanded || !tr.PenaltyUntil.Equal(timeoutAt.Add(timer.DefaultIdleSleep)) {
 			t.Fatalf("expected explicit timeout transition, got %+v err=%v", tr, err)
 		}
 		f.assertConservedFunds(t, 900, 900, 0, 0, 200)
@@ -539,8 +539,8 @@ func TestPvPJoinCrossingDeadlineAndRecoveryIntegration(t *testing.T) {
 			if !c.PendingWake {
 				t.Fatalf("actor %s missing PendingWake", actor)
 			}
-			if exp := pexpireAt(t, f.client, timer.PrefixTimer+timer.CategorySleep+":"+actor); exp != timeoutAt.Add(pvp.InactivitySleepDuration).UnixMilli() {
-				t.Fatalf("actor %s sleep=%d want %d", actor, exp, timeoutAt.Add(pvp.InactivitySleepDuration).UnixMilli())
+			if exp := pexpireAt(t, f.client, timer.PrefixTimer+timer.CategorySleep+":"+actor); exp != timeoutAt.Add(timer.DefaultIdleSleep).UnixMilli() {
+				t.Fatalf("actor %s sleep=%d want %d", actor, exp, timeoutAt.Add(timer.DefaultIdleSleep).UnixMilli())
 			}
 			if claim, err := svc.GetCharacterClaim(ctx, actor); err != nil || claim != "" {
 				t.Fatalf("actor %s retained claim %q err=%v", actor, claim, err)
@@ -588,7 +588,7 @@ func TestPvPJoinCrossingDeadlineAndRecoveryIntegration(t *testing.T) {
 			f.room = room
 			f.roomIDs[room.Room.ID] = true
 
-			clock.Store(t0.Add(pvp.InactivityTimeout - time.Second).UnixNano())
+			clock.Store(t0.Add(timer.DefaultIdleTimeout - time.Second).UnixNano())
 			f.rooms.fail = fault
 			f.rooms.armed.Store(true)
 			if _, err := svc.JoinRoom(ctx, f.member.ID, room.Room.ID, ""); !errors.Is(err, errPublication) {
@@ -611,14 +611,14 @@ func TestPvPJoinCrossingDeadlineAndRecoveryIntegration(t *testing.T) {
 			}
 
 			// Cross deadline and arm timer fault to verify intermediate pending timeout outcome.
-			timeoutAt := t0.Add(pvp.InactivityTimeout + time.Second)
+			timeoutAt := t0.Add(timer.DefaultIdleTimeout + time.Second)
 			clock.Store(timeoutAt.UnixNano())
 			ft.armed.Store(true)
 			if _, err := svc.LeaveRoom(ctx, f.member.ID, room.Room.ID); !errors.Is(err, timerErr) {
 				t.Fatalf("expected timerErr during timeout recovery, got %v", err)
 			}
 			midTr, err := f.store.FindTransition(ctx, room.Room.ID)
-			wantUntil := timeoutAt.Add(pvp.InactivitySleepDuration)
+			wantUntil := timeoutAt.Add(timer.DefaultIdleSleep)
 			if err != nil || !midTr.Pending || midTr.Kind != pvp.TransitionTimeout || midTr.Detail.Room.Status != pvp.StatusDisbanded || midTr.ForfeitedPool != 200 || !midTr.PenaltyUntil.Equal(wantUntil) {
 				t.Fatalf("unexpected pending timeout transition: %+v err=%v", midTr, err)
 			}

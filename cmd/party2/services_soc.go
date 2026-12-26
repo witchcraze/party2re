@@ -7,8 +7,8 @@ import (
 	"time"
 
 	valkeygo "github.com/valkey-io/valkey-go"
+	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/character"
-
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/costume"
 	"github.com/witchcraze/party2re/internal/database"
@@ -55,6 +55,9 @@ type socServices struct {
 	placeMembers *placelog.Members
 	actionWait   playercontext.ActionWaitImposer
 	kickWait     time.Duration
+	roomIdle     timer.RoomIdle
+	battleSpeeds map[int]time.Duration
+	casinoSpeeds map[casino.RoomSpeed]time.Duration
 	exile        *exile.Service
 	exileRepo    *database.ExileRepository
 }

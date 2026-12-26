@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/valkey-io/valkey-go"
+	"github.com/witchcraze/party2re/internal/core/timer"
 )
 
 const (
@@ -22,14 +23,14 @@ func withRemainingTTL(ctx context.Context, ttl time.Duration) context.Context {
 	return context.WithValue(ctx, roomTTLContextKey{}, ttl)
 }
 
-func ttlFromContext(ctx context.Context) time.Duration {
+func (v *ValkeyRoomRepository) ttlFromContext(ctx context.Context) time.Duration {
 	if ttl, ok := ctx.Value(roomTTLContextKey{}).(time.Duration); ok && ttl > 0 {
 		if ttl < time.Millisecond {
 			return time.Millisecond
 		}
 		return ttl
 	}
-	return DefaultLobbyTTL
+	return v.idle.Timeout
 }
 
 // RoomRepository manages ephemeral colosseum room state.
@@ -46,9 +47,18 @@ type RoomRepository interface {
 	RoomLockRepository
 }
 
-// ValkeyRoomRepository persists colosseum rooms in Valkey with automatic 30-minute expiration.
+// ValkeyRoomRepository persists colosseum rooms in Valkey that expire with the idle timeout.
 type ValkeyRoomRepository struct {
 	client valkey.Client
+	idle   timer.RoomIdle
+}
+
+// RepositoryOption configures a ValkeyRoomRepository.
+type RepositoryOption func(*ValkeyRoomRepository)
+
+// WithRepositoryIdle overrides the idle timeout that bounds room and mapping lifetimes.
+func WithRepositoryIdle(idle timer.RoomIdle) RepositoryOption {
+	return func(v *ValkeyRoomRepository) { v.idle = idle.OrDefault() }
 }
 
 type storedLobby struct {
@@ -59,11 +69,15 @@ type storedLobby struct {
 }
 
 // NewValkeyRoomRepository creates a new Valkey-backed room repository.
-func NewValkeyRoomRepository(client valkey.Client) (*ValkeyRoomRepository, error) {
+func NewValkeyRoomRepository(client valkey.Client, opts ...RepositoryOption) (*ValkeyRoomRepository, error) {
 	if client == nil {
 		return nil, ErrInvalidDependencies
 	}
-	return &ValkeyRoomRepository{client: client}, nil
+	v := &ValkeyRoomRepository{client: client, idle: timer.RoomIdle{}.OrDefault()}
+	for _, opt := range opts {
+		opt(v)
+	}
+	return v, nil
 }
 
 func (v *ValkeyRoomRepository) SaveRoom(ctx context.Context, room ColosseumRoom, members []RoomMember) error {
@@ -84,7 +98,7 @@ func (v *ValkeyRoomRepository) SaveRoom(ctx context.Context, room ColosseumRoom,
 	}
 
 	key := DefaultRoomKeyPrefix + room.ID
-	cmd := v.client.B().Set().Key(key).Value(string(data)).Px(ttlFromContext(ctx)).Build()
+	cmd := v.client.B().Set().Key(key).Value(string(data)).Px(v.ttlFromContext(ctx)).Build()
 	if err := v.client.Do(ctx, cmd).Error(); err != nil {
 		return err
 	}
@@ -160,7 +174,7 @@ func (v *ValkeyRoomRepository) ListRooms(ctx context.Context) ([]RoomSummary, er
 		if detail.Room.Status != StatusRecruiting {
 			continue
 		}
-		if !detail.Room.LastActivityAt.IsZero() && now.After(detail.Room.LastActivityAt.Add(DefaultLobbyTTL)) {
+		if !detail.Room.LastActivityAt.IsZero() && now.After(detail.Room.LastActivityAt.Add(v.idle.Timeout)) {
 			continue
 		}
 		summaries = append(summaries, newRoomSummary(detail))
@@ -188,7 +202,7 @@ func (v *ValkeyRoomRepository) GetCharacterRoom(ctx context.Context, characterID
 
 func (v *ValkeyRoomRepository) SetCharacterRoom(ctx context.Context, characterID string, roomID string) error {
 	key := DefaultCharacterKeyPrefix + characterID
-	cmd := v.client.B().Set().Key(key).Value(roomID).Px(ttlFromContext(ctx)).Build()
+	cmd := v.client.B().Set().Key(key).Value(roomID).Px(v.ttlFromContext(ctx)).Build()
 	return v.client.Do(ctx, cmd).Error()
 }
 

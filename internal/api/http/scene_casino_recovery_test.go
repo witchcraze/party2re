@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/casino"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/playercontext"
 )
 
@@ -99,7 +100,7 @@ func TestCasinoAdmissionAndLifetimeRemainServiceOwned(t *testing.T) {
 		t.Fatal("disabled spectator candidate")
 	}
 	// Expiry is feature-owned lifecycle cleanup, separate from gameplay mutation.
-	after.UpdatedAt = time.Now().Add(-casino.IdleRoomTimeout - time.Minute)
+	after.UpdatedAt = time.Now().Add(-timer.DefaultIdleTimeout - time.Minute)
 	if err := f.rooms.UpdateRoom(ctx, *after); err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +175,7 @@ func TestExpiredCasinoActivityReturnsToStoredSelection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.UpdatedAt = time.Now().Add(-casino.IdleRoomTimeout - time.Minute)
+	r.UpdatedAt = time.Now().Add(-timer.DefaultIdleTimeout - time.Minute)
 	if err := f.rooms.UpdateRoom(context.Background(), *r); err != nil {
 		t.Fatal(err)
 	}

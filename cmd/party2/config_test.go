@@ -2,10 +2,12 @@ package main
 
 import (
 	"log/slog"
+	"maps"
 	"os"
 	"testing"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/valkey"
 )
@@ -220,6 +222,8 @@ func TestConfigFromEnv(t *testing.T) {
 			{"PARTY2_PLACE_LOG_TTL_HOURS", 168, func(c Config) int { return int(c.PlaceLog.TTL / time.Hour) }},
 			{"PARTY2_PLACE_MEMBER_SECONDS", 300, func(c Config) int { return int(c.PlaceMemberTTL / time.Second) }},
 			{"PARTY2_KICK_WAIT_SECONDS", 60, func(c Config) int { return int(c.KickWait / time.Second) }},
+			{"PARTY2_ROOM_IDLE_SECONDS", 1800, func(c Config) int { return int(c.RoomIdle.Timeout / time.Second) }},
+			{"PARTY2_ROOM_IDLE_SLEEP_SECONDS", 3600, func(c Config) int { return int(c.RoomIdle.Sleep / time.Second) }},
 			{"PARTY2_HOME_LETTER_WAIT_SECONDS", 30, func(c Config) int { return int(c.Home.LetterWait / time.Second) }},
 			{"PARTY2_EXILE_GUILTY_SLEEP_SECONDS", 3600, func(c Config) int { return int(c.Exile.GuiltySleep / time.Second) }},
 			{"PARTY2_EXILE_ACQUITTAL_SLEEP_SECONDS", 432000, func(c Config) int { return int(c.Exile.AcquittalSleep / time.Second) }},
@@ -271,6 +275,34 @@ func TestResolvePeriodCap(t *testing.T) {
 	} {
 		if got := resolvePeriod("TEST", tc.raw, 24*time.Hour, tc.unit); got != tc.want {
 			t.Errorf("%s x %v = %v, want %v", tc.raw, tc.unit, got, tc.want)
+		}
+	}
+}
+
+func TestConfigSpeeds(t *testing.T) {
+	t.Setenv("PARTY2_DB_DSN", "test:test@tcp(127.0.0.1:3306)/test_db")
+	t.Setenv("PARTY2_TRUSTED_PROXIES", "")
+	set := func(raw string) Config {
+		t.Helper()
+		t.Setenv("PARTY2_BATTLE_SPEED_SECONDS", raw)
+		t.Setenv("PARTY2_CASINO_SPEED_SECONDS", raw)
+		cfg, err := ConfigFromEnv()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cfg
+	}
+	cfg := set(" 1, 2 ,2147483647")
+	if want := (map[int]time.Duration{3: time.Second, 18: 2 * time.Second, 25: 2147483647 * time.Second}); !maps.Equal(cfg.BattleSpeeds, want) {
+		t.Errorf("battle speeds %v, want %v", cfg.BattleSpeeds, want)
+	}
+	if want := (map[casino.RoomSpeed]time.Duration{12: time.Second, 18: 2 * time.Second, 28: 2147483647 * time.Second}); !maps.Equal(cfg.CasinoSpeeds, want) {
+		t.Errorf("casino speeds %v, want %v", cfg.CasinoSpeeds, want)
+	}
+	// Without an override each option waits its own number of seconds.
+	for _, raw := range []string{"", " ", "1", "1,2", "1,2,3,4", "1,2,", "1,0,3", "1,-2,3", "1,x,3", "1,2,2147483648"} {
+		if cfg := set(raw); cfg.BattleSpeeds != nil || cfg.CasinoSpeeds != nil {
+			t.Errorf("%q: %v, %v; want the defaults", raw, cfg.BattleSpeeds, cfg.CasinoSpeeds)
 		}
 	}
 }

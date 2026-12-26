@@ -626,7 +626,7 @@ func TestCasinoGatewayPreservesAdmissionAndEntryGatesAcrossRenewal(t *testing.T)
 	}
 
 	// Unreadable blank mapping must return 500, not false idle.
-	if err := client.Do(ctx, client.B().Set().Key(heroKey).Value("").Ex(casino.DefaultLobbyTTL).Build()).Error(); err != nil {
+	if err := client.Do(ctx, client.B().Set().Key(heroKey).Value("").Ex(timer.DefaultIdleTimeout).Build()).Error(); err != nil {
 		t.Fatal(err)
 	}
 	if status, _ := navigationGET(t, router); status != 500 {

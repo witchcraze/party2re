@@ -12,9 +12,8 @@ import (
 )
 
 const (
-	idleRoomSleepDuration = time.Hour
-	idleRoomBatchSize     = 50
-	idleDeferTimeout      = 5 * time.Second
+	idleRoomBatchSize = 50
+	idleDeferTimeout  = 5 * time.Second
 )
 
 // ActivityReader reads each member's persisted last gameplay save.
@@ -37,6 +36,11 @@ func WithActivityReader(reader ActivityReader) Option {
 	return func(s *Service) { s.activity = reader }
 }
 
+// WithRoomIdle overrides the idle timeout and sleep.
+func WithRoomIdle(idle timer.RoomIdle) Option {
+	return func(s *Service) { s.idle = idle.OrDefault() }
+}
+
 // PurgeIdleRooms applies the legacy abandonment penalty before removing the roster.
 func (s *Service) PurgeIdleRooms(ctx context.Context) error {
 	return s.purgeIdleRooms(ctx, time.Now())
@@ -46,7 +50,7 @@ func (s *Service) purgeIdleRooms(ctx context.Context, now time.Time) error {
 	if s.roomRepo == nil {
 		return errors.New("room repository is required")
 	}
-	cutoff := now.Add(-IdleRoomTimeout)
+	cutoff := now.Add(-s.idle.Timeout)
 	ids, err := s.roomRepo.ListIdleRoomIDs(ctx, cutoff, idleRoomBatchSize)
 	if err != nil {
 		return err
@@ -112,14 +116,14 @@ func (s *Service) sleepIdleParticipants(ctx context.Context, members []RoomMembe
 		if lastAction.IsZero() {
 			lastAction = member.JoinedAt
 		}
-		until := lastAction.Add(idleRoomSleepDuration)
+		until := lastAction.Add(s.idle.Sleep)
 		if s.activity != nil {
 			lastSave, err := s.activity.LastSave(ctx, member.CharacterID)
 			if err != nil {
 				return err
 			}
 			if !lastSave.IsZero() {
-				until = lastSave.UTC().Add(idleRoomSleepDuration)
+				until = lastSave.UTC().Add(s.idle.Sleep)
 			}
 		}
 		if existing, ok := deadlines[member.CharacterID]; !ok || until.After(existing) {

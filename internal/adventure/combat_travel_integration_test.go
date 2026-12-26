@@ -221,7 +221,7 @@ func TestCombatTravelSQL150KeepsGeneratedEncounter(t *testing.T) {
 		r.Battle.Fields.AntiTurns = 3
 	})
 	before := readStockRoom(t, f, run)
-	if before.NextNPC(f.clock.Now()) == "" {
+	if before.NextNPC(f.clock.Now(), time.Duration(before.Admission.Speed)*time.Second) == "" {
 		t.Fatal("fixture needs a ready enemy")
 	}
 	cmd := travelCommand(t, f, run, 0, "10")

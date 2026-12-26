@@ -18,10 +18,8 @@ const (
 	MaxMembers         = 8
 	maxColorMembers    = 4
 	DefaultSpeed       = 18
-	// DefaultLobbyTTL is the safety expiry, measured from the last activity, if the idle sweep cannot run.
-	DefaultLobbyTTL  = 2 * time.Hour
-	StatusRecruiting = "recruiting"
-	StatusDisbanded  = "disbanded"
+	StatusRecruiting   = "recruiting"
+	StatusDisbanded    = "disbanded"
 )
 
 var (

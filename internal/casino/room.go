@@ -341,8 +341,6 @@ func (s *Service) CreateRoom(ctx context.Context, characterID string, req Create
 	return detail, nil
 }
 
-const IdleRoomTimeout = 1800 * time.Second // 30 minutes (party2/lib/casino.cgi:38)
-
 // ListRooms returns public summaries of active rooms without changing them or resolving names.
 func (s *Service) ListRooms(ctx context.Context) ([]RoomSummary, error) {
 	rooms, err := s.activeRoomDetails(ctx)

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/valkey-io/valkey-go"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/testutil"
@@ -32,7 +33,7 @@ func (c *mappingDeleteFault) Do(ctx context.Context, cmd valkey.Completed) valke
 
 func mapCharacter(t *testing.T, client valkey.Client, characterID, roomID string) {
 	t.Helper()
-	if err := client.Do(t.Context(), client.B().Set().Key(gvg.DefaultCharacterKeyPrefix+characterID).Value(roomID).Ex(gvg.DefaultLobbyTTL).Build()).Error(); err != nil {
+	if err := client.Do(t.Context(), client.B().Set().Key(gvg.DefaultCharacterKeyPrefix+characterID).Value(roomID).Ex(timer.RoomIdle{}.SafetyTTL()).Build()).Error(); err != nil {
 		t.Fatal(err)
 	}
 }

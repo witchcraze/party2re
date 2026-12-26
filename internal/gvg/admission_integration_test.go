@@ -14,6 +14,7 @@ import (
 	"github.com/valkey-io/valkey-go"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/gvg"
@@ -155,7 +156,7 @@ func TestGvGAdmissionPublicationFailure(t *testing.T) {
 			}
 			for _, key := range []string{gvg.DefaultRoomKeyPrefix + winner, fault.mappingKey} {
 				ttl, err := base.Do(ctx, base.B().Pttl().Key(key).Build()).ToInt64()
-				if err != nil || ttl <= 0 || ttl > gvg.DefaultLobbyTTL.Milliseconds() {
+				if err != nil || ttl <= 0 || ttl > (timer.RoomIdle{}).SafetyTTL().Milliseconds() {
 					t.Fatalf("%s expiry = %dms, %v", key, ttl, err)
 				}
 			}

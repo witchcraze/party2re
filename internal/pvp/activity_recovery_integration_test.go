@@ -189,7 +189,7 @@ func TestPvPActivityPublicationAndRecoveryIntegration(t *testing.T) {
 					af.rooms.armed.Store(true)
 				case "after-room-zadd":
 					wrongTypeKey = pvp.DefaultRoomKeyPrefix + roomID + ":zaddfault"
-					if err := af.client.Do(ctx, af.client.B().Set().Key(wrongTypeKey).Value("wrongtype").Ex(pvp.DefaultLobbyTTL).Build()).Error(); err != nil {
+					if err := af.client.Do(ctx, af.client.B().Set().Key(wrongTypeKey).Value("wrongtype").Ex(timer.DefaultIdleTimeout).Build()).Error(); err != nil {
 						t.Fatal(err)
 					}
 					t.Cleanup(func() {
@@ -359,7 +359,7 @@ func TestPvPActivityStaleVersionAndConcurrentCleanupIntegration(t *testing.T) {
 		af.rooms.RoomRepository = baseRooms
 
 		// Advance clock past inactivity timeout and race LeaveRoom cleanup against SelectTeam.
-		timeoutAt := activityAt.Add(pvp.InactivityTimeout + time.Second)
+		timeoutAt := activityAt.Add(timer.DefaultIdleTimeout + time.Second)
 		af.setNow(timeoutAt)
 		result := testutil.RunConcurrentStressTest(t, testutil.GetStressConfig(), func(worker, op int) error {
 			if worker%2 == 0 {
@@ -377,7 +377,7 @@ func TestPvPActivityStaleVersionAndConcurrentCleanupIntegration(t *testing.T) {
 		}
 
 		tr, err := af.store.FindTransition(ctx, roomID)
-		wantUntil := timeoutAt.Add(pvp.InactivitySleepDuration)
+		wantUntil := timeoutAt.Add(timer.DefaultIdleSleep)
 		if err != nil || tr.Pending || tr.Kind != pvp.TransitionTimeout || tr.Detail.Room.Status != pvp.StatusDisbanded || tr.ForfeitedPool != 200 || !tr.PenaltyUntil.Equal(wantUntil) {
 			t.Fatalf("unexpected timeout transition: %+v err=%v", tr, err)
 		}

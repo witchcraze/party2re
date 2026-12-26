@@ -9,7 +9,7 @@ import (
 
 // ListActiveRooms reads recent entries and filters missing, idle and disbanded rooms.
 func (v *ValkeyRoomRepository) ListActiveRooms(ctx context.Context) ([]RoomDetail, error) {
-	cutoff := time.Now().Add(-IdleRoomTimeout)
+	cutoff := time.Now().Add(-v.idle.Timeout)
 	cmd := v.client.B().Zrevrangebyscore().Key(DefaultRoomsActiveIndexKey).
 		Max("+inf").Min(strconv.FormatInt(cutoff.Unix(), 10)).Limit(0, 100).Build()
 	res := v.client.Do(ctx, cmd)

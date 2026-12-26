@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/valkey-io/valkey-go"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/pagination"
 )
 
@@ -21,8 +22,6 @@ const (
 	DefaultCharacterKeyPrefix = "party2:party:character:"
 	// DefaultLobbiesIndexKey is the Valkey Sorted Set key tracking active recruiting lobbies.
 	DefaultLobbiesIndexKey = "party2:party:lobbies"
-	// DefaultLobbyTTL is the safety expiry if the idle sweep cannot run.
-	DefaultLobbyTTL = 2 * time.Hour
 )
 
 //go:embed lua/update_party.lua
@@ -63,12 +62,21 @@ func WithLobbyClock(clock func() time.Time) ValkeyRepositoryOption { //lint:igno
 	}
 }
 
+// WithLobbyIdle overrides the idle timeout and sleep, and the safety expiry that follows them.
+func WithLobbyIdle(idle timer.RoomIdle) ValkeyRepositoryOption {
+	return func(r *repositoryConfig) {
+		r.idle = idle.OrDefault()
+		r.lobbyTTL = idle.SafetyTTL()
+	}
+}
+
 type repositoryConfig struct {
 	clock           func() time.Time
 	lobbyPrefix     string
 	charPrefix      string
 	lobbiesIndexKey string
 	lobbyTTL        time.Duration
+	idle            timer.RoomIdle
 }
 
 func newRepositoryConfig(opts []ValkeyRepositoryOption) repositoryConfig {
@@ -77,7 +85,8 @@ func newRepositoryConfig(opts []ValkeyRepositoryOption) repositoryConfig {
 		lobbyPrefix:     DefaultLobbyKeyPrefix,
 		charPrefix:      DefaultCharacterKeyPrefix,
 		lobbiesIndexKey: DefaultLobbiesIndexKey,
-		lobbyTTL:        DefaultLobbyTTL,
+		lobbyTTL:        timer.RoomIdle{}.SafetyTTL(),
+		idle:            timer.RoomIdle{}.OrDefault(),
 	}
 	for _, opt := range opts {
 		opt(&cfg)
@@ -232,7 +241,7 @@ func (r *ValkeyRepository) AddMember(ctx context.Context, m Member) error {
 func (r *ValkeyRepository) mutateLobby(ctx context.Context, op, id, value string, now time.Time) valkey.ValkeyResult {
 	return r.updatePartyScript.Exec(ctx, r.client, []string{r.lobbyKey(id), r.lobbiesIndexKey}, []string{
 		op, id, r.charPrefix, r.lobbyPrefix, strconv.FormatInt(max(1, r.lobbyTTL.Milliseconds()), 10),
-		strconv.FormatInt(now.UnixMilli(), 10), strconv.FormatInt(now.Add(lobbyIdleTimeout).UnixMilli(), 10), value,
+		strconv.FormatInt(now.UnixMilli(), 10), strconv.FormatInt(now.Add(r.idle.Timeout).UnixMilli(), 10), value,
 	})
 }
 

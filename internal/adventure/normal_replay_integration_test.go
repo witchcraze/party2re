@@ -16,6 +16,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/adventure"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/party"
@@ -545,7 +546,7 @@ func TestNormalRunReplayWaitingPartyLobbyLifecycle(t *testing.T) {
 	t.Cleanup(client.Close)
 
 	f := newReplayFixture(t, 2)
-	lobbyStore := replay.NewValkeyLobbySceneStore(client, party.DefaultLobbyTTL)
+	lobbyStore := replay.NewValkeyLobbySceneStore(client, timer.RoomIdle{})
 	f.scenes.SetLobbyScenes(lobbyStore)
 
 	adm, lobbyID := f.waitingParty(t, "normal")
@@ -651,7 +652,7 @@ func TestNormalRunReplayWaitingPartyLeaveCopiesScenes(t *testing.T) {
 	t.Cleanup(client.Close)
 
 	f := newReplayFixture(t, 2)
-	lobbyStore := replay.NewValkeyLobbySceneStore(client, party.DefaultLobbyTTL)
+	lobbyStore := replay.NewValkeyLobbySceneStore(client, timer.RoomIdle{})
 	f.scenes.SetLobbyScenes(lobbyStore)
 
 	adm, lobbyID := f.waitingParty(t, "normal")
