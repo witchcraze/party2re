@@ -322,3 +322,67 @@ func TestStoreCharacterIDCollationMigration(t *testing.T) {
 		t.Fatalf("schema_migrations count = %d, %v; want 1", applied, err)
 	}
 }
+
+func TestStoreNameCollationMigration(t *testing.T) {
+	source, err := os.ReadFile(filepath.Join("..", "..", "migrations", "187_store_name_exact_collation.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	db := CreateTestDatabase(t)
+	ctx := t.Context()
+	for _, query := range []string{
+		"CREATE TABLE schema_migrations (version VARCHAR(255) PRIMARY KEY)",
+		"CREATE TABLE character_stores (id VARCHAR(64) NOT NULL PRIMARY KEY, character_id VARCHAR(64) NOT NULL UNIQUE, store_name VARCHAR(64) NOT NULL, INDEX idx_character_stores_store_name (store_name)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+		"INSERT INTO character_stores (id, character_id, store_name) VALUES ('st01', 'char01', 'ぱん屋'), ('st02', 'char02', 'ABC')",
+	} {
+		if _, err := db.ExecContext(ctx, query); err != nil {
+			t.Fatalf("%s: %v", query, err)
+		}
+	}
+
+	for range 2 {
+		for _, stmt := range strings.Split(string(source), ";") {
+			if query := strings.TrimSpace(stmt); query != "" {
+				if _, err := db.ExecContext(ctx, query); err != nil {
+					t.Fatalf("apply migration 187: %v", err)
+				}
+			}
+		}
+	}
+
+	var colType, charset, collation, nullable string
+	if err := db.QueryRowContext(ctx, `
+		SELECT COLUMN_TYPE, CHARACTER_SET_NAME, COLLATION_NAME, IS_NULLABLE
+		FROM information_schema.COLUMNS
+		WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'character_stores' AND COLUMN_NAME = 'store_name'
+	`).Scan(&colType, &charset, &collation, &nullable); err != nil {
+		t.Fatalf("inspect character_stores.store_name: %v", err)
+	}
+	if colType != "varchar(64)" || charset != "utf8mb4" || collation != "utf8mb4_nopad_bin" || nullable != "NO" {
+		t.Fatalf("character_stores.store_name = (%s, %s, %s, nullable=%s), want (varchar(64), utf8mb4, utf8mb4_nopad_bin, nullable=NO)",
+			colType, charset, collation, nullable)
+	}
+
+	var idxCount int
+	if err := db.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM information_schema.STATISTICS
+		WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'character_stores' AND INDEX_NAME = 'idx_character_stores_store_name'
+	`).Scan(&idxCount); err != nil || idxCount != 1 {
+		t.Fatalf("idx_character_stores_store_name count = %d, %v; want 1", idxCount, err)
+	}
+
+	for id, want := range map[string]string{"st01": "ぱん屋", "st02": "ABC"} {
+		var got string
+		if err := db.QueryRowContext(ctx, `SELECT store_name FROM character_stores WHERE id = ?`, id).Scan(&got); err != nil || got != want {
+			t.Fatalf("store %s name = %q, %v; want %q", id, got, err, want)
+		}
+	}
+
+	var applied int
+	if err := db.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM schema_migrations WHERE version = '187_store_name_exact_collation'
+	`).Scan(&applied); err != nil || applied != 1 {
+		t.Fatalf("schema_migrations count = %d, %v; want 1", applied, err)
+	}
+}

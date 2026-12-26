@@ -293,3 +293,37 @@ func TestStoreNameFailuresRollBack(t *testing.T) {
 		}
 	}
 }
+
+func TestStoreNameExactCollation(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		existing string
+		distinct string
+	}{
+		{"kana_and_voicing", "ぱん屋", "ハン屋"},
+		{"ascii_case", "ABC", "abc"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newStoreNameFixture(t)
+			owner := f.seed(t, tc.existing, "town1", true)
+			other := f.seed(t, "元の店", "town2", true)
+
+			if exists, err := f.repo.ActiveStoreNameExists(f.ctx, tc.distinct, f.now); err != nil || exists {
+				t.Fatalf("ActiveStoreNameExists(%q) = (%v, %v), want (false, nil)", tc.distinct, exists, err)
+			}
+			if exists, err := f.repo.ActiveStoreNameExists(f.ctx, tc.existing, f.now); err != nil || !exists {
+				t.Fatalf("ActiveStoreNameExists(%q) = (%v, %v), want (true, nil)", tc.existing, exists, err)
+			}
+
+			if err := f.svc.ChangeStoreName(f.ctx, other.CharacterID, tc.distinct); err != nil {
+				t.Fatalf("ChangeStoreName(%q) failed while %q stands: %v", tc.distinct, tc.existing, err)
+			}
+			if err := f.svc.ChangeStoreName(f.ctx, other.CharacterID, tc.existing); !errors.Is(err, store.ErrStoreNameTaken) {
+				t.Fatalf("ChangeStoreName(%q) by other = %v, want ErrStoreNameTaken", tc.existing, err)
+			}
+			if err := f.svc.ChangeStoreName(f.ctx, owner.CharacterID, tc.existing); !errors.Is(err, store.ErrStoreNameTaken) {
+				t.Fatalf("ChangeStoreName(%q) by owner = %v, want ErrStoreNameTaken", tc.existing, err)
+			}
+		})
+	}
+}
