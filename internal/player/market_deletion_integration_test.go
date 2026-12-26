@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"sync"
 	"testing"
 	"time"
 
@@ -73,23 +75,39 @@ func (d deletionFleaPayment) HoldPayment(ctx context.Context, recipientID, buyer
 		Amount: amount, Source: depot.RemittanceFleaMarketPayment, SenderName: buyerName})
 }
 
-func allTestTables(t *testing.T) []string {
-	t.Helper()
-	db := database.OpenTestDB(t)
-	rows, err := db.QueryContext(context.Background(), "SHOW TABLES")
+var baseTables = sync.OnceValues(func() ([]string, error) {
+	cfg, err := database.ConfigFromEnvironment()
 	if err != nil {
-		t.Fatal(err)
+		return nil, err
+	}
+	db, err := database.OpenWithConfig(cfg)
+	if err != nil {
+		return nil, err
+	}
+	defer db.Close()
+	rows, err := db.QueryContext(context.Background(), "SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")
+	if err != nil {
+		return nil, err
 	}
 	defer rows.Close()
 	var tables []string
 	for rows.Next() {
-		var table string
-		if err := rows.Scan(&table); err != nil {
-			t.Fatal(err)
+		var name, tableType string
+		if err := rows.Scan(&name, &tableType); err != nil {
+			return nil, err
 		}
-		tables = append(tables, table)
+		tables = append(tables, name)
 	}
-	if err := rows.Err(); err != nil {
+	return tables, rows.Err()
+})
+
+func allTestTables(t *testing.T) []string {
+	t.Helper()
+	if os.Getenv("PARTY2_DB_DSN") == "" {
+		t.Skip("requires MariaDB")
+	}
+	tables, err := baseTables()
+	if err != nil {
 		t.Fatal(err)
 	}
 	return tables

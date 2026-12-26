@@ -62,3 +62,8 @@ func (r *ValkeyNavigationRepository) Save(ctx context.Context, actorID string, s
 	}
 	return r.client.Do(ctx, r.client.B().Set().Key(navigationKeyPrefix+actorID).Value(string(raw)).ExSeconds(604800).Build()).Error()
 }
+
+// Clear deletes the stored selection.
+func (r *ValkeyNavigationRepository) Clear(ctx context.Context, actorID string) error {
+	return r.client.Do(ctx, r.client.B().Del().Key(navigationKeyPrefix+actorID).Build()).Error()
+}

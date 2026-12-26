@@ -301,6 +301,7 @@ func (r *CharacterRepository) deleteLockedCharacter(ctx context.Context, id stri
 	exec := ExecutorFromContext(ctx, r.db)
 	queries := []string{
 		`DELETE FROM casino_accounts WHERE character_id = ?`,
+		`DELETE FROM casino_departure_claims WHERE character_id = ?`,
 		`DELETE FROM character_lottery WHERE character_id = ?`,
 		`DELETE FROM takarakuji_tickets WHERE character_id = ?`,
 		`DELETE FROM character_blessings WHERE character_id = ?`,

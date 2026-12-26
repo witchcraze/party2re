@@ -363,9 +363,16 @@ func TestAccountDeletionSucceedsAcrossSharedGuild(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// A casino departure whose publication never completes.
+	if _, err := f.db.ExecContext(ctx, `INSERT INTO casino_departure_claims (character_id, room_id) VALUES (?, ?)`, a.ID, id.New()); err != nil {
+		t.Fatal(err)
+	}
 
 	if err := f.accounts.DeleteAccount(ctx, owner.ID, deletionTestPassword); err != nil {
 		t.Fatal(err)
+	}
+	if n := f.count(t, `SELECT COUNT(*) FROM casino_departure_claims WHERE character_id = ?`, a.ID); n != 0 {
+		t.Fatalf("%d casino departure claims survived", n)
 	}
 	if n := f.count(t, `SELECT COUNT(*) FROM characters WHERE player_id = ?`, owner.ID); n != 0 {
 		t.Fatalf("%d characters survived", n)
