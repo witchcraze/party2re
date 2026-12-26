@@ -364,6 +364,13 @@
           "last_ip": {
             "type": "string"
           },
+          "last_saved_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "updated_at": {
             "format": "date-time",
             "type": "string"
@@ -378,7 +385,8 @@
           "created_at",
           "updated_at",
           "last_ip",
-          "is_banned"
+          "is_banned",
+          "last_saved_at"
         ],
         "type": "object"
       },
@@ -27031,7 +27039,7 @@
         "operationId": "listAdminPlayers",
         "parameters": [
           {
-            "description": "Sort order: addr (default: IP address asc), name (username asc), updated_at / ldate (desc)",
+            "description": "Sort order: addr (default: IP address asc), name (username asc), updated_at (account update desc), ldate (last gameplay save desc, falling back to updated_at)",
             "in": "query",
             "name": "sort",
             "required": false,

@@ -12,13 +12,14 @@ import (
 )
 
 type adminPlayerResponse struct {
-	ID        string     `json:"id"`
-	Username  string     `json:"username"`
-	CreatedAt time.Time  `json:"created_at"`
-	UpdatedAt time.Time  `json:"updated_at"`
-	LastIP    string     `json:"last_ip"`
-	BannedAt  *time.Time `json:"banned_at,omitempty"`
-	IsBanned  bool       `json:"is_banned"`
+	ID          string     `json:"id"`
+	Username    string     `json:"username"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+	LastSavedAt *time.Time `json:"last_saved_at"`
+	LastIP      string     `json:"last_ip"`
+	BannedAt    *time.Time `json:"banned_at,omitempty"`
+	IsBanned    bool       `json:"is_banned"`
 }
 
 type adminPlayersListResponse struct {
@@ -54,13 +55,14 @@ func (h *Handler) handleAdminListPlayers(w http.ResponseWriter, r *http.Request)
 	}
 	for _, p := range players {
 		res.Players = append(res.Players, adminPlayerResponse{
-			ID:        p.ID,
-			Username:  p.Username,
-			CreatedAt: p.CreatedAt,
-			UpdatedAt: p.UpdatedAt,
-			LastIP:    p.LastIP,
-			BannedAt:  p.BannedAt,
-			IsBanned:  p.IsBanned(),
+			ID:          p.ID,
+			Username:    p.Username,
+			CreatedAt:   p.CreatedAt,
+			UpdatedAt:   p.UpdatedAt,
+			LastSavedAt: p.LastSavedAt,
+			LastIP:      p.LastIP,
+			BannedAt:    p.BannedAt,
+			IsBanned:    p.IsBanned(),
 		})
 	}
 

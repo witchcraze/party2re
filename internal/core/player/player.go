@@ -43,6 +43,7 @@ type Player struct {
 	PasswordHash string
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
+	LastSavedAt  *time.Time
 	LastIP       string
 	BannedAt     *time.Time
 }
