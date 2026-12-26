@@ -110,15 +110,17 @@ type mockCollector struct {
 	err      error
 }
 
-func (m *mockCollector) RecordHeldItems(_ context.Context, _ string, inv coreinventory.Inventory, _ ...map[string]string) error {
+func (m *mockCollector) RecordHeldItems(_ context.Context, _ string, inv coreinventory.Inventory, _ ...map[string]string) ([]string, error) {
 	if m.err != nil {
-		return m.err
+		return nil, m.err
 	}
+	var added []string
 	for _, held := range inv.Items {
+		added = append(added, held.DefinitionID)
 		m.recorded = append(m.recorded, held.DefinitionID)
 		m.calls = append(m.calls, held.DefinitionID)
 	}
-	return nil
+	return added, nil
 }
 
 func setupTestService(t *testing.T) (*Service, *mockCharRepo, *mockInvRepo, *mockDepotRepo, *mockAltarRepo, *mockCollector) {
@@ -306,7 +308,7 @@ func TestWishDeliveredToInventory(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected wish error: %v", err)
 	}
-	if res.DeliveredTo != "inventory" || res.ItemID != ItemMirrorOfTruth {
+	if res.DeliveredTo != "inventory" || res.ItemID != ItemMirrorOfTruth || !slices.Equal(res.Registered, []string{ItemMirrorOfTruth}) {
 		t.Fatalf("unexpected wish result: %+v", res)
 	}
 

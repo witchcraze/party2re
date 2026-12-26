@@ -76,7 +76,7 @@ func WithOracleShop(service OracleShopService) Option {
 			}
 			msg := res.ItemName + "は" + name + "の預かり所へ届けておいたよん"
 			if res.DeliveredTo == string(depot.DeliveredToInventory) {
-				msg = res.ItemName + "だね。さあ、受け取りな"
+				msg = res.ItemName + "だね。さあ、受け取りな" + registeredNotice(res.Registered)
 			}
 			return OracleBuyResult{*res, commandEcho{target: res.ItemName, reply: msg}, msg}, nil
 		}, oracleRejection)(h)

@@ -60,6 +60,8 @@ type Listing struct {
 	BuyerName         *string       `json:"buyer_name,omitempty"`
 	CreatedAt         time.Time     `json:"created_at"`
 	SoldAt            *time.Time    `json:"sold_at,omitempty"`
+	// Registered names the held items this listing newly entered in the item collection.
+	Registered []string `json:"-"`
 }
 
 type PurchaseResult struct {
@@ -97,7 +99,7 @@ type InventoryRepository interface {
 }
 
 type CollectionRecorder interface {
-	RecordHeldItems(ctx context.Context, characterID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) error
+	RecordHeldItems(ctx context.Context, characterID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) ([]string, error)
 }
 
 // PaymentHolder holds a Flea Market sale payment for the seller at the Depot
@@ -312,7 +314,7 @@ func (s *Service) CreateListing(
 		}
 		// Legacy free.cgi:130-131 calls add_collection, which registers the lister's held hand items, not the listed Depot item.
 		if s.collectionRecorder != nil {
-			if err := s.collectionRecorder.RecordHeldItems(txCtx, seller.ID, inv); err != nil {
+			if created.Registered, err = s.collectionRecorder.RecordHeldItems(txCtx, seller.ID, inv); err != nil {
 				return err
 			}
 		}

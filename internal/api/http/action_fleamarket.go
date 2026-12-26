@@ -39,7 +39,7 @@ func WithFleaMarket(service FleaMarketService) Option {
 			if err != nil {
 				return fleaMarketListingResult{}, err
 			}
-			reply := fmt.Sprintf("%sを%d Gで棚に並べておいたぞ。", listing.ItemName, listing.Price)
+			reply := fmt.Sprintf("%sを%d Gで棚に並べておいたぞ。", listing.ItemName, listing.Price) + registeredNotice(listing.Registered)
 			return fleaMarketListingResult{listing, commandEcho{target: fmt.Sprintf("%s＠ねだん>%d", listing.ItemName, listing.Price), reply: reply}}, nil
 		}, fleaMarketActionRejection)(h)
 		// Legacy names a listing by its display number (free.cgi:185,278).

@@ -87,14 +87,14 @@ func (f *storeGatewayFixture) ListGoldItem(ctx context.Context, actor, item stri
 	if err := f.run(ctx, actor, item, price); err != nil {
 		return nil, err
 	}
-	return &store.Sale{ID: "sale-new", ItemName: "はやぶさの剣", Price: price}, nil
+	return &store.Sale{ID: "sale-new", ItemName: "はやぶさの剣", Price: price, Registered: []string{"旅人の服"}}, nil
 }
 
 func (f *storeGatewayFixture) ListBarterItem(ctx context.Context, actor, item, wish string) (*store.Sale, error) {
 	if err := f.run(ctx, actor, item, wish); err != nil {
 		return nil, err
 	}
-	return &store.Sale{ID: "sale-new", ItemName: "はやぶさの剣", WishItemName: wish}, nil
+	return &store.Sale{ID: "sale-new", ItemName: "はやぶさの剣", WishItemName: wish, Registered: []string{"旅人の服"}}, nil
 }
 
 // storeSold is the consumed listing the fixture's sale commands report.
@@ -335,9 +335,9 @@ func TestRetiredStoreRoutesDoNotReadOrExecute(t *testing.T) {
 func TestStoreCommandsEcho(t *testing.T) {
 	for _, tc := range []echoCase{
 		{"store_build", `{"town_id":"town2","house_style":"005"}`, "＠みせ>005", "Heroの店が完成しました。所有期限は1月1日1時です。"},
-		{"store_list_gold", `{"item_id":"inst-1","price":300}`, "＠しゅっぴん>はやぶさの剣＠ねだん>300", "はやぶさの剣を300 Gで店頭に並べました。"},
-		{"store_list_barter", `{"item_id":"inst-1","wish_item_name":"やくそう"}`, "＠こうかん>はやぶさの剣＠きぼう>やくそう", "はやぶさの剣を希望品「やくそう」の交換品として並べました。"},
-		{"store_list_barter", `{"item_id":"inst-1","wish_item_name":""}`, "＠こうかん>はやぶさの剣", "はやぶさの剣を交換希望なしで並べました。"},
+		{"store_list_gold", `{"item_id":"inst-1","price":300}`, "＠しゅっぴん>はやぶさの剣＠ねだん>300", "はやぶさの剣を300 Gで店頭に並べました。\nアイテム図鑑に旅人の服が加わりました。"},
+		{"store_list_barter", `{"item_id":"inst-1","wish_item_name":"やくそう"}`, "＠こうかん>はやぶさの剣＠きぼう>やくそう", "はやぶさの剣を希望品「やくそう」の交換品として並べました。\nアイテム図鑑に旅人の服が加わりました。"},
+		{"store_list_barter", `{"item_id":"inst-1","wish_item_name":""}`, "＠こうかん>はやぶさの剣", "はやぶさの剣を交換希望なしで並べました。\nアイテム図鑑に旅人の服が加わりました。"},
 		{"store_withdraw", `{"sale_id":"sale-1"}`, "＠もどす>3", "はやぶさの剣の出品を取り下げ、預かり所へ戻しました。"},
 		{"store_buy", `{"store_id":"store-1","sale_id":"sale-1"}`, "＠かう>3", "はやぶさの剣を購入しました。"},
 		{"store_trade", `{"store_id":"store-1","sale_id":"sale-1"}`, "＠こうかん>3", "はやぶさの剣とやくそうの交換が成立しました。"},

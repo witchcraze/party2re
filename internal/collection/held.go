@@ -2,6 +2,7 @@ package collection
 
 import (
 	"context"
+	"slices"
 
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
@@ -12,21 +13,23 @@ import (
 // ($m{wea}, $m{arm}, $m{ite}) inside the caller's transaction. Item names
 // and categories come from the item catalog, falling back to optional
 // caller-supplied names (e.g. Oracle costume prizes) when absent from the
-// configured catalog.
-func (s *Service) RecordHeldItems(ctx context.Context, characterID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) error {
+// configured catalog. It returns the names of the items that were not yet
+// registered, in legacy hand order: weapon, armor, tool.
+func (s *Service) RecordHeldItems(ctx context.Context, characterID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) ([]string, error) {
 	if characterID == "" {
-		return ErrInvalidCharacterID
+		return nil, ErrInvalidCharacterID
 	}
 	if len(inv.Items) == 0 {
-		return nil
+		return nil, nil
 	}
 	catalog, err := s.itemCatalog()
 	if err != nil {
-		return err
+		return nil, err
 	}
+	var added [4][]string // by legacy hand kind, 1–3
 	for _, held := range inv.Items {
 		if held.DefinitionID == "" {
-			return ErrInvalidItemID
+			return nil, ErrInvalidItemID
 		}
 		itemName := held.DefinitionID
 		handKind := item.LegacyHandKindByID(held.DefinitionID)
@@ -41,9 +44,13 @@ func (s *Service) RecordHeldItems(ctx context.Context, characterID string, inv c
 				}
 			}
 		}
-		if err := s.recordItem(ctx, characterID, held.DefinitionID, itemName, handKind); err != nil {
-			return err
+		isNew, err := s.recordItem(ctx, characterID, held.DefinitionID, itemName, handKind)
+		if err != nil {
+			return nil, err
+		}
+		if isNew {
+			added[handKind] = append(added[handKind], itemName)
 		}
 	}
-	return nil
+	return slices.Concat(added[:]...), nil
 }

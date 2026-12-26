@@ -99,7 +99,9 @@ type Receipt struct {
 	ItemName      string // deposited, withdrawn or sent definition
 	ReturnedName  string // withdrawal: the hand occupant returned to storage
 	RecipientName string
-	Sales         []Sale
+	// Registered names the held items this withdrawal newly entered in the item collection.
+	Registered []string
+	Sales      []Sale
 }
 
 // Sale is one sold instance and its price.
@@ -305,7 +307,7 @@ func (s *Service) WithdrawItem(ctx context.Context, characterID string, itemInst
 			return err
 		}
 		if s.collector != nil {
-			if err := s.collector.RecordHeldItems(tc.Context, characterID, tc.Inventory); err != nil {
+			if result.Registered, err = s.collector.RecordHeldItems(tc.Context, characterID, tc.Inventory); err != nil {
 				return err
 			}
 		}

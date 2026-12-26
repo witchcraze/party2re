@@ -255,7 +255,7 @@ func TestNormalRunTreasureCombatInspectionClaimAndReload(t *testing.T) {
 				claimRow := runhost.LoggedOperation{First: runhost.LoggedStep{Name: "しらべる", Target: &runhost.LoggedName{Name: unopenedName, NPC: true}}}
 				treasure := runhost.TreasureResult{Opener: a.Name, Item: box.ItemName, DeliveredTo: box.DeliveredTo}
 				if n := len(afterClaim.Log); n < 2 || !reflect.DeepEqual(afterClaim.Log[n-2].Operation, &claimRow) || afterClaim.Log[n-1].Name != "" ||
-					afterClaim.Log[n-1].Treasure == nil || *afterClaim.Log[n-1].Treasure != treasure || box.ItemName == "" {
+					afterClaim.Log[n-1].Treasure == nil || !reflect.DeepEqual(*afterClaim.Log[n-1].Treasure, treasure) || box.ItemName == "" {
 					t.Fatalf("claim rows: %+v (box %+v)", afterClaim.Log, box)
 				}
 			} else {

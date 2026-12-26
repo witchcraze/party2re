@@ -142,6 +142,9 @@ const (
 	NarrateMonsterRose       NarrationKind = "monster_rose"
 	NarrateMonsterJoined     NarrationKind = "monster_joined"
 	NarrateMonsterTurnedAway NarrationKind = "monster_turned_away"
+	// add_monster_book (_add_monster_book.cgi:36–59) for a joined monster.
+	NarrateMonsterBookCompleted  NarrationKind = "monster_book_completed"
+	NarrateMonsterBookRegistered NarrationKind = "monster_book_registered"
 	// lv_up and stock_lv_up (_battle.cgi:308–383).
 	NarrateSkillOrb     NarrationKind = "skill_orb"
 	NarrateLevelUp      NarrationKind = "level_up"       // Amount: the new level.

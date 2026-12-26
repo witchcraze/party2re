@@ -798,6 +798,7 @@ func TestRunGatewayRoomLog(t *testing.T) {
 		}(), "Hero", "＠きっく>Mage Mageを部屋から外しました。"},
 		{npc(runhost.LogRow{Treasure: &runhost.TreasureResult{Opener: "Hero"}}), "＠", "宝箱を開けたが、中は空だった。"},
 		{npc(runhost.LogRow{Treasure: &runhost.TreasureResult{Opener: "Hero", Item: "やくそう", DeliveredTo: "inventory"}}), "＠", "宝箱からやくそうが見つかった！やくそうを手元に収めた。"},
+		{npc(runhost.LogRow{Treasure: &runhost.TreasureResult{Opener: "Hero", Item: "やくそう", DeliveredTo: "inventory", Registered: []string{"旅人の服", "やくそう"}}}), "＠", "宝箱からやくそうが見つかった！やくそうを手元に収めた。\nアイテム図鑑に旅人の服、やくそうが加わりました。"},
 		{npc(runhost.LogRow{Treasure: &runhost.TreasureResult{Opener: "Hero", Item: "こんぼう", DeliveredTo: "depot"}}), "＠", "宝箱からこんぼうが見つかった！こんぼうは預かり所へ送られた。"},
 		{npc(runhost.LogRow{Treasure: &runhost.TreasureResult{Opener: "Hero", Item: "こんぼう", DeliveredTo: "lost"}}), "＠", "宝箱からこんぼうが見つかった！しかし、Heroの預かり所に空きがなく、Heroはこんぼうを受け取れなかった。"},
 		{npc(runhost.LogRow{Leader: &runhost.LeaderChange{Room: "冒険", Leader: "Mage"}}), "＠", "冒険のリーダーはMageに引き継がれました。"},

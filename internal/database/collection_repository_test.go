@@ -39,8 +39,8 @@ func TestCollectionRepository_Integration(t *testing.T) {
 		ExperienceReward: 25,
 		GoldReward:       15,
 	}
-	if err := repo.RecordMonsterDefeat(ctx, char.ID, initialRec); err != nil {
-		t.Fatalf("RecordMonsterDefeat 1 failed: %v", err)
+	if added, err := repo.RecordMonsterDefeat(ctx, char.ID, initialRec); err != nil || !added {
+		t.Fatalf("RecordMonsterDefeat 1 = %t, %v; want a new entry", added, err)
 	}
 
 	// Second encounter with different stats/icon - must NOT overwrite initial encounter stats
@@ -58,8 +58,8 @@ func TestCollectionRepository_Integration(t *testing.T) {
 		ExperienceReward: 250,
 		GoldReward:       150,
 	}
-	if err := repo.RecordMonsterDefeat(ctx, char.ID, secondRec); err != nil {
-		t.Fatalf("RecordMonsterDefeat 2 failed: %v", err)
+	if added, err := repo.RecordMonsterDefeat(ctx, char.ID, secondRec); err != nil || added {
+		t.Fatalf("RecordMonsterDefeat 2 = %t, %v; want a known entry", added, err)
 	}
 
 	// 3. Get monster book
@@ -85,11 +85,11 @@ func TestCollectionRepository_Integration(t *testing.T) {
 	}
 
 	// 4. Record item discovery
-	if err := repo.RecordItemDiscovered(ctx, char.ID, "wea_dagger", "Bronze Dagger", "WEAPON"); err != nil {
-		t.Fatalf("RecordItemDiscovered failed: %v", err)
+	if added, err := repo.RecordItemDiscovered(ctx, char.ID, "wea_dagger", "Bronze Dagger", "WEAPON"); err != nil || !added {
+		t.Fatalf("RecordItemDiscovered = %t, %v; want a new entry", added, err)
 	}
-	if err := repo.RecordItemDiscovered(ctx, char.ID, "wea_dagger", "Bronze Dagger", "WEAPON"); err != nil {
-		t.Fatalf("RecordItemDiscovered duplicate failed: %v", err)
+	if added, err := repo.RecordItemDiscovered(ctx, char.ID, "wea_dagger", "Bronze Dagger", "WEAPON"); err != nil || added {
+		t.Fatalf("RecordItemDiscovered duplicate = %t, %v; want a known entry", added, err)
 	}
 
 	// 5. Get item collection
@@ -102,18 +102,18 @@ func TestCollectionRepository_Integration(t *testing.T) {
 	}
 
 	// Record armor and item entries across categories.
-	if err := repo.RecordItemDiscovered(ctx, char.ID, "arm_shield", "Iron Shield", "ARMOR"); err != nil {
+	if _, err := repo.RecordItemDiscovered(ctx, char.ID, "arm_shield", "Iron Shield", "ARMOR"); err != nil {
 		t.Fatalf("RecordItemDiscovered armor failed: %v", err)
 	}
-	if err := repo.RecordItemDiscovered(ctx, char.ID, "itm_herb", "Medicinal Herb", "ITEM"); err != nil {
+	if _, err := repo.RecordItemDiscovered(ctx, char.ID, "itm_herb", "Medicinal Herb", "ITEM"); err != nil {
 		t.Fatalf("RecordItemDiscovered item failed: %v", err)
 	}
 
 	// Items above No. 141 stay viewable in GetItemCollection.
-	if err := repo.RecordItemDiscovered(ctx, char.ID, "item-141", "Basic 141", "ITEM"); err != nil {
+	if _, err := repo.RecordItemDiscovered(ctx, char.ID, "item-141", "Basic 141", "ITEM"); err != nil {
 		t.Fatalf("RecordItemDiscovered item-141 failed: %v", err)
 	}
-	if err := repo.RecordItemDiscovered(ctx, char.ID, "item-142", "Extra 142", "ITEM"); err != nil {
+	if _, err := repo.RecordItemDiscovered(ctx, char.ID, "item-142", "Extra 142", "ITEM"); err != nil {
 		t.Fatalf("RecordItemDiscovered item-142 failed: %v", err)
 	}
 	allItemEntries, err := repo.GetItemCollection(ctx, char.ID, "ITEM")

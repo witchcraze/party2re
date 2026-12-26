@@ -23,6 +23,8 @@ type PurchaseResult struct {
 	ItemName           string
 	TotalPrice         int
 	TransferredToDepot bool
+	// Registered names the held items this purchase newly entered in the item collection.
+	Registered []string
 }
 
 type BatchPurchaseItemRequest struct {
@@ -87,6 +89,7 @@ func (s *Service) PurchaseInShop(ctx context.Context, characterID string, shopTy
 		purchasedInst      item.Instance
 		purchasedDepot     *depot.Depot
 		transferredToDepot bool
+		registered         []string
 	)
 
 	res, err := s.economy.ExecuteTransaction(ctx, economy.TransactionRequest{
@@ -140,7 +143,7 @@ func (s *Service) PurchaseInShop(ctx context.Context, characterID string, shopTy
 			}
 
 			if s.recorder != nil {
-				if err := s.recorder.RecordHeldItems(tc, tc.Character.ID, tc.Inventory); err != nil {
+				if registered, err = s.recorder.RecordHeldItems(tc, tc.Character.ID, tc.Inventory); err != nil {
 					return err
 				}
 			}
@@ -192,6 +195,7 @@ func (s *Service) PurchaseInShop(ctx context.Context, characterID string, shopTy
 		ItemName:           definition.Name,
 		TotalPrice:         totalPrice,
 		TransferredToDepot: transferredToDepot,
+		Registered:         registered,
 	}, nil
 }
 

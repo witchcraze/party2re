@@ -16,6 +16,8 @@ type BazaarPurchaseResult struct {
 	Item               BazaarItem
 	RemainingGold      int
 	TransferredToDepot bool
+	// Registered names the held items this purchase newly entered in the item collection.
+	Registered []string
 }
 
 // PurchaseBazaarItem sells one item from the tier selected by this request's Visit,
@@ -43,6 +45,7 @@ func (s *Service) PurchaseBazaarItem(ctx context.Context, characterID, itemID st
 	targetItem := goods[index]
 
 	var transferredToDepot bool
+	var registered []string
 
 	res, err := s.economy.ExecuteTransaction(ctx, economy.TransactionRequest{
 		CharacterID:   characterID,
@@ -59,7 +62,7 @@ func (s *Service) PurchaseBazaarItem(ctx context.Context, characterID, itemID st
 			}
 
 			if s.recorder != nil {
-				if err := s.recorder.RecordHeldItems(tc, tc.Character.ID, tc.Inventory); err != nil {
+				if registered, err = s.recorder.RecordHeldItems(tc, tc.Character.ID, tc.Inventory); err != nil {
 					return err
 				}
 			}
@@ -97,6 +100,7 @@ func (s *Service) PurchaseBazaarItem(ctx context.Context, characterID, itemID st
 		Item:               targetItem,
 		RemainingGold:      res.Character.Money,
 		TransferredToDepot: transferredToDepot,
+		Registered:         registered,
 	}, nil
 }
 

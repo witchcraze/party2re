@@ -58,7 +58,7 @@ func WithDepot(service DepotService) Option {
 				if value.ReturnedName != "" {
 					reply = value.ReturnedName + "、確かに預かったよ。" + reply
 				}
-				res.commandEcho = commandEcho{target: value.ItemName, reply: reply}
+				res.commandEcho = commandEcho{target: value.ItemName, reply: reply + registeredNotice(value.Registered)}
 			}
 			return res, nil
 		}, depotActionRejection)(h)

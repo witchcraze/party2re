@@ -17,8 +17,8 @@ func (emptyPresenceTracker) Rows(context.Context) ([]eventplaza.Presence, error)
 
 type failingRecorder struct{ err error }
 
-func (r failingRecorder) RecordHeldItems(context.Context, string, coreinventory.Inventory, ...map[string]string) error {
-	return r.err
+func (r failingRecorder) RecordHeldItems(context.Context, string, coreinventory.Inventory, ...map[string]string) ([]string, error) {
+	return nil, r.err
 }
 
 // newPurchaseFixture returns a service, the buyer and a gold/bought-item reader.

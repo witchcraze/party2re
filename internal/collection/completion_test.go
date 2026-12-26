@@ -40,11 +40,12 @@ func TestCompletionInduction_LegendFailureNotTreatedAsSuccess(t *testing.T) {
 				)
 			},
 			triggerRecord: func(svc *collection.Service) error {
-				return svc.RecordMonsterDefeat(ctx, "char-test", collection.DefeatedMonsterRecord{
+				_, _, err := svc.RecordMonsterDefeat(ctx, "char-test", collection.DefeatedMonsterRecord{
 					MonsterID:   "mon-001",
 					MonsterName: "Slime",
 					Habitat:     "Plains",
 				})
+				return err
 			},
 			kind:      "monster_book",
 			legendCat: "comp_mon",
@@ -171,11 +172,12 @@ func TestCompletionInduction_ReprocessingRecoversMissingLegendOnce(t *testing.T)
 				)
 			},
 			triggerRecord: func(svc *collection.Service, id string) error {
-				return svc.RecordMonsterDefeat(ctx, "char-test", collection.DefeatedMonsterRecord{
+				_, _, err := svc.RecordMonsterDefeat(ctx, "char-test", collection.DefeatedMonsterRecord{
 					MonsterID:   id,
 					MonsterName: "Monster " + id,
 					Habitat:     "Dungeon",
 				})
+				return err
 			},
 			kind:      "monster_book",
 			legendCat: "comp_mon",
@@ -317,7 +319,7 @@ func TestCompletionInduction_RepositoryFailures(t *testing.T) {
 			getMonsterCountErr: errInjectedRepoFailure,
 		}
 		svc, _ := collection.NewService(repo, 10, 10)
-		err := svc.RecordMonsterDefeat(ctx, "char-1", collection.DefeatedMonsterRecord{
+		_, _, err := svc.RecordMonsterDefeat(ctx, "char-1", collection.DefeatedMonsterRecord{
 			MonsterID:   "m1",
 			MonsterName: "M",
 		})
@@ -354,7 +356,7 @@ func TestCompletionInduction_RepositoryFailures(t *testing.T) {
 		}
 		legend := &mockLegendInductor{}
 		svc, _ := collection.NewService(repo, 1, 10, collection.WithLegendInductor(legend))
-		err := svc.RecordMonsterDefeat(ctx, "char-1", collection.DefeatedMonsterRecord{
+		_, _, err := svc.RecordMonsterDefeat(ctx, "char-1", collection.DefeatedMonsterRecord{
 			MonsterID:   "m1",
 			MonsterName: "M",
 		})
@@ -368,7 +370,7 @@ func TestCompletionInduction_RepositoryFailures(t *testing.T) {
 			isCompletedErr: errInjectedRepoFailure,
 		}
 		svc, _ := collection.NewService(repo, 1, 10)
-		err := svc.RecordMonsterDefeat(ctx, "char-1", collection.DefeatedMonsterRecord{
+		_, _, err := svc.RecordMonsterDefeat(ctx, "char-1", collection.DefeatedMonsterRecord{
 			MonsterID:   "m1",
 			MonsterName: "M",
 		})
@@ -407,7 +409,7 @@ func TestCompletionInduction_ConcurrentCompletion(t *testing.T) {
 			wg.Add(1)
 			go func(idx int) {
 				defer wg.Done()
-				errs[idx] = svc.RecordMonsterDefeat(ctx, "char-concurrent", collection.DefeatedMonsterRecord{
+				_, _, errs[idx] = svc.RecordMonsterDefeat(ctx, "char-concurrent", collection.DefeatedMonsterRecord{
 					MonsterID:   fmt.Sprintf("mon-%d", idx),
 					MonsterName: "Monster",
 					Habitat:     "Arena",
@@ -519,7 +521,7 @@ func TestCompletionInduction_NormalSuccessAllFourKinds(t *testing.T) {
 	}
 
 	// 1. Monster Book completion
-	if err := svc.RecordMonsterDefeat(ctx, "char-hero", collection.DefeatedMonsterRecord{
+	if _, _, err := svc.RecordMonsterDefeat(ctx, "char-hero", collection.DefeatedMonsterRecord{
 		MonsterID:   "mon-king",
 		MonsterName: "King Dragon",
 	}); err != nil {

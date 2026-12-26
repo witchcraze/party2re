@@ -51,7 +51,7 @@ func TestItemCollectionOrdersByCatalogNumber(t *testing.T) {
 	}
 }
 
-func (m *mockCollectionRepo) RecordMonsterDefeat(_ context.Context, charID string, record collection.DefeatedMonsterRecord) error {
+func (m *mockCollectionRepo) RecordMonsterDefeat(_ context.Context, charID string, record collection.DefeatedMonsterRecord) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.monsters == nil {
@@ -82,7 +82,7 @@ func (m *mockCollectionRepo) RecordMonsterDefeat(_ context.Context, charID strin
 		e.LastDefeatedAt = time.Now().UTC()
 	}
 	m.monsters[record.MonsterID] = e
-	return nil
+	return !ok, nil
 }
 
 func (m *mockCollectionRepo) GetMonsterBook(_ context.Context, _ string) ([]collection.MonsterBookEntry, error) {
@@ -104,13 +104,14 @@ func (m *mockCollectionRepo) GetMonsterBookCount(_ context.Context, _ string) (i
 	return len(m.monsters), nil
 }
 
-func (m *mockCollectionRepo) RecordItemDiscovered(_ context.Context, charID, itemID, itemName string, category item.CollectionCategory) error {
+func (m *mockCollectionRepo) RecordItemDiscovered(_ context.Context, charID, itemID, itemName string, category item.CollectionCategory) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.items == nil {
 		m.items = make(map[string]collection.ItemCollectionEntry)
 	}
-	if _, ok := m.items[itemID]; !ok {
+	_, ok := m.items[itemID]
+	if !ok {
 		m.items[itemID] = collection.ItemCollectionEntry{
 			CharacterID:  charID,
 			ItemID:       itemID,
@@ -119,7 +120,7 @@ func (m *mockCollectionRepo) RecordItemDiscovered(_ context.Context, charID, ite
 			DiscoveredAt: time.Now().UTC(),
 		}
 	}
-	return nil
+	return !ok, nil
 }
 
 func (m *mockCollectionRepo) GetItemCollection(_ context.Context, _, category string) ([]collection.ItemCollectionEntry, error) {
@@ -284,7 +285,7 @@ func TestCollectionService_MonsterBook(t *testing.T) {
 	}
 
 	// 1. Record Slime defeat
-	if err := svc.RecordMonsterDefeat(ctx, "char1", collection.DefeatedMonsterRecord{
+	if _, _, err := svc.RecordMonsterDefeat(ctx, "char1", collection.DefeatedMonsterRecord{
 		MonsterID:   "mon_slime",
 		MonsterName: "Slime",
 		Habitat:     "Plain",
@@ -297,7 +298,7 @@ func TestCollectionService_MonsterBook(t *testing.T) {
 	}
 
 	// 2. Record second Slime defeat
-	if err := svc.RecordMonsterDefeat(ctx, "char1", collection.DefeatedMonsterRecord{
+	if _, _, err := svc.RecordMonsterDefeat(ctx, "char1", collection.DefeatedMonsterRecord{
 		MonsterID:   "mon_slime",
 		MonsterName: "Slime",
 		Habitat:     "Plain",
@@ -337,7 +338,7 @@ func TestCollectionService_CompletionNewsFailureFailsTheDefeat(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.RecordMonsterDefeat(context.Background(), "hero", collection.DefeatedMonsterRecord{MonsterID: "monster"}); !errors.Is(err, errNews) {
+	if _, _, err := svc.RecordMonsterDefeat(context.Background(), "hero", collection.DefeatedMonsterRecord{MonsterID: "monster"}); !errors.Is(err, errNews) {
 		t.Fatalf("err = %v, want %v", err, errNews)
 	}
 }
@@ -356,7 +357,7 @@ func TestCollectionService_NameLookupFailureFailsTheDefeatWithoutNews(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = svc.RecordMonsterDefeat(context.Background(), "hero", collection.DefeatedMonsterRecord{MonsterID: "monster"})
+	_, _, err = svc.RecordMonsterDefeat(context.Background(), "hero", collection.DefeatedMonsterRecord{MonsterID: "monster"})
 	if articles := pub.getArticles(); !errors.Is(err, errLookup) || len(articles) != 0 {
 		t.Fatalf("err = %v, want %v; news = %v", err, errLookup, articles)
 	}
@@ -397,7 +398,7 @@ func TestCollectionService_MonsterBookCompletionNews(t *testing.T) {
 	}
 
 	// 1st monster
-	if err := svc.RecordMonsterDefeat(ctx, "char-hero", collection.DefeatedMonsterRecord{
+	if _, _, err := svc.RecordMonsterDefeat(ctx, "char-hero", collection.DefeatedMonsterRecord{
 		MonsterID:   "mon-001",
 		MonsterName: "スライム",
 		Habitat:     "平原",
@@ -412,7 +413,7 @@ func TestCollectionService_MonsterBookCompletionNews(t *testing.T) {
 	}
 
 	// 2nd monster -> hits 100%!
-	if err := svc.RecordMonsterDefeat(ctx, "char-hero", collection.DefeatedMonsterRecord{
+	if _, _, err := svc.RecordMonsterDefeat(ctx, "char-hero", collection.DefeatedMonsterRecord{
 		MonsterID:   "mon-002",
 		MonsterName: "ドラキー",
 		Habitat:     "洞窟",
@@ -437,7 +438,7 @@ func TestCollectionService_MonsterBookCompletionNews(t *testing.T) {
 	}
 
 	// 3rd monster -> already completed, idempotent (no duplicate news or induction)
-	if err := svc.RecordMonsterDefeat(ctx, "char-hero", collection.DefeatedMonsterRecord{
+	if _, _, err := svc.RecordMonsterDefeat(ctx, "char-hero", collection.DefeatedMonsterRecord{
 		MonsterID:   "mon-003",
 		MonsterName: "ゴーレム",
 		Habitat:     "砂漠",
@@ -944,7 +945,7 @@ func TestCollectionService_RecordMonsterDefeat_CalculatesStrongAndDerivesIcon(t 
 		// Strong is 0, Icon is empty -> should be auto-derived
 	}
 
-	if err := svc.RecordMonsterDefeat(ctx, "char-1", record); err != nil {
+	if _, _, err := svc.RecordMonsterDefeat(ctx, "char-1", record); err != nil {
 		t.Fatalf("RecordMonsterDefeat failed: %v", err)
 	}
 
@@ -1092,7 +1093,7 @@ func TestCollectionService_RecordMonsterDefeat_DeduplicatesSpecies(t *testing.T)
 	}
 
 	// Stage 8 fairy and EX stage 26 fairy share species monster-110.
-	if err := svc.RecordMonsterDefeat(ctx, "char-1", collection.DefeatedMonsterRecord{
+	if _, _, err := svc.RecordMonsterDefeat(ctx, "char-1", collection.DefeatedMonsterRecord{
 		MonsterID:        "ordinary-08-monster-143",
 		SpeciesID:        "monster-110",
 		MonsterName:      "イタズラ妖精",
@@ -1106,7 +1107,7 @@ func TestCollectionService_RecordMonsterDefeat_DeduplicatesSpecies(t *testing.T)
 	}); err != nil {
 		t.Fatalf("first capture failed: %v", err)
 	}
-	if err := svc.RecordMonsterDefeat(ctx, "char-1", collection.DefeatedMonsterRecord{
+	if _, _, err := svc.RecordMonsterDefeat(ctx, "char-1", collection.DefeatedMonsterRecord{
 		MonsterID:        "ex-26-boss-658",
 		SpeciesID:        "monster-110",
 		MonsterName:      "イタズラ妖精EX",
@@ -1132,7 +1133,7 @@ func TestCollectionService_RecordMonsterDefeat_DeduplicatesSpecies(t *testing.T)
 	}
 
 	// Distinct supported icon counts separately and reaches completion (2/2).
-	if err := svc.RecordMonsterDefeat(ctx, "char-1", collection.DefeatedMonsterRecord{
+	if _, _, err := svc.RecordMonsterDefeat(ctx, "char-1", collection.DefeatedMonsterRecord{
 		MonsterID:   "ordinary-08-monster-144",
 		SpeciesID:   "monster-111",
 		MonsterName: "別種妖精",
@@ -1163,7 +1164,7 @@ func TestCollectionService_RecordMonsterDefeat_HatchSeparatesDiscoveries(t *test
 
 	// Dark Dragon before hatching (mon_710) and after hatching (mon_712)
 	// share the same display name and encounter ID, but must count as 2 discoveries.
-	if err := svc.RecordMonsterDefeat(ctx, "char-1", collection.DefeatedMonsterRecord{
+	if _, _, err := svc.RecordMonsterDefeat(ctx, "char-1", collection.DefeatedMonsterRecord{
 		MonsterID:   "king2-boss-0",
 		SpeciesID:   "monster-710",
 		MonsterName: "暗黒竜",
@@ -1172,7 +1173,7 @@ func TestCollectionService_RecordMonsterDefeat_HatchSeparatesDiscoveries(t *test
 	}); err != nil {
 		t.Fatalf("pre-hatch capture failed: %v", err)
 	}
-	if err := svc.RecordMonsterDefeat(ctx, "char-1", collection.DefeatedMonsterRecord{
+	if _, _, err := svc.RecordMonsterDefeat(ctx, "char-1", collection.DefeatedMonsterRecord{
 		MonsterID:   "king2-boss-0",
 		SpeciesID:   "monster-712",
 		MonsterName: "暗黒竜",
@@ -1199,7 +1200,8 @@ func TestCollectionService_RecordMonsterDefeat_HatchSeparatesDiscoveries(t *test
 }
 
 func recordDiscoveredItem(ctx context.Context, svc *collection.Service, charID, itemID string) error {
-	return svc.RecordHeldItems(ctx, charID, coreinventory.Inventory{
+	_, err := svc.RecordHeldItems(ctx, charID, coreinventory.Inventory{
 		Items: []item.Instance{{DefinitionID: itemID, Quantity: 1}},
 	})
+	return err
 }

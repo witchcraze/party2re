@@ -85,7 +85,7 @@ type battleMonsterDefeatAdapter struct {
 	svc *collection.Service
 }
 
-func (a battleMonsterDefeatAdapter) RecordMonsterDefeat(ctx context.Context, characterID string, record battle.DefeatedMonsterRecord) error {
+func (a battleMonsterDefeatAdapter) RecordMonsterDefeat(ctx context.Context, characterID string, record battle.DefeatedMonsterRecord) (added, completed bool, err error) {
 	return a.svc.RecordMonsterDefeat(ctx, characterID, collection.DefeatedMonsterRecord{
 		MonsterID:        record.MonsterID,
 		SpeciesID:        record.SpeciesID,

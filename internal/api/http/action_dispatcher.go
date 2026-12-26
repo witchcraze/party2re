@@ -94,6 +94,15 @@ func (e commandEcho) placeEcho() commandEcho { return e }
 
 type echoResult interface{ placeEcho() commandEcho }
 
+// registeredNotice is add_collection's line after a reply (_add_collection.cgi:23–33),
+// empty when nothing was newly registered.
+func registeredNotice(names []string) string {
+	if len(names) == 0 {
+		return ""
+	}
+	return "\nアイテム図鑑に" + strings.Join(names, "、") + "が加わりました。"
+}
+
 // withEchoCommand registers a command whose success legacy logs as the actor's
 // ＠verb>target and the NPC reply (lib/system.cgi:660-676).
 func withEchoCommand[P any, R echoResult](id string, execute func(context.Context, string, P) (R, error), reject func(error) (int, ErrorDetail)) Option {

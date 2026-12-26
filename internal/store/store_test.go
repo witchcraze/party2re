@@ -1139,8 +1139,12 @@ func TestStoreService_ListingCollectionDiscovery(t *testing.T) {
 	}
 	invRepo.inventories["c1"] = heldInv
 
-	if _, err := svc.ListGoldItem(ctx, "c1", "dep_1", 500); err != nil {
+	sale, err := svc.ListGoldItem(ctx, "c1", "dep_1", 500)
+	if err != nil {
 		t.Fatalf("ListGoldItem failed: %v", err)
+	}
+	if want := []string{"どうのつるぎ", "天上の盾と兜"}; !slices.Equal(sale.Registered, want) {
+		t.Fatalf("registered = %v, want %v", sale.Registered, want)
 	}
 	if len(collector.calls) != 2 {
 		t.Fatalf("gold listing collection calls = %+v, want 2 held items", collector.calls)

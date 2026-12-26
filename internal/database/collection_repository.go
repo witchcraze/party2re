@@ -20,8 +20,8 @@ func NewCollectionRepository(db *sql.DB) (*CollectionRepository, error) {
 	return &CollectionRepository{db: db}, nil
 }
 
-func (r *CollectionRepository) RecordMonsterDefeat(ctx context.Context, characterID string, record collection.DefeatedMonsterRecord) error {
-	_, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `
+func (r *CollectionRepository) RecordMonsterDefeat(ctx context.Context, characterID string, record collection.DefeatedMonsterRecord) (bool, error) {
+	res, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `
 		INSERT INTO character_monster_book (
 			character_id, monster_id, monster_name, habitat,
 			defeated_count, first_defeated_at, last_defeated_at,
@@ -32,7 +32,12 @@ func (r *CollectionRepository) RecordMonsterDefeat(ctx context.Context, characte
 			last_defeated_at = UTC_TIMESTAMP()
 	`, characterID, record.MonsterID, record.MonsterName, record.Habitat,
 		record.Icon, record.Strong, record.HP, record.MP, record.Attack, record.Defense, record.Agility, record.ExperienceReward, record.GoldReward)
-	return err
+	if err != nil {
+		return false, err
+	}
+	// MySQL reports 1 row for an insert and 2 for the duplicate-key update.
+	rows, err := res.RowsAffected()
+	return rows == 1, err
 }
 
 func (r *CollectionRepository) GetMonsterBook(ctx context.Context, characterID string) ([]collection.MonsterBookEntry, error) {
@@ -71,13 +76,17 @@ func (r *CollectionRepository) GetMonsterBookCount(ctx context.Context, characte
 	return count, err
 }
 
-func (r *CollectionRepository) RecordItemDiscovered(ctx context.Context, characterID, itemID, itemName string, category item.CollectionCategory) error {
-	_, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `
+func (r *CollectionRepository) RecordItemDiscovered(ctx context.Context, characterID, itemID, itemName string, category item.CollectionCategory) (bool, error) {
+	res, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `
 		INSERT IGNORE INTO character_item_collection (
 			character_id, item_id, item_name, category, discovered_at
 		) VALUES (?, ?, ?, ?, UTC_TIMESTAMP())
 	`, characterID, itemID, itemName, category)
-	return err
+	if err != nil {
+		return false, err
+	}
+	rows, err := res.RowsAffected()
+	return rows > 0, err
 }
 
 func (r *CollectionRepository) GetItemCollection(ctx context.Context, characterID, category string) ([]collection.ItemCollectionEntry, error) {

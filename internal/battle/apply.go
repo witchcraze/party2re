@@ -44,6 +44,8 @@ type ApplyPostBattleResponse struct {
 	LostDrops         map[string][]coreitem.Instance
 	ConsumedItems     map[string][]corebattle.ConsumedItem
 	MonsterTames      map[string][]MonsterTameResult
+	// RegisteredItems names each character's items newly entered in the item collection.
+	RegisteredItems map[string][]string
 }
 
 // ApplyPostBattleResult applies battle outcomes (HP, MP, fatigue, consumed items, EXP, gold, crystals, drops)
@@ -148,7 +150,7 @@ func (s *Service) applySingleCharacterWithRunner(ctx context.Context, charID str
 		if err := s.recordUnsealClock(tc.Context, req); err != nil {
 			return err
 		}
-		if err := s.recordHeldCollection(tc.Context, charID, tc.Inventory, resp.InventoryDrops[charID]); err != nil {
+		if err := s.recordHeldCollection(tc.Context, charID, tc.Inventory, &resp); err != nil {
 			return err
 		}
 
@@ -300,7 +302,7 @@ func (s *Service) applyMultiCharacterWithProvider(ctx context.Context, sortedIDs
 			return err
 		}
 		for _, id := range sortedIDs {
-			if err := s.recordHeldCollection(txCtx, id, invs[id], resp.InventoryDrops[id]); err != nil {
+			if err := s.recordHeldCollection(txCtx, id, invs[id], &resp); err != nil {
 				return err
 			}
 		}
@@ -357,5 +359,6 @@ func newApplyPostBattleResponse() ApplyPostBattleResponse {
 		LostDrops:         make(map[string][]coreitem.Instance),
 		ConsumedItems:     make(map[string][]corebattle.ConsumedItem),
 		MonsterTames:      make(map[string][]MonsterTameResult),
+		RegisteredItems:   make(map[string][]string),
 	}
 }

@@ -24,7 +24,7 @@ type secretShopPurchaseResponse struct {
 }
 
 func toSecretShopPurchaseResponse(result *secretshop.PurchaseResult) secretShopPurchaseResponse {
-	message := fmt.Sprintf("%sだメェ〜。さあ、持っていくメェ〜！", result.Item.Name)
+	message := fmt.Sprintf("%sだメェ〜。さあ、持っていくメェ〜！", result.Item.Name) + registeredNotice(result.Registered)
 	if result.TransferredToDepot {
 		message = fmt.Sprintf("%sは%sの預かり所へ届けておいたメェ〜。", result.Item.Name, result.ActorName)
 	}

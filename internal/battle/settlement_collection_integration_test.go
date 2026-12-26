@@ -23,9 +23,9 @@ type battleMonsterDefeatAdapter struct {
 	svc *collection.Service
 }
 
-func (a battleMonsterDefeatAdapter) RecordMonsterDefeat(ctx context.Context, characterID string, record battle.DefeatedMonsterRecord) error {
+func (a battleMonsterDefeatAdapter) RecordMonsterDefeat(ctx context.Context, characterID string, record battle.DefeatedMonsterRecord) (added, completed bool, err error) {
 	if a.svc == nil {
-		return nil
+		return true, false, nil
 	}
 	return a.svc.RecordMonsterDefeat(ctx, characterID, collection.DefeatedMonsterRecord{
 		MonsterID:        record.MonsterID,
@@ -271,6 +271,9 @@ func TestBattleCollectionSettlement_SingleCharacter_RealDB_FailureAndRecovery(t 
 	if len(resp.InventoryDrops[char.ID]) != 1 {
 		t.Errorf("expected 1 inventory drop in response, got %d", len(resp.InventoryDrops[char.ID]))
 	}
+	if tames := resp.MonsterTames[char.ID]; len(tames) != 1 || !tames[0].Registered || !tames[0].Completed {
+		t.Errorf("first capture = %+v, want a new entry that completes the book", tames)
+	}
 
 	// Verify MariaDB state committed exactly once:
 	err = db.QueryRowContext(ctx, "SELECT money, experience, hp FROM characters WHERE id = ?", char.ID).
@@ -339,9 +342,12 @@ func TestBattleCollectionSettlement_SingleCharacter_RealDB_FailureAndRecovery(t 
 		ExplicitDefeats: req.ExplicitDefeats,
 	}
 
-	_, err = battleSvc.ApplyPostBattleResult(ctx, req2)
+	resp, err = battleSvc.ApplyPostBattleResult(ctx, req2)
 	if err != nil {
 		t.Fatalf("second battle ApplyPostBattleResult failed: %v", err)
+	}
+	if tames := resp.MonsterTames[char.ID]; len(tames) != 1 || tames[0].Registered || tames[0].Completed {
+		t.Errorf("repeated capture = %+v, want a known entry", tames)
 	}
 
 	// Verify that monster book count incremented to 2, but completions and legend records remain exactly 1

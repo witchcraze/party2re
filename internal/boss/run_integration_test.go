@@ -45,9 +45,9 @@ type defeatRecorder struct {
 	records []battle.DefeatedMonsterRecord
 }
 
-func (d *defeatRecorder) RecordMonsterDefeat(_ context.Context, _ string, record battle.DefeatedMonsterRecord) error {
+func (d *defeatRecorder) RecordMonsterDefeat(_ context.Context, _ string, record battle.DefeatedMonsterRecord) (added, completed bool, err error) {
 	d.records = append(d.records, record)
-	return nil
+	return true, false, nil
 }
 
 func (sealPenalty) ExtendLockUntil(context.Context, string, string, time.Time) error { return nil }

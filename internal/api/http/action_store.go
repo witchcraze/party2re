@@ -134,7 +134,7 @@ func WithStore(service StoreService) Option {
 				return storeListingResult{}, err
 			}
 			return storeListingResult{sale, commandEcho{target: fmt.Sprintf("%s＠ねだん>%d", sale.ItemName, sale.Price),
-				reply: fmt.Sprintf("%sを%d Gで店頭に並べました。", sale.ItemName, sale.Price)}}, nil
+				reply: fmt.Sprintf("%sを%d Gで店頭に並べました。", sale.ItemName, sale.Price) + registeredNotice(sale.Registered)}}, nil
 		}, storeActionRejection)(h)
 		withEchoCommand("store_list_barter", func(ctx context.Context, actor string, p storeListBarterRequest) (storeListingResult, error) {
 			sale, err := service.ListBarterItem(ctx, actor, p.ItemID, p.WishItemName)
@@ -147,7 +147,7 @@ func WithStore(service StoreService) Option {
 				target += "＠きぼう>" + sale.WishItemName
 				reply = fmt.Sprintf("%sを希望品「%s」の交換品として並べました。", sale.ItemName, sale.WishItemName)
 			}
-			return storeListingResult{sale, commandEcho{target: target, reply: reply}}, nil
+			return storeListingResult{sale, commandEcho{target: target, reply: reply + registeredNotice(sale.Registered)}}, nil
 		}, storeActionRejection)(h)
 		withEchoCommand("store_withdraw", func(ctx context.Context, actor string, p storeSaleRequest) (storeSaleResult, error) {
 			sale, err := service.WithdrawListing(ctx, actor, p.SaleID)

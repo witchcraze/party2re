@@ -177,8 +177,8 @@ func (m *mockInvRepo) FindByCharacterIDForUpdate(_ context.Context, charID strin
 
 type noopCollectionRepo struct{}
 
-func (noopCollectionRepo) RecordMonsterDefeat(context.Context, string, collection.DefeatedMonsterRecord) error {
-	return nil
+func (noopCollectionRepo) RecordMonsterDefeat(context.Context, string, collection.DefeatedMonsterRecord) (bool, error) {
+	return false, nil
 }
 
 func (noopCollectionRepo) GetMonsterBook(context.Context, string) ([]collection.MonsterBookEntry, error) {
@@ -213,21 +213,21 @@ type mockCollectionRecorder struct {
 	err error
 }
 
-func (m *mockCollectionRecorder) RecordHeldItems(ctx context.Context, charID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) error {
+func (m *mockCollectionRecorder) RecordHeldItems(ctx context.Context, charID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) ([]string, error) {
 	var opts []collection.Option
 	if m.catalog != nil {
 		opts = append(opts, collection.WithItemDefinitionProvider(m.catalog))
 	}
 	svc, err := collection.NewService(m, 0, 0, opts...)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	return svc.RecordHeldItems(ctx, charID, inv, fallbackNames...)
 }
 
-func (m *mockCollectionRecorder) RecordItemDiscovered(ctx context.Context, characterID, itemID, itemName string, category coreitem.CollectionCategory) error {
+func (m *mockCollectionRecorder) RecordItemDiscovered(ctx context.Context, characterID, itemID, itemName string, category coreitem.CollectionCategory) (bool, error) {
 	if m.err != nil {
-		return m.err
+		return false, m.err
 	}
 	m.calls = append(m.calls, struct {
 		charID   string
@@ -240,7 +240,7 @@ func (m *mockCollectionRecorder) RecordItemDiscovered(ctx context.Context, chara
 		itemName: itemName,
 		category: string(category),
 	})
-	return nil
+	return true, nil
 }
 
 type heldPayment struct {
@@ -436,8 +436,12 @@ func TestFleaMarketService_CreateListing_CollectionDiscovery(t *testing.T) {
 
 	// 1. Listing registers held hand items (legacy add_collection), not the listed Depot item;
 	// shields/accessories ($m{ite}) must classify as "item", not "armor".
-	if _, err := svc.CreateListing(ctx, sellerID, "item-herb", 300, now); err != nil {
+	listing, err := svc.CreateListing(ctx, sellerID, "item-herb", 300, now)
+	if err != nil {
 		t.Fatalf("CreateListing failed: %v", err)
+	}
+	if len(listing.Registered) != 3 {
+		t.Fatalf("registered = %v, want the 3 held items", listing.Registered)
 	}
 
 	if len(recorder.calls) != 3 {

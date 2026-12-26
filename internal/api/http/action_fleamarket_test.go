@@ -40,7 +40,7 @@ func (f *fleaMarketGatewayFixture) CreateListing(ctx context.Context, actor, ite
 	if _, err := f.execute(ctx, actor, 0); err != nil {
 		return fleamarket.Listing{}, err
 	}
-	return fleamarket.Listing{ID: "created", Number: 1, SellerCharacterID: actor, ItemID: itemID, ItemName: "はやぶさの剣", Price: price, Status: fleamarket.StatusActive}, nil
+	return fleamarket.Listing{ID: "created", Number: 1, SellerCharacterID: actor, ItemID: itemID, ItemName: "はやぶさの剣", Price: price, Status: fleamarket.StatusActive, Registered: []string{"旅人の服"}}, nil
 }
 
 func (f *fleaMarketGatewayFixture) PurchaseListing(ctx context.Context, actor, listingID string, _ time.Time) (fleamarket.PurchaseResult, error) {

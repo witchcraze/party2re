@@ -144,7 +144,8 @@ func (fx *Effects) narrate(r *State, state *corebattle.LifetimeState, before map
 	}
 }
 
-// concludeTames follows each risen monster with where settlement sent it. A
+// concludeTames follows each risen monster with where settlement sent it and
+// the monster book's notices, completion first as legacy writes them. A
 // response's own facts replace them all, as npc_turn replaces $npc_com.
 func concludeTames(facts []LoggedNarration, tames []battle.MonsterTameResult) []LoggedNarration {
 	var out []LoggedNarration
@@ -157,7 +158,16 @@ func concludeTames(facts []LoggedNarration, tames []battle.MonsterTameResult) []
 		if tames[0].BoxFull {
 			f.Kind = corebattle.NarrateMonsterTurnedAway
 		}
-		out, tames = append(out, f), tames[1:]
+		out = append(out, f)
+		if tames[0].Completed {
+			f.Kind = corebattle.NarrateMonsterBookCompleted
+			out = append(out, f)
+		}
+		if tames[0].Registered {
+			f.Kind = corebattle.NarrateMonsterBookRegistered
+			out = append(out, f)
+		}
+		tames = tames[1:]
 	}
 	return out
 }
@@ -191,6 +201,8 @@ type TreasureResult struct {
 	Opener      string `json:"opener"`
 	Item        string `json:"item,omitempty"`
 	DeliveredTo string `json:"delivered_to,omitempty"`
+	// Registered names the held items newly entered in the item collection.
+	Registered []string `json:"registered,omitempty"`
 }
 
 // LeaderChange is nigeru's leader handover (_battle.cgi:1340–1343).
@@ -277,7 +289,7 @@ func (r *State) logCommand(limit int, now time.Time, actor corecharacter.Charact
 	rows := []LogRow{{Entry: placelog.Entry{OccurredAt: now, SpeakerKind: placelog.SpeakerCharacter, SpeakerCharacterID: actor.ID, Name: actor.Name, Color: actor.Color}, Operation: op, Narration: fx.Narration, WallBump: fx.WallBump, Kicked: fx.Kicked}}
 	npc := LogRow{Entry: placelog.Entry{OccurredAt: now, SpeakerKind: placelog.SpeakerNPC, Name: fx.Responder}, Operation: fx.Response, Narration: fx.ResponseNarration, Round: fx.Round}
 	if box != nil {
-		npc.Treasure = &TreasureResult{Opener: actor.Name, Item: box.ItemName, DeliveredTo: box.DeliveredTo}
+		npc.Treasure = &TreasureResult{Opener: actor.Name, Item: box.ItemName, DeliveredTo: box.DeliveredTo, Registered: fx.Registered}
 	}
 	if leaderChanged {
 		npc.Leader = &LeaderChange{Room: r.Admission.Name}

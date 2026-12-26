@@ -199,6 +199,7 @@ func TestDepotCommandsEchoIntoThePlaceLog(t *testing.T) {
 		{"depot_deposit", `{"item_id":"one"}`, depot.Receipt{ItemName: "どうのつるぎ"}, "＠あずける>どうのつるぎ", "どうのつるぎ、確かに預かったよ。"},
 		{"depot_withdraw", `{"item_id":"one"}`, depot.Receipt{ItemName: "やくそう"}, "＠ひきだす>やくそう", "やくそうだね。ほら、持っていきな。"},
 		{"depot_withdraw", `{"item_id":"one"}`, depot.Receipt{ItemName: "やくそう", ReturnedName: "どくけし"}, "＠ひきだす>やくそう", "どくけし、確かに預かったよ。やくそうだね。ほら、持っていきな。"},
+		{"depot_withdraw", `{"item_id":"one"}`, depot.Receipt{ItemName: "やくそう", Registered: []string{"銅の剣", "やくそう"}}, "＠ひきだす>やくそう", "やくそうだね。ほら、持っていきな。\nアイテム図鑑に銅の剣、やくそうが加わりました。"},
 		{"depot_send_item", `{"item_id":"one","recipient_name":"Bob"}`, depot.Receipt{ItemName: "やくそう", RecipientName: "Ann"}, "＠おくる>やくそう＠あいて>Ann", "Ann宛てにやくそうを発送しました。"},
 		{"depot_send_money", `{"amount":300,"recipient_name":"Bob"}`, depot.Receipt{RecipientName: "Ann"}, "＠おくる>300G＠あいて>Ann", "Ann宛てに300 Gの送金を済ませました。"},
 		// A name that looks like a placeholder is shown verbatim.

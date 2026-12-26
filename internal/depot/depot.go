@@ -306,7 +306,7 @@ type TransactionProvider interface {
 type ItemDefinitionProvider = item.DefinitionProvider
 
 type CollectionRecorder interface {
-	RecordHeldItems(ctx context.Context, characterID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) error
+	RecordHeldItems(ctx context.Context, characterID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) ([]string, error)
 }
 
 type Option func(*Service)

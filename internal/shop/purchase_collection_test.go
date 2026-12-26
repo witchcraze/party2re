@@ -16,8 +16,8 @@ type errCollectionRecorder struct {
 	err error
 }
 
-func (m *errCollectionRecorder) RecordHeldItems(_ context.Context, _ string, _ coreinventory.Inventory, _ ...map[string]string) error {
-	return m.err
+func (m *errCollectionRecorder) RecordHeldItems(_ context.Context, _ string, _ coreinventory.Inventory, _ ...map[string]string) ([]string, error) {
+	return nil, m.err
 }
 
 func TestPurchase_PropagatesCollectionError(t *testing.T) {
@@ -84,8 +84,12 @@ func TestPurchase_RecordsItemID(t *testing.T) {
 		{shop.ShopTypeArmor, "armor-01"},
 		{shop.ShopTypeAccessory, "item-145"},
 	} {
-		if _, err := svc.PurchaseInShop(ctx, char.ID, tc.shopType, tc.itemID); err != nil {
+		res, err := svc.PurchaseInShop(ctx, char.ID, tc.shopType, tc.itemID)
+		if err != nil {
 			t.Fatalf("PurchaseInShop(%s, %s) failed: %v", tc.shopType, tc.itemID, err)
+		}
+		if !slices.Contains(res.Registered, tc.itemID) {
+			t.Fatalf("registered = %v, want %s", res.Registered, tc.itemID)
 		}
 	}
 
