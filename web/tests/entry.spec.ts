@@ -172,10 +172,10 @@ function screenshot(id: string, title: string, overrides: Partial<Screenshot["ca
 
 async function stubNotice(page: Page, registration: Registration | number, shots: Screenshot[] | number): Promise<void> {
   await page.route("**/api/v1/registration", (route) =>
-    route.fulfill(typeof registration === "number" ? { status: registration, json: { error: "x" } } : { json: registration }),
+    route.fulfill(typeof registration === "number" ? { status: registration, json: { error: { code: "INTERNAL_SERVER_ERROR", message: "x" } } } : { json: registration }),
   );
   await page.route("**/screenshots?*", (route) => {
-    if (typeof shots === "number") return route.fulfill({ status: shots, json: { error: "x" } });
+    if (typeof shots === "number") return route.fulfill({ status: shots, json: { error: { code: "INTERNAL_SERVER_ERROR", message: "x" } } });
     const query = new URL(route.request().url()).searchParams;
     const offset = Number(query.get("offset")), limit = Number(query.get("limit"));
     return route.fulfill({ json: { items: shots.slice(offset, offset + limit), total: shots.length, limit, offset } });
