@@ -12,9 +12,14 @@ The Blacksmith (`party2/lib/blacksmith.cgi`) seal catalog, validation, storage r
 
 ## 2. Equipment Naming (なづける)
 
-**Decision (#2060).** Legacy shows the naming prompt for an empty name or the
-Perl-false name `0` (`blacksmith.cgi:59,79,99–104`). The Gateway uses scene
-observation for that prompt, so there is no reset to the catalog name.
+- **Decision (#2060).** Legacy shows the naming prompt for an empty name or the
+  Perl-false name `0` (`blacksmith.cgi:59,79,99–104`). The Gateway uses scene
+  observation for that prompt, so there is no reset to the catalog name.
+- **Intentional departure (unequipped naming guard).** Legacy `nazukeru`
+  (`blacksmith.cgi:59–97`) accepts naming without a weapon or armor equipped and
+  `write_user` (`system.cgi:80–87`) clears `wea_name`/`arm_name` on save. Go
+  rejects unequipped naming (`400 BLACKSMITH_NO_WEAPON` / `BLACKSMITH_NO_ARMOR`)
+  as a protective guard.
 
 ## 3. Dedicated Weapon Storage (専用預かり所)
 

@@ -649,8 +649,8 @@ func TestStorageDepositAndWithdraw(t *testing.T) {
 	if name, err := svc.WithdrawWeapon(ctx, char.ID, 1); err != nil || name != "CustomClub" {
 		t.Fatalf("WithdrawWeapon slot 1 = %q, %v, want CustomClub", name, err)
 	}
-	if name, err := svc.WithdrawWeapon(ctx, char.ID, 1); !errors.Is(err, blacksmith.ErrWeaponSlotOccupied) || name != "" {
-		t.Errorf("occupied withdrawal from empty storage slot = %q, %v", name, err)
+	if name, err := svc.WithdrawWeapon(ctx, char.ID, 1); !errors.Is(err, blacksmith.ErrDepositNotFound) || name != "" {
+		t.Errorf("occupied withdrawal from empty storage slot = %q, %v, want empty name and ErrDepositNotFound", name, err)
 	}
 	if name, err := svc.WithdrawWeapon(ctx, char.ID, 2); !errors.Is(err, blacksmith.ErrWeaponSlotOccupied) || name != w2Def.Name {
 		t.Errorf("occupied withdrawal of unnamed weapon = %q, %v, want %q and ErrWeaponSlotOccupied", name, err, w2Def.Name)

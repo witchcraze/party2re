@@ -354,7 +354,7 @@ func (s *Service) DepositWeapon(ctx context.Context, characterID string) (Stored
 }
 
 // WithdrawWeapon retrieves a stored weapon from the blacksmith storage into the character's main hand (party2/lib/blacksmith.cgi:192-238).
-// It also returns the target name with ErrWeaponSlotOccupied if the slot contains a deposit.
+// It also returns the stored weapon's effective name with ErrWeaponSlotOccupied when the main hand is occupied.
 func (s *Service) WithdrawWeapon(ctx context.Context, characterID string, slot int) (string, error) {
 	if strings.TrimSpace(characterID) == "" {
 		return "", ErrInvalidCharacterID
@@ -402,17 +402,15 @@ func (s *Service) WithdrawWeapon(ctx context.Context, characterID string, slot i
 				break
 			}
 		}
-		if occupied {
-			if targetDep != nil {
-				name, err = s.effectiveName(targetDep.ItemDefinitionID, targetDep.CustomName)
-				if err != nil {
-					return err
-				}
-			}
-			return ErrWeaponSlotOccupied
-		}
 		if targetDep == nil {
 			return ErrDepositNotFound
+		}
+		if occupied {
+			name, err = s.effectiveName(targetDep.ItemDefinitionID, targetDep.CustomName)
+			if err != nil {
+				return err
+			}
+			return ErrWeaponSlotOccupied
 		}
 
 		def, err := s.catalog.FindByID(targetDep.ItemDefinitionID)
