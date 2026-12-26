@@ -278,7 +278,7 @@ func TestRankingReconcile_RealValkey_MissingQueueEntryRepair_Integration(t *test
 	t.Parallel()
 	ctx := context.Background()
 	db, repo := weeklyRotationDB(t)
-	vkClient := testutil.OpenValkey(t)
+	vkClient := testutil.OpenIsolatedValkey(t, "party2:test:ranking:")
 	baseRepo := scheduling.NewValkeyRepository(vkClient)
 
 	hasDueID := func(due []corescheduling.ScheduledAction, actionID string) (corescheduling.ScheduledAction, bool) {
@@ -418,11 +418,6 @@ func TestRankingReconcile_RealValkey_MissingQueueEntryRepair_Integration(t *test
 		nextTarget := timer.NextMidnightJST(firstTarget).UTC()
 		actor := "ranking-test-daily:" + id.New()
 		isolated := &isolatedRankingSchedRepo{ValkeyRepository: baseRepo, actor: actor, logicalActor: "ranking:daily"}
-		t.Cleanup(func() {
-			if _, err := isolated.CancelByActorID(context.Background(), actor); err != nil {
-				t.Error(err)
-			}
-		})
 		schedSvc := scheduling.NewService(isolated)
 		svc, err := ranking.NewService(dailyRepo, ranking.WithTransactionProvider(database.NewTransactionProvider(dailyDB)), ranking.WithNowFunc(func() time.Time { return now }))
 		if err != nil {
@@ -441,11 +436,6 @@ func TestRankingReconcile_RealValkey_MissingQueueEntryRepair_Integration(t *test
 		nextTarget := firstTarget.AddDate(0, 0, 7)
 		actor := "ranking-test-weekly:" + id.New()
 		isolated := &isolatedRankingSchedRepo{ValkeyRepository: baseRepo, actor: actor, logicalActor: "ranking:weekly"}
-		t.Cleanup(func() {
-			if _, err := isolated.CancelByActorID(context.Background(), actor); err != nil {
-				t.Error(err)
-			}
-		})
 		schedSvc := scheduling.NewService(isolated)
 		svc, err := ranking.NewService(repo, ranking.WithTransactionProvider(database.NewTransactionProvider(db)), ranking.WithNowFunc(func() time.Time { return now }))
 		if err != nil {

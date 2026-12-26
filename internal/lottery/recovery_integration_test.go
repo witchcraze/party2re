@@ -26,7 +26,6 @@ type recoveryQueue struct {
 	core.ScheduledActionRepository
 	actor           string
 	fail, committed bool
-	ids             []string
 }
 
 var errRecoverySchedule = errors.New("schedule response lost")
@@ -55,7 +54,6 @@ func (c *partialScheduleClient) Do(ctx context.Context, cmd valkey.Completed) va
 
 func (q *recoveryQueue) Schedule(ctx context.Context, a core.ScheduledAction) error {
 	a.ActorID = q.actor
-	q.ids = append(q.ids, a.ID)
 	if q.fail && !q.committed {
 		return errRecoverySchedule
 	}
@@ -121,20 +119,9 @@ func TestTakarakujiScheduleRecoveryIntegration(t *testing.T) {
 			db := takarakujiIsolatedDB(t)
 			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 			defer cancel()
-			client := testutil.OpenValkey(t)
+			client := testutil.OpenIsolatedValkey(t, "party2:test:lottery:")
 			faults := &partialScheduleClient{Client: client}
 			queue := &recoveryQueue{ScheduledActionRepository: scheduling.NewValkeyRepository(faults), actor: "lottery-test:" + id.New()}
-			defer func() {
-				faults.fail = false
-				if _, err := queue.CancelByActorID(context.Background(), queue.actor); err != nil {
-					t.Error(err)
-				}
-				for _, actionID := range queue.ids {
-					if err := client.Do(context.Background(), client.B().Del().Key("party2:scheduled:action:"+actionID, "party2:scheduled:lock:"+actionID).Build()).Error(); err != nil {
-						t.Error(err)
-					}
-				}
-			}()
 			lotRepo, err := database.NewLotteryRepository(db)
 			if err != nil {
 				t.Fatal(err)

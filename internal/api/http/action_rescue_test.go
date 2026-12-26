@@ -12,7 +12,6 @@ import (
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/rescue"
@@ -28,6 +27,7 @@ type rescueGatewayFixture struct {
 	saves, clears              int
 	saveErr, clearErr, findErr error
 	remaining                  []string
+	outside                    bool
 	activityErr                error
 	before, after              time.Time
 }
@@ -99,18 +99,22 @@ func visibleRescue(r rescue.RescueRecord) rescue.RescueRecord {
 	return r
 }
 
-func (f *rescueGatewayFixture) CancelByActorID(ctx context.Context, actor string) (int, error) {
+func (f *rescueGatewayFixture) InTown(ctx context.Context, _ string) (bool, error) {
+	f.checkContext(ctx)
+	return !f.outside, nil
+}
+
+func (f *rescueGatewayFixture) Clear(ctx context.Context, actor string) error {
 	f.checkContext(ctx)
 	if actor != "hero" {
-		f.t.Fatal("wrong cleanup actor")
+		f.t.Fatal("wrong reset actor")
 	}
 	f.clears++
 	if f.clearErr != nil {
-		return 0, f.clearErr
+		return f.clearErr
 	}
-	cleared := len(f.actions)
-	f.actions = nil
-	return cleared, nil
+	f.outside = false
+	return nil
 }
 
 func (f *rescueGatewayFixture) ActivityKinds(ctx context.Context, owner, actor string) ([]string, error) {
@@ -141,13 +145,13 @@ func (f *rescueGatewayFixture) request(router http.Handler, params string) (int,
 }
 
 func TestRescueGatewaySuccessRecoveryAndRefresh(t *testing.T) {
-	for _, state := range []string{"idle", "sleep", "cooldown", "pending", "processing", "sleeping work"} {
+	for _, state := range []string{"town", "sleep", "cooldown", "facility", "sleeping facility"} {
 		for _, refresh := range []string{"", "scheduled", "profile"} {
 			t.Run(state+"/"+refresh, func(t *testing.T) {
 				f := &rescueGatewayFixture{gatewayFixture: newGatewayFixture(t)}
 				f.expectedContext = context.WithValue(context.Background(), struct{}{}, "request")
 				timers := timertest.NewMemoryService()
-				if state == "sleep" || state == "cooldown" || state == "sleeping work" {
+				if state == "sleep" || state == "cooldown" || state == "sleeping facility" {
 					if err := timers.SetLock(context.Background(), timer.CategorySleep, "hero", time.Hour); err != nil {
 						t.Fatal(err)
 					}
@@ -157,13 +161,8 @@ func TestRescueGatewaySuccessRecoveryAndRefresh(t *testing.T) {
 						}
 					}
 				}
-				if state == "pending" || state == "processing" || state == "sleeping work" {
-					workState := scheduling.StatePending
-					if state == "processing" {
-						workState = scheduling.StateProcessing
-					}
-					f.actions = []scheduling.ScheduledAction{{ID: "work", ActorID: "hero", State: workState, ExecuteAt: time.Now().Add(-time.Hour)}}
-				}
+				outside := state == "facility" || state == "sleeping facility"
+				f.outside = outside
 				f.sleepErr = errors.New("ordinary sleep guard must be bypassed")
 				f.afterExecute = func() {
 					if refresh == "scheduled" {
@@ -173,9 +172,8 @@ func TestRescueGatewaySuccessRecoveryAndRefresh(t *testing.T) {
 						f.profileErr = errors.New("secret profile store")
 					}
 				}
-				hasWork := state == "pending" || state == "processing" || state == "sleeping work"
 				wantClears := 0
-				if hasWork {
+				if outside {
 					wantClears = 1
 				}
 				status, got := f.request(f.router(timers), `,"params":{"reason":" stuck "}`)
@@ -190,8 +188,8 @@ func TestRescueGatewaySuccessRecoveryAndRefresh(t *testing.T) {
 					t.Fatalf("lost service result: %+v", result)
 				}
 				wantSaves, wantPenalty := 0, 0
-				if hasWork {
-					wantSaves, wantPenalty = 1, rescue.DefaultPenaltySeconds
+				if outside {
+					wantSaves, wantPenalty = 1, 600
 				}
 				if f.saves != wantSaves || result.PenaltySeconds != wantPenalty || (wantSaves == 1 && result != visibleRescue(f.saved)) {
 					t.Fatalf("wrong rescue result/saves: %+v / %d", result, f.saves)
@@ -207,7 +205,7 @@ func TestRescueGatewaySuccessRecoveryAndRefresh(t *testing.T) {
 						t.Fatal(err)
 					}
 					wantTimers := 1
-					if state == "idle" {
+					if state == "town" {
 						wantTimers = 0
 					}
 					if len(observation.OngoingActions) != wantTimers {
@@ -215,9 +213,9 @@ func TestRescueGatewaySuccessRecoveryAndRefresh(t *testing.T) {
 					}
 					for _, ongoing := range observation.OngoingActions {
 						if ongoing.ID != "sleep" {
-							t.Fatalf("cleared work remains in context: %+v", ongoing)
+							t.Fatalf("unexpected work in context: %+v", ongoing)
 						}
-						if state == "sleeping work" && ongoing.RemainingSeconds < 4000 {
+						if state == "sleeping facility" && ongoing.RemainingSeconds < 4000 {
 							t.Fatalf("existing sleep penalty was not preserved: %+v", ongoing)
 						}
 					}
@@ -268,17 +266,17 @@ func TestRescueGatewayRejectionsAndUnknownFailures(t *testing.T) {
 			f.executionErr = fmt.Errorf("wrapped: %w", rescue.ErrInvalidCharacterID)
 		}},
 		{"missing character", "stuck", "CHARACTER_NOT_FOUND", 404, func(f *rescueGatewayFixture) { f.findErr = fmt.Errorf("wrapped: %w", corecharacter.ErrNotFound) }},
-		{"cleanup failure", "stuck", "EXECUTION_FAILED", 500, func(f *rescueGatewayFixture) {
-			f.actions = []scheduling.ScheduledAction{{ID: "work", ActorID: "hero", State: scheduling.StatePending}}
-			f.clearErr = errors.New("secret cleanup store")
+		{"scene reset failure", "stuck", "EXECUTION_FAILED", 500, func(f *rescueGatewayFixture) {
+			f.outside = true
+			f.clearErr = errors.New("secret scene store")
 		}},
 		{"feature activity remains", "stuck", "RESCUE_ACTIVITY_REMAINING", 409, func(f *rescueGatewayFixture) {
-			f.actions = []scheduling.ScheduledAction{{ID: "work", ActorID: "hero", State: scheduling.StatePending}}
+			f.outside = true
 			f.remaining = []string{"dungeon"}
 		}},
 		{"activity read failure", "stuck", "EXECUTION_FAILED", 500, func(f *rescueGatewayFixture) { f.activityErr = errors.New("secret activity store") }},
 		{"save failure", "stuck", "EXECUTION_FAILED", 500, func(f *rescueGatewayFixture) {
-			f.actions = []scheduling.ScheduledAction{{ID: "work", ActorID: "hero", State: scheduling.StatePending}}
+			f.outside = true
 			f.saveErr = errors.New("secret rescue store")
 		}},
 	} {
@@ -335,7 +333,7 @@ func TestRescueContextSleepWindow(t *testing.T) {
 	t.Run("awake rescued character exposes sleep window and remaining time", func(t *testing.T) {
 		f := &rescueGatewayFixture{gatewayFixture: newGatewayFixture(t)}
 		f.expectedContext = context.WithValue(context.Background(), struct{}{}, "rescue-context")
-		f.actions = []scheduling.ScheduledAction{{ID: "work", ActorID: "hero", State: scheduling.StatePending, ExecuteAt: time.Now().Add(time.Hour)}}
+		f.outside = true
 		timers := timertest.NewMemoryService()
 		router := f.router(timers)
 
@@ -355,10 +353,10 @@ func TestRescueContextSleepWindow(t *testing.T) {
 		if sleep.ID != "sleep" || sleep.ActionType != "home_sleep" || sleep.IsReady {
 			t.Fatalf("unexpected sleep entry: %+v", sleep)
 		}
-		if sleep.RemainingSeconds < int64(rescue.DefaultPenaltySeconds-5) || sleep.RemainingSeconds > int64(rescue.DefaultPenaltySeconds) {
-			t.Fatalf("remaining_seconds=%d, want ~%d", sleep.RemainingSeconds, rescue.DefaultPenaltySeconds)
+		if sleep.RemainingSeconds < 595 || sleep.RemainingSeconds > 600 {
+			t.Fatalf("remaining_seconds=%d, want ~600", sleep.RemainingSeconds)
 		}
-		if sleep.ExecuteAt.Before(f.before.Add((rescue.DefaultPenaltySeconds-5)*time.Second)) || sleep.ExecuteAt.After(f.after.Add((rescue.DefaultPenaltySeconds+5)*time.Second)) {
+		if sleep.ExecuteAt.Before(f.before.Add(rescue.DefaultPenalty-5*time.Second)) || sleep.ExecuteAt.After(f.after.Add(rescue.DefaultPenalty+5*time.Second)) {
 			t.Fatalf("execute_at=%s outside expected penalty window [%s..%s]+600s", sleep.ExecuteAt, f.before, f.after)
 		}
 		var actions []string
@@ -388,7 +386,7 @@ func TestRescueContextSleepWindow(t *testing.T) {
 	t.Run("sleeping rescued character preserves and extends sleep window", func(t *testing.T) {
 		f := &rescueGatewayFixture{gatewayFixture: newGatewayFixture(t)}
 		f.expectedContext = context.WithValue(context.Background(), struct{}{}, "sleeping-rescue-context")
-		f.actions = []scheduling.ScheduledAction{{ID: "work", ActorID: "hero", State: scheduling.StatePending, ExecuteAt: time.Now().Add(time.Hour)}}
+		f.outside = true
 		timers := timertest.NewMemoryService()
 		for _, cat := range []string{timer.CategorySleep, timer.CategoryAsleep} {
 			if err := timers.SetLock(f.expectedContext, cat, "hero", time.Hour); err != nil {
@@ -412,7 +410,7 @@ func TestRescueContextSleepWindow(t *testing.T) {
 		}
 	})
 
-	t.Run("idle rescued character adds no sleep window", func(t *testing.T) {
+	t.Run("town character adds no sleep window", func(t *testing.T) {
 		f := &rescueGatewayFixture{gatewayFixture: newGatewayFixture(t)}
 		f.expectedContext = context.WithValue(context.Background(), struct{}{}, "idle-rescue-context")
 		router := f.router(timertest.NewMemoryService())

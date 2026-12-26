@@ -2,11 +2,15 @@ package rescue
 
 import (
 	"errors"
+	"math"
 	"time"
 )
 
 const (
-	DefaultPenaltySeconds = 600 // 10 minutes sleep penalty
+	// DefaultPenalty is twice the legacy $sleep_time (rescue.cgi:5).
+	DefaultPenalty = 10 * time.Minute
+	// MaxPenalty is the largest penalty the rescue_records.penalty_seconds INT column stores.
+	MaxPenalty = math.MaxInt32 * time.Second
 )
 
 var (
@@ -24,6 +28,6 @@ type RescueRecord struct {
 	CreatedAt      time.Time `json:"created_at"`
 	// SleepUntil is the owed sleep deadline: prior remaining sleep plus the penalty.
 	SleepUntil time.Time `json:"-"`
-	// AppliedAt is zero until scheduled work is cleared and SleepUntil reaches the sleep timer.
+	// AppliedAt is zero until SleepUntil reaches the sleep timer or lapses unapplied.
 	AppliedAt time.Time `json:"-"`
 }

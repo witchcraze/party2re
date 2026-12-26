@@ -500,59 +500,6 @@ func TestValkeyRepository_Save_ProcessingUpdatesKeyWithoutRemovingFromQueue(t *t
 	}
 }
 
-func TestValkeyRepository_CancelByActorID(t *testing.T) {
-	client := testutil.OpenValkey(t)
-
-	id1 := "cancel-actor-01"
-	id2 := "cancel-actor-02"
-	id3 := "cancel-other-03"
-	defer cleanupKeys(t, client, id1, id2, id3)
-
-	repo := scheduling.NewValkeyRepository(client)
-	ctx := context.Background()
-
-	a1 := validTestAction(id1, time.Now().Add(time.Hour).UTC())
-	a1.ActorID = "actor-target"
-	a2 := validTestAction(id2, time.Now().Add(2*time.Hour).UTC())
-	a2.ActorID = "actor-target"
-	a3 := validTestAction(id3, time.Now().Add(time.Hour).UTC())
-	a3.ActorID = "actor-other"
-
-	if err := repo.Schedule(ctx, a1); err != nil {
-		t.Fatalf("Schedule a1: %v", err)
-	}
-	if err := repo.Schedule(ctx, a2); err != nil {
-		t.Fatalf("Schedule a2: %v", err)
-	}
-	if err := repo.Schedule(ctx, a3); err != nil {
-		t.Fatalf("Schedule a3: %v", err)
-	}
-
-	cancelled, err := repo.CancelByActorID(ctx, "actor-target")
-	if err != nil {
-		t.Fatalf("CancelByActorID error: %v", err)
-	}
-	if cancelled != 2 {
-		t.Errorf("expected 2 cancelled actions, got %d", cancelled)
-	}
-
-	// Verify a1 and a2 are removed from pending queue and action keys
-	_, err = client.Do(ctx, client.B().Get().Key("party2:scheduled:action:"+id1).Build()).AsBytes()
-	if !valkey.IsValkeyNil(err) {
-		t.Errorf("action %s should be deleted, got err=%v", id1, err)
-	}
-	_, err = client.Do(ctx, client.B().Get().Key("party2:scheduled:action:"+id2).Build()).AsBytes()
-	if !valkey.IsValkeyNil(err) {
-		t.Errorf("action %s should be deleted, got err=%v", id2, err)
-	}
-
-	// a3 should still exist
-	val, err := client.Do(ctx, client.B().Get().Key("party2:scheduled:action:"+id3).Build()).AsBytes()
-	if err != nil || len(val) == 0 {
-		t.Errorf("action %s should still exist", id3)
-	}
-}
-
 func TestCleanupHelperReportsValkeyErrors(t *testing.T) {
 	client := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(context.Context, valkey.Completed) valkey.ValkeyResult {
 		return valkey.NewErrorResult(errors.New("injected cleanup failure"))

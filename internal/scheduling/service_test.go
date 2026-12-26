@@ -70,44 +70,6 @@ func TestService_ScheduleWithID(t *testing.T) {
 	}
 }
 
-func TestService_CancelByActorID(t *testing.T) {
-	repo := newMockRepository()
-	service := NewService(repo)
-	ctx := context.Background()
-
-	_, err := service.Schedule(ctx, "action_1", "actor_1", nil, time.Now().Add(1*time.Hour))
-	if err != nil {
-		t.Fatalf("Schedule error: %v", err)
-	}
-	_, err = service.Schedule(ctx, "action_2", "actor_2", nil, time.Now().Add(1*time.Hour))
-	if err != nil {
-		t.Fatalf("Schedule error: %v", err)
-	}
-	_, err = service.Schedule(ctx, "action_3", "actor_1", nil, time.Now().Add(2*time.Hour))
-	if err != nil {
-		t.Fatalf("Schedule error: %v", err)
-	}
-
-	if len(repo.actions) != 3 {
-		t.Fatalf("expected 3 actions, got %d", len(repo.actions))
-	}
-
-	cancelled, err := service.CancelByActorID(ctx, "actor_1")
-	if err != nil {
-		t.Fatalf("CancelByActorID error: %v", err)
-	}
-	if cancelled != 2 {
-		t.Errorf("expected 2 cancelled actions, got %d", cancelled)
-	}
-
-	if len(repo.actions) != 1 {
-		t.Fatalf("expected 1 action remaining, got %d", len(repo.actions))
-	}
-	if repo.actions[0].ActorID != "actor_2" {
-		t.Errorf("expected remaining action for actor_2, got %s", repo.actions[0].ActorID)
-	}
-}
-
 func TestService_FindPendingByActorID(t *testing.T) {
 	repo := newMockRepository()
 	service := NewService(repo)

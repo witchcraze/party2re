@@ -19,6 +19,7 @@ import (
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/rescue"
 	"github.com/witchcraze/party2re/internal/validation"
 	"github.com/witchcraze/party2re/internal/valkey"
 )
@@ -52,6 +53,8 @@ type Config struct {
 	PlaceMemberTTL time.Duration
 	// ActionWait is the legacy $act_time applied after successful commands.
 	ActionWait time.Duration
+	// RescuePenalty is the sleep a rescue adds.
+	RescuePenalty time.Duration
 	// InactivityRetention is the legacy $auto_delete_day; zero disables inactivity deletion.
 	InactivityRetention time.Duration
 }
@@ -90,7 +93,11 @@ func ConfigFromEnv() (Config, error) {
 		maxPlayers = parsed
 	}
 
-	sleepBase, err := parseSleepBase(os.Getenv("PARTY2_HOME_SLEEP_BASE_SECONDS"))
+	sleepBase, err := parseSleepSeconds("PARTY2_HOME_SLEEP_BASE_SECONDS", os.Getenv("PARTY2_HOME_SLEEP_BASE_SECONDS"), home.DefaultBaseSleepDuration, home.MaxBaseSleepDuration)
+	if err != nil {
+		return Config{}, err
+	}
+	rescuePenalty, err := parseSleepSeconds("PARTY2_RESCUE_SLEEP_SECONDS", os.Getenv("PARTY2_RESCUE_SLEEP_SECONDS"), rescue.DefaultPenalty, rescue.MaxPenalty)
 	if err != nil {
 		return Config{}, err
 	}
@@ -138,6 +145,7 @@ func ConfigFromEnv() (Config, error) {
 			TTL:   time.Duration(resolvePositiveInt("PARTY2_PLACE_LOG_TTL_HOURS", os.Getenv("PARTY2_PLACE_LOG_TTL_HOURS"), int(placelog.DefaultTTL/time.Hour))) * time.Hour,
 		},
 		PlaceMemberTTL:      time.Duration(resolvePositiveInt("PARTY2_PLACE_MEMBER_SECONDS", os.Getenv("PARTY2_PLACE_MEMBER_SECONDS"), int(placelog.DefaultMemberTTL/time.Second))) * time.Second,
+		RescuePenalty:       rescuePenalty,
 		InactivityRetention: inactivityRetention,
 	}, nil
 }
@@ -183,15 +191,15 @@ func parseInactivityRetention(rawEnabled, rawDays string) (time.Duration, error)
 	return time.Duration(days) * day, nil
 }
 
-// parseSleepBase fails startup on invalid input (#1123) because scaled sleep timers must stay representable.
-func parseSleepBase(raw string) (time.Duration, error) {
+// parseSleepSeconds fails startup on invalid input (#1123) because sleep timers must stay representable.
+func parseSleepSeconds(name, raw string, def, limit time.Duration) (time.Duration, error) {
 	val := strings.TrimSpace(raw)
 	if val == "" {
-		return home.DefaultBaseSleepDuration, nil
+		return def, nil
 	}
 	n, err := strconv.ParseInt(val, 10, 64)
-	if err != nil || n <= 0 || n > int64(home.MaxBaseSleepDuration/time.Second) {
-		return 0, fmt.Errorf("invalid PARTY2_HOME_SLEEP_BASE_SECONDS %q: want a positive integer number of seconds", val)
+	if err != nil || n <= 0 || n > int64(limit/time.Second) {
+		return 0, fmt.Errorf("invalid %s %q: want a positive integer number of seconds up to %d", name, val, int64(limit/time.Second))
 	}
 	return time.Duration(n) * time.Second, nil
 }

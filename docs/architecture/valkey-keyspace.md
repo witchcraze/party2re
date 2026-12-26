@@ -24,9 +24,9 @@ standalone deployment and would require co-location for Cluster.
 | `party2:player:sessions:<player_id>` | Valkey Master | Hash | Each field expires with its token; the key goes when empty | Token fields | `internal/player` | Discovers sessions for account-wide cleanup. |
 | `party2:maintenance:status` | Valkey Cache | `String` | 30 seconds (`30s`) | JSON | `internal/maintenance` | Backed by `system_maintenance` in MariaDB; `SetStatus` writes MariaDB first, refreshes Valkey with TTL (best-effort `DEL` and error propagation on write failure), and `GetStatus` backfills only when absent (`SET NX`). |
 | `party2:scheduled:pending` | Valkey Master | Sorted set | No TTL | Action IDs scored by execution time | `internal/scheduling` | [Scheduled work lifecycle](#scheduled-work-lifecycle). |
-| `party2:scheduled:action:<id>` | Valkey Master | String | No TTL while unfinished. Normally retained 24 hours after completion or failure. Cancellation deletes it. | Scheduled action payload | `internal/scheduling` | |
-| `party2:scheduled:lock:<id>` | Distributed coordination | String | 5-minute safety TTL | Worker lock flag | `internal/scheduling` | Removed by finalization or cancellation. |
-| `party2:scheduled:actor:<actor_id>` | Valkey Master | Set | Membership removed at finalization. Cancellation deletes the index. | Scheduled action IDs | `internal/scheduling` | Discovers unfinished work for an actor. |
+| `party2:scheduled:action:<id>` | Valkey Master | String | No TTL while unfinished. Normally retained 24 hours after completion or failure. | Scheduled action payload | `internal/scheduling` | |
+| `party2:scheduled:lock:<id>` | Distributed coordination | String | 5-minute safety TTL | Worker lock flag | `internal/scheduling` | Removed by finalization. |
+| `party2:scheduled:actor:<actor_id>` | Valkey Master | Set | Membership removed at finalization. | Scheduled action IDs | `internal/scheduling` | Discovers unfinished work for an actor. |
 | `party2:ratelimit:<key>` | Distributed Coordination | `String` (Atomic Int) | Window duration (e.g. 60s or 900s) | Integer counter | `internal/ratelimit` | Windowed counter; expires at the end of the window. |
 | `party2:ranking:snapshot:<category>` (standalone)<br>`party2:ranking:snapshot:pair:<leader>:<dependent>` (exclusion pairs: `pvp_victory:monster_kills`, `mao_count:hero_count`) | Valkey Cache | `String` | 5 minutes (`300s`) | JSON (UTC timestamp + snapshot or exclusion pair) | `internal/ranking` | Refresh overwrites same/newer or invalid entries; SQL-fallback backfill writes only when absent, strictly older, invalid, or matching the observed rejected payload. Rebuilt from MariaDB `ranking_snapshots` (full pair together). |
 | `party2:party:lobby:<party_id>` | Valkey Master | String | 2-hour safety TTL | Lobby, roster and timeout state | `internal/party` | [Waiting lobby lifecycle](transient-run-state.md#party-waiting-lobbies). |
@@ -63,13 +63,9 @@ standalone deployment and would require co-location for Cluster.
   invalid payloads and storage errors. The separate worker lock coordinates dispatch.
 - **Processing.** An unfinished payload stays discoverable by actor even when
   separated from the execution queue. Lock expiry leaves the feature outcome
-  uncertain, so Processing requires owner reconciliation or explicit cancellation.
+  uncertain, so Processing requires owner reconciliation.
 - **Terminal recovery.** Persist the outcome and restore queue discovery before
   destructive cleanup. Keep the original retention deadline across retries.
   The worker finalizes queued terminal records without redispatching the feature
   handler. Write failures stop dependent cleanup. Feature owners reconcile
   cross-store outcomes.
-- **Cancellation.** A partial cancellation preserves the actor index for retry.
-  Rescue coordinates receipt revalidation through confirmation under the character
-  lock to protect successor work. Its [committed deadline](../design/rescue-and-helper.md#emergency-rescue)
-  governs recovery. Publishing that deadline preserves any longer or persistent sleep lock.

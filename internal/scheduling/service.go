@@ -43,11 +43,6 @@ func (s *Service) ScheduleWithID(ctx context.Context, id, actionType, actorID st
 	return s.repo.Schedule(ctx, action)
 }
 
-// CancelByActorID cancels and removes all scheduled actions for the specified actor.
-func (s *Service) CancelByActorID(ctx context.Context, actorID string) (int, error) {
-	return s.repo.CancelByActorID(ctx, actorID)
-}
-
 // FindPendingByActorID returns unfinished (Pending or Processing) work for an actor,
 // delegating to the underlying scheduled action repository.
 func (s *Service) FindPendingByActorID(ctx context.Context, actorID string) ([]core_scheduling.ScheduledAction, error) {

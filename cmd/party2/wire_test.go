@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -55,31 +56,6 @@ func TestRoomWiringRequiresValkey(t *testing.T) {
 	}
 }
 
-func TestRescueActionCleanerWiring(t *testing.T) {
-	client := testutil.OpenValkey(t)
-	f := newHookWiringFixture(t, client)
-	ctx := context.Background()
-
-	soc, misc := f.soc, f.misc
-	t.Cleanup(func() {
-		if _, err := soc.sched.CancelByActorID(ctx, f.char.ID); err != nil {
-			t.Error(err)
-		}
-	})
-	if _, err := soc.sched.Schedule(ctx, "test:rescue_wiring", f.char.ID, nil, time.Now().Add(time.Hour)); err != nil {
-		t.Fatal(err)
-	}
-	if actions, err := soc.sched.FindPendingByActorID(ctx, f.char.ID); err != nil || len(actions) != 1 {
-		t.Fatalf("pending before Unstuck = %+v, %v", actions, err)
-	}
-	if err := misc.rescue.Unstuck(ctx, f.char.ID); err != nil {
-		t.Fatalf("Unstuck with scheduler: %v", err)
-	}
-	if actions, err := soc.sched.FindPendingByActorID(ctx, f.char.ID); err != nil || len(actions) != 0 {
-		t.Fatalf("pending after Unstuck = %+v, %v", actions, err)
-	}
-}
-
 type mockSchedRepo struct {
 	actions     []core_scheduling.ScheduledAction
 	scheduleErr error
@@ -124,20 +100,6 @@ func (m *mockSchedRepo) Save(_ context.Context, a core_scheduling.ScheduledActio
 	}
 	m.actions = append(m.actions, a)
 	return nil
-}
-
-func (m *mockSchedRepo) CancelByActorID(_ context.Context, actorID string) (int, error) {
-	var kept []core_scheduling.ScheduledAction
-	removed := 0
-	for _, a := range m.actions {
-		if a.ActorID == actorID {
-			removed++
-			continue
-		}
-		kept = append(kept, a)
-	}
-	m.actions = kept
-	return removed, nil
 }
 
 type mockTavernService struct {
@@ -711,20 +673,10 @@ func (m *threadSafeContestSchedRepo) Save(context.Context, core_scheduling.Sched
 	return nil
 }
 
-func (m *threadSafeContestSchedRepo) CancelByActorID(_ context.Context, actorID string) (int, error) {
+func (m *threadSafeContestSchedRepo) loseReservations(actorID string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	var kept []core_scheduling.ScheduledAction
-	removed := 0
-	for _, a := range m.actions {
-		if a.ActorID == actorID {
-			removed++
-			continue
-		}
-		kept = append(kept, a)
-	}
-	m.actions = kept
-	return removed, nil
+	m.actions = slices.DeleteFunc(m.actions, func(a core_scheduling.ScheduledAction) bool { return a.ActorID == actorID })
 }
 
 func TestContestPeriodicReconciliationWired(t *testing.T) {
@@ -786,11 +738,7 @@ func TestContestPeriodicReconciliationWired(t *testing.T) {
 	for len(onSched) > 0 {
 		<-onSched
 	}
-	if _, err := queue.CancelByActorID(context.Background(), contest.ContestSettlementActorID); err != nil {
-		cancel()
-		<-done
-		t.Fatal(err)
-	}
+	queue.loseReservations(contest.ContestSettlementActorID)
 
 	restored := false
 	deadline := time.After(5 * time.Second)

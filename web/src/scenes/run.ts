@@ -413,7 +413,7 @@ const results: ResultViews = {
   pvp_leave: roomLeave,
   pvp_start: runReceipt,
   pvp_team: logged,
-  rescue_request: fixed("play.rescued"),
+  rescue_request: (r, language) => [t(language, r.penalty_seconds > 0 ? "play.rescued" : "play.rescueUnneeded")],
   run_chest: runReceipt,
   run_exit: runReceipt,
   run_invite: invite,

@@ -8,7 +8,6 @@ import (
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/rescue"
@@ -18,16 +17,15 @@ import (
 
 type pvpRecoveryRescueState struct {
 	rescue.RescueRepository
-	rescue.ActionCleaner
 }
 
 func (pvpRecoveryRescueState) FindLatestByCharacterID(context.Context, string) (rescue.RescueRecord, error) {
 	return rescue.RescueRecord{}, rescue.ErrNoRescueRecord
 }
 
-func (pvpRecoveryRescueState) FindPendingByActorID(context.Context, string) ([]scheduling.ScheduledAction, error) {
-	return nil, nil
-}
+func (pvpRecoveryRescueState) InTown(context.Context, string) (bool, error) { return true, nil }
+
+func (pvpRecoveryRescueState) Clear(context.Context, string) error { return nil }
 
 func (pvpRecoveryRescueState) RunInTx(ctx context.Context, fn func(context.Context) error) error {
 	return fn(ctx)

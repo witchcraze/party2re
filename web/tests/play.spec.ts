@@ -589,6 +589,22 @@ test.describe("Private results and offered actions", () => {
     await expect(page.locator("#play-result img")).toHaveCount(0);
   });
 
+  test("rescue tells a completed return from one that was not needed", async ({ page }) => {
+    const scene = town({ available_actions: [rescue] });
+    const record = { character_id: "char-1", reason: "stuck", created_at: "2026-12-16T00:00:00Z" };
+    await play(page, scene, {
+      [actionKey]: [
+        { status: 200, json: { success: true, action: "rescue_request", result: { ...record, id: "rescue-1", penalty_seconds: 600 }, context: scene } },
+        { status: 200, json: { success: true, action: "rescue_request", result: { ...record, id: "", penalty_seconds: 0 }, context: scene } },
+      ],
+    });
+    for (const line of ["Rescued.", "You are already in the Plaza, so no rescue was needed."]) {
+      await page.getByLabel("Reason").fill("stuck");
+      await page.getByRole("button", { name: "Call for rescue" }).click();
+      await expect(page.locator("#play-result li")).toHaveText([line]);
+    }
+  });
+
   test("offered_action reaches the Black Market, Secret Shop and god hidden wish, and disappears on the next context", async ({ page }) => {
     const blackMarketOffer = offer("oracle_blackmarket", "やみいちば");
     const secretShopOffer = offer("shop_secretshop", "ひみつのみせ");

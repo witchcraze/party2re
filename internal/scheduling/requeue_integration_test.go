@@ -13,17 +13,11 @@ import (
 )
 
 func TestRequeuePendingPreservesStoredState(t *testing.T) {
-	client := testutil.OpenValkey(t)
+	client := testutil.OpenIsolatedValkey(t, "party2:test:requeue:")
 	ctx := context.Background()
 	repo := scheduling.NewValkeyRepository(client)
 	action := validTestAction("requeue:"+id.New(), time.Now().UTC().Add(-time.Hour))
 	action.ActorID = action.ID
-	defer cleanupKeys(t, client, action.ID)
-	defer func() {
-		if _, err := repo.CancelByActorID(ctx, action.ActorID); err != nil {
-			t.Error(err)
-		}
-	}()
 	if err := repo.Schedule(ctx, action); err != nil {
 		t.Fatal(err)
 	}

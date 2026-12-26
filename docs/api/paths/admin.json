@@ -71,7 +71,7 @@
           "AdminApiKey": []
         }
       ],
-      "summary": "Unstuck character by clearing active actions without saving a rescue record (Admin)",
+      "summary": "Return a character to the town without a rescue penalty (Admin)",
       "tags": [
         "Admin"
       ]

@@ -11,8 +11,8 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/database"
+	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/rescue"
-	"github.com/witchcraze/party2re/internal/scheduling"
 	"github.com/witchcraze/party2re/internal/testutil"
 )
 
@@ -21,7 +21,7 @@ type rescueFixture struct {
 	char    corecharacter.Character
 	chars   *database.CharacterRepository
 	records *database.RescueRepository
-	work    *scheduling.Service
+	scene   *playercontext.ValkeyNavigationRepository
 	timers  timer.Service
 	tx      *database.DefaultTransactionProvider
 }
@@ -43,11 +43,11 @@ func newRescueFixture(t *testing.T) *rescueFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.work = scheduling.NewService(scheduling.NewValkeyRepository(client))
+	f.scene = playercontext.NewValkeyNavigationRepository(client)
 	f.tx = database.NewTransactionProvider(f.db)
 	t.Cleanup(func() {
 		ctx := context.Background()
-		if _, err := f.work.CancelByActorID(ctx, f.char.ID); err != nil {
+		if err := f.scene.Clear(ctx, f.char.ID); err != nil {
 			t.Error(err)
 		}
 		if err := f.timers.ReleaseLock(ctx, timer.CategorySleep, f.char.ID); err != nil {
@@ -67,32 +67,25 @@ func newRescueFixture(t *testing.T) *rescueFixture {
 }
 
 func (f *rescueFixture) service() *rescue.Service {
-	return rescue.NewService(f.records, f.chars, f.work, f.timers, f.tx)
+	return rescue.NewService(f.records, f.chars, f.scene, f.timers, f.tx)
 }
 
-func (f *rescueFixture) schedule(t *testing.T, ctx context.Context) string {
+func (f *rescueFixture) enter(t *testing.T, ctx context.Context, scene string) {
 	t.Helper()
-	id, err := f.work.Schedule(ctx, "training:complete", f.char.ID, nil, time.Now().Add(time.Hour))
-	if err != nil {
+	if err := f.scene.Save(ctx, f.char.ID, playercontext.Selection{Destination: scene}); err != nil {
 		t.Fatal(err)
 	}
-	return id
 }
 
-func (f *rescueFixture) state(t *testing.T, ctx context.Context, applied bool, ids ...string) rescue.RescueRecord {
+// state checks the latest receipt and the saved scene; the town has no record.
+func (f *rescueFixture) state(t *testing.T, ctx context.Context, applied bool, scene string) rescue.RescueRecord {
 	t.Helper()
 	rec, err := f.records.FindLatestByCharacterID(ctx, f.char.ID)
 	if err != nil || !rec.AppliedAt.IsZero() != applied {
 		t.Fatalf("receipt applied=%v: %+v, %v", applied, rec, err)
 	}
-	actions, err := f.work.FindPendingByActorID(ctx, f.char.ID)
-	if err != nil || len(actions) != len(ids) {
-		t.Fatalf("pending=%+v, %v; want %v", actions, err, ids)
-	}
-	for i, id := range ids {
-		if actions[i].ID != id {
-			t.Fatalf("pending=%+v, want %v", actions, ids)
-		}
+	if n, err := f.scene.Load(ctx, f.char.ID); err != nil || n.Destination != scene {
+		t.Fatalf("scene=%+v, %v; want %q", n, err, scene)
 	}
 	return rec
 }
@@ -120,11 +113,11 @@ func (a *activityFacts) ActivityKinds(context.Context, string, string) ([]string
 	return a.kinds, nil
 }
 
-func TestRescueIntegration_DelayedDuplicatePreservesLaterWork(t *testing.T) {
+func TestRescueIntegration_DelayedDuplicatePreservesLaterScene(t *testing.T) {
 	f := newRescueFixture(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	original := f.schedule(t, ctx)
+	f.enter(t, ctx, "bank")
 	committed, resume := make(chan struct{}), make(chan struct{})
 	gate := &afterCommitTx{TransactionProvider: f.tx, after: func(ctx context.Context) error {
 		close(committed)
@@ -136,7 +129,7 @@ func TestRescueIntegration_DelayedDuplicatePreservesLaterWork(t *testing.T) {
 		}
 	}}
 	activity := &activityFacts{}
-	slow := rescue.NewService(f.records, f.chars, f.work, f.timers, gate)
+	slow := rescue.NewService(f.records, f.chars, f.scene, f.timers, gate)
 	slow.SetActivityReader(activity)
 	result := make(chan error, 1)
 	go func() { _, err := slow.EmergencyRescue(ctx, f.char.ID, "slow", time.Now().UTC()); result <- err }()
@@ -152,19 +145,19 @@ func TestRescueIntegration_DelayedDuplicatePreservesLaterWork(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal(ctx.Err())
 	}
-	pending := f.state(t, ctx, false, original)
+	pending := f.state(t, ctx, false, "bank")
 	fast, err := f.service().EmergencyRescue(ctx, f.char.ID, "fast", time.Now().UTC())
 	if err != nil || fast.ID != pending.ID {
 		t.Fatalf("concurrent rescue=%+v, %v", fast, err)
 	}
-	confirmed := f.state(t, ctx, true)
+	confirmed := f.state(t, ctx, true, "")
 	if remaining, err := f.timers.GetRemainingLock(ctx, timer.CategorySleep, f.char.ID); err != nil || remaining < 590*time.Second {
 		t.Fatalf("healthy sleep=%s, %v", remaining, err)
 	}
 	if err := f.timers.SetLockUntil(ctx, timer.CategorySleep, f.char.ID, time.Now().Add(-time.Second)); err != nil {
 		t.Fatal(err)
 	}
-	newWork := f.schedule(t, ctx)
+	f.enter(t, ctx, "quest")
 	activity.kinds = []string{"dungeon"}
 	close(resume)
 	err = <-result
@@ -172,7 +165,7 @@ func TestRescueIntegration_DelayedDuplicatePreservesLaterWork(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	after := f.state(t, ctx, true, newWork)
+	after := f.state(t, ctx, true, "quest")
 	if !after.AppliedAt.Equal(confirmed.AppliedAt) {
 		t.Fatal("confirmation was replayed")
 	}
@@ -181,70 +174,50 @@ func TestRescueIntegration_DelayedDuplicatePreservesLaterWork(t *testing.T) {
 	}
 }
 
-type interceptedCleaner struct {
-	*scheduling.Service
+type interceptedScene struct {
+	rescue.SavedScene
 	before func(context.Context) error
 }
 
-func TestRescueIntegration_RevalidatesActivityAfterRecordCommit(t *testing.T) {
-	for _, cleared := range []bool{false, true} {
-		t.Run(map[bool]string{false: "uncleared work rejects", true: "cleared work owes sleep"}[cleared], func(t *testing.T) {
-			f := newRescueFixture(t)
-			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-			defer cancel()
-			work := f.schedule(t, ctx)
-			activity := &activityFacts{}
-			gate := &afterCommitTx{TransactionProvider: f.tx, after: func(ctx context.Context) error {
-				if cleared {
-					if _, err := f.work.CancelByActorID(ctx, f.char.ID); err != nil {
-						return err
-					}
-				}
-				activity.kinds = []string{"dungeon"}
-				return nil
-			}}
-			svc := rescue.NewService(f.records, f.chars, f.work, f.timers, gate)
-			svc.SetActivityReader(activity)
-			_, err := svc.EmergencyRescue(ctx, f.char.ID, "stuck", time.Now().UTC())
-			if cleared {
-				if err != nil {
-					t.Fatal(err)
-				}
-				f.state(t, ctx, true)
-			} else {
-				if !errors.Is(err, rescue.ErrActivityRemaining) {
-					t.Fatalf("error=%v", err)
-				}
-				f.state(t, ctx, false, work)
-			}
-			locked, err := f.timers.IsLocked(ctx, timer.CategorySleep, f.char.ID)
-			if err != nil || locked != cleared {
-				t.Fatalf("sleep=%v, %v; want %v", locked, err, cleared)
-			}
-			if len(activity.kinds) != 1 || activity.kinds[0] != "dungeon" {
-				t.Fatal("activity changed")
-			}
-			if after, err := f.chars.FindByID(ctx, f.char.ID); err != nil || after.PendingWake != cleared {
-				t.Fatalf("PendingWake=%v, err=%v; want %v", after.PendingWake, err, cleared)
-			}
-		})
+func (c interceptedScene) Clear(ctx context.Context, actor string) error {
+	if err := c.before(ctx); err != nil {
+		return err
 	}
+	return c.SavedScene.Clear(ctx, actor)
 }
 
-func (c interceptedCleaner) CancelByActorID(ctx context.Context, actor string) (int, error) {
-	if err := c.before(ctx); err != nil {
-		return 0, err
+// An activity started after the receipt was committed keeps its scene and still owes the sleep.
+func TestRescueIntegration_RevalidatesActivityAfterRecordCommit(t *testing.T) {
+	f := newRescueFixture(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	f.enter(t, ctx, "quest")
+	activity := &activityFacts{}
+	gate := &afterCommitTx{TransactionProvider: f.tx, after: func(context.Context) error {
+		activity.kinds = []string{"dungeon"}
+		return nil
+	}}
+	svc := rescue.NewService(f.records, f.chars, f.scene, f.timers, gate)
+	svc.SetActivityReader(activity)
+	if _, err := svc.EmergencyRescue(ctx, f.char.ID, "stuck", time.Now().UTC()); err != nil {
+		t.Fatal(err)
 	}
-	return c.Service.CancelByActorID(ctx, actor)
+	f.state(t, ctx, true, "quest")
+	if locked, err := f.timers.IsLocked(ctx, timer.CategorySleep, f.char.ID); err != nil || !locked {
+		t.Fatalf("sleep=%v, %v", locked, err)
+	}
+	if after, err := f.chars.FindByID(ctx, f.char.ID); err != nil || !after.PendingWake {
+		t.Fatalf("PendingWake=%v, err=%v", after.PendingWake, err)
+	}
 }
 
 func TestRescueIntegration_ApplicationLockAndCancellation(t *testing.T) {
 	f := newRescueFixture(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	work := f.schedule(t, ctx)
+	f.enter(t, ctx, "bank")
 	applying := make(chan struct{})
-	cleaner := interceptedCleaner{Service: f.work, before: func(ctx context.Context) error {
+	scene := interceptedScene{SavedScene: f.scene, before: func(ctx context.Context) error {
 		close(applying)
 		<-ctx.Done()
 		return ctx.Err()
@@ -252,7 +225,7 @@ func TestRescueIntegration_ApplicationLockAndCancellation(t *testing.T) {
 	requestCtx, cancelRequest := context.WithCancel(ctx)
 	result := make(chan error, 1)
 	go func() {
-		_, err := rescue.NewService(f.records, f.chars, cleaner, f.timers, f.tx).EmergencyRescue(requestCtx, f.char.ID, "stuck", time.Now().UTC())
+		_, err := rescue.NewService(f.records, f.chars, scene, f.timers, f.tx).EmergencyRescue(requestCtx, f.char.ID, "stuck", time.Now().UTC())
 		result <- err
 	}()
 	joined := false
@@ -267,7 +240,7 @@ func TestRescueIntegration_ApplicationLockAndCancellation(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal(ctx.Err())
 	}
-	f.state(t, ctx, false, work)
+	f.state(t, ctx, false, "bank")
 	err := f.tx.RunInTx(ctx, func(ctx context.Context) error {
 		var id string
 		return database.ExecutorFromContext(ctx, f.db).QueryRowContext(ctx,
@@ -283,11 +256,11 @@ func TestRescueIntegration_ApplicationLockAndCancellation(t *testing.T) {
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancelled rescue=%v", err)
 	}
-	f.state(t, ctx, false, work)
+	f.state(t, ctx, false, "bank")
 	if _, err := f.service().EmergencyRescue(ctx, f.char.ID, "retry", time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
-	f.state(t, ctx, true)
+	f.state(t, ctx, true, "")
 }
 
 type failedConfirmation struct{ rescue.RescueRepository }
@@ -313,13 +286,13 @@ func TestRescueIntegration_FailureRecoveryKeepsReceiptAndDeadline(t *testing.T) 
 			f := newRescueFixture(t)
 			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 			defer cancel()
-			work := f.schedule(t, ctx)
-			var cleaner rescue.ActionCleaner = f.work
+			f.enter(t, ctx, "bank")
+			var scene rescue.SavedScene = f.scene
 			var timers rescue.TimerService = f.timers
 			var records rescue.RescueRepository = f.records
 			switch stage {
 			case "clear":
-				cleaner = interceptedCleaner{Service: f.work, before: func(context.Context) error { return errRescueStore }}
+				scene = interceptedScene{SavedScene: f.scene, before: func(context.Context) error { return errRescueStore }}
 			case "timer":
 				timers = failedDeadline{f.timers}
 			case "confirmation":
@@ -328,15 +301,15 @@ func TestRescueIntegration_FailureRecoveryKeepsReceiptAndDeadline(t *testing.T) 
 			if err := f.timers.SetLock(ctx, timer.CategorySleep, f.char.ID, time.Hour); err != nil {
 				t.Fatal(err)
 			}
-			_, err := rescue.NewService(records, f.chars, cleaner, timers, f.tx).EmergencyRescue(ctx, f.char.ID, "stuck", time.Now().UTC())
+			_, err := rescue.NewService(records, f.chars, scene, timers, f.tx).EmergencyRescue(ctx, f.char.ID, "stuck", time.Now().UTC())
 			if !errors.Is(err, errRescueStore) {
 				t.Fatalf("failure=%v", err)
 			}
-			var ids []string
+			wantScene := ""
 			if stage == "clear" {
-				ids = []string{work}
+				wantScene = "bank"
 			}
-			before := f.state(t, ctx, false, ids...)
+			before := f.state(t, ctx, false, wantScene)
 			want := time.Hour
 			if stage == "confirmation" {
 				want += 600 * time.Second
@@ -351,7 +324,7 @@ func TestRescueIntegration_FailureRecoveryKeepsReceiptAndDeadline(t *testing.T) 
 			if err != nil || rec.ID != before.ID {
 				t.Fatalf("retry=%+v, %v", rec, err)
 			}
-			after := f.state(t, ctx, true)
+			after := f.state(t, ctx, true, "")
 			if !after.SleepUntil.Equal(before.SleepUntil) {
 				t.Fatal("retry changed deadline")
 			}
