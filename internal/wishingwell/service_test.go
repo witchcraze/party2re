@@ -64,6 +64,13 @@ func TestWishingWell_StatusOf(t *testing.T) {
 		t.Errorf("expected CanExchange to be true when temporary JobMemory is active")
 	}
 
+	// A persistent memory blocks even while a temporary one covers it.
+	char.JobMemory = &corecharacter.JobMemory{Kind: corecharacter.JobMemoryKindTemporary, JobID: "job-02",
+		Covered: &corecharacter.JobMemory{Kind: corecharacter.JobMemoryKindPersistent, JobID: "job-01"}}
+	if s := wishingwell.StatusOf(char); s.CanExchange || !s.JobMemoryActive {
+		t.Errorf("expected exchange blocked with both memories active, got %+v", s)
+	}
+
 	char.JobMemory = nil
 	char.OverLevel = true
 	if s := wishingwell.StatusOf(char); s.CanExchange || !s.OverLevel {

@@ -40,7 +40,7 @@ func SPExchangeRate(stat SPExchangeStat) int {
 // It validates preconditions:
 // - sp >= 1
 // - sp <= c.SP
-// - c.JobMemory == nil (remembered jobs cannot spend SP)
+// - no persistent JobMemory (its remembered jobs cannot spend SP)
 // - !c.OverLevel (OverLevel limit-broken characters cannot spend SP)
 // Then it deducts sp and increases the specified stat by sp * multiplier,
 // capping with Clamp(c.OverLevel, c.Level).
@@ -55,7 +55,7 @@ func (c *Character) ApplySPExchange(stat SPExchangeStat, sp int) (int, error) {
 	if sp > c.SP {
 		return 0, ErrInsufficientSP
 	}
-	if c.JobMemory != nil && c.JobMemory.IsPersistent() {
+	if c.JobMemory.HoldsPersistent() {
 		return 0, ErrJobMemoryActive
 	}
 	if c.OverLevel {

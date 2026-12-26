@@ -79,9 +79,6 @@ func (s *Service) GetJobMastery(ctx context.Context, characterID string) (Charac
 	learningCount := 0
 	unlearnedCount := 0
 
-	// Check if all 72 completion jobs are mastered
-	allJobsMastered := jobState.AllJobsMastered || jobState.HasMasteredAllCompletionJobs()
-
 	for _, def := range definitions {
 		if def.ID == "" || def.ID == "starter" {
 			continue
@@ -124,7 +121,7 @@ func (s *Service) GetJobMastery(ctx context.Context, characterID string) (Charac
 	masteryPercentage := CalculateMasteryPercentage(masteredCount, learningCount, totalRealJobs)
 
 	completionTitle := ""
-	if allJobsMastered {
+	if jobState.AllJobsMastered {
 		completionTitle = CompletionJobMasterTitle
 	}
 
@@ -134,7 +131,7 @@ func (s *Service) GetJobMastery(ctx context.Context, characterID string) (Charac
 		MasteredCount:     masteredCount,
 		LearningCount:     learningCount,
 		UnlearnedCount:    unlearnedCount,
-		AllJobsMastered:   allJobsMastered,
+		AllJobsMastered:   jobState.AllJobsMastered,
 		CompletionTitle:   completionTitle,
 		Jobs:              jobsProgress,
 	}, nil

@@ -41,7 +41,7 @@ type WishingWellStatus struct {
 
 // StatusOf reports whether char may offer SP.
 func StatusOf(char corecharacter.Character) WishingWellStatus {
-	jobMemory := char.JobMemory != nil && char.JobMemory.IsPersistent()
+	jobMemory := char.JobMemory.HoldsPersistent()
 	return WishingWellStatus{JobMemoryActive: jobMemory, OverLevel: char.OverLevel, CanExchange: !jobMemory && !char.OverLevel}
 }
 

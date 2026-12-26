@@ -182,14 +182,53 @@ func TestJobMemory_PersistentLifecycle_Item168(t *testing.T) {
 		t.Fatalf("expected ChangeJob to fail with ErrJobUnavailable while in persistent memory, got %v", err)
 	}
 
-	// 3. Overlapping start with item-243 is rejected
+	// 3. Holding item-243 replaces the restore with a temporary recall (job_change.cgi:133-135).
 	curInv := invRepo.invs[charID]
 	item243, _ := item.NewInstance("item-243", 1)
 	_ = curInv.Add(item243)
 	invRepo.invs[charID] = curInv
-	_, _, err = svc.ExchangeJob(ctx, charID, "job-03", "job-04")
-	if !errors.Is(err, corejob.ErrJobUnavailable) {
-		t.Fatalf("expected overlapping ExchangeJob with item-243 to be rejected, got %v", err)
+	if _, _, err = svc.RestoreJobMemory(ctx, charID); !errors.Is(err, corejob.ErrJobUnavailable) {
+		t.Fatalf("expected restore to be refused while item-243 is held, got %v", err)
+	}
+	persistent := *updatedChar.JobMemory
+	covering, coveringJob, err := svc.ExchangeJob(ctx, charID, "job-04", "job-03")
+	if err != nil {
+		t.Fatalf("temporary recall over a persistent one: %v", err)
+	}
+	if m := covering.JobMemory; covering.JobID != "job-04" || coveringJob.CurrentJobID != "job-04" || !m.IsTemporary() ||
+		m.JobID != "job-03" || m.SP != 80 || m.OldJobID != "job-04" || m.OldSP != 100 || m.Covered == nil || *m.Covered != persistent {
+		t.Fatalf("both memories active: %+v memory=%+v", covering, m)
+	}
+	if held := invRepo.invs[charID]; held.Quantity("item-243") != 0 {
+		t.Fatal("item-243 was not consumed")
+	}
+	for _, itemID := range []string{"item-168", "item-243"} {
+		held, _ := coreinventory.New(charID)
+		recallItem, _ := item.NewInstance(itemID, 1)
+		_ = held.Add(recallItem)
+		invRepo.invs[charID] = held
+		if _, _, err := svc.ExchangeJob(ctx, charID, "job-03", "job-04"); !errors.Is(err, corejob.ErrJobUnavailable) {
+			t.Fatalf("%s with both memories active: %v", itemID, err)
+		}
+	}
+	delete(invRepo.invs, charID)
+	if _, _, err := svc.RestoreJobMemory(ctx, charID); !errors.Is(err, corejob.ErrJobUnavailable) {
+		t.Fatalf("restore with both memories active: %v", err)
+	}
+	if _, _, err := svc.ChangeJob(ctx, charID, "job-04"); !errors.Is(err, corejob.ErrJobUnavailable) {
+		t.Fatalf("job change with both memories active: %v", err)
+	}
+
+	// Sleep ends only the temporary memory (home.cgi:195,612-626).
+	slept := charRepo.chars[charID]
+	slept.RevertJobMemory()
+	if slept.JobID != "job-03" || slept.SP != 80 || slept.OldJobID != "job-04" || slept.OldSP != 100 ||
+		slept.JobMemory == nil || *slept.JobMemory != persistent {
+		t.Fatalf("after sleep: %+v memory=%+v", slept, slept.JobMemory)
+	}
+	charRepo.chars[charID] = slept
+	if err := svc.RestoreActiveJob(ctx, charID, slept.JobID); err != nil {
+		t.Fatal(err)
 	}
 
 	// 4. Manual revert succeeds for persistent memory (job_change.cgi:369 job_reverse)
@@ -210,6 +249,7 @@ func TestJobMemory_PersistentLifecycle_Item168(t *testing.T) {
 	// Only the applied recall and revert are milestones; rejected attempts record nothing.
 	wantMemories := []string{
 		"job_recall|" + jobName("job-03") + "と" + jobName("job-04") + "の記憶がよみがえった。",
+		"job_recall|" + jobName("job-04") + "と" + jobName("job-03") + "の記憶がよみがえった。",
 		"job_revert|" + jobName("job-01") + "と" + jobName("job-02") + "の組み合わせに戻った。",
 	}
 	if !slices.Equal(memories, wantMemories) {
@@ -319,6 +359,20 @@ func TestJobMemory_TemporaryLifecycle_Item243(t *testing.T) {
 	finalJob := jobRepo.jobs[charID]
 	if finalJob.CurrentJobID != "job-01" {
 		t.Fatalf("expected character_jobs.current_job_id restored to job-01, got %s", finalJob.CurrentJobID)
+	}
+}
+
+// A future recall can leave no previous job; the memory started then still restores.
+func TestJobMemory_RestoresAnEmptyPreviousJob(t *testing.T) {
+	ctx := context.Background()
+	svc, charRepo, jobRepo, _ := setupJobMemoryService(t)
+	charRepo.chars["c1"] = corecharacter.Character{ID: "c1", Name: "Hero", JobID: "job-03", SP: 80, OldJobID: "job-04", OldSP: 100,
+		JobMemory: &corecharacter.JobMemory{Kind: corecharacter.JobMemoryKindPersistent, JobID: "job-01", SP: 50}}
+	jobRepo.jobs["c1"], _ = corejob.NewCharacterJob("c1", "job-03")
+
+	char, state, err := svc.RestoreJobMemory(ctx, "c1")
+	if err != nil || char.JobMemory != nil || char.JobID != "job-01" || char.SP != 50 || char.OldJobID != "" || state.CurrentJobID != "job-01" {
+		t.Fatalf("restored %+v, state %+v, err %v", char, state, err)
 	}
 }
 

@@ -47,8 +47,8 @@ func TestScanCharacterRow_CustomError(t *testing.T) {
 func TestScanCharacterRow_SuccessfulScan(t *testing.T) {
 	scanner := &mockScanner{
 		scanFn: func(dest ...any) error {
-			if len(dest) != 47 {
-				t.Fatalf("expected 47 scan destinations, got %d", len(dest))
+			if len(dest) != 51 {
+				t.Fatalf("expected 51 scan destinations, got %d", len(dest))
 			}
 			*dest[0].(*string) = "char-1"
 			*dest[1].(*string) = "player-1"
@@ -74,29 +74,33 @@ func TestScanCharacterRow_SuccessfulScan(t *testing.T) {
 			*dest[21].(*string) = "memory-old"
 			*dest[22].(*int) = 8
 			*dest[23].(*string) = "temporary"
-			*dest[24].(*int) = 5
-			*dest[25].(*int) = 8
-			*dest[26].(*int) = 12
-			*dest[27].(*int) = 7
-			*dest[28].(*int) = 9
-			*dest[29].(*int) = 250
-			*dest[30].(*int) = 3
-			*dest[31].(*string) = "srbgyp"
-			*dest[32].(*int) = 25
-			*dest[33].(*bool) = true
-			*dest[34].(*int) = 1
-			*dest[35].(*int) = 2
-			*dest[36].(*int) = 3
-			*dest[37].(*int) = 4
-			*dest[38].(*int) = 5
-			*dest[39].(*string) = "#123456"
-			*dest[40].(*int64) = 123456789
-			*dest[41].(*int) = 450
-			*dest[42].(*int) = 7
-			*dest[43].(*string) = "Legendary Sword"
-			*dest[44].(*string) = "Dragon Armor"
-			*dest[45].(*bool) = true
-			*dest[46].(*string) = "heaven"
+			*dest[24].(*string) = "covered-job"
+			*dest[25].(*int) = 6
+			*dest[26].(*string) = "covered-old"
+			*dest[27].(*int) = 9
+			*dest[28].(*int) = 5
+			*dest[29].(*int) = 8
+			*dest[30].(*int) = 12
+			*dest[31].(*int) = 7
+			*dest[32].(*int) = 9
+			*dest[33].(*int) = 250
+			*dest[34].(*int) = 3
+			*dest[35].(*string) = "srbgyp"
+			*dest[36].(*int) = 25
+			*dest[37].(*bool) = true
+			*dest[38].(*int) = 1
+			*dest[39].(*int) = 2
+			*dest[40].(*int) = 3
+			*dest[41].(*int) = 4
+			*dest[42].(*int) = 5
+			*dest[43].(*string) = "#123456"
+			*dest[44].(*int64) = 123456789
+			*dest[45].(*int) = 450
+			*dest[46].(*int) = 7
+			*dest[47].(*string) = "Legendary Sword"
+			*dest[48].(*string) = "Dragon Armor"
+			*dest[49].(*bool) = true
+			*dest[50].(*string) = "heaven"
 			return nil
 		},
 	}
@@ -148,6 +152,9 @@ func TestScanCharacterRow_SuccessfulScan(t *testing.T) {
 		char.JobMemory.JobID != "memory-job" || char.JobMemory.SP != 12 ||
 		char.JobMemory.OldJobID != "memory-old" || char.JobMemory.OldSP != 8 {
 		t.Errorf("unexpected JobMemory: %+v", char.JobMemory)
+	} else if covered := char.JobMemory.Covered; covered == nil || *covered != (corecharacter.JobMemory{
+		Kind: corecharacter.JobMemoryKindPersistent, JobID: "covered-job", SP: 6, OldJobID: "covered-old", OldSP: 9}) {
+		t.Errorf("unexpected covered JobMemory: %+v", covered)
 	}
 }
 

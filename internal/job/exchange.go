@@ -37,27 +37,24 @@ func (s *Service) RestoreActiveJob(ctx context.Context, characterID, jobID strin
 
 // RestoreJobMemory returns from a persistent job memory to the remembered jobs
 // (job_change.cgi job_reverse). Like legacy job_exchange, it is refused while
-// limit-broken; a temporary memory reverts only on sleep (home.cgi:195).
+// limit-broken; a temporary memory reverts only on sleep (home.cgi:195), and
+// holding item-243 turns the command into a temporary recall (job_change.cgi:133-135).
 func (s *Service) RestoreJobMemory(ctx context.Context, characterID string) (corecharacter.Character, corejob.CharacterJob, error) {
 	char, err := s.preflightJobMemory(ctx, characterID)
 	if err != nil {
 		return corecharacter.Character{}, corejob.CharacterJob{}, err
 	}
-	if char.JobMemory == nil || char.JobMemory.IsTemporary() {
+	if !char.JobMemory.IsPersistent() {
 		return corecharacter.Character{}, corejob.CharacterJob{}, corejob.ErrJobUnavailable
 	}
-	req := economy.TransactionRequest{CharacterID: characterID}
+	req := economy.TransactionRequest{CharacterID: characterID, LockInventory: true}
 	var restored corecharacter.Character
 	var restoredState corejob.CharacterJob
 	_, err = s.economy.ExecuteTransaction(ctx, req, func(tc *economy.TxContext) error {
-		if tc.Character.OverLevel || tc.Character.JobMemory == nil || tc.Character.JobMemory.IsTemporary() {
+		if tc.Character.OverLevel || !tc.Character.JobMemory.IsPersistent() || tc.Inventory.Quantity(temporaryRecallItemID) > 0 {
 			return corejob.ErrJobUnavailable
 		}
-		memory := *tc.Character.JobMemory
-		if err := tc.Character.ApplyJobMemory(memory.JobID, memory.SP, memory.OldJobID, memory.OldSP); err != nil {
-			return err
-		}
-		tc.Character.JobMemory = nil
+		tc.Character.RevertJobMemory()
 		if err := s.resetCostume(tc.Context, characterID); err != nil {
 			return err
 		}
@@ -69,12 +66,12 @@ func (s *Service) RestoreJobMemory(ctx context.Context, characterID string) (cor
 		if err != nil {
 			return err
 		}
-		st.RestoreCurrentJob(memory.JobID)
+		st.RestoreCurrentJob(tc.Character.JobID)
 		if err := s.repository.Save(tc.Context, st); err != nil {
 			return err
 		}
 		if err := s.memories.Record(tc.Context, characterID, corecharacter.MemoryJobRevert,
-			s.jobName(memory.JobID)+"と"+s.jobName(memory.OldJobID)+"の組み合わせに戻った。"); err != nil {
+			s.jobName(tc.Character.JobID)+"と"+s.jobName(tc.Character.OldJobID)+"の組み合わせに戻った。"); err != nil {
 			return err
 		}
 		restored = tc.Character
@@ -108,14 +105,11 @@ func (s *Service) preflightJobMemory(ctx context.Context, characterID string) (c
 
 // ExchangeJob starts a job memory with the held recall item: item-243 a
 // temporary one, otherwise item-168 a persistent one (job_change.cgi:118-136
-// dispatches on the single held item). An active memory blocks another.
+// dispatches on the single held item).
 func (s *Service) ExchangeJob(ctx context.Context, characterID, targetJobID, targetOldJobID string) (corecharacter.Character, corejob.CharacterJob, error) {
 	char, err := s.preflightJobMemory(ctx, characterID)
 	if err != nil {
 		return corecharacter.Character{}, corejob.CharacterJob{}, err
-	}
-	if char.JobMemory != nil {
-		return corecharacter.Character{}, corejob.CharacterJob{}, corejob.ErrJobUnavailable
 	}
 
 	state, err := s.loadState(ctx, char)
@@ -148,9 +142,9 @@ func (s *Service) ExchangeJob(ctx context.Context, characterID, targetJobID, tar
 	if err != nil {
 		return corecharacter.Character{}, corejob.CharacterJob{}, err
 	}
-	kind := corecharacter.JobMemoryKindPersistent
-	if reqItem == "item-243" {
-		kind = corecharacter.JobMemoryKindTemporary
+	kind := recallKind(reqItem)
+	if !kind.CanStartOver(char.JobMemory) {
+		return corecharacter.Character{}, corejob.CharacterJob{}, corejob.ErrJobUnavailable
 	}
 
 	req := economy.TransactionRequest{
@@ -164,7 +158,7 @@ func (s *Service) ExchangeJob(ctx context.Context, characterID, targetJobID, tar
 	var updated corecharacter.Character
 	var updatedState corejob.CharacterJob
 	_, err = s.economy.ExecuteTransaction(ctx, req, func(tc *economy.TxContext) error {
-		if tc.Character.OverLevel || tc.Character.JobMemory != nil ||
+		if tc.Character.OverLevel || !kind.CanStartOver(tc.Character.JobMemory) ||
 			(targetDef.RequiredGender != "" && targetDef.RequiredGender != tc.Character.Gender) {
 			return corejob.ErrJobUnavailable
 		}
@@ -189,6 +183,7 @@ func (s *Service) ExchangeJob(ctx context.Context, characterID, targetJobID, tar
 			SP:       tc.Character.SP,
 			OldJobID: tc.Character.OldJobID,
 			OldSP:    tc.Character.OldSP,
+			Covered:  tc.Character.JobMemory,
 		}
 		if err := tc.Character.ApplyJobMemory(targetJobID, spVal, targetOldJobID, oldSPVal); err != nil {
 			return err
@@ -221,9 +216,19 @@ func (s *Service) ExchangeJob(ctx context.Context, characterID, targetJobID, tar
 	return updated, updatedState, nil
 }
 
+// temporaryRecallItemID starts a temporary memory; item-168 a persistent one.
+const temporaryRecallItemID = "item-243"
+
+func recallKind(itemID string) corecharacter.JobMemoryKind {
+	if itemID == temporaryRecallItemID {
+		return corecharacter.JobMemoryKindTemporary
+	}
+	return corecharacter.JobMemoryKindPersistent
+}
+
 // recallItemPreference orders the recall items; legacy assigns the item-243
 // action last, so it wins (job_change.cgi:129-134).
-var recallItemPreference = []string{"item-243", "item-168"}
+var recallItemPreference = []string{temporaryRecallItemID, "item-168"}
 
 // heldRecallItem is the recall item in the held field; the economy runner
 // re-checks it under lock when consuming it.

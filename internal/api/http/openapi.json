@@ -18122,7 +18122,7 @@
       },
       "JobTempleSceneData": {
         "additionalProperties": false,
-        "description": "The job temple: the actor's SP, stored stats and previous job, the choices job_change, job_recall and job_future_recall accept now, and the active job memory kind (absent when none; job_restore applies to persistent). NPC dialogue comes from npc_talk/npc_inspect. Observation never mutates.",
+        "description": "The job temple: the actor's SP, stored stats and previous job, the choices job_change, job_recall and job_future_recall accept now, and the active job memory kind (absent when none; temporary when one covers a persistent memory). NPC dialogue comes from npc_talk/npc_inspect. Observation never mutates.",
         "properties": {
           "agility": {
             "description": "Stored value without held gear.",

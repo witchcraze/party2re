@@ -404,9 +404,10 @@ func TestChangeJob_AllJobsMastered_LegendInduction(t *testing.T) {
 		Gender: corecharacter.GenderMale,
 	}
 	jobRepo.data["char-legend"] = corejob.CharacterJob{
-		CharacterID:  "char-legend",
-		CurrentJobID: "job-72",
-		MasteredJobs: mastered71,
+		CharacterID:    "char-legend",
+		CurrentJobID:   "job-72",
+		MasteredJobs:   mastered71,
+		RecordedJobIDs: []string{"job-72"},
 	}
 
 	legend.err = errors.New("induction unavailable")
@@ -418,7 +419,7 @@ func TestChangeJob_AllJobsMastered_LegendInduction(t *testing.T) {
 	}
 	legend.err, legend.calls, news.newsCount = nil, nil, 0
 
-	// Departing 72nd job masters it and triggers all-jobs completion.
+	// Departing the already recorded 72nd job masters it and triggers all-jobs completion.
 	_, state, err := svc.ChangeJob(ctx, "char-legend", "job-01")
 	if err != nil {
 		t.Fatalf("ChangeJob failed: %v", err)

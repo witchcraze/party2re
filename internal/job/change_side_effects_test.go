@@ -23,12 +23,13 @@ type legendCallEntry struct {
 func setupNearCompleteState(svc *Service, charID string, currentJob string) corejob.CharacterJob {
 	state, _ := corejob.NewCharacterJob(charID, currentJob)
 	// Master all completion jobs except currentJob.
-	// When changing from currentJob, currentJob will be mastered, completing all jobs.
+	// currentJob already has a record, so mastering it on departure completes all jobs.
 	for _, def := range svc.catalog.Definitions() {
 		if def.ID != currentJob && corejob.IsCompletionJob(def.ID) {
 			state.RecordMastery(def.ID, def.MasterySP, def.MasterySP)
 		}
 	}
+	_ = state.RecordJobSP(currentJob, 0)
 	return state
 }
 
