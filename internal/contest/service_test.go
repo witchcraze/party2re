@@ -2145,3 +2145,78 @@ func TestSettleContest_NotReadyReconcilesSchedule(t *testing.T) {
 		}
 	})
 }
+
+type lockOrderContestRepo struct {
+	*mockContestRepo
+	mu    sync.Mutex
+	locks []string
+}
+
+func (r *lockOrderContestRepo) recordLock(name string) {
+	r.mu.Lock()
+	r.locks = append(r.locks, name)
+	r.mu.Unlock()
+}
+
+func (r *lockOrderContestRepo) GetActiveRoundForUpdate(ctx context.Context) (contest.ContestRound, error) {
+	r.recordLock("active")
+	return r.mockContestRepo.GetActiveRoundForUpdate(ctx)
+}
+
+func (r *lockOrderContestRepo) GetPreparingRoundForUpdate(ctx context.Context) (contest.ContestRound, error) {
+	r.recordLock("preparing")
+	return r.mockContestRepo.GetPreparingRoundForUpdate(ctx)
+}
+
+func (r *lockOrderContestRepo) FindEntryByIDForUpdate(ctx context.Context, id string) (contest.ContestEntry, error) {
+	r.recordLock("entry")
+	return r.mockContestRepo.FindEntryByIDForUpdate(ctx, id)
+}
+
+func TestContest_LockOrder(t *testing.T) {
+	ctx := context.Background()
+	now := time.Date(2026, 10, 20, 12, 0, 0, 0, time.UTC)
+
+	t.Run("EnterContest locks active round before preparing round", func(t *testing.T) {
+		charRepo := newMockCharRepo()
+		charRepo.characters["c1"] = corecharacter.Character{ID: "c1", Name: "Alice"}
+		base := newMockContestRepo()
+		base.rounds[1] = contest.ContestRound{Round: 1, Status: contest.StatusActive, StartTime: now.Add(-time.Hour), EndTime: now.Add(time.Hour)}
+		base.rounds[2] = contest.ContestRound{Round: 2, Status: contest.StatusPreparing, StartTime: now.Add(time.Hour), EndTime: now.Add(2 * time.Hour)}
+		base.photos["p1"] = contest.Photo{ID: "p1", CharacterID: "c1", Capture: contest.ScreenshotCapture{Title: "Snap"}}
+		spy := &lockOrderContestRepo{mockContestRepo: base}
+
+		svc, err := contest.NewService(charRepo, spy, contest.WithTransactionProvider(txtest.Passthrough{}), contest.WithNowFunc(func() time.Time { return now }))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := svc.EnterContest(ctx, "c1", "p1", "Sunset"); err != nil {
+			t.Fatalf("EnterContest failed: %v", err)
+		}
+		want := []string{"active", "preparing"}
+		if !slices.Equal(spy.locks, want) {
+			t.Fatalf("EnterContest lock order = %v, want %v", spy.locks, want)
+		}
+	})
+
+	t.Run("Vote locks active round before entry", func(t *testing.T) {
+		charRepo := newMockCharRepo()
+		charRepo.characters["v1"] = corecharacter.Character{ID: "v1", Name: "Bob"}
+		base := newMockContestRepo()
+		base.rounds[1] = contest.ContestRound{Round: 1, Status: contest.StatusActive, StartTime: now.Add(-time.Hour), EndTime: now.Add(time.Hour)}
+		base.entries["e1"] = contest.ContestEntry{ID: "e1", Round: 1, CharacterID: "c1", CharacterName: "Alice", Title: "Sunset"}
+		spy := &lockOrderContestRepo{mockContestRepo: base}
+
+		svc, err := contest.NewService(charRepo, spy, contest.WithTransactionProvider(txtest.Passthrough{}), contest.WithNowFunc(func() time.Time { return now }))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := svc.Vote(ctx, "v1", "e1", "Nice"); err != nil {
+			t.Fatalf("Vote failed: %v", err)
+		}
+		want := []string{"active", "entry"}
+		if !slices.Equal(spy.locks, want) {
+			t.Fatalf("Vote lock order = %v, want %v", spy.locks, want)
+		}
+	})
+}
