@@ -14,7 +14,6 @@ import (
 
 var (
 	ErrNilDependency         = errors.New("god dependency is nil")
-	ErrCharacterNotFound     = errors.New("character not found")
 	ErrInvalidCharacterID    = errors.New("invalid character ID")
 	ErrInvalidWishID         = errors.New("invalid wish ID")
 	ErrInvalidRealm          = errors.New("invalid realm, must be 'heaven' or 'underworld'")

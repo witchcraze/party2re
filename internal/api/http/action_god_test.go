@@ -183,7 +183,7 @@ func TestGodWishRejections(t *testing.T) {
 		{"GOD_WISH_REQUIREMENT", god.ErrWishRequirement, "GOD_WISH_REQUIREMENT", 409},
 		{"GOD_WISH_REQUIREMENT_LIMIT_BREAK", fmt.Errorf("%w: %w", god.ErrWishRequirement, god.ErrLimitBreakUnavailable), "GOD_WISH_REQUIREMENT", 409},
 		{"GOD_WISH_REQUIREMENT_RESTORE_LIMIT", fmt.Errorf("%w: %w", god.ErrWishRequirement, god.ErrLimitBreakNotActive), "GOD_WISH_REQUIREMENT", 409},
-		{"CHARACTER_NOT_FOUND", god.ErrCharacterNotFound, "CHARACTER_NOT_FOUND", 404},
+		{"CHARACTER_NOT_FOUND", corecharacter.ErrNotFound, "CHARACTER_NOT_FOUND", 404},
 		{"EXECUTION_FAILED", errors.New("private storage failure"), "EXECUTION_FAILED", 500},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

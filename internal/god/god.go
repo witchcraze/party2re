@@ -129,7 +129,7 @@ func (s *Service) GetWishes(ctx context.Context, characterID string, realm Realm
 
 	char, err := s.characters.FindByID(ctx, characterID)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrCharacterNotFound, err)
+		return nil, err
 	}
 
 	switch realm {
@@ -167,7 +167,7 @@ func (s *Service) GrantWish(ctx context.Context, characterID, wishID string) (Wi
 	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		char, err := s.characters.FindByIDForUpdate(txCtx, characterID)
 		if err != nil {
-			return fmt.Errorf("%w: %v", ErrCharacterNotFound, err)
+			return err
 		}
 		realm := Realm(char.GodVisit)
 		// A granted wish ends the visit; executors persist the character with it.
@@ -227,7 +227,7 @@ func (s *Service) ForfeitVisit(ctx context.Context, characterID string) error {
 	return s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		char, err := s.characters.FindByIDForUpdate(txCtx, characterID)
 		if err != nil {
-			return fmt.Errorf("%w: %v", ErrCharacterNotFound, err)
+			return err
 		}
 		if char.GodVisit == "" {
 			return nil
