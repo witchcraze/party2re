@@ -152,22 +152,13 @@ func (r *GuildRepository) GetGuildForUpdate(ctx context.Context, guildID string)
 }
 
 func (r *GuildRepository) AssignCustomRole(ctx context.Context, guildID string, targetCharID string, title string) error {
-	res, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `
+	// The caller holds the guild and member locks; an identical title changes no row.
+	_, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `
 		UPDATE guild_members
 		SET title = ?
 		WHERE guild_id = ? AND character_id = ?
 	`, title, guildID, targetCharID)
-	if err != nil {
-		return err
-	}
-	rows, err := res.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if rows == 0 {
-		return guild.ErrTargetNotMember
-	}
-	return nil
+	return err
 }
 
 func (r *GuildRepository) ApproveMember(ctx context.Context, guildID string, characterID string, title string) error {
