@@ -129,9 +129,10 @@ func (s *Service) BuildLifetimeActorFromCharacter(ctx context.Context, char core
 		}
 		tiers[i] = job.CMPTier
 	}
-	// quest.cgi:1191–1192 starts with the derived CMP pool full.
+	// quest.cgi:1191–1192,1199–1200 starts with full CMP, charge 0, and threshold int(rand(7)+3).
 	a.MaxCMP = char.CMP(tiers[0], tiers[1])
 	a.CMP = a.MaxCMP
+	a.CMPNeedCharge = s.rollIntn(7) + 3
 	if s.customSkills != nil {
 		custom, err := s.customSkills.FindCustomSkill(ctx, char.ID)
 		if err != nil {

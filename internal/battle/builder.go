@@ -99,7 +99,7 @@ func BuildParticipantFromDataWithRNG(
 		WithName(char.Name).
 		FromCharacter(char)
 
-	// Apply equipment stat modifications (weapons, armor, accessories)
+	// Apply entry-row equipment stat modifications from plain weapon and armor tables (quest.cgi:1182-1188).
 	eqStats := CalculateEquipmentStats(char, inv, equip, rng)
 	finalAtk := char.Stats.Attack + eqStats.AttackBonus
 	if finalAtk < 0 {

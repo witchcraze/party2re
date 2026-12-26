@@ -273,15 +273,15 @@ func npcRoom(t *testing.T, npc corebattle.LifetimeActor, draws ...float64) (*nor
 }
 
 // Job79.2's NPC branch draws the general random helper twice
-// (_skill.cgi:6252–6262). Draws 0–3 are the player's defend, 4 selects the
-// last choice (job79.2), 5 starts the NPC action; each random then draws a
+// (_skill.cgi:6252–6262). Draws 0–1 are the player's defend, 2 selects the
+// last choice (job79.2), 3 starts the NPC action; each random then draws a
 // job and a position (job3.2, DF up 40×0.4, twice).
 func TestRunCombatNPCJob79TimeDrawsRandomTwice(t *testing.T) {
 	job, position := (3-.5)/87, 2.5/8
 	foe := runEnemy("foe", 900)
 	foe.Jobs = corebattle.BattleJobs{JobID: "job-79", SP: 55, OldJobID: "starter"}
 	foe.MP, foe.MaxMP, foe.Defense, foe.BaseStats.Defense = 50, 50, 40, 40
-	f, cmd := npcRoom(t, foe, .5, .5, .5, .5, .99, .5, job, position, job, position)
+	f, cmd := npcRoom(t, foe, .5, .5, .99, .5, job, position, job, position)
 	r := accepted(t, f, combatCommand(cmd, "defend", "defend", "", ""))
 	if npc := runActorByID(r, foe.ID); npc.MP != 20 || npc.Defense != 72 {
 		t.Fatalf("NPC time: MP %d (want 20), DF %d (want 72 after two draws)", npc.MP, npc.Defense)
@@ -310,8 +310,8 @@ func TestRunCombatNPCResponseReplacesItsNotice(t *testing.T) {
 
 // An NPC's bypass jump keeps the encounter: npc_turn restores the members over
 // set_monster's list (_npc_action.cgi:141–151), so only reset_status_all and
-// the floor counter remain (_skill.cgi:6116–6133). Draw 4 selects job78.2 (the
-// last choice) and draw 6 is its 1-in-3 roll.
+// the floor counter remain (_skill.cgi:6116–6133). Draw 2 selects job78.2 (the
+// last choice) and draw 4 is its 1-in-3 roll.
 func TestRunCombatNPCBypassJumpAdvancesFloorOnly(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
@@ -322,7 +322,7 @@ func TestRunCombatNPCBypassJumpAdvancesFloorOnly(t *testing.T) {
 			foe := runEnemy("foe", 900)
 			foe.Jobs = corebattle.BattleJobs{JobID: "job-78", SP: 30, OldJobID: "starter"}
 			foe.MP, foe.MaxMP = 50, 50
-			f, cmd := npcRoom(t, foe, .99, .99, .99, .99, .99, .99, tc.roll)
+			f, cmd := npcRoom(t, foe, .99, .99, .99, .99, tc.roll)
 			r := accepted(t, f, combatCommand(cmd, "defend", "defend", "", ""))
 			// The reset clears the requester's fresh defend (reset_status).
 			defended := runActorByID(r, cmd.ActorID).Temporary != ""

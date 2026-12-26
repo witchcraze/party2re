@@ -5,276 +5,13 @@ import (
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/battle"
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreequipment "github.com/witchcraze/party2re/internal/core/equipment"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
+	corejob "github.com/witchcraze/party2re/internal/core/job"
 )
-
-func TestEquipmentStats_ExAmuletAndAwakeningScaling(t *testing.T) {
-	// Base character with 100 Attack, 100 Defense, 100 Agility
-	newChar := func(level int) corecharacter.Character {
-		return corecharacter.Character{
-			ID:    "char-ex",
-			Name:  "勇者エクス",
-			Level: level,
-			Stats: corecharacter.Stats{
-				HP:      100,
-				MaxHP:   100,
-				Attack:  100,
-				Defense: 100,
-				Agility: 100,
-			},
-		}
-	}
-
-	tests := []struct {
-		name         string
-		level        int
-		weaponDefID  string
-		accDefID     string
-		wantAtkBonus int
-		wantDefBonus int
-		wantAgiBonus int
-	}{
-		// 1. Excalibur alone (weapon-71):
-		// Deterministic fallback: randFrac = 0.25 -> mult = 0.75 + 0.25 = 1.0 -> weaAt = 100.
-		// Lv 40 (< 50): ite_158 = 0.5 -> atkBonus = int(100 * 0.5) = 50
-		{
-			name:         "Excalibur alone at Lv40 (0.5x scaling)",
-			level:        40,
-			weaponDefID:  "weapon-71",
-			accDefID:     "",
-			wantAtkBonus: 50,
-			wantDefBonus: 0,
-			wantAgiBonus: -60, // weight 60
-		},
-		// Lv 60 (< 75): ite_158 = 0.7 -> atkBonus = int(100 * 0.7) = 70
-		{
-			name:         "Excalibur alone at Lv60 (0.7x scaling)",
-			level:        60,
-			weaponDefID:  "weapon-71",
-			accDefID:     "",
-			wantAtkBonus: 70,
-			wantDefBonus: 0,
-			wantAgiBonus: -60,
-		},
-		// Lv 80 (>= 75): ite_158 = 1.0 -> atkBonus = int(100 * 1.0) = 100
-		{
-			name:         "Excalibur alone at Lv80 (1.0x scaling)",
-			level:        80,
-			weaponDefID:  "weapon-71",
-			accDefID:     "",
-			wantAtkBonus: 100,
-			wantDefBonus: 0,
-			wantAgiBonus: -60,
-		},
-
-		// 2. Excalibur (weapon-71) + Ex Amulet (item-158):
-		// Awakened: mult = 1.5 + 0.25 = 1.75 -> weaAt = int(100 * 1.75) = 175.
-		// Lv 40 (< 50): ite_158 = 0.5 -> atkBonus = int(175 * 0.5) = 87
-		{
-			name:         "Excalibur + Ex Amulet at Lv40 (0.5x scaling)",
-			level:        40,
-			weaponDefID:  "weapon-71",
-			accDefID:     battle.ItemExAmulet,
-			wantAtkBonus: 87,
-			wantDefBonus: 0,
-			wantAgiBonus: -60,
-		},
-		// Lv 60 (< 75): ite_158 = 0.7 -> atkBonus = int(175 * 0.7) = 122
-		{
-			name:         "Excalibur + Ex Amulet at Lv60 (0.7x scaling)",
-			level:        60,
-			weaponDefID:  "weapon-71",
-			accDefID:     battle.ItemExAmulet,
-			wantAtkBonus: 122,
-			wantDefBonus: 0,
-			wantAgiBonus: -60,
-		},
-		// Lv 80 (>= 75): ite_158 = 1.0 -> atkBonus = int(175 * 1.0) = 175
-		{
-			name:         "Excalibur + Ex Amulet at Lv80 (1.0x scaling)",
-			level:        80,
-			weaponDefID:  "weapon-71",
-			accDefID:     battle.ItemExAmulet,
-			wantAtkBonus: 175,
-			wantDefBonus: 0,
-			wantAgiBonus: -60,
-		},
-
-		// 3. Excalibur (weapon-71) + Awakening Gems (item-240, 241, 242) at Lv80:
-		// Awakened weaAt = 175.
-		// item-240 (覚醒の紅玉): +30 atk, -20 def, -20 agi -> atkBonus = 175 + 30 = 205
-		{
-			name:         "Excalibur + Awakening Ruby (item-240) at Lv80",
-			level:        80,
-			weaponDefID:  "weapon-71",
-			accDefID:     battle.ItemAwakeningRuby,
-			wantAtkBonus: 205,
-			wantDefBonus: -20,
-			wantAgiBonus: -80, // -60 (wea) - 20 (acc)
-		},
-		// item-241 (覚醒の蒼玉): -20 atk, +30 def, -20 agi -> atkBonus = 175 - 20 = 155
-		{
-			name:         "Excalibur + Awakening Sapphire (item-241) at Lv80",
-			level:        80,
-			weaponDefID:  "weapon-71",
-			accDefID:     battle.ItemAwakeningSapphire,
-			wantAtkBonus: 155,
-			wantDefBonus: 30,
-			wantAgiBonus: -80,
-		},
-		// item-242 (覚醒の翠玉): -20 atk, -20 def, +30 agi -> atkBonus = 175 - 20 = 155
-		{
-			name:         "Excalibur + Awakening Emerald (item-242) at Lv80",
-			level:        80,
-			weaponDefID:  "weapon-71",
-			accDefID:     battle.ItemAwakeningEmerald,
-			wantAtkBonus: 155,
-			wantDefBonus: -20,
-			wantAgiBonus: -30, // -60 (wea) + 30 (acc)
-		},
-
-		// 4. Ex Amulet (item-158) with non-Excalibur weapon:
-		// weapon-08: 銅の剣 (+14 atk, wt 9). Ex Amulet gives no stat boost to other weapons.
-		{
-			name:         "Copper Sword + Ex Amulet at Lv80 (no awakening)",
-			level:        80,
-			weaponDefID:  "weapon-08",
-			accDefID:     battle.ItemExAmulet,
-			wantAtkBonus: 14,
-			wantDefBonus: 0,
-			wantAgiBonus: -9,
-		},
-
-		// 5. Weapon-69 (竜神の剣) & Weapon-70 (竜神王の剣) with original_lv:
-		// weapon-69: r(100*1.2) = 60; plus int(original_lv * 1.5)
-		// Lv40: 60 + int(40 * 1.5) = 60 + 60 = 120, wt 40
-		{
-			name:         "Dragon God Sword (weapon-69) at Lv40",
-			level:        40,
-			weaponDefID:  "weapon-69",
-			accDefID:     "",
-			wantAtkBonus: 120,
-			wantDefBonus: 0,
-			wantAgiBonus: -40,
-		},
-		// Lv120 (capped at 99): 60 + int(99 * 1.5) = 60 + 148 = 208, wt 40
-		{
-			name:         "Dragon God Sword (weapon-69) at Lv120 (cap at Lv99)",
-			level:        120,
-			weaponDefID:  "weapon-69",
-			accDefID:     "",
-			wantAtkBonus: 208,
-			wantDefBonus: 0,
-			wantAgiBonus: -40,
-		},
-		// weapon-70: r(100*1.6) = 80; plus int(original_lv * 2.0)
-		// Lv40: 80 + int(40 * 2.0) = 80 + 80 = 160, wt 50
-		{
-			name:         "Dragon God King Sword (weapon-70) at Lv40",
-			level:        40,
-			weaponDefID:  "weapon-70",
-			accDefID:     "",
-			wantAtkBonus: 160,
-			wantDefBonus: 0,
-			wantAgiBonus: -50,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			char := newChar(tt.level)
-			inv, err := coreinventory.New(char.ID)
-			if err != nil {
-				t.Fatalf("failed to create inventory: %v", err)
-			}
-			equip, err := coreequipment.New(char.ID)
-			if err != nil {
-				t.Fatalf("failed to create equipment: %v", err)
-			}
-
-			if tt.weaponDefID != "" {
-				wInst, _ := coreitem.NewInstance(tt.weaponDefID, 1)
-				_ = inv.Add(wInst)
-				equip.Slots[coreitem.SlotMainHand] = wInst.ID
-			}
-
-			if tt.accDefID != "" {
-				aInst, _ := coreitem.NewInstance(tt.accDefID, 1)
-				_ = inv.Add(aInst)
-				equip.Slots[coreitem.SlotAccessory] = aInst.ID
-			}
-
-			stats := battle.CalculateEquipmentStats(char, inv, equip, nil)
-
-			if stats.AttackBonus != tt.wantAtkBonus {
-				t.Errorf("AttackBonus = %d, want %d", stats.AttackBonus, tt.wantAtkBonus)
-			}
-			if stats.DefenseBonus != tt.wantDefBonus {
-				t.Errorf("DefenseBonus = %d, want %d", stats.DefenseBonus, tt.wantDefBonus)
-			}
-			if stats.AgilityBonus != tt.wantAgiBonus {
-				t.Errorf("AgilityBonus = %d, want %d", stats.AgilityBonus, tt.wantAgiBonus)
-			}
-		})
-	}
-}
-
-func TestBuildParticipant_ExcaliburAndExAmulet(t *testing.T) {
-	ctx := context.Background()
-	charRepo := newMockCharRepo()
-	invRepo := newMockInvRepo()
-	equipRepo := newMockEquipRepo()
-
-	charID := "char-hero-ex"
-	char := corecharacter.Character{
-		ID:    charID,
-		Name:  "勇者アーサー",
-		Level: 80,
-		Stats: corecharacter.Stats{
-			HP:      150,
-			MaxHP:   150,
-			Attack:  100,
-			Defense: 100,
-			Agility: 100,
-		},
-	}
-	_ = charRepo.Update(ctx, char)
-
-	inv, _ := coreinventory.New(charID)
-	wea, _ := coreitem.NewInstance("weapon-71", 1)
-	amulet, _ := coreitem.NewInstance(battle.ItemExAmulet, 1)
-	_ = inv.Add(wea)
-	_ = inv.Add(amulet)
-	_ = invRepo.Save(ctx, inv)
-
-	equip, _ := coreequipment.New(charID)
-	equip.Slots[coreitem.SlotMainHand] = wea.ID
-	equip.Slots[coreitem.SlotAccessory] = amulet.ID
-	_ = equipRepo.Save(ctx, equip)
-
-	svc := newService(t,
-		battle.WithCharacterRepository(charRepo),
-		battle.WithInventoryRepository(invRepo),
-		battle.WithEquipmentRepository(equipRepo),
-	)
-
-	p, err := svc.BuildParticipant(ctx, charID)
-	if err != nil {
-		t.Fatalf("BuildParticipant failed: %v", err)
-	}
-
-	// Base 100 + 175 (Excalibur + Ex Amulet at Lv80) = 275
-	if p.Attack != 275 {
-		t.Errorf("Participant.Attack = %d, want 275", p.Attack)
-	}
-	// Base 100 - 60 (Excalibur weight) = 40
-	if p.Agility != 40 {
-		t.Errorf("Participant.Agility = %d, want 40", p.Agility)
-	}
-}
 
 type mockRNG struct {
 	val int
@@ -287,134 +24,241 @@ func (m mockRNG) Intn(max int) (int, error) {
 	return m.val, nil
 }
 
-func TestEquipmentStats_WeaponSeals(t *testing.T) {
-	// Base character with 100 Attack, 100 Defense, 100 Agility
-	// Using weapon-40 (巨人の斧: Atk 150, Wt 75)
-	tests := []struct {
-		name         string
-		sealID       int
-		rngVal       int
-		wantAtkBonus int
-		wantDefBonus int
-		wantAgiBonus int
-	}{
-		{
-			name:         "Seal 1 (爪): Atk +10, Agi 0",
-			sealID:       1,
-			wantAtkBonus: 150 + 10,
-			wantDefBonus: 0,
-			wantAgiBonus: -75,
-		},
-		{
-			name:         "Seal 2 (牙): Atk +30, Agi -20",
-			sealID:       2,
-			wantAtkBonus: 150 + 30,
-			wantDefBonus: 0,
-			wantAgiBonus: -75 - 20,
-		},
-		{
-			name:         "Seal 3 (竜): Atk + int(150 * 0.2) = +30, Agi -30",
-			sealID:       3,
-			wantAtkBonus: 150 + 30,
-			wantDefBonus: 0,
-			wantAgiBonus: -75 - 30,
-		},
-		{
-			name:         "Seal 4 (羽): Atk +0, Agi +10",
-			sealID:       4,
-			wantAtkBonus: 150,
-			wantDefBonus: 0,
-			wantAgiBonus: -75 + 10,
-		},
-		{
-			name:         "Seal 5 (翼): Atk -10, Agi +30",
-			sealID:       5,
-			wantAtkBonus: 150 - 10,
-			wantDefBonus: 0,
-			wantAgiBonus: -75 + 30,
-		},
-		{
-			name:         "Seal 6 (鳳): Atk -20, Agi +rand(50)",
-			sealID:       6,
-			rngVal:       25,
-			wantAtkBonus: 150 - 20,
-			wantDefBonus: 0,
-			wantAgiBonus: -75 + 25,
+type fixedFloatRNG struct {
+	v float64
+}
+
+func (r fixedFloatRNG) Float64() float64 { return r.v }
+func (r fixedFloatRNG) Intn(n int) int   { return min(n-1, int(r.v*float64(n))) }
+
+func buildEntryActor(
+	t *testing.T,
+	char corecharacter.Character,
+	weaponDefID, armorDefID, accDefID string,
+	rng battle.Option,
+) corebattle.LifetimeActor {
+	t.Helper()
+	ctx := context.Background()
+	charRepo, invRepo, equipRepo := newMockCharRepo(), newMockInvRepo(), newMockEquipRepo()
+	if err := charRepo.Update(ctx, char); err != nil {
+		t.Fatal(err)
+	}
+	inv, err := coreinventory.New(char.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	equip, err := coreequipment.New(char.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if weaponDefID != "" {
+		w, err := coreitem.NewInstance(weaponDefID, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := inv.Add(w); err != nil {
+			t.Fatal(err)
+		}
+		equip.Slots[coreitem.SlotMainHand] = w.ID
+	}
+	if armorDefID != "" {
+		a, err := coreitem.NewInstance(armorDefID, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := inv.Add(a); err != nil {
+			t.Fatal(err)
+		}
+		equip.Slots[coreitem.SlotBody] = a.ID
+	}
+	if accDefID != "" {
+		acc, err := coreitem.NewInstance(accDefID, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := inv.Add(acc); err != nil {
+			t.Fatal(err)
+		}
+		equip.Slots[coreitem.SlotAccessory] = acc.ID
+	}
+	if err := invRepo.Save(ctx, inv); err != nil {
+		t.Fatal(err)
+	}
+	if err := equipRepo.Save(ctx, equip); err != nil {
+		t.Fatal(err)
+	}
+	opts := []battle.Option{
+		battle.WithCharacterRepository(charRepo),
+		battle.WithInventoryRepository(invRepo),
+		battle.WithEquipmentRepository(equipRepo),
+		battle.WithJobHistoryRepository(&historyReadStub{err: corejob.ErrCharacterJobNotFound}),
+	}
+	if rng != nil {
+		opts = append(opts, rng)
+	}
+	svc := newService(t, opts...)
+	actor, err := svc.BuildLifetimeActor(ctx, char.ID, "")
+	if err != nil {
+		t.Fatalf("BuildLifetimeActor failed: %v", err)
+	}
+	return actor
+}
+
+func applyReset(t *testing.T, actor corebattle.LifetimeActor, level int, rng fixedFloatRNG) corebattle.LifetimeActor {
+	t.Helper()
+	actor.TeamID = "party"
+	seals, err := battle.BuildWeaponSealTable(actor.Participant, rng)
+	if err != nil {
+		t.Fatalf("BuildWeaponSealTable: %v", err)
+	}
+	state := corebattle.LifetimeState{
+		Actors: []corebattle.LifetimeActor{
+			actor,
+			{Participant: corebattle.Participant{ID: "npc", TeamID: "npc", HP: 100, Gear: &corebattle.BattleGearStats{}}, NPC: true},
 		},
 	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			char := corecharacter.Character{
-				ID:         "char-seal",
-				Name:       "刻印戦士",
-				Level:      50,
-				WeaponSeal: tt.sealID,
-				Stats: corecharacter.Stats{
-					HP:      100,
-					MaxHP:   100,
-					Attack:  100,
-					Defense: 100,
-					Agility: 100,
-				},
-			}
-			inv, _ := coreinventory.New(char.ID)
-			wea, _ := coreitem.NewInstance("weapon-40", 1)
-			_ = inv.Add(wea)
-			equip, _ := coreequipment.New(char.ID)
-			equip.Slots[coreitem.SlotMainHand] = wea.ID
-
-			stats := battle.CalculateEquipmentStats(char, inv, equip, mockRNG{val: tt.rngVal})
-
-			if stats.AttackBonus != tt.wantAtkBonus {
-				t.Errorf("AttackBonus = %d, want %d", stats.AttackBonus, tt.wantAtkBonus)
-			}
-			if stats.DefenseBonus != tt.wantDefBonus {
-				t.Errorf("DefenseBonus = %d, want %d", stats.DefenseBonus, tt.wantDefBonus)
-			}
-			if stats.AgilityBonus != tt.wantAgiBonus {
-				t.Errorf("AgilityBonus = %d, want %d", stats.AgilityBonus, tt.wantAgiBonus)
-			}
-		})
+	resetCtx := corebattle.EquipmentResetContext{
+		TargetContext:  corebattle.TargetContext{ActorID: "npc", PartyIDs: []string{"npc"}, EnemyIDs: []string{actor.ID}},
+		RequesterLevel: &level,
+		Seals:          &seals,
 	}
+	if err := state.ApplyEquipmentReset(&resetCtx, actor.ID, rng); err != nil {
+		t.Fatalf("ApplyEquipmentReset: %v", err)
+	}
+	return state.Actors[0]
+}
 
-	t.Run("No weapon equipped with seal", func(t *testing.T) {
+// Entry rows apply only plain table weapon and armor values (quest.cgi:1182-1188).
+// Kind-3 accessories, weapon seals and weapon 69-71 revisions apply only on reset_status.
+func TestEquipmentStats_EntryRowVersusReset(t *testing.T) {
+	t.Run("accessory and seal deferred until reset (repro)", func(t *testing.T) {
 		char := corecharacter.Character{
-			ID:         "char-seal-noweap",
-			Name:       "素手刻印",
+			ID:         "char-repro",
+			Name:       "封印挑戦者",
 			Level:      50,
-			WeaponSeal: 1, // 爪
+			JobID:      "job-01",
+			WeaponSeal: 2, // 牙: AT +30, weight +20
 			Stats: corecharacter.Stats{
 				HP:      100,
 				MaxHP:   100,
 				Attack:  100,
 				Defense: 100,
-				Agility: 100,
+				Agility: 200,
 			},
 		}
-		inv, _ := coreinventory.New(char.ID)
-		equip, _ := coreequipment.New(char.ID)
+		// weapon-36: AT +90, weight r(100) -> 50 with nil RNG; item-123: AT +40.
+		entry := buildEntryActor(t, char, "weapon-36", "", "item-123", nil)
+		if entry.Attack != 190 || entry.Defense != 100 || entry.Agility != 150 {
+			t.Fatalf("entry stats = (AT %d, DF %d, AG %d), want (190, 100, 150)", entry.Attack, entry.Defense, entry.Agility)
+		}
+		after := applyReset(t, entry, char.Level, fixedFloatRNG{v: 0.5})
+		if after.Attack != 260 || after.Defense != 100 || after.Agility != 130 {
+			t.Fatalf("reset stats = (AT %d, DF %d, AG %d), want (260, 100, 130)", after.Attack, after.Defense, after.Agility)
+		}
+	})
 
-		stats := battle.CalculateEquipmentStats(char, inv, equip, nil)
-		if stats.AttackBonus != 0 || stats.AgilityBonus != 0 {
-			t.Errorf("expected 0 bonuses when no weapon equipped, got atk=%d, agi=%d", stats.AttackBonus, stats.AgilityBonus)
+	t.Run("stat-changing weapon seals 1-6 apply only after reset", func(t *testing.T) {
+		// weapon-40: AT 150, weight 75. Base AT 100, DF 100, AG 100 -> entry (250, 100, 25).
+		tests := []struct {
+			name        string
+			sealID      int
+			wantResetAT int
+			wantResetAG int
+		}{
+			{"Seal 1 (爪)", 1, 260, 25},
+			{"Seal 2 (牙)", 2, 280, 5},
+			{"Seal 3 (竜)", 3, 280, 0}, // 25 - 30 floored to 0 on reset
+			{"Seal 4 (羽)", 4, 250, 35},
+			{"Seal 5 (翼)", 5, 240, 55},
+			{"Seal 6 (鳳)", 6, 230, 50}, // fixedFloatRNG{0.5} -> PhoenixWeight = -25
+		}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				char := corecharacter.Character{
+					ID:         "char-seal",
+					Name:       "刻印戦士",
+					Level:      50,
+					JobID:      "job-01",
+					WeaponSeal: tc.sealID,
+					Stats:      corecharacter.Stats{HP: 100, MaxHP: 100, Attack: 100, Defense: 100, Agility: 100},
+				}
+				entry := buildEntryActor(t, char, "weapon-40", "", "", nil)
+				if entry.Attack != 250 || entry.Defense != 100 || entry.Agility != 25 {
+					t.Fatalf("entry = (AT %d, DF %d, AG %d), want (250, 100, 25)", entry.Attack, entry.Defense, entry.Agility)
+				}
+				after := applyReset(t, entry, char.Level, fixedFloatRNG{v: 0.5})
+				if after.Attack != tc.wantResetAT || after.Agility != tc.wantResetAG {
+					t.Fatalf("after reset = (AT %d, AG %d), want (%d, %d)", after.Attack, after.Agility, tc.wantResetAT, tc.wantResetAG)
+				}
+			})
+		}
+	})
+
+	t.Run("weapons 69 to 71 revisions and awakening accessories apply only after reset", func(t *testing.T) {
+		tests := []struct {
+			name        string
+			level       int
+			weaponDefID string
+			accDefID    string
+			wantEntryAT int
+			wantEntryAG int
+			wantResetAT int
+			wantResetDF int
+			wantResetAG int
+		}{
+			// weapon-69: table AT = r(120) = 60 (nil RNG), wt 40; reset adds int(min(99,lv)*1.5).
+			{"weapon-69 Lv40", 40, "weapon-69", "", 160, 60, 220, 100, 60},
+			{"weapon-69 Lv120 cap 99", 120, "weapon-69", "", 160, 60, 308, 100, 60},
+			// weapon-70: table AT = r(160) = 80 (nil RNG), wt 50; reset adds min(99,lv)*2.
+			{"weapon-70 Lv40", 40, "weapon-70", "", 180, 50, 260, 100, 50},
+			// weapon-71: table AT = int(100*(0.75+0.25)) = 100 (nil RNG), wt 60.
+			// On reset with fixedFloatRNG{0.5}: awakened component = int(100*(1.5+0.25)) = 175.
+			{"weapon-71 alone Lv40", 40, "weapon-71", "", 200, 40, 150, 100, 40},
+			{"weapon-71 alone Lv60", 60, "weapon-71", "", 200, 40, 170, 100, 40},
+			{"weapon-71 alone Lv80", 80, "weapon-71", "", 200, 40, 200, 100, 40},
+			{"weapon-71 + item-158 Lv40", 40, "weapon-71", battle.ItemExAmulet, 200, 40, 187, 100, 40},
+			{"weapon-71 + item-158 Lv60", 60, "weapon-71", battle.ItemExAmulet, 200, 40, 222, 100, 40},
+			{"weapon-71 + item-158 Lv80", 80, "weapon-71", battle.ItemExAmulet, 200, 40, 275, 100, 40},
+			{"weapon-71 + item-240 Lv80", 80, "weapon-71", battle.ItemAwakeningRuby, 200, 40, 275, 80, 20},
+			{"weapon-71 + item-241 Lv80", 80, "weapon-71", battle.ItemAwakeningSapphire, 200, 40, 275, 130, 20},
+			{"weapon-71 + item-242 Lv80", 80, "weapon-71", battle.ItemAwakeningEmerald, 200, 40, 275, 80, 70},
+		}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				char := corecharacter.Character{
+					ID:    "char-wea",
+					Name:  "勇者エクス",
+					Level: tc.level,
+					JobID: "job-01",
+					Stats: corecharacter.Stats{HP: 100, MaxHP: 100, Attack: 100, Defense: 100, Agility: 100},
+				}
+				entry := buildEntryActor(t, char, tc.weaponDefID, "", tc.accDefID, nil)
+				if entry.Attack != tc.wantEntryAT || entry.Defense != 100 || entry.Agility != tc.wantEntryAG {
+					t.Fatalf("entry = (AT %d, DF %d, AG %d), want (%d, 100, %d)",
+						entry.Attack, entry.Defense, entry.Agility, tc.wantEntryAT, tc.wantEntryAG)
+				}
+				after := applyReset(t, entry, char.Level, fixedFloatRNG{v: 0.5})
+				if after.Attack != tc.wantResetAT || after.Defense != tc.wantResetDF || after.Agility != tc.wantResetAG {
+					t.Fatalf("after reset = (AT %d, DF %d, AG %d), want (%d, %d, %d)",
+						after.Attack, after.Defense, after.Agility, tc.wantResetAT, tc.wantResetDF, tc.wantResetAG)
+				}
+			})
 		}
 	})
 }
 
-// The combat hand is the held kind-3 row, slotless, shield or unlinked
-// accessory alike (_battle.cgi:1401,1747–1760).
+// The combat hand is recorded in Gear.AccessoryID for reset_status, while the
+// entry row itself adds no kind-3 accessory bonus (quest.cgi:1182-1188).
 func TestEquipmentStats_HeldItemIsTheCombatHand(t *testing.T) {
 	char := corecharacter.Character{ID: "held", Level: 30, Stats: corecharacter.Stats{HP: 100, MaxHP: 100, Attack: 100, Defense: 100, Agility: 100}}
 	for _, tc := range []struct {
 		name, held string
 		slot       coreitem.Slot
-		wantDef    int
 	}{
-		{"slotless bracelet", "item-119", "", 50},
-		{"shield in off-hand", "item-161", coreitem.SlotOffHand, 0},
-		{"unlinked slot accessory", "item-117", "", 30},
-		{"empty hand", "", "", 0},
+		{"slotless bracelet", "item-119", ""},
+		{"shield in off-hand", "item-161", coreitem.SlotOffHand},
+		{"unlinked slot accessory", "item-117", ""},
+		{"empty hand", "", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			inv := coreinventory.Inventory{CharacterID: char.ID, Items: []coreitem.Instance{{ID: "weapon", DefinitionID: "weapon-01", Quantity: 1}}}
@@ -426,7 +270,7 @@ func TestEquipmentStats_HeldItemIsTheCombatHand(t *testing.T) {
 				equip.Slots[tc.slot] = "hand"
 			}
 			got := battle.CalculateEquipmentStats(char, inv, equip, nil)
-			if got.Gear.AccessoryID != tc.held || got.DefenseBonus != tc.wantDef || got.Gear.WeaponID != "weapon-01" {
+			if got.Gear.AccessoryID != tc.held || got.DefenseBonus != 0 || got.Gear.WeaponID != "weapon-01" {
 				t.Fatalf("got accessory %q defense %d weapon %q", got.Gear.AccessoryID, got.DefenseBonus, got.Gear.WeaponID)
 			}
 		})
