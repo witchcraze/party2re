@@ -21,6 +21,11 @@ const (
 	MaxTitleLength   = 600 // fits an exile petition quoting its whole reason
 	MaxContentLength = 10000
 	MaxCategoryLen   = 50
+
+	// NewsRetention is how long an article stays readable.
+	NewsRetention = 90 * 24 * time.Hour
+	// expiryBatch bounds one sweep; the worker's next tick continues a backlog.
+	expiryBatch = 500
 )
 
 // Standard news categories
@@ -36,7 +41,6 @@ type NewsArticle struct {
 	Title       string    `json:"title"`
 	Content     string    `json:"content"`
 	PublishedAt time.Time `json:"published_at"`
-	CreatedAt   time.Time `json:"created_at"`
 }
 
 // Publisher adds one finished plain-text line to the news in the caller's

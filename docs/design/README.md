@@ -71,7 +71,7 @@ graph TD
 - [`player-and-character.md`](player-and-character.md) — Fatigue, registration, character names, public presence and cards, trajectory, player inspection, profile images and passwords.
 - [PAT authentication](../architecture/interfaces.md#personal-access-tokens-and-dual-authentication) — token lifecycle and dual authentication.
 - [`player-deletion.md`](player-deletion.md) — Account deletion, asset cleanup, and maintenance lifecycle.
-- [`notifications.md`](notifications.md) — Global news (`news.cgi`): line ownership and write-failure rule, shared with letters that report an action.
+- [`notifications.md`](notifications.md) — Global news (`news.cgi`): line ownership, retention and write-failure rule, shared with letters that report an action.
 
 ### 2. Character Progression, Jobs & Skills
 - [`progression.md`](progression.md) — Level-up orb scope, Job-49 growth-bound pitfall, delayed OverLevel cap behavior, and rebirth elimination.

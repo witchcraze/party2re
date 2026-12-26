@@ -249,6 +249,13 @@ func TestRegisterWorkers_WiresProductionReconcilersOnIsolatedStores(t *testing.T
 		}
 	}
 
+	if _, err := db.ExecContext(ctx, `
+		INSERT INTO news_articles (id, title, content, published_at)
+		VALUES ('expired', 'x', 'x', UTC_TIMESTAMP(6) - INTERVAL 91 DAY)
+	`); err != nil {
+		t.Fatal(err)
+	}
+
 	workerCtx, stop := context.WithCancel(ctx)
 	done := make(chan struct{})
 	go func() {
@@ -265,8 +272,10 @@ func TestRegisterWorkers_WiresProductionReconcilersOnIsolatedStores(t *testing.T
 	tick := time.NewTicker(25 * time.Millisecond)
 	defer tick.Stop()
 	for {
-		var decayRuns int
-		if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM guild_point_decay_runs`).Scan(&decayRuns); err != nil {
+		var decayRuns, expiredNews int
+		if err := db.QueryRowContext(ctx, `
+			SELECT (SELECT COUNT(*) FROM guild_point_decay_runs), (SELECT COUNT(*) FROM news_articles WHERE id = 'expired')
+		`).Scan(&decayRuns, &expiredNews); err != nil {
 			stop()
 			<-done
 			t.Fatal(err)
@@ -287,7 +296,7 @@ func TestRegisterWorkers_WiresProductionReconcilersOnIsolatedStores(t *testing.T
 			}
 		}
 		mu.Unlock()
-		if decayRuns > 0 && allKeys {
+		if decayRuns > 0 && expiredNews == 0 && allKeys {
 			break
 		}
 		select {
@@ -295,7 +304,7 @@ func TestRegisterWorkers_WiresProductionReconcilersOnIsolatedStores(t *testing.T
 			stop()
 			<-done
 			mu.Lock()
-			t.Fatalf("worker did not invoke expected production reconcilers: decayRuns=%d seenKeys=%v", decayRuns, seenKeys)
+			t.Fatalf("worker did not invoke expected production reconcilers: decayRuns=%d expiredNews=%d seenKeys=%v", decayRuns, expiredNews, seenKeys)
 		case <-tick.C:
 		}
 	}

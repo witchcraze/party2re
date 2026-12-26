@@ -10,6 +10,10 @@ Rankings (`internal/ranking`; legacy `ranking.cgi`, `job_ranking.cgi`, `week_ran
 
 **Decision (#2801): daily JST midnight publication.** Legacy `party2/login.cgi:11,112–114` republishes the boards and the player list on login when `player_list.html` is at least one day old (`$update_cycle_day = 1`), and both pages read only those files. Go deliberately departs from the login-driven trigger by publishing once a day at **00:00 JST** via `party2:ranking:refresh` (reconciling missing or pre-boundary snapshots on startup/recovery). Public reads return only published snapshots (empty before initial publication) and never query live counters.
 
+## Hall of fame
+
+**Decision (#4646): no limit.** Legacy drops inductees beyond the newest `$max_log`. Go keeps all of them: a character enters each category once and leaves when it is deleted, so a list never outgrows the characters.
+
 ## Weekly job-change ranking
 
 **Legacy timing.** `party2/login.cgi:14,112–120` rotates on a login when `log/week_ranking.cgi` is at least seven elapsed days old, and only when neither daily maintenance branch runs; `week_ranking.cgi` reads only that published file. There is no calendar anchor, and delayed logins or maintenance extend the period beyond seven days.

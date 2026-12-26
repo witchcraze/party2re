@@ -3,8 +3,10 @@ package database_test
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 
+	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/id"
@@ -91,4 +93,103 @@ func TestCharacterMemoryRepository(t *testing.T) {
 	if got, err := repo.ListMemories(ctx, loner.ID, 10); err != nil || len(got) != 0 {
 		t.Fatalf("memories after deletion = %+v, %v", got, err)
 	}
+}
+
+// Runs on the shared DB: every assertion is scoped to characters this test created.
+func TestCharacterMemoryRepositoryKeepsNewestEntries(t *testing.T) {
+	ctx := t.Context()
+	db := database.OpenTestDB(t)
+	repo, err := database.NewCharacterMemoryRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner, err := database.CreateTestCharacter(ctx, db, "MemCap")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := database.CreateTestCharacter(ctx, db, "MemCapOther")
+	if err != nil {
+		t.Fatal(err)
+	}
+	characters, err := database.NewCharacterRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		for _, c := range []corecharacter.Character{owner, other} {
+			if err := characters.Delete(context.Background(), c.ID); err != nil {
+				t.Error(err)
+			}
+			if _, err := db.ExecContext(context.Background(), `DELETE FROM players WHERE id = ?`, c.PlayerID); err != nil {
+				t.Error(err)
+			}
+		}
+	})
+	// All rows share one time: only the write order decides which are newest.
+	for characterID, rows := range map[string]int{owner.ID: character.MaxMemories - 1, other.ID: character.MaxMemories + 5} {
+		if _, err := db.ExecContext(ctx, `
+			INSERT INTO character_memories (character_id, kind, content, name, level, job_id, gender, sp, created_at)
+			SELECT ?, 'wish', CONCAT('seed-', LPAD(seq, 4, '0')), 'x', 1, 'x', 'm', 0, '2026-01-01' FROM seq_1_to_9999 WHERE seq <= ? ORDER BY seq
+		`, characterID, rows); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(characterID string, want int, newest, oldest string) {
+		t.Helper()
+		got, err := repo.ListMemories(ctx, characterID, 2*character.MaxMemories)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got) != want || got[0].Content != newest || got[len(got)-1].Content != oldest {
+			t.Fatalf("%d entries, newest %q, oldest %q; want %d, %q, %q", len(got), got[0].Content, got[len(got)-1].Content, want, newest, oldest)
+		}
+	}
+	add := func(ctx context.Context, content string) error {
+		return repo.AppendMemory(ctx, owner.ID, corecharacter.MemoryWish, content)
+	}
+
+	if err := add(ctx, "at cap"); err != nil {
+		t.Fatal(err)
+	}
+	check(owner.ID, character.MaxMemories, "at cap", "seed-0001")
+	if err := add(ctx, "over cap"); err != nil {
+		t.Fatal(err)
+	}
+	check(owner.ID, character.MaxMemories, "over cap", "seed-0002")
+
+	// An action that fails brings its dropped entry back.
+	rollback := errors.New("rollback")
+	if err := database.RunInTx(ctx, db, func(txCtx context.Context) error {
+		return errors.Join(add(txCtx, "undone"), rollback)
+	}); !errors.Is(err, rollback) {
+		t.Fatal(err)
+	}
+	check(owner.ID, character.MaxMemories, "over cap", "seed-0002")
+
+	// Actions on one character serialize on its row, so the cap holds under concurrency.
+	var wg sync.WaitGroup
+	errs := make([]error, 8)
+	for i := range errs {
+		wg.Go(func() {
+			errs[i] = database.RunInTx(ctx, db, func(txCtx context.Context) error {
+				var locked string
+				if err := database.ExecutorFromContext(txCtx, db).QueryRowContext(txCtx, `SELECT id FROM characters WHERE id = ? FOR UPDATE`, owner.ID).Scan(&locked); err != nil {
+					return err
+				}
+				return add(txCtx, "concurrent")
+			})
+		})
+	}
+	wg.Wait()
+	if err := errors.Join(errs...); err != nil {
+		t.Fatal(err)
+	}
+	check(owner.ID, character.MaxMemories, "concurrent", "seed-0010")
+
+	// Another character's rows stay until its own next entry, which clears all of its excess.
+	check(other.ID, character.MaxMemories+5, "seed-1004", "seed-0001")
+	if err := repo.AppendMemory(ctx, other.ID, corecharacter.MemoryWish, "next"); err != nil {
+		t.Fatal(err)
+	}
+	check(other.ID, character.MaxMemories, "next", "seed-0007")
 }

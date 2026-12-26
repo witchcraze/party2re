@@ -5,6 +5,8 @@
 - Postponement uses the current check time (`contest.cgi:256`) so a delayed settlement still schedules a future deadline.
 - New submissions join the preparing round, so allowing settlement below quorum prevents the voting round from stalling. Hall of Fame eligibility still requires quorum (`contest.cgi:186`).
 
+- **Decision (#4646):** past winners are kept without a limit, also after their character is deleted. Legacy stops at `$max_log`, but a round adds at most one winner in ten days.
+
 ## Prizes
 
 See Depot for [held gold](depot.md#6-held-gold) and [medal delivery](depot.md#delivery-capacity-by-caller).

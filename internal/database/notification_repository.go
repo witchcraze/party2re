@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"time"
 
 	"github.com/witchcraze/party2re/internal/notification"
 )
@@ -23,9 +24,9 @@ func NewNotificationRepository(db *sql.DB) (*NotificationRepository, error) {
 func (r *NotificationRepository) CreateNews(ctx context.Context, article notification.NewsArticle) error {
 	_, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `
 		INSERT INTO news_articles (
-			id, category, title, content, published_at, created_at
-		) VALUES (?, ?, ?, ?, ?, ?)
-	`, article.ID, article.Category, article.Title, article.Content, article.PublishedAt.UTC(), article.CreatedAt.UTC())
+			id, category, title, content, published_at
+		) VALUES (?, ?, ?, ?, ?)
+	`, article.ID, article.Category, article.Title, article.Content, article.PublishedAt.UTC())
 	return err
 }
 
@@ -33,10 +34,10 @@ func (r *NotificationRepository) CreateNews(ctx context.Context, article notific
 func (r *NotificationRepository) GetNewsByID(ctx context.Context, id string) (notification.NewsArticle, error) {
 	var a notification.NewsArticle
 	err := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `
-		SELECT id, category, title, content, published_at, created_at
+		SELECT id, category, title, content, published_at
 		FROM news_articles
 		WHERE id = ?
-	`, id).Scan(&a.ID, &a.Category, &a.Title, &a.Content, &a.PublishedAt, &a.CreatedAt)
+	`, id).Scan(&a.ID, &a.Category, &a.Title, &a.Content, &a.PublishedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return notification.NewsArticle{}, notification.ErrNewsNotFound
 	}
@@ -56,9 +57,9 @@ func (r *NotificationRepository) ListNews(ctx context.Context, limit, offset int
 	}
 
 	rows, err := executor.QueryContext(ctx, `
-		SELECT id, category, title, content, published_at, created_at
+		SELECT id, category, title, content, published_at
 		FROM news_articles
-		ORDER BY published_at DESC, created_at DESC
+		ORDER BY published_at DESC, id
 		LIMIT ? OFFSET ?
 	`, limit, offset)
 	if err != nil {
@@ -69,7 +70,7 @@ func (r *NotificationRepository) ListNews(ctx context.Context, limit, offset int
 	articles := make([]notification.NewsArticle, 0)
 	for rows.Next() {
 		var a notification.NewsArticle
-		if err := rows.Scan(&a.ID, &a.Category, &a.Title, &a.Content, &a.PublishedAt, &a.CreatedAt); err != nil {
+		if err := rows.Scan(&a.ID, &a.Category, &a.Title, &a.Content, &a.PublishedAt); err != nil {
 			return nil, 0, err
 		}
 		articles = append(articles, a)
@@ -79,4 +80,14 @@ func (r *NotificationRepository) ListNews(ctx context.Context, limit, offset int
 	}
 
 	return articles, total, nil
+}
+
+func (r *NotificationRepository) DeleteNewsBefore(ctx context.Context, cutoff time.Time, limit int) error {
+	_, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `
+		DELETE FROM news_articles
+		WHERE published_at < ?
+		ORDER BY published_at
+		LIMIT ?
+	`, cutoff.UTC(), limit)
+	return err
 }

@@ -29,6 +29,7 @@ func registerWorkers(soc *socServices, cmbt *cmbtServices, misc *miscServices) e
 	registerGvGIdleSweep(soc.worker, cmbt.gvg)
 	soc.worker.RegisterReconciler("gvg_run_idle_sweep", cmbt.gvgRuns.SweepIdle)
 	soc.worker.RegisterReconciler("dungeon_run_idle_sweep", cmbt.dungeon.SweepIdle)
+	soc.worker.RegisterReconciler("news_expiry", soc.notification.DeleteExpiredNews)
 	if err := registerLotteryWorker(soc, misc.lottery); err != nil {
 		return err
 	}

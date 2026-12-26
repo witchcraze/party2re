@@ -32,7 +32,6 @@ func (m *mockNotificationService) PublishNews(ctx context.Context, category, tit
 		Title:       title,
 		Content:     content,
 		PublishedAt: time.Now().UTC(),
-		CreatedAt:   time.Now().UTC(),
 	}, nil
 }
 
@@ -47,7 +46,6 @@ func (m *mockNotificationService) GetNews(ctx context.Context, id string) (notif
 			Title:       "Server Update",
 			Content:     "Update notes",
 			PublishedAt: time.Now().UTC(),
-			CreatedAt:   time.Now().UTC(),
 		}, nil
 	}
 	return notification.NewsArticle{}, notification.ErrNewsNotFound
@@ -64,7 +62,6 @@ func (m *mockNotificationService) ListNews(ctx context.Context, limit, offset in
 			Title:       "Server Update",
 			Content:     "Update notes",
 			PublishedAt: time.Now().UTC(),
-			CreatedAt:   time.Now().UTC(),
 		},
 	}, 1, limit, offset), nil
 }
