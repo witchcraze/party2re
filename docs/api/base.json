@@ -4387,7 +4387,7 @@
                   "properties": {
                     "bio_data": {
                       "type": "object",
-                      "description": "Every legacy profile field by key (home_profile fields); it replaces the stored profile, so omitted fields become empty. Values take up to 160 characters without ; < or >.",
+                      "description": "Every legacy profile field by key (home_profile fields); it replaces the stored profile, so omitted fields become empty. Values take up to 160 characters without ; < > & , or \".",
                       "additionalProperties": {
                         "type": "string"
                       },
