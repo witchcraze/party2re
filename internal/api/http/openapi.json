@@ -3581,7 +3581,7 @@
                       "additionalProperties": {
                         "type": "string"
                       },
-                      "description": "Every legacy profile field by key (home_profile fields); it replaces the stored profile, so omitted fields become empty. Values take up to 160 characters without ; \u003c or \u003e.",
+                      "description": "Every legacy profile field by key (home_profile fields); it replaces the stored profile, so omitted fields become empty. Values take up to 160 characters without ; \u003c \u003e \u0026 , or \".",
                       "type": "object",
                       "x-source": [
                         {

@@ -799,8 +799,12 @@ func TestService_UpdateProfile_RejectionsMakeZeroSaveCalls(t *testing.T) {
 	}{
 		{"unknown field", map[string]string{"comment": "x"}, nil, ErrUnknownBioField},
 		{"161 runes", map[string]string{"hobby": strings.Repeat("あ", 161)}, nil, ErrBioValueTooLong},
-		{"legacy separator", map[string]string{"hobby": "a;b"}, nil, ErrBioValueInvalid},
-		{"markup", map[string]string{"hobby": "<b>"}, nil, ErrBioValueInvalid},
+		{"semicolon", map[string]string{"hobby": "a;b"}, nil, ErrBioValueInvalid},
+		{"less-than", map[string]string{"hobby": "a<b"}, nil, ErrBioValueInvalid},
+		{"greater-than", map[string]string{"hobby": "a>b"}, nil, ErrBioValueInvalid},
+		{"ampersand", map[string]string{"hobby": "a&b"}, nil, ErrBioValueInvalid},
+		{"comma", map[string]string{"hobby": "a,b"}, nil, ErrBioValueInvalid},
+		{"double-quote", map[string]string{"hobby": `a"b`}, nil, ErrBioValueInvalid},
 		{"newline", map[string]string{"hobby": "a\nb"}, nil, validation.ErrControlCharacter},
 		// #1098: bounds and safety apply to the stored value, edges included.
 		{"161 spaces", map[string]string{"hobby": strings.Repeat(" ", 161)}, nil, ErrBioValueTooLong},
@@ -817,9 +821,19 @@ func TestService_UpdateProfile_RejectionsMakeZeroSaveCalls(t *testing.T) {
 		}
 	}
 	repo.getProfileErr = nil
-	for _, v := range []string{"", " ", strings.Repeat(" ", 160), strings.Repeat("あ", 160), " " + strings.Repeat("あ", 158) + " "} {
+	for _, v := range []string{"", " ", "it's fine", strings.Repeat(" ", 160), strings.Repeat("あ", 160), " " + strings.Repeat("あ", 158) + " "} {
 		if _, err := service.UpdateProfile(ctx, char.ID, map[string]string{"hobby": v}); err != nil || repo.profiles[char.ID].BioData["hobby"] != v {
 			t.Fatalf("%q: %v", v, err)
+		}
+	}
+	for _, field := range ProfileFields {
+		for _, ch := range []string{";", "<", ">", "&", ",", `"`} {
+			if err := ValidateBioData(map[string]string{field: "a" + ch + "b"}); !errors.Is(err, ErrBioValueInvalid) {
+				t.Fatalf("field %s with %q: got %v, want ErrBioValueInvalid", field, ch, err)
+			}
+		}
+		if err := ValidateBioData(map[string]string{field: "a'b"}); err != nil {
+			t.Fatalf("field %s with apostrophe: got %v, want nil", field, err)
 		}
 	}
 }

@@ -37,8 +37,9 @@ const (
 	NameChars = TitleChars + "\\/"
 	// FullwidthAt is the ＠ that named fields reject alongside their set.
 	FullwidthAt = "＠"
-	// TagChars: ; < > (lib/profile.cgi:121, lib/custom_skill.cgi:149,156).
-	TagChars = ";<>"
+	// TagChars: ; < > & , " (lib/profile.cgi:121, lib/custom_skill.cgi:149,156).
+	// Legacy decode_pt (lib/system.cgi:700-707) turns &, , and " into entities containing ;.
+	TagChars = ";<>&,\""
 )
 
 // StripLegacyText removes CR, LF and the combining-mark runs deleted by

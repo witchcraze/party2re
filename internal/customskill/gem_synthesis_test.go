@@ -256,6 +256,7 @@ func TestSetCustomSkill_WhitespaceStripAndSafety(t *testing.T) {
 	}, boxRepo)
 
 	for _, badName := range []string{
+		"火;水", "火<水", "火>水", "火&水", "火,水", `火"水`,
 		"炎\u00A0舞", "炎\u2003舞", "\r\n",
 		"炎\x00舞", "炎\u200B舞", "炎\u202E舞", "炎\u20D0\u20D1\u20D2舞",
 	} {
@@ -264,11 +265,17 @@ func TestSetCustomSkill_WhitespaceStripAndSafety(t *testing.T) {
 		}
 	}
 	for _, badComment := range []string{
+		"a;b", "a<b", "a>b", "a&b", "a,b", `a"b`,
 		"いく\x00ぞ", "いく\u200Bぞ", "いく\u202Eぞ", "い\u20D0\u20D1\u20D2くぞ",
 	} {
 		if _, err := service.SetCustomSkill(context.Background(), "char-1", "炎舞", badComment, [3]string{}); err != customskill.ErrInvalidSkillComment {
 			t.Errorf("comment %q: got %v, want ErrInvalidSkillComment", badComment, err)
 		}
+	}
+	if got, err := service.SetCustomSkill(context.Background(), "char-1", "炎'舞", "it's time", [3]string{}); err != nil {
+		t.Fatalf("apostrophe should be allowed: %v", err)
+	} else if got.Name != "炎'舞" || got.Comment != "it's time" {
+		t.Fatalf("apostrophe skill = %+v, want Name=炎'舞 Comment=it's time", got)
 	}
 
 	got, err := service.SetCustomSkill(context.Background(), "char-1", "Ka\u0301\r\n炎舞", "い\r\nKa\u0301くぞ", [3]string{"ruby", "", ""})
