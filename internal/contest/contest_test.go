@@ -137,10 +137,6 @@ func (m *mockContestRepo) FindPhotoByID(ctx context.Context, id string) (contest
 	return p, nil
 }
 
-func (m *mockContestRepo) FindPhotoByIDForUpdate(ctx context.Context, id string) (contest.Photo, error) {
-	return m.FindPhotoByID(ctx, id)
-}
-
 func (m *mockContestRepo) ListPhotosByCharacterID(ctx context.Context, charID string) ([]contest.Photo, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -325,7 +321,7 @@ func (m *mockContestRepo) SaveEntry(ctx context.Context, entry contest.ContestEn
 	return nil
 }
 
-func (m *mockContestRepo) FindEntryByID(ctx context.Context, id string) (contest.ContestEntry, error) {
+func (m *mockContestRepo) FindEntryByIDForUpdate(ctx context.Context, id string) (contest.ContestEntry, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	e, ok := m.entries[id]
@@ -333,10 +329,6 @@ func (m *mockContestRepo) FindEntryByID(ctx context.Context, id string) (contest
 		return contest.ContestEntry{}, contest.ErrEntryNotFound
 	}
 	return e, nil
-}
-
-func (m *mockContestRepo) FindEntryByIDForUpdate(ctx context.Context, id string) (contest.ContestEntry, error) {
-	return m.FindEntryByID(ctx, id)
 }
 
 func (m *mockContestRepo) FindEntryByRoundAndCharacter(ctx context.Context, round int, charID string) (contest.ContestEntry, error) {
@@ -806,7 +798,7 @@ func TestVotingRules(t *testing.T) {
 	}
 
 	// Check entry votes counter (author + voter1 + voter2 = 3)
-	updatedEntry, _ := contestRepo.FindEntryByID(ctx, entry.ID)
+	updatedEntry, _ := contestRepo.FindEntryByIDForUpdate(ctx, entry.ID)
 	if updatedEntry.Votes != 3 {
 		t.Errorf("expected 3 votes, got %d", updatedEntry.Votes)
 	}
@@ -874,11 +866,11 @@ func TestVoting_AuthorVotingPermitted(t *testing.T) {
 	}
 
 	// 5. Verify final vote counts: e1 has 2 votes, e2 has 0 votes
-	updatedE1, _ := contestRepo.FindEntryByID(ctx, e1.ID)
+	updatedE1, _ := contestRepo.FindEntryByIDForUpdate(ctx, e1.ID)
 	if updatedE1.Votes != 2 {
 		t.Errorf("expected 2 votes for e1, got %d", updatedE1.Votes)
 	}
-	updatedE2, _ := contestRepo.FindEntryByID(ctx, e2.ID)
+	updatedE2, _ := contestRepo.FindEntryByIDForUpdate(ctx, e2.ID)
 	if updatedE2.Votes != 0 {
 		t.Errorf("expected 0 votes for e2, got %d", updatedE2.Votes)
 	}

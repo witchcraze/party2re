@@ -257,7 +257,6 @@ type GuildService interface {
 type PhotoRepository interface {
 	SavePhoto(ctx context.Context, photo Photo) error
 	FindPhotoByID(ctx context.Context, id string) (Photo, error)
-	FindPhotoByIDForUpdate(ctx context.Context, id string) (Photo, error)
 	ListPhotosByCharacterID(ctx context.Context, characterID string) ([]Photo, error)
 	CountPhotosByCharacterID(ctx context.Context, characterID string) (int, error)
 	DeletePhoto(ctx context.Context, id string) error
@@ -280,7 +279,6 @@ type ContestRoundRepository interface {
 // ContestEntryRepository defines photo contest entry submission and query operations.
 type ContestEntryRepository interface {
 	SaveEntry(ctx context.Context, entry ContestEntry) error
-	FindEntryByID(ctx context.Context, id string) (ContestEntry, error)
 	FindEntryByIDForUpdate(ctx context.Context, id string) (ContestEntry, error)
 	FindEntryByRoundAndCharacter(ctx context.Context, round int, characterID string) (ContestEntry, error)
 	FindEntryByRoundAndTitle(ctx context.Context, round int, title string) (ContestEntry, error)

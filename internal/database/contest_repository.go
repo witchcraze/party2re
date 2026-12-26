@@ -216,15 +216,6 @@ func (r *ContestRepository) SaveEntry(ctx context.Context, e contest.ContestEntr
 	return err
 }
 
-func (r *ContestRepository) FindEntryByID(ctx context.Context, id string) (contest.ContestEntry, error) {
-	row := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `
-		SELECT id, round, character_id, character_name, guild_id, guild_name, title, photo_id, capture_json, votes, ranking, created_at, updated_at
-		FROM contest_entries
-		WHERE id = ?
-	`, id)
-	return r.scanEntry(row)
-}
-
 func (r *ContestRepository) FindEntryByIDForUpdate(ctx context.Context, id string) (contest.ContestEntry, error) {
 	row := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `
 		SELECT id, round, character_id, character_name, guild_id, guild_name, title, photo_id, capture_json, votes, ranking, created_at, updated_at

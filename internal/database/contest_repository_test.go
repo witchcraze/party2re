@@ -73,14 +73,6 @@ func TestContestRepository_Database(t *testing.T) {
 		t.Errorf("unexpected foundPhoto: %+v", foundPhoto)
 	}
 
-	foundPhotoForUpdate, err := repo.FindPhotoByIDForUpdate(ctx, photoID)
-	if err != nil {
-		t.Fatalf("FindPhotoByIDForUpdate failed: %v", err)
-	}
-	if foundPhotoForUpdate.Capture.Title != capture.Title {
-		t.Errorf("unexpected foundPhotoForUpdate: %+v", foundPhotoForUpdate)
-	}
-
 	// 1b. Public Screenshot Feed
 	if err := repo.AppendScreenshotFeed(ctx, contest.ScreenshotFeedEntry{
 		ID:        id.New(),
@@ -148,9 +140,9 @@ func TestContestRepository_Database(t *testing.T) {
 		t.Fatalf("SaveEntry failed: %v", err)
 	}
 
-	foundEntry, err := repo.FindEntryByID(ctx, entryID)
+	foundEntry, err := repo.FindEntryByIDForUpdate(ctx, entryID)
 	if err != nil {
-		t.Fatalf("FindEntryByID failed: %v", err)
+		t.Fatalf("FindEntryByIDForUpdate failed: %v", err)
 	}
 	if foundEntry.Title != entry.Title {
 		t.Errorf("unexpected foundEntry: %+v", foundEntry)
@@ -205,7 +197,7 @@ func TestContestRepository_Database(t *testing.T) {
 		t.Fatalf("IncrementEntryVotes failed: %v", err)
 	}
 
-	updatedEntry, _ := repo.FindEntryByID(ctx, entryID)
+	updatedEntry, _ := repo.FindEntryByIDForUpdate(ctx, entryID)
 	if updatedEntry.Votes != 1 {
 		t.Errorf("expected 1 vote, got %d", updatedEntry.Votes)
 	}
