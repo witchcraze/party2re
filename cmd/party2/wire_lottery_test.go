@@ -64,7 +64,8 @@ func TestWireTakarakujiDrawing(t *testing.T) {
 				t.Fatal(err)
 			}
 			queue := &mockSchedRepo{scheduleErr: tc.scheduleErr}
-			err = (&socServices{sched: scheduling.NewService(queue)}).registerWorkerHandlers(svc, nil)
+			soc := &socServices{sched: scheduling.NewService(queue), worker: scheduling.NewWorker(queue, time.Second, logging.Nop())}
+			err = registerLotteryWorker(soc, svc)
 			wantErr := tc.readErr
 			if wantErr == nil {
 				wantErr = tc.scheduleErr
@@ -90,7 +91,7 @@ func TestLotteryPeriodicReconciliationWired(t *testing.T) {
 	}
 	queue := &mockSchedRepo{}
 	soc := &socServices{sched: scheduling.NewService(queue), worker: scheduling.NewWorker(queue, time.Millisecond, logging.Nop())}
-	if err := soc.registerWorkerHandlers(svc, nil); err != nil {
+	if err := registerLotteryWorker(soc, svc); err != nil {
 		t.Fatal(err)
 	}
 	<-read // drain startup reconcile so the select below observes the periodic worker tick
