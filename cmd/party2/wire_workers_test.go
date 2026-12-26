@@ -261,6 +261,7 @@ func TestRegisterWorkers_WiresProductionReconcilersOnIsolatedStores(t *testing.T
 	}()
 
 	wantKeySubstrings := []string{
+		"party2:pvp:rooms:active",
 		"party2:casino:rooms:active",
 		"party2:party:lobbies",
 		"party2:gvg:rooms:active",
