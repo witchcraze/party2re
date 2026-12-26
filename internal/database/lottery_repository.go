@@ -95,20 +95,18 @@ func (r *LotteryRepository) UseRaffleTickets(ctx context.Context, characterID st
 
 func (r *LotteryRepository) GetActiveTakarakujiRound(ctx context.Context) (lottery.TakarakujiRound, error) {
 	var round lottery.TakarakujiRound
-	var drawnAt sql.NullTime
 
 	err := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `
-		SELECT round_id, draw_date, is_drawn, drawn_at,
+		SELECT round_id, draw_date,
 		       prize_1_item_id, prize_1_amount,
 		       prize_2_item_id, prize_2_amount,
 		       prize_3_item_id, prize_3_amount,
 		       created_at
 		FROM takarakuji_rounds
-		WHERE is_drawn = FALSE
 		ORDER BY round_id ASC
 		LIMIT 1
 	`).Scan(
-		&round.RoundID, &round.DrawDate, &round.IsDrawn, &drawnAt,
+		&round.RoundID, &round.DrawDate,
 		&round.Prize1ItemID, &round.Prize1Amount,
 		&round.Prize2ItemID, &round.Prize2Amount,
 		&round.Prize3ItemID, &round.Prize3Amount,
@@ -119,30 +117,25 @@ func (r *LotteryRepository) GetActiveTakarakujiRound(ctx context.Context) (lotte
 	}
 	if err != nil {
 		return lottery.TakarakujiRound{}, err
-	}
-	if drawnAt.Valid {
-		round.DrawnAt = &drawnAt.Time
 	}
 	return round, nil
 }
 
 func (r *LotteryRepository) GetActiveTakarakujiRoundForUpdate(ctx context.Context) (lottery.TakarakujiRound, error) {
 	var round lottery.TakarakujiRound
-	var drawnAt sql.NullTime
 
 	err := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `
-		SELECT round_id, draw_date, is_drawn, drawn_at,
+		SELECT round_id, draw_date,
 		       prize_1_item_id, prize_1_amount,
 		       prize_2_item_id, prize_2_amount,
 		       prize_3_item_id, prize_3_amount,
 		       created_at
 		FROM takarakuji_rounds
-		WHERE is_drawn = FALSE
 		ORDER BY round_id ASC
 		LIMIT 1
 		FOR UPDATE
 	`).Scan(
-		&round.RoundID, &round.DrawDate, &round.IsDrawn, &drawnAt,
+		&round.RoundID, &round.DrawDate,
 		&round.Prize1ItemID, &round.Prize1Amount,
 		&round.Prize2ItemID, &round.Prize2Amount,
 		&round.Prize3ItemID, &round.Prize3Amount,
@@ -153,9 +146,6 @@ func (r *LotteryRepository) GetActiveTakarakujiRoundForUpdate(ctx context.Contex
 	}
 	if err != nil {
 		return lottery.TakarakujiRound{}, err
-	}
-	if drawnAt.Valid {
-		round.DrawnAt = &drawnAt.Time
 	}
 	return round, nil
 }
@@ -168,14 +158,14 @@ func (r *LotteryRepository) CreateTakarakujiRound(ctx context.Context, round lot
 
 	res, err := executor.ExecContext(ctx, `
 		INSERT INTO takarakuji_rounds (
-			draw_date, is_drawn, drawn_at,
+			draw_date,
 			prize_1_item_id, prize_1_amount,
 			prize_2_item_id, prize_2_amount,
 			prize_3_item_id, prize_3_amount,
 			created_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 	`,
-		round.DrawDate, round.IsDrawn, round.DrawnAt,
+		round.DrawDate,
 		round.Prize1ItemID, round.Prize1Amount,
 		round.Prize2ItemID, round.Prize2Amount,
 		round.Prize3ItemID, round.Prize3Amount,
@@ -220,18 +210,15 @@ func (r *LotteryRepository) PurchaseTakarakujiTicket(ctx context.Context, roundI
 		executor := ExecutorFromContext(txCtx, r.db)
 
 		// 1. Lock round row for update (Rank 0) to serialize concurrent buyers and prevent over-selling
-		var isDrawn bool
+		var lockedRound int
 		err := executor.QueryRowContext(txCtx, `
-			SELECT is_drawn FROM takarakuji_rounds WHERE round_id = ? FOR UPDATE
-		`, roundID).Scan(&isDrawn)
+			SELECT round_id FROM takarakuji_rounds WHERE round_id = ? FOR UPDATE
+		`, roundID).Scan(&lockedRound)
 		if errors.Is(err, sql.ErrNoRows) {
-			return lottery.ErrRoundNotFound
+			return lottery.ErrAlreadyDrawn // the draw deleted it
 		}
 		if err != nil {
 			return err
-		}
-		if isDrawn {
-			return lottery.ErrAlreadyDrawn
 		}
 
 		// 2. Check sold out limit (20 tickets max)
@@ -293,12 +280,11 @@ func (r *LotteryRepository) PurchaseTakarakujiTicket(ctx context.Context, roundI
 			RoundID:     roundID,
 			CharacterID: characterID,
 			PurchasedAt: time.Now().UTC(),
-			WonRank:     0,
 		}
 
 		_, err = executor.ExecContext(txCtx, `
-			INSERT INTO takarakuji_tickets (id, round_id, character_id, purchased_at, won_rank, won_item_id)
-			VALUES (?, ?, ?, ?, 0, NULL)
+			INSERT INTO takarakuji_tickets (id, round_id, character_id, purchased_at)
+			VALUES (?, ?, ?, ?)
 		`, ticket.ID, ticket.RoundID, ticket.CharacterID, ticket.PurchasedAt)
 		if err != nil {
 			return err
@@ -324,7 +310,7 @@ func (r *LotteryRepository) PurchaseTakarakujiTicket(ctx context.Context, roundI
 
 func (r *LotteryRepository) ListRoundTakarakujiTickets(ctx context.Context, roundID int) ([]lottery.TakarakujiTicket, error) {
 	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, `
-		SELECT id, round_id, character_id, purchased_at, won_rank, won_item_id
+		SELECT id, round_id, character_id, purchased_at
 		FROM takarakuji_tickets
 		WHERE round_id = ?
 		ORDER BY purchased_at ASC
@@ -337,49 +323,26 @@ func (r *LotteryRepository) ListRoundTakarakujiTickets(ctx context.Context, roun
 	var tickets []lottery.TakarakujiTicket
 	for rows.Next() {
 		var t lottery.TakarakujiTicket
-		var wonItemID sql.NullString
-		if err := rows.Scan(&t.ID, &t.RoundID, &t.CharacterID, &t.PurchasedAt, &t.WonRank, &wonItemID); err != nil {
+		if err := rows.Scan(&t.ID, &t.RoundID, &t.CharacterID, &t.PurchasedAt); err != nil {
 			return nil, err
-		}
-		if wonItemID.Valid {
-			t.WonItemID = &wonItemID.String
 		}
 		tickets = append(tickets, t)
 	}
 	return tickets, rows.Err()
 }
 
-func (r *LotteryRepository) SettleTakarakujiRound(ctx context.Context, roundID int, drawnAt time.Time, winningTickets []lottery.TakarakujiTicket) error {
-	return RunInTx(ctx, r.db, func(txCtx context.Context) error {
-		executor := ExecutorFromContext(txCtx, r.db)
-
-		res, err := executor.ExecContext(txCtx, `
-			UPDATE takarakuji_rounds
-			SET is_drawn = TRUE, drawn_at = ?
-			WHERE round_id = ? AND is_drawn = FALSE
-		`, drawnAt, roundID)
-		if err != nil {
-			return err
-		}
-		affected, err := res.RowsAffected()
-		if err != nil {
-			return err
-		}
-		if affected == 0 {
-			return lottery.ErrAlreadyDrawn
-		}
-
-		for _, t := range winningTickets {
-			_, err := executor.ExecContext(txCtx, `
-				UPDATE takarakuji_tickets
-				SET won_rank = ?, won_item_id = ?
-				WHERE id = ?
-			`, t.WonRank, t.WonItemID, t.ID)
-			if err != nil {
-				return err
-			}
-		}
-
-		return nil
-	})
+func (r *LotteryRepository) DeleteTakarakujiRound(ctx context.Context, roundID int) error {
+	// Tickets go with their round (ON DELETE CASCADE).
+	res, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `DELETE FROM takarakuji_rounds WHERE round_id = ?`, roundID)
+	if err != nil {
+		return err
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return lottery.ErrAlreadyDrawn
+	}
+	return nil
 }

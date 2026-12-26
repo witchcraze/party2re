@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"reflect"
 	"testing"
@@ -64,12 +65,8 @@ func TestGameplayScenario_HelperQuestCompletion(t *testing.T) {
 		if gold != 200 || deposit != 0 || storedHelpCount != helpCount {
 			t.Fatalf("stored character: gold=%d deposit=%d help_count=%d; want 200/0/%d", gold, deposit, storedHelpCount, helpCount)
 		}
-		stored, err := quests.FindByID(ctx, quest.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if (stored.CompletedAt != nil) != (helpCount == 1) || (helpCount == 1 && stored.CompletedBy != hero) {
-			t.Fatalf("stored completion: %+v", stored)
+		if _, err := quests.FindByID(ctx, quest.ID); errors.Is(err, helperquest.ErrQuestNotFound) != (helpCount == 1) {
+			t.Fatalf("stored request after %d completions: %v", helpCount, err)
 		}
 	}
 	type helperData struct {
@@ -83,7 +80,7 @@ func TestGameplayScenario_HelperQuestCompletion(t *testing.T) {
 	}
 	assertBoard := func(observed scenarioContext, want []helperquest.Quest) {
 		t.Helper()
-		stored, err := quests.ListUncompleted(ctx)
+		stored, err := quests.List(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -104,14 +101,13 @@ func TestGameplayScenario_HelperQuestCompletion(t *testing.T) {
 	if err := json.Unmarshal(completed.Result, &result); err != nil {
 		t.Fatal(err)
 	}
-	if result.CompletedQuest == nil || result.CompletedQuest.ID != quest.ID || result.CompletedQuest.CompletedBy != hero ||
-		result.CompletedQuest.CompletedAt == nil || len(result.Renewed) != 0 {
+	if result.CompletedQuest == nil || result.CompletedQuest.ID != quest.ID || len(result.Renewed) != 0 {
 		t.Fatalf("completion result: %s", completed.Result)
 	}
 	// helper.cgi:111-120 consumes three, sends one reward and replaces the request.
 	assertAssets(1, 1, 1)
 	replacement := sceneData[helperData](t, completed.Context).Quests
-	if len(replacement) != 1 || replacement[0].ID == "" || replacement[0].ID == quest.ID || replacement[0].CompletedAt != nil {
+	if len(replacement) != 1 || replacement[0].ID == "" || replacement[0].ID == quest.ID {
 		t.Fatalf("request was not replaced: %+v", replacement)
 	}
 	assertBoard(completed.Context, replacement)

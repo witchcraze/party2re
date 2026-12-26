@@ -61,7 +61,7 @@ test.describe("Town facilities", () => {
     parent: "shop_item", title: "", npc_name: "", is_eligible: true, page,
     items: [{ id: "s1", item_definition_id: "item-10", name: "ひつじのけ", price: 70, category: "", description: "", select_params: { target_kind: "item", target_id: "s1" }, purchase_params: { item_id: "s1" } }],
   };
-  const listing: Schemas["FleaMarketListing"] = { id: "l1", number: 3, created_at: at, item_category: "item", item_id: "item-1", item_name: "やくそう", price: 15, seller_character_id: "c", seller_name: "しょうにん", status: "active", enhancement_level: 0 };
+  const listing: Schemas["FleaMarketListing"] = { id: "l1", number: 3, created_at: at, item_category: "item", item_id: "item-1", item_name: "やくそう", price: 15, seller_character_id: "c", seller_name: "しょうにん", enhancement_level: 0 };
   const flea: Schemas["FleaMarketSceneData"] = { ...town_, page, listings: [listing], listing_count: 1, owned_listings: [], depot_items: [] };
   const gems: Schemas["GemStoreSceneData"] = {
     ...town_, gem_box: { capacity: 10, items: [{ id: "g1", definition_id: "gem-1", name: "ルビー", payout: 40 }] }, depot_items: [], catalog: [{ id: "gem-2", name: "サファイア", price: 80, description: "", mp_cost: 0, slot_cost: 1 }],

@@ -31,14 +31,11 @@ func newRenewalFixture(t *testing.T) renewalFixture {
 	return renewalFixture{db: db, repo: repo, service: svc, now: time.Now().UTC().Truncate(time.Second)}
 }
 
-func (f renewalFixture) seed(t *testing.T, questID string, expiresAt time.Time, completedBy string) helperquest.Quest {
+func (f renewalFixture) seed(t *testing.T, questID string, expiresAt time.Time) helperquest.Quest {
 	t.Helper()
 	q := helperquest.Quest{
 		ID: questID, Title: questID, Kind: helperquest.KindItem, TargetID: "item-001", TargetName: "薬草",
 		RequiredCount: 2, RewardItemID: "item-128", CreatedAt: f.now.Add(-7 * 24 * time.Hour), ExpiresAt: expiresAt,
-	}
-	if completedBy != "" {
-		q.CompletedAt, q.CompletedBy = &f.now, completedBy
 	}
 	if err := f.repo.Save(context.Background(), q); err != nil {
 		t.Fatal(err)
@@ -58,10 +55,9 @@ func (f renewalFixture) count(t *testing.T) int {
 func TestHelperQuestExchangeReplacesExpiredRowsOnce(t *testing.T) {
 	f := newRenewalFixture(t)
 	ctx := context.Background()
-	f.seed(t, "expired-1", f.now.Add(-time.Hour), "")
-	f.seed(t, "expired-2", f.now.Add(-time.Second), "")
-	f.seed(t, "expired-done", f.now.Add(-time.Hour), "someone")
-	f.seed(t, "live", f.now.Add(time.Hour), "")
+	f.seed(t, "expired-1", f.now.Add(-time.Hour))
+	f.seed(t, "expired-2", f.now.Add(-time.Second))
+	f.seed(t, "live", f.now.Add(time.Hour))
 
 	if _, err := f.service.CompleteQuest(ctx, "nobody", "", f.now); err != nil {
 		t.Fatal(err)
@@ -72,20 +68,15 @@ func TestHelperQuestExchangeReplacesExpiredRowsOnce(t *testing.T) {
 			t.Errorf("%s still stored: %v", id, err)
 		}
 	}
-	for _, id := range []string{"expired-done", "live"} {
-		if _, err := f.repo.FindByID(ctx, id); err != nil {
-			t.Errorf("%s must be retained: %v", id, err)
-		}
+	if _, err := f.repo.FindByID(ctx, "live"); err != nil {
+		t.Errorf("live must be retained: %v", err)
 	}
-	active, err := f.repo.ListUncompleted(ctx)
+	active, err := f.repo.List(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(active) != 3 { // live + 2 exchanged
 		t.Fatalf("active = %d, want 3", len(active))
-	}
-	if f.count(t) != 4 { // 4 originals - 2 exchanged + 2 replacements
-		t.Fatalf("stored rows = %d, want 4", f.count(t))
 	}
 }
 
@@ -95,7 +86,7 @@ func TestHelperQuestExchangeConcurrentCallsReplaceEachRowOnce(t *testing.T) {
 	defer cancel()
 	const expired = 3
 	for i := range expired {
-		f.seed(t, "expired-"+string(rune('a'+i)), f.now.Add(-time.Hour), "")
+		f.seed(t, "expired-"+string(rune('a'+i)), f.now.Add(-time.Hour))
 	}
 	operations := make([]func() error, 6)
 	for i := range operations {
@@ -109,7 +100,7 @@ func TestHelperQuestExchangeConcurrentCallsReplaceEachRowOnce(t *testing.T) {
 			t.Fatalf("concurrent exchange: %v", err)
 		}
 	}
-	active, err := f.repo.ListUncompleted(ctx)
+	active, err := f.repo.List(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +115,7 @@ type failingReplacementRepository struct {
 }
 
 func (r failingReplacementRepository) Save(ctx context.Context, q helperquest.Quest) error {
-	if q.CompletedAt == nil && r.err != nil {
+	if r.err != nil {
 		return r.err
 	}
 	return r.HelperRepository.Save(ctx, q)
@@ -136,7 +127,7 @@ func TestHelperQuestExchangeRollsBackDeletionOnReplacementFailure(t *testing.T) 
 	svc := helperquest.NewService(failingReplacementRepository{HelperRepository: f.repo, err: failure}, nil, nil, database.NewTransactionProvider(f.db), helperquest.WithMonsterLookup(testutil.MonsterNameLookup(t)))
 	repo := f.repo
 	ctx := context.Background()
-	f.seed(t, "expired", f.now.Add(-time.Hour), "")
+	f.seed(t, "expired", f.now.Add(-time.Hour))
 
 	if _, err := svc.CompleteQuest(ctx, "nobody", "", f.now); !errors.Is(err, failure) {
 		t.Fatalf("error = %v, want %v", err, failure)

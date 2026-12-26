@@ -273,8 +273,8 @@ func TestTakarakujiDatabaseIsolation_SharedDataPreserved(t *testing.T) {
 
 	canaryRoundID := 88888
 	if _, err := sharedDB.ExecContext(ctx, `
-		INSERT INTO takarakuji_rounds (round_id, draw_date, is_drawn, prize_1_item_id, prize_2_item_id, prize_3_item_id)
-		VALUES (?, '2099-01-01 00:00:00', FALSE, 'item-canary-1', 'item-canary-2', 'item-canary-3')
+		INSERT INTO takarakuji_rounds (round_id, draw_date, prize_1_item_id, prize_2_item_id, prize_3_item_id)
+		VALUES (?, '2099-01-01 00:00:00', 'item-canary-1', 'item-canary-2', 'item-canary-3')
 	`, canaryRoundID); err != nil {
 		t.Fatal(err)
 	}
@@ -700,18 +700,14 @@ func TestRaffleDatabaseIntegration(t *testing.T) {
 
 type conflictOnSettleLotteryRepo struct {
 	*database.LotteryRepository
-	db *sql.DB
 }
 
-func (r *conflictOnSettleLotteryRepo) SettleTakarakujiRound(ctx context.Context, roundID int, drawnAt time.Time, winningTickets []lottery.TakarakujiTicket) error {
-	// Flip is_drawn inside the ambient tx right before delegating so the real
-	// SettleTakarakujiRound SQL guard observes an already-drawn row (RowsAffected() == 0).
-	if _, err := database.ExecutorFromContext(ctx, r.db).ExecContext(ctx, `
-		UPDATE takarakuji_rounds SET is_drawn = TRUE, drawn_at = ? WHERE round_id = ?
-	`, drawnAt.Add(-time.Minute), roundID); err != nil {
+func (r *conflictOnSettleLotteryRepo) DeleteTakarakujiRound(ctx context.Context, roundID int) error {
+	// The second delete finds no row, as after a competing draw.
+	if err := r.LotteryRepository.DeleteTakarakujiRound(ctx, roundID); err != nil {
 		return err
 	}
-	return r.LotteryRepository.SettleTakarakujiRound(ctx, roundID, drawnAt, winningTickets)
+	return r.LotteryRepository.DeleteTakarakujiRound(ctx, roundID)
 }
 
 func TestTakarakujiDraw_SettlementConflictRollsBack_DatabaseIntegration(t *testing.T) {
@@ -747,7 +743,6 @@ func TestTakarakujiDraw_SettlementConflictRollsBack_DatabaseIntegration(t *testi
 	now := time.Now().UTC().Truncate(time.Second)
 	round, err := baseRepo.CreateTakarakujiRound(ctx, lottery.TakarakujiRound{
 		DrawDate:     now.Add(-time.Hour),
-		IsDrawn:      false,
 		Prize1ItemID: "item-129",
 		Prize1Amount: 1,
 		Prize2ItemID: "weapon-40",
@@ -772,7 +767,7 @@ func TestTakarakujiDraw_SettlementConflictRollsBack_DatabaseIntegration(t *testi
 	}
 
 	svc, err := lottery.NewService(
-		&conflictOnSettleLotteryRepo{LotteryRepository: baseRepo, db: db},
+		&conflictOnSettleLotteryRepo{LotteryRepository: baseRepo},
 		lottery.WithCharacterRepository(charRepo),
 		lottery.WithDepotRepository(depotRepo),
 		lottery.WithDeliveryNotifier(homeSvc),
@@ -787,15 +782,10 @@ func TestTakarakujiDraw_SettlementConflictRollsBack_DatabaseIntegration(t *testi
 		t.Fatalf("DrawTakarakuji err = %v, want ErrAlreadyDrawn", err)
 	}
 
-	// Entire transaction must have rolled back: round still undrawn, no next round,
-	// no winning tickets, no depot prizes, and no delivery notices persisted.
-	var isDrawn bool
-	var drawnAt sql.NullTime
-	if err := db.QueryRowContext(ctx, "SELECT is_drawn, drawn_at FROM takarakuji_rounds WHERE round_id = ?", round.RoundID).Scan(&isDrawn, &drawnAt); err != nil {
-		t.Fatal(err)
-	}
-	if isDrawn || drawnAt.Valid {
-		t.Fatalf("round state after rollback = (is_drawn=%v, drawn_at=%+v), want (false, NULL)", isDrawn, drawnAt)
+	// The whole transaction rolled back: the round and its tickets are open again,
+	// with no next round, depot prizes or delivery notices.
+	if open, err := baseRepo.GetActiveTakarakujiRound(ctx); err != nil || open.RoundID != round.RoundID {
+		t.Fatalf("open round after rollback = %+v, %v", open, err)
 	}
 
 	for _, check := range []struct {
@@ -803,7 +793,7 @@ func TestTakarakujiDraw_SettlementConflictRollsBack_DatabaseIntegration(t *testi
 		want  int
 	}{
 		{"SELECT COUNT(*) FROM takarakuji_rounds", 1},
-		{"SELECT COUNT(*) FROM takarakuji_tickets WHERE won_rank > 0 OR won_item_id IS NOT NULL", 0},
+		{"SELECT COUNT(*) FROM takarakuji_tickets", lottery.TakarakujiMaxTickets},
 		{"SELECT COALESCE(SUM(quantity), 0) FROM depot_items", 0},
 		{"SELECT COUNT(*) FROM character_delivery_notices", 0},
 	} {

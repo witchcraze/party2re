@@ -121,7 +121,7 @@ func TestOpenAPIGatewayResultConditions(t *testing.T) {
 			t.Fatal("accepted undocumented property on DepotWithdrawResult")
 		}
 
-		purchase := decodeGatewayFixture(t, `{"success":true,"action":"fleamarket_purchase","result":{"listing":{"id":"l1","number":3,"seller_character_id":"seller","seller_name":"Seller","item_id":"weapon-01","item_name":"はやぶさの剣","item_category":"weapon","enhancement_level":0,"price":300,"status":"sold","created_at":"2026-01-01T00:00:00Z"},"buyer_gold":700,"item_instance":{"ID":"item-1","DefinitionID":"weapon-01","Quantity":1,"EnhancementLevel":0}},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		purchase := decodeGatewayFixture(t, `{"success":true,"action":"fleamarket_purchase","result":{"listing":{"id":"l1","number":3,"seller_character_id":"seller","seller_name":"Seller","item_id":"weapon-01","item_name":"はやぶさの剣","item_category":"weapon","enhancement_level":0,"price":300,"created_at":"2026-01-01T00:00:00Z"},"buyer_gold":700,"item_instance":{"ID":"item-1","DefinitionID":"weapon-01","Quantity":1,"EnhancementLevel":0}},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
 		if err := checkOpenAPIPayload(schemas, schema, purchase); err != nil {
 			t.Fatalf("valid fleamarket_purchase result: %v", err)
 		}
@@ -248,7 +248,7 @@ func TestOpenAPIGatewayResultConditions(t *testing.T) {
 		if err := checkOpenAPIPayload(schemas, schema, takarakujiRefused); err != nil {
 			t.Fatalf("valid refused takarakuji_buy result: %v", err)
 		}
-		takarakujiBought := decodeGatewayFixture(t, `{"success":true,"action":"takarakuji_buy","result":{"purchased":true,"ticket":{"id":"t1","round_id":1,"character_id":"hero","purchased_at":"2026-01-01T00:00:00Z","won_rank":0},"remaining_gold":0,"message":"bought"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		takarakujiBought := decodeGatewayFixture(t, `{"success":true,"action":"takarakuji_buy","result":{"purchased":true,"ticket":{"id":"t1","round_id":1,"character_id":"hero","purchased_at":"2026-01-01T00:00:00Z"},"remaining_gold":0,"message":"bought"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
 		if err := checkOpenAPIPayload(schemas, schema, takarakujiBought); err != nil {
 			t.Fatalf("valid purchased takarakuji_buy result: %v", err)
 		}
@@ -445,7 +445,7 @@ func TestOpenAPIGatewayResultConditions(t *testing.T) {
 		if err := checkOpenAPIPayload(schemas, schema, helperRenewOnly); err != nil {
 			t.Fatalf("valid helper_complete renew-only result: %v", err)
 		}
-		helperResolved := decodeGatewayFixture(t, `{"success":true,"action":"helper_complete","result":{"completed_quest":{"id":"q1","title":"依頼1","kind":3,"target_id":"item-001","target_name":"やくそう","required_count":1,"reward_item_id":"item-128","is_rare":false,"is_guild":false,"expires_at":"2026-01-07T00:00:00Z","completed_at":"2026-01-02T00:00:00Z","completed_by":"hero","created_at":"2026-01-01T00:00:00Z","reward_name":"応用錬金レシピ"},"renewed":[{"id":"q2","title":"古い依頼","kind":3,"target_id":"item-002","target_name":"上薬草","required_count":1,"reward_item_id":"item-130","is_rare":false,"is_guild":false,"expires_at":"2026-01-01T00:00:00Z","created_at":"2025-12-26T00:00:00Z"}],"message":"受け取りました"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		helperResolved := decodeGatewayFixture(t, `{"success":true,"action":"helper_complete","result":{"completed_quest":{"id":"q1","title":"依頼1","kind":3,"target_id":"item-001","target_name":"やくそう","required_count":1,"reward_item_id":"item-128","is_rare":false,"is_guild":false,"expires_at":"2026-01-07T00:00:00Z","created_at":"2026-01-01T00:00:00Z","reward_name":"応用錬金レシピ"},"renewed":[{"id":"q2","title":"古い依頼","kind":3,"target_id":"item-002","target_name":"上薬草","required_count":1,"reward_item_id":"item-130","is_rare":false,"is_guild":false,"expires_at":"2026-01-01T00:00:00Z","created_at":"2025-12-26T00:00:00Z"}],"message":"受け取りました"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
 		if err := checkOpenAPIPayload(schemas, schema, helperResolved); err != nil {
 			t.Fatalf("valid helper_complete resolved result: %v", err)
 		}

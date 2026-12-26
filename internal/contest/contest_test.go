@@ -210,10 +210,6 @@ func (m *mockContestRepo) GetRoundByNumber(ctx context.Context, round int) (cont
 	return r, nil
 }
 
-func (m *mockContestRepo) GetRoundByNumberForUpdate(ctx context.Context, round int) (contest.ContestRound, error) {
-	return m.GetRoundByNumber(ctx, round)
-}
-
 func (m *mockContestRepo) GetActiveRound(ctx context.Context) (contest.ContestRound, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -286,6 +282,28 @@ func (m *mockContestRepo) SaveRound(ctx context.Context, round contest.ContestRo
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.rounds[round.Round] = round
+	return nil
+}
+
+func (m *mockContestRepo) DeleteRounds(_ context.Context, status string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for number, r := range m.rounds {
+		if r.Status != status {
+			continue
+		}
+		delete(m.rounds, number)
+		for id, e := range m.entries {
+			if e.Round == number {
+				delete(m.entries, id)
+			}
+		}
+		for id, v := range m.votes {
+			if v.Round == number {
+				delete(m.votes, id)
+			}
+		}
+	}
 	return nil
 }
 
@@ -366,11 +384,6 @@ func (m *mockContestRepo) ListEntriesByRound(ctx context.Context, round int) ([]
 	return res, nil
 }
 
-func (m *mockContestRepo) CountEntriesByRound(ctx context.Context, round int) (int, error) {
-	entries, err := m.ListEntriesByRound(ctx, round)
-	return len(entries), err
-}
-
 func (m *mockContestRepo) SaveVote(ctx context.Context, vote contest.ContestVote) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -387,18 +400,6 @@ func (m *mockContestRepo) HasVotedInRound(ctx context.Context, round int, voterC
 		}
 	}
 	return false, nil
-}
-
-func (m *mockContestRepo) ListVotesByRound(ctx context.Context, round int) ([]contest.ContestVote, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	var res []contest.ContestVote
-	for _, v := range m.votes {
-		if v.Round == round {
-			res = append(res, v)
-		}
-	}
-	return res, nil
 }
 
 func (m *mockContestRepo) ListVotesByEntryID(ctx context.Context, entryID string) ([]contest.ContestVote, error) {
@@ -1103,43 +1104,6 @@ func TestSettlementFailsWhenNewsFails(t *testing.T) {
 	}
 	if _, err := svc.SettleContest(ctx, false); !errors.Is(err, newsPub.err) {
 		t.Fatalf("err = %v, want %v", err, newsPub.err)
-	}
-}
-
-func TestMockContestRepository_AdditionalMethods(t *testing.T) {
-	ctx := context.Background()
-	repo := newMockContestRepo()
-
-	// Photo ForUpdate
-	p := contest.Photo{ID: "p1", Capture: contest.ScreenshotCapture{Title: "Photo 1"}}
-	_ = repo.SavePhoto(ctx, p)
-	foundP, err := repo.FindPhotoByIDForUpdate(ctx, "p1")
-	if err != nil || foundP.Capture.Title != "Photo 1" {
-		t.Fatalf("FindPhotoByIDForUpdate failed: %v", err)
-	}
-
-	// Round ForUpdate
-	r := contest.ContestRound{Round: 10, Status: contest.StatusActive}
-	_ = repo.SaveRound(ctx, r)
-	foundR, err := repo.GetRoundByNumberForUpdate(ctx, 10)
-	if err != nil || foundR.Round != 10 {
-		t.Fatalf("GetRoundByNumberForUpdate failed: %v", err)
-	}
-
-	// CountEntriesByRound
-	e := contest.ContestEntry{ID: "e1", Round: 10, Title: "Entry 1"}
-	_ = repo.SaveEntry(ctx, e)
-	count, err := repo.CountEntriesByRound(ctx, 10)
-	if err != nil || count != 1 {
-		t.Fatalf("CountEntriesByRound failed: %v, count=%d", err, count)
-	}
-
-	// ListVotesByRound
-	v := contest.ContestVote{ID: "v1", Round: 10, EntryID: "e1"}
-	_ = repo.SaveVote(ctx, v)
-	votes, err := repo.ListVotesByRound(ctx, 10)
-	if err != nil || len(votes) != 1 {
-		t.Fatalf("ListVotesByRound failed: %v, len=%d", err, len(votes))
 	}
 }
 

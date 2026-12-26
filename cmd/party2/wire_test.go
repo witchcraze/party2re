@@ -337,6 +337,8 @@ func (m *stubContestRepo) SaveRound(_ context.Context, round contest.ContestRoun
 	return nil
 }
 
+func (m *stubContestRepo) DeleteRounds(context.Context, string) error { return nil }
+
 func (m *stubContestRepo) TransitionRound(_ context.Context, round contest.ContestRound, expectedStatus string) error {
 	switch {
 	case m.activeRound.Round == round.Round:

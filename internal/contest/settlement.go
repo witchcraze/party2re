@@ -101,11 +101,8 @@ func (s *Service) SettleContest(ctx context.Context, force bool) (SettlementResu
 		// Case 2a: Active round has 0 submissions (empty active round)
 		if len(entries) == 0 {
 			if prepErr == nil && len(prepEntries) >= MinEntriesForContest {
-				// Recover from empty active round:
-				// Settle active round without prizes.
-				activeRound.Status = StatusSettled
-				activeRound.UpdatedAt = now
-				if err := s.contests.TransitionRound(txCtx, activeRound, StatusActive); err != nil {
+				// Drop the empty round, so the previous results stay readable (contest.cgi:121).
+				if err := s.contests.DeleteRounds(txCtx, StatusActive); err != nil {
 					return err
 				}
 
@@ -198,7 +195,10 @@ func (s *Service) SettleContest(ctx context.Context, force bool) (SettlementResu
 		}
 		result.VotersRewarded = voters
 
-		// Mark active round as settled
+		// The settled round replaces the previous results (contest.cgi:121-124,141-156).
+		if err := s.contests.DeleteRounds(txCtx, StatusSettled); err != nil {
+			return err
+		}
 		activeRound.Status = StatusSettled
 		activeRound.UpdatedAt = now
 		if err := s.contests.TransitionRound(txCtx, activeRound, StatusActive); err != nil {

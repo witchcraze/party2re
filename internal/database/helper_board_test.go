@@ -13,7 +13,7 @@ func TestHelperBoardRenewal(t *testing.T) {
 		t.Run(fmt.Sprintf("expired=%d", count), func(t *testing.T) {
 			f := newRenewalFixture(t)
 			for i := range count {
-				f.seed(t, fmt.Sprintf("expired-%d", i), f.now.Add(-time.Hour), "")
+				f.seed(t, fmt.Sprintf("expired-%d", i), f.now.Add(-time.Hour))
 			}
 			before, err := f.service.ListQuests(ctx, f.now)
 			if err != nil {
@@ -41,20 +41,19 @@ func TestHelperBoardRenewal(t *testing.T) {
 				t.Fatalf("one-for-one renewal: listed=%d stored=%d want=%d", len(after), f.count(t), count)
 			}
 			for _, q := range after {
-				if !q.ExpiresAt.After(f.now) || q.CompletedAt != nil {
-					t.Fatalf("expected fresh uncompleted request: %+v", q)
+				if !q.ExpiresAt.After(f.now) {
+					t.Fatalf("expected fresh request: %+v", q)
 				}
 			}
 		})
 	}
 }
 
-func TestHelperBoardListsUncompletedRegardlessOfDeadline(t *testing.T) {
+func TestHelperBoardListsRequestsRegardlessOfDeadline(t *testing.T) {
 	f := newRenewalFixture(t)
-	f.seed(t, "expired", f.now.Add(-time.Hour), "")
-	f.seed(t, "boundary", f.now, "")
-	f.seed(t, "live", f.now.Add(time.Hour), "")
-	f.seed(t, "done", f.now.Add(time.Hour), "someone")
+	f.seed(t, "expired", f.now.Add(-time.Hour))
+	f.seed(t, "boundary", f.now)
+	f.seed(t, "live", f.now.Add(time.Hour))
 	board, err := f.service.ListQuests(context.Background(), f.now)
 	if err != nil {
 		t.Fatal(err)
@@ -67,9 +66,9 @@ func TestHelperBoardListsUncompletedRegardlessOfDeadline(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(active) != 3 {
-		t.Fatalf("shop exclusion must include every uncompleted request: %v", active)
+		t.Fatalf("shop exclusion must include every request: %v", active)
 	}
-	if f.count(t) != 4 {
+	if f.count(t) != 3 {
 		t.Fatalf("reads changed stored rows: %d", f.count(t))
 	}
 }

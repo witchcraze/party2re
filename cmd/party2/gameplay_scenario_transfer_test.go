@@ -87,7 +87,7 @@ func TestGameplayScenario_TwoAccountTransfers(t *testing.T) {
 			}
 			market := sceneData[marketData](t, visit(actor, "fleamarket"))
 			for _, listing := range market.OwnedListings {
-				if listing.ItemID != weapon || listing.Price != listingPrice || listing.SellerCharacterID != heroes[actor] || listing.Status != "active" {
+				if listing.ItemID != weapon || listing.Price != listingPrice || listing.SellerCharacterID != heroes[actor] {
 					t.Fatalf("%s actor %d: unexpected escrow %+v", step, actor, listing)
 				}
 				got.listed++

@@ -26,7 +26,7 @@ type mockLotteryRepo struct {
 	hasCharacterPurchasedTakarakujiFn   func(ctx context.Context, roundID int, characterID string) (bool, error)
 	purchaseTakarakujiTicketFn          func(ctx context.Context, roundID int, characterID string, goldCost int) (lottery.TakarakujiTicket, corecharacter.Character, error)
 	listRoundTakarakujiTicketsFn        func(ctx context.Context, roundID int) ([]lottery.TakarakujiTicket, error)
-	settleTakarakujiRoundFn             func(ctx context.Context, roundID int, drawnAt time.Time, winningTickets []lottery.TakarakujiTicket) error
+	deleteTakarakujiRoundFn             func(ctx context.Context, roundID int) error
 }
 
 func (m *mockLotteryRepo) GetRaffleTickets(ctx context.Context, charID string) (int, error) {
@@ -87,9 +87,9 @@ func (m *mockLotteryRepo) ListRoundTakarakujiTickets(ctx context.Context, roundI
 	}
 	return nil, nil
 }
-func (m *mockLotteryRepo) SettleTakarakujiRound(ctx context.Context, roundID int, drawnAt time.Time, winningTickets []lottery.TakarakujiTicket) error {
-	if m.settleTakarakujiRoundFn != nil {
-		return m.settleTakarakujiRoundFn(ctx, roundID, drawnAt, winningTickets)
+func (m *mockLotteryRepo) DeleteTakarakujiRound(ctx context.Context, roundID int) error {
+	if m.deleteTakarakujiRoundFn != nil {
+		return m.deleteTakarakujiRoundFn(ctx, roundID)
 	}
 	return nil
 }
@@ -352,7 +352,6 @@ func TestGetTakarakujiStatus(t *testing.T) {
 			return lottery.TakarakujiRound{
 				RoundID:      1,
 				DrawDate:     time.Date(2026, 9, 11, 0, 0, 0, 0, jst),
-				IsDrawn:      false,
 				Prize1ItemID: "item-129",
 				Prize1Amount: 1,
 				Prize2ItemID: "weapon-40",
@@ -518,7 +517,6 @@ func TestDrawTakarakuji(t *testing.T) {
 	activeRound := lottery.TakarakujiRound{
 		RoundID:      1,
 		DrawDate:     drawTime,
-		IsDrawn:      false,
 		Prize1ItemID: "item-129",
 		Prize1Amount: 1,
 		Prize2ItemID: "weapon-40",
@@ -534,7 +532,6 @@ func TestDrawTakarakuji(t *testing.T) {
 	}
 
 	var settledRoundID int
-	var settledWinningTickets []lottery.TakarakujiTicket
 	var createdRound lottery.TakarakujiRound
 
 	repo := &mockLotteryRepo{
@@ -544,9 +541,8 @@ func TestDrawTakarakuji(t *testing.T) {
 		listRoundTakarakujiTicketsFn: func(ctx context.Context, roundID int) ([]lottery.TakarakujiTicket, error) {
 			return tickets, nil
 		},
-		settleTakarakujiRoundFn: func(ctx context.Context, roundID int, drawnAt time.Time, winningTickets []lottery.TakarakujiTicket) error {
+		deleteTakarakujiRoundFn: func(_ context.Context, roundID int) error {
 			settledRoundID = roundID
-			settledWinningTickets = winningTickets
 			return nil
 		},
 		createTakarakujiRoundFn: func(ctx context.Context, round lottery.TakarakujiRound) (lottery.TakarakujiRound, error) {
@@ -577,7 +573,6 @@ func TestDrawTakarakuji(t *testing.T) {
 	if settledRoundID != 1 {
 		t.Errorf("settledRoundID = %d", settledRoundID)
 	}
-	_ = settledWinningTickets
 	// Total winners drawn: 1 + 2 + 3 = 6 winners (some may be dummies)
 	if len(result.Winners) != 6 {
 		t.Fatalf("Winners count = %d; want 6", len(result.Winners))
@@ -633,7 +628,6 @@ func TestDrawTakarakuji_Premature(t *testing.T) {
 	activeRound := lottery.TakarakujiRound{
 		RoundID:      1,
 		DrawDate:     drawTime,
-		IsDrawn:      false,
 		Prize1ItemID: "item-129",
 		Prize1Amount: 1,
 		Prize2ItemID: "weapon-40",
@@ -668,7 +662,6 @@ func TestDrawTakarakuji_FullDepotStillReceivesPrize(t *testing.T) {
 	activeRound := lottery.TakarakujiRound{
 		RoundID:      1,
 		DrawDate:     drawTime,
-		IsDrawn:      false,
 		Prize1ItemID: "item-129",
 		Prize1Amount: 1,
 		Prize2ItemID: "weapon-40",
@@ -697,7 +690,7 @@ func TestDrawTakarakuji_FullDepotStillReceivesPrize(t *testing.T) {
 		listRoundTakarakujiTicketsFn: func(ctx context.Context, roundID int) ([]lottery.TakarakujiTicket, error) {
 			return tickets, nil
 		},
-		settleTakarakujiRoundFn: func(ctx context.Context, roundID int, drawnAt time.Time, winningTickets []lottery.TakarakujiTicket) error {
+		deleteTakarakujiRoundFn: func(_ context.Context, roundID int) error {
 			settled = true
 			return nil
 		},
@@ -1206,7 +1199,7 @@ func TestDrawTakarakuji_PropagatesSettlementConflictAndRollsBack(t *testing.T) {
 		listRoundTakarakujiTicketsFn: func(context.Context, int) ([]lottery.TakarakujiTicket, error) {
 			return []lottery.TakarakujiTicket{{ID: "t-1", RoundID: 1, CharacterID: "char-1"}}, nil
 		},
-		settleTakarakujiRoundFn: func(context.Context, int, time.Time, []lottery.TakarakujiTicket) error {
+		deleteTakarakujiRoundFn: func(context.Context, int) error {
 			return lottery.ErrAlreadyDrawn
 		},
 		createTakarakujiRoundFn: func(context.Context, lottery.TakarakujiRound) (lottery.TakarakujiRound, error) {

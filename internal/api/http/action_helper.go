@@ -142,9 +142,7 @@ func helperActionRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, corecharacter.ErrNotFound):
 		return http.StatusNotFound, ErrorDetail{Code: "CHARACTER_NOT_FOUND", Message: "Character not found."}
 	case errors.Is(err, helperquest.ErrQuestNotFound):
-		return http.StatusBadRequest, ErrorDetail{Code: "HELPER_QUEST_NOT_FOUND", Message: "Choose one of the observed requests."}
-	case errors.Is(err, helperquest.ErrQuestAlreadyDone):
-		return http.StatusConflict, ErrorDetail{Code: "HELPER_QUEST_COMPLETED", Message: "The request is already resolved."}
+		return http.StatusBadRequest, ErrorDetail{Code: "HELPER_QUEST_NOT_FOUND", Message: "The request is no longer on the board. Choose one of the observed requests."}
 	case errors.Is(err, helperquest.ErrGuildRequired):
 		message := "You must belong to a guild to accept this guild request."
 		if hasQuest {

@@ -127,14 +127,6 @@ func TestContestRepository_Database(t *testing.T) {
 		t.Errorf("expected status preparing, got %s", foundRound.Status)
 	}
 
-	foundRoundForUpdate, err := repo.GetRoundByNumberForUpdate(ctx, roundNum)
-	if err != nil {
-		t.Fatalf("GetRoundByNumberForUpdate failed: %v", err)
-	}
-	if foundRoundForUpdate.Round != roundNum {
-		t.Errorf("expected round %d, got %d", roundNum, foundRoundForUpdate.Round)
-	}
-
 	// 3. Contest Entry
 	entryID := id.New()
 	entry := contest.ContestEntry{
@@ -188,11 +180,6 @@ func TestContestRepository_Database(t *testing.T) {
 		t.Errorf("ListEntriesByRound unexpected guild info: %+v", entries[0])
 	}
 
-	entryCount, err := repo.CountEntriesByRound(ctx, roundNum)
-	if err != nil || entryCount != 1 {
-		t.Fatalf("CountEntriesByRound failed: %v, count=%d", err, entryCount)
-	}
-
 	// 4. Contest Vote & Increment
 	voteID := id.New()
 	vote := contest.ContestVote{
@@ -226,11 +213,6 @@ func TestContestRepository_Database(t *testing.T) {
 	votesByEntry, err := repo.ListVotesByEntryID(ctx, entryID)
 	if err != nil || len(votesByEntry) != 1 {
 		t.Fatalf("ListVotesByEntryID failed: %v", err)
-	}
-
-	votesByRound, err := repo.ListVotesByRound(ctx, roundNum)
-	if err != nil || len(votesByRound) != 1 {
-		t.Fatalf("ListVotesByRound failed: %v, len=%d", err, len(votesByRound))
 	}
 
 	// 5. Contest Legend

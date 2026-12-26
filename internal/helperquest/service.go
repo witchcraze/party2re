@@ -18,10 +18,10 @@ import (
 type QuestRepository interface {
 	Save(ctx context.Context, q Quest) error
 	FindByIDForUpdate(ctx context.Context, id string) (Quest, error)
-	ListUncompleted(ctx context.Context) ([]Quest, error)
-	// ListExpired reads uncompleted requests whose deadline is before now, without locking.
+	List(ctx context.Context) ([]Quest, error)
+	// ListExpired reads requests whose deadline is before now, without locking.
 	ListExpired(ctx context.Context, now time.Time) ([]Quest, error)
-	// Delete removes an uncompleted request that is being exchanged for a replacement.
+	// Delete removes a request that is being exchanged for a replacement.
 	Delete(ctx context.Context, id string) error
 }
 
@@ -122,12 +122,12 @@ func (s *Service) SetRandomSource(r random.Source) { //lint:ignore production-de
 
 // ListQuests reads the board, including expired requests that callers can still complete.
 func (s *Service) ListQuests(ctx context.Context, _ time.Time) ([]Quest, error) {
-	return s.quests.ListUncompleted(ctx)
+	return s.quests.List(ctx)
 }
 
-// GetActiveHelperItemIDs returns targets until their requests are completed or exchanged.
+// GetActiveHelperItemIDs returns the targets of all open requests.
 func (s *Service) GetActiveHelperItemIDs(ctx context.Context, _ time.Time) ([]string, error) {
-	quests, err := s.quests.ListUncompleted(ctx)
+	quests, err := s.quests.List(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -138,10 +138,10 @@ func (s *Service) GetActiveHelperItemIDs(ctx context.Context, _ time.Time) ([]st
 	return ids, nil
 }
 
-// ActiveItemNumbers returns the legacy item numbers of uncompleted item requests
+// ActiveItemNumbers returns the legacy item numbers of open item requests
 // (system.cgi:1424–1438, get_helper_item(3)) for scavenging exclusion.
 func (s *Service) ActiveItemNumbers(ctx context.Context) ([]int, error) {
-	quests, err := s.quests.ListUncompleted(ctx)
+	quests, err := s.quests.List(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -199,7 +199,7 @@ func (s *Service) CompleteQuest(ctx context.Context, characterID, questID string
 			if err != nil {
 				return err
 			}
-			if q.CompletedAt == nil && now.After(q.ExpiresAt) {
+			if now.After(q.ExpiresAt) {
 				expired = append(expired, q)
 			}
 			return nil
@@ -235,10 +235,6 @@ func (s *Service) CompleteQuest(ctx context.Context, characterID, questID string
 
 // completeQuest uses the target row and transaction already locked by CompleteQuest.
 func (s *Service) completeQuest(ctx context.Context, characterID string, q Quest, now time.Time) (CompletionResult, error) {
-	if q.CompletedAt != nil {
-		return CompletionResult{}, ErrQuestAlreadyDone
-	}
-
 	char, err := s.characters.FindByIDForUpdate(ctx, characterID)
 	if err != nil {
 		return CompletionResult{}, err
@@ -344,14 +340,10 @@ func (s *Service) completeQuest(ctx context.Context, characterID string, q Quest
 		}
 	}
 
-	// Update completed quest
-	q.CompletedAt = &now
-	q.CompletedBy = characterID
-
 	if err := s.characters.Update(ctx, char); err != nil {
 		return CompletionResult{}, err
 	}
-	if err := s.quests.Save(ctx, q); err != nil {
+	if err := s.quests.Delete(ctx, q.ID); err != nil {
 		return CompletionResult{}, err
 	}
 

@@ -219,7 +219,7 @@ func TestFleaMarketListPurchaseCancel_Integration(t *testing.T) {
 		t.Fatalf("CreateListing 2 failed: %v", err)
 	}
 
-	purchase, err := svc.PurchaseListing(ctx, buyer.ID, listing1.ID, now)
+	purchase, err := svc.PurchaseListing(ctx, buyer.ID, listing1.ID)
 	if err != nil {
 		t.Fatalf("PurchaseListing failed: %v", err)
 	}
@@ -227,8 +227,8 @@ func TestFleaMarketListPurchaseCancel_Integration(t *testing.T) {
 		t.Fatalf("unexpected purchase result: %+v", purchase)
 	}
 
-	if _, err := svc.PurchaseListing(ctx, buyer.ID, listing1.ID, now); !errors.Is(err, fleamarket.ErrListingNotActive) {
-		t.Fatalf("repeat purchase expected ErrListingNotActive, got %v", err)
+	if _, err := svc.PurchaseListing(ctx, buyer.ID, listing1.ID); !errors.Is(err, fleamarket.ErrListingNotFound) {
+		t.Fatalf("repeat purchase expected ErrListingNotFound, got %v", err)
 	}
 
 	persistedBuyer, err := f.chars.FindByID(ctx, buyer.ID)
@@ -287,12 +287,9 @@ func TestFleaMarketListPurchaseCancel_Integration(t *testing.T) {
 		t.Fatalf("foreign cancel expected ErrUnauthorizedSeller, got %v", err)
 	}
 
-	cancelled, err := svc.CancelListing(ctx, seller.ID, listing2.ID)
+	_, err = svc.CancelListing(ctx, seller.ID, listing2.ID)
 	if err != nil {
 		t.Fatalf("owner CancelListing failed: %v", err)
-	}
-	if cancelled.Status != fleamarket.StatusCancelled {
-		t.Fatalf("expected StatusCancelled, got %s", cancelled.Status)
 	}
 	owned, err := svc.GetActiveCharacterListings(ctx, seller.ID)
 	if err != nil {
@@ -432,7 +429,7 @@ func TestFleaMarketConcurrentPurchasesConserveAssets_Integration(t *testing.T) {
 		fns[i] = func() error {
 			opCtx, opCancel := context.WithTimeout(context.Background(), 60*time.Second)
 			defer opCancel()
-			_, err := svc.PurchaseListing(opCtx, buyerID, listing.ID, now)
+			_, err := svc.PurchaseListing(opCtx, buyerID, listing.ID)
 			return err
 		}
 	}

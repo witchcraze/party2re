@@ -50,9 +50,7 @@ func (m *mockFleaMarketRepo) GetListingByIDForUpdate(ctx context.Context, id str
 func (m *mockFleaMarketRepo) ListActiveListings(ctx context.Context, limit, offset int) ([]fleamarket.Listing, int, error) {
 	var active []fleamarket.Listing
 	for _, l := range m.listings {
-		if l.Status == fleamarket.StatusActive {
-			active = append(active, l)
-		}
+		active = append(active, l)
 	}
 	total := len(active)
 	if offset >= len(active) {
@@ -72,7 +70,7 @@ func (m *mockFleaMarketRepo) LockListingCapacityForUpdate(ctx context.Context) e
 func (m *mockFleaMarketRepo) GetActiveListingsBySeller(ctx context.Context, sellerID string) ([]fleamarket.Listing, error) {
 	var results []fleamarket.Listing
 	for _, l := range m.listings {
-		if l.SellerCharacterID == sellerID && l.Status == fleamarket.StatusActive {
+		if l.SellerCharacterID == sellerID {
 			results = append(results, l)
 		}
 	}
@@ -82,7 +80,7 @@ func (m *mockFleaMarketRepo) GetActiveListingsBySeller(ctx context.Context, sell
 func (m *mockFleaMarketRepo) CountActiveListingsBySeller(ctx context.Context, sellerID string) (int, error) {
 	count := 0
 	for _, l := range m.listings {
-		if l.SellerCharacterID == sellerID && l.Status == fleamarket.StatusActive {
+		if l.SellerCharacterID == sellerID {
 			count++
 		}
 	}
@@ -92,19 +90,17 @@ func (m *mockFleaMarketRepo) CountActiveListingsBySeller(ctx context.Context, se
 func (m *mockFleaMarketRepo) ActiveListingNumbers(ctx context.Context) ([]int, error) {
 	numbers := []int{}
 	for _, l := range m.listings {
-		if l.Status == fleamarket.StatusActive {
-			numbers = append(numbers, l.Number)
-		}
+		numbers = append(numbers, l.Number)
 	}
 	slices.Sort(numbers)
 	return numbers, nil
 }
 
-func (m *mockFleaMarketRepo) UpdateListing(ctx context.Context, listing fleamarket.Listing) error {
-	if _, ok := m.listings[listing.ID]; !ok {
+func (m *mockFleaMarketRepo) DeleteListing(_ context.Context, id string) error {
+	if _, ok := m.listings[id]; !ok {
 		return fleamarket.ErrListingNotFound
 	}
-	m.listings[listing.ID] = listing
+	delete(m.listings, id)
 	return nil
 }
 
@@ -341,9 +337,6 @@ func TestFleaMarketService_CreateListing(t *testing.T) {
 	}
 	if listing.Price != 300 || listing.ItemID != "wea-sword" || listing.ItemName != "銅の剣" {
 		t.Errorf("unexpected listing properties: %+v", listing)
-	}
-	if listing.Status != fleamarket.StatusActive {
-		t.Errorf("expected StatusActive, got %s", listing.Status)
 	}
 
 	// Verify seller depot decreased (1 remaining)
@@ -608,7 +601,6 @@ func TestFleaMarketService_ServerCeiling(t *testing.T) {
 			ItemName:          "薬草",
 			ItemCategory:      "consumable",
 			Price:             100,
-			Status:            fleamarket.StatusActive,
 			CreatedAt:         now,
 		}
 		_ = repo.CreateListing(ctx, l)
@@ -664,7 +656,6 @@ func TestFleaMarketService_PersonalCapCheckedBeforeServerCap(t *testing.T) {
 			ItemName:          "薬草",
 			ItemCategory:      "consumable",
 			Price:             100,
-			Status:            fleamarket.StatusActive,
 			CreatedAt:         now,
 		})
 	}

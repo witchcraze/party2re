@@ -40,16 +40,16 @@ func (f *fleaMarketGatewayFixture) CreateListing(ctx context.Context, actor, ite
 	if _, err := f.execute(ctx, actor, 0); err != nil {
 		return fleamarket.Listing{}, err
 	}
-	return fleamarket.Listing{ID: "created", Number: 1, SellerCharacterID: actor, ItemID: itemID, ItemName: "はやぶさの剣", Price: price, Status: fleamarket.StatusActive, Registered: []string{"旅人の服"}}, nil
+	return fleamarket.Listing{ID: "created", Number: 1, SellerCharacterID: actor, ItemID: itemID, ItemName: "はやぶさの剣", Price: price, Registered: []string{"旅人の服"}}, nil
 }
 
-func (f *fleaMarketGatewayFixture) PurchaseListing(ctx context.Context, actor, listingID string, _ time.Time) (fleamarket.PurchaseResult, error) {
+func (f *fleaMarketGatewayFixture) PurchaseListing(ctx context.Context, actor, listingID string) (fleamarket.PurchaseResult, error) {
 	f.target = listingID
 	if _, err := f.execute(ctx, actor, 0); err != nil {
 		return fleamarket.PurchaseResult{}, err
 	}
 	return fleamarket.PurchaseResult{
-		Listing:      fleamarket.Listing{ID: listingID, Number: 3, ItemName: "はやぶさの剣", Status: fleamarket.StatusSold},
+		Listing:      fleamarket.Listing{ID: listingID, Number: 3, ItemName: "はやぶさの剣"},
 		BuyerGold:    700,
 		ItemInstance: coreitem.Instance{ID: "item-1", DefinitionID: "weapon-01"},
 	}, nil
@@ -60,7 +60,7 @@ func (f *fleaMarketGatewayFixture) CancelListing(ctx context.Context, actor, lis
 	if _, err := f.execute(ctx, actor, 0); err != nil {
 		return fleamarket.Listing{}, err
 	}
-	return fleamarket.Listing{ID: listingID, Number: 3, ItemName: "はやぶさの剣", Status: fleamarket.StatusCancelled}, nil
+	return fleamarket.Listing{ID: listingID, Number: 3, ItemName: "はやぶさの剣"}, nil
 }
 
 func (f *fleaMarketGatewayFixture) router(t *testing.T, timers timer.Service, options ...Option) nethttp.Handler {
@@ -105,7 +105,7 @@ func TestFleaMarketGatewayOutcomes(t *testing.T) {
 					f.expectedContext = context.WithValue(context.Background(), struct{}{}, "flea market request")
 					want := 200
 					if rejected {
-						f.executionErr, want = fmt.Errorf("wrapped: %w", fleamarket.ErrListingNotActive), 400
+						f.executionErr, want = fmt.Errorf("wrapped: %w", fleamarket.ErrListingNotFound), 404
 					}
 					if refreshFailure {
 						f.afterExecute = func() { f.profileErr = errors.New("private profile failure") }
@@ -116,7 +116,7 @@ func TestFleaMarketGatewayOutcomes(t *testing.T) {
 						t.Fatalf("lost outcome: %d %s", status, got)
 					}
 					if rejected {
-						assertGatewayError(t, got, "FLEAMARKET_LISTING_NOT_ACTIVE")
+						assertGatewayError(t, got, "FLEAMARKET_LISTING_NOT_FOUND")
 					} else if string(got["success"]) != "true" || (f.target != "owned-item" && f.target != "listing-1") || (input.action == "fleamarket_list" && f.price != 300) {
 						t.Fatalf("lost explicit target: %+v %s", f, got)
 					}
@@ -157,7 +157,6 @@ func TestFleaMarketGatewayErrors(t *testing.T) {
 		{fleamarket.ErrUnauthorizedSeller, "FLEAMARKET_NOT_SELLER", 403},
 		{fleamarket.ErrInvalidInput, "FLEAMARKET_INVALID_INPUT", 400},
 		{fleamarket.ErrInvalidPrice, "FLEAMARKET_INVALID_PRICE", 400},
-		{fleamarket.ErrListingNotActive, "FLEAMARKET_LISTING_NOT_ACTIVE", 400},
 		{fleamarket.ErrCannotBuyOwnListing, "FLEAMARKET_OWN_LISTING", 400},
 		{fleamarket.ErrInsufficientGold, "FLEAMARKET_INSUFFICIENT_GOLD", 400},
 		{fleamarket.ErrMaxListingsReached, "FLEAMARKET_MAX_LISTINGS", 400},

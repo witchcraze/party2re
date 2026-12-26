@@ -54,15 +54,11 @@ func TestCompleteQuest_ExchangesExpiredNonTargetRequestsOneForOne(t *testing.T) 
 	ctx := context.Background()
 	now := time.Date(2026, 9, 17, 12, 0, 0, 0, time.UTC)
 	repo := newMockQuestRepo()
-	completedAt := now.Add(-time.Hour)
-	doneExpired := renewalQuest("done-expired", now.Add(-8*24*time.Hour), now.Add(-2*24*time.Hour))
-	doneExpired.CompletedAt, doneExpired.CompletedBy = &completedAt, "someone"
 	seed(t, repo,
 		renewalQuest("target", now, now.Add(time.Hour)),
 		renewalQuest("live-other", now, now.Add(time.Hour)),
 		renewalQuest("expired-1", now.Add(-8*24*time.Hour), now.Add(-2*24*time.Hour)),
 		renewalQuest("expired-2", now.Add(-7*24*time.Hour), now.Add(-time.Second)),
-		doneExpired,
 	)
 	svc := renewalService(t, repo, &mockTxProvider{})
 
@@ -75,14 +71,11 @@ func TestCompleteQuest_ExchangesExpiredNonTargetRequestsOneForOne(t *testing.T) 
 			t.Errorf("expired request %s was not exchanged", id)
 		}
 	}
-	if _, ok := repo.quests["done-expired"]; !ok {
-		t.Error("completed request must be retained, not exchanged")
-	}
 	if _, ok := repo.quests["live-other"]; !ok {
 		t.Error("unexpired request must be retained")
 	}
-	// live-other + 2 exchanged + 1 completion replacement; the target is completed.
-	active, _ := repo.ListUncompleted(ctx)
+	// live-other + 2 exchanged + 1 completion replacement; the target is gone.
+	active, _ := repo.List(ctx)
 	if len(active) != 4 {
 		t.Fatalf("active requests = %d, want 4", len(active))
 	}
@@ -109,7 +102,7 @@ func TestCompleteQuest_RenewalOnlyExchangesExpiredRequests(t *testing.T) {
 	if len(repo.quests) != 2 {
 		t.Fatalf("stored requests = %d, want 2 exchanged one-for-one", len(repo.quests))
 	}
-	active, _ := repo.ListUncompleted(ctx)
+	active, _ := repo.List(ctx)
 	if len(active) != 2 {
 		t.Fatalf("active requests = %d, want 2 after all-expired exchange", len(active))
 	}
@@ -137,8 +130,8 @@ func TestCompleteQuest_ExpiredTargetCompletes(t *testing.T) {
 	if res.CompletedQuest.ID != "target" || res.Character.HelpCount != 1 || len(res.Renewed) != 0 {
 		t.Fatalf("expired target completion = %+v", res)
 	}
-	if len(repo.quests) != 2 || repo.quests["target"].CompletedAt == nil {
-		t.Fatalf("stored requests = %+v, want completed target and replacement", repo.quests)
+	if _, ok := repo.quests["target"]; ok || len(repo.quests) != 1 {
+		t.Fatalf("stored requests = %+v, want only the replacement", repo.quests)
 	}
 }
 
@@ -152,7 +145,7 @@ func TestCompleteQuest_ExpiryBoundaryIsSixDaysExclusive(t *testing.T) {
 		t.Fatal(err)
 	}
 	var replacement helperquest.Quest
-	active, _ := repo.ListUncompleted(ctx)
+	active, _ := repo.List(ctx)
 	if len(active) != 1 {
 		t.Fatalf("active = %d, want 1 completion replacement", len(active))
 	}
@@ -229,7 +222,7 @@ func TestCompleteQuest_RenewalFailurePropagates(t *testing.T) {
 	if !tx.rollbackCalled {
 		t.Error("expected renewal transaction rollback")
 	}
-	if repo.quests["target"].CompletedAt != nil {
+	if _, ok := repo.quests["target"]; !ok {
 		t.Error("completion must not run after a failed renewal")
 	}
 }

@@ -148,7 +148,7 @@ test.describe("Rooms", () => {
       [400, "DUNGEON_INVALID_NAME", "Room name must be 1 to 50 characters without whitespace or prohibited characters.", "部屋名は空白や使えない文字を除き、1〜50文字で入力してください。"],
       [403, "FORBIDDEN", "Character does not belong to this player.", "このキャラクターは操作できません。"],
       [403, "GVG_NOT_IN_ROOM", "Character is not in this GvG room.", "このギルド戦の部屋にいません。"],
-      [409, "HELPER_QUEST_COMPLETED", "The request is already resolved.", "その依頼はすでに解決しています。"],
+      [400, "HELPER_QUEST_NOT_FOUND", "The request is no longer on the board. Choose one of the observed requests.", "その依頼はもうありません。表示されている依頼から選んでください。"],
       [400, "INVALID_SELECTION", "Invalid scene, subject or page.", "行き先や対象、ページの指定が正しくありません。"],
       [403, "NAVIGATION_FORBIDDEN", "Character is not owned.", "このキャラクターの画面は操作できません。"],
       [409, "PARTY_ACTOR_BUSY", "Character is already in a party or another activity.", "すでに別のパーティーや行動に参加しています。"],

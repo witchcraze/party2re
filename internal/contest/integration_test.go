@@ -1811,6 +1811,84 @@ func TestContestSettlement_ConcurrencyStress_DatabaseIntegration(t *testing.T) {
 	}
 }
 
+// Only the latest results stay after a settlement (contest.cgi:121-124,141-156).
+func TestContestSettlement_ReplacesPreviousResults_DatabaseIntegration(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	db, contestRepo, charRepo, txProvider := contestIntegrationDB(t)
+	now := time.Date(2026, 10, 20, 12, 0, 0, 0, time.UTC)
+	svc, err := contest.NewService(charRepo, contestRepo,
+		contest.WithTransactionProvider(txProvider),
+		contest.WithPrizeDelivery(&dbTxPrizeDelivery{db: db}),
+		contest.WithNowFunc(func() time.Time { return now }),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	vote := func(round int, entries []contest.ContestEntry, voter corecharacter.Character) {
+		t.Helper()
+		if err := contestRepo.SaveVote(ctx, contest.ContestVote{Round: round, EntryID: entries[0].ID, VoterCharacterID: voter.ID, VoterCharacterName: voter.Name, Comment: "nice"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	count := func(query string) int {
+		t.Helper()
+		var n int
+		if err := db.QueryRowContext(ctx, query).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	past := func(want int) {
+		t.Helper()
+		round, entries, err := svc.GetPastResults(ctx)
+		if err != nil || round == nil || round.Round != want || len(entries) != contest.MinEntriesForContest {
+			t.Fatalf("past results = %+v with %d entries, %v; want round %d", round, len(entries), err, want)
+		}
+		comments := 0
+		for _, e := range entries {
+			comments += len(e.Comments)
+		}
+		if comments != 1 {
+			t.Fatalf("round %d shows %d comments, want 1", want, comments)
+		}
+	}
+
+	start, end := now.Add(-10*24*time.Hour), now.Add(-time.Hour)
+	_, first := seedContestRoundWithEntries(t, ctx, db, contestRepo, 1, contest.StatusActive, start, end, contest.MinEntriesForContest)
+	second, secondEntries := seedContestRoundWithEntries(t, ctx, db, contestRepo, 2, contest.StatusPreparing, start, end, contest.MinEntriesForContest)
+	vote(1, first, second[0])
+	vote(2, secondEntries, second[0])
+	if _, err := svc.SettleContest(ctx, true); err != nil {
+		t.Fatal(err)
+	}
+	past(1)
+
+	if _, err := svc.SettleContest(ctx, true); err != nil {
+		t.Fatal(err)
+	}
+	past(2)
+	if rounds, entries, votes := count("SELECT COUNT(*) FROM contest_rounds WHERE round = 1"), count("SELECT COUNT(*) FROM contest_entries WHERE round = 1"), count("SELECT COUNT(*) FROM contest_votes WHERE round = 1"); rounds+entries+votes != 0 {
+		t.Fatalf("round 1 left %d rounds, %d entries and %d votes", rounds, entries, votes)
+	}
+	if n := count("SELECT COUNT(*) FROM contest_legends"); n != 2 {
+		t.Fatalf("legends = %d, want both winners", n)
+	}
+
+	// A round whose entrants are all gone does not replace the results.
+	if err := contestRepo.SaveRound(ctx, contest.ContestRound{Round: 3, Status: contest.StatusActive, StartTime: start, EndTime: end}); err != nil {
+		t.Fatal(err)
+	}
+	seedContestRoundWithEntries(t, ctx, db, contestRepo, 4, contest.StatusPreparing, start, end, contest.MinEntriesForContest)
+	if res, err := svc.SettleContest(ctx, true); err != nil || res.PrizesDistributed || res.NextRound != 4 {
+		t.Fatalf("empty round settlement = %+v, %v", res, err)
+	}
+	past(2)
+	if _, err := contestRepo.GetRoundByNumber(ctx, 3); !errors.Is(err, contest.ErrContestNotFound) {
+		t.Fatalf("empty round 3 = %v, want ErrContestNotFound", err)
+	}
+}
+
 type pauseAfterListEntriesRepo struct {
 	*database.ContestRepository
 	targetRound int
@@ -1931,13 +2009,6 @@ func TestContest_VoteAndEntrySerializedWithSettlement_DatabaseIntegration(t *tes
 			t.Fatal("timed out waiting for Vote")
 		}
 
-		votesInR1, err := contestRepo.ListVotesByRound(ctx, 1)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(votesInR1) != 0 {
-			t.Fatalf("expected 0 votes stored in settled round 1, got %d", len(votesInR1))
-		}
 		entriesAfter, err := contestRepo.ListEntriesByRound(ctx, 1)
 		if err != nil {
 			t.Fatal(err)

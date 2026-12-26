@@ -32,16 +32,6 @@ func (r *ContestRepository) GetRoundByNumber(ctx context.Context, round int) (co
 	return r.scanRound(row)
 }
 
-func (r *ContestRepository) GetRoundByNumberForUpdate(ctx context.Context, round int) (contest.ContestRound, error) {
-	row := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `
-		SELECT round, status, start_time, end_time, created_at, updated_at
-		FROM contest_rounds
-		WHERE round = ?
-		FOR UPDATE
-	`, round)
-	return r.scanRound(row)
-}
-
 func (r *ContestRepository) GetActiveRound(ctx context.Context) (contest.ContestRound, error) {
 	row := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `
 		SELECT round, status, start_time, end_time, created_at, updated_at
@@ -163,6 +153,22 @@ func (r *ContestRepository) TransitionRound(ctx context.Context, cr contest.Cont
 	return contest.ErrRoundTransitionConflict
 }
 
+func (r *ContestRepository) DeleteRounds(ctx context.Context, status string) error {
+	return RunInTx(ctx, r.db, func(ctx context.Context) error {
+		exec := ExecutorFromContext(ctx, r.db)
+		// Votes go with their entry (ON DELETE CASCADE).
+		if _, err := exec.ExecContext(ctx, `
+			DELETE e FROM contest_entries e
+			JOIN contest_rounds r ON r.round = e.round
+			WHERE r.status = ?
+		`, status); err != nil {
+			return err
+		}
+		_, err := exec.ExecContext(ctx, `DELETE FROM contest_rounds WHERE status = ?`, status)
+		return err
+	})
+}
+
 func (r *ContestRepository) scanRound(row interface{ Scan(...any) error }) (contest.ContestRound, error) {
 	var cr contest.ContestRound
 	err := row.Scan(&cr.Round, &cr.Status, &cr.StartTime, &cr.EndTime, &cr.CreatedAt, &cr.UpdatedAt)
@@ -270,16 +276,6 @@ func (r *ContestRepository) ListEntriesByRound(ctx context.Context, round int) (
 	return entries, rows.Err()
 }
 
-func (r *ContestRepository) CountEntriesByRound(ctx context.Context, round int) (int, error) {
-	var count int
-	err := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `
-		SELECT COUNT(*)
-		FROM contest_entries
-		WHERE round = ?
-	`, round).Scan(&count)
-	return count, err
-}
-
 func (r *ContestRepository) scanEntry(row interface{ Scan(...any) error }) (contest.ContestEntry, error) {
 	var e contest.ContestEntry
 	var captureRaw sql.NullString
@@ -326,29 +322,6 @@ func (r *ContestRepository) HasVotedInRound(ctx context.Context, round int, vote
 		return false, err
 	}
 	return count > 0, nil
-}
-
-func (r *ContestRepository) ListVotesByRound(ctx context.Context, round int) ([]contest.ContestVote, error) {
-	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, `
-		SELECT id, round, entry_id, voter_character_id, voter_character_name, comment, created_at
-		FROM contest_votes
-		WHERE round = ?
-		ORDER BY created_at ASC, id ASC
-	`, round)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var votes []contest.ContestVote
-	for rows.Next() {
-		var v contest.ContestVote
-		if err := rows.Scan(&v.ID, &v.Round, &v.EntryID, &v.VoterCharacterID, &v.VoterCharacterName, &v.Comment, &v.CreatedAt); err != nil {
-			return nil, err
-		}
-		votes = append(votes, v)
-	}
-	return votes, rows.Err()
 }
 
 func (r *ContestRepository) ListVotesByEntryID(ctx context.Context, entryID string) ([]contest.ContestVote, error) {

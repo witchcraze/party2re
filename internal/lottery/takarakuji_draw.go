@@ -15,7 +15,7 @@ import (
 
 // DrawTakarakuji executes the scheduled lottery draw for the currently active round.
 // It runs atomically within an ambient transaction boundary, validates the draw date,
-// picks winners, delivers prizes to winner depots, settles the round, and initializes the next round.
+// picks winners, delivers prizes to winner depots, deletes the round, and initializes the next round.
 func (s *Service) DrawTakarakuji(ctx context.Context, now time.Time) (TakarakujiDrawResult, error) {
 	var result TakarakujiDrawResult
 
@@ -23,9 +23,6 @@ func (s *Service) DrawTakarakuji(ctx context.Context, now time.Time) (Takarakuji
 		round, err := s.repo.GetActiveTakarakujiRoundForUpdate(txCtx)
 		if err != nil {
 			return err
-		}
-		if round.IsDrawn {
-			return ErrAlreadyDrawn
 		}
 		if now.Before(round.DrawDate) {
 			return ErrNotReadyToDraw
@@ -56,7 +53,6 @@ func (s *Service) DrawTakarakuji(ctx context.Context, now time.Time) (Takarakuji
 		}
 
 		var winners []TakarakujiWinner
-		winningTicketsMap := make(map[string]TakarakujiTicket)
 
 		type pendingDelivery struct {
 			winnerID string
@@ -85,16 +81,6 @@ func (s *Service) DrawTakarakuji(ctx context.Context, now time.Time) (Takarakuji
 				winners = append(winners, winner)
 
 				if !isDummy {
-					for _, t := range tickets {
-						if t.CharacterID == winnerID {
-							itemCopy := p.itemID
-							t.WonRank = p.rank
-							t.WonItemID = &itemCopy
-							winningTicketsMap[t.ID] = t
-							break
-						}
-					}
-
 					deliveries = append(deliveries, pendingDelivery{
 						winnerID: winnerID,
 						itemID:   p.itemID,
@@ -114,12 +100,7 @@ func (s *Service) DrawTakarakuji(ctx context.Context, now time.Time) (Takarakuji
 			}
 		}
 
-		var winningTickets []TakarakujiTicket
-		for _, t := range winningTicketsMap {
-			winningTickets = append(winningTickets, t)
-		}
-
-		if err := s.repo.SettleTakarakujiRound(txCtx, round.RoundID, now, winningTickets); err != nil {
+		if err := s.repo.DeleteTakarakujiRound(txCtx, round.RoundID); err != nil {
 			return err
 		}
 
@@ -130,7 +111,6 @@ func (s *Service) DrawTakarakuji(ctx context.Context, now time.Time) (Takarakuji
 		nextDrawDate := NextDrawDateJST(now)
 		nextRound, err := s.repo.CreateTakarakujiRound(txCtx, TakarakujiRound{
 			DrawDate:     nextDrawDate,
-			IsDrawn:      false,
 			Prize1ItemID: p1,
 			Prize1Amount: a1,
 			Prize2ItemID: p2,

@@ -24,13 +24,10 @@ func (r *HelperRepository) Save(ctx context.Context, q helperquest.Quest) error 
 	_, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `
 		INSERT INTO helper_quests (
 			id, title, kind, target_id, target_name, required_count,
-			reward_item_id, is_rare, is_guild, expires_at, completed_at, completed_by, created_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		ON DUPLICATE KEY UPDATE
-			completed_at = VALUES(completed_at),
-			completed_by = VALUES(completed_by)
+			reward_item_id, is_rare, is_guild, expires_at, created_at
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`, q.ID, q.Title, int(q.Kind), q.TargetID, q.TargetName, q.RequiredCount,
-		q.RewardItemID, q.IsRare, q.IsGuild, q.ExpiresAt, q.CompletedAt, q.CompletedBy, q.CreatedAt)
+		q.RewardItemID, q.IsRare, q.IsGuild, q.ExpiresAt, q.CreatedAt)
 	return err
 }
 
@@ -47,12 +44,10 @@ func (r *HelperRepository) FindByIDForUpdate(ctx context.Context, id string) (he
 func (r *HelperRepository) findByID(ctx context.Context, id string, forUpdate bool) (helperquest.Quest, error) {
 	var q helperquest.Quest
 	var kindInt int
-	var completedBy sql.NullString
-	var completedAt sql.NullTime
 
 	query := `
 		SELECT id, title, kind, target_id, target_name, required_count,
-		       reward_item_id, is_rare, is_guild, expires_at, completed_at, completed_by, created_at
+		       reward_item_id, is_rare, is_guild, expires_at, created_at
 		FROM helper_quests
 		WHERE id = ?
 	`
@@ -61,7 +56,7 @@ func (r *HelperRepository) findByID(ctx context.Context, id string, forUpdate bo
 	}
 	err := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, query, id).Scan(
 		&q.ID, &q.Title, &kindInt, &q.TargetID, &q.TargetName, &q.RequiredCount,
-		&q.RewardItemID, &q.IsRare, &q.IsGuild, &q.ExpiresAt, &completedAt, &completedBy, &q.CreatedAt,
+		&q.RewardItemID, &q.IsRare, &q.IsGuild, &q.ExpiresAt, &q.CreatedAt,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return helperquest.Quest{}, helperquest.ErrQuestNotFound
@@ -71,29 +66,23 @@ func (r *HelperRepository) findByID(ctx context.Context, id string, forUpdate bo
 	}
 
 	q.Kind = helperquest.QuestKind(kindInt)
-	if completedAt.Valid {
-		q.CompletedAt = &completedAt.Time
-	}
-	if completedBy.Valid {
-		q.CompletedBy = completedBy.String
-	}
 	return q, nil
 }
 
-func (r *HelperRepository) ListUncompleted(ctx context.Context) ([]helperquest.Quest, error) {
+func (r *HelperRepository) List(ctx context.Context) ([]helperquest.Quest, error) {
 	return r.list(ctx, "TRUE")
 }
 
-// ListExpired reads uncompleted requests past their deadline for non-target renewal.
+// ListExpired reads requests past their deadline for non-target renewal.
 // It takes no locks: a range FOR UPDATE would hold gap locks that
 // deadlock with concurrent replacement inserts, so callers lock each row by id instead.
 func (r *HelperRepository) ListExpired(ctx context.Context, now time.Time) ([]helperquest.Quest, error) {
 	return r.list(ctx, "expires_at < ?", now)
 }
 
-// Delete removes an uncompleted request so that it can be exchanged for a replacement.
+// Delete removes a request so that it can be exchanged for a replacement.
 func (r *HelperRepository) Delete(ctx context.Context, id string) error {
-	res, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `DELETE FROM helper_quests WHERE id = ? AND completed_at IS NULL`, id)
+	res, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `DELETE FROM helper_quests WHERE id = ?`, id)
 	if err != nil {
 		return err
 	}
@@ -107,13 +96,13 @@ func (r *HelperRepository) Delete(ctx context.Context, id string) error {
 	return nil
 }
 
-// list reads uncompleted requests matching a fixed predicate (never user input).
+// list reads requests matching a fixed predicate (never user input).
 func (r *HelperRepository) list(ctx context.Context, predicate string, args ...any) ([]helperquest.Quest, error) {
 	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, `
 		SELECT id, title, kind, target_id, target_name, required_count,
-		       reward_item_id, is_rare, is_guild, expires_at, completed_at, completed_by, created_at
+		       reward_item_id, is_rare, is_guild, expires_at, created_at
 		FROM helper_quests
-		WHERE completed_at IS NULL AND `+predicate+`
+		WHERE `+predicate+`
 		ORDER BY created_at ASC, id ASC`, args...)
 	if err != nil {
 		return nil, err
@@ -124,23 +113,15 @@ func (r *HelperRepository) list(ctx context.Context, predicate string, args ...a
 	for rows.Next() {
 		var q helperquest.Quest
 		var kindInt int
-		var completedBy sql.NullString
-		var completedAt sql.NullTime
 
 		if err := rows.Scan(
 			&q.ID, &q.Title, &kindInt, &q.TargetID, &q.TargetName, &q.RequiredCount,
-			&q.RewardItemID, &q.IsRare, &q.IsGuild, &q.ExpiresAt, &completedAt, &completedBy, &q.CreatedAt,
+			&q.RewardItemID, &q.IsRare, &q.IsGuild, &q.ExpiresAt, &q.CreatedAt,
 		); err != nil {
 			return nil, err
 		}
 
 		q.Kind = helperquest.QuestKind(kindInt)
-		if completedAt.Valid {
-			q.CompletedAt = &completedAt.Time
-		}
-		if completedBy.Valid {
-			q.CompletedBy = completedBy.String
-		}
 		list = append(list, q)
 	}
 	if err := rows.Err(); err != nil {

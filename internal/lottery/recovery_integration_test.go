@@ -205,18 +205,18 @@ func TestTakarakujiScheduleRecoveryIntegration(t *testing.T) {
 			}
 			assertSQL := func(drawn bool) {
 				t.Helper()
-				var isDrawn bool
-				if err := db.QueryRowContext(ctx, "SELECT is_drawn FROM takarakuji_rounds WHERE round_id = ?", round.RoundID).Scan(&isDrawn); err != nil {
+				var openRound int
+				if err := db.QueryRowContext(ctx, "SELECT round_id FROM takarakuji_rounds").Scan(&openRound); err != nil {
 					t.Fatal(err)
 				}
-				if isDrawn != drawn {
-					t.Fatalf("drawn = %v, want %v", isDrawn, drawn)
+				if (openRound != round.RoundID) != drawn {
+					t.Fatalf("open round = %d after round %d, want drawn %v", openRound, round.RoundID, drawn)
 				}
 				want := 0
 				if tc.buyers && drawn {
 					want = 4
 				}
-				for _, query := range []string{"SELECT COALESCE(SUM(quantity),0) FROM depot_items", "SELECT COUNT(*) FROM character_delivery_notices", "SELECT COUNT(*) FROM takarakuji_tickets WHERE won_rank > 0"} {
+				for _, query := range []string{"SELECT COALESCE(SUM(quantity),0) FROM depot_items", "SELECT COUNT(*) FROM character_delivery_notices"} {
 					var n int
 					if err := db.QueryRowContext(ctx, query).Scan(&n); err != nil {
 						t.Fatal(err)
@@ -229,12 +229,8 @@ func TestTakarakujiScheduleRecoveryIntegration(t *testing.T) {
 				if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM takarakuji_rounds").Scan(&rounds); err != nil {
 					t.Fatal(err)
 				}
-				wantRounds := 1
-				if drawn {
-					wantRounds = 2
-				}
-				if rounds != wantRounds {
-					t.Fatalf("rounds = %d, want %d", rounds, wantRounds)
+				if rounds != 1 {
+					t.Fatalf("rounds = %d, want 1", rounds)
 				}
 			}
 			assertSQL(!tc.rollback)
