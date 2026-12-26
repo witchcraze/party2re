@@ -188,13 +188,13 @@ func (r *RankingRepository) RecordLegend(ctx context.Context, entry ranking.Lege
 	return affected > 0, nil
 }
 
-// GetLegendInductees returns chronological inductees for a Hall of Fame category.
+// GetLegendInductees returns Hall of Fame inductees for a category, newest first.
 func (r *RankingRepository) GetLegendInductees(ctx context.Context, category ranking.LegendCategory) ([]ranking.LegendEntry, error) {
 	query := `
 		SELECT id, category, character_id, character_name, guild_name, color, icon, message, inducted_at
 		FROM legend_records
 		WHERE category = ?
-		ORDER BY inducted_at ASC, id ASC
+		ORDER BY inducted_at DESC, id DESC
 	`
 	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, query, category)
 	if err != nil {

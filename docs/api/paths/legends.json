@@ -71,7 +71,7 @@
               }
             }
           },
-          "description": "Hall of Fame category inductees sorted chronologically",
+          "description": "Hall of Fame category inductees sorted newest first (inducted_at descending, then id descending)",
           "headers": {
             "X-RateLimit-Limit": {
               "$ref": "#/components/headers/X-RateLimit-Limit"
