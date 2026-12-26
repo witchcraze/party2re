@@ -157,7 +157,7 @@ func TestKickDepartureRecovery_InterruptionWindows(t *testing.T) {
 
 			freshClient := openIsolatedTestValkey(t, 0)
 			t.Cleanup(freshClient.Close)
-			restarted := kickService(t, database.OpenTestDB(t), freshClient, nil, &kickWaitAdapter{timers: realTimers}, record)
+			restarted := kickService(t, database.OpenTestDB(t), freshClient, nil, &kickWaitAdapter{timers: realTimers}, record, casino.WithKickWait(5*time.Minute))
 			// The target's own next command completes the kick and publishes it.
 			if err := restarted.RecoverCharacterDeparture(ctx, target); err != nil {
 				t.Fatal(err)
@@ -168,7 +168,7 @@ func TestKickDepartureRecovery_InterruptionWindows(t *testing.T) {
 				}
 			}
 
-			if len(kicks) != 1 || kicks[0].TargetID != target || kicks[0].LeaderID != leader || !kicks[0].OccurredAt.Equal(d.WaitUntil.Add(-casino.KickActionWait)) {
+			if len(kicks) != 1 || kicks[0].TargetID != target || kicks[0].LeaderID != leader || !kicks[0].OccurredAt.Equal(d.WaitUntil.Add(-timer.DefaultKickWait)) {
 				t.Fatalf("recovered kick published %+v, want one of %s", kicks, target)
 			}
 
@@ -182,7 +182,7 @@ func TestKickDepartureRecovery_InterruptionWindows(t *testing.T) {
 				}
 			}
 			rem, err := realTimers.GetRemainingLock(ctx, timer.CategoryActionWait, target)
-			if err != nil || rem <= 50*time.Second || rem > casino.KickActionWait {
+			if err != nil || rem <= 50*time.Second || rem > timer.DefaultKickWait {
 				t.Fatalf("target kick wait=%v err=%v", rem, err)
 			}
 			if leaderRem, err := realTimers.GetRemainingLock(ctx, timer.CategoryActionWait, leader); err != nil || leaderRem != 0 {

@@ -16,10 +16,6 @@ const (
 	MaxPartyMembers = 4
 	MinPartyMembers = 1
 
-	// KickActionWait is the legacy 60-second action wait imposed on a kicked
-	// lobby member (_skill.cgi:815).
-	KickActionWait = 60 * time.Second
-
 	StatusRecruiting = "recruiting"
 )
 

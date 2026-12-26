@@ -229,6 +229,9 @@ func TestGvGKickPublicationRecovers(t *testing.T) {
 				t.Fatalf("mapping deletion was not committed: %v", mapErr)
 			}
 			rooms.save, rooms.clear = nil, nil
+			// A committed kick keeps its deadline and time under a new setting.
+			const newWait = 5 * time.Minute
+			gvg.WithKickWait(newWait)(svc)
 			pool := before.Room.PrizePool
 			if tc.leave {
 				if _, err := svc.LeaveRoom(ctx, "c2", roomID); err != nil {
@@ -272,11 +275,11 @@ func TestGvGKickPublicationRecovers(t *testing.T) {
 			gotWait := waits["c3"]
 			switch {
 			case tc.save && tc.lostAck:
-				if gotWait.Before(start.Add(gvg.KickActionWait)) || gotWait.After(last.Add(gvg.KickActionWait)) {
+				if gotWait.Before(start.Add(timer.DefaultKickWait)) || gotWait.After(last.Add(timer.DefaultKickWait)) {
 					t.Fatalf("recovery used a new deadline: %v", gotWait)
 				}
 			case tc.save:
-				if gotWait.Before(last.Add(gvg.KickActionWait)) {
+				if gotWait.Before(last.Add(newWait)) {
 					t.Fatalf("fresh kick did not set its own wait: %v", gotWait)
 				}
 			default:

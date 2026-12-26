@@ -12,6 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/runhost"
@@ -68,6 +69,15 @@ func WithActionWait(writer ActionWaitWriter) Option {
 	}
 }
 
+// WithKickWait overrides timer.DefaultKickWait for new kicks; a non-positive wait is ignored.
+func WithKickWait(wait time.Duration) Option {
+	return func(s *Service) {
+		if wait > 0 {
+			s.kickWait = wait
+		}
+	}
+}
+
 // WithKickLog configures the publisher of a kick's lobby and room rows.
 func WithKickLog(publish placelog.KickPublisher) Option {
 	return func(s *Service) {
@@ -86,6 +96,7 @@ type Service struct {
 	timers             TimerService
 	activity           ActivityReader
 	actionWait         ActionWaitWriter
+	kickWait           time.Duration
 	publishKick        placelog.KickPublisher
 	onRecoveredLeave   func(context.Context, RecoveredLeave)
 	entryCheck         func(context.Context, string) error
@@ -123,6 +134,7 @@ func NewService(
 	svc := &Service{
 		repo:       repo,
 		characters: characters,
+		kickWait:   timer.DefaultKickWait,
 	}
 
 	for _, opt := range opts {

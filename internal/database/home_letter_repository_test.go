@@ -46,7 +46,7 @@ func TestHomeRepository_DeleteLetter_ConcurrentMutualDeletion(t *testing.T) {
 			Color:                "#000000",
 			CreatedAt:            time.Now().UTC().Add(time.Duration(i-letterCount) * time.Minute),
 		}
-		if err := repo.CreateLetter(ctx, l, letterCount); err != nil {
+		if err := repo.CreateLetter(ctx, l, letterCount, home.DefaultLetterWait); err != nil {
 			t.Fatalf("failed to create test letter: %v", err)
 		}
 		letters[i] = l
@@ -127,7 +127,7 @@ func TestHomeRepository_DeleteLetter_SelfLetterIndependentAndConcurrent(t *testi
 			Color:                "#111111",
 			CreatedAt:            now,
 		}
-		if err := repo.CreateLetter(ctx, l, home.DefaultLetterLogLimit); err != nil {
+		if err := repo.CreateLetter(ctx, l, home.DefaultLetterLogLimit, home.DefaultLetterWait); err != nil {
 			t.Fatal(err)
 		}
 
@@ -165,7 +165,7 @@ func TestHomeRepository_DeleteLetter_SelfLetterIndependentAndConcurrent(t *testi
 			Color:                "#222222",
 			CreatedAt:            now.Add(time.Minute),
 		}
-		if err := repo.CreateLetter(ctx, l, home.DefaultLetterLogLimit); err != nil {
+		if err := repo.CreateLetter(ctx, l, home.DefaultLetterLogLimit, home.DefaultLetterWait); err != nil {
 			t.Fatal(err)
 		}
 
@@ -206,7 +206,7 @@ func TestHomeRepository_DeleteLetter_SelfLetterIndependentAndConcurrent(t *testi
 			Color:                "#333333",
 			CreatedAt:            now.Add(2 * time.Minute),
 		}
-		if err := repo.CreateLetter(ctx, l, home.DefaultLetterLogLimit); err != nil {
+		if err := repo.CreateLetter(ctx, l, home.DefaultLetterLogLimit, home.DefaultLetterWait); err != nil {
 			t.Fatal(err)
 		}
 
@@ -246,7 +246,7 @@ func TestHomeRepository_DeleteLetter_SelfLetterIndependentAndConcurrent(t *testi
 				Color:                "#444444",
 				CreatedAt:            now.Add(time.Duration(i+5) * time.Minute),
 			}
-			if err := repo.CreateLetter(ctx, l, count+5); err != nil {
+			if err := repo.CreateLetter(ctx, l, count+5, home.DefaultLetterWait); err != nil {
 				t.Fatal(err)
 			}
 			ids[i] = l.ID

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil/battletest"
@@ -62,7 +63,7 @@ func TestKickMember(t *testing.T) {
 	if _, err := rooms.GetCharacterRoom(ctx, "c3"); !errors.Is(err, gvg.ErrRoomNotFound) {
 		t.Fatal("kicked member still mapped", err)
 	}
-	if wait := waits["c3"].Sub(start); wait < gvg.KickActionWait || wait > gvg.KickActionWait+time.Minute {
+	if wait := waits["c3"].Sub(start); wait < timer.DefaultKickWait || wait > timer.DefaultKickWait+time.Minute {
 		t.Fatal("kick wait", wait)
 	}
 	if reqs := settler.Requests(); len(reqs) != 0 {

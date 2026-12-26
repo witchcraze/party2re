@@ -91,14 +91,14 @@ const (
 	DefaultLetterMaxLength = 500
 	// DefaultLetterLogLimit is the number of letters kept in each inbox and outbox.
 	DefaultLetterLogLimit = 30
-	// LetterThrottleSeconds is the wait before a sender can follow their own latest inbox letter.
-	LetterThrottleSeconds = 30
+	// DefaultLetterWait is the wait before a sender can follow their own latest inbox letter.
+	DefaultLetterWait = 30 * time.Second
 )
 
 // IsLetterThrottled reports whether a sender must wait, given the latest letter in the recipient's inbox.
-// Times compare in whole Unix seconds, so a letter is allowed exactly LetterThrottleSeconds later.
-func IsLetterThrottled(senderID, latestSenderID string, latestAt, now time.Time) bool {
-	return latestSenderID == senderID && latestAt.Unix()+LetterThrottleSeconds > now.Unix()
+// Times compare in whole Unix seconds, so a letter is allowed exactly wait later.
+func IsLetterThrottled(senderID, latestSenderID string, latestAt, now time.Time, wait time.Duration) bool {
+	return latestSenderID == senderID && latestAt.Unix()+int64(wait/time.Second) > now.Unix()
 }
 
 // CharacterHome represents private home estate settings for a character.

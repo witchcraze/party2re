@@ -55,6 +55,7 @@ type Service struct {
 	wakeClaimRenewInterval time.Duration
 	phraseLimit            int
 	letterLogLimit         int
+	letterWait             time.Duration
 	letterMaxLength        int
 }
 
@@ -69,8 +70,11 @@ func (s *Service) SetCompanionPhraseLimit(limit int) {
 	}
 }
 
-// SetLetterLimits overrides the mailbox log and body limits; a non-positive value is ignored.
-func (s *Service) SetLetterLimits(logLimit, maxLength int) {
+// SetLetterLimits overrides the mailbox log and body limits and the resend wait; a non-positive value is ignored.
+func (s *Service) SetLetterLimits(logLimit, maxLength int, wait time.Duration) {
+	if wait > 0 {
+		s.letterWait = wait
+	}
 	if logLimit > 0 {
 		s.letterLogLimit = logLimit
 	}
@@ -93,6 +97,7 @@ func NewService(repo Repository, charReader CharacterReader, opts ...ServiceOpti
 		baseSleepDuration: DefaultBaseSleepDuration,
 		phraseLimit:       DefaultCompanionPhraseLimit,
 		letterLogLimit:    DefaultLetterLogLimit,
+		letterWait:        DefaultLetterWait,
 		letterMaxLength:   DefaultLetterMaxLength,
 		nowFunc:           func() time.Time { return time.Now().UTC() },
 	}
@@ -219,7 +224,7 @@ func (s *Service) SendLetter(ctx context.Context, senderID, recipientID, content
 		CreatedAt:            now,
 	}
 
-	if err := s.repo.CreateLetter(ctx, letter, s.letterLogLimit); err != nil {
+	if err := s.repo.CreateLetter(ctx, letter, s.letterLogLimit, s.letterWait); err != nil {
 		return Letter{}, err
 	}
 

@@ -64,7 +64,7 @@ func TestAccountDeletionCrossedMailboxLocks(t *testing.T) {
 				if err := homes.CreateLetter(ctx, home.Letter{ID: letterIDs[i],
 					SenderCharacterID: from.ID, SenderName: from.Name,
 					RecipientCharacterID: to.ID, RecipientName: to.Name,
-					Content: "crossed", Color: "#123456", CreatedAt: time.Now().UTC()}, 100); err != nil {
+					Content: "crossed", Color: "#123456", CreatedAt: time.Now().UTC()}, 100, home.DefaultLetterWait); err != nil {
 					t.Fatal(err)
 				}
 			}

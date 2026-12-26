@@ -466,3 +466,43 @@ func TestSentenceProjectionHoldsBoardLock(t *testing.T) {
 		t.Fatalf("verdict not projected: %v %v", f.repo.events, f.sleeps.set)
 	}
 }
+
+func TestConfiguredWaits(t *testing.T) {
+	f := newFixture(t, 10)
+	ctx := context.Background()
+	f.svc.SetWaits(exile.Waits{GuiltySleep: 90 * time.Second, AcquittalSleep: 90 * time.Minute, CancelWait: time.Minute})
+	f.svc.SetWaits(exile.Waits{}) // non-positive periods are ignored
+
+	f.petition(t, "app", "bad")
+	if _, err := f.svc.Vote(ctx, "app", "bad", false, f.now.Add(time.Minute-time.Second)); !errors.Is(err, exile.ErrCancelLocked) {
+		t.Fatalf("withdrawal inside the wait: %v", err)
+	}
+	if r, err := f.svc.Vote(ctx, "app", "bad", false, f.now.Add(time.Minute)); err != nil || len(r.Withdrawn) != 1 {
+		t.Fatalf("withdrawal at the wait: %+v %v", r, err)
+	}
+
+	f.petition(t, "app", "bad")
+	for i := range 10 {
+		if _, err := f.svc.Vote(ctx, fmt.Sprintf("v%02d", i), "bad", false, f.now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := f.sleeps.set["app"]; got != 90*time.Minute || f.news[len(f.news)-1] != "追放を申請したappへの判決は、1時間30分間の眠りです。" {
+		t.Fatalf("acquittal: sleep %v, news %q", got, f.news)
+	}
+
+	f.approveUntilLast(t)
+	if _, err := f.svc.Vote(ctx, "v08", "bad", true, f.now); err != nil || f.sleeps.set["bad"] != 90*time.Second {
+		t.Fatalf("guilty: sleep %v, %v", f.sleeps.set["bad"], err)
+	}
+}
+
+func TestSleepText(t *testing.T) {
+	for d, want := range map[time.Duration]string{
+		5 * 24 * time.Hour: "5日間", time.Hour: "1時間", 90 * time.Minute: "1時間30分間", 10 * time.Second: "10秒間", 25*time.Hour + time.Second: "1日1時間1秒間",
+	} {
+		if got := exile.SleepText(d); got != want {
+			t.Errorf("%v: %q, want %q", d, got, want)
+		}
+	}
+}

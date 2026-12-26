@@ -11,6 +11,7 @@ import (
 	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/placelog"
@@ -106,6 +107,7 @@ type Service struct {
 	postExitHook       PostExitHook
 	entryCheck         func(context.Context, string) error
 	actionWait         ActionWaitWriter
+	kickWait           time.Duration
 	publishKick        placelog.KickPublisher
 	onRecoveredLeave   func(context.Context, RecoveredLeave)
 	sleep              SleepTimer
@@ -138,6 +140,7 @@ func NewService(
 		repo:       repo,
 		guilds:     guilds,
 		characters: characters,
+		kickWait:   timer.DefaultKickWait,
 	}
 	for _, opt := range opts {
 		opt(s)

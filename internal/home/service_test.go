@@ -63,6 +63,7 @@ type mockHomeRepo struct {
 	notices        map[string][]DeliveryNotice
 	chars          map[string]corecharacter.Character
 	letterLogLimit int
+	letterWait     time.Duration
 	getHomeErr     error
 	saveHomeErr    error
 	listPhrasesErr error
@@ -132,8 +133,8 @@ func (m *mockHomeRepo) ListActiveTownHouses(ctx context.Context, townID string, 
 	return list, nil
 }
 
-func (m *mockHomeRepo) CreateLetter(ctx context.Context, letter Letter, logLimit int) error {
-	m.letterLogLimit = logLimit
+func (m *mockHomeRepo) CreateLetter(ctx context.Context, letter Letter, logLimit int, wait time.Duration) error {
+	m.letterLogLimit, m.letterWait = logLimit, wait
 	m.letters[letter.ID] = letter
 	return nil
 }
@@ -1198,24 +1199,24 @@ func TestSendLetterLimits(t *testing.T) {
 	if err := send(DefaultLetterMaxLength); err != nil {
 		t.Fatalf("expected success at the default limit, got %v", err)
 	}
-	if repo.letterLogLimit != DefaultLetterLogLimit {
-		t.Fatalf("expected default log limit, got %d", repo.letterLogLimit)
+	if repo.letterLogLimit != DefaultLetterLogLimit || repo.letterWait != DefaultLetterWait {
+		t.Fatalf("expected default log limit and wait, got %d and %v", repo.letterLogLimit, repo.letterWait)
 	}
 	if err := send(DefaultLetterMaxLength + 1); !errors.Is(err, ErrContentTooLong) {
 		t.Fatalf("expected ErrContentTooLong, got %v", err)
 	}
 
-	service.SetLetterLimits(0, -1)
+	service.SetLetterLimits(0, -1, 0)
 	if err := send(DefaultLetterMaxLength); err != nil {
 		t.Fatalf("non-positive overrides must be ignored, got %v", err)
 	}
 
-	service.SetLetterLimits(5, 10)
+	service.SetLetterLimits(5, 10, 7*time.Second)
 	if err := send(10); err != nil {
 		t.Fatalf("expected success at the override, got %v", err)
 	}
-	if repo.letterLogLimit != 5 {
-		t.Fatalf("expected log limit 5, got %d", repo.letterLogLimit)
+	if repo.letterLogLimit != 5 || repo.letterWait != 7*time.Second {
+		t.Fatalf("expected log limit 5 and wait 7s, got %d and %v", repo.letterLogLimit, repo.letterWait)
 	}
 	if err := send(11); !errors.Is(err, ErrContentTooLong) {
 		t.Fatalf("expected ErrContentTooLong, got %v", err)

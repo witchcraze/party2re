@@ -24,6 +24,15 @@ func WithActionWait(writer ActionWaitWriter) Option {
 	}
 }
 
+// WithKickWait overrides timer.DefaultKickWait for new kicks; a non-positive wait is ignored.
+func WithKickWait(wait time.Duration) Option {
+	return func(s *Service) {
+		if wait > 0 {
+			s.kickWait = wait
+		}
+	}
+}
+
 // WithKickLog configures the publisher of a kick's lobby and room rows.
 func WithKickLog(publish placelog.KickPublisher) Option {
 	return func(s *Service) {

@@ -128,7 +128,7 @@ func (s *Service) LeaveRoom(ctx context.Context, characterID string, roomID stri
 }
 
 // KickMember removes a participant before match start (@きっく, _skill.cgi:796-837),
-// applying the 60s ActionWait without bet refund or @にげる exit side-effects.
+// applying the kick wait without bet refund or @にげる exit side-effects.
 func (s *Service) KickMember(ctx context.Context, roomID, leaderID, targetID string) (KickResult, error) {
 	if roomID == "" {
 		return KickResult{}, ErrRoomNotFound
@@ -175,7 +175,7 @@ func (s *Service) KickMember(ctx context.Context, roomID, leaderID, targetID str
 			Detail:         detail,
 			RemovedIDs:     []string{targetID},
 			LastActivityAt: now,
-			PenaltyUntil:   now.Add(KickActionWait),
+			PenaltyUntil:   now.Add(s.kickWait),
 			Kick: &KickFacts{
 				RoomID:      roomID,
 				RoomName:    detail.Room.Name,

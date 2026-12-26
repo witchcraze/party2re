@@ -61,10 +61,25 @@ type Service struct {
 	timer      SleepTimer
 	tx         TransactionProvider
 	news       notification.Publisher
+	waits      Waits
 }
 
 func NewService(repo Repository, characters CharacterReader, sleep SleepTimer, tx TransactionProvider, news notification.Publisher) *Service {
-	return &Service{repo: repo, characters: characters, timer: sleep, tx: tx, news: news}
+	return &Service{repo: repo, characters: characters, timer: sleep, tx: tx, news: news, waits: DefaultWaits()}
+}
+
+// SetWaits replaces the periods for new verdicts and withdrawals; recorded
+// sentences keep their deadlines. A non-positive period is ignored.
+func (s *Service) SetWaits(w Waits) {
+	if w.GuiltySleep > 0 {
+		s.waits.GuiltySleep = w.GuiltySleep
+	}
+	if w.AcquittalSleep > 0 {
+		s.waits.AcquittalSleep = w.AcquittalSleep
+	}
+	if w.CancelWait > 0 {
+		s.waits.CancelWait = w.CancelWait
+	}
 }
 
 // IsInvolved reports whether the character applied, is targeted or voted on an open petition.
@@ -167,7 +182,7 @@ func (s *Service) Petition(ctx context.Context, actorID, targetName, reason stri
 
 // Vote applies an approval or opposition to the petition naming targetName.
 // An applicant's opposition first withdraws all of that applicant's petitions,
-// refused while the board was written within CancelLockWindow.
+// refused while the board was written within Waits.CancelWait.
 func (s *Service) Vote(ctx context.Context, actorID, targetName string, approve bool, now time.Time) (VoteResult, error) {
 	if targetName == "" {
 		return VoteResult{}, ErrInvalidTarget
@@ -197,7 +212,7 @@ func (s *Service) Vote(ctx context.Context, actorID, targetName string, approve 
 		}
 		for _, p := range open {
 			if p.ApplicantID == actor.ID && !approve {
-				if updatedAt.Add(CancelLockWindow).After(now) {
+				if updatedAt.Add(s.waits.CancelWait).After(now) {
 					return ErrCancelLocked
 				}
 				result.Withdrawn = append(result.Withdrawn, p)
@@ -220,6 +235,7 @@ func (s *Service) Vote(ctx context.Context, actorID, targetName string, approve 
 				result.Verdict = VerdictGuilty
 			case !approve && result.Oppositions >= RequiredVotes:
 				result.Verdict = VerdictAcquitted
+				result.ApplicantSleep = s.waits.AcquittalSleep
 			}
 		}
 		if len(result.Withdrawn) == 0 && result.Petition == nil {
@@ -328,7 +344,7 @@ func (s *Service) resolve(ctx context.Context, p Petition, r VoteResult, now tim
 		if err := s.news.PublishNews(ctx, newsCategory, fmt.Sprintf("【追放投票】%sに有罪の判決が下り、追放が決まりました。（%s）", p.TargetName, tally)); err != nil {
 			return err
 		}
-		return s.repo.SaveSentence(ctx, Sentence{CharacterID: p.TargetID, SleepUntil: now.Add(GuiltySleep)})
+		return s.repo.SaveSentence(ctx, Sentence{CharacterID: p.TargetID, SleepUntil: now.Add(s.waits.GuiltySleep)})
 	}
 	if err := s.news.PublishNews(ctx, newsCategory, fmt.Sprintf("【追放投票】%sに無罪の判決が下りました。（%s）", p.TargetName, tally)); err != nil {
 		return err
@@ -338,10 +354,10 @@ func (s *Service) resolve(ctx context.Context, p Petition, r VoteResult, now tim
 	} else if err != nil {
 		return err
 	}
-	if err := s.news.PublishNews(ctx, newsCategory, fmt.Sprintf("追放を申請した%sへの判決は、%d日間の眠りです。", p.ApplicantName, AcquittalDays)); err != nil {
+	if err := s.news.PublishNews(ctx, newsCategory, fmt.Sprintf("追放を申請した%sへの判決は、%sの眠りです。", p.ApplicantName, SleepText(r.ApplicantSleep))); err != nil {
 		return err
 	}
-	return s.repo.SaveSentence(ctx, Sentence{CharacterID: p.ApplicantID, SleepUntil: now.Add(AcquittalSleep)})
+	return s.repo.SaveSentence(ctx, Sentence{CharacterID: p.ApplicantID, SleepUntil: now.Add(r.ApplicantSleep)})
 }
 
 func (s *Service) actor(ctx context.Context, actorID string) (corecharacter.Character, error) {

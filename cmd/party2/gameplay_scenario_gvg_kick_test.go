@@ -98,6 +98,8 @@ func TestGameplayScenario_GvGRecoveredKickPreservedAcrossFirstKaishi(t *testing.
 			baseClient := newIsolatedValkeyClient(t)
 			faultClient := &gvgKickDeleteFaultClient{Client: baseClient}
 			a := newScenarioAppWithDB(t, db, faultClient)
+			a.kickWait = 90 * time.Second
+			a.restart()
 
 			_, leaderName, leaderToken, leader := a.registerAccount(true)
 			_, allyName, allyToken, ally := a.registerAccount(true)
@@ -161,7 +163,7 @@ func TestGameplayScenario_GvGRecoveredKickPreservedAcrossFirstKaishi(t *testing.
 				a.offered(leaderToken, leader, a.context(leaderToken, leader), "gvg_kick", map[string]any{"target_character_id": ally}, http.StatusOK)
 			}
 			waitAfterKick := a.actionWaitDeadline(ally)
-			if wait := time.UnixMilli(waitAfterKick); time.Until(wait) < 50*time.Second {
+			if wait := time.UnixMilli(waitAfterKick); time.Until(wait) <= time.Minute {
 				t.Fatalf("kicked ally wait ends at %v", wait)
 			}
 

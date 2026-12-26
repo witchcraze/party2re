@@ -129,7 +129,7 @@ func TestExileCommandsEcho(t *testing.T) {
 		{exile.VoteResult{Withdrawn: none, Petition: voted(older), Approvals: 2, Oppositions: 1}, echoCase{"exile_approve", `{"target_name":"Bad"}`, "＠さんせい>Bad", "Badの追放に賛成だな。現在、賛成2票、反対1票だ。"}},
 		{exile.VoteResult{Withdrawn: none, Petition: voted(older), Approvals: 10, Oppositions: 1, Verdict: exile.VerdictGuilty}, echoCase{"exile_approve", `{"target_name":"Bad"}`, "＠さんせい>Bad", "賛成10票、反対1票。判決を言い渡す。Badを有罪とし、追放する！"}},
 		{exile.VoteResult{Withdrawn: none, Petition: voted(older), Approvals: 1, Oppositions: 2}, echoCase{"exile_oppose", `{"target_name":"Bad"}`, "＠はんたい>Bad", "Badの追放に反対だな。現在、賛成1票、反対2票だ。"}},
-		{exile.VoteResult{Withdrawn: none, Petition: voted(older), Approvals: 1, Oppositions: 10, Verdict: exile.VerdictAcquitted}, echoCase{"exile_oppose", `{"target_name":"Bad"}`, "＠はんたい>Bad", "賛成1票、反対10票。判決を言い渡す。Badは無罪だ。申請したAliceに5日間の眠りを命じる！"}},
+		{exile.VoteResult{Withdrawn: none, Petition: voted(older), Approvals: 1, Oppositions: 10, Verdict: exile.VerdictAcquitted, ApplicantSleep: 90 * time.Minute}, echoCase{"exile_oppose", `{"target_name":"Bad"}`, "＠はんたい>Bad", "賛成1票、反対10票。判決を言い渡す。Badは無罪だ。申請したAliceに1時間30分間の眠りを命じる！"}},
 		{exile.VoteResult{Withdrawn: own}, echoCase{"exile_oppose", `{"target_name":"Mine"}`, "＠はんたい>Mine", "Mineに対する申請の取り下げを認める。"}},
 		{exile.VoteResult{Withdrawn: own, Petition: voted(older), Oppositions: 1}, echoCase{"exile_oppose", `{"target_name":"Bad"}`, "＠はんたい>Bad", "Mineに対する申請の取り下げを認める。"}},
 		{exile.VoteResult{Withdrawn: own[:1], Petition: voted(newer), Oppositions: 1}, echoCase{"exile_oppose", `{"target_name":"Bad"}`, "＠はんたい>Bad", "Badの追放に反対だな。現在、賛成0票、反対1票だ。"}},

@@ -60,7 +60,6 @@ const (
 	DefaultLobbyTTL         = 30 * time.Minute
 	InactivityTimeout       = 1800 * time.Second
 	InactivitySleepDuration = 3600 * time.Second
-	KickActionWait          = 60 * time.Second
 )
 
 // Domain Errors.

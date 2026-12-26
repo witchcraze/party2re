@@ -258,6 +258,7 @@ func newMiscServices(
 		casinoRepo,
 		casino.WithDepartureRepository(casinoRepo),
 		casino.WithActionWait(soc.actionWait),
+		casino.WithKickWait(soc.kickWait),
 		casino.WithKickLog(soc.kickLog.Publish),
 		casino.WithTransactionProvider(core.txProvider),
 		casino.WithEconomy(core.economy),

@@ -85,7 +85,7 @@ func TestDepartureRecoveryProductionWiring(t *testing.T) {
 			}
 			assertKickRows(t, f, lobby, room, peer, 0)
 			got, err := pc.QueryForCommand(ctx, peer.ID, peer.PlayerID)
-			if err != nil || got.Snapshot.ActionWait <= playercontext.DefaultActionWait || len(got.Snapshot.Activities) != 0 {
+			if err != nil || got.Snapshot.ActionWait <= timer.DefaultKickWait || len(got.Snapshot.Activities) != 0 {
 				t.Fatalf("command preflight left the kick unfinished: %+v %v", got.Snapshot, err)
 			}
 			assertKickRows(t, f, lobby, room, peer, 1)
@@ -127,6 +127,9 @@ func TestPartyKickProductionWiring(t *testing.T) {
 	}
 	if _, err := f.cmbt.party.KickMember(ctx, created.Party.ID, f.char.ID, peer.ID); err != nil {
 		t.Fatal(err)
+	}
+	if wait, err := f.soc.timer.GetRemainingLock(ctx, timer.CategoryActionWait, peer.ID); err != nil || wait <= timer.DefaultKickWait {
+		t.Fatalf("kick wait %v, %v, want the configured wait", wait, err)
 	}
 	assertKickRows(t, f, placelog.QuestLobbyPlace, placelog.Place{Kind: placelog.KindQuestRoom, ID: created.Party.ID}, peer, 1)
 	scenes, err := replay.NewValkeyLobbySceneStore(client, party.DefaultLobbyTTL).Read(ctx, created.Party.ID)

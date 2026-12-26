@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/testutil/battletest"
@@ -209,7 +210,7 @@ func TestPvPKickMember(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 
-	t.Run("leader kick removes target without bet refund or exit hooks and sets 60s wait", func(t *testing.T) {
+	t.Run("leader kick removes target without bet refund or exit hooks and sets the configured wait", func(t *testing.T) {
 		now := time.Unix(1_700_000_000, 0).UTC()
 		charRepo := newMockCharRepo()
 		roomRepo := newMemoryRoomRepository()
@@ -223,6 +224,7 @@ func TestPvPKickMember(t *testing.T) {
 			pvp.WithPostBattleSettler(settler),
 			pvp.WithClock(func() time.Time { return now }),
 			pvp.WithActionWait(waits),
+			pvp.WithKickWait(90*time.Second),
 			pvp.WithTransactionProvider(txtest.Passthrough{}),
 		)
 		if err != nil {
@@ -264,8 +266,8 @@ func TestPvPKickMember(t *testing.T) {
 		if len(settler.Requests()) != 0 || hookCalls != 0 {
 			t.Fatalf("kick must not trigger exit side-effects: settler=%d hook=%d", len(settler.Requests()), hookCalls)
 		}
-		if !waits.waits[peer.ID].Equal(now.Add(pvp.KickActionWait)) {
-			t.Fatalf("peer wait = %v, want %v", waits.waits[peer.ID], now.Add(pvp.KickActionWait))
+		if !waits.waits[peer.ID].Equal(now.Add(90 * time.Second)) {
+			t.Fatalf("peer wait = %v, want %v", waits.waits[peer.ID], now.Add(90*time.Second))
 		}
 		detail, err := roomRepo.GetRoom(ctx, room.Room.ID)
 		if err != nil || len(detail.Members) != 1 || detail.Room.PrizePool != 200 {
@@ -344,11 +346,12 @@ func TestPvPKickMember(t *testing.T) {
 		}
 
 		waits.err = nil
+		pvp.WithKickWait(5 * time.Minute)(svc) // the committed kick keeps its deadline
 		if err := svc.RecoverCharacterDeparture(ctx, c2.ID); err != nil {
 			t.Fatalf("RecoverCharacterDeparture: %v", err)
 		}
-		if !waits.waits[c2.ID].Equal(now.Add(pvp.KickActionWait)) {
-			t.Fatalf("recovered wait = %v, want %v", waits.waits[c2.ID], now.Add(pvp.KickActionWait))
+		if !waits.waits[c2.ID].Equal(now.Add(timer.DefaultKickWait)) {
+			t.Fatalf("recovered wait = %v, want %v", waits.waits[c2.ID], now.Add(timer.DefaultKickWait))
 		}
 		if claim, err := svc.GetCharacterClaim(ctx, c2.ID); err != nil || claim != "" {
 			t.Fatalf("expected claim released after recovery, got %q err=%v", claim, err)

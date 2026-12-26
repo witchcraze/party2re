@@ -10,6 +10,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/random"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/placelog"
 )
@@ -68,6 +69,7 @@ type Service struct {
 	roomRepo         RoomRepository
 	departures       DepartureRepository
 	actionWait       ActionWaitWriter
+	kickWait         time.Duration
 	publishKick      placelog.KickPublisher
 	fullness         FullnessResetter
 	idleRoomSleep    SleepTimer
@@ -124,7 +126,7 @@ func NewService(repo Repository, opts ...Option) (*Service, error) {
 	if repo == nil {
 		return nil, errors.New("casino repository is required")
 	}
-	s := &Service{repo: repo, rng: random.Crypto()}
+	s := &Service{repo: repo, rng: random.Crypto(), kickWait: timer.DefaultKickWait}
 	for _, opt := range opts {
 		opt(s)
 	}

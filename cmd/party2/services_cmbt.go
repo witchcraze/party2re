@@ -139,6 +139,7 @@ func newCmbtServices(
 		pvp.WithTimerService(soc.timer),
 		pvp.WithActivityReader(core.activity),
 		pvp.WithActionWait(soc.actionWait),
+		pvp.WithKickWait(soc.kickWait),
 		pvp.WithKickLog(soc.kickLog.Publish),
 	)
 	if err != nil {
@@ -165,6 +166,7 @@ func newCmbtServices(
 		gvg.WithSleepTimer(soc.timer),
 		gvg.WithActivityReader(core.activity),
 		gvg.WithActionWait(soc.actionWait),
+		gvg.WithKickWait(soc.kickWait),
 		gvg.WithKickLog(soc.kickLog.Publish),
 	)
 	if err != nil {
@@ -238,6 +240,7 @@ func newCmbtServices(
 		party.WithChallengeStages(challengeLobbyStages{tiers: challengeTiers, hof: challengeHOF}),
 		party.WithDungeonStages(dungeonStages),
 		party.WithActionWait(soc.actionWait),
+		party.WithKickWait(soc.kickWait),
 		party.WithKickLog(partyKicks.Publish),
 	)
 	if err != nil {
@@ -271,7 +274,7 @@ func newCmbtServices(
 	}
 	shared := runhost.Common{
 		Characters: core.charRepo, Inventories: core.invRepo, Builder: battleAdapter, Settler: battleAdapter, Appearances: appearances,
-		Jobs: core.jobCatalog, Penalty: soc.timer, Activity: core.activity, ActionWait: soc.actionWait, PublishKick: soc.kickLog.Publish, Clock: adventure.RealClock{},
+		Jobs: core.jobCatalog, Penalty: soc.timer, Activity: core.activity, ActionWait: soc.actionWait, KickWait: soc.kickWait, PublishKick: soc.kickLog.Publish, Clock: adventure.RealClock{},
 		JobAssetRunner: core.economy, JobAssetDepots: econ.depotRepo, JobAssetEquipment: econ.equipRepo,
 	}
 	// A waiting room's log opens its run's log (_battle.cgi:20).

@@ -36,7 +36,7 @@ func TestIdentityDeletionPreservesSurvivingMailboxCopies(t *testing.T) {
 		if mutate != nil {
 			mutate(&l)
 		}
-		if err := homes.CreateLetter(ctx, l, 100); err != nil {
+		if err := homes.CreateLetter(ctx, l, 100, home.DefaultLetterWait); err != nil {
 			t.Fatal(err)
 		}
 		return l
@@ -190,7 +190,7 @@ func TestCharacterDeletionRacingLetterDelivery(t *testing.T) {
 					ID: id.New(), SenderCharacterID: s.ID, SenderName: s.Name,
 					RecipientCharacterID: target.ID, RecipientName: target.Name,
 					Content: "race", Color: "#000000", CreatedAt: time.Now().UTC(),
-				}, 30)
+				}, 30, home.DefaultLetterWait)
 				if errors.Is(err, home.ErrCharacterNotFound) {
 					return nil
 				}

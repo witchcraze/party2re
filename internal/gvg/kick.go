@@ -23,6 +23,15 @@ func WithActionWait(writer ActionWaitWriter) Option {
 	}
 }
 
+// WithKickWait overrides timer.DefaultKickWait for new kicks; a non-positive wait is ignored.
+func WithKickWait(wait time.Duration) Option {
+	return func(s *Service) {
+		if wait > 0 {
+			s.kickWait = wait
+		}
+	}
+}
+
 // WithKickLog configures the publisher of a kick's lobby and room rows.
 func WithKickLog(publish placelog.KickPublisher) Option {
 	return func(s *Service) {
@@ -32,7 +41,7 @@ func WithKickLog(publish placelog.KickPublisher) Option {
 
 type kickPublication struct {
 	LeaderID, TargetID, JoinID string
-	Until                      time.Time
+	OccurredAt, Until          time.Time
 	Result                     KickResult
 }
 
@@ -45,11 +54,11 @@ type kickReceipt struct {
 
 // expiry is that of the room saved with the kick, so the claim on the rows
 // outlasts every room that still names it.
-func (r kickReceipt) expiry() time.Time { return r.Until.Add(DefaultLobbyTTL - KickActionWait) }
+func (r kickReceipt) expiry() time.Time { return r.OccurredAt.Add(DefaultLobbyTTL) }
 
 // KickMember is the leader's pre-start ＠きっく (_skill.cgi:796–837). Under the
 // room lock and the run host's waiting-lobby boundary it removes the target
-// with the 60-second action wait. Unlike ＠にげる it settles no exit and keeps
+// with the kick wait. Unlike ＠にげる it settles no exit and keeps
 // the target's join GP in the pool. A committed first かいし rejects it.
 // Transaction: WithWaitingLobby. Lock Order: runs(0) -> gvg_exit_claims(0) -> characters(2).
 func (s *Service) KickMember(ctx context.Context, roomID, leaderID, targetID string) (KickResult, error) {
@@ -119,7 +128,7 @@ func (s *Service) kickMember(ctx context.Context, roomID, leaderID, targetID str
 			now := time.Now().UTC()
 			detail.Room.kick = &kickPublication{
 				LeaderID: leaderID, TargetID: targetID, JoinID: target.JoinID,
-				Until:  now.Add(KickActionWait),
+				OccurredAt: now, Until: now.Add(s.kickWait),
 				Result: KickResult{RoomName: detail.Room.Name, LeaderName: detail.Room.LeaderName, LeaderColor: leader.characterColor, TargetName: target.CharacterName},
 			}
 			removeMemberAndTransferLeader(&detail, targetID, false)
@@ -206,7 +215,7 @@ func (s *Service) finishKick(ctx context.Context, detail *RoomDetail, awaitingRe
 			LeaderColor: pending.Result.LeaderColor,
 			TargetID:    pending.TargetID,
 			TargetName:  pending.Result.TargetName,
-			OccurredAt:  pending.Until.Add(-KickActionWait),
+			OccurredAt:  pending.OccurredAt,
 		})
 	}
 	detail.Room.kick = nil

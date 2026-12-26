@@ -14,7 +14,9 @@ import (
 	"unicode"
 
 	"github.com/witchcraze/party2re/internal/api/http"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/database"
+	"github.com/witchcraze/party2re/internal/exile"
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/placelog"
@@ -46,13 +48,17 @@ type Config struct {
 		CompanionPhraseLimit int
 		LetterLogLimit       int
 		LetterMaxLength      int
+		LetterWait           time.Duration
 		SleepBase            time.Duration
 	}
+	Exile    exile.Waits
 	PlaceLog placelog.Config
 	// PlaceMemberTTL is the legacy $limit_member_time.
 	PlaceMemberTTL time.Duration
 	// ActionWait is the legacy $act_time applied after successful commands.
 	ActionWait time.Duration
+	// KickWait is the action wait a kick imposes.
+	KickWait time.Duration
 	// RescuePenalty is the sleep a rescue adds.
 	RescuePenalty time.Duration
 	// InactivityRetention is the legacy $auto_delete_day; zero disables inactivity deletion.
@@ -132,19 +138,27 @@ func ConfigFromEnv() (Config, error) {
 			CompanionPhraseLimit int
 			LetterLogLimit       int
 			LetterMaxLength      int
+			LetterWait           time.Duration
 			SleepBase            time.Duration
 		}{
 			CompanionPhraseLimit: resolvePositiveInt("PARTY2_HOME_COMPANION_PHRASE_LIMIT", os.Getenv("PARTY2_HOME_COMPANION_PHRASE_LIMIT"), home.DefaultCompanionPhraseLimit),
 			LetterLogLimit:       resolvePositiveInt("PARTY2_HOME_LETTER_LOG_LIMIT", os.Getenv("PARTY2_HOME_LETTER_LOG_LIMIT"), home.DefaultLetterLogLimit),
 			LetterMaxLength:      resolvePositiveInt("PARTY2_HOME_LETTER_MAX_LENGTH", os.Getenv("PARTY2_HOME_LETTER_MAX_LENGTH"), home.DefaultLetterMaxLength),
+			LetterWait:           resolvePeriod("PARTY2_HOME_LETTER_WAIT_SECONDS", os.Getenv("PARTY2_HOME_LETTER_WAIT_SECONDS"), home.DefaultLetterWait, time.Second),
 			SleepBase:            sleepBase,
 		},
-		ActionWait: time.Duration(resolvePositiveInt("PARTY2_ACTION_WAIT_SECONDS", os.Getenv("PARTY2_ACTION_WAIT_SECONDS"), int(playercontext.DefaultActionWait/time.Second))) * time.Second,
+		Exile: exile.Waits{
+			GuiltySleep:    resolvePeriod("PARTY2_EXILE_GUILTY_SLEEP_SECONDS", os.Getenv("PARTY2_EXILE_GUILTY_SLEEP_SECONDS"), exile.DefaultWaits().GuiltySleep, time.Second),
+			AcquittalSleep: resolvePeriod("PARTY2_EXILE_ACQUITTAL_SLEEP_SECONDS", os.Getenv("PARTY2_EXILE_ACQUITTAL_SLEEP_SECONDS"), exile.DefaultWaits().AcquittalSleep, time.Second),
+			CancelWait:     resolvePeriod("PARTY2_EXILE_CANCEL_WAIT_SECONDS", os.Getenv("PARTY2_EXILE_CANCEL_WAIT_SECONDS"), exile.DefaultWaits().CancelWait, time.Second),
+		},
+		ActionWait: resolvePeriod("PARTY2_ACTION_WAIT_SECONDS", os.Getenv("PARTY2_ACTION_WAIT_SECONDS"), playercontext.DefaultActionWait, time.Second),
+		KickWait:   resolvePeriod("PARTY2_KICK_WAIT_SECONDS", os.Getenv("PARTY2_KICK_WAIT_SECONDS"), timer.DefaultKickWait, time.Second),
 		PlaceLog: placelog.Config{
 			Limit: resolvePositiveInt("PARTY2_PLACE_LOG_LIMIT", os.Getenv("PARTY2_PLACE_LOG_LIMIT"), placelog.DefaultLimit),
-			TTL:   time.Duration(resolvePositiveInt("PARTY2_PLACE_LOG_TTL_HOURS", os.Getenv("PARTY2_PLACE_LOG_TTL_HOURS"), int(placelog.DefaultTTL/time.Hour))) * time.Hour,
+			TTL:   resolvePeriod("PARTY2_PLACE_LOG_TTL_HOURS", os.Getenv("PARTY2_PLACE_LOG_TTL_HOURS"), placelog.DefaultTTL, time.Hour),
 		},
-		PlaceMemberTTL:      time.Duration(resolvePositiveInt("PARTY2_PLACE_MEMBER_SECONDS", os.Getenv("PARTY2_PLACE_MEMBER_SECONDS"), int(placelog.DefaultMemberTTL/time.Second))) * time.Second,
+		PlaceMemberTTL:      resolvePeriod("PARTY2_PLACE_MEMBER_SECONDS", os.Getenv("PARTY2_PLACE_MEMBER_SECONDS"), placelog.DefaultMemberTTL, time.Second),
 		RescuePenalty:       rescuePenalty,
 		InactivityRetention: inactivityRetention,
 	}, nil
@@ -216,6 +230,19 @@ func resolvePositiveInt(name, raw string, def int) int {
 		return def
 	}
 	return parsed
+}
+
+// maxPeriod keeps configured periods representable as durations and as absolute deadlines.
+const maxPeriod = math.MaxInt32 * time.Second
+
+// resolvePeriod is resolvePositiveInt for a period in whole units up to maxPeriod.
+func resolvePeriod(name, raw string, def, unit time.Duration) time.Duration {
+	n := resolvePositiveInt(name, raw, int(def/unit))
+	if n > int(maxPeriod/unit) {
+		slog.Warn("invalid "+name+"; using default", slog.Int("value", n), slog.Int("default", int(def/unit)))
+		return def
+	}
+	return time.Duration(n) * unit
 }
 
 func configureLogging(w io.Writer, rawLevel string) logging.Logger {
