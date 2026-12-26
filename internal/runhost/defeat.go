@@ -187,7 +187,20 @@ func defeatFact(actor, target *corebattle.LifetimeActor, status corebattle.Statu
 		food := foodID == "item-077" || foodID == "item-77"
 		dragonSet := actor.Gear != nil && actor.Gear.WeaponID == "weapon-36" && actor.Gear.ArmorID == "armor-39"
 		chance := battle.CalculateTamePar(strong, actor.Jobs.JobID, food, blessing == battle.BlessingMonster, dragonSet, status == corebattle.StatusCapture)
-		fact.Capture = rng.Float64()*200 < chance
+		// Consume the capture draw before checking uploaded icons to match _battle.cgi:241.
+		fact.Capture = rng.Float64()*200 < chance && !isUploadedIcon(target.Icon)
 	}
 	return fact
+}
+
+// isUploadedIcon matches legacy _is_upload_icon (_battle.cgi:1824–1834) and
+// uploaded/external player avatar references so they are never captured.
+func isUploadedIcon(icon string) bool {
+	icon = strings.TrimSpace(icon)
+	return icon == "upload" ||
+		strings.HasPrefix(icon, "upload/") ||
+		strings.HasPrefix(icon, "upload_") ||
+		strings.HasPrefix(icon, "https://") ||
+		strings.HasPrefix(icon, "http://") ||
+		strings.HasPrefix(icon, "data:")
 }

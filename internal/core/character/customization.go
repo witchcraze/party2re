@@ -87,8 +87,14 @@ func ParseJobNumber(jobID string) (int, bool) {
 // JobAppearance derives the default job appearance asset ID ("job_<n>_<sex>")
 // from jobID and gender (docs/architecture/content-data.md).
 func JobAppearance(jobID string, gender Gender) string {
+	if !gender.Valid() {
+		return ""
+	}
+	if jobID == "starter" {
+		return fmt.Sprintf("job_0_%s", gender)
+	}
 	num, ok := ParseJobNumber(jobID)
-	if !ok || !gender.Valid() {
+	if !ok {
 		return ""
 	}
 	return fmt.Sprintf("job_%d_%s", num, gender)
