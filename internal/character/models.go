@@ -32,7 +32,7 @@ var (
 	ErrInvalidGender             = corecharacter.ErrInvalidGender
 	ErrGenderIncompatibleWithJob = errors.New("gender is incompatible with current job")
 	ErrUnknownBioField           = errors.New("unknown profile field")
-	ErrBioValueInvalid           = errors.New("profile field contains ; < or >")
+	ErrBioValueInvalid           = errors.New("profile field contains ; < > & , or \"")
 	ErrBioValueTooLong           = errors.New("bio field value exceeds maximum length of 160 characters")
 	ErrInvalidAvatarURL          = errors.New("invalid avatar URL: must be https://i.imgur.com/<5-10 alphanumerics>.gif")
 	ErrForbidden                 = errors.New("forbidden: character does not belong to authenticated player")
