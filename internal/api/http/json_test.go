@@ -305,6 +305,8 @@ func TestCheckTextParams(t *testing.T) {
 		{raw: `{"body":"a\u202eb"}`, wantFail: true},
 		{raw: `{"name":["ok","a\u200bb"]}`, wantFail: true},
 		{raw: `{"name":[{"id":"a\u0085b"}]}`, wantFail: true},
+		{raw: `{"phrase":"a\u2028b"}`, wantFail: true},
+		{raw: `{"phrase":"a\u2029b"}`, wantFail: true},
 		{raw: `{"name":"Z\u20D0\u20D1\u20D2"}`, wantFail: true},
 		{raw: "{\"name\":\"\xff\"}", wantFail: true},
 		{raw: `{"name":"a\uD800b"}`, wantFail: true},
@@ -331,7 +333,7 @@ func TestCheckTextParamsVerbatim(t *testing.T) {
 	if got, err := checkTextParams(kept, false); err != nil || string(got) != string(kept) {
 		t.Fatalf("got %s, %v", got, err)
 	}
-	for _, raw := range []string{`{"a":"x\ny"}`, `{"a":["x\u0000"]}`, `{"a":"x\u200by"}`, `{"a":{"b":"x\u202ey"}}`, `{"a":"e\u0301\u0301\u0301\u0301\u0301\u0301"}`, `{"a":"x"} 1`} {
+	for _, raw := range []string{`{"a":"x\ny"}`, `{"a":["x\u0000"]}`, `{"a":"x\u2028y"}`, `{"a":"x\u2029y"}`, `{"a":"x\u200by"}`, `{"a":{"b":"x\u202ey"}}`, `{"a":"e\u0301\u0301\u0301\u0301\u0301\u0301"}`, `{"a":"x"} 1`} {
 		if got, err := checkTextParams(json.RawMessage(raw), false); err == nil {
 			t.Errorf("accepted %s as %s", raw, got)
 		}

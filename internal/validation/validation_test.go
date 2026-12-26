@@ -141,6 +141,20 @@ func TestValidateSingleLine(t *testing.T) {
 			wantOutput: "",
 		},
 		{
+			name:       "contains Unicode line separator U+2028",
+			input:      "a\u2028b",
+			maxRunes:   20,
+			wantErr:    validation.ErrControlCharacter,
+			wantOutput: "",
+		},
+		{
+			name:       "contains Unicode paragraph separator U+2029",
+			input:      "a\u2029b",
+			maxRunes:   20,
+			wantErr:    validation.ErrControlCharacter,
+			wantOutput: "",
+		},
+		{
 			name:       "contains zero-width non-joiner",
 			input:      "Invisible\u200CChar",
 			maxRunes:   20,
@@ -229,6 +243,8 @@ func TestCheckText(t *testing.T) {
 		{"rejects tab", "a\tb", validation.ErrControlCharacter},
 		{"rejects other controls", "a\x07b", validation.ErrControlCharacter},
 		{"rejects C1 control", "a\u0085b", validation.ErrControlCharacter},
+		{"rejects Unicode line separator U+2028", "a\u2028b", validation.ErrControlCharacter},
+		{"rejects Unicode paragraph separator U+2029", "a\u2029b", validation.ErrControlCharacter},
 		{"rejects zero-width", "a\u200bb", validation.ErrZeroWidth},
 		{"rejects bidi override", "a\u202eb", validation.ErrBidiOverride},
 		{"rejects zalgo", "Z\u20D0\u20D1\u20D2", validation.ErrZalgo},
@@ -1006,6 +1022,18 @@ func TestValidateMultiLine(t *testing.T) {
 		{
 			name:     "rejects NUL control character",
 			input:    "Line 1\nLine\x002",
+			maxRunes: 100,
+			wantErr:  validation.ErrControlCharacter,
+		},
+		{
+			name:     "rejects Unicode line separator U+2028",
+			input:    "Line 1\nLine\u20282",
+			maxRunes: 100,
+			wantErr:  validation.ErrControlCharacter,
+		},
+		{
+			name:     "rejects Unicode paragraph separator U+2029",
+			input:    "Line 1\nLine\u20292",
 			maxRunes: 100,
 			wantErr:  validation.ErrControlCharacter,
 		},
