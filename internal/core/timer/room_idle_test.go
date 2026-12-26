@@ -22,3 +22,11 @@ func TestRoomIdle(t *testing.T) {
 		}
 	}
 }
+
+func TestRoomIdleRetention(t *testing.T) {
+	for timeout, want := range map[time.Duration]time.Duration{0: 24 * time.Hour, 48 * time.Hour: 49*time.Hour + 30*time.Minute} {
+		if got := (timer.RoomIdle{Timeout: timeout}).Retention(); got != want {
+			t.Errorf("retention for a %v timeout = %v, want %v", timeout, got, want)
+		}
+	}
+}

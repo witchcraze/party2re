@@ -34,3 +34,10 @@ func (r RoomIdle) OrDefault() RoomIdle {
 func (r RoomIdle) SafetyTTL() time.Duration {
 	return r.OrDefault().Timeout + idleSafetyMargin
 }
+
+// Retention is how long an ended room's or run's records stay for a late retry
+// (decision #2891): overnight, and never shorter than the stored state above,
+// so a stale roster cannot repeat an exit whose record is gone.
+func (r RoomIdle) Retention() time.Duration {
+	return max(24*time.Hour, r.SafetyTTL())
+}

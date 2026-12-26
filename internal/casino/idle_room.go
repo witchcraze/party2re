@@ -14,6 +14,7 @@ import (
 const (
 	idleRoomBatchSize = 50
 	idleDeferTimeout  = 5 * time.Second
+	retireBatchSize   = 500
 )
 
 // ActivityReader reads each member's persisted last gameplay save.
@@ -41,7 +42,8 @@ func WithRoomIdle(idle timer.RoomIdle) Option {
 	return func(s *Service) { s.idle = idle.OrDefault() }
 }
 
-// PurgeIdleRooms applies the legacy abandonment penalty before removing the roster.
+// PurgeIdleRooms applies the legacy abandonment penalty before removing the roster,
+// and retires departure receipts no retry needs any more.
 func (s *Service) PurgeIdleRooms(ctx context.Context) error {
 	return s.purgeIdleRooms(ctx, time.Now())
 }
@@ -83,6 +85,11 @@ func (s *Service) purgeIdleRooms(ctx context.Context, now time.Time) error {
 		})
 		if err != nil {
 			errs = append(errs, fmt.Errorf("purge casino room %s: %w", roomID, err), s.deferIdleRoom(ctx, roomID, cutoff))
+		}
+	}
+	if s.departures != nil && ctx.Err() == nil {
+		if err := s.departures.RetireDepartures(ctx, s.idle.Retention(), retireBatchSize); err != nil {
+			errs = append(errs, fmt.Errorf("retire casino departures: %w", err))
 		}
 	}
 	return errors.Join(errs...)

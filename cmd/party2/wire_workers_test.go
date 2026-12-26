@@ -255,6 +255,16 @@ func TestRegisterWorkers_WiresProductionReconcilersOnIsolatedStores(t *testing.T
 	`); err != nil {
 		t.Fatal(err)
 	}
+	leaver, err := database.CreateTestCharacter(ctx, db, "Leaver")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO casino_departures (room_id, version, updated_at) VALUES ('expired', 1, NOW(6) - INTERVAL 25 HOUR)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO gvg_exit_claims (room_id, character_id, join_id, created_at) VALUES ('expired', ?, 'join', NOW() - INTERVAL 25 HOUR)`, leaver.ID); err != nil {
+		t.Fatal(err)
+	}
 
 	workerCtx, stop := context.WithCancel(ctx)
 	done := make(chan struct{})
@@ -272,10 +282,11 @@ func TestRegisterWorkers_WiresProductionReconcilersOnIsolatedStores(t *testing.T
 	tick := time.NewTicker(25 * time.Millisecond)
 	defer tick.Stop()
 	for {
-		var decayRuns, expiredNews int
+		var decayRuns, expiredRows int
 		if err := db.QueryRowContext(ctx, `
 			SELECT (SELECT COUNT(*) FROM guild_point_decay_runs), (SELECT COUNT(*) FROM news_articles WHERE id = 'expired')
-		`).Scan(&decayRuns, &expiredNews); err != nil {
+				+ (SELECT COUNT(*) FROM casino_departures) + (SELECT COUNT(*) FROM gvg_exit_claims)
+		`).Scan(&decayRuns, &expiredRows); err != nil {
 			stop()
 			<-done
 			t.Fatal(err)
@@ -296,7 +307,7 @@ func TestRegisterWorkers_WiresProductionReconcilersOnIsolatedStores(t *testing.T
 			}
 		}
 		mu.Unlock()
-		if decayRuns > 0 && expiredNews == 0 && allKeys {
+		if decayRuns > 0 && expiredRows == 0 && allKeys {
 			break
 		}
 		select {
@@ -304,7 +315,7 @@ func TestRegisterWorkers_WiresProductionReconcilersOnIsolatedStores(t *testing.T
 			stop()
 			<-done
 			mu.Lock()
-			t.Fatalf("worker did not invoke expected production reconcilers: decayRuns=%d expiredNews=%d seenKeys=%v", decayRuns, expiredNews, seenKeys)
+			t.Fatalf("worker did not invoke expected production reconcilers: decayRuns=%d expiredRows=%d seenKeys=%v", decayRuns, expiredRows, seenKeys)
 		case <-tick.C:
 		}
 	}

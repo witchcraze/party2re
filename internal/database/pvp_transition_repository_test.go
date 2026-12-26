@@ -3,6 +3,7 @@ package database
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"slices"
 	"testing"
@@ -66,6 +67,7 @@ func TestPvPTransitionRepository_ListOverdueRoomsCursor(t *testing.T) {
 		{RoomID: "null-b"},
 		{RoomID: "t1-a", LastActivityAt: t1},
 		{RoomID: "t1-b", LastActivityAt: t1},
+		{RoomID: "unclaimed", LastActivityAt: t1}, // every member was deleted
 		{RoomID: "t2-a", LastActivityAt: t2},
 		{RoomID: "fresh-pending", LastActivityAt: fresh},
 	}
@@ -86,5 +88,62 @@ func TestPvPTransitionRepository_ListOverdueRoomsCursor(t *testing.T) {
 
 	if !slices.Equal(collected, wantOrder) {
 		t.Fatalf("paginated overdue rooms = %+v, want %+v", collected, wantOrder)
+	}
+}
+
+// An ended room leaves no row, and neither a repeated acknowledgement nor a writer
+// that read the room before it ended can bring it back.
+func TestPvPTransitionRepository_EndedRoomLeavesNoRow(t *testing.T) {
+	db := CreateTestDatabase(t, "players", "characters", "character_depots", "pvp_room_transitions", "pvp_character_claims")
+	repo, err := NewPvPTransitionRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	c, err := CreateTestCharacter(ctx, db, "pvp-ended")
+	if err != nil {
+		t.Fatal(err)
+	}
+	charged := 0
+	commit := func(version int, kind pvp.TransitionKind, status string) error {
+		tr := pvp.Transition{Version: version, Kind: kind, ActorID: c.ID, Pending: true, Detail: pvp.RoomDetail{Room: pvp.ColosseumRoom{ID: "room", Status: status}}}
+		if kind == pvp.TransitionCreate {
+			tr.AddedID = c.ID
+		} else {
+			tr.RemovedIDs = []string{c.ID}
+		}
+		return repo.CommitTransition(ctx, tr, func(context.Context) error { charged++; return nil })
+	}
+	if err := commit(1, pvp.TransitionCreate, pvp.StatusRecruiting); err != nil {
+		t.Fatal(err)
+	}
+	if settled, err := repo.AcknowledgeTransition(ctx, "room", 1); err != nil || !settled {
+		t.Fatalf("acknowledge the creation = %v, %v", settled, err)
+	}
+	if err := commit(2, pvp.TransitionDisband, pvp.StatusDisbanded); err != nil {
+		t.Fatal(err)
+	}
+	// Unpublished, the ended room still holds its member and its deadline.
+	if claim, err := repo.FindCharacterClaim(ctx, c.ID); err != nil || claim != "room" {
+		t.Fatalf("claim before the acknowledgement = %q, %v", claim, err)
+	}
+	if settled, err := repo.AcknowledgeTransition(ctx, "room", 2); err != nil || !settled {
+		t.Fatalf("acknowledge the end = %v, %v", settled, err)
+	}
+
+	if settled, err := repo.AcknowledgeTransition(ctx, "room", 2); settled || !errors.Is(err, pvp.ErrTransitionConflict) {
+		t.Fatalf("second acknowledgement = %v, %v, want ErrTransitionConflict", settled, err)
+	}
+	for _, version := range []int{2, 3} {
+		if err := commit(version, pvp.TransitionDisband, pvp.StatusDisbanded); !errors.Is(err, pvp.ErrTransitionConflict) {
+			t.Fatalf("late version %d = %v, want ErrTransitionConflict", version, err)
+		}
+	}
+	var rows int
+	if err := db.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM pvp_room_transitions) + (SELECT COUNT(*) FROM pvp_character_claims)`).Scan(&rows); err != nil {
+		t.Fatal(err)
+	}
+	if rows != 0 || charged != 2 {
+		t.Fatalf("%d rows left and %d mutations, want 0 and 2", rows, charged)
 	}
 }

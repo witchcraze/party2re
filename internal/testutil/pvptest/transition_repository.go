@@ -58,7 +58,7 @@ func (r *MemoryTransitionRepository) CommitTransition(ctx context.Context, t pvp
 			return err
 		}
 	}
-	if previous.Version+1 != t.Version || previous.Pending || !pvp.CanTransitionFrom(previous.Detail.Room.Status, t.Kind) {
+	if previous.Version+1 != t.Version || previous.Pending {
 		return pvp.ErrTransitionConflict
 	}
 	last := previous.LastActivityAt
@@ -92,17 +92,10 @@ func (r *MemoryTransitionRepository) ListOverdueRooms(_ context.Context, cutoff 
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	var due []pvp.OverdueCursor
-	seen := make(map[string]bool)
-	for _, roomID := range r.claims {
-		if seen[roomID] {
-			continue
-		}
-		seen[roomID] = true
+	for roomID, data := range r.states {
 		var t pvp.Transition
-		if data := r.states[roomID]; len(data) > 0 {
-			if err := json.Unmarshal(data, &t); err != nil {
-				return nil, err
-			}
+		if err := json.Unmarshal(data, &t); err != nil {
+			return nil, err
 		}
 		if t.LastActivityAt.IsZero() {
 			t.LastActivityAt = t.Detail.Room.CreatedAt
@@ -125,8 +118,10 @@ func (r *MemoryTransitionRepository) AcknowledgeTransition(_ context.Context, ro
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	var t pvp.Transition
-	if err := json.Unmarshal(r.states[roomID], &t); err != nil {
-		return false, err
+	if data := r.states[roomID]; len(data) > 0 {
+		if err := json.Unmarshal(data, &t); err != nil {
+			return false, err
+		}
 	}
 	if t.Version != version {
 		return false, pvp.ErrTransitionConflict
@@ -138,6 +133,10 @@ func (r *MemoryTransitionRepository) AcknowledgeTransition(_ context.Context, ro
 		if r.claims[characterID] == roomID {
 			delete(r.claims, characterID)
 		}
+	}
+	if t.Detail.Room.Status == pvp.StatusDisbanded {
+		delete(r.states, roomID)
+		return true, nil
 	}
 	t.Pending = false
 	data, err := json.Marshal(t)

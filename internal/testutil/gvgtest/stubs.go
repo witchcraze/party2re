@@ -4,6 +4,7 @@ import (
 	"context"
 	"maps"
 	"sync"
+	"time"
 
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/testutil/battletest"
@@ -30,12 +31,12 @@ func WithStubs() gvg.Option {
 // failed transaction unless it is also the service's TransactionProvider.
 type MemoryExitClaims struct {
 	mu     sync.Mutex
-	claims map[[3]string]gvg.ExitClaimState
+	claims map[[3]string]bool
 }
 
 // NewMemoryExitClaims creates an empty claim repository.
 func NewMemoryExitClaims() *MemoryExitClaims {
-	return &MemoryExitClaims{claims: make(map[[3]string]gvg.ExitClaimState)}
+	return &MemoryExitClaims{claims: make(map[[3]string]bool)}
 }
 
 // RunInTx restores the claims when fn fails. It isolates nothing.
@@ -52,24 +53,22 @@ func (r *MemoryExitClaims) RunInTx(ctx context.Context, fn func(context.Context)
 	return err
 }
 
-func (r *MemoryExitClaims) FindRoomExitClaim(_ context.Context, roomID, characterID, joinID string) (gvg.ExitClaimState, error) {
+func (r *MemoryExitClaims) HasRoomExitClaim(_ context.Context, roomID, characterID, joinID string) (bool, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.claims[[3]string{roomID, characterID, joinID}], nil
 }
 
-func (r *MemoryExitClaims) ClaimRoomExitForUpdate(_ context.Context, roomID, characterID, joinID string) (gvg.ExitClaimState, error) {
+func (r *MemoryExitClaims) ClaimRoomExit(_ context.Context, roomID, characterID, joinID string) (bool, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	key := [3]string{roomID, characterID, joinID}
-	before := r.claims[key]
-	r.claims[key] = gvg.ExitClaimState{AlreadyClaimed: true, DeliveryDone: before.DeliveryDone}
-	return before, nil
+	claimed := !r.claims[key]
+	r.claims[key] = true
+	return claimed, nil
 }
 
-func (r *MemoryExitClaims) MarkExitDeliveryDone(_ context.Context, roomID, characterID, joinID string) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.claims[[3]string{roomID, characterID, joinID}] = gvg.ExitClaimState{AlreadyClaimed: true, DeliveryDone: true}
+// RetireExitClaims keeps every claim; the SQL adapter's tests cover retirement.
+func (r *MemoryExitClaims) RetireExitClaims(context.Context, time.Duration, int) error {
 	return nil
 }

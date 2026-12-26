@@ -511,10 +511,7 @@ func TestRunHandoffAfterAnInterruptedDeparture(t *testing.T) {
 		t.Fatal(err)
 	}
 	leaver := d.Members[2]
-	if _, err := f.gvgDB.ClaimRoomExitForUpdate(ctx, f.roomID, leaver.CharacterID, leaver.JoinID); err != nil {
-		t.Fatal(err)
-	}
-	if err := f.gvgDB.MarkExitDeliveryDone(ctx, f.roomID, leaver.CharacterID, leaver.JoinID); err != nil {
+	if _, err := f.gvgDB.ClaimRoomExit(ctx, f.roomID, leaver.CharacterID, leaver.JoinID); err != nil {
 		t.Fatal(err)
 	}
 	entry, err := f.start(0)
@@ -554,9 +551,9 @@ func TestRunLobbyExitAfterAnUnpublishedHandoff(t *testing.T) {
 		t.Fatal(err)
 	}
 	after, _ := f.chars.FindByID(ctx, b)
-	claim, err := f.gvgDB.FindRoomExitClaim(ctx, f.roomID, b, d.Members[1].JoinID)
-	if err != nil || claim.AlreadyClaimed || after.Tired != before.Tired {
-		t.Fatal("a handed-off member settled a lobby exit", claim, err, after.Tired)
+	claimed, err := f.gvgDB.HasRoomExitClaim(ctx, f.roomID, b, d.Members[1].JoinID)
+	if err != nil || claimed || after.Tired != before.Tired {
+		t.Fatal("a handed-off member settled a lobby exit", claimed, err, after.Tired)
 	}
 	if _, err := f.rooms.GetRoom(ctx, f.roomID); !errors.Is(err, gvg.ErrRoomNotFound) {
 		t.Fatal("handed-off room survived", err)
@@ -756,8 +753,8 @@ func TestRunKickAndFirstKaishiApplyOnce(t *testing.T) {
 		if len(r.Roster) != 2 || r.Actor(target) != nil || r.Pool != 4 {
 			t.Fatal("handoff after a kick", r.Roster, r.Pool)
 		}
-		if claim, err := f.gvgDB.FindRoomExitClaim(ctx, f.roomID, target, ""); err != nil || claim.AlreadyClaimed {
-			t.Fatal("a kick claimed an exit", claim, err)
+		if claimed, err := f.gvgDB.HasRoomExitClaim(ctx, f.roomID, target, ""); err != nil || claimed {
+			t.Fatal("a kick claimed an exit", claimed, err)
 		}
 	})
 	t.Run("かいし racing a kick", func(t *testing.T) {

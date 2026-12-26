@@ -60,7 +60,9 @@ or adding sleep; when `now` is past `last_activity_at` plus the timeout, cleanup
 forfeiture, the SQL wake obligation, and each member's fixed sleep deadline from `last_gameplay_at`
 before deleting Valkey keys and extending unexpired sleep locks (preserving longer sleep).
 Home observes unacknowledged PvP timeout obligations so timer publication
-failure cannot allow premature wake. Multi-instance room-lease guarantees remain
+failure cannot allow premature wake. Acknowledging the end of a room deletes its
+SQL row (decision #4648): room IDs are never reused, so a late writer finds no
+version to continue, and a repeated exit is told that the room is gone. Multi-instance room-lease guarantees remain
 unresolved in [#1574](https://github.com/witchcraze/party2re/issues/1574).
 
 ### GvG lobby publication
@@ -97,18 +99,12 @@ under the room lock on commands and `POST /actions`; owned GETs leave pending
 recovery to commands (`ErrDepartureRecovery`). Multi-instance room lease fencing
 remains tracked in [#1574](https://github.com/witchcraze/party2re/issues/1574).
 
-**Casino inactivity** belongs to the scheduled worker. Before deleting an idle
-room, the sweep computes each non-spectator participant's sleep deadline from
-`character_activity.last_gameplay_at`, matching quest/match rooms
-(falling back to room action/join time when no gameplay save exists), locks them in
-ascending character ID order inside a SQL transaction, records
-`characters.pending_wake = true` (including participants whose sleep
-has already elapsed), publishes any unexpired `CategorySleep` timer via
-`ExtendLockUntil` while holding the row locks so a longer sleep wins and early
-Wake stays blocked, and commits before removing the room. Failures before commit roll back `pending_wake` and retain the roster for
-retry; if Valkey `DeleteRoom` fails after the SQL commit, a retry may re-set
-`pending_wake` for an already-elapsed participant who woke in between (Casino
-rooms have no SQL coordination row or exit-claim table).
+**Casino inactivity** belongs to the scheduled worker. Sleep counts from each
+participant's `character_activity.last_gameplay_at`, as in quest and match rooms, or
+from their room activity without a gameplay save. The wake obligation and the sleep
+timer are written before the room is removed, so a failure retries with the same
+roster. If only the room's deletion fails, the retry may set the obligation again for
+a participant who already woke, because Casino rooms record no exit per member.
 
 ## Run host: durable command boundary (#1325)
 
@@ -184,8 +180,10 @@ Unsupported encodings and store errors fail closed.
 **Retention (decision #2891).** Disposed runs and unadmitted lobby rows keep
 admission and receipts for 24 hours for overnight acknowledgement recovery and
 to outlast the lobby TTL. The idle sweep retires them in bounded batches, leaving
-live, retained and timer-pending runs alone. Recipient rows carrying unpaid
-earnings or active penalties survive retirement. Solo starts deduplicate by
+live, retained and timer-pending runs alone, and runs whose penalties have not
+ended. Recipient rows with unpaid earnings survive retirement. Casino departure
+receipts and GvG exit claims stay for the same period (decision #4799), which
+outlasts any Valkey roster that could repeat the exit. Solo starts deduplicate by
 start key during retention. Fresh run identities after retirement avoid both
 collisions with retired commands or Replay sources and a client-visible
 generation token (decision #3385).

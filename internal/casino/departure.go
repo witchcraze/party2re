@@ -45,6 +45,9 @@ type DepartureRepository interface {
 	// AcknowledgeDeparture reports whether this call settled the pending
 	// departure; false without an error means another call already had.
 	AcknowledgeDeparture(context.Context, string, int) (bool, error)
+	// RetireDepartures deletes up to limit published receipts older than retention.
+	// A live room can lose its receipt, so the next departure continues Room.DepartureVersion.
+	RetireDepartures(ctx context.Context, retention time.Duration, limit int) error
 }
 
 type DeparturePublisher interface {
@@ -231,7 +234,7 @@ func (s *Service) LeaveRoom(ctx context.Context, roomID, characterID string) (*R
 			}
 			return ErrMemberNotFound
 		}
-		if room.DepartureVersion != previous.Version {
+		if previous.Version != 0 && room.DepartureVersion != previous.Version {
 			return ErrDepartureRecovery
 		}
 		member := members[index]
@@ -260,7 +263,7 @@ func (s *Service) LeaveRoom(ctx context.Context, roomID, characterID string) (*R
 			}
 		}
 		room.UpdatedAt = time.Now().UTC()
-		room.DepartureVersion = previous.Version + 1
+		room.DepartureVersion++
 		d := Departure{Version: room.DepartureVersion, Member: member, Detail: RoomDetail{Room: *room, Members: remaining, Outcome: departed},
 			PasswordHash: room.PasswordHash, ClaimedIDs: claimed, Pending: true}
 		if err := s.commitDeparture(lockedCtx, &d, !member.IsSpectator, evalRound, leader); err != nil {

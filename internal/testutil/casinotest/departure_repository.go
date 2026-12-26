@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"sync"
+	"time"
 
 	"github.com/witchcraze/party2re/internal/casino"
 )
@@ -55,7 +56,7 @@ func (r *MemoryDepartureRepository) CommitDeparture(ctx context.Context, d *casi
 	if err != nil {
 		return err
 	}
-	if previous.Pending || previous.Version+1 != d.Version {
+	if previous.Pending || previous.Version != 0 && previous.Version+1 != d.Version {
 		return casino.ErrDepartureRecovery
 	}
 	for _, characterID := range d.ClaimedIDs {
@@ -102,4 +103,9 @@ func (r *MemoryDepartureRepository) AcknowledgeDeparture(_ context.Context, room
 	}
 	r.states[roomID] = data
 	return true, nil
+}
+
+// RetireDepartures keeps every receipt; the SQL adapter's tests cover retirement.
+func (r *MemoryDepartureRepository) RetireDepartures(context.Context, time.Duration, int) error {
+	return nil
 }

@@ -81,7 +81,7 @@ func assertSweptTimeout(t *testing.T, f *transitionFixture, timeoutAt time.Time)
 	t.Helper()
 	ctx := context.Background()
 	assertPvPForfeited(t, f)
-	tr, err := f.store.FindTransition(ctx, f.room.Room.ID)
+	tr, err := f.store.LastTransition(ctx, f.room.Room.ID)
 	wantUntil := timeoutAt.Add(timer.DefaultIdleSleep)
 	if err != nil || tr.Pending || tr.Kind != pvp.TransitionTimeout || tr.Detail.Room.Status != pvp.StatusDisbanded || !tr.PenaltyUntil.Equal(wantUntil) {
 		t.Fatalf("unexpected timeout transition: %+v %v", tr, err)
@@ -110,7 +110,7 @@ func TestPvPSweepInactiveRoomsIntegration(t *testing.T) {
 	if err := f.service.SweepInactiveRooms(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if tr, err := f.store.FindTransition(ctx, f.room.Room.ID); err != nil || tr.Kind == pvp.TransitionTimeout {
+	if tr, err := f.store.LastTransition(ctx, f.room.Room.ID); err != nil || tr.Kind == pvp.TransitionTimeout {
 		t.Fatalf("room timed out at the inclusive 1800s boundary: %+v %v", tr, err)
 	}
 
@@ -124,12 +124,12 @@ func TestPvPSweepInactiveRoomsIntegration(t *testing.T) {
 		t.Fatalf("swept room still published: %v", err)
 	}
 
-	before, _ := f.store.FindTransition(ctx, f.room.Room.ID)
+	before, _ := f.store.LastTransition(ctx, f.room.Room.ID)
 	clock.Store(timeoutAt.Add(time.Minute).UnixNano())
 	if err := f.service.SweepInactiveRooms(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if after, err := f.store.FindTransition(ctx, f.room.Room.ID); err != nil || after.Version != before.Version {
+	if after, err := f.store.LastTransition(ctx, f.room.Room.ID); err != nil || after.Version != before.Version {
 		t.Fatalf("repeated sweep changed the room: %d -> %+v %v", before.Version, after, err)
 	}
 	assertSweptTimeout(t, f, timeoutAt)
@@ -162,7 +162,7 @@ func TestPvPSweepRacesLiveMutationsIntegration(t *testing.T) {
 	if live.Failures != 0 || live.Successes == 0 {
 		t.Fatalf("live race failed: %+v", live)
 	}
-	if tr, err := f.store.FindTransition(ctx, roomID); err != nil || tr.Kind == pvp.TransitionTimeout || !tr.LastActivityAt.Equal(active) {
+	if tr, err := f.store.LastTransition(ctx, roomID); err != nil || tr.Kind == pvp.TransitionTimeout || !tr.LastActivityAt.Equal(active) {
 		t.Fatalf("live room was timed out or lost activity: %+v %v", tr, err)
 	}
 
@@ -249,7 +249,7 @@ func TestPvPSweepRetriesFailedPublicationIntegration(t *testing.T) {
 	if err := f.service.SweepInactiveRooms(ctx); err == nil {
 		t.Fatal("sweep hid the sleep-timer failure")
 	}
-	if tr, err := f.store.FindTransition(ctx, f.room.Room.ID); err != nil || !tr.Pending || tr.Kind != pvp.TransitionTimeout {
+	if tr, err := f.store.LastTransition(ctx, f.room.Room.ID); err != nil || !tr.Pending || tr.Kind != pvp.TransitionTimeout {
 		t.Fatalf("failed publication not left pending: %+v %v", tr, err)
 	}
 
@@ -330,7 +330,7 @@ func TestPvPSweepInactiveRoomsContinuesPastContendedLockIntegration(t *testing.T
 
 	// Free room converges with fixed sleep deadline and released claim.
 	wantUntilFree := timeoutAtFree.Add(timer.DefaultIdleSleep)
-	trFree, err := f.store.FindTransition(ctx, freeRoom.Room.ID)
+	trFree, err := f.store.LastTransition(ctx, freeRoom.Room.ID)
 	if err != nil || trFree.Pending || trFree.Kind != pvp.TransitionTimeout || trFree.Detail.Room.Status != pvp.StatusDisbanded || !trFree.PenaltyUntil.Equal(wantUntilFree) {
 		t.Fatalf("unexpected free room transition: %+v %v", trFree, err)
 	}
@@ -346,7 +346,7 @@ func TestPvPSweepInactiveRoomsContinuesPastContendedLockIntegration(t *testing.T
 	}
 
 	// Busy room stays in create with its claim intact.
-	trBusy, err := f.store.FindTransition(ctx, busyRoom.Room.ID)
+	trBusy, err := f.store.LastTransition(ctx, busyRoom.Room.ID)
 	if err != nil || trBusy.Pending || trBusy.Kind != pvp.TransitionCreate || trBusy.Version != 1 {
 		t.Fatalf("unexpected busy room transition while locked: %+v %v", trBusy, err)
 	}
@@ -368,7 +368,7 @@ func TestPvPSweepInactiveRoomsContinuesPastContendedLockIntegration(t *testing.T
 	}
 
 	wantUntilBusy := timeoutAtBusy.Add(timer.DefaultIdleSleep)
-	trBusy, err = f.store.FindTransition(ctx, busyRoom.Room.ID)
+	trBusy, err = f.store.LastTransition(ctx, busyRoom.Room.ID)
 	if err != nil || trBusy.Pending || trBusy.Kind != pvp.TransitionTimeout || trBusy.Detail.Room.Status != pvp.StatusDisbanded || !trBusy.PenaltyUntil.Equal(wantUntilBusy) {
 		t.Fatalf("unexpected recovered busy room transition: %+v %v", trBusy, err)
 	}
@@ -388,10 +388,10 @@ func TestPvPSweepInactiveRoomsContinuesPastContendedLockIntegration(t *testing.T
 	if err := svc.SweepInactiveRooms(ctx); err != nil {
 		t.Fatalf("repeated sweep failed: %v", err)
 	}
-	if afterBusy, err := f.store.FindTransition(ctx, busyRoom.Room.ID); err != nil || afterBusy.Version != trBusy.Version {
+	if afterBusy, err := f.store.LastTransition(ctx, busyRoom.Room.ID); err != nil || afterBusy.Version != trBusy.Version {
 		t.Fatalf("repeated sweep changed busy room version: %d -> %+v %v", trBusy.Version, afterBusy, err)
 	}
-	if afterFree, err := f.store.FindTransition(ctx, freeRoom.Room.ID); err != nil || afterFree.Version != trFree.Version {
+	if afterFree, err := f.store.LastTransition(ctx, freeRoom.Room.ID); err != nil || afterFree.Version != trFree.Version {
 		t.Fatalf("repeated sweep changed free room version: %d -> %+v %v", trFree.Version, afterFree, err)
 	}
 	if exp := pexpireAt(t, f.client, timer.PrefixTimer+timer.CategorySleep+":"+f.member.ID); exp != wantUntilFree.UnixMilli() {
@@ -416,7 +416,7 @@ func TestPvPSweepUsesConfiguredIdle(t *testing.T) {
 	if err := f.service.SweepInactiveRooms(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if tr, err := f.store.FindTransition(ctx, f.room.Room.ID); err != nil || tr.Kind == pvp.TransitionTimeout {
+	if tr, err := f.store.LastTransition(ctx, f.room.Room.ID); err != nil || tr.Kind == pvp.TransitionTimeout {
 		t.Fatalf("timed out at the boundary: %+v %v", tr, err)
 	}
 	timeoutAt := active.Add(idle.Timeout + time.Second)
@@ -424,7 +424,7 @@ func TestPvPSweepUsesConfiguredIdle(t *testing.T) {
 	if err := f.service.SweepInactiveRooms(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if tr, err := f.store.FindTransition(ctx, f.room.Room.ID); err != nil || tr.Kind != pvp.TransitionTimeout || !tr.PenaltyUntil.Equal(timeoutAt.Add(idle.Sleep)) {
+	if tr, err := f.store.LastTransition(ctx, f.room.Room.ID); err != nil || tr.Kind != pvp.TransitionTimeout || !tr.PenaltyUntil.Equal(timeoutAt.Add(idle.Sleep)) {
 		t.Fatalf("past the timeout: %+v %v", tr, err)
 	}
 }

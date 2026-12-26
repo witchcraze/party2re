@@ -104,13 +104,14 @@ func TestRetireDisposedRuns(t *testing.T) {
 	f.seed("old", false, hours(25), nil, 2)
 	f.recipient("old", "paid", runhost.Recipient{Disposition: "exit", Applied: runhost.Earnings{Gold: 3}})
 	f.recipient("old", "earned", unpaid)
-	f.recipient("old", "asleep", runhost.Recipient{Disposition: "timeout", PenaltyUntil: time.Now().UTC().Add(time.Hour)})
 	experience := runhost.Earnings{EXP: 4}
 	crystals := runhost.Earnings{Crystals: 6}
 	f.recipient("old", "exp", runhost.Recipient{Disposition: "timeout", Pending: experience})
 	f.recipient("old", "crystals", runhost.Recipient{Disposition: "timeout", Pending: crystals})
 	f.recipient("old", "zero", runhost.Recipient{Disposition: "timeout"})
 	f.exec(`INSERT INTO run_recipients (run_id,character_id,roster_order,disposition,recipient_json) VALUES ('old','missing',0,'timeout','{}')`)
+	f.seed("asleep", false, hours(25), nil, 1)
+	f.recipient("asleep", "asleep", runhost.Recipient{Disposition: "timeout", PenaltyUntil: time.Now().UTC().Add(time.Hour)})
 	f.seed("recent", false, hours(23), nil, 1)
 	f.recipient("recent", "earned", unpaid)
 	f.seed("live", true, nil, nil, 1)
@@ -148,8 +149,8 @@ func TestRetireDisposedRuns(t *testing.T) {
 	if a, err := repo.FindAdmission(ctx, "old"); err != nil || a != nil {
 		t.Fatalf("retired admission = %v %v", a, err)
 	}
-	if n := f.count(`SELECT COUNT(*) FROM run_recipients WHERE run_id='old'`); n != 4 {
-		t.Fatalf("old recipients = %d, want three unpaid rows and the penalized row", n)
+	if n := f.count(`SELECT COUNT(*) FROM run_recipients WHERE run_id='old'`); n != 3 {
+		t.Fatalf("old recipients = %d, want three unpaid rows", n)
 	}
 	if n := f.count(`SELECT COUNT(*) FROM run_recipients WHERE run_id='old' AND character_id IN ('paid','missing','zero')`); n != 0 {
 		t.Fatalf("rows without pending earnings after retirement = %d, want 0", n)
@@ -160,13 +161,20 @@ func TestRetireDisposedRuns(t *testing.T) {
 			t.Fatalf("retired earnings for %s = %+v, %v, want %v", actor, found, err, want)
 		}
 	}
-	for _, id := range []string{"recent", "live", "retained", "pending", "legacy"} {
+	for _, id := range []string{"asleep", "recent", "live", "retained", "pending", "legacy"} {
 		if n := f.count(`SELECT COUNT(*) FROM runs WHERE run_id=?`, id); n != 1 {
 			t.Fatalf("%s retired", id)
 		}
 	}
-	if n := f.count(`SELECT COUNT(*) FROM run_receipts WHERE run_id IN ('recent','live','retained','pending')`); n != 4 {
-		t.Fatalf("untouched receipts = %d, want 4", n)
+	if n := f.count(`SELECT COUNT(*) FROM run_receipts WHERE run_id IN ('asleep','recent','live','retained','pending')`); n != 5 {
+		t.Fatalf("untouched receipts = %d, want 5", n)
+	}
+
+	// Once its penalty ends, the run retires with its recipient rows.
+	f.exec(`UPDATE run_recipients SET penalty_until=UTC_TIMESTAMP(6) - INTERVAL 1 SECOND WHERE run_id='asleep'`)
+	f.retire(100)
+	if n := f.count(`SELECT COUNT(*) FROM runs WHERE run_id='asleep'`) + f.count(`SELECT COUNT(*) FROM run_recipients WHERE run_id='asleep'`); n != 0 {
+		t.Fatalf("rows after the penalty = %d, want 0", n)
 	}
 
 	// Unpaid stock outlives its run and is paid once, which deletes the row.

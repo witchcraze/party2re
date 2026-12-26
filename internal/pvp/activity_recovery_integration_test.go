@@ -62,12 +62,13 @@ func (af *activityFixture) restartActivity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	af.store.Restart(store)
 	svc, err := pvp.NewService(
 		af.rooms,
 		af.chars,
 		pvptest.WithStubs(),
 		pvp.WithTransactionProvider(database.NewTransactionProvider(af.db)),
-		pvp.WithTransitionRepository(store),
+		pvp.WithTransitionRepository(af.store),
 		pvp.WithTimerService(af.timers),
 		pvp.WithClock(af.now),
 	)
@@ -119,7 +120,7 @@ func (af *activityFixture) indexScore(t *testing.T, roomID string) int64 {
 func (af *activityFixture) assertConverged(t *testing.T, roomID string, wantActivity time.Time, wantVersion int, wantTTL int64) {
 	t.Helper()
 	ctx := context.Background()
-	tr, err := af.store.FindTransition(ctx, roomID)
+	tr, err := af.store.LastTransition(ctx, roomID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +163,7 @@ func TestPvPActivityPublicationAndRecoveryIntegration(t *testing.T) {
 				af.createAndJoin(t, 2)
 				roomID := af.room.Room.ID
 
-				beforeTr, err := af.store.FindTransition(ctx, roomID)
+				beforeTr, err := af.store.LastTransition(ctx, roomID)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -238,7 +239,7 @@ func TestPvPActivityPublicationAndRecoveryIntegration(t *testing.T) {
 				}
 
 				// Inspect persisted SQL and Valkey state immediately after partial failure.
-				midTr, err := af.store.FindTransition(ctx, roomID)
+				midTr, err := af.store.LastTransition(ctx, roomID)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -364,6 +365,9 @@ func TestPvPActivityStaleVersionAndConcurrentCleanupIntegration(t *testing.T) {
 		result := testutil.RunConcurrentStressTest(t, testutil.GetStressConfig(), func(worker, op int) error {
 			if worker%2 == 0 {
 				_, err := af.service.LeaveRoom(ctx, af.member.ID, roomID)
+				if errors.Is(err, pvp.ErrRoomNotFound) {
+					return nil
+				}
 				return err
 			}
 			_, err := af.service.SelectTeam(ctx, af.leader.ID, roomID, pvp.ColorGreen)
@@ -376,7 +380,7 @@ func TestPvPActivityStaleVersionAndConcurrentCleanupIntegration(t *testing.T) {
 			t.Fatalf("concurrent cleanup + select failed: %+v", result)
 		}
 
-		tr, err := af.store.FindTransition(ctx, roomID)
+		tr, err := af.store.LastTransition(ctx, roomID)
 		wantUntil := timeoutAt.Add(timer.DefaultIdleSleep)
 		if err != nil || tr.Pending || tr.Kind != pvp.TransitionTimeout || tr.Detail.Room.Status != pvp.StatusDisbanded || tr.ForfeitedPool != 200 || !tr.PenaltyUntil.Equal(wantUntil) {
 			t.Fatalf("unexpected timeout transition: %+v err=%v", tr, err)

@@ -134,7 +134,7 @@ func TestPvPInactivityProductionWiring(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.db.ExecContext(ctx, `UPDATE pvp_room_transitions SET version = 2, pending = TRUE, transition_json = ? WHERE room_id = ?`, pendingTransition, room.Room.ID); err != nil {
+	if _, err := f.db.ExecContext(ctx, `INSERT INTO pvp_room_transitions (room_id, version, pending, transition_json) VALUES (?, 2, TRUE, ?)`, room.Room.ID, pendingTransition); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.db.ExecContext(ctx, `INSERT IGNORE INTO pvp_character_claims (character_id, room_id) VALUES (?, ?)`, f.char.ID, room.Room.ID); err != nil {

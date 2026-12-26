@@ -92,7 +92,7 @@
         {"step": 4, "target": "character_depots / depot_items", "lock_order": 5, "method": "DepotRepository.FindByCharacterIDForUpdate", "mode": "SELECT ... FOR UPDATE"},
         {"step": 5, "target": "characters", "method": "CharacterRepository.Update (Buyer)", "mode": "UPDATE"},
         {"step": 6, "target": "character_depots / depot_items", "method": "DepotRepository.Save (Buyer)", "mode": "UPDATE"},
-        {"step": 7, "target": "fleamarket_listings", "method": "FleaMarketRepository.UpdateListing", "mode": "UPDATE (Mark Sold)"},
+        {"step": 7, "target": "fleamarket_listings", "method": "FleaMarketRepository.DeleteListing", "mode": "DELETE"},
         {"step": 8, "target": "character_pending_remittances / character_delivery_notices", "method": "PaymentHolder.HoldPayment", "mode": "INSERT (ambient transaction)"}
       ]
     },
@@ -102,9 +102,10 @@
       "source_ref": "internal/fleamarket/transactions.go#Service.CancelListing",
       "lock_sequence": [
         {"step": 1, "target": "fleamarket_listings", "lock_order": 0, "method": "FleaMarketRepository.GetListingByIDForUpdate", "mode": "SELECT ... FOR UPDATE"},
-        {"step": 2, "target": "character_depots / depot_items", "lock_order": 5, "method": "DepotRepository.FindByCharacterIDForUpdate", "mode": "SELECT ... FOR UPDATE"},
-        {"step": 3, "target": "character_depots / depot_items", "method": "DepotRepository.Save", "mode": "UPDATE"},
-        {"step": 4, "target": "fleamarket_listings", "method": "FleaMarketRepository.UpdateListing", "mode": "UPDATE (Mark Cancelled)"}
+        {"step": 2, "target": "characters", "lock_order": 2, "method": "CharacterRepository.FindByIDForUpdate (Seller)", "mode": "SELECT ... FOR UPDATE"},
+        {"step": 3, "target": "character_depots / depot_items", "lock_order": 5, "method": "DepotRepository.FindByCharacterIDForUpdate", "mode": "SELECT ... FOR UPDATE"},
+        {"step": 4, "target": "character_depots / depot_items", "method": "DepotRepository.Save", "mode": "UPDATE"},
+        {"step": 5, "target": "fleamarket_listings", "method": "FleaMarketRepository.DeleteListing", "mode": "DELETE"}
       ]
     }
   ]

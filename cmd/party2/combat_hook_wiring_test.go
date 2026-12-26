@@ -216,13 +216,6 @@ func TestGvGExitTavernProductionHook(t *testing.T) {
 			if mealsEaten != tc.wantEaten {
 				t.Fatalf("total_meals_eaten = %d, want %d", mealsEaten, tc.wantEaten)
 			}
-			var deliveryDone bool
-			if err := f.db.QueryRowContext(ctx, `SELECT delivery_done FROM gvg_exit_claims WHERE room_id = ? AND character_id = ? AND join_id = ?`, room.Room.ID, tc.charID, room.Members[0].JoinID).Scan(&deliveryDone); err != nil {
-				t.Fatal(err)
-			}
-			if !deliveryDone {
-				t.Fatal("expected delivery_done = true")
-			}
 		})
 	}
 }
