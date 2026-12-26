@@ -107,8 +107,8 @@ func (r *FleaMarketRepository) GetListingByIDForUpdate(ctx context.Context, list
 	return r.scanListing(row)
 }
 
-// ListActiveListings orders by legacy kind, item number, price and age (free.cgi
-// list_sort); id keeps pages stable.
+// ListActiveListings orders by legacy kind, item number, price and listing number
+// (free.cgi list_sort); id keeps pages stable.
 func (r *FleaMarketRepository) ListActiveListings(ctx context.Context, limit, offset int) ([]fleamarket.Listing, int, error) {
 	var total int
 	err := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `
@@ -126,7 +126,7 @@ func (r *FleaMarketRepository) ListActiveListings(ctx context.Context, limit, of
 		FROM fleamarket_listings
 		WHERE status = 'active'
 		ORDER BY FIELD(SUBSTRING_INDEX(item_id, '-', 1), 'weapon', 'armor', 'item'),
-		         CAST(SUBSTRING_INDEX(item_id, '-', -1) AS UNSIGNED), price, created_at, id
+		         CAST(SUBSTRING_INDEX(item_id, '-', -1) AS UNSIGNED), price, listing_no, id
 		LIMIT ? OFFSET ?
 	`, limit, offset)
 	if err != nil {

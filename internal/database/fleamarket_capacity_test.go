@@ -153,12 +153,23 @@ func TestFleaMarketListingOrderAndEnhancementPersist(t *testing.T) {
 	}
 	now := time.Now().UTC().Truncate(time.Second)
 	want := []struct {
-		item  string
-		price int
-	}{{"weapon-02", 500}, {"weapon-10", 1}, {"armor-01", 9}, {"item-002", 5}, {"item-002", 7}, {"item-010", 1}}
-	// Insert newest-first in the wanted order reversed, so age alone cannot produce it.
+		item      string
+		price     int
+		number    int
+		createdAt time.Time
+	}{
+		{"weapon-02", 500, 10, now.Add(-1 * time.Minute)},
+		{"weapon-10", 1, 9, now.Add(-2 * time.Minute)},
+		{"armor-01", 9, 8, now.Add(-3 * time.Minute)},
+		// Newer listing reusing a lower listing_no must sort before an older listing at the same item and price.
+		{"item-002", 5, 1, now.Add(5 * time.Minute)},
+		{"item-002", 5, 5, now.Add(-5 * time.Minute)},
+		{"item-002", 7, 7, now.Add(-4 * time.Minute)},
+		{"item-010", 1, 6, now.Add(-6 * time.Minute)},
+	}
+	// Insert in reverse wanted order so insertion order alone cannot produce it.
 	for i := len(want) - 1; i >= 0; i-- {
-		if err := repo.CreateListing(ctx, fleamarket.Listing{ID: id.New(), SellerCharacterID: seller.ID, SellerName: seller.Name, ItemID: want[i].item, ItemName: want[i].item, ItemCategory: "misc", EnhancementLevel: i, Price: want[i].price, Status: fleamarket.StatusActive, CreatedAt: now.Add(time.Duration(-i) * time.Minute)}); err != nil {
+		if err := repo.CreateListing(ctx, fleamarket.Listing{ID: id.New(), Number: want[i].number, SellerCharacterID: seller.ID, SellerName: seller.Name, ItemID: want[i].item, ItemName: want[i].item, ItemCategory: "misc", EnhancementLevel: i, Price: want[i].price, Status: fleamarket.StatusActive, CreatedAt: want[i].createdAt}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -167,8 +178,8 @@ func TestFleaMarketListingOrderAndEnhancementPersist(t *testing.T) {
 		t.Fatalf("list: %d %v", total, err)
 	}
 	for i, row := range got {
-		if row.ItemID != want[i].item || row.Price != want[i].price || row.EnhancementLevel != i {
-			t.Fatalf("row %d: %+v", i, row)
+		if row.ItemID != want[i].item || row.Price != want[i].price || row.Number != want[i].number || row.EnhancementLevel != i {
+			t.Fatalf("row %d: got %+v, want item=%s price=%d number=%d enh=%d", i, row, want[i].item, want[i].price, want[i].number, i)
 		}
 	}
 	// Rows written before the column existed read back as unenhanced through its default.

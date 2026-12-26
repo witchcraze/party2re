@@ -213,13 +213,6 @@ func (s *Service) CreateListing(
 		if err := s.repo.LockListingCapacityForUpdate(txCtx); err != nil {
 			return err
 		}
-		numbers, err := s.repo.ActiveListingNumbers(txCtx)
-		if err != nil {
-			return err
-		}
-		if len(numbers) >= ServerMaxListings {
-			return ErrServerMaxListingsReached
-		}
 
 		// 2. Lock seller character (Rank 2)
 		seller, err := s.lockCharacter(txCtx, sellerCharacterID)
@@ -231,13 +224,22 @@ func (s *Service) CreateListing(
 			return err
 		}
 
-		// 3. Check active listing count limit (5 + OverFlea)
+		// 3. Check personal active listing cap (5 + OverFlea) before server cap (free.cgi count).
 		activeCount, err := s.repo.CountActiveListingsBySeller(txCtx, sellerCharacterID)
 		if err != nil {
 			return err
 		}
 		if activeCount >= MaxListings(seller.OverFlea) {
 			return ErrMaxListingsReached
+		}
+
+		// Check server-wide active listing cap (120) and collect used numbers.
+		numbers, err := s.repo.ActiveListingNumbers(txCtx)
+		if err != nil {
+			return err
+		}
+		if len(numbers) >= ServerMaxListings {
+			return ErrServerMaxListingsReached
 		}
 
 		// 3.5. Lock seller hand inventory (Rank 3) for legacy add_collection on listing

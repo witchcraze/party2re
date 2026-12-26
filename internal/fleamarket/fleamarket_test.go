@@ -629,6 +629,52 @@ func TestFleaMarketService_ServerCeiling(t *testing.T) {
 	}
 }
 
+// free.cgi count: personal cap ($m_count >= $max) is checked before server cap ($all_count >= $MAX).
+func TestFleaMarketService_PersonalCapCheckedBeforeServerCap(t *testing.T) {
+	ctx := context.Background()
+	repo := newMockFleaMarketRepo()
+	charRepo := newMockCharRepo()
+	depotRepo := newMockDepotRepo()
+	svc, err := fleamarket.NewService(repo, charRepo, depotRepo, fleamarket.WithTransactionProvider(txtest.Passthrough{}), fleamarket.WithItemDefinitionProvider(&mockItemDefs{}))
+	if err != nil {
+		t.Fatalf("failed to create service: %v", err)
+	}
+
+	now := time.Now().UTC()
+	fullSellerID := "char-seller-full"
+	charRepo.characters[fullSellerID] = corecharacter.Character{ID: fullSellerID, Name: "FullSeller"}
+	dep, _ := depot.NewDepotWithCapacity(fullSellerID, 0, 0, 0)
+	dep.Capacity = 20
+	inst, _ := coreitem.NewInstance("item-herb", 5)
+	_ = dep.AddItem(inst)
+	_ = depotRepo.Save(ctx, dep)
+
+	// Fill seller's personal cap (5) and reach the server cap (120) simultaneously.
+	for i := 0; i < fleamarket.ServerMaxListings; i++ {
+		sellerID := fmt.Sprintf("other-seller-%d", i)
+		if i < fleamarket.MaxListingsPerCharacter {
+			sellerID = fullSellerID
+		}
+		_ = repo.CreateListing(ctx, fleamarket.Listing{
+			ID:                fmt.Sprintf("listing-both-%d", i),
+			Number:            i + 1,
+			SellerCharacterID: sellerID,
+			SellerName:        "Seller",
+			ItemID:            "item-herb",
+			ItemName:          "薬草",
+			ItemCategory:      "consumable",
+			Price:             100,
+			Status:            fleamarket.StatusActive,
+			CreatedAt:         now,
+		})
+	}
+
+	_, err = svc.CreateListing(ctx, fullSellerID, "item-herb", 100, now)
+	if !errors.Is(err, fleamarket.ErrMaxListingsReached) {
+		t.Errorf("expected ErrMaxListingsReached when both personal and server caps are full, got %v", err)
+	}
+}
+
 // free.cgi number_select: a listing takes the lowest number free among active
 // listings, so a sold or returned listing's number is reused.
 func TestFleaMarketService_ListingNumbersReuseTheLowestFree(t *testing.T) {
