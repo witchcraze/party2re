@@ -56,7 +56,7 @@ func TestInactivityExpiryProductionWiring(t *testing.T) {
 	}
 	owned(token, idle, http.StatusOK)
 	stateKeys := func(id string) []string {
-		return []string{"party2:costume:active:" + id, "party2:timer:sleep:" + id, "party2:timer:asleep:" + id, "party2:playercontext:navigation:" + id}
+		return []string{"party2:costume:active:" + id, "party2:timer:sleep:" + id, "party2:timer:asleep:" + id, "party2:timer:dungeon_once:" + id, "party2:playercontext:navigation:" + id}
 	}
 	stored := func(id string) int64 {
 		t.Helper()
@@ -78,8 +78,8 @@ func TestInactivityExpiryProductionWiring(t *testing.T) {
 	a.assertRowCount(`SELECT COUNT(*) FROM players WHERE id = ?`, owner, 0)
 	a.assertRowCount(`SELECT COUNT(*) FROM characters WHERE id = ?`, idle, 0)
 	owned(activeToken, active, http.StatusOK)
-	if gone, kept := stored(idle), stored(active); gone != 0 || kept != 4 {
-		t.Fatalf("state keys after expiry = %d expired, %d active; want 0 and 4", gone, kept)
+	if gone, kept := stored(idle), stored(active); gone != 0 || kept != 5 {
+		t.Fatalf("state keys after expiry = %d expired, %d active; want 0 and 5", gone, kept)
 	}
 	a.call(activeToken, http.MethodDelete, "/players/me", `{"password":"scenario-pass-1"}`, http.StatusOK, nil)
 	if n := stored(active); n != 0 {

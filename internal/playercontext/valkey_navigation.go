@@ -12,7 +12,6 @@ import (
 
 const navigationKeyPrefix = "party2:playercontext:navigation:"
 
-// ValkeyNavigationRepository uses GET and atomic SET EX 604800 only.
 type ValkeyNavigationRepository struct{ client valkey.Client }
 
 // NewValkeyNavigationRepository panics if client is nil.
