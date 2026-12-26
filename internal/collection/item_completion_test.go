@@ -24,13 +24,13 @@ func TestItemCollection_ExcludeItemsAbove141FromCompletionProgress(t *testing.T)
 	// 1. Discover item-001 through item-140 (140 basic items)
 	for i := 1; i <= 140; i++ {
 		id := fmt.Sprintf("item-%03d", i)
-		if err := svc.RecordItemDiscovered(ctx, charID, id); err != nil {
+		if err := recordDiscoveredItem(ctx, svc, charID, id); err != nil {
 			t.Fatalf("RecordItemDiscovered %s failed: %v", id, err)
 		}
 	}
 
 	// 2. Discover item-142 (additional item > 141), while item-141 remains unacquired
-	if err := svc.RecordItemDiscovered(ctx, charID, "item-142"); err != nil {
+	if err := recordDiscoveredItem(ctx, svc, charID, "item-142"); err != nil {
 		t.Fatalf("RecordItemDiscovered item-142 failed: %v", err)
 	}
 
@@ -72,7 +72,7 @@ func TestItemCollection_ExcludeItemsAbove141FromCompletionProgress(t *testing.T)
 	}
 
 	// 3. Now discover basic item-141
-	if err := svc.RecordItemDiscovered(ctx, charID, "item-141"); err != nil {
+	if err := recordDiscoveredItem(ctx, svc, charID, "item-141"); err != nil {
 		t.Fatalf("RecordItemDiscovered item-141 failed: %v", err)
 	}
 
@@ -119,10 +119,10 @@ func TestItemCollection_OnlyAdditionalItemsDoNotTriggerCompletion(t *testing.T) 
 	charID := "char-extra-only"
 
 	// Discover only additional items (item-142, item-257)
-	if err := svc.RecordItemDiscovered(ctx, charID, "item-142"); err != nil {
+	if err := recordDiscoveredItem(ctx, svc, charID, "item-142"); err != nil {
 		t.Fatalf("failed: %v", err)
 	}
-	if err := svc.RecordItemDiscovered(ctx, charID, "item-257"); err != nil {
+	if err := recordDiscoveredItem(ctx, svc, charID, "item-257"); err != nil {
 		t.Fatalf("failed: %v", err)
 	}
 

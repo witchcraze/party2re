@@ -148,14 +148,16 @@ type mockCollectionRecorder struct {
 	err      error
 }
 
-func (m *mockCollectionRecorder) RecordItemDiscovered(ctx context.Context, characterID, itemID string) error {
+func (m *mockCollectionRecorder) RecordHeldItems(_ context.Context, _ string, inv coreinventory.Inventory, _ ...map[string]string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.err != nil {
 		return m.err
 	}
-	m.recorded = append(m.recorded, itemID)
-	m.calls = append(m.calls, itemID)
+	for _, held := range inv.Items {
+		m.recorded = append(m.recorded, held.DefinitionID)
+		m.calls = append(m.calls, held.DefinitionID)
+	}
 	return nil
 }
 
@@ -615,4 +617,72 @@ func TestPurchaseBazaarItem_RefusesWrongTierGoods(t *testing.T) {
 			t.Fatalf("matching-tier purchase = %v, want nil", err)
 		}
 	})
+}
+
+func TestPurchaseBazaarItem_RegistersAllHeldItemsAndSkipsDepotDelivery(t *testing.T) {
+	ctx := context.Background()
+	now := time.Date(2026, 9, 13, 12, 0, 0, 0, time.UTC)
+	clock := &mockClock{now: now}
+	tracker := NewValkeyPresenceTracker(newMockSortedSetStore().Client())
+
+	charRepo := newMemoryCharacterRepo()
+	invRepo := newMemoryInventoryRepo()
+	depotRepo := newMemoryDepotRepo()
+	recorder := &mockCollectionRecorder{}
+
+	charID := id.New()
+	char, _ := corecharacter.NewWithOptions("BazaarHeldHero", "job-01", "m", nil)
+	char.ID = charID
+	char.PlayerID = "player-bazaar-held"
+	char.Money = 100000
+	charRepo.characters[charID] = char
+
+	inv, err := coreinventory.New(charID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	heldWeapon, err := coreitem.NewInstance("weapon-01", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := inv.Add(heldWeapon); err != nil {
+		t.Fatal(err)
+	}
+	invRepo.inventories[charID] = inv
+
+	svc, err := NewService(
+		tracker, func(context.Context) (int, error) { return Tier3Threshold, nil }, charRepo, invRepo,
+		WithClock(clock),
+		WithDepotRepository(depotRepo),
+		WithCollectionRecorder(recorder),
+		WithTransactionProvider(noopTxProvider{}),
+	)
+	if err != nil {
+		t.Fatalf("NewService failed: %v", err)
+	}
+
+	res, err := svc.PurchaseBazaarItem(ctx, charID, "item-090")
+	if err != nil {
+		t.Fatalf("PurchaseBazaarItem(item-090) failed: %v", err)
+	}
+	if res.TransferredToDepot {
+		t.Fatal("expected inventory delivery, got depot")
+	}
+	want := []string{"weapon-01", "item-090"}
+	if !slices.Equal(recorder.calls, want) {
+		t.Fatalf("recorded = %v, want %v", recorder.calls, want)
+	}
+
+	// Buying a second tool delivers to Depot and must register nothing.
+	recorder.calls = nil
+	res2, err := svc.PurchaseBazaarItem(ctx, charID, "item-090")
+	if err != nil {
+		t.Fatalf("second PurchaseBazaarItem failed: %v", err)
+	}
+	if !res2.TransferredToDepot {
+		t.Fatal("expected second purchase to transfer to depot")
+	}
+	if len(recorder.calls) != 0 {
+		t.Fatalf("depot delivery must register nothing, got %v", recorder.calls)
+	}
 }

@@ -60,7 +60,7 @@ func TestCompletionInduction_LegendFailureNotTreatedAsSuccess(t *testing.T) {
 				)
 			},
 			triggerRecord: func(svc *collection.Service) error {
-				return svc.RecordItemDiscovered(ctx, "char-test", "weapon-01")
+				return recordDiscoveredItem(ctx, svc, "char-test", "weapon-01")
 			},
 			kind:      "weapon",
 			legendCat: "comp_wea",
@@ -76,7 +76,7 @@ func TestCompletionInduction_LegendFailureNotTreatedAsSuccess(t *testing.T) {
 				)
 			},
 			triggerRecord: func(svc *collection.Service) error {
-				return svc.RecordItemDiscovered(ctx, "char-test", "armor-01")
+				return recordDiscoveredItem(ctx, svc, "char-test", "armor-01")
 			},
 			kind:      "armor",
 			legendCat: "comp_arm",
@@ -91,7 +91,7 @@ func TestCompletionInduction_LegendFailureNotTreatedAsSuccess(t *testing.T) {
 				)
 			},
 			triggerRecord: func(svc *collection.Service) error {
-				return svc.RecordItemDiscovered(ctx, "char-test", "item-001")
+				return recordDiscoveredItem(ctx, svc, "char-test", "item-001")
 			},
 			kind:      "item",
 			legendCat: "comp_ite",
@@ -191,7 +191,7 @@ func TestCompletionInduction_ReprocessingRecoversMissingLegendOnce(t *testing.T)
 				)
 			},
 			triggerRecord: func(svc *collection.Service, id string) error {
-				return svc.RecordItemDiscovered(ctx, "char-test", "weapon-0"+id)
+				return recordDiscoveredItem(ctx, svc, "char-test", "weapon-0"+id)
 			},
 			kind:      "weapon",
 			legendCat: "comp_wea",
@@ -207,7 +207,7 @@ func TestCompletionInduction_ReprocessingRecoversMissingLegendOnce(t *testing.T)
 				)
 			},
 			triggerRecord: func(svc *collection.Service, id string) error {
-				return svc.RecordItemDiscovered(ctx, "char-test", "armor-0"+id)
+				return recordDiscoveredItem(ctx, svc, "char-test", "armor-0"+id)
 			},
 			kind:      "armor",
 			legendCat: "comp_arm",
@@ -222,7 +222,7 @@ func TestCompletionInduction_ReprocessingRecoversMissingLegendOnce(t *testing.T)
 				)
 			},
 			triggerRecord: func(svc *collection.Service, id string) error {
-				return svc.RecordItemDiscovered(ctx, "char-test", "item-00"+id)
+				return recordDiscoveredItem(ctx, svc, "char-test", "item-00"+id)
 			},
 			kind:      "item",
 			legendCat: "comp_ite",
@@ -331,7 +331,7 @@ func TestCompletionInduction_RepositoryFailures(t *testing.T) {
 			getItemCollectionErr: errInjectedRepoFailure,
 		}
 		svc, _ := collection.NewService(repo, 10, 10)
-		err := svc.RecordItemDiscovered(ctx, "char-1", "weapon-01")
+		err := recordDiscoveredItem(ctx, svc, "char-1", "weapon-01")
 		if !errors.Is(err, errInjectedRepoFailure) {
 			t.Errorf("expected errInjectedRepoFailure, got %v", err)
 		}
@@ -342,7 +342,7 @@ func TestCompletionInduction_RepositoryFailures(t *testing.T) {
 			getItemCollectionErr: errInjectedRepoFailure,
 		}
 		svc, _ := collection.NewService(repo, 10, 10)
-		err := svc.RecordItemDiscovered(ctx, "char-1", "armor-01")
+		err := recordDiscoveredItem(ctx, svc, "char-1", "armor-01")
 		if !errors.Is(err, errInjectedRepoFailure) {
 			t.Errorf("expected errInjectedRepoFailure, got %v", err)
 		}
@@ -464,7 +464,7 @@ func TestCompletionInduction_ConcurrentCompletion(t *testing.T) {
 			wg.Add(1)
 			go func(idx int) {
 				defer wg.Done()
-				errs[idx] = svc.RecordItemDiscovered(ctx, "char-concurrent", fmt.Sprintf("weapon-%02d", idx+1))
+				errs[idx] = recordDiscoveredItem(ctx, svc, "char-concurrent", fmt.Sprintf("weapon-%02d", idx+1))
 			}(i)
 		}
 		wg.Wait()
@@ -527,22 +527,22 @@ func TestCompletionInduction_NormalSuccessAllFourKinds(t *testing.T) {
 	}
 
 	// 2. Weapon completion
-	if err := svc.RecordItemDiscovered(ctx, "char-hero", "weapon-01"); err != nil {
+	if err := recordDiscoveredItem(ctx, svc, "char-hero", "weapon-01"); err != nil {
 		t.Fatalf("weapon discovery failed: %v", err)
 	}
 
 	// 3. Armor completion
-	if err := svc.RecordItemDiscovered(ctx, "char-hero", "armor-01"); err != nil {
+	if err := recordDiscoveredItem(ctx, svc, "char-hero", "armor-01"); err != nil {
 		t.Fatalf("armor discovery failed: %v", err)
 	}
 
 	// 4. Item completion
-	if err := svc.RecordItemDiscovered(ctx, "char-hero", "item-001"); err != nil {
+	if err := recordDiscoveredItem(ctx, svc, "char-hero", "item-001"); err != nil {
 		t.Fatalf("item discovery failed: %v", err)
 	}
 
 	// A completed category stays one milestone when it is re-evaluated.
-	if err := svc.RecordItemDiscovered(ctx, "char-hero", "item-001"); err != nil {
+	if err := recordDiscoveredItem(ctx, svc, "char-hero", "item-001"); err != nil {
 		t.Fatalf("repeated item discovery failed: %v", err)
 	}
 	wantMemories := []string{

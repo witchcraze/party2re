@@ -3,6 +3,7 @@ package altar
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -109,12 +110,14 @@ type mockCollector struct {
 	err      error
 }
 
-func (m *mockCollector) RecordItemDiscovered(_ context.Context, characterID, itemID string) error {
+func (m *mockCollector) RecordHeldItems(_ context.Context, _ string, inv coreinventory.Inventory, _ ...map[string]string) error {
 	if m.err != nil {
 		return m.err
 	}
-	m.recorded = append(m.recorded, itemID)
-	m.calls = append(m.calls, itemID)
+	for _, held := range inv.Items {
+		m.recorded = append(m.recorded, held.DefinitionID)
+		m.calls = append(m.calls, held.DefinitionID)
+	}
 	return nil
 }
 
@@ -544,5 +547,56 @@ func TestWish_RecordsItemID(t *testing.T) {
 	}
 	if len(collector.calls) != 1 || collector.calls[0] != ItemMirrorOfTruth {
 		t.Fatalf("recorded = %+v, want itemID=%s", collector.calls, ItemMirrorOfTruth)
+	}
+}
+
+func TestWish_RegistersAllHeldItemsAndSkipsDepotDelivery(t *testing.T) {
+	svc, charRepo, invRepo, _, _, collector := setupTestService(t)
+	ctx := context.Background()
+
+	charRepo.chars["char-held"] = corecharacter.Character{
+		ID:   "char-held",
+		Name: "Hero",
+		Orb:  "G",
+	}
+	inv, err := coreinventory.New("char-held")
+	if err != nil {
+		t.Fatal(err)
+	}
+	heldWeapon, err := coreitem.NewInstance("weapon-01", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := inv.Add(heldWeapon); err != nil {
+		t.Fatal(err)
+	}
+	invRepo.invs["char-held"] = inv
+
+	res, err := svc.Wish(ctx, "char-held", ItemMirrorOfTruth)
+	if err != nil {
+		t.Fatalf("Wish failed: %v", err)
+	}
+	if res.DeliveredTo != "inventory" {
+		t.Fatalf("DeliveredTo = %q, want inventory", res.DeliveredTo)
+	}
+	want := []string{"weapon-01", ItemMirrorOfTruth}
+	if !slices.Equal(collector.calls, want) {
+		t.Fatalf("recorded = %v, want %v", collector.calls, want)
+	}
+
+	// With tool hand occupied, wish delivers to Depot and registers nothing.
+	collector.calls = nil
+	char := charRepo.chars["char-held"]
+	char.Orb = "G"
+	charRepo.chars["char-held"] = char
+	res2, err := svc.Wish(ctx, "char-held", ItemTreasureMap)
+	if err != nil {
+		t.Fatalf("second Wish failed: %v", err)
+	}
+	if res2.DeliveredTo != "depot" {
+		t.Fatalf("DeliveredTo = %q, want depot", res2.DeliveredTo)
+	}
+	if len(collector.calls) != 0 {
+		t.Fatalf("depot delivery must register nothing, got %v", collector.calls)
 	}
 }

@@ -3,6 +3,7 @@ package eventplaza
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
@@ -49,13 +50,16 @@ func (s *Service) PurchaseBazaarItem(ctx context.Context, characterID, itemID st
 		LockInventory: true,
 	}, func(tc *economy.TxContext) error {
 		if !tc.Inventory.IsFull(targetItem.ItemID) {
-			tc.AddGrant(economy.ResourceGrant{
-				ItemDefinitionID: targetItem.ItemID,
-				ItemQuantity:     1,
-			})
+			newInst, err := coreitem.NewInstance(targetItem.ItemID, 1)
+			if err != nil {
+				return err
+			}
+			if err := tc.Inventory.Add(newInst); err != nil {
+				return fmt.Errorf("%w: %v", economy.ErrInventoryFull, err)
+			}
 
 			if s.recorder != nil {
-				if err := s.recorder.RecordItemDiscovered(tc, tc.Character.ID, targetItem.ItemID); err != nil {
+				if err := s.recorder.RecordHeldItems(tc, tc.Character.ID, tc.Inventory); err != nil {
 					return err
 				}
 			}

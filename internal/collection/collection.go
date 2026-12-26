@@ -246,24 +246,6 @@ func (s *Service) GetMonsterBook(ctx context.Context, characterID string) ([]Mon
 	return entries, progress, nil
 }
 
-func (s *Service) RecordItemDiscovered(ctx context.Context, characterID, itemID string) error {
-	if characterID == "" {
-		return ErrInvalidCharacterID
-	}
-	if itemID == "" {
-		return ErrInvalidItemID
-	}
-	catalog, err := s.itemCatalog()
-	if err != nil {
-		return err
-	}
-	def, err := catalog.FindByID(itemID)
-	if err != nil {
-		return err
-	}
-	return s.recordItem(ctx, characterID, itemID, def.Name, def.LegacyHandKind())
-}
-
 func (s *Service) itemCatalog() (item.DefinitionProvider, error) {
 	if s.itemDefs != nil {
 		return s.itemDefs, nil

@@ -208,31 +208,3 @@ func mustDefName(t *testing.T, cat coreitem.DefinitionProvider, id string) strin
 	}
 	return def.Name
 }
-
-func TestRecordItemDiscoveredUsesCatalog(t *testing.T) {
-	repo := &heldMockRepo{}
-	catalog := mapCatalog{
-		"s": {ID: "s", Name: "Sword", Slot: coreitem.SlotMainHand},
-		"a": {ID: "a", Name: "Armor", Slot: coreitem.SlotBody},
-		"i": {ID: "i", Name: "Herb"},
-	}
-	svc, err := collection.NewService(repo, 0, 0, collection.WithItemDefinitionProvider(catalog))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, want := range []heldCall{
-		{"char", "s", "Sword", "weapon"},
-		{"char", "a", "Armor", "armor"},
-		{"char", "i", "Herb", "item"},
-	} {
-		if err := svc.RecordItemDiscovered(t.Context(), "char", want.ItemID); err != nil {
-			t.Fatal(err)
-		}
-		if got := repo.calls[len(repo.calls)-1]; got != want {
-			t.Errorf("got %+v, want %+v", got, want)
-		}
-	}
-	if err := svc.RecordItemDiscovered(t.Context(), "char", "unknown"); !errors.Is(err, coreitem.ErrDefinitionNotFound) || len(repo.calls) != 3 {
-		t.Fatalf("unknown item: err=%v calls=%v", err, repo.calls)
-	}
-}

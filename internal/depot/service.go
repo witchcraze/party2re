@@ -194,7 +194,7 @@ func (s *Service) DepositItem(ctx context.Context, characterID string, itemInsta
 // WithdrawItem swaps one unit of a depot row into the matching legacy hand
 // (weapon, armor or held item; depot.cgi:208–288 hikidasu). The previous
 // occupant returns to that row without a capacity check, gear is equipped,
-// weapon/armor customization is cleared and the unit is recorded in the
+// weapon/armor customization is cleared and all held hand items are recorded in the
 // Collection book, all in one transaction. While held gold fits in the wallet,
 // hikidasu collects it instead (depot.cgi:211–215): the collected amounts are
 // returned, items are untouched and itemInstanceID may be empty.
@@ -305,7 +305,7 @@ func (s *Service) WithdrawItem(ctx context.Context, characterID string, itemInst
 			return err
 		}
 		if s.collector != nil {
-			if err := s.collector.RecordItemDiscovered(tc.Context, characterID, def.ID); err != nil {
+			if err := s.collector.RecordHeldItems(tc.Context, characterID, tc.Inventory); err != nil {
 				return err
 			}
 		}

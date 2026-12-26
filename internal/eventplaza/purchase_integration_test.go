@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/eventplaza"
 	"github.com/witchcraze/party2re/internal/testutil"
@@ -16,7 +17,7 @@ func (emptyPresenceTracker) Rows(context.Context) ([]eventplaza.Presence, error)
 
 type failingRecorder struct{ err error }
 
-func (r failingRecorder) RecordItemDiscovered(context.Context, string, string) error {
+func (r failingRecorder) RecordHeldItems(context.Context, string, coreinventory.Inventory, ...map[string]string) error {
 	return r.err
 }
 
