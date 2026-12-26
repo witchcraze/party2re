@@ -173,6 +173,123 @@ func TestAdminDecayGuildPoints(t *testing.T) {
 		}
 	})
 
+	t.Run("chunked valid body decodes factor", func(t *testing.T) {
+		var receivedFactor float64
+		called := false
+		guildSvc := &stubGuildService{
+			decayGuildPointsFn: func(ctx context.Context, factor float64) (float64, error) {
+				called = true
+				receivedFactor = factor
+				return factor, nil
+			},
+		}
+		router := setupHandler(guildSvc)
+
+		req := httptest.NewRequest(http.MethodPost, "/admin/guilds/decay-points", bytes.NewReader([]byte(`{"factor": 0.5}`)))
+		req.ContentLength = -1
+		req.Header.Set("X-Admin-Key", adminKey)
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200 OK, got %d: %s", rec.Code, rec.Body.String())
+		}
+		if !called || receivedFactor != 0.5 {
+			t.Fatalf("expected DecayGuildPoints(0.5), called=%v factor=%f", called, receivedFactor)
+		}
+	})
+
+	t.Run("chunked empty body uses default factor", func(t *testing.T) {
+		var receivedFactor float64
+		called := false
+		guildSvc := &stubGuildService{
+			decayGuildPointsFn: func(ctx context.Context, factor float64) (float64, error) {
+				called = true
+				receivedFactor = factor
+				return guild.DefaultPointDecayFactor, nil
+			},
+		}
+		router := setupHandler(guildSvc)
+
+		req := httptest.NewRequest(http.MethodPost, "/admin/guilds/decay-points", bytes.NewReader(nil))
+		req.ContentLength = -1
+		req.Header.Set("X-Admin-Key", adminKey)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200 OK, got %d: %s", rec.Code, rec.Body.String())
+		}
+		if !called || receivedFactor != 0 {
+			t.Fatalf("expected DecayGuildPoints(0), called=%v factor=%f", called, receivedFactor)
+		}
+	})
+
+	t.Run("chunked invalid JSON returns 400", func(t *testing.T) {
+		called := false
+		guildSvc := &stubGuildService{
+			decayGuildPointsFn: func(ctx context.Context, factor float64) (float64, error) {
+				called = true
+				return factor, nil
+			},
+		}
+		router := setupHandler(guildSvc)
+
+		req := httptest.NewRequest(http.MethodPost, "/admin/guilds/decay-points", bytes.NewReader([]byte(`{`)))
+		req.ContentLength = -1
+		req.Header.Set("X-Admin-Key", adminKey)
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("expected 400 Bad Request, got %d: %s", rec.Code, rec.Body.String())
+		}
+		if called {
+			t.Fatal("expected service not to be called on invalid JSON")
+		}
+		var errBody apihttp.StructuredErrorResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &errBody); err != nil {
+			t.Fatalf("decode error body: %v", err)
+		}
+		if errBody.Error.Code != "INVALID_REQUEST_BODY" {
+			t.Errorf("expected error code INVALID_REQUEST_BODY, got %q", errBody.Error.Code)
+		}
+	})
+
+	t.Run("chunked wrong Content-Type returns 415", func(t *testing.T) {
+		called := false
+		guildSvc := &stubGuildService{
+			decayGuildPointsFn: func(ctx context.Context, factor float64) (float64, error) {
+				called = true
+				return factor, nil
+			},
+		}
+		router := setupHandler(guildSvc)
+
+		req := httptest.NewRequest(http.MethodPost, "/admin/guilds/decay-points", bytes.NewReader([]byte(`{"factor": 0.5}`)))
+		req.ContentLength = -1
+		req.Header.Set("X-Admin-Key", adminKey)
+		req.Header.Set("Content-Type", "text/plain")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusUnsupportedMediaType {
+			t.Fatalf("expected 415 Unsupported Media Type, got %d: %s", rec.Code, rec.Body.String())
+		}
+		if called {
+			t.Fatal("expected service not to be called on wrong Content-Type")
+		}
+		var errBody apihttp.StructuredErrorResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &errBody); err != nil {
+			t.Fatalf("decode error body: %v", err)
+		}
+		if errBody.Error.Code != "UNSUPPORTED_MEDIA_TYPE" {
+			t.Errorf("expected error code UNSUPPORTED_MEDIA_TYPE, got %q", errBody.Error.Code)
+		}
+	})
+
 }
 
 // stubGuildService serves only admin point decay; embedding panics on any other call.

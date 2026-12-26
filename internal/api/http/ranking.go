@@ -183,10 +183,8 @@ func (h *Handler) handleRefreshRankings(w http.ResponseWriter, r *http.Request) 
 	}
 
 	var req refreshRankingsRequest
-	if r.ContentLength > 0 {
-		if !decodeJSON(w, r, &req) {
-			return
-		}
+	if !decodeOptionalJSON(w, r, &req) {
+		return
 	}
 
 	if req.RankingType != "" {

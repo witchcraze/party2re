@@ -708,3 +708,100 @@ func TestPlayerListRoute_SortParameters(t *testing.T) {
 		}
 	}
 }
+
+func TestRefreshRankingsChunkedBody(t *testing.T) {
+	t.Run("chunked valid body refreshes requested ranking type", func(t *testing.T) {
+		svc := &mockHTTPRankingService{}
+		router := setupRankingHandler(svc).Router()
+
+		req := httptest.NewRequest(http.MethodPost, "/rankings/refresh", bytes.NewReader([]byte(`{"ranking_type":"pvp_victory"}`)))
+		req.ContentLength = -1
+		req.Header.Set("X-Admin-Key", "test-admin-key")
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200 OK, got %d: %s", rec.Code, rec.Body.String())
+		}
+		if svc.refreshedAll {
+			t.Fatal("expected RefreshAllSnapshots not to be called")
+		}
+		if len(svc.refreshedTypes) != 1 || svc.refreshedTypes[0] != ranking.RankingTypePvPVictory {
+			t.Fatalf("expected refreshedTypes=[pvp_victory], got %v", svc.refreshedTypes)
+		}
+	})
+
+	t.Run("chunked empty body refreshes all snapshots", func(t *testing.T) {
+		svc := &mockHTTPRankingService{}
+		router := setupRankingHandler(svc).Router()
+
+		req := httptest.NewRequest(http.MethodPost, "/rankings/refresh", bytes.NewReader(nil))
+		req.ContentLength = -1
+		req.Header.Set("X-Admin-Key", "test-admin-key")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200 OK, got %d: %s", rec.Code, rec.Body.String())
+		}
+		if !svc.refreshedAll {
+			t.Fatal("expected RefreshAllSnapshots to be called")
+		}
+		if len(svc.refreshedTypes) != 0 {
+			t.Fatalf("expected no specific refreshedTypes, got %v", svc.refreshedTypes)
+		}
+	})
+
+	t.Run("chunked invalid JSON returns 400", func(t *testing.T) {
+		svc := &mockHTTPRankingService{}
+		router := setupRankingHandler(svc).Router()
+
+		req := httptest.NewRequest(http.MethodPost, "/rankings/refresh", bytes.NewReader([]byte(`{`)))
+		req.ContentLength = -1
+		req.Header.Set("X-Admin-Key", "test-admin-key")
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("expected 400 Bad Request, got %d: %s", rec.Code, rec.Body.String())
+		}
+		if svc.refreshedAll || len(svc.refreshedTypes) != 0 {
+			t.Fatalf("expected no refresh call on invalid JSON, got all=%v types=%v", svc.refreshedAll, svc.refreshedTypes)
+		}
+		var errBody apihttp.StructuredErrorResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &errBody); err != nil {
+			t.Fatalf("decode error body: %v", err)
+		}
+		if errBody.Error.Code != "INVALID_REQUEST_BODY" {
+			t.Errorf("expected error code INVALID_REQUEST_BODY, got %q", errBody.Error.Code)
+		}
+	})
+
+	t.Run("chunked wrong Content-Type returns 415", func(t *testing.T) {
+		svc := &mockHTTPRankingService{}
+		router := setupRankingHandler(svc).Router()
+
+		req := httptest.NewRequest(http.MethodPost, "/rankings/refresh", bytes.NewReader([]byte(`{"ranking_type":"pvp_victory"}`)))
+		req.ContentLength = -1
+		req.Header.Set("X-Admin-Key", "test-admin-key")
+		req.Header.Set("Content-Type", "text/plain")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusUnsupportedMediaType {
+			t.Fatalf("expected 415 Unsupported Media Type, got %d: %s", rec.Code, rec.Body.String())
+		}
+		if svc.refreshedAll || len(svc.refreshedTypes) != 0 {
+			t.Fatalf("expected no refresh call on wrong Content-Type, got all=%v types=%v", svc.refreshedAll, svc.refreshedTypes)
+		}
+		var errBody apihttp.StructuredErrorResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &errBody); err != nil {
+			t.Fatalf("decode error body: %v", err)
+		}
+		if errBody.Error.Code != "UNSUPPORTED_MEDIA_TYPE" {
+			t.Errorf("expected error code UNSUPPORTED_MEDIA_TYPE, got %q", errBody.Error.Code)
+		}
+	})
+}
