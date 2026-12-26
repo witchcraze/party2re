@@ -15,7 +15,7 @@ import (
 // FleaMarketService is the Flea Market surface used by the scene and commands.
 type FleaMarketService interface {
 	CreateListing(ctx context.Context, sellerCharacterID, itemInstanceOrDefID string, price int, now time.Time) (fleamarket.Listing, error)
-	PurchaseListing(ctx context.Context, buyerCharacterID, listingID string, now time.Time) (fleamarket.PurchaseResult, error)
+	PurchaseListing(ctx context.Context, buyerCharacterID, listingID string) (fleamarket.PurchaseResult, error)
 	CancelListing(ctx context.Context, sellerCharacterID, listingID string) (fleamarket.Listing, error)
 	ListActiveListings(ctx context.Context, limit, offset int) ([]fleamarket.Listing, int, error)
 	GetActiveCharacterListings(ctx context.Context, characterID string) ([]fleamarket.Listing, error)
@@ -44,7 +44,7 @@ func WithFleaMarket(service FleaMarketService) Option {
 		}, fleaMarketActionRejection)(h)
 		// Legacy names a listing by its display number (free.cgi:185,278).
 		withEchoCommand("fleamarket_purchase", func(ctx context.Context, actor string, p fleaMarketListingRequest) (fleaMarketPurchaseResult, error) {
-			res, err := service.PurchaseListing(ctx, actor, p.ListingID, time.Now().UTC())
+			res, err := service.PurchaseListing(ctx, actor, p.ListingID)
 			if err != nil {
 				return fleaMarketPurchaseResult{}, err
 			}
@@ -77,15 +77,13 @@ func fleaMarketActionRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, fleamarket.ErrCharacterNotFound), errors.Is(err, corecharacter.ErrNotFound):
 		return http.StatusNotFound, ErrorDetail{Code: "CHARACTER_NOT_FOUND", Message: "Character not found."}
 	case errors.Is(err, fleamarket.ErrListingNotFound):
-		return http.StatusNotFound, ErrorDetail{Code: "FLEAMARKET_LISTING_NOT_FOUND", Message: "Listing not found."}
+		return http.StatusNotFound, ErrorDetail{Code: "FLEAMARKET_LISTING_NOT_FOUND", Message: "The listing is no longer available."}
 	case errors.Is(err, fleamarket.ErrUnauthorizedSeller):
 		return http.StatusForbidden, ErrorDetail{Code: "FLEAMARKET_NOT_SELLER", Message: "Only the seller can cancel this listing."}
 	case errors.Is(err, fleamarket.ErrInvalidInput):
 		return http.StatusBadRequest, ErrorDetail{Code: "FLEAMARKET_INVALID_INPUT", Message: "Item or listing ID is required."}
 	case errors.Is(err, fleamarket.ErrInvalidPrice):
 		return http.StatusBadRequest, ErrorDetail{Code: "FLEAMARKET_INVALID_PRICE", Message: "Price must be between 1 and 999999 gold."}
-	case errors.Is(err, fleamarket.ErrListingNotActive):
-		return http.StatusBadRequest, ErrorDetail{Code: "FLEAMARKET_LISTING_NOT_ACTIVE", Message: "Listing is no longer active."}
 	case errors.Is(err, fleamarket.ErrCannotBuyOwnListing):
 		return http.StatusBadRequest, ErrorDetail{Code: "FLEAMARKET_OWN_LISTING", Message: "You cannot buy your own listing."}
 	case errors.Is(err, fleamarket.ErrInsufficientGold):

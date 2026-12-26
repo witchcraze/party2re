@@ -34,12 +34,10 @@ func (r *stubQuestRepo) FindByIDForUpdate(_ context.Context, id string) (Quest, 
 	return q, nil
 }
 
-func (r *stubQuestRepo) ListUncompleted(_ context.Context) ([]Quest, error) {
+func (r *stubQuestRepo) List(_ context.Context) ([]Quest, error) {
 	var list []Quest
 	for _, q := range r.quests {
-		if q.CompletedAt == nil {
-			list = append(list, q)
-		}
+		list = append(list, q)
 	}
 	return list, nil
 }
@@ -47,7 +45,7 @@ func (r *stubQuestRepo) ListUncompleted(_ context.Context) ([]Quest, error) {
 func (r *stubQuestRepo) ListExpired(_ context.Context, now time.Time) ([]Quest, error) {
 	var list []Quest
 	for _, q := range r.quests {
-		if q.CompletedAt == nil && q.ExpiresAt.Before(now) {
+		if q.ExpiresAt.Before(now) {
 			list = append(list, q)
 		}
 	}
@@ -209,8 +207,8 @@ func TestCompleteQuestSuccess(t *testing.T) {
 		t.Fatalf("CompleteQuest failed: %v", err)
 	}
 
-	if result.CompletedQuest.CompletedAt == nil {
-		t.Errorf("expected CompletedAt to be set")
+	if _, ok := questRepo.quests["quest-1"]; ok || len(questRepo.quests) != 1 {
+		t.Errorf("completed quest was not replaced: %+v", questRepo.quests)
 	}
 	if result.Character.HelpCount != 1 {
 		t.Errorf("expected HelpCount 1, got %d", result.Character.HelpCount)
@@ -317,7 +315,6 @@ func TestGetActiveHelperItemIDs(t *testing.T) {
 		{ID: "boundary", Kind: KindArmor, TargetID: "armor-01", ExpiresAt: now},
 		{ID: "expired", Kind: KindItem, TargetID: "item-007", ExpiresAt: now.Add(-time.Hour)},
 		{ID: "monster", Kind: KindMonster, TargetID: "monster-001", ExpiresAt: now.Add(-time.Hour)},
-		{ID: "done", Kind: KindItem, TargetID: "item-008", ExpiresAt: now.Add(time.Hour), CompletedAt: &now},
 	} {
 		if err := questRepo.Save(ctx, q); err != nil {
 			t.Fatal(err)
@@ -332,7 +329,7 @@ func TestGetActiveHelperItemIDs(t *testing.T) {
 
 	slices.Sort(itemIDs)
 	if !slices.Equal(itemIDs, []string{"armor-01", "item-007", "monster-001", "weapon-05"}) {
-		t.Fatalf("uncompleted target IDs = %v", itemIDs)
+		t.Fatalf("target IDs = %v", itemIDs)
 	}
 }
 
@@ -396,7 +393,7 @@ type errListQuestRepo struct {
 	err error
 }
 
-func (r *errListQuestRepo) ListUncompleted(_ context.Context) ([]Quest, error) {
+func (r *errListQuestRepo) List(_ context.Context) ([]Quest, error) {
 	return nil, r.err
 }
 
@@ -412,12 +409,11 @@ func TestActiveItemNumbers(t *testing.T) {
 		}
 	})
 
-	t.Run("filters uncompleted item requests including expired", func(t *testing.T) {
+	t.Run("filters item requests including expired", func(t *testing.T) {
 		questRepo := newStubQuestRepo()
 		for _, q := range []Quest{
 			{ID: "live-item", Kind: KindItem, TargetID: "item-003", ExpiresAt: now.Add(time.Hour)},
 			{ID: "expired-item", Kind: KindItem, TargetID: "item-127", ExpiresAt: now.Add(-time.Hour)},
-			{ID: "done-item", Kind: KindItem, TargetID: "item-008", ExpiresAt: now.Add(time.Hour), CompletedAt: &now},
 			{ID: "weapon", Kind: KindWeapon, TargetID: "weapon-05", ExpiresAt: now.Add(time.Hour)},
 			{ID: "armor", Kind: KindArmor, TargetID: "armor-01", ExpiresAt: now.Add(time.Hour)},
 			{ID: "monster", Kind: KindMonster, TargetID: "monster-001", ExpiresAt: now.Add(time.Hour)},

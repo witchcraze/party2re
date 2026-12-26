@@ -21,10 +21,6 @@ func TestFleaMarketRepository_Database(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	buyer, err := database.CreateTestCharacter(ctx, db, "FleaBuyer")
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	repo, err := database.NewFleaMarketRepository(db)
 	if err != nil {
@@ -44,7 +40,6 @@ func TestFleaMarketRepository_Database(t *testing.T) {
 		ItemName:          "銅の剣",
 		ItemCategory:      "main-hand",
 		Price:             250,
-		Status:            fleamarket.StatusActive,
 		CreatedAt:         now,
 	}
 
@@ -96,23 +91,12 @@ func TestFleaMarketRepository_Database(t *testing.T) {
 		t.Errorf("expected 1 seller listing, got %d", len(sellerListings))
 	}
 
-	// 6. UpdateListing (Sold)
-	soldAt := now.Add(5 * time.Minute)
-	fetched.Status = fleamarket.StatusSold
-	fetched.BuyerCharacterID = &buyer.ID
-	fetched.BuyerName = &buyer.Name
-	fetched.SoldAt = &soldAt
-
-	if err := repo.UpdateListing(ctx, fetched); err != nil {
-		t.Fatalf("UpdateListing failed: %v", err)
+	// 6. DeleteListing
+	if err := repo.DeleteListing(ctx, listingID); err != nil {
+		t.Fatalf("DeleteListing failed: %v", err)
 	}
-
-	updated, err := repo.GetListingByIDForUpdate(ctx, listingID)
-	if err != nil {
-		t.Fatalf("GetListingByIDForUpdate after update failed: %v", err)
-	}
-	if updated.Status != fleamarket.StatusSold || updated.BuyerName == nil || *updated.BuyerName != buyer.Name {
-		t.Errorf("unexpected updated listing: %+v", updated)
+	if _, err := repo.GetListingByIDForUpdate(ctx, listingID); !errors.Is(err, fleamarket.ErrListingNotFound) {
+		t.Fatalf("GetListingByIDForUpdate after delete = %v, want ErrListingNotFound", err)
 	}
 
 	// Count should now be 0
@@ -132,17 +116,8 @@ func TestFleaMarketRepository_Database(t *testing.T) {
 		t.Errorf("expected no active numbers after sell, got %v", numbersAfter)
 	}
 
-	// 7. Stale UpdateListing on already-sold listing should return ErrListingNotActive (CAS failure)
-	err = repo.UpdateListing(ctx, fetched)
-	if !errors.Is(err, fleamarket.ErrListingNotActive) {
-		t.Errorf("expected ErrListingNotActive on stale update, got %v", err)
-	}
-
-	// 8. UpdateListing on non-existent ID should return ErrListingNotFound
-	missing := fetched
-	missing.ID = "non-existent-listing-id"
-	err = repo.UpdateListing(ctx, missing)
-	if !errors.Is(err, fleamarket.ErrListingNotFound) {
-		t.Errorf("expected ErrListingNotFound on missing listing, got %v", err)
+	// 7. A listing ends once.
+	if err := repo.DeleteListing(ctx, listingID); !errors.Is(err, fleamarket.ErrListingNotFound) {
+		t.Errorf("second DeleteListing = %v, want ErrListingNotFound", err)
 	}
 }

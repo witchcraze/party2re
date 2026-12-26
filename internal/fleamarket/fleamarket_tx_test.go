@@ -54,7 +54,7 @@ func TestFleaMarketService_PurchaseListing(t *testing.T) {
 	}
 
 	// 1. Seller cannot buy own listing
-	_, err = svc.PurchaseListing(ctx, sellerID, listing.ID, now)
+	_, err = svc.PurchaseListing(ctx, sellerID, listing.ID)
 	if !errors.Is(err, fleamarket.ErrCannotBuyOwnListing) {
 		t.Errorf("expected ErrCannotBuyOwnListing, got %v", err)
 	}
@@ -66,20 +66,17 @@ func TestFleaMarketService_PurchaseListing(t *testing.T) {
 		Name:  "PoorGuy",
 		Money: 100,
 	}
-	_, err = svc.PurchaseListing(ctx, poorBuyerID, listing.ID, now)
+	_, err = svc.PurchaseListing(ctx, poorBuyerID, listing.ID)
 	if !errors.Is(err, fleamarket.ErrInsufficientGold) {
 		t.Errorf("expected ErrInsufficientGold, got %v", err)
 	}
 
 	// 3. Successful Purchase
-	result, err := svc.PurchaseListing(ctx, buyerID, listing.ID, now)
+	result, err := svc.PurchaseListing(ctx, buyerID, listing.ID)
 	if err != nil {
 		t.Fatalf("PurchaseListing failed: %v", err)
 	}
 
-	if result.Listing.Status != fleamarket.StatusSold {
-		t.Errorf("expected StatusSold, got %s", result.Listing.Status)
-	}
 	if result.BuyerGold != 1550 {
 		t.Errorf("expected buyer gold 1550, got %d", result.BuyerGold)
 	}
@@ -98,9 +95,9 @@ func TestFleaMarketService_PurchaseListing(t *testing.T) {
 	}
 
 	// 4. Double purchase on already sold listing fails
-	_, err = svc.PurchaseListing(ctx, buyerID, listing.ID, now)
-	if !errors.Is(err, fleamarket.ErrListingNotActive) {
-		t.Errorf("expected ErrListingNotActive for sold listing, got %v", err)
+	_, err = svc.PurchaseListing(ctx, buyerID, listing.ID)
+	if !errors.Is(err, fleamarket.ErrListingNotFound) {
+		t.Errorf("expected ErrListingNotFound for sold listing, got %v", err)
 	}
 }
 
@@ -145,7 +142,7 @@ func TestFleaMarketService_PurchaseListing_DepotFullDeliversOverCapacity(t *test
 	}
 
 	// free.cgi:161-171 delivers through send_item without a capacity check.
-	if _, err = svc.PurchaseListing(ctx, buyerID, listing.ID, now); err != nil {
+	if _, err = svc.PurchaseListing(ctx, buyerID, listing.ID); err != nil {
 		t.Fatalf("purchase into full depot: %v", err)
 	}
 	got, _ := depotRepo.FindByCharacterID(ctx, buyerID)
@@ -200,12 +197,9 @@ func TestFleaMarketService_CancelListing(t *testing.T) {
 	}
 
 	// 2. Seller cancels listing
-	cancelled, err := svc.CancelListing(ctx, sellerID, listing.ID)
+	_, err = svc.CancelListing(ctx, sellerID, listing.ID)
 	if err != nil {
 		t.Fatalf("CancelListing failed: %v", err)
-	}
-	if cancelled.Status != fleamarket.StatusCancelled {
-		t.Errorf("expected StatusCancelled, got %s", cancelled.Status)
 	}
 
 	// Item returned to seller depot
@@ -216,8 +210,8 @@ func TestFleaMarketService_CancelListing(t *testing.T) {
 
 	// 3. Cancelling already cancelled listing fails
 	_, err = svc.CancelListing(ctx, sellerID, listing.ID)
-	if !errors.Is(err, fleamarket.ErrListingNotActive) {
-		t.Errorf("expected ErrListingNotActive, got %v", err)
+	if !errors.Is(err, fleamarket.ErrListingNotFound) {
+		t.Errorf("expected ErrListingNotFound, got %v", err)
 	}
 }
 
@@ -323,7 +317,7 @@ func TestFleaMarketService_QueriesAndPagination(t *testing.T) {
 	if _, err := svc.CreateListing(ctx, "", "item-herb", 100, now); !errors.Is(err, fleamarket.ErrInvalidInput) {
 		t.Errorf("expected ErrInvalidInput for empty seller ID, got %v", err)
 	}
-	if _, err := svc.PurchaseListing(ctx, "", createdIDs[0], now); !errors.Is(err, fleamarket.ErrInvalidInput) {
+	if _, err := svc.PurchaseListing(ctx, "", createdIDs[0]); !errors.Is(err, fleamarket.ErrInvalidInput) {
 		t.Errorf("expected ErrInvalidInput for empty buyer ID, got %v", err)
 	}
 	if _, err := svc.CancelListing(ctx, "", createdIDs[0]); !errors.Is(err, fleamarket.ErrInvalidInput) {
@@ -380,7 +374,7 @@ func TestFleaMarketService_PurchaseListing_HighJobLevel_ExceedsInitialCapacity(t
 		t.Fatalf("CreateListing failed: %v", err)
 	}
 
-	result, err := svc.PurchaseListing(ctx, buyerID, listing.ID, now)
+	result, err := svc.PurchaseListing(ctx, buyerID, listing.ID)
 	if err != nil {
 		t.Fatalf("PurchaseListing failed for high JobLevel character with >5 depot items: %v", err)
 	}
@@ -455,7 +449,7 @@ func TestFleaMarketService_PurchaseListing_NoBuyerDepot_FindOrCreate(t *testing.
 		t.Fatalf("CreateListing failed: %v", err)
 	}
 
-	result, err := svc2.PurchaseListing(ctx, buyerID, listing.ID, now)
+	result, err := svc2.PurchaseListing(ctx, buyerID, listing.ID)
 	if err != nil {
 		t.Fatalf("PurchaseListing failed with strict depot repo: %v", err)
 	}
@@ -533,12 +527,9 @@ func TestFleaMarketService_CancelListing_HighJobLevel_ExceedsInitialCapacity(t *
 	}
 	_ = depotRepo.Save(ctx, currentDepot)
 
-	cancelled, err := svc.CancelListing(ctx, sellerID, listing.ID)
+	_, err = svc.CancelListing(ctx, sellerID, listing.ID)
 	if err != nil {
 		t.Fatalf("CancelListing failed for high JobLevel character with >5 depot items: %v", err)
-	}
-	if cancelled.Status != fleamarket.StatusCancelled {
-		t.Errorf("expected StatusCancelled, got %s", cancelled.Status)
 	}
 
 	updatedSellerDepot, _ := depotRepo.FindByCharacterID(ctx, sellerID)
@@ -609,7 +600,7 @@ func TestFleaMarketService_PurchaseListing_AtWalletCap(t *testing.T) {
 		t.Fatalf("CreateListing failed: %v", err)
 	}
 
-	result, err := svc.PurchaseListing(ctx, buyerID, listing.ID, now)
+	result, err := svc.PurchaseListing(ctx, buyerID, listing.ID)
 	if err != nil {
 		t.Fatalf("PurchaseListing at wallet cap failed: %v", err)
 	}
@@ -656,7 +647,7 @@ func TestFleaMarketService_PurchaseListing_PaymentHoldFailureRollsBack(t *testin
 		t.Fatalf("CreateListing failed: %v", err)
 	}
 
-	if _, err := svc.PurchaseListing(ctx, buyerID, listing.ID, now); !errors.Is(err, holdErr) {
+	if _, err := svc.PurchaseListing(ctx, buyerID, listing.ID); !errors.Is(err, holdErr) {
 		t.Fatalf("expected hold error, got %v", err)
 	}
 
@@ -668,8 +659,7 @@ func TestFleaMarketService_PurchaseListing_PaymentHoldFailureRollsBack(t *testin
 	if len(buyerDepot.Items) != 0 {
 		t.Errorf("expected buyer depot empty after rollback, got %+v", buyerDepot.Items)
 	}
-	persistedListing, _ := repo.GetListingByIDForUpdate(ctx, listing.ID)
-	if persistedListing.Status != fleamarket.StatusActive {
-		t.Errorf("expected listing active after rollback, got %s", persistedListing.Status)
+	if _, err := repo.GetListingByIDForUpdate(ctx, listing.ID); err != nil {
+		t.Errorf("expected listing to stay after rollback, got %v", err)
 	}
 }

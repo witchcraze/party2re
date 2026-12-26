@@ -70,17 +70,15 @@ type TakarakujiPrizeItem struct {
 }
 
 type TakarakujiRound struct {
-	RoundID      int        `json:"round_id"`
-	DrawDate     time.Time  `json:"draw_date"`
-	IsDrawn      bool       `json:"is_drawn"`
-	DrawnAt      *time.Time `json:"drawn_at,omitempty"`
-	Prize1ItemID string     `json:"prize_1_item_id"`
-	Prize1Amount int        `json:"prize_1_amount"`
-	Prize2ItemID string     `json:"prize_2_item_id"`
-	Prize2Amount int        `json:"prize_2_amount"`
-	Prize3ItemID string     `json:"prize_3_item_id"`
-	Prize3Amount int        `json:"prize_3_amount"`
-	CreatedAt    time.Time  `json:"created_at"`
+	RoundID      int       `json:"round_id"`
+	DrawDate     time.Time `json:"draw_date"`
+	Prize1ItemID string    `json:"prize_1_item_id"`
+	Prize1Amount int       `json:"prize_1_amount"`
+	Prize2ItemID string    `json:"prize_2_item_id"`
+	Prize2Amount int       `json:"prize_2_amount"`
+	Prize3ItemID string    `json:"prize_3_item_id"`
+	Prize3Amount int       `json:"prize_3_amount"`
+	CreatedAt    time.Time `json:"created_at"`
 }
 
 type TakarakujiTicket struct {
@@ -88,8 +86,6 @@ type TakarakujiTicket struct {
 	RoundID     int       `json:"round_id"`
 	CharacterID string    `json:"character_id"`
 	PurchasedAt time.Time `json:"purchased_at"`
-	WonRank     int       `json:"won_rank"`
-	WonItemID   *string   `json:"won_item_id,omitempty"`
 }
 
 type TakarakujiStatus struct {
@@ -192,7 +188,6 @@ func (s *Service) getOrCreateActiveRound(ctx context.Context, now time.Time) (Ta
 	drawDate := NextDrawDateJST(now)
 	newRound := TakarakujiRound{
 		DrawDate:     drawDate,
-		IsDrawn:      false,
 		Prize1ItemID: p1,
 		Prize1Amount: a1,
 		Prize2ItemID: p2,

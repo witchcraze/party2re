@@ -53,7 +53,7 @@ type fleaDeliveryState struct {
 	Depots  []depot.Depot
 	Held    [][]depot.Remittance
 	Notices [][]home.DeliveryNotice
-	Listing fleamarket.Listing
+	Listing *fleamarket.Listing // nil once it ended
 }
 
 func (f fleaDeliveryFixture) snapshot(t *testing.T) fleaDeliveryState {
@@ -82,9 +82,10 @@ func (f fleaDeliveryFixture) snapshot(t *testing.T) fleaDeliveryState {
 		state.Held = append(state.Held, held)
 		state.Notices = append(state.Notices, notices)
 	}
-	var err error
-	state.Listing, err = f.econ.fleamarketRepo.GetListingByIDForUpdate(ctx, f.listing.ID)
-	if err != nil {
+	listing, err := f.econ.fleamarketRepo.GetListingByIDForUpdate(ctx, f.listing.ID)
+	if err == nil {
+		state.Listing = &listing
+	} else if !errors.Is(err, fleamarket.ErrListingNotFound) {
 		t.Fatal(err)
 	}
 	return state
@@ -93,7 +94,7 @@ func (f fleaDeliveryFixture) snapshot(t *testing.T) fleaDeliveryState {
 func (f fleaDeliveryFixture) assertSettled(t *testing.T) {
 	t.Helper()
 	s := f.snapshot(t)
-	if s.Listing.Status != fleamarket.StatusSold || len(s.Held[1]) != 0 || len(s.Notices[1]) != 0 {
+	if s.Listing != nil || len(s.Held[1]) != 0 || len(s.Notices[1]) != 0 {
 		t.Fatalf("listing or buyer receipts unexpected: %+v", s)
 	}
 	if s.Money[0] != corecharacter.MaxMoney-100 || s.Money[1] != f.recipient.Money-250 {
@@ -127,25 +128,24 @@ func TestFleaMarketDeliveryRollbackAndRetry_Integration(t *testing.T) {
 			}
 			f.econ.fleamarket.SetPaymentHolder(bad)
 			ctx := context.Background()
-			now := time.Now().UTC().Truncate(time.Second)
 			before := f.snapshot(t)
-			if _, err := f.econ.fleamarket.PurchaseListing(ctx, f.recipient.ID, f.listing.ID, now); !errors.Is(err, errNoticeAfterWrite) {
+			if _, err := f.econ.fleamarket.PurchaseListing(ctx, f.recipient.ID, f.listing.ID); !errors.Is(err, errNoticeAfterWrite) {
 				t.Fatalf("injected failure = %v", err)
 			}
 			if after := f.snapshot(t); !reflect.DeepEqual(before, after) {
 				t.Fatalf("rollback changed SQL state: before=%+v after=%+v", before, after)
 			}
 			f.econ.fleamarket.SetPaymentHolder(good)
-			res, err := f.econ.fleamarket.PurchaseListing(ctx, f.recipient.ID, f.listing.ID, now)
+			res, err := f.econ.fleamarket.PurchaseListing(ctx, f.recipient.ID, f.listing.ID)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if res.BuyerGold != f.recipient.Money-250 || res.Listing.Status != fleamarket.StatusSold {
+			if res.BuyerGold != f.recipient.Money-250 || res.Listing.ID != f.listing.ID {
 				t.Fatalf("unexpected purchase result: %+v", res)
 			}
 			f.assertSettled(t)
 			committed := f.snapshot(t)
-			if _, err := f.econ.fleamarket.PurchaseListing(ctx, f.recipient.ID, f.listing.ID, now); !errors.Is(err, fleamarket.ErrListingNotActive) {
+			if _, err := f.econ.fleamarket.PurchaseListing(ctx, f.recipient.ID, f.listing.ID); !errors.Is(err, fleamarket.ErrListingNotFound) {
 				t.Fatalf("repeat purchase = %v", err)
 			}
 			if after := f.snapshot(t); !reflect.DeepEqual(committed, after) {
@@ -158,8 +158,7 @@ func TestFleaMarketDeliveryRollbackAndRetry_Integration(t *testing.T) {
 func TestFleaMarketPaymentCollection_Integration(t *testing.T) {
 	f := newFleaDeliveryFixture(t)
 	ctx := context.Background()
-	now := time.Now().UTC().Truncate(time.Second)
-	if _, err := f.econ.fleamarket.PurchaseListing(ctx, f.recipient.ID, f.listing.ID, now); err != nil {
+	if _, err := f.econ.fleamarket.PurchaseListing(ctx, f.recipient.ID, f.listing.ID); err != nil {
 		t.Fatal(err)
 	}
 	f.assertSettled(t)

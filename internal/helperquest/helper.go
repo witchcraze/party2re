@@ -28,26 +28,24 @@ const (
 
 var (
 	ErrQuestNotFound     = errors.New("helper quest not found")
-	ErrQuestAlreadyDone  = errors.New("helper quest has already been completed")
 	ErrGuildRequired     = errors.New("guild membership required for guild quest")
 	ErrInsufficientItems = errors.New("insufficient items to complete helper quest")
 	ErrInvalidParameters = errors.New("invalid helper quest parameters")
 )
 
+// Quest is an open request; resolving or renewing it deletes it for a replacement.
 type Quest struct {
-	ID            string     `json:"id"`
-	Title         string     `json:"title"`
-	Kind          QuestKind  `json:"kind"`
-	TargetID      string     `json:"target_id"`
-	TargetName    string     `json:"target_name"`
-	RequiredCount int        `json:"required_count"`
-	RewardItemID  string     `json:"reward_item_id"`
-	IsRare        bool       `json:"is_rare"`
-	IsGuild       bool       `json:"is_guild"`
-	ExpiresAt     time.Time  `json:"expires_at"`
-	CompletedAt   *time.Time `json:"completed_at,omitempty"`
-	CompletedBy   string     `json:"completed_by,omitempty"`
-	CreatedAt     time.Time  `json:"created_at"`
+	ID            string    `json:"id"`
+	Title         string    `json:"title"`
+	Kind          QuestKind `json:"kind"`
+	TargetID      string    `json:"target_id"`
+	TargetName    string    `json:"target_name"`
+	RequiredCount int       `json:"required_count"`
+	RewardItemID  string    `json:"reward_item_id"`
+	IsRare        bool      `json:"is_rare"`
+	IsGuild       bool      `json:"is_guild"`
+	ExpiresAt     time.Time `json:"expires_at"`
+	CreatedAt     time.Time `json:"created_at"`
 }
 
 type TargetSpec struct {

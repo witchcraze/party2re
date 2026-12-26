@@ -67,9 +67,8 @@ func TestSecretShopProductionHelperWiring(t *testing.T) {
 	if err := questRepo.Save(ctx, q); err != nil {
 		t.Fatal(err)
 	}
-	questID := q.ID
 	t.Cleanup(func() {
-		if _, err := db.ExecContext(ctx, "DELETE FROM helper_quests WHERE id = ?", questID); err != nil {
+		if _, err := db.ExecContext(ctx, "DELETE FROM helper_quests WHERE id = ?", q.ID); err != nil {
 			t.Error(err)
 		}
 	})
@@ -85,8 +84,7 @@ func TestSecretShopProductionHelperWiring(t *testing.T) {
 	if _, err := misc.secretshop.PurchaseItem(ctx, char.ID, "secret_item_herbal_root"); !errors.Is(err, secretshop.ErrItemUnavailableInHelperQuest) {
 		t.Fatalf("production helper purchase filter: %v", err)
 	}
-	q.CompletedAt, q.CompletedBy = &now, char.ID
-	if err := questRepo.Save(ctx, q); err != nil {
+	if err := questRepo.Delete(ctx, q.ID); err != nil {
 		t.Fatal(err)
 	}
 	status, err = misc.secretshop.GetShopStatus(ctx, char.ID)
@@ -111,7 +109,7 @@ type secretShopFailingQuests struct {
 
 type secretShopUntouchedInventory struct{ economy.InventoryRepository }
 
-func (r *secretShopFailingQuests) ListUncompleted(ctx context.Context) ([]helperquest.Quest, error) {
+func (r *secretShopFailingQuests) List(ctx context.Context) ([]helperquest.Quest, error) {
 	r.ctx = ctx
 	return nil, r.err
 }

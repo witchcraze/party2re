@@ -40,14 +40,12 @@ func (r *claimQuestRepository) Save(ctx context.Context, q helperquest.Quest) er
 	if err := r.HelperRepository.Save(ctx, q); err != nil {
 		return err
 	}
-	if q.CompletedAt == nil {
-		r.mu.Lock()
-		r.replacements = append(r.replacements, q.ID)
-		fail := r.failReplacementAt == 0 || len(r.replacements) == r.failReplacementAt
-		r.mu.Unlock()
-		if fail {
-			return r.failReplacement
-		}
+	r.mu.Lock()
+	r.replacements = append(r.replacements, q.ID)
+	fail := r.failReplacementAt == 0 || len(r.replacements) == r.failReplacementAt
+	r.mu.Unlock()
+	if fail {
+		return r.failReplacement
 	}
 	return nil
 }
@@ -104,12 +102,8 @@ func newHelperClaimFixture(t *testing.T, count int) helperClaimFixture {
 func (f helperClaimFixture) assertState(t *testing.T, winner string) {
 	t.Helper()
 	ctx := context.Background()
-	q, err := f.quests.HelperRepository.FindByID(ctx, f.quest.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if q.CompletedBy != winner || (q.CompletedAt != nil) != (winner != "") {
-		t.Fatalf("completion = %+v, want winner %q", q, winner)
+	if _, err := f.quests.HelperRepository.FindByID(ctx, f.quest.ID); errors.Is(err, helperquest.ErrQuestNotFound) != (winner != "") {
+		t.Fatalf("request after winner %q: %v", winner, err)
 	}
 	for _, characterID := range f.characterIDs {
 		char, err := f.chars.FindByID(ctx, characterID)
@@ -174,7 +168,7 @@ func TestHelperQuestConcurrentClaim(t *testing.T) {
 				}
 			}
 			for _, err := range testutil.RunRace(operations...) {
-				if err != nil && !errors.Is(err, helperquest.ErrQuestAlreadyDone) {
+				if err != nil && !errors.Is(err, helperquest.ErrQuestNotFound) {
 					t.Errorf("claim: %v", err)
 				}
 			}
@@ -203,7 +197,7 @@ func TestHelperQuestClaimStress(t *testing.T) {
 			f.quests.mu.Unlock()
 			return nil
 		}
-		if errors.Is(err, helperquest.ErrQuestAlreadyDone) {
+		if errors.Is(err, helperquest.ErrQuestNotFound) {
 			return nil
 		}
 		return err

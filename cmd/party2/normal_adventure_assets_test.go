@@ -166,7 +166,7 @@ func TestNormalRunAssetMutationProduction(t *testing.T) {
 				{"depot", func() error { _, err := econ.depot.DepositItem(ctx, actor.ID, inv.Items[0].ID); return err }},
 				{"depot-send", func() error { _, err := econ.depot.SendMoney(ctx, actor.ID, peer.ID, 1); return err }},
 				{"fleamarket-buy", func() error {
-					_, err := econ.fleamarket.PurchaseListing(ctx, actor.ID, listing.ID, time.Now())
+					_, err := econ.fleamarket.PurchaseListing(ctx, actor.ID, listing.ID)
 					return err
 				}},
 				{"fleamarket-list", func() error {
@@ -248,7 +248,7 @@ func TestNormalRunAssetMutationProduction(t *testing.T) {
 			if _, err := econ.depot.SendMoney(ctx, peer.ID, actor.ID, 5); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := econ.fleamarket.PurchaseListing(ctx, peer.ID, ownListing.ID, time.Now()); err != nil {
+			if _, err := econ.fleamarket.PurchaseListing(ctx, peer.ID, ownListing.ID); err != nil {
 				t.Fatal("passive seller proceeds rejected", err)
 			}
 			peerInv, err := core.invRepo.FindByCharacterID(ctx, peer.ID)

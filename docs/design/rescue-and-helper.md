@@ -9,7 +9,7 @@ Evidence: `party2/` at revision `ff97fc549932a146cc945d7edf71b44c868a840e`.
 ### Lifecycle and Expiration
 
 - **Pitfall:** `kaiketsu` (`lib/helper.cgi:92–145`) checks materials and conditions **before** the deadline, so an eligible player can still complete a target after it expires.
-- Targets of stored uncompleted requests are not sold in shops, also after their deadline (`system.cgi:1424–1438`, `get_helper_item`), until no uncompleted request needs them.
+- Targets of open requests are not sold in shops, also after their deadline (`system.cgi:1424–1438`, `get_helper_item`).
 
 ### Initial supply (#1226)
 

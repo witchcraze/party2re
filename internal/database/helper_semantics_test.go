@@ -47,7 +47,7 @@ func TestHelperFailedTurnInPreservesBoardAndAssets(t *testing.T) {
 			if err := f.depots.Save(ctx, dep); err != nil {
 				t.Fatal(err)
 			}
-			before, err := f.quests.ListUncompleted(ctx)
+			before, err := f.quests.List(ctx)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -59,7 +59,7 @@ func TestHelperFailedTurnInPreservesBoardAndAssets(t *testing.T) {
 			if !errors.Is(err, helperquest.ErrInsufficientItems) {
 				t.Fatalf("error = %v, want insufficient items", err)
 			}
-			after, err := f.quests.ListUncompleted(ctx)
+			after, err := f.quests.List(ctx)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -94,7 +94,7 @@ func TestHelperCompletionAndRenewalRollbackTogether(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			before, err := f.quests.ListUncompleted(ctx)
+			before, err := f.quests.List(ctx)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -105,7 +105,7 @@ func TestHelperCompletionAndRenewalRollbackTogether(t *testing.T) {
 			if !errors.Is(err, failure) || res.CompletedQuest != nil || len(res.Renewed) != 0 {
 				t.Fatalf("failed operation result = %+v, %v", res, err)
 			}
-			after, err := f.quests.ListUncompleted(ctx)
+			after, err := f.quests.List(ctx)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -119,7 +119,7 @@ func TestHelperCompletionAndRenewalRollbackTogether(t *testing.T) {
 				t.Fatalf("retry result = %+v, %v", res, err)
 			}
 			// One completion replacement and two non-target replacements persist.
-			board, err := f.quests.ListUncompleted(ctx)
+			board, err := f.quests.List(ctx)
 			if err != nil || len(board) != 3 {
 				t.Fatalf("board after retry = %+v, %v", board, err)
 			}
@@ -159,7 +159,7 @@ func TestHelperConcurrentCompletionAndRenewalConserveAssets(t *testing.T) {
 			questID = "live-other"
 		}
 		res, err := f.service.CompleteQuest(ctx, f.characterIDs[worker], questID, f.now)
-		if errors.Is(err, helperquest.ErrQuestAlreadyDone) {
+		if errors.Is(err, helperquest.ErrQuestNotFound) {
 			return nil
 		}
 		if err != nil {
@@ -191,7 +191,7 @@ func TestHelperConcurrentCompletionAndRenewalConserveAssets(t *testing.T) {
 	if materials != 4*cfg.Workers-4 || rewards != 2 || help != 2 {
 		t.Fatalf("assets: materials=%d rewards=%d help=%d", materials, rewards, help)
 	}
-	board, err := f.quests.ListUncompleted(ctx)
+	board, err := f.quests.List(ctx)
 	if err != nil || len(board) != 4 {
 		t.Fatalf("board = %+v, %v", board, err)
 	}

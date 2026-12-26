@@ -81,7 +81,7 @@ func TestHelperGuildQuest_RejectionAndConcurrentClaim_Integration(t *testing.T) 
 	if err := quests.Save(ctx, other); err != nil {
 		t.Fatal(err)
 	}
-	before, err := quests.ListUncompleted(ctx)
+	before, err := quests.List(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,17 +89,13 @@ func TestHelperGuildQuest_RejectionAndConcurrentClaim_Integration(t *testing.T) 
 	if _, err := svc.CompleteQuest(ctx, solo.ID, q.ID, now); !errors.Is(err, helperquest.ErrGuildRequired) {
 		t.Fatalf("unaffiliated claim: %v", err)
 	}
-	after, err := quests.ListUncompleted(ctx)
+	after, err := quests.List(ctx)
 	if err != nil || !reflect.DeepEqual(before, after) {
 		t.Fatalf("rejection changed board = %+v, %v", after, err)
 	}
 	unchanged, _, err := guilds.GetGuild(ctx, g.ID)
 	if err != nil || unchanged.Points != 0 {
 		t.Fatalf("rejected guild points = %+v, %v", unchanged, err)
-	}
-	stored, err := quests.FindByID(ctx, q.ID)
-	if err != nil || stored.CompletedAt != nil {
-		t.Fatalf("rejected quest = %+v, %v", stored, err)
 	}
 	dep, err := depots.FindByCharacterID(ctx, solo.ID)
 	if err != nil {
@@ -113,7 +109,7 @@ func TestHelperGuildQuest_RejectionAndConcurrentClaim_Integration(t *testing.T) 
 		func() error { _, err := svc.CompleteQuest(ctx, leader.ID, q.ID, now); return err },
 		func() error { _, err := svc.CompleteQuest(ctx, member.ID, q.ID, now); return err },
 	) {
-		if err != nil && !errors.Is(err, helperquest.ErrQuestAlreadyDone) {
+		if err != nil && !errors.Is(err, helperquest.ErrQuestNotFound) {
 			t.Fatal(err)
 		}
 	}

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"strings"
-	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
@@ -17,7 +16,6 @@ func (s *Service) PurchaseListing(
 	ctx context.Context,
 	buyerCharacterID string,
 	listingID string,
-	now time.Time,
 ) (PurchaseResult, error) {
 	if strings.TrimSpace(buyerCharacterID) == "" || strings.TrimSpace(listingID) == "" {
 		return PurchaseResult{}, ErrInvalidInput
@@ -30,9 +28,6 @@ func (s *Service) PurchaseListing(
 		listing, err := s.repo.GetListingByIDForUpdate(txCtx, listingID)
 		if err != nil {
 			return err
-		}
-		if listing.Status != StatusActive {
-			return ErrListingNotActive
 		}
 		if listing.SellerCharacterID == buyerCharacterID {
 			return ErrCannotBuyOwnListing
@@ -86,21 +81,14 @@ func (s *Service) PurchaseListing(
 		}
 		buyerDepot.Deliver(itemInst)
 
-		// 7. Update listing status
-		listing.Status = StatusSold
-		listing.SoldAt = &now
-		listing.BuyerCharacterID = &buyerCharacterID
-		buyerName := buyerChar.Name
-		listing.BuyerName = &buyerName
-
-		// 8. Persist mutations and hold seller proceeds with the Home money notice
+		// 7. Persist mutations and hold seller proceeds with the Home money notice
 		if err := s.charRepo.Update(txCtx, buyerChar); err != nil {
 			return err
 		}
 		if err := s.depotRepo.Save(txCtx, buyerDepot); err != nil {
 			return err
 		}
-		if err := s.repo.UpdateListing(txCtx, listing); err != nil {
+		if err := s.repo.DeleteListing(txCtx, listing.ID); err != nil {
 			return err
 		}
 		if s.payment == nil {
@@ -146,9 +134,6 @@ func (s *Service) CancelListing(
 		if listing.SellerCharacterID != sellerCharacterID {
 			return ErrUnauthorizedSeller
 		}
-		if listing.Status != StatusActive {
-			return ErrListingNotActive
-		}
 
 		// 2. Lock seller character (Rank 2)
 		sellerChar, err := s.lockCharacter(txCtx, sellerCharacterID)
@@ -177,9 +162,8 @@ func (s *Service) CancelListing(
 			return err
 		}
 
-		// 5. Update listing status
-		listing.Status = StatusCancelled
-		if err := s.repo.UpdateListing(txCtx, listing); err != nil {
+		// 5. End the listing
+		if err := s.repo.DeleteListing(txCtx, listing.ID); err != nil {
 			return err
 		}
 

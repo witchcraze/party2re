@@ -45,7 +45,7 @@ func (r *countRendezvous) ActiveListingNumbers(ctx context.Context) ([]int, erro
 func capacityCount(t *testing.T, db *sql.DB) int {
 	t.Helper()
 	var n int
-	if err := db.QueryRowContext(context.Background(), "SELECT COUNT(*) FROM fleamarket_listings WHERE status = 'active'").Scan(&n); err != nil {
+	if err := db.QueryRowContext(context.Background(), "SELECT COUNT(*) FROM fleamarket_listings").Scan(&n); err != nil {
 		t.Fatal(err)
 	}
 	return n
@@ -81,7 +81,7 @@ func TestFleaMarketCapacitySerializesSellers(t *testing.T) {
 	}
 	now := time.Now().UTC().Truncate(time.Second)
 	for i := range fleamarket.ServerMaxListings - 1 {
-		if err := repo.CreateListing(ctx, fleamarket.Listing{ID: id.New(), SellerCharacterID: filler.ID, SellerName: filler.Name, ItemID: "item-001", ItemName: fmt.Sprint(i), ItemCategory: "misc", Price: 1, Status: fleamarket.StatusActive, CreatedAt: now}); err != nil {
+		if err := repo.CreateListing(ctx, fleamarket.Listing{ID: id.New(), SellerCharacterID: filler.ID, SellerName: filler.Name, ItemID: "item-001", ItemName: fmt.Sprint(i), ItemCategory: "misc", Price: 1, CreatedAt: now}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -128,7 +128,7 @@ func TestFleaMarketCapacitySerializesSellers(t *testing.T) {
 		t.Fatalf("ceiling broken: won=%d active=%d", won, capacityCount(t, db))
 	}
 	// A rejected seller lists once a slot frees; purchase and cancel release capacity.
-	if _, err := db.ExecContext(ctx, "UPDATE fleamarket_listings SET status = 'cancelled' WHERE seller_character_id = ? LIMIT 1", filler.ID); err != nil {
+	if _, err := db.ExecContext(ctx, "DELETE FROM fleamarket_listings WHERE seller_character_id = ? LIMIT 1", filler.ID); err != nil {
 		t.Fatal(err)
 	}
 	for i, err := range errs {
@@ -169,7 +169,7 @@ func TestFleaMarketListingOrderAndEnhancementPersist(t *testing.T) {
 	}
 	// Insert in reverse wanted order so insertion order alone cannot produce it.
 	for i := len(want) - 1; i >= 0; i-- {
-		if err := repo.CreateListing(ctx, fleamarket.Listing{ID: id.New(), Number: want[i].number, SellerCharacterID: seller.ID, SellerName: seller.Name, ItemID: want[i].item, ItemName: want[i].item, ItemCategory: "misc", EnhancementLevel: i, Price: want[i].price, Status: fleamarket.StatusActive, CreatedAt: want[i].createdAt}); err != nil {
+		if err := repo.CreateListing(ctx, fleamarket.Listing{ID: id.New(), Number: want[i].number, SellerCharacterID: seller.ID, SellerName: seller.Name, ItemID: want[i].item, ItemName: want[i].item, ItemCategory: "misc", EnhancementLevel: i, Price: want[i].price, CreatedAt: want[i].createdAt}); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -257,7 +257,6 @@ type GuildService interface {
 type PhotoRepository interface {
 	SavePhoto(ctx context.Context, photo Photo) error
 	FindPhotoByID(ctx context.Context, id string) (Photo, error)
-	FindPhotoByIDForUpdate(ctx context.Context, id string) (Photo, error)
 	ListPhotosByCharacterID(ctx context.Context, characterID string) ([]Photo, error)
 	CountPhotosByCharacterID(ctx context.Context, characterID string) (int, error)
 	DeletePhoto(ctx context.Context, id string) error
@@ -266,7 +265,6 @@ type PhotoRepository interface {
 // ContestRoundRepository defines round and season lifecycle persistence for photo contest.
 type ContestRoundRepository interface {
 	GetRoundByNumber(ctx context.Context, round int) (ContestRound, error)
-	GetRoundByNumberForUpdate(ctx context.Context, round int) (ContestRound, error)
 	GetActiveRound(ctx context.Context) (ContestRound, error)
 	GetActiveRoundForUpdate(ctx context.Context) (ContestRound, error)
 	GetPreparingRound(ctx context.Context) (ContestRound, error)
@@ -274,24 +272,23 @@ type ContestRoundRepository interface {
 	GetLatestSettledRound(ctx context.Context) (ContestRound, error)
 	SaveRound(ctx context.Context, round ContestRound) error
 	TransitionRound(ctx context.Context, round ContestRound, expectedStatus string) error
+	// DeleteRounds removes every round in status with its entries and votes.
+	DeleteRounds(ctx context.Context, status string) error
 }
 
 // ContestEntryRepository defines photo contest entry submission and query operations.
 type ContestEntryRepository interface {
 	SaveEntry(ctx context.Context, entry ContestEntry) error
-	FindEntryByID(ctx context.Context, id string) (ContestEntry, error)
 	FindEntryByIDForUpdate(ctx context.Context, id string) (ContestEntry, error)
 	FindEntryByRoundAndCharacter(ctx context.Context, round int, characterID string) (ContestEntry, error)
 	FindEntryByRoundAndTitle(ctx context.Context, round int, title string) (ContestEntry, error)
 	ListEntriesByRound(ctx context.Context, round int) ([]ContestEntry, error)
-	CountEntriesByRound(ctx context.Context, round int) (int, error)
 }
 
 // ContestVoteRepository defines voting and ballot persistence for active contest entries.
 type ContestVoteRepository interface {
 	SaveVote(ctx context.Context, vote ContestVote) error
 	HasVotedInRound(ctx context.Context, round int, voterCharacterID string) (bool, error)
-	ListVotesByRound(ctx context.Context, round int) ([]ContestVote, error)
 	ListVotesByEntryID(ctx context.Context, entryID string) ([]ContestVote, error)
 	IncrementEntryVotes(ctx context.Context, entryID string) error
 }

@@ -49,16 +49,11 @@ func TestHelperExclusionsFollowPersistedCompletionAndExchange(t *testing.T) {
 				if _, err := f.service.CompleteQuest(ctx, f.characterIDs[0], targetID, now); err != nil {
 					t.Fatal(err)
 				}
-				stored, err := f.quests.HelperRepository.FindByID(ctx, f.quest.ID)
-				if complete {
-					if err != nil || stored.CompletedAt == nil {
-						t.Fatalf("completed request = %+v, %v", stored, err)
-					}
-				} else if !errors.Is(err, helperquest.ErrQuestNotFound) {
-					t.Fatalf("exchanged request still stored: %+v, %v", stored, err)
+				if stored, err := f.quests.HelperRepository.FindByID(ctx, f.quest.ID); !errors.Is(err, helperquest.ErrQuestNotFound) {
+					t.Fatalf("finished request still stored: %+v, %v", stored, err)
 				}
 				assertExcluded(duplicate)
-				board, err := f.quests.ListUncompleted(ctx)
+				board, err := f.quests.List(ctx)
 				if err != nil || len(board) == 0 {
 					t.Fatalf("replacement board = %+v, %v", board, err)
 				}

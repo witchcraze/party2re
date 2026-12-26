@@ -329,10 +329,9 @@ func TestCL07AuditEmptyActiveIgnoresPreparingEntries_Fixed(t *testing.T) {
 		t.Errorf("expected empty round 1 closed and round 2 started with 5 entries, got %+v", res)
 	}
 
-	// Round 1 should be settled (without prizes)
-	r1, _ := contestRepo.GetRoundByNumber(ctx, 1)
-	if r1.Status != contest.StatusSettled {
-		t.Errorf("expected round 1 settled, got %s", r1.Status)
+	// The empty round leaves nothing behind.
+	if r1, err := contestRepo.GetRoundByNumber(ctx, 1); !errors.Is(err, contest.ErrContestNotFound) {
+		t.Errorf("empty round 1 = %+v, %v, want ErrContestNotFound", r1, err)
 	}
 
 	// Round 2 should be active with its 5 entries

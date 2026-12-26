@@ -20,19 +20,10 @@ const (
 	MaxListingPrice         = 999999
 )
 
-type ListingStatus string
-
-const (
-	StatusActive    ListingStatus = "active"
-	StatusSold      ListingStatus = "sold"
-	StatusCancelled ListingStatus = "cancelled"
-)
-
 var (
 	ErrNilDependency            = errors.New("fleamarket dependency is nil")
 	ErrCharacterNotFound        = errors.New("character not found")
 	ErrListingNotFound          = errors.New("fleamarket listing not found")
-	ErrListingNotActive         = errors.New("fleamarket listing is not active")
 	ErrCannotBuyOwnListing      = errors.New("cannot purchase your own flea market listing")
 	ErrUnauthorizedSeller       = errors.New("only the seller can cancel this listing")
 	ErrInsufficientGold         = errors.New("insufficient gold to purchase listing")
@@ -43,23 +34,20 @@ var (
 	ErrInvalidInput             = errors.New("invalid flea market input parameters")
 )
 
+// Listing is an item on sale; purchase and cancel delete it.
 type Listing struct {
 	ID string `json:"id"`
 	// Number is the lowest number free among active listings when it was listed
 	// (free.cgi number_select); purchase and cancel log rows name it.
-	Number            int           `json:"number"`
-	SellerCharacterID string        `json:"seller_character_id"`
-	SellerName        string        `json:"seller_name"`
-	ItemID            string        `json:"item_id"`
-	ItemName          string        `json:"item_name"`
-	ItemCategory      string        `json:"item_category"`
-	EnhancementLevel  int           `json:"enhancement_level"`
-	Price             int           `json:"price"`
-	Status            ListingStatus `json:"status"`
-	BuyerCharacterID  *string       `json:"buyer_character_id,omitempty"`
-	BuyerName         *string       `json:"buyer_name,omitempty"`
-	CreatedAt         time.Time     `json:"created_at"`
-	SoldAt            *time.Time    `json:"sold_at,omitempty"`
+	Number            int       `json:"number"`
+	SellerCharacterID string    `json:"seller_character_id"`
+	SellerName        string    `json:"seller_name"`
+	ItemID            string    `json:"item_id"`
+	ItemName          string    `json:"item_name"`
+	ItemCategory      string    `json:"item_category"`
+	EnhancementLevel  int       `json:"enhancement_level"`
+	Price             int       `json:"price"`
+	CreatedAt         time.Time `json:"created_at"`
 	// Registered names the held items this listing newly entered in the item collection.
 	Registered []string `json:"-"`
 }
@@ -79,7 +67,8 @@ type FleaMarketRepository interface {
 	LockListingCapacityForUpdate(ctx context.Context) error
 	// ActiveListingNumbers returns every active listing's number, ascending.
 	ActiveListingNumbers(ctx context.Context) ([]int, error)
-	UpdateListing(ctx context.Context, listing Listing) error
+	// DeleteListing ends a listing the caller holds locked.
+	DeleteListing(ctx context.Context, id string) error
 }
 
 type CharacterRepository interface {
@@ -305,7 +294,6 @@ func (s *Service) CreateListing(
 			ItemCategory:      itemCategory,
 			EnhancementLevel:  consumedItem.EnhancementLevel,
 			Price:             price,
-			Status:            StatusActive,
 			CreatedAt:         now,
 		}
 

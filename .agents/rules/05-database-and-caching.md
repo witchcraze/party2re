@@ -47,7 +47,7 @@ Until a migration tool is adopted, `scripts/migrate.sh` pipes each file whole to
 
 ## 5. Ownership scoping and conditional updates
 - SQL changing a player/character sub-resource MUST include the owner predicate (`WHERE id = ? AND character_id = ?`), in addition to HTTP authorization. Distinguish `ErrNotFound`, `ErrForbidden` and lifecycle errors.
-- Shared lifecycle transitions (listings, sales, rounds) MUST use a status guard (`WHERE id = ? AND status = 'active'`) and treat `RowsAffected() == 0` as a conflict.
+- Shared lifecycle transitions (listings, sales, rounds) MUST delete a finished row in the settling transaction unless something reads its end state, and otherwise use a status guard (`WHERE id = ? AND status = 'active'`); `RowsAffected() == 0` is a conflict.
 - Lock a shared listing/sale (Rank 0) before characters and assets; direct auction/depot transfers start with ascending character locks. MUST NOT invent bidding, buyout, parcel or guild-donation mechanics.
 
 ## 6. Concurrency stress tests

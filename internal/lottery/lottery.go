@@ -37,7 +37,8 @@ type TakarakujiRepository interface {
 	HasCharacterPurchasedTakarakuji(ctx context.Context, roundID int, characterID string) (bool, error)
 	PurchaseTakarakujiTicket(ctx context.Context, roundID int, characterID string, goldCost int) (TakarakujiTicket, corecharacter.Character, error)
 	ListRoundTakarakujiTickets(ctx context.Context, roundID int) ([]TakarakujiTicket, error)
-	SettleTakarakujiRound(ctx context.Context, roundID int, drawnAt time.Time, winningTickets []TakarakujiTicket) error
+	// DeleteTakarakujiRound removes a drawn round and its tickets; a missing round is ErrAlreadyDrawn.
+	DeleteTakarakujiRound(ctx context.Context, roundID int) error
 }
 
 // Repository is the composite persistence interface for lottery and raffle systems.

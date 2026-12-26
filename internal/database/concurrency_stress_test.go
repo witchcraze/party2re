@@ -650,7 +650,7 @@ func TestConcurrencyStressFleaMarketPurchaseVsCancel(t *testing.T) {
 		for bIdx := 0; bIdx < numConcurrentBuyers; bIdx++ {
 			bID := buyers[bIdx].ID
 			fns[bIdx] = func() error {
-				_, pErr := fleaMarketSvc.PurchaseListing(ctx, bID, listing.ID, now)
+				_, pErr := fleaMarketSvc.PurchaseListing(ctx, bID, listing.ID)
 				return pErr
 			}
 		}
@@ -662,7 +662,7 @@ func TestConcurrencyStressFleaMarketPurchaseVsCancel(t *testing.T) {
 		for _, e := range errs {
 			if e == nil {
 				successCount++
-			} else if errors.Is(e, fleamarket.ErrListingNotActive) {
+			} else if errors.Is(e, fleamarket.ErrListingNotFound) {
 				rejectedCount++
 			} else if IsDeadlockError(e) {
 				t.Fatalf("Phase 1 iter %d: DEADLOCK detected: %v", iter, e)
@@ -701,13 +701,8 @@ func TestConcurrencyStressFleaMarketPurchaseVsCancel(t *testing.T) {
 				iter, totalGoldBefore, totalGoldAfter, totalGoldAfter-totalGoldBefore)
 		}
 
-		// Verify listing status is sold
-		finalListing, err := fleaMarketRepo.GetListingByIDForUpdate(ctx, listing.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if finalListing.Status != fleamarket.StatusSold {
-			t.Fatalf("Phase 1 iter %d: expected status sold, got %v", iter, finalListing.Status)
+		if _, err := fleaMarketRepo.GetListingByIDForUpdate(ctx, listing.ID); !errors.Is(err, fleamarket.ErrListingNotFound) {
+			t.Fatalf("Phase 1 iter %d: sold listing remains: %v", iter, err)
 		}
 	}
 
@@ -741,7 +736,7 @@ func TestConcurrencyStressFleaMarketPurchaseVsCancel(t *testing.T) {
 		// Race: Purchase vs Cancel
 		buyErr, cancelErr := RunRace2(
 			func() error {
-				_, pErr := fleaMarketSvc.PurchaseListing(ctx, testBuyer.ID, listing.ID, now)
+				_, pErr := fleaMarketSvc.PurchaseListing(ctx, testBuyer.ID, listing.ID)
 				return pErr
 			},
 			func() error {
@@ -761,26 +756,19 @@ func TestConcurrencyStressFleaMarketPurchaseVsCancel(t *testing.T) {
 			t.Fatalf("Phase 2 iter %d: Both operations failed! buyErr: %v, cancelErr: %v", iter, buyErr, cancelErr)
 		}
 
-		finalListing, err := fleaMarketRepo.GetListingByIDForUpdate(ctx, listing.ID)
-		if err != nil {
-			t.Fatal(err)
+		if _, err := fleaMarketRepo.GetListingByIDForUpdate(ctx, listing.ID); !errors.Is(err, fleamarket.ErrListingNotFound) {
+			t.Fatalf("Phase 2 iter %d: finished listing remains: %v", iter, err)
 		}
 
 		if buyErr == nil {
 			atomic.AddInt64(&buyWins, 1)
-			if !errors.Is(cancelErr, fleamarket.ErrListingNotActive) {
-				t.Fatalf("Phase 2 iter %d: expected ErrListingNotActive for cancel, got %v", iter, cancelErr)
-			}
-			if finalListing.Status != fleamarket.StatusSold {
-				t.Fatalf("Phase 2 iter %d: expected StatusSold, got %v", iter, finalListing.Status)
+			if !errors.Is(cancelErr, fleamarket.ErrListingNotFound) {
+				t.Fatalf("Phase 2 iter %d: expected ErrListingNotFound for cancel, got %v", iter, cancelErr)
 			}
 		} else {
 			atomic.AddInt64(&cancelWins, 1)
-			if !errors.Is(buyErr, fleamarket.ErrListingNotActive) {
-				t.Fatalf("Phase 2 iter %d: expected ErrListingNotActive for buy, got %v", iter, buyErr)
-			}
-			if finalListing.Status != fleamarket.StatusCancelled {
-				t.Fatalf("Phase 2 iter %d: expected StatusCancelled, got %v", iter, finalListing.Status)
+			if !errors.Is(buyErr, fleamarket.ErrListingNotFound) {
+				t.Fatalf("Phase 2 iter %d: expected ErrListingNotFound for buy, got %v", iter, buyErr)
 			}
 		}
 

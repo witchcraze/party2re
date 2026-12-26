@@ -267,7 +267,7 @@ func TestMarketCreatedAfterDeletionDiscovery(t *testing.T) {
 								return err
 							}
 							if market == "flea" {
-								_, err := flea.PurchaseListing(txCtx, buyer.ID, listingID, time.Now())
+								_, err := flea.PurchaseListing(txCtx, buyer.ID, listingID)
 								return err
 							}
 							if market == "gold" {
@@ -340,11 +340,7 @@ func TestMarketCreatedAfterDeletionDiscovery(t *testing.T) {
 					if !found {
 						t.Fatal("buyer did not receive the enhanced listing")
 					}
-					wantListings := 0
-					if mode == "account rollback" && market == "flea" {
-						wantListings = 1 // The successful purchase's sold receipt survives rollback.
-					}
-					if f.count(t, `SELECT COUNT(*) FROM fleamarket_listings WHERE seller_character_id = ?`, seller.ID) != wantListings ||
+					if f.count(t, `SELECT COUNT(*) FROM fleamarket_listings WHERE seller_character_id = ?`, seller.ID) != 0 ||
 						f.count(t, `SELECT COUNT(*) FROM store_sales WHERE character_id = ?`, seller.ID) != 0 {
 						t.Fatal("seller market rows survived")
 					}

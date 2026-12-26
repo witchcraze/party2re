@@ -15603,18 +15603,6 @@
       "FleaMarketListing": {
         "additionalProperties": false,
         "properties": {
-          "buyer_character_id": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "buyer_name": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "created_at": {
             "format": "date-time",
             "type": "string"
@@ -15648,16 +15636,6 @@
           },
           "seller_name": {
             "type": "string"
-          },
-          "sold_at": {
-            "format": "date-time",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "status": {
-            "type": "string"
           }
         },
         "required": [
@@ -15670,7 +15648,6 @@
           "item_category",
           "enhancement_level",
           "price",
-          "status",
           "created_at"
         ],
         "type": "object"
@@ -16899,16 +16876,6 @@
       "HelperQuest": {
         "additionalProperties": false,
         "properties": {
-          "completed_at": {
-            "format": "date-time",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "completed_by": {
-            "type": "string"
-          },
           "created_at": {
             "format": "date-time",
             "type": "string"
@@ -16968,16 +16935,6 @@
         "additionalProperties": false,
         "description": "Expired helper request exchanged during helper_complete (omits the scene's reward_name display field).",
         "properties": {
-          "completed_at": {
-            "format": "date-time",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "completed_by": {
-            "type": "string"
-          },
           "created_at": {
             "format": "date-time",
             "type": "string"
@@ -18490,23 +18447,13 @@
           },
           "round_id": {
             "type": "integer"
-          },
-          "won_item_id": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "won_rank": {
-            "type": "integer"
           }
         },
         "required": [
           "id",
           "round_id",
           "character_id",
-          "purchased_at",
-          "won_rank"
+          "purchased_at"
         ],
         "type": "object"
       },

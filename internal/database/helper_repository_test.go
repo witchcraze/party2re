@@ -2,6 +2,7 @@ package database_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -48,10 +49,10 @@ func TestHelperRepository_Integration(t *testing.T) {
 		t.Errorf("unexpected found quest: %+v", found)
 	}
 
-	// 3. ListUncompleted
-	active, err := repo.ListUncompleted(ctx)
+	// 3. List
+	active, err := repo.List(ctx)
 	if err != nil {
-		t.Fatalf("ListUncompleted failed: %v", err)
+		t.Fatalf("List failed: %v", err)
 	}
 	hasQuest := false
 	for _, a := range active {
@@ -64,19 +65,11 @@ func TestHelperRepository_Integration(t *testing.T) {
 		t.Errorf("expected quest %s to be in active list", q.ID)
 	}
 
-	// 4. Update (Mark completed)
-	completedAt := now.Add(1 * time.Hour)
-	q.CompletedAt = &completedAt
-	q.CompletedBy = "char-tester"
-	if err := repo.Save(ctx, q); err != nil {
-		t.Fatalf("Save completed quest failed: %v", err)
+	// 4. A request ends once.
+	if err := repo.Delete(ctx, q.ID); err != nil {
+		t.Fatalf("Delete failed: %v", err)
 	}
-
-	foundCompleted, err := repo.FindByID(ctx, q.ID)
-	if err != nil {
-		t.Fatalf("FindByID after completion failed: %v", err)
-	}
-	if foundCompleted.CompletedBy != "char-tester" || foundCompleted.CompletedAt == nil {
-		t.Errorf("unexpected completed quest: %+v", foundCompleted)
+	if err := repo.Delete(ctx, q.ID); !errors.Is(err, helperquest.ErrQuestNotFound) {
+		t.Errorf("second Delete = %v, want ErrQuestNotFound", err)
 	}
 }

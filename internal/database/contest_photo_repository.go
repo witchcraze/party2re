@@ -78,16 +78,6 @@ func (r *ContestRepository) FindPhotoByID(ctx context.Context, id string) (conte
 	return r.scanPhoto(row)
 }
 
-func (r *ContestRepository) FindPhotoByIDForUpdate(ctx context.Context, id string) (contest.Photo, error) {
-	row := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `
-		SELECT id, character_id, capture_json, created_at, updated_at
-		FROM character_photos
-		WHERE id = ?
-		FOR UPDATE
-	`, id)
-	return r.scanPhoto(row)
-}
-
 func (r *ContestRepository) ListPhotosByCharacterID(ctx context.Context, characterID string) ([]contest.Photo, error) {
 	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, `
 		SELECT id, character_id, capture_json, created_at, updated_at

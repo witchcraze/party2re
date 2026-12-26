@@ -186,7 +186,6 @@ func TestMedalAndHelperCommandErrors(t *testing.T) {
 		{"helper", "helper_complete", `{"quest_id":"q1"}`, helperquest.ErrInsufficientItems, "HELPER_CONDITION_UNMET", "Not enough こんぼう (2 required).", 409},
 		{"helper", "helper_complete", `{"quest_id":"q1"}`, helperquest.ErrGuildRequired, "HELPER_GUILD_REQUIRED", "道楽で集めたくてその7 requires guild membership.", 409},
 		{"helper", "helper_complete", `{"quest_id":"gone"}`, helperquest.ErrQuestNotFound, "HELPER_QUEST_NOT_FOUND", "", 400},
-		{"helper", "helper_complete", `{"quest_id":"q1"}`, helperquest.ErrQuestAlreadyDone, "HELPER_QUEST_COMPLETED", "", 409},
 		{"helper", "helper_complete", `{"quest_id":"q1"}`, errors.New("private storage failure"), "EXECUTION_FAILED", "", 500},
 	} {
 		t.Run(tc.action+tc.code, func(t *testing.T) {

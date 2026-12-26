@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/witchcraze/party2re/internal/fleamarket"
 	"github.com/witchcraze/party2re/internal/playercontext"
@@ -40,7 +39,7 @@ func (s *fleaMarketSceneService) GetActiveCharacterListings(_ context.Context, a
 	return s.owned, s.ownErr
 }
 
-func (s *fleaMarketSceneService) PurchaseListing(_ context.Context, _, _ string, _ time.Time) (fleamarket.PurchaseResult, error) {
+func (s *fleaMarketSceneService) PurchaseListing(_ context.Context, _, _ string) (fleamarket.PurchaseResult, error) {
 	s.mutations++
 	return fleamarket.PurchaseResult{}, nil
 }
@@ -51,7 +50,6 @@ func (s *fleaMarketSceneService) CancelListing(_ context.Context, actor, listing
 	s.owned = slices.DeleteFunc(s.owned, func(l fleamarket.Listing) bool {
 		if l.ID == listingID && l.SellerCharacterID == actor {
 			cancelled = l
-			cancelled.Status = fleamarket.StatusCancelled
 			return true
 		}
 		return false
@@ -83,13 +81,13 @@ func fleaMarketSceneRouter(t *testing.T, service FleaMarketService, selection pl
 func fleaMarketListings(n int) []fleamarket.Listing {
 	rows := make([]fleamarket.Listing, n)
 	for i := range rows {
-		rows[i] = fleamarket.Listing{ID: fmt.Sprintf("l%d", i), Number: i + 1, SellerCharacterID: "peer", SellerName: "Peer", ItemID: "item-001", ItemName: "薬草", EnhancementLevel: 2, Price: 10, Status: fleamarket.StatusActive}
+		rows[i] = fleamarket.Listing{ID: fmt.Sprintf("l%d", i), Number: i + 1, SellerCharacterID: "peer", SellerName: "Peer", ItemID: "item-001", ItemName: "薬草", EnhancementLevel: 2, Price: 10}
 	}
 	return rows
 }
 
 func TestFleaMarketSceneObservesWithoutMutation(t *testing.T) {
-	service := &fleaMarketSceneService{listings: fleaMarketListings(2), owned: []fleamarket.Listing{{ID: "mine", Number: 3, SellerCharacterID: "hero", Status: fleamarket.StatusActive}}}
+	service := &fleaMarketSceneService{listings: fleaMarketListings(2), owned: []fleamarket.Listing{{ID: "mine", Number: 3, SellerCharacterID: "hero"}}}
 	store, router := fleaMarketSceneRouter(t, service, playercontext.Selection{Destination: "fleamarket"})
 	status, observation := navigationGET(t, router)
 	if status != 200 || observation.Scene.LocationID != "fleamarket" || observation.Scene.Kind != "facility" || observation.Scene.Title != "フリーマーケット" || observation.Scene.Support.Observation != "details" {
@@ -181,12 +179,12 @@ func TestFleaMarketSceneRequiredReadsFailWholeObservation(t *testing.T) {
 func TestFleaMarketSceneCancelRefreshesOwnedListings(t *testing.T) {
 	service := &fleaMarketSceneService{
 		listings: []fleamarket.Listing{
-			{ID: "mine-1", Number: 1, SellerCharacterID: "hero", Status: fleamarket.StatusActive},
-			{ID: "mine-2", Number: 2, SellerCharacterID: "hero", Status: fleamarket.StatusActive},
+			{ID: "mine-1", Number: 1, SellerCharacterID: "hero"},
+			{ID: "mine-2", Number: 2, SellerCharacterID: "hero"},
 		},
 		owned: []fleamarket.Listing{
-			{ID: "mine-1", Number: 1, SellerCharacterID: "hero", Status: fleamarket.StatusActive},
-			{ID: "mine-2", Number: 2, SellerCharacterID: "hero", Status: fleamarket.StatusActive},
+			{ID: "mine-1", Number: 1, SellerCharacterID: "hero"},
+			{ID: "mine-2", Number: 2, SellerCharacterID: "hero"},
 		},
 	}
 	_, router := fleaMarketSceneRouter(t, service, playercontext.Selection{Destination: "fleamarket"})

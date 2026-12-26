@@ -26,7 +26,7 @@ func newMockQuestRepo() *mockQuestRepo {
 }
 
 func (r *mockQuestRepo) Save(_ context.Context, q helperquest.Quest) error {
-	if r.failReplacementSave && q.CompletedAt == nil {
+	if r.failReplacementSave {
 		return errors.New("failed to save replacement quest")
 	}
 	r.quests[q.ID] = q
@@ -41,12 +41,10 @@ func (r *mockQuestRepo) FindByIDForUpdate(_ context.Context, id string) (helperq
 	return q, nil
 }
 
-func (r *mockQuestRepo) ListUncompleted(_ context.Context) ([]helperquest.Quest, error) {
+func (r *mockQuestRepo) List(_ context.Context) ([]helperquest.Quest, error) {
 	var list []helperquest.Quest
 	for _, q := range r.quests {
-		if q.CompletedAt == nil {
-			list = append(list, q)
-		}
+		list = append(list, q)
 	}
 	return list, nil
 }
@@ -54,7 +52,7 @@ func (r *mockQuestRepo) ListUncompleted(_ context.Context) ([]helperquest.Quest,
 func (r *mockQuestRepo) ListExpired(_ context.Context, now time.Time) ([]helperquest.Quest, error) {
 	var list []helperquest.Quest
 	for _, q := range r.quests {
-		if q.CompletedAt == nil && q.ExpiresAt.Before(now) {
+		if q.ExpiresAt.Before(now) {
 			list = append(list, q)
 		}
 	}
@@ -221,8 +219,8 @@ func TestCompleteQuest_WeaponTurnInAndRewardFromDepot(t *testing.T) {
 	if res.Character.HelpCount != 1 {
 		t.Errorf("expected HelpCount 1, got %d", res.Character.HelpCount)
 	}
-	if res.CompletedQuest.CompletedAt == nil {
-		t.Errorf("expected CompletedAt to be set")
+	if res.CompletedQuest.ID != "q-weapon" {
+		t.Errorf("completed quest = %+v", res.CompletedQuest)
 	}
 }
 

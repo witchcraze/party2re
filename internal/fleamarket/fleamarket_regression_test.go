@@ -101,7 +101,7 @@ func TestListingRoundTripsPreserveEnhancement(t *testing.T) {
 		}{
 			{"cancel", "seller", func(s *fleamarket.Service, id string) error { _, err := s.CancelListing(ctx, "seller", id); return err }},
 			{"purchase", "buyer", func(s *fleamarket.Service, id string) error {
-				_, err := s.PurchaseListing(ctx, "buyer", id, now)
+				_, err := s.PurchaseListing(ctx, "buyer", id)
 				return err
 			}},
 		} {
@@ -138,7 +138,7 @@ func TestMutationsDistinguishMissingRowsFromStorageFailures(t *testing.T) {
 		return f, listing.ID
 	}
 	purchase := func(f *marketFixture, id string) error {
-		_, err := f.svc.PurchaseListing(ctx, "buyer", id, now)
+		_, err := f.svc.PurchaseListing(ctx, "buyer", id)
 		return err
 	}
 	cancel := func(f *marketFixture, id string) error {
@@ -201,7 +201,7 @@ func TestActiveCharacterListingsExcludeFinishedListings(t *testing.T) {
 		}
 		ids = append(ids, listing.ID)
 	}
-	if _, err := f.svc.PurchaseListing(ctx, "buyer", ids[0], now); err != nil {
+	if _, err := f.svc.PurchaseListing(ctx, "buyer", ids[0]); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.svc.CancelListing(ctx, "seller", ids[1]); err != nil {
