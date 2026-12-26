@@ -1446,7 +1446,10 @@ func (r *trackingSessionMapStub) FindByID(_ context.Context, id string) (corepla
 	return s, nil
 }
 
-func (r *trackingSessionMapStub) Revoke(_ context.Context, id string) error {
+func (r *trackingSessionMapStub) Revoke(ctx context.Context, id string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if _, ok := r.sessions[id]; !ok {
@@ -1574,6 +1577,33 @@ func TestLoginConcurrentPasswordChange(t *testing.T) {
 					t.Fatalf("saved session should have been revoked, FindByID err = %v", err)
 				}
 			})
+		}
+	})
+
+	t.Run("revokes session with detached context when caller ctx is canceled before post-save FindByID", func(t *testing.T) {
+		t.Parallel()
+		player := newPrehashedTestPlayer(t, "eve", time.Now())
+		loginCtx, cancel := context.WithCancel(ctx)
+		players := &playerRepositoryStub{
+			value:             player,
+			findByIDErr:       context.Canceled,
+			onUpdateLastLogin: cancel,
+		}
+		sessions := newTrackingSessionMapStub()
+		svc, err := NewService(players, sessions, WithTransactionProvider(txtest.Passthrough{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		sess, err := svc.Login(loginCtx, "eve", testPlayerPassword, "127.0.0.1")
+		if !errors.Is(err, context.Canceled) || sess.ID != "" {
+			t.Fatalf("Login = %#v, %v; want empty session and context.Canceled", sess, err)
+		}
+		if len(sessions.savedIDs) != 1 {
+			t.Fatalf("expected 1 saved session, got %d", len(sessions.savedIDs))
+		}
+		if _, err := sessions.FindByID(ctx, sessions.savedIDs[0]); !errors.Is(err, coreplayer.ErrInvalidSession) {
+			t.Fatalf("saved session should have been revoked despite canceled caller ctx, FindByID err = %v", err)
 		}
 	})
 }

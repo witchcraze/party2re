@@ -239,7 +239,10 @@ func (s *Service) Login(ctx context.Context, username, password string, clientIP
 	// Re-read after Save so a concurrent password change cannot miss revoking this session.
 	current, err := s.players.FindByID(ctx, value.ID)
 	if err != nil || subtle.ConstantTimeCompare([]byte(current.PasswordHash), []byte(value.PasswordHash)) != 1 {
-		if revokeErr := s.sessions.Revoke(ctx, session.ID); revokeErr != nil && !errors.Is(revokeErr, coreplayer.ErrInvalidSession) {
+		revokeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		revokeErr := s.sessions.Revoke(revokeCtx, session.ID)
+		cancel()
+		if revokeErr != nil && !errors.Is(revokeErr, coreplayer.ErrInvalidSession) {
 			s.logger.Error(ctx, "player.login.revoke", revokeErr, slog.String("player_id", value.ID))
 		}
 		if err != nil && !errors.Is(err, coreplayer.ErrPlayerNotFound) {
