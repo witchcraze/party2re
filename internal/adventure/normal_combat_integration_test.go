@@ -126,7 +126,7 @@ func TestRunCombatResumesOneOperationAndReplays(t *testing.T) {
 	}
 	// The actor row names the felled target as written; the responder's row follows.
 	strikeRow := runhost.LoggedOperation{First: runhost.LoggedStep{Name: "こうげき", Target: &runhost.LoggedName{Name: "foe-a", NPC: true}}}
-	assertRunLog(t, r.Log, before, now, strikeRow, "foe-b", corebattle.NarrateDamage, corebattle.NarrateDefeated, corebattle.NarrateEarned, corebattle.NarrateHealed)
+	assertRunLog(t, r.Log, before, now, strikeRow, "foe-b", corebattle.NarrateDamage, corebattle.NarrateDefeated, corebattle.NarrateEarned)
 	after, err := f.chars.FindByID(t.Context(), cmd.ActorID)
 	if err != nil || after.Money != before.Money+5 || after.Experience != before.Experience+3 {
 		t.Fatalf("earnings not settled with the receipt: %+v %v", after, err)
@@ -205,8 +205,8 @@ func TestRunCombatAnswersWithAtMostOneReadyNPC(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// skill_0's guard line, then the defend's tail recharges CMP (_battle.cgi:1039–1050).
-	assertRunLog(t, r.Log, actor, now, runhost.LoggedOperation{First: runhost.LoggedStep{Name: "ぼうぎょ"}}, "foe-b", corebattle.NarrateBraced, corebattle.NarrateHealed)
+	// skill_0's guard line; initial CMP threshold (3-9) prevents recharge on the first action.
+	assertRunLog(t, r.Log, actor, now, runhost.LoggedOperation{First: runhost.LoggedStep{Name: "ぼうぎょ"}}, "foe-b", corebattle.NarrateBraced)
 	if !r.LastActions["foe-a"].Equal(head) || !r.LastActions["foe-b"].Equal(now) || !r.LastActions["foe-c"].IsZero() ||
 		!reflect.DeepEqual(r.Enemies, []string{"foe-b", "foe-c", "foe-a"}) {
 		t.Fatalf("response order: last=%v enemies=%v", r.LastActions, r.Enemies)

@@ -326,11 +326,13 @@ func TestBuildParticipant_EquipmentStats(t *testing.T) {
 		t.Fatalf("BuildParticipant failed: %v", err)
 	}
 
-	// Attack = 30 + 14 (sword) + 20 (ring) = 64
+	// Entry row uses plain table weapon and armor values (quest.cgi:1182-1188);
+	// kind-3 accessories (ring) apply only on reset_status.
+	// Attack = 30 + 14 (sword) = 44
 	// Defense = 20 + 24 (armor) = 44
 	// Agility = 25 - 9 (sword) - 8 (armor) = 8
-	if part.Attack != 64 {
-		t.Errorf("part.Attack = %d, want 64", part.Attack)
+	if part.Attack != 44 {
+		t.Errorf("part.Attack = %d, want 44", part.Attack)
 	}
 	if part.Defense != 44 {
 		t.Errorf("part.Defense = %d, want 44", part.Defense)

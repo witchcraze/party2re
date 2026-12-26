@@ -2,6 +2,7 @@ package battle_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"reflect"
 	"slices"
@@ -407,5 +408,60 @@ func TestBuildLifetimeActor_ResolvesWornAndJobAppearance(t *testing.T) {
 	appearances.err = errors.New("valkey error")
 	if _, err := svc.BuildLifetimeActor(context.Background(), worn.ID, ""); !errors.Is(err, appearances.err) {
 		t.Fatalf("failing appearance provider err = %v, want %v", err, appearances.err)
+	}
+}
+
+func TestBuildLifetimeActorDrawsInitialCMPThreshold(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		rngVal   int
+		wantNeed int
+	}{
+		{"lower bound", 0, 3},
+		{"upper bound", 6, 9},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			chars := newMockCharRepo()
+			char := corecharacter.Character{ID: "cmp-hero", JobID: "job-01", Stats: corecharacter.Stats{HP: 100, MaxHP: 100}}
+			chars.characters[char.ID] = char
+			svc := newService(t,
+				battle.WithCharacterRepository(chars),
+				battle.WithRandomSource(mockRNG{val: tc.rngVal}),
+				battle.WithJobHistoryRepository(&historyReadStub{err: corejob.ErrCharacterJobNotFound}),
+			)
+			a, err := svc.BuildLifetimeActor(context.Background(), char.ID, "")
+			if err != nil {
+				t.Fatalf("BuildLifetimeActor: %v", err)
+			}
+			if a.CMPCharge != 0 || a.CMPNeedCharge != tc.wantNeed {
+				t.Fatalf("initial CMP charge/threshold = %d/%d, want 0/%d", a.CMPCharge, a.CMPNeedCharge, tc.wantNeed)
+			}
+
+			// Persisted row keeps its drawn threshold across reload without redrawing.
+			raw, err := json.Marshal(a)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var reloaded corebattle.LifetimeActor
+			if err := json.Unmarshal(raw, &reloaded); err != nil {
+				t.Fatal(err)
+			}
+			if reloaded.CMPCharge != 0 || reloaded.CMPNeedCharge != tc.wantNeed {
+				t.Fatalf("reloaded CMP charge/threshold = %d/%d, want 0/%d", reloaded.CMPCharge, reloaded.CMPNeedCharge, tc.wantNeed)
+			}
+
+			// CMP does not recover before the drawn threshold is reached.
+			for step := 1; step <= tc.wantNeed; step++ {
+				if reloaded.AdvanceCMP(5, 9) {
+					t.Fatalf("step %d/%d recharged early", step, tc.wantNeed)
+				}
+				if reloaded.CMPCharge != step {
+					t.Fatalf("step %d charge = %d, want %d", step, reloaded.CMPCharge, step)
+				}
+			}
+			if !reloaded.AdvanceCMP(5, 7) || reloaded.CMPCharge != 0 || reloaded.CMPNeedCharge != 7 {
+				t.Fatalf("post-threshold AdvanceCMP failed: charge=%d need=%d", reloaded.CMPCharge, reloaded.CMPNeedCharge)
+			}
+		})
 	}
 }
