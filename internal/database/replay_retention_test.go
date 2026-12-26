@@ -118,12 +118,29 @@ SELECT recipient_id,id,seq FROM replay_archive_copies WHERE id=?`, orphanCopy)
 	publish(c.ID)
 	latest(c.ID, endedPending, 1)
 
-	stage("shared", "a-shared", a.ID)
+	if err := appendRetentionScene(ctx, archive, "shared", "two"); err != nil {
+		t.Fatal(err)
+	}
+	aShared := stage("shared", "a-shared", a.ID)
+	if err := appendRetentionScene(ctx, archive, "shared", "three"); err != nil {
+		t.Fatal(err)
+	}
 	publish(a.ID)
 	f.exec(`UPDATE runs SET state_json=NULL, disposed_at=UTC_TIMESTAMP(6) WHERE run_id='shared'`)
+	// Each ended source keeps only the longest prefix still needed.
+	sharedScenes := func(want int) {
+		t.Helper()
+		f.retire(100)
+		if n := f.count(`SELECT COUNT(*) FROM replay_scenes WHERE run_id='shared'`); n != want {
+			t.Fatalf("shared source has %d scenes, want %d", n, want)
+		}
+	}
+	sharedScenes(2)
+	latest(a.ID, aShared, 2)
+	latest(b.ID, shared, 1)
 	next := stage("next", "a-next", a.ID)
 	publish(a.ID)
-	f.retire(100)
+	sharedScenes(1)
 	latest(a.ID, next, 1)
 	latest(b.ID, shared, 1)
 	if n := f.count(`SELECT COUNT(*) FROM replay_archive_copies WHERE run_id='shared'`); n != 1 {

@@ -33,6 +33,7 @@ type LobbyScene struct {
 type LobbySceneStore interface {
 	// Append keeps the lobby's newest MaxWaitingScenes scenes.
 	Append(ctx context.Context, partyID string, scene LobbyScene) error
+	// Read returns at most the newest MaxWaitingScenes scenes, oldest first.
 	Read(ctx context.Context, partyID string) ([]LobbyScene, error)
 	Delete(ctx context.Context, partyID string) error
 }
@@ -81,7 +82,7 @@ func (s *ValkeyLobbySceneStore) Read(ctx context.Context, partyID string) ([]Lob
 	if err != nil {
 		return nil, err
 	}
-	raws, err := s.client.Do(ctx, s.client.B().Lrange().Key(key).Start(0).Stop(-1).Build()).AsStrSlice()
+	raws, err := s.client.Do(ctx, s.client.B().Lrange().Key(key).Start(-MaxWaitingScenes).Stop(-1).Build()).AsStrSlice()
 	if err != nil && !errors.Is(err, valkey.Nil) {
 		return nil, err
 	}

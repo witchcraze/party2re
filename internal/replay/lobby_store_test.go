@@ -37,6 +37,19 @@ func TestLobbySceneStoreBehavior(t *testing.T) {
 		partyID := "test-lobby-" + time.Now().Format("150405.000000000")
 		t.Cleanup(func() { _ = store.Delete(context.Background(), partyID) })
 		runLobbySceneStoreContract(t, store, partyID)
+
+		// A lobby staged before the limit existed can hold more scenes.
+		rows := make([]string, replay.MaxWaitingScenes+1)
+		for i := range rows {
+			rows[i] = fmt.Sprintf(`{"command_id":"c%d"}`, i)
+		}
+		if err := client.Do(t.Context(), client.B().Rpush().Key("party2:party:replay:{"+partyID+"}:scenes").Element(rows...).Build()).Error(); err != nil {
+			t.Fatal(err)
+		}
+		got, err := store.Read(t.Context(), partyID)
+		if err != nil || len(got) != replay.MaxWaitingScenes || got[0].CommandID != "c1" {
+			t.Fatalf("overlong lobby read %d scenes, err=%v, want the newest %d", len(got), err, replay.MaxWaitingScenes)
+		}
 	})
 }
 

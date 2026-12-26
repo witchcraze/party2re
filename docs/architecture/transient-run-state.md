@@ -192,7 +192,8 @@ generation token (decision #3385).
 
 Replay scenes do not follow that period (decision #4645). They stay while the run
 is live or a pending copy or current personal slot needs them, and the sweep
-reclaims the rest as soon as the run ends.
+reclaims the rest as soon as the run ends, including scenes after the longest
+copy still needed.
 Character deletion removes its personal slot and copies. Pending publication
 recovers independently of receipt expiry under the
 [Replay publication contract](../design/replay.md#command-commit-and-publication-failure).
