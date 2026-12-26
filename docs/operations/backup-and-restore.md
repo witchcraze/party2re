@@ -28,7 +28,7 @@ docker compose stop -t 60 app # ends requests and scheduled work before the stor
 docker compose stop -t 300 mariadb valkey
 docker compose run --rm -T --no-deps --entrypoint tar mariadb -C /var/lib/mysql -czf - . > "$b/mariadb.tar.gz"
 docker compose run --rm -T --no-deps --entrypoint tar valkey -C /data -czf - . > "$b/valkey.tar.gz"
-(cd "$b" && sha256sum compose.yaml revision images mariadb.tar.gz valkey.tar.gz > SHA256SUMS)
+(cd "$b" && sha256sum compose.yaml revision images mariadb.tar.gz valkey.tar.gz > SHA256SUMS.tmp && mv SHA256SUMS.tmp SHA256SUMS)
 ```
 
 A backup contains password hashes, session tokens, player text and the passwords in
@@ -48,7 +48,8 @@ restore from time to time: it is the only proof that the backup and the key work
 ## Restore
 
 Restore into new volumes under another project name. The original volumes stay
-unchanged, so you can return to them. The disk needs space for both.
+unchanged, so you can return to them. The disk needs space for both. Keep `-p`
+where it is written: without it, Compose uses the original volumes.
 
 1. Decrypt the backup and check it. Do not use a backup that fails here:
 
@@ -63,36 +64,49 @@ unchanged, so you can return to them. The disk needs space for both.
    git -C party2re checkout --detach "$(cat backup-<time>/revision)"
    ```
 
-3. Stop the old server. Then choose a project name that has no volumes yet, and fill its volumes:
+3. Save the account changes since the backup, which [you must repeat later](#what-a-restore-cannot-recover),
+   and stop the old server:
 
    ```sh
+   docker compose logs --no-log-prefix app | grep -E '"player\.(ban|delete|change_password)"' > account-changes.log
    docker compose stop
-   docker volume ls -q --filter name=party2-restored # must print nothing
-   echo COMPOSE_PROJECT_NAME=party2-restored >> .env
-   docker compose run --rm -T --no-deps --entrypoint tar mariadb -C /var/lib/mysql -xzpf - < backup-<time>/mariadb.tar.gz
-   docker compose run --rm -T --no-deps --entrypoint tar valkey -C /data -xzpf - < backup-<time>/valkey.tar.gz
    ```
 
-4. Start only the stores and compare the schema with the migrations. `diff` must print nothing:
+4. Choose a project name that has no volumes yet, and fill its volumes:
+
+   ```sh
+   docker volume ls -q --filter name=party2-restored # must print nothing
+   docker compose -p party2-restored run --rm -T --no-deps --entrypoint tar mariadb -C /var/lib/mysql -xzpf - < backup-<time>/mariadb.tar.gz
+   docker compose -p party2-restored run --rm -T --no-deps --entrypoint tar valkey -C /data -xzpf - < backup-<time>/valkey.tar.gz
+   ```
+
+5. Start only the stores and compare the schema with the migrations. `diff` must print nothing:
 
    ```bash
-   docker compose up -d --wait mariadb valkey
-   diff <(docker compose exec -T mariadb sh -c 'exec mariadb -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" -N "$MARIADB_DATABASE" -e "SELECT version FROM schema_migrations"' | sort) \
+   docker compose -p party2-restored up -d --wait mariadb valkey
+   diff <(docker compose -p party2-restored exec -T mariadb sh -c 'exec mariadb -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" -N "$MARIADB_DATABASE" -e "SELECT version FROM schema_migrations"' | sort) \
      <(basename -s .sql party2re/migrations/*.sql | sort)
-   docker compose exec valkey valkey-cli dbsize
+   docker compose -p party2-restored exec -T valkey valkey-cli dbsize
    ```
 
    `dbsize` must not be `0`.
 
-5. End every restored login. Otherwise a session or API token that was revoked after
+6. End every restored login. Otherwise a session or API token that was revoked after
    the backup works again. Players log in and issue tokens again:
 
    ```sh
-   docker compose exec -T valkey sh -c 'for p in "party2:session:*" "party2:player:sessions:*"; do valkey-cli --scan --pattern "$p" | xargs -r valkey-cli del; done'
-   docker compose exec -T mariadb sh -c 'exec mariadb -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" "$MARIADB_DATABASE" -e "DELETE FROM player_api_tokens"'
+   docker compose -p party2-restored exec -T valkey sh -c 'for p in "party2:session:*" "party2:player:sessions:*"; do valkey-cli --scan --pattern "$p" | xargs -r valkey-cli del; done'
+   docker compose -p party2-restored exec -T mariadb sh -c 'exec mariadb -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" "$MARIADB_DATABASE" -e "DELETE FROM player_api_tokens"'
    ```
 
-6. Start the server with `docker compose up -d`.
+7. Make the new name the default for later commands, check it, and start the server:
+
+   ```sh
+   echo COMPOSE_PROJECT_NAME=party2-restored >> .env
+   docker compose config | grep -x 'name: party2-restored' && docker compose up -d
+   ```
+
+   If it prints nothing, a shell variable overrides `.env`: run `unset COMPOSE_PROJECT_NAME` and repeat the last line.
 
 To return to the original volumes, run `docker compose stop`, remove the line from
 `.env`, restore the previous `compose.yaml` and checkout, and run `docker compose up -d`.
@@ -109,10 +123,8 @@ Play since the restore is then lost.
 ## What a restore cannot recover
 
 - Everything players did after the backup is gone, including password changes, bans and account
-  deletions. While the old containers exist, the `player.change_password`, `player.ban` and
-  `player.delete` lines of `docker compose logs app` name the player IDs. Repeat the bans before you open the
-  server, and tell the owners of changed passwords. An operator can ban a deleted account
-  that came back, but only its player can delete it again.
+  deletions. The successful (`INFO`) lines of `account-changes.log` name the player IDs. Repeat the bans, and tell the
+  owners of changed passwords. An operator can ban a deleted account that came back, but only its player can delete it again.
 - Time does not stop for a backup. Sleep, waiting rooms and other limited states that
   ended since then are over, and overdue draws, contests and ranking updates run
   once after the start.
