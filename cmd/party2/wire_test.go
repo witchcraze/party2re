@@ -12,12 +12,14 @@ import (
 
 	"github.com/witchcraze/party2re/internal/alchemy"
 	"github.com/witchcraze/party2re/internal/battle"
+	"github.com/witchcraze/party2re/internal/boss"
 	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/contest"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	core_scheduling "github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/database"
+	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/eventplaza"
 	"github.com/witchcraze/party2re/internal/home"
@@ -27,6 +29,7 @@ import (
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/ranking"
 	"github.com/witchcraze/party2re/internal/scheduling"
+	"github.com/witchcraze/party2re/internal/stagedata"
 	"github.com/witchcraze/party2re/internal/tavern"
 	"github.com/witchcraze/party2re/internal/testutil"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
@@ -879,6 +882,7 @@ func TestWireHomeGuildPoints_BuildHouseIntegration(t *testing.T) {
 type wireMockMonsterRepo struct {
 	monster.MonsterRepository
 	monsters map[string]monster.MonsterInstance
+	boxCount int
 	countErr error
 }
 
@@ -887,7 +891,7 @@ func (m *wireMockMonsterRepo) Save(_ context.Context, inst monster.MonsterInstan
 	return nil
 }
 func (m *wireMockMonsterRepo) CountByLocation(_ context.Context, _, _ string) (int, error) {
-	return 0, m.countErr
+	return m.boxCount, m.countErr
 }
 
 func TestMonsterTamerAdapter(t *testing.T) {
@@ -925,6 +929,59 @@ func TestMonsterTamerAdapter(t *testing.T) {
 	err = adapter.TameMonster(ctx, "unknown-char", "slime", "スラりん")
 	if !errors.Is(err, monster.ErrCharacterNotFound) {
 		t.Fatalf("expected ErrCharacterNotFound for missing character, got %v", err)
+	}
+}
+
+func TestTameMonster_ProductionSpeciesCatalog(t *testing.T) {
+	ctx := context.Background()
+	char := corecharacter.Character{ID: "char-catalog-1", Name: "TamerHero", JobLevel: 1}
+	charRepo := &wireMockCharRepo{char: char}
+	monRepo := &wireMockMonsterRepo{monsters: make(map[string]monster.MonsterInstance)}
+	svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(txtest.Passthrough{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	baseMonsters, err := stagedata.Monsters()
+	if err != nil {
+		t.Fatal(err)
+	}
+	bossEntries, err := boss.SpeciesEntries()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var entries []stagedata.SpeciesEntry
+	for _, m := range baseMonsters {
+		entries = append(entries, stagedata.SpeciesEntry{SpeciesID: m.SpeciesID, Name: m.Name})
+	}
+	entries = append(entries, dungeon.SpeciesEntries()...)
+	entries = append(entries, bossEntries...)
+
+	captured := make(map[string]string, len(entries))
+	for _, entry := range entries {
+		clean := battle.CleanMonsterName(entry.Name)
+		inst, err := svc.TameMonster(ctx, char.ID, entry.SpeciesID, clean)
+		if err != nil {
+			t.Errorf("TameMonster(%q, %q from %q) failed: %v", entry.SpeciesID, clean, entry.Name, err)
+			continue
+		}
+		captured[entry.SpeciesID] = inst.CustomName
+	}
+
+	for speciesID, want := range map[string]string{
+		"monster-919_Phantom":    "エクキュイス@ファントム",
+		"monster-919_EX_Phantom": "ディスキュイス@ファントム",
+	} {
+		if got := captured[speciesID]; got != want {
+			t.Errorf("captured[%q] = %q, want %q", speciesID, got, want)
+		}
+	}
+
+	monRepo.boxCount = monster.BaseBoxCapacity
+	adapter := monsterTamerAdapter{svc: svc}
+	if err := adapter.TameMonster(ctx, char.ID, "monster-919_Phantom", "エクキュイス@ファントム"); !errors.Is(err, battle.ErrMonsterBoxFull) {
+		t.Fatalf("full box adapter.TameMonster(@ name) = %v, want battle.ErrMonsterBoxFull", err)
 	}
 }
 
