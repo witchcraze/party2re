@@ -311,6 +311,26 @@ func TestConfigHomeSleepBase(t *testing.T) {
 	}
 }
 
+func TestConfigRescuePenalty(t *testing.T) {
+	t.Setenv("PARTY2_DB_DSN", "test:test@tcp(127.0.0.1:3306)/test_db")
+	t.Setenv("PARTY2_TRUSTED_PROXIES", "")
+	for _, tc := range []struct {
+		raw  string
+		want time.Duration
+	}{{"", 600 * time.Second}, {" ", 600 * time.Second}, {"5", 5 * time.Second}, {"2147483647", 2147483647 * time.Second}} {
+		t.Setenv("PARTY2_RESCUE_SLEEP_SECONDS", tc.raw)
+		if cfg, err := ConfigFromEnv(); err != nil || cfg.RescuePenalty != tc.want {
+			t.Errorf("%q: got %v, %v; want %v", tc.raw, cfg.RescuePenalty, err, tc.want)
+		}
+	}
+	for _, raw := range []string{"0", "-5", "1.5", "5m", "abc", "2147483648", "99999999999999999999"} {
+		t.Setenv("PARTY2_RESCUE_SLEEP_SECONDS", raw)
+		if _, err := ConfigFromEnv(); err == nil {
+			t.Errorf("%q: expected startup error", raw)
+		}
+	}
+}
+
 func TestConfigInactivityRetention(t *testing.T) {
 	const day = 24 * time.Hour
 	for _, tc := range []struct {

@@ -49,6 +49,7 @@ type scenarioApp struct {
 	adminKey      string
 	maxPlayers    int
 	placeLogLimit int
+	rescuePenalty time.Duration
 	remoteAddr    string
 }
 
@@ -260,6 +261,9 @@ func (a *scenarioApp) restart() {
 	}
 	if a.placeLogLimit > 0 {
 		cfg.PlaceLog.Limit = a.placeLogLimit
+	}
+	if a.rescuePenalty > 0 {
+		cfg.RescuePenalty = a.rescuePenalty
 	}
 	app, err := wireApp(a.db, a.valkey, cfg, logging.Nop())
 	if err != nil {

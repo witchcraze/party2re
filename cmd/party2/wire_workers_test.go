@@ -90,10 +90,6 @@ func (r *orderRecordingSchedRepo) Save(context.Context, core_scheduling.Schedule
 	return nil
 }
 
-func (r *orderRecordingSchedRepo) CancelByActorID(context.Context, string) (int, error) {
-	return 0, nil
-}
-
 func TestRegisterWorkers_StartupOrderAndErrorStopping(t *testing.T) {
 	now := time.Now().UTC()
 	wantOrder := []string{

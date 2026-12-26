@@ -50,17 +50,6 @@ func (r *memScheduledRepo) Save(_ context.Context, action core_scheduling.Schedu
 	return nil
 }
 
-func (r *memScheduledRepo) CancelByActorID(_ context.Context, actorID string) (int, error) {
-	count := 0
-	for id, a := range r.actions {
-		if a.ActorID == actorID {
-			delete(r.actions, id)
-			count++
-		}
-	}
-	return count, nil
-}
-
 func (r *memScheduledRepo) FindPendingByActorID(_ context.Context, actorID string) ([]core_scheduling.ScheduledAction, error) {
 	var out []core_scheduling.ScheduledAction
 	for _, a := range r.actions {

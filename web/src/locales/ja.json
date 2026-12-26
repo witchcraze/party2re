@@ -677,6 +677,7 @@
   "play.imageUpdated": "イメージを変更しました",
   "play.customSkillUpdated": "カスタムスキルの設定を保存しました。",
   "play.rescued": "救出が完了しました。",
+  "play.rescueUnneeded": "すでに交流広場にいるので、救出は行いませんでした。",
   "play.inspect.offline": "{name}さんは今、オフラインです。",
   "play.inspect.at": "{name}さんの現在地は{place}です。",
   "play.inspect.quest": "{name}さんはクエストに出ています。",

@@ -42,8 +42,7 @@ individual characters:
   one save for its actor once its outcome is known. GET observation, requests refused
   before the game rules run, unknown outcomes, account login, incoming transfers and
   background settlement record nothing.
-- Administrator unstuck records nothing, although legacy `admin.cgi:121–131` saves the
-  target: another person's action is not owner activity.
+- Administrator unstuck records nothing: another person's action is not owner activity.
 - A character that existed at rollout starts from a recorded baseline. The baseline
   counts for retention but is never shown as an actual save and never publishes
   [presence](player-and-character.md#212-public-presence-and-login-message).

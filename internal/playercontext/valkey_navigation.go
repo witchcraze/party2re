@@ -62,7 +62,13 @@ func (r *ValkeyNavigationRepository) Save(ctx context.Context, actorID string, s
 	return r.client.Do(ctx, r.client.B().Set().Key(navigationKeyPrefix+actorID).Value(string(raw)).ExSeconds(604800).Build()).Error()
 }
 
-// Clear deletes the stored selection.
+// InTown reports whether the saved scene is the town, the default without a record.
+func (r *ValkeyNavigationRepository) InTown(ctx context.Context, actorID string) (bool, error) {
+	n, err := r.Load(ctx, actorID)
+	return n.Destination == "" || n.Destination == LocationTown, err
+}
+
+// Clear deletes the stored selection, which returns the actor to the town.
 func (r *ValkeyNavigationRepository) Clear(ctx context.Context, actorID string) error {
 	return r.client.Do(ctx, r.client.B().Del().Key(navigationKeyPrefix+actorID).Build()).Error()
 }

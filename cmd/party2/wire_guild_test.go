@@ -135,22 +135,6 @@ func (m *threadSafeGuildSchedRepo) Save(_ context.Context, a core_scheduling.Sch
 	return nil
 }
 
-func (m *threadSafeGuildSchedRepo) CancelByActorID(_ context.Context, actorID string) (int, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	var kept []core_scheduling.ScheduledAction
-	removed := 0
-	for _, a := range m.actions {
-		if a.ActorID == actorID {
-			removed++
-			continue
-		}
-		kept = append(kept, a)
-	}
-	m.actions = kept
-	return removed, nil
-}
-
 func TestWireGuildSchedules_PropagatesStartupErrors(t *testing.T) {
 	now := time.Date(2026, 12, 2, 6, 0, 0, 0, time.UTC)
 	svc, err := guild.NewService(&wireGuildRepoStub{}, guild.WithClock(func() time.Time { return now }), guild.WithTransactionProvider(txtest.Passthrough{}))

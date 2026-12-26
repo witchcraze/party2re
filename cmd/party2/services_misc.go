@@ -86,7 +86,7 @@ func newMiscServices(
 	if err != nil {
 		return nil, err
 	}
-	rescueService := rescue.NewService(rescueRepo, core.charRepo, soc.sched, soc.timer, core.txProvider)
+	rescueService := rescue.NewService(rescueRepo, core.charRepo, core.navigation, soc.timer, core.txProvider)
 
 	monsterRepo, err := database.NewMonsterRepository(db)
 	if err != nil {

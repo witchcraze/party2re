@@ -245,19 +245,6 @@ func (r *statefulSchedRepo) Save(_ context.Context, action core_scheduling.Sched
 	return nil
 }
 
-func (r *statefulSchedRepo) CancelByActorID(_ context.Context, actorID string) (int, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	count := 0
-	for id, a := range r.actions {
-		if a.ActorID == actorID {
-			delete(r.actions, id)
-			count++
-		}
-	}
-	return count, nil
-}
-
 func TestContestSettlement_SchedulingFailureAndReconciliation_DatabaseIntegration(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

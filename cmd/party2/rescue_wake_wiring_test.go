@@ -12,6 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
@@ -26,9 +27,6 @@ func TestRescuePenaltyWakeProductionWiring(t *testing.T) {
 		actor := f.char.ID
 		t.Cleanup(func() {
 			cleanupCtx := context.Background()
-			if _, err := f.soc.sched.CancelByActorID(cleanupCtx, actor); err != nil {
-				t.Error(err)
-			}
 			if err := f.soc.timer.ReleaseLock(cleanupCtx, timer.CategorySleep, actor); err != nil {
 				t.Error(err)
 			}
@@ -40,7 +38,7 @@ func TestRescuePenaltyWakeProductionWiring(t *testing.T) {
 		if _, err := f.db.ExecContext(ctx, `UPDATE characters SET hp = 5, max_hp = 30, mp = 1, max_mp = 6, tired = 40 WHERE id = ?`, actor); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := f.soc.sched.Schedule(ctx, "training:complete", actor, nil, time.Now().Add(time.Hour)); err != nil {
+		if err := f.core.navigation.Save(ctx, actor, playercontext.Selection{Destination: "quest"}); err != nil {
 			t.Fatal(err)
 		}
 
@@ -62,6 +60,9 @@ func TestRescuePenaltyWakeProductionWiring(t *testing.T) {
 		}
 		if _, err := f.misc.rescue.EmergencyRescue(ctx, actor, "stuck", time.Now().UTC()); !errors.Is(err, sleepErr) {
 			t.Fatalf("interrupted rescue = %v, want %v", err, sleepErr)
+		}
+		if inTown, err := f.core.navigation.InTown(ctx, actor); err != nil || !inTown {
+			t.Fatalf("interrupted rescue did not reset the scene first: %v", err)
 		}
 		if c := load(); c.PendingWake || c.Stats.HP != 5 || c.Tired != 40 {
 			t.Fatalf("interrupted rescue mutated character before sleep published: %+v", c)
@@ -122,6 +123,27 @@ func TestRescuePenaltyWakeProductionWiring(t *testing.T) {
 		}
 	})
 
+	t.Run("administrator unstuck leaves the realm and the saved scene without sleep", func(t *testing.T) {
+		f := newHookWiringFixture(t, newIsolatedValkeyClient(t))
+		ctx := t.Context()
+		actor := f.char.ID
+		if _, err := f.db.ExecContext(ctx, `UPDATE characters SET god_visit = ? WHERE id = ?`, corecharacter.GodVisitHeaven, actor); err != nil {
+			t.Fatal(err)
+		}
+		// The subject no longer exists.
+		saved := playercontext.Selection{Destination: "guild", Subject: playercontext.Subject{Kind: "guild", ID: "gone"}}
+		if err := f.core.navigation.Save(ctx, actor, saved); err != nil {
+			t.Fatal(err)
+		}
+		if err := f.misc.rescue.Unstuck(ctx, actor); err != nil {
+			t.Fatal(err)
+		}
+		observed, err := newPlayerContext(f.core, f.soc, f.econ, f.cmbt, f.misc).Query(ctx, actor, f.char.PlayerID)
+		if err != nil || observed.Snapshot.LocationID != playercontext.LocationTown || observed.Snapshot.Sleeping || observed.Snapshot.Character.GodVisit != "" {
+			t.Fatalf("after unstuck: %+v %v", observed.Snapshot, err)
+		}
+	})
+
 	t.Run("resuming owed penalty in a run recovers vitality via Wake then exits cleanly", func(t *testing.T) {
 		fault := &valkeyCommandFault{Client: newIsolatedValkeyClient(t)}
 		f := newHookWiringFixture(t, fault)
@@ -130,9 +152,6 @@ func TestRescuePenaltyWakeProductionWiring(t *testing.T) {
 		var runID string
 		t.Cleanup(func() {
 			cleanupCtx := context.Background()
-			if _, err := f.soc.sched.CancelByActorID(cleanupCtx, actor); err != nil {
-				t.Error(err)
-			}
 			if err := f.soc.timer.ReleaseLock(cleanupCtx, timer.CategorySleep, actor); err != nil {
 				t.Error(err)
 			}
@@ -149,7 +168,7 @@ func TestRescuePenaltyWakeProductionWiring(t *testing.T) {
 		if _, err := f.db.ExecContext(ctx, `UPDATE characters SET hp = 5, max_hp = 30, mp = 1, max_mp = 6, tired = 40 WHERE id = ?`, actor); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := f.soc.sched.Schedule(ctx, "training:complete", actor, nil, time.Now().Add(time.Hour)); err != nil {
+		if err := f.core.navigation.Save(ctx, actor, playercontext.Selection{Destination: "quest"}); err != nil {
 			t.Fatal(err)
 		}
 		sleepErr := errors.New("sleep write failed")
@@ -164,7 +183,10 @@ func TestRescuePenaltyWakeProductionWiring(t *testing.T) {
 		}
 		fault.before = nil
 
-		// Enter a normal run while the owed rescue record is still unconfirmed.
+		// The actor walks back to the quest counter and enters a normal run while the owed rescue record is still unconfirmed.
+		if err := f.core.navigation.Save(ctx, actor, playercontext.Selection{Destination: "quest"}); err != nil {
+			t.Fatal(err)
+		}
 		entry, err := f.cmbt.normal.Enroll(ctx, f.char.PlayerID, id.New(), runhost.Admission{
 			ActorID: actor, Name: "InRunResume", StageID: adventure.StarterAdventure, Mode: adventure.CrawlModeNormal, Speed: 18,
 		})

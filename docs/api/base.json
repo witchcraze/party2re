@@ -20056,7 +20056,7 @@
         "additionalProperties": false
       },
       "RescueRescueRecord": {
-        "description": "The character's existing rescue record, also returned for idle/no-op requests.",
+        "description": "The rescue outcome. In the town nothing needed rescue: id is empty and penalty_seconds is 0.",
         "properties": {
           "character_id": {
             "type": "string"

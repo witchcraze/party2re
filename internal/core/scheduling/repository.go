@@ -44,9 +44,4 @@ type ScheduledActionRepository interface {
 	// may have separated the live Processing record. Queue membership is removed last so terminal metadata can be retried without
 	// handler replay. Retention is based on the original RetainUntil, not retry time.
 	Save(ctx context.Context, action ScheduledAction) error
-
-	// CancelByActorID removes and cancels all pending/scheduled actions for the specified actor.
-	// Halts and propagates storage failures without deleting the actor index for unresolved work.
-	// Returns the number of successfully removed actions and any storage error encountered.
-	CancelByActorID(ctx context.Context, actorID string) (int, error)
 }

@@ -47,7 +47,7 @@ func findDueByID(due []core_scheduling.ScheduledAction, actionID string) (core_s
 func TestGuildHandlers_RealValkey_OverduePendingRepairAndDelivery_Integration(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	vkClient := testutil.OpenValkey(t)
+	vkClient := testutil.OpenIsolatedValkey(t, "party2:test:guild:")
 	baseRepo := scheduling.NewValkeyRepository(vkClient)
 
 	t.Run("inactivity check", func(t *testing.T) {
@@ -75,11 +75,6 @@ func TestGuildHandlers_RealValkey_OverduePendingRepairAndDelivery_Integration(t 
 			actor:            actor,
 			logicalActor:     guild.InactivityCheckActorID,
 		}
-		t.Cleanup(func() {
-			if _, err := isolated.CancelByActorID(context.Background(), actor); err != nil {
-				t.Error(err)
-			}
-		})
 
 		svc, err := guild.NewService(repo, guild.WithTransactionProvider(database.NewTransactionProvider(db)), guild.WithClock(func() time.Time { return now }))
 		if err != nil {

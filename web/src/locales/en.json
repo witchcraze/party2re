@@ -864,6 +864,7 @@
   "play.imageUpdated": "Image updated.",
   "play.customSkillUpdated": "Custom skill updated.",
   "play.rescued": "Rescued.",
+  "play.rescueUnneeded": "You are already in the Plaza, so no rescue was needed.",
   "play.inspect.offline": "{name} is offline.",
   "play.inspect.at": "{name} is at {place}.",
   "play.inspect.quest": "{name} is on a quest.",

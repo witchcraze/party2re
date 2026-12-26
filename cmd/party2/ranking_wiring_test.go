@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"net/http"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -205,20 +206,10 @@ func (m *threadSafeRankingSchedRepo) Save(context.Context, core_scheduling.Sched
 	return nil
 }
 
-func (m *threadSafeRankingSchedRepo) CancelByActorID(_ context.Context, actorID string) (int, error) {
+func (m *threadSafeRankingSchedRepo) loseReservations(actorID string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	var kept []core_scheduling.ScheduledAction
-	removed := 0
-	for _, a := range m.actions {
-		if a.ActorID == actorID {
-			removed++
-			continue
-		}
-		kept = append(kept, a)
-	}
-	m.actions = kept
-	return removed, nil
+	m.actions = slices.DeleteFunc(m.actions, func(a core_scheduling.ScheduledAction) bool { return a.ActorID == actorID })
 }
 
 func TestRankingWeeklyPeriodicReconciliationWired(t *testing.T) {
@@ -243,9 +234,7 @@ func TestRankingWeeklyPeriodicReconciliationWired(t *testing.T) {
 	}
 
 	// Simulate mid-run Valkey reservation loss for ranking:weekly only.
-	if _, err := queue.CancelByActorID(context.Background(), "ranking:weekly"); err != nil {
-		t.Fatal(err)
-	}
+	queue.loseReservations("ranking:weekly")
 	for len(onSched) > 0 {
 		<-onSched
 	}

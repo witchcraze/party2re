@@ -74,6 +74,7 @@ func wireApp(
 	if err != nil {
 		return nil, err
 	}
+	misc.rescue.SetPenalty(cfg.RescuePenalty)
 	cmbt, err := newCmbtServices(db, core, soc, econ, misc, valkeyClient)
 	if err != nil {
 		return nil, err

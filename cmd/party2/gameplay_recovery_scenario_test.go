@@ -9,12 +9,13 @@ import (
 
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/rescue"
-	"github.com/witchcraze/party2re/internal/scheduling"
 )
 
 func TestGameplayScenario_SleepWakeRescue(t *testing.T) {
 	t.Parallel()
 	a := newScenarioApp(t)
+	a.rescuePenalty = 90 * time.Second
+	a.restart()
 	ctx := context.Background()
 	token, hero := a.register()
 	if !a.enter(token, hero, a.context(token, hero), "quest").offers("adventure_start") {
@@ -117,40 +118,32 @@ func TestGameplayScenario_SleepWakeRescue(t *testing.T) {
 		assertSleep(out.Context, false)
 	}
 
-	// Rescue with sleep alone is idle (rescue.cgi:56-65, adopted scheduled-work rule).
-	idle := a.offered(token, hero, a.context(token, hero), "rescue_request", map[string]any{"reason": "sleeping"}, http.StatusOK)
-	var idleResult rescue.RescueRecord
-	if err := json.Unmarshal(idle.Result, &idleResult); err != nil {
-		t.Fatal(err)
-	}
-	if idleResult.ID != "" || idleResult.PenaltySeconds != 0 || !deadline().Equal(originalDeadline) {
-		t.Fatalf("idle rescue charged a penalty: %s", idle.Result)
-	}
-	assertSleep(idle.Context, false)
-	a.assertRowCount(`SELECT COUNT(*) FROM rescue_records WHERE character_id = ?`, hero, 0)
-
-	// No Gateway command creates generic scheduled work; seed only this actor's work.
-	scheduler := scheduling.NewService(scheduling.NewValkeyRepository(a.valkey))
-	if _, err := scheduler.Schedule(ctx, "scenario:recovery", hero, nil, time.Now().Add(time.Hour)); err != nil {
-		t.Fatal(err)
-	}
-	beforeRescue := a.context(token, hero)
-	if len(beforeRescue.OngoingActions) != 2 {
-		t.Fatalf("unfinished work not observed: %+v", beforeRescue.OngoingActions)
-	}
-	rescued := a.offered(token, hero, beforeRescue, "rescue_request", map[string]any{"reason": "unfinished work"}, http.StatusOK)
+	// Sleeping at home is outside the town (rescue.cgi:56): rescue moves the sleeper there.
+	rescued := a.offered(token, hero, a.context(token, hero), "rescue_request", map[string]any{"reason": "sleeping"}, http.StatusOK)
 	var record rescue.RescueRecord
 	if err := json.Unmarshal(rescued.Result, &record); err != nil {
 		t.Fatal(err)
 	}
-	// rescue.cgi:58-59 adds ten minutes to remaining sleep; timer TTLs use whole seconds.
-	if record.ID == "" || record.CharacterID != hero || record.PenaltySeconds != 600 ||
-		deadline().Sub(originalDeadline.Add(600*time.Second)).Abs() > 2*time.Second {
+	// rescue.cgi:58-59 adds the penalty to remaining sleep; timer TTLs use whole seconds.
+	if record.ID == "" || record.CharacterID != hero || record.PenaltySeconds != 90 ||
+		deadline().Sub(originalDeadline.Add(a.rescuePenalty)).Abs() > 2*time.Second {
 		t.Fatalf("rescue lost the additive penalty: %s; deadline=%v original=%v", rescued.Result, deadline(), originalDeadline)
 	}
-	a.assertRowCount(`SELECT COUNT(*) FROM rescue_records WHERE character_id = ? AND applied_at IS NOT NULL AND penalty_seconds = 600`, hero, 1)
 	assertSleep(rescued.Context, false)
 	penaltyDeadline := deadline()
+
+	// The sleeper is in the town now, so another rescue changes nothing.
+	idle := a.offered(token, hero, a.context(token, hero), "rescue_request", map[string]any{"reason": "again"}, http.StatusOK)
+	var idleResult rescue.RescueRecord
+	if err := json.Unmarshal(idle.Result, &idleResult); err != nil {
+		t.Fatal(err)
+	}
+	if idleResult.ID != "" || idleResult.PenaltySeconds != 0 || !deadline().Equal(penaltyDeadline) {
+		t.Fatalf("rescue in the town charged a penalty: %s", idle.Result)
+	}
+	assertSleep(idle.Context, false)
+	a.assertRowCount(`SELECT COUNT(*) FROM rescue_records WHERE character_id = ?`, hero, 1)
+	a.assertRowCount(`SELECT COUNT(*) FROM rescue_records WHERE character_id = ? AND applied_at IS NOT NULL AND penalty_seconds = 90`, hero, 1)
 	a.restart()
 	observeSleep(false)
 	if !deadline().Equal(penaltyDeadline) {
@@ -174,11 +167,10 @@ func TestGameplayScenario_SleepWakeRescue(t *testing.T) {
 	for _, observed := range []scenarioContext{woke.Context, a.context(token, hero), a.context(token, hero)} {
 		assertState(observed, 30, 6, 0, false)
 		if observed.Character.IsSleeping || len(observed.OngoingActions) != 0 || observed.offers("home_wake") ||
-			!observed.offers("home_sleep") || !observed.offers("home_color") || !observed.offers("scene_back") {
+			observed.offers("home_sleep") || observed.offers("scene_back") || !observed.offers("scene_enter") {
 			t.Fatalf("wake did not restore eligibility: %+v", observed)
 		}
 	}
-	a.offered(token, hero, woke.Context, "scene_back", nil, http.StatusOK)
 	if !a.enter(token, hero, a.context(token, hero), "quest").offers("adventure_start") {
 		t.Fatal("wake did not restore the previously forbidden adventure command")
 	}
