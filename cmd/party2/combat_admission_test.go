@@ -83,7 +83,7 @@ func TestCombatAdmissionProduction(t *testing.T) {
 	if leader.PlayerID == member.PlayerID {
 		t.Fatal("fixture must exercise cross-account consent")
 	}
-	lobby, err := combat.party.CreateParty(ctx, leader.ID, party.CreatePartyRequest{Speed: 18, Name: "AuthorizedRoster", StageID: "stage-00"})
+	lobby, err := combat.party.CreateParty(ctx, leader.ID, party.CreatePartyRequest{Speed: 18, Name: questName("AuthorizedRoster"), StageID: "stage-00"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +108,7 @@ func TestCombatAdmissionProduction(t *testing.T) {
 	// A Dungeon lobby hands its consented cross-account roster to the run host.
 	t.Run("dungeon", func(t *testing.T) {
 		lead, mate := newRosterChar(t), newRosterChar(t)
-		lob, err := combat.party.CreateParty(ctx, lead.ID, party.CreatePartyRequest{Kind: party.KindDungeon, Speed: 18, Name: "Delve", StageID: dungeon.NativeMap0ID, MaxMembers: 4})
+		lob, err := combat.party.CreateParty(ctx, lead.ID, party.CreatePartyRequest{Kind: party.KindDungeon, Speed: 18, Name: questName("Delve"), StageID: dungeon.NativeMap0ID, MaxMembers: 4})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -177,7 +177,7 @@ func TestCombatAdmissionProduction(t *testing.T) {
 		if _, err := combat.party.LeaveParty(ctx, lobby.Party.ID, member.ID); err != nil {
 			t.Fatal(err)
 		}
-		entry, err := combat.normal.Enroll(ctx, member.PlayerID, "normal-owned", runhost.Admission{ActorID: member.ID, Name: "normal-owned-run", StageID: adventure.StarterAdventure, Mode: "normal", Speed: 3})
+		entry, err := combat.normal.Enroll(ctx, member.PlayerID, "normal-owned", runhost.Admission{ActorID: member.ID, Name: questName("normal-owned-run"), StageID: adventure.StarterAdventure, Mode: "normal", Speed: 3})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -232,7 +232,7 @@ func TestCombatAdmissionProduction(t *testing.T) {
 		if _, err := db.ExecContext(ctx, `UPDATE characters SET experience = 0 WHERE id = ?`, member.ID); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := combat.challenge.Enroll(ctx, member.PlayerID, "gates", runhost.Admission{ActorID: member.ID, Name: "gates", StageID: "0", Speed: 3}); err != nil {
+		if _, err := combat.challenge.Enroll(ctx, member.PlayerID, "gates", runhost.Admission{ActorID: member.ID, Name: questName("gates"), StageID: "0", Speed: 3}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := soc.home.Sleep(ctx, member.ID, ""); !errors.Is(err, runhost.ErrBusy) {
@@ -322,7 +322,7 @@ func TestCombatAdmissionProduction_Stage26OncePerWake(t *testing.T) {
 	ctx := context.Background()
 	_, soc, combat, chars := stage26Fixture(t, "S26L_", "S26M_")
 	leader, member := chars[0], chars[1]
-	stage26 := party.CreatePartyRequest{Speed: 18, Name: "Stage26Party", StageID: "stage-26", MaxMembers: 2}
+	stage26 := party.CreatePartyRequest{Speed: 18, Name: questName("Stage26Party"), StageID: "stage-26", MaxMembers: 2}
 	lobby, err := combat.party.CreateParty(ctx, leader.ID, stage26)
 	if err != nil {
 		t.Fatal(err)
@@ -349,14 +349,14 @@ func TestCombatAdmissionProduction_Stage26OncePerWake(t *testing.T) {
 	if _, err := combat.party.CreateParty(ctx, leader.ID, stage26); !errors.Is(err, timer.ErrOnceQuotaUsed) {
 		t.Fatalf("leader re-created stage-26 party: %v", err)
 	}
-	if _, err := combat.normal.Enroll(ctx, leader.PlayerID, "s26-blocked", runhost.Admission{ActorID: leader.ID, Name: "solo-quest", StageID: "stage-26", Mode: "normal", Speed: 3}); !errors.Is(err, timer.ErrOnceQuotaUsed) {
+	if _, err := combat.normal.Enroll(ctx, leader.PlayerID, "s26-blocked", runhost.Admission{ActorID: leader.ID, Name: questName("solo-quest"), StageID: "stage-26", Mode: "normal", Speed: 3}); !errors.Is(err, timer.ErrOnceQuotaUsed) {
 		t.Fatalf("leader entered stage-26 solo: %v", err)
 	}
 	// Waking at Home releases the quota.
 	if err := soc.timer.ReleaseLock(ctx, timer.CategoryDungeonOnce, leader.ID); err != nil {
 		t.Fatal(err)
 	}
-	entry, err := combat.normal.Enroll(ctx, leader.PlayerID, "s26-after-wake", runhost.Admission{ActorID: leader.ID, Name: "solo-quest", StageID: "stage-26", Mode: "normal", Speed: 3})
+	entry, err := combat.normal.Enroll(ctx, leader.PlayerID, "s26-after-wake", runhost.Admission{ActorID: leader.ID, Name: questName("solo-quest"), StageID: "stage-26", Mode: "normal", Speed: 3})
 	if err != nil {
 		t.Fatalf("leader rejected after wake: %v", err)
 	}
@@ -374,10 +374,10 @@ func TestCombatAdmissionProduction_Stage26ConcurrentSoloAndParty(t *testing.T) {
 	var entries []runhost.Receipt
 	var fns []func() error
 	for i := 0; i < 3; i++ {
-		key, name := fmt.Sprintf("s26-race-%d", i), fmt.Sprintf("Race%d", i)
+		key, name := fmt.Sprintf("s26-race-%d", i), questName("Race")
 		fns = append(fns,
 			func() error {
-				entry, err := combat.normal.Enroll(ctx, c.PlayerID, key, runhost.Admission{ActorID: c.ID, Name: "solo-quest", StageID: "stage-26", Mode: "normal", Speed: 3})
+				entry, err := combat.normal.Enroll(ctx, c.PlayerID, key, runhost.Admission{ActorID: c.ID, Name: questName("solo-quest"), StageID: "stage-26", Mode: "normal", Speed: 3})
 				if err == nil {
 					mu.Lock()
 					entries = append(entries, entry)

@@ -253,7 +253,7 @@ func TestPvPExitTavernProductionHook(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	room, err := f.cmbt.pvp.CreateRoom(ctx, f.char.ID, pvp.CreateRoomRequest{Name: "PvPHook", Bet: 50, MaxMembers: 2, TargetWins: 1})
+	room, err := f.cmbt.pvp.CreateRoom(ctx, f.char.ID, pvp.CreateRoomRequest{Name: questName("PvPHook"), Bet: 50, MaxMembers: 2, TargetWins: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -346,7 +346,7 @@ func TestRunHostExitTavernProductionHook(t *testing.T) {
 		if _, err := f.misc.tavern.ReserveDelivery(ctx, paid.ID, "tavern_tomato_juice"); err != nil {
 			t.Fatal(err)
 		}
-		entry, err := f.cmbt.normal.Enroll(ctx, paid.PlayerID, id.New(), runhost.Admission{ActorID: paid.ID, Name: "NormalPaid", StageID: adventure.StarterAdventure, Mode: adventure.CrawlModeNormal, Speed: 18})
+		entry, err := f.cmbt.normal.Enroll(ctx, paid.PlayerID, id.New(), runhost.Admission{ActorID: paid.ID, Name: questName("NormalPaid"), StageID: adventure.StarterAdventure, Mode: adventure.CrawlModeNormal, Speed: 18})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -367,7 +367,7 @@ func TestRunHostExitTavernProductionHook(t *testing.T) {
 		if _, err := f.misc.tavern.ReserveDelivery(ctx, unpaid.ID, "tavern_tomato_juice"); err != nil {
 			t.Fatal(err)
 		}
-		entry, err = f.cmbt.normal.Enroll(ctx, unpaid.PlayerID, id.New(), runhost.Admission{ActorID: unpaid.ID, Name: "NormalUnpaid", StageID: adventure.StarterAdventure, Mode: adventure.CrawlModeNormal, Speed: 18})
+		entry, err = f.cmbt.normal.Enroll(ctx, unpaid.PlayerID, id.New(), runhost.Admission{ActorID: unpaid.ID, Name: questName("NormalUnpaid"), StageID: adventure.StarterAdventure, Mode: adventure.CrawlModeNormal, Speed: 18})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -385,7 +385,7 @@ func TestRunHostExitTavernProductionHook(t *testing.T) {
 		if _, err := f.misc.tavern.OrderMeal(ctx, noOrder.ID, "tavern_water"); err != nil {
 			t.Fatal(err)
 		}
-		entry, err = f.cmbt.normal.Enroll(ctx, noOrder.PlayerID, id.New(), runhost.Admission{ActorID: noOrder.ID, Name: "NormalNone", StageID: adventure.StarterAdventure, Mode: adventure.CrawlModeNormal, Speed: 18})
+		entry, err = f.cmbt.normal.Enroll(ctx, noOrder.PlayerID, id.New(), runhost.Admission{ActorID: noOrder.ID, Name: questName("NormalNone"), StageID: adventure.StarterAdventure, Mode: adventure.CrawlModeNormal, Speed: 18})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -433,7 +433,7 @@ func TestRunHostExitTavernProductionHook(t *testing.T) {
 		if _, err := f.misc.tavern.ReserveDelivery(ctx, c.ID, "tavern_tomato_juice"); err != nil {
 			t.Fatal(err)
 		}
-		entry, err := f.cmbt.challenge.Enroll(ctx, c.PlayerID, id.New(), runhost.Admission{ActorID: c.ID, Name: "ChallengeExit", StageID: "0", Speed: 18})
+		entry, err := f.cmbt.challenge.Enroll(ctx, c.PlayerID, id.New(), runhost.Admission{ActorID: c.ID, Name: questName("ChallengeExit"), StageID: "0", Speed: 18})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -455,7 +455,7 @@ func TestRunHostExitTavernProductionHook(t *testing.T) {
 		if _, err := f.misc.tavern.ReserveDelivery(ctx, c.ID, "tavern_tomato_juice"); err != nil {
 			t.Fatal(err)
 		}
-		entry, err := f.cmbt.dungeon.Enroll(ctx, c.PlayerID, id.New(), runhost.Admission{ActorID: c.ID, Name: "DungeonExit", StageID: dungeon.NativeMap0ID, Speed: 18})
+		entry, err := f.cmbt.dungeon.Enroll(ctx, c.PlayerID, id.New(), runhost.Admission{ActorID: c.ID, Name: questName("DungeonExit"), StageID: dungeon.NativeMap0ID, Speed: 18})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -472,7 +472,7 @@ func TestRunHostExitTavernProductionHook(t *testing.T) {
 	t.Run("pvp_run", func(t *testing.T) {
 		c1 := newExitChar(t, 500, 100, 100, 100, 100)
 		c2 := newExitChar(t, 500, 20, 100, 10, 100)
-		room, err := f.cmbt.pvp.CreateRoom(ctx, c1.ID, pvp.CreateRoomRequest{Name: "PvPRunExit", Bet: 50, MaxMembers: 2, TargetWins: 1})
+		room, err := f.cmbt.pvp.CreateRoom(ctx, c1.ID, pvp.CreateRoomRequest{Name: questName("PvPRunExit"), Bet: 50, MaxMembers: 2, TargetWins: 1})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 
 	"github.com/witchcraze/party2re/internal/adventure"
@@ -225,6 +226,11 @@ func (h *Handler) matchStageName(stage int) string {
 		return ""
 	}
 	return st.Name
+}
+
+// questNameTakenRejection words the duplicate-name check every creation shares (quest.cgi:572–574).
+func questNameTakenRejection() (int, ErrorDetail) {
+	return http.StatusConflict, ErrorDetail{Code: "QUEST_NAME_TAKEN", Message: "A quest with that name already exists. Choose another name."}
 }
 
 // questCreationEcho renders the public facts from the quest creation forms (quest.cgi:608–889).

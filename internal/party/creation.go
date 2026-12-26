@@ -9,12 +9,14 @@ import (
 
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/validation"
 )
 
 // CreateParty creates a new party with the creator as leader.
 func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req CreatePartyRequest) (PartyDetail, error) {
-	if err := ValidatePartyName(req.Name); err != nil {
-		return PartyDetail{}, err
+	name, err := validation.ValidateQuestName(req.Name)
+	if err != nil {
+		return PartyDetail{}, ErrInvalidPartyName
 	}
 	var stage LobbyStage
 	mode, maxMembers := "", req.MaxMembers
@@ -87,7 +89,7 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 		_ = releaseQuota(cleanupCtx)
 	}()
 
-	err = s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
+	create := func(txCtx context.Context) error {
 		leaderChar, err := s.charRepo.FindByIDForUpdate(txCtx, leaderCharID)
 		if err != nil {
 			return err
@@ -119,12 +121,6 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 				return err
 			}
 		}
-		if once {
-			releaseQuota, err = s.onceQuota.Acquire(txCtx, leaderChar.ID, id.New())
-			if err != nil {
-				return err
-			}
-		}
 		if req.NeedJoin != "" {
 			if err := ValidateNeedJoin(req.NeedJoin, leaderChar); err != nil {
 				return err
@@ -140,6 +136,15 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 				return err
 			}
 			challengeRecord = &record
+		}
+		if err := s.names.CheckFree(txCtx, name); err != nil {
+			return err
+		}
+		if once {
+			releaseQuota, err = s.onceQuota.Acquire(txCtx, leaderChar.ID, id.New())
+			if err != nil {
+				return err
+			}
 		}
 
 		battleActor, err := s.lifetimeActorBuilder.BuildLifetimeActor(txCtx, leaderChar.ID, "")
@@ -158,7 +163,7 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 		createdParty = Party{
 			ID:                partyID,
 			LeaderCharacterID: leaderChar.ID,
-			Name:              strings.TrimSpace(req.Name),
+			Name:              name,
 			PasswordHash:      passHash,
 			Kind:              req.Kind,
 			StageID:           stage.ID,
@@ -190,7 +195,8 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 		}
 		published = true
 		return nil
-	})
+	}
+	err = s.names.Hold(ctx, name, func(ctx context.Context) error { return s.txProvider.RunInTx(ctx, create) })
 	if err != nil {
 		return PartyDetail{}, err
 	}

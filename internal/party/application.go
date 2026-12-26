@@ -30,6 +30,7 @@ type Service struct {
 	kickWait             time.Duration
 	idle                 timer.RoomIdle
 	publishKick          placelog.KickPublisher
+	names                *runhost.QuestNames
 	tavernExit           TavernExitSettler
 	challengeStages      ChallengeStages
 	dungeonStages        DungeonStages
@@ -110,6 +111,8 @@ func NewService(
 		return nil, errors.New("action wait writer is nil")
 	case s.publishKick == nil:
 		return nil, errors.New("kick log publisher is nil")
+	case s.names == nil:
+		return nil, errors.New("quest names are nil")
 	}
 
 	return s, nil

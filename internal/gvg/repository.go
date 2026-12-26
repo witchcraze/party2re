@@ -5,6 +5,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strconv"
 	"time"
 
@@ -228,6 +229,12 @@ func (v *ValkeyRoomRepository) ListRooms(ctx context.Context) ([]RoomSummary, er
 		summaries = append(summaries, newRoomSummary(detail))
 	}
 	return summaries, nil
+}
+
+// NameInUse reports whether a waiting room has name.
+func (v *ValkeyRoomRepository) NameInUse(ctx context.Context, name string) (bool, error) {
+	rooms, err := v.ListRooms(ctx)
+	return slices.ContainsFunc(rooms, func(r RoomSummary) bool { return r.Name == name }), err
 }
 
 func (v *ValkeyRoomRepository) GetCharacterRoom(ctx context.Context, characterID string) (string, error) {

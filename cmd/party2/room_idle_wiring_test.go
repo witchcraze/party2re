@@ -23,6 +23,7 @@ type idleRooms struct {
 	// members maps each room kind to its only member, keys to the Valkey keys that hold the room.
 	members map[string]string
 	keys    map[string][]string
+	names   map[string]string
 	arena   string
 	client  valkeygo.Client
 }
@@ -32,7 +33,8 @@ func openIdleRooms(t *testing.T, idle timer.RoomIdle) idleRooms {
 	t.Helper()
 	client := newIsolatedValkeyClient(t)
 	f := idleRooms{client: client, hookWiringFixture: newHookWiringFixture(t, client, func(soc *socServices) { soc.roomIdle = idle }),
-		members: map[string]string{}, keys: map[string][]string{}}
+		members: map[string]string{}, keys: map[string][]string{},
+		names: map[string]string{"party": questName("Idle"), "pvp": questName("Idle"), "gvg": questName("Idle")}}
 	ctx := t.Context()
 	member := func(kind string) string {
 		t.Helper()
@@ -55,7 +57,7 @@ func openIdleRooms(t *testing.T, idle timer.RoomIdle) idleRooms {
 	f.keys["casino"] = []string{casino.DefaultRoomKeyPrefix + table.Room.ID, casino.DefaultCharacterKeyPrefix + actor}
 
 	actor = member("party")
-	lobby, err := f.cmbt.party.CreateParty(ctx, actor, party.CreatePartyRequest{Name: "Idle", StageID: "stage-00", Speed: 18, MaxMembers: 4})
+	lobby, err := f.cmbt.party.CreateParty(ctx, actor, party.CreatePartyRequest{Name: f.names["party"], StageID: "stage-00", Speed: 18, MaxMembers: 4})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +67,7 @@ func openIdleRooms(t *testing.T, idle timer.RoomIdle) idleRooms {
 	f.keys["party"] = []string{party.DefaultLobbyKeyPrefix + lobby.Party.ID, party.DefaultCharacterKeyPrefix + actor, "party2:party:replay:{" + lobby.Party.ID + "}:scenes"}
 
 	actor = member("pvp")
-	arena, err := f.cmbt.pvp.CreateRoom(ctx, actor, pvp.CreateRoomRequest{Name: "Idle", Bet: 10})
+	arena, err := f.cmbt.pvp.CreateRoom(ctx, actor, pvp.CreateRoomRequest{Name: f.names["pvp"], Bet: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +86,7 @@ func openIdleRooms(t *testing.T, idle timer.RoomIdle) idleRooms {
 			t.Error(err)
 		}
 	})
-	battle, err := f.cmbt.gvg.CreateRoom(ctx, actor, gvg.CreateRoomRequest{Name: "Idle"})
+	battle, err := f.cmbt.gvg.CreateRoom(ctx, actor, gvg.CreateRoomRequest{Name: f.names["gvg"]})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,6 +129,12 @@ func TestShortRoomIdleProductionWiring(t *testing.T) {
 			t.Errorf("%s member sleeps %v, %v; want about %v", kind, left, err, sleep)
 		}
 	}
+	for kind, name := range f.names {
+		c := createAdditionalTestCharacter(t, f.hookWiringFixture)
+		if _, err := f.cmbt.party.CreateParty(ctx, c.ID, party.CreatePartyRequest{Name: name, StageID: "stage-00", Speed: 18, MaxMembers: 4}); err != nil {
+			t.Errorf("%s name after its idle cleanup: %v", kind, err)
+		}
+	}
 }
 
 func TestRunIdleAndSpeedProductionWiring(t *testing.T) {
@@ -135,7 +143,7 @@ func TestRunIdleAndSpeedProductionWiring(t *testing.T) {
 		soc.roomIdle.Timeout, soc.battleSpeeds = timeout, map[int]time.Duration{3: pace}
 	})
 	ctx := t.Context()
-	run, err := f.cmbt.normal.Enroll(ctx, f.char.PlayerID, "start", runhost.Admission{ActorID: f.char.ID, Name: "Pace", StageID: adventure.StarterAdventure, Mode: "normal", Speed: 3})
+	run, err := f.cmbt.normal.Enroll(ctx, f.char.PlayerID, "start", runhost.Admission{ActorID: f.char.ID, Name: questName("Pace"), StageID: adventure.StarterAdventure, Mode: "normal", Speed: 3})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -15,6 +15,15 @@ a lobby body is unreadable. An absent body never removes an index entry, which a
 concurrent publication may have just written; each owner's idle sweep removes
 stale entries.
 
+### Quest names
+
+**Decision (#4640):** a live quest of any kind holds its name by existing; no
+store records a claim, because every exit, sweep and lost lobby would then have
+to release or renew it. A creation takes a short Valkey lock on the name and
+looks for it in the waiting lobbies, then in SQL. A handoff commits the run
+before deleting its lobby, so that order never misses the quest. Casino rooms
+have their own names.
+
 ### Party waiting lobbies
 
 Waiting-lobby idle deadlines follow the

@@ -40,6 +40,7 @@ func (f failGvGRoomSave) Do(ctx context.Context, cmd valkey.Completed) valkey.Va
 func TestGameplayScenario_GvGMatch(t *testing.T) {
 	t.Parallel()
 	a := newScenarioApp(t)
+	questRoom := questName("clanwar")
 	leaverToken, leaver := a.register()
 	_, leaderName, leaderToken, leader := a.registerAccount(true)
 	rivalToken, rival := a.register()
@@ -108,7 +109,7 @@ func TestGameplayScenario_GvGMatch(t *testing.T) {
 	}
 
 	// ＠ギルドバトル and ＠さんか from the quest list.
-	created := a.offered(leaverToken, leaver, a.enter(leaverToken, leaver, a.context(leaverToken, leaver), "quest"), "gvg_create", map[string]any{"name": "clanwar", "password": "pw", "target_wins": 1}, http.StatusOK)
+	created := a.offered(leaverToken, leaver, a.enter(leaverToken, leaver, a.context(leaverToken, leaver), "quest"), "gvg_create", map[string]any{"name": questRoom, "password": "pw", "target_wins": 1}, http.StatusOK)
 	var room gvg.RoomDetail
 	if err := json.Unmarshal(created.Result, &room); err != nil {
 		t.Fatal(err)
@@ -150,7 +151,7 @@ func TestGameplayScenario_GvGMatch(t *testing.T) {
 		t.Fatalf("member's first かいし: %+v", early.Error)
 	}
 	lobby := a.runContext(leaderToken, leader).Scene
-	if room := lobby.Data.GvG; lobby.Title != "clanwar(1先勝) 0回戦目" || room == nil || len(room.Actors) != 2 || room.Actors[0].ID != leader || !room.Actors[0].Leader || room.Actors[1].ID != rival || room.Actors[0].TeamID == room.Actors[1].TeamID {
+	if room := lobby.Data.GvG; lobby.Title != questRoom+"(1先勝) 0回戦目" || room == nil || len(room.Actors) != 2 || room.Actors[0].ID != leader || !room.Actors[0].Leader || room.Actors[1].ID != rival || room.Actors[0].TeamID == room.Actors[1].TeamID {
 		t.Fatalf("recovered lobby: %+v", lobby)
 	}
 	if outside := a.runContext(leaverToken, leaver).Scene.Data.GvG; outside != nil {
@@ -159,7 +160,7 @@ func TestGameplayScenario_GvGMatch(t *testing.T) {
 
 	// 見学可 is on by default.
 	watcherToken, watcher := a.register()
-	a.spectateWaitingMatch(watcherToken, watcher, gvg.DefaultRoomKeyPrefix+roomID, roomID, "clanwar(1先勝) 0回戦目", 2)
+	a.spectateWaitingMatch(watcherToken, watcher, gvg.DefaultRoomKeyPrefix+roomID, roomID, questRoom+"(1先勝) 0回戦目", 2)
 
 	started := a.runCommand(leaderToken, leader, a.runContext(leaderToken, leader), "gvg_start", nil, http.StatusOK)
 	run := started.Context.Scene.Data.Run
@@ -171,7 +172,7 @@ func TestGameplayScenario_GvGMatch(t *testing.T) {
 	}) {
 		t.Fatalf("handoff: %+v / %+v", started.Result, run)
 	}
-	if started.Context.Scene.Title != "clanwar(1先勝) 1回戦目" {
+	if started.Context.Scene.Title != questRoom+"(1先勝) 1回戦目" {
 		t.Fatalf("match header: %q", started.Context.Scene.Title)
 	}
 	runID := run.RunID

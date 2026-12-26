@@ -494,6 +494,9 @@ func (a *scenarioApp) offered(token, characterID string, observed scenarioContex
 	return a.command(token, characterID, action, params, wantStatus)
 }
 
+// questName is unique because live quests share one namespace and tests share the database.
+func questName(prefix string) string { return prefix + "-" + id.New()[:8] }
+
 // elapseActionWait expires the legacy action wait without a wall-clock sleep.
 func (a *scenarioApp) elapseActionWait(characterID string) {
 	a.t.Helper()

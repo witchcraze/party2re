@@ -972,6 +972,7 @@
   "error.PVP_TEAMS_NOT_CONFIGURED": "まだチームを選んでいない参加者がいます。",
   "error.PVP_TRANSITION_CONFLICT": "闘技場の状況が変わりました。最新の状態を確認してからやり直してください。",
   "error.PVP_UNCONSCIOUS": "HPを回復してから参加してください。",
+  "error.QUEST_NAME_TAKEN": "そのクエスト名はすでに使われています。別の名前を入力してください。",
   "error.RECIPIENT_NOT_FOUND": "指定したプレイヤーは見つかりません。名前を確認してください。",
   "error.RESCUE_ACTIVITY_REMAINING": "進行中の行動が残っています。それぞれの画面で終了するか、回復を行ってください。",
   "error.RESCUE_INVALID_CHARACTER_ID": "キャラクターの指定が正しくありません。",

@@ -22,5 +22,6 @@ func WithStubs(chars party.CharacterRepository) party.Option {
 		party.WithDungeonStages(struct{ party.DungeonStages }{})(s)
 		party.WithActionWait(runhosttest.Idle{})(s)
 		party.WithKickLog(runhosttest.Idle{}.PublishKick)(s)
+		party.WithQuestNames(runhosttest.QuestNames())(s)
 	}
 }

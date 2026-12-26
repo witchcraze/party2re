@@ -185,7 +185,7 @@ func TestWirePartyLeaveTavernIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	created, err := cmbt.party.CreateParty(ctx, char.ID, party.CreatePartyRequest{
-		Name: "WireLeave", StageID: "stage-00", Speed: 18,
+		Name: questName("WireLeave"), StageID: "stage-00", Speed: 18,
 	})
 	if err != nil {
 		t.Fatal(err)

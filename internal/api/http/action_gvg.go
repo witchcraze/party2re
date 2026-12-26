@@ -10,6 +10,7 @@ import (
 
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/gvg"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 // WithGvGRuns connects gvg_start, the first かいし; later rounds use the run commands.
@@ -208,6 +209,8 @@ func gvgEntryRejection(err error) (int, ErrorDetail) {
 		return http.StatusConflict, ErrorDetail{Code: "GVG_ROOM_FULL", Message: "The guild battle room is full."}
 	case errors.Is(err, gvg.ErrAlreadyInRoom):
 		return http.StatusConflict, ErrorDetail{Code: "GVG_ACTOR_BUSY", Message: "Character is already in a room or another activity."}
+	case errors.Is(err, runhost.ErrNameTaken):
+		return questNameTakenRejection()
 	case errors.Is(err, gvg.ErrGuildMemberLimitExceeded):
 		return http.StatusConflict, ErrorDetail{Code: "GVG_GUILD_LIMIT", Message: "At most 4 members from the same guild can join."}
 	case errors.Is(err, gvg.ErrActorNotInGuild):

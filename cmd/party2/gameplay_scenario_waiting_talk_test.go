@@ -26,6 +26,7 @@ import (
 func TestGameplayScenario_WaitingRoomTalk(t *testing.T) {
 	t.Parallel()
 	a := newScenarioApp(t)
+	questRoom, gvgRoom := questName("talk"), questName("clan-talk")
 	ctx := context.Background()
 	_, leaderName, leaderToken, leader := a.registerAccount(true)
 	_, memberName, memberToken, member := a.registerAccount(true)
@@ -88,7 +89,7 @@ func TestGameplayScenario_WaitingRoomTalk(t *testing.T) {
 	// watcher spectates it.
 	leaderQuest := a.enter(leaderToken, leader, a.context(leaderToken, leader), "quest")
 	var lobby party.PartyDetail
-	if err := json.Unmarshal(a.offered(leaderToken, leader, leaderQuest, "party_create", map[string]any{"name": "talk", "stage_id": offeredQuestStageID(t, leaderQuest, "stage-00"), "speed": 3, "max_members": 4, "allow_spectators": true}, http.StatusOK).Result, &lobby); err != nil {
+	if err := json.Unmarshal(a.offered(leaderToken, leader, leaderQuest, "party_create", map[string]any{"name": questRoom, "stage_id": offeredQuestStageID(t, leaderQuest, "stage-00"), "speed": 3, "max_members": 4, "allow_spectators": true}, http.StatusOK).Result, &lobby); err != nil {
 		t.Fatal(err)
 	}
 	partyID := lobby.Party.ID
@@ -96,7 +97,7 @@ func TestGameplayScenario_WaitingRoomTalk(t *testing.T) {
 	rows := sceneData[struct {
 		Parties []questPartyRow `json:"parties"`
 	}](t, quest).Parties
-	i := slices.IndexFunc(rows, func(p questPartyRow) bool { return p.Name == "talk" })
+	i := slices.IndexFunc(rows, func(p questPartyRow) bool { return p.Name == questRoom })
 	if i < 0 {
 		t.Fatalf("lobby not listed: %+v", rows)
 	}
@@ -151,7 +152,7 @@ func TestGameplayScenario_WaitingRoomTalk(t *testing.T) {
 	a.elapseActionWait(member)
 	started := a.runCommand(memberToken, member, a.runContext(memberToken, member), "party_start", nil, http.StatusOK)
 	a.exitRunCleanup(memberToken, member, started.Result.RunID)
-	if log := texts(memberToken, member); !strings.Contains(log, "talkのリーダーは"+memberName+"に引き継がれました。\n＠にげる\n") {
+	if log := texts(memberToken, member); !strings.Contains(log, questRoom+"のリーダーは"+memberName+"に引き継がれました。\n＠にげる\n") {
 		t.Fatalf("run log lost the leader's leave: %s", log)
 	}
 	if log := texts(memberToken, member); !strings.Contains(log, "member-comment") || !strings.Contains(log, "spectator-secret") ||
@@ -168,7 +169,7 @@ func TestGameplayScenario_WaitingRoomTalk(t *testing.T) {
 		t.Fatal(err)
 	}
 	var arena pvp.RoomDetail
-	if err := json.Unmarshal(a.offered(pvpLeaderToken, pvpLeader, a.enter(pvpLeaderToken, pvpLeader, a.context(pvpLeaderToken, pvpLeader), "quest"), "pvp_create", map[string]any{"name": "arena-talk", "bet": 100, "max_members": 2, "target_wins": 1, "allow_spectators": false}, http.StatusOK).Result, &arena); err != nil {
+	if err := json.Unmarshal(a.offered(pvpLeaderToken, pvpLeader, a.enter(pvpLeaderToken, pvpLeader, a.context(pvpLeaderToken, pvpLeader), "quest"), "pvp_create", map[string]any{"name": questName("arena-talk"), "bet": 100, "max_members": 2, "target_wins": 1, "allow_spectators": false}, http.StatusOK).Result, &arena); err != nil {
 		t.Fatal(err)
 	}
 	a.elapseActionWait(pvpLeader)
@@ -211,7 +212,7 @@ func TestGameplayScenario_WaitingRoomTalk(t *testing.T) {
 		t.Fatal(err)
 	}
 	var clanwar gvg.RoomDetail
-	if err := json.Unmarshal(a.offered(gvgLeaderToken, gvgLeader, a.enter(gvgLeaderToken, gvgLeader, a.context(gvgLeaderToken, gvgLeader), "quest"), "gvg_create", map[string]any{"name": "clan-talk", "target_wins": 1, "allow_spectators": false}, http.StatusOK).Result, &clanwar); err != nil {
+	if err := json.Unmarshal(a.offered(gvgLeaderToken, gvgLeader, a.enter(gvgLeaderToken, gvgLeader, a.context(gvgLeaderToken, gvgLeader), "quest"), "gvg_create", map[string]any{"name": gvgRoom, "target_wins": 1, "allow_spectators": false}, http.StatusOK).Result, &clanwar); err != nil {
 		t.Fatal(err)
 	}
 	a.elapseActionWait(gvgLeader)
@@ -243,7 +244,7 @@ func TestGameplayScenario_WaitingRoomTalk(t *testing.T) {
 		return renewed == len(gvgKeys)
 	}
 	shot = talk("gvg", gvgLeaderToken, gvgLeader, leaderName, ageGvG, gvgRenewed)
-	if shot.Photo.Capture.Title != "clan-talk(1先勝) 0回戦目" || len(shot.Photo.Capture.Members) != 1 {
+	if shot.Photo.Capture.Title != gvgRoom+"(1先勝) 0回戦目" || len(shot.Photo.Capture.Members) != 1 {
 		t.Fatalf("gvg capture: %+v", shot.Photo.Capture)
 	}
 }
@@ -282,7 +283,7 @@ func TestGameplayScenario_WaitingRoomTalkAppendFailurePreservesDeadline(t *testi
 	partyQuest := a.enter(partyToken, partyLeader, a.context(partyToken, partyLeader), "quest")
 	var lobby party.PartyDetail
 	if err := json.Unmarshal(a.offered(partyToken, partyLeader, partyQuest, "party_create",
-		map[string]any{"name": "fail-party", "stage_id": offeredQuestStageID(t, partyQuest, "stage-00"), "speed": 3, "max_members": 4}, http.StatusOK).Result, &lobby); err != nil {
+		map[string]any{"name": questName("fail-party"), "stage_id": offeredQuestStageID(t, partyQuest, "stage-00"), "speed": 3, "max_members": 4}, http.StatusOK).Result, &lobby); err != nil {
 		t.Fatal(err)
 	}
 	partyID := lobby.Party.ID
@@ -336,7 +337,7 @@ func TestGameplayScenario_WaitingRoomTalkAppendFailurePreservesDeadline(t *testi
 	}
 	var arena pvp.RoomDetail
 	if err := json.Unmarshal(a.offered(pvpToken, pvpLeader, a.enter(pvpToken, pvpLeader, a.context(pvpToken, pvpLeader), "quest"), "pvp_create",
-		map[string]any{"name": "fail-pvp", "bet": 100, "max_members": 2, "target_wins": 1}, http.StatusOK).Result, &arena); err != nil {
+		map[string]any{"name": questName("fail-pvp"), "bet": 100, "max_members": 2, "target_wins": 1}, http.StatusOK).Result, &arena); err != nil {
 		t.Fatal(err)
 	}
 	pvpID := arena.Room.ID
@@ -404,7 +405,7 @@ func TestGameplayScenario_WaitingRoomTalkAppendFailurePreservesDeadline(t *testi
 	}
 	var clanwar gvg.RoomDetail
 	if err := json.Unmarshal(a.offered(gvgToken, gvgLeader, a.enter(gvgToken, gvgLeader, a.context(gvgToken, gvgLeader), "quest"), "gvg_create",
-		map[string]any{"name": "fail-gvg", "target_wins": 1}, http.StatusOK).Result, &clanwar); err != nil {
+		map[string]any{"name": questName("fail-gvg"), "target_wins": 1}, http.StatusOK).Result, &clanwar); err != nil {
 		t.Fatal(err)
 	}
 	gvgID := clanwar.Room.ID

@@ -197,6 +197,7 @@ func TestRunHost_WornAndUnwornAppearanceAndJob79Form(t *testing.T) {
 	// 1. Unworn player starts run with job appearance asset ID ("job_79_f").
 	unwornReceipt, err := svc.Enroll(ctx, unwornChar.PlayerID, "key-unworn", runhost.Admission{
 		ActorID: unwornChar.ID,
+		Name:    "appearance",
 		StageID: "stage-1",
 		Speed:   3,
 	})
@@ -210,6 +211,7 @@ func TestRunHost_WornAndUnwornAppearanceAndJob79Form(t *testing.T) {
 	// 2. Worn player starts run with worn appearance asset ID ("chr_012").
 	wornReceipt, err := svc.Enroll(ctx, wornChar.PlayerID, "key-worn", runhost.Admission{
 		ActorID: wornChar.ID,
+		Name:    "appearance",
 		StageID: "stage-1",
 		Speed:   3,
 	})

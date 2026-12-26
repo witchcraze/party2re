@@ -25,8 +25,8 @@ func TestChallengeIdleSweepProductionWiring(t *testing.T) {
 		}, http.StatusOK)
 		return token, actor, out.Result.RunID
 	}
-	token, actor, idle := start("idle-trial")
-	_, liveActor, live := start("live-trial")
+	token, actor, idle := start(questName("idle-trial"))
+	_, liveActor, live := start(questName("live-trial"))
 	stock := runhost.Earnings{EXP: 17, Gold: 23}
 	a.editRun(idle, func(state map[string]any) {
 		state["last_activity"] = time.Now().UTC().Add(-31 * time.Minute)

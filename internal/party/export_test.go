@@ -23,6 +23,7 @@ func WithStubs() Option {
 		s.dungeonStages = struct{ DungeonStages }{}
 		s.actionWait = runhosttest.Idle{}
 		s.publishKick = runhosttest.Idle{}.PublishKick
+		s.names = runhosttest.QuestNames()
 	}
 }
 

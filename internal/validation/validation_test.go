@@ -561,6 +561,11 @@ func TestValidateGuildName(t *testing.T) {
 			wantOutput: "勇者のギルド",
 		},
 		{
+			name:    "Perl-false zero rejected",
+			input:   "0",
+			wantErr: validation.ErrEmpty,
+		},
+		{
 			name:       "valid 16-character ascii name",
 			input:      strings.Repeat("a", 16),
 			wantErr:    nil,
@@ -846,6 +851,8 @@ func TestValidateQuestName(t *testing.T) {
 		{name: "em space rejected", input: "冒険\u2003隊", wantErr: validation.ErrInternalWhitespace},
 		{name: "prohibited at sign rejected", input: "quest@1", wantErr: validation.ErrProhibitedCharacter},
 		{name: "prohibited fullwidth at sign rejected", input: "＠冒険", wantErr: validation.ErrProhibitedCharacter},
+		{name: "Perl-false zero rejected", input: "0", wantErr: validation.ErrEmpty},
+		{name: "other zeros accepted", input: "00", wantOutput: "00"},
 		{name: "decode_pt marks stripped", input: "Ka\u0301", wantOutput: "Ka"},
 		{name: "nfc normalized", input: "か\u3099", wantOutput: "が"},
 		{name: "backslash rejected", input: `a\b`, wantErr: validation.ErrProhibitedCharacter},

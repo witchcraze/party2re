@@ -35,7 +35,7 @@ func TestGatewayReplaysSoloStart(t *testing.T) {
 			foreignToken, foreign := a.register()
 			ctx := context.Background()
 			quest := a.enter(token, actor, a.context(token, actor), "quest")
-			params := map[string]any{"command_id": "start", "name": "solo-quest", "stage_id": tc.stage, "speed": 3}
+			params := map[string]any{"command_id": "start", "name": questName("solo-quest"), "stage_id": tc.stage, "speed": 3}
 			first := a.offered(token, actor, quest, tc.action, params, http.StatusOK)
 			exited := false
 			t.Cleanup(func() {
@@ -166,7 +166,7 @@ func TestNormalRunGatewayObservationMatchesExecution(t *testing.T) {
 	a := newScenarioApp(t)
 	token, hero := a.register()
 	a.enter(token, hero, a.context(token, hero), "quest")
-	started := a.runCommand(token, hero, a.runContext(token, hero), "adventure_start", map[string]any{"name": "solo-quest", "stage_id": "stage-00", "speed": 3, "command_id": "start"}, http.StatusOK)
+	started := a.runCommand(token, hero, a.runContext(token, hero), "adventure_start", map[string]any{"name": questName("solo-quest"), "stage_id": "stage-00", "speed": 3, "command_id": "start"}, http.StatusOK)
 	runID := started.Result.RunID
 	a.elapseActionWait(hero)
 	a.runCommand(token, hero, a.runContext(token, hero), "run_operation", map[string]any{"command_id": "advance", "operation": "advance"}, http.StatusOK)
@@ -245,7 +245,7 @@ func TestGatewayReplaysInRunCommandsDuringActionWait(t *testing.T) {
 	ctx := context.Background()
 
 	a.enter(token, actor, a.context(token, actor), "quest")
-	started := a.runCommand(token, actor, a.runContext(token, actor), "adventure_start", map[string]any{"name": "replay-run", "stage_id": "stage-00", "speed": 3, "command_id": "start"}, http.StatusOK)
+	started := a.runCommand(token, actor, a.runContext(token, actor), "adventure_start", map[string]any{"name": questName("replay-run"), "stage_id": "stage-00", "speed": 3, "command_id": "start"}, http.StatusOK)
 	runID := started.Result.RunID
 	a.elapseActionWait(actor)
 
@@ -271,7 +271,7 @@ func TestGatewayReplaysInRunCommandsDuringActionWait(t *testing.T) {
 	if !quest.offers("party_create") {
 		quest = a.enter(token, actor, quest, "quest")
 	}
-	a.offered(token, actor, quest, "party_create", map[string]any{"name": "next-lobby", "stage_id": "stage-00", "speed": 3, "max_members": 4}, http.StatusOK)
+	a.offered(token, actor, quest, "party_create", map[string]any{"name": questName("next-lobby"), "stage_id": "stage-00", "speed": 3, "max_members": 4}, http.StatusOK)
 	t.Cleanup(func() {
 		a.resetRateLimits(token)
 		a.elapseActionWait(actor)
@@ -413,7 +413,7 @@ func TestGatewayReplaysRecoverAndResumesPendingPenaltyDuringActionWait(t *testin
 	})
 
 	a.enter(token, actor, a.context(token, actor), "quest")
-	started := a.runCommand(token, actor, a.runContext(token, actor), "adventure_start", map[string]any{"name": "recover-run", "stage_id": "stage-00", "speed": 3, "command_id": "start"}, http.StatusOK)
+	started := a.runCommand(token, actor, a.runContext(token, actor), "adventure_start", map[string]any{"name": questName("recover-run"), "stage_id": "stage-00", "speed": 3, "command_id": "start"}, http.StatusOK)
 	runID := started.Result.RunID
 	a.elapseActionWait(actor)
 
@@ -491,6 +491,7 @@ func TestGatewayReplaysFlaggedSoloStarts(t *testing.T) {
 				}
 			}
 
+			questRoom := questName("flagged")
 			for _, flag := range []bool{false, true} {
 				cmdID := "flagged-false"
 				if flag {
@@ -500,7 +501,7 @@ func TestGatewayReplaysFlaggedSoloStarts(t *testing.T) {
 				if !quest.offers(tc.action) {
 					quest = a.enter(token, actor, quest, "quest")
 				}
-				startParams := map[string]any{"name": "flagged", "stage_id": tc.stage, "speed": 3, "command_id": cmdID, "allow_spectators": flag}
+				startParams := map[string]any{"name": questRoom, "stage_id": tc.stage, "speed": 3, "command_id": cmdID, "allow_spectators": flag}
 				started := a.offered(token, actor, quest, tc.action, startParams, http.StatusOK)
 				a.elapseActionWait(actor)
 				a.resetRateLimits(token)
@@ -508,8 +509,8 @@ func TestGatewayReplaysFlaggedSoloStarts(t *testing.T) {
 				if same := a.command(token, actor, tc.action, startParams, http.StatusOK); string(same.Result) != string(started.Result) {
 					t.Fatalf("flag=%t replay mismatch: %s vs %s", flag, same.Result, started.Result)
 				}
-				omitted := map[string]any{"name": "flagged", "stage_id": tc.stage, "speed": 3, "command_id": cmdID}
-				opposite := map[string]any{"name": "flagged", "stage_id": tc.stage, "speed": 3, "command_id": cmdID, "allow_spectators": !flag}
+				omitted := map[string]any{"name": questRoom, "stage_id": tc.stage, "speed": 3, "command_id": cmdID}
+				opposite := map[string]any{"name": questRoom, "stage_id": tc.stage, "speed": 3, "command_id": cmdID, "allow_spectators": !flag}
 				if flag {
 					if same := a.command(token, actor, tc.action, omitted, http.StatusOK); string(same.Result) != string(started.Result) {
 						t.Fatalf("flag=true omitted replay mismatch: %s vs %s", same.Result, started.Result)
@@ -665,7 +666,7 @@ func TestNormalRunGatewayIdleCleanupAndWakeRecovery(t *testing.T) {
 	})
 
 	a.enter(token, actor, a.context(token, actor), "quest")
-	started := a.runCommand(token, actor, a.runContext(token, actor), "adventure_start", map[string]any{"name": "idle-recover", "stage_id": "stage-00", "speed": 3, "command_id": "start"}, http.StatusOK)
+	started := a.runCommand(token, actor, a.runContext(token, actor), "adventure_start", map[string]any{"name": questName("idle-recover"), "stage_id": "stage-00", "speed": 3, "command_id": "start"}, http.StatusOK)
 	runID := started.Result.RunID
 	a.exitRunCleanup(token, actor, runID)
 	a.elapseActionWait(actor)
@@ -829,7 +830,7 @@ func TestNormalRunGatewayDarknessContinuationAndGuaranteedHit(t *testing.T) {
 		a = newScenarioApp(t)
 		token, actor = a.register()
 		a.enter(token, actor, a.context(token, actor), "quest")
-		started := a.runCommand(token, actor, a.runContext(token, actor), "adventure_start", map[string]any{"name": "darkness-run", "stage_id": "stage-00", "speed": 3, "command_id": "start"}, http.StatusOK)
+		started := a.runCommand(token, actor, a.runContext(token, actor), "adventure_start", map[string]any{"name": questName("darkness-run"), "stage_id": "stage-00", "speed": 3, "command_id": "start"}, http.StatusOK)
 		runID = started.Result.RunID
 		a.exitRunCleanup(token, actor, runID)
 		a.elapseActionWait(actor)
@@ -992,7 +993,7 @@ func TestNormalRunGatewayExtraTreasureBoxes(t *testing.T) {
 	a.insertInventoryItem(actor, runhost.ItemTreasurePocket, 1)
 
 	a.enter(token, actor, a.context(token, actor), "quest")
-	started := a.runCommand(token, actor, a.runContext(token, actor), "adventure_start", map[string]any{"name": "extra-boxes", "stage_id": "stage-00", "speed": 3, "command_id": "start"}, http.StatusOK)
+	started := a.runCommand(token, actor, a.runContext(token, actor), "adventure_start", map[string]any{"name": questName("extra-boxes"), "stage_id": "stage-00", "speed": 3, "command_id": "start"}, http.StatusOK)
 	runID := started.Result.RunID
 	a.exitRunCleanup(token, actor, runID)
 	a.elapseActionWait(actor)
@@ -1075,7 +1076,7 @@ func TestNormalRunGatewayCombatTravelWithInput(t *testing.T) {
 		a.insertInventoryItem(actor, "item-150", 1)
 
 		a.enter(token, actor, a.context(token, actor), "quest")
-		started := a.runCommand(token, actor, a.runContext(token, actor), "adventure_start", map[string]any{"name": "travel-floor", "stage_id": "stage-00", "speed": 3, "command_id": "start"}, http.StatusOK)
+		started := a.runCommand(token, actor, a.runContext(token, actor), "adventure_start", map[string]any{"name": questName("travel-floor"), "stage_id": "stage-00", "speed": 3, "command_id": "start"}, http.StatusOK)
 		runID := started.Result.RunID
 		a.exitRunCleanup(token, actor, runID)
 		a.elapseActionWait(actor)
@@ -1141,7 +1142,7 @@ func TestNormalRunGatewayCombatTravelWithInput(t *testing.T) {
 		a.insertInventoryItem(actor, "item-184", 1)
 
 		a.enter(token, actor, a.context(token, actor), "quest")
-		started := a.runCommand(token, actor, a.runContext(token, actor), "adventure_start", map[string]any{"name": "travel-stage", "stage_id": "stage-00", "speed": 3, "command_id": "start"}, http.StatusOK)
+		started := a.runCommand(token, actor, a.runContext(token, actor), "adventure_start", map[string]any{"name": questName("travel-stage"), "stage_id": "stage-00", "speed": 3, "command_id": "start"}, http.StatusOK)
 		runID := started.Result.RunID
 		a.exitRunCleanup(token, actor, runID)
 		a.elapseActionWait(actor)
@@ -1195,7 +1196,7 @@ func TestNormalRunGatewayBoundedNPCResponse(t *testing.T) {
 	token, actor := a.register()
 
 	a.enter(token, actor, a.context(token, actor), "quest")
-	started := a.runCommand(token, actor, a.runContext(token, actor), "adventure_start", map[string]any{"name": "bounded-npc", "stage_id": "stage-00", "speed": 3, "command_id": "start"}, http.StatusOK)
+	started := a.runCommand(token, actor, a.runContext(token, actor), "adventure_start", map[string]any{"name": questName("bounded-npc"), "stage_id": "stage-00", "speed": 3, "command_id": "start"}, http.StatusOK)
 	runID := started.Result.RunID
 	a.exitRunCleanup(token, actor, runID)
 	a.elapseActionWait(actor)
@@ -1284,7 +1285,7 @@ func TestGatewaySoloStartReuseRejectsRetiredCommandsAndIsolatesReplay(t *testing
 	a.command(token, actor, "scene_enter", map[string]any{"destination": "quest"}, http.StatusOK)
 	a.elapseActionWait(actor)
 	startParams := map[string]any{
-		"name":       "solo-reuse-room",
+		"name":       questName("solo-reuse-room"),
 		"stage_id":   "stage-00",
 		"speed":      3,
 		"command_id": "solo-reuse-key",
