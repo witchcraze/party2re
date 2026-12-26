@@ -9291,7 +9291,7 @@
                   "additionalProperties": false,
                   "properties": {
                     "items": {
-                      "description": "Everything is delivered to the Depot in one transaction.",
+                      "description": "Everything is delivered to the Depot in one transaction (at most 49 units in total across all lines).",
                       "items": {
                         "additionalProperties": false,
                         "properties": {
@@ -9312,7 +9312,7 @@
                             ]
                           },
                           "quantity": {
-                            "maximum": 9999,
+                            "maximum": 49,
                             "minimum": 1,
                             "type": "integer",
                             "x-source": "player"
@@ -25296,10 +25296,10 @@
       },
       "ShopQuantityBounds": {
         "additionalProperties": false,
-        "description": "Bounds for one shop_batch_purchase line's quantity; ordinary purchase buys one unit.",
+        "description": "Bounds for shop_batch_purchase quantities: each line is at least minimum and the batch total is at most maximum; ordinary purchase buys one unit.",
         "properties": {
           "maximum": {
-            "const": 9999,
+            "const": 49,
             "type": "integer"
           },
           "minimum": {

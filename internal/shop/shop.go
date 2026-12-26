@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	MaxTransactionQuantity = 9999
+	MaxTransactionQuantity = 49
 )
 
 var (

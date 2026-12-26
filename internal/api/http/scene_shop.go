@@ -33,7 +33,7 @@ type ShopSceneInfo struct {
 	Parent   string        `json:"parent"`
 	Title    string        `json:"title"`
 	ShopType shop.ShopType `json:"shop_type"`
-	// Quantity bounds one shop_batch_purchase line.
+	// Quantity bounds shop_batch_purchase units (at least 1 per line, at most Maximum in total).
 	Quantity ShopQuantityBounds `json:"quantity"`
 	// SaleOffer is the item in this shop's hand; null when that hand is empty.
 	SaleOffer *shop.SaleOffer `json:"sale_offer"`

@@ -10110,7 +10110,7 @@
                     "items": {
                       "type": "array",
                       "minItems": 1,
-                      "description": "Everything is delivered to the Depot in one transaction.",
+                      "description": "Everything is delivered to the Depot in one transaction (at most 49 units in total across all lines).",
                       "items": {
                         "type": "object",
                         "additionalProperties": false,
@@ -10134,7 +10134,7 @@
                           "quantity": {
                             "type": "integer",
                             "minimum": 1,
-                            "maximum": 9999,
+                            "maximum": 49,
                             "x-source": "player"
                           }
                         },
@@ -15546,14 +15546,14 @@
           },
           "maximum": {
             "type": "integer",
-            "const": 9999
+            "const": 49
           }
         },
         "required": [
           "minimum",
           "maximum"
         ],
-        "description": "Bounds for one shop_batch_purchase line's quantity; ordinary purchase buys one unit."
+        "description": "Bounds for shop_batch_purchase quantities: each line is at least minimum and the batch total is at most maximum; ordinary purchase buys one unit."
       },
       "ShopPurchaseParams": {
         "type": "object",

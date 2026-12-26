@@ -3,6 +3,7 @@ package shop_test
 import (
 	"context"
 	"errors"
+	"math"
 	"testing"
 	"time"
 
@@ -306,13 +307,31 @@ func TestBatchPurchase_DirectToDepot(t *testing.T) {
 		t.Errorf("inventory should have remained empty, got %d items", len(inv.Items))
 	}
 
-	// Depot must have both items
+	// Non-stackable weapons expand into 3 separate single-unit Depot rows
+	if len(result.Purchased) != 3 {
+		t.Fatalf("result.Purchased count = %d, want 3", len(result.Purchased))
+	}
 	dep, err := depotRepo.FindByCharacterID(context.Background(), char.ID)
 	if err != nil {
 		t.Fatalf("depot not found: %v", err)
 	}
-	if len(dep.Items) != 2 {
-		t.Fatalf("depot items count = %d, want 2", len(dep.Items))
+	if len(dep.Items) != 3 {
+		t.Fatalf("depot items count = %d, want 3", len(dep.Items))
+	}
+	seenIDs := make(map[string]struct{}, 3)
+	defCounts := make(map[string]int)
+	for _, it := range dep.Items {
+		if it.Quantity != 1 {
+			t.Errorf("depot item %s quantity = %d, want 1", it.DefinitionID, it.Quantity)
+		}
+		if _, dup := seenIDs[it.ID]; dup {
+			t.Errorf("duplicate depot instance id %q", it.ID)
+		}
+		seenIDs[it.ID] = struct{}{}
+		defCounts[it.DefinitionID]++
+	}
+	if defCounts["weapon-01"] != 2 || defCounts["weapon-02"] != 1 {
+		t.Errorf("depot def counts = %v, want weapon-01:2 weapon-02:1", defCounts)
 	}
 
 	// Money: 2000 - 440 = 1560
@@ -479,4 +498,144 @@ func TestArmorBatchPurchaseFiltersWeaponHelperRequests(t *testing.T) {
 	if _, err := svc.PurchaseInShop(ctx, char.ID, shop.ShopTypeArmor, "armor-02"); err != nil {
 		t.Fatalf("single purchase of armor matching a requested weapon: %v", err)
 	}
+}
+
+func TestBatchPurchase_TotalQuantityCapAndExpansion(t *testing.T) {
+	t.Run("49 weapons on one line create 49 single-unit depot rows", func(t *testing.T) {
+		svc, charRepo, _, depotRepo, _, _ := setupParityTest(t)
+		char := createTestCharacter(t, charRepo, "Hero", 100000)
+
+		res, err := svc.BatchPurchase(context.Background(), char.ID, shop.ShopTypeWeapon, []shop.BatchPurchaseItemRequest{
+			{ItemDefinitionID: "weapon-01", Quantity: shop.MaxTransactionQuantity},
+		})
+		if err != nil {
+			t.Fatalf("49 weapons failed: %v", err)
+		}
+		if len(res.Purchased) != 49 {
+			t.Fatalf("len(res.Purchased) = %d, want 49", len(res.Purchased))
+		}
+		dep, err := depotRepo.FindByCharacterID(context.Background(), char.ID)
+		if err != nil {
+			t.Fatalf("depot not found: %v", err)
+		}
+		if len(dep.Items) != 49 {
+			t.Fatalf("depot rows = %d, want 49", len(dep.Items))
+		}
+		for i, it := range dep.Items {
+			if it.DefinitionID != "weapon-01" || it.Quantity != 1 {
+				t.Fatalf("row %d = %+v, want weapon-01 qty 1", i, it)
+			}
+		}
+	})
+
+	t.Run("49 armors split across lines create 49 single-unit depot rows", func(t *testing.T) {
+		svc, charRepo, _, depotRepo, _, _ := setupParityTest(t)
+		char := createTestCharacter(t, charRepo, "Hero", 100000)
+
+		res, err := svc.BatchPurchase(context.Background(), char.ID, shop.ShopTypeArmor, []shop.BatchPurchaseItemRequest{
+			{ItemDefinitionID: "armor-01", Quantity: 20},
+			{ItemDefinitionID: "armor-01", Quantity: 29},
+		})
+		if err != nil {
+			t.Fatalf("49 armors failed: %v", err)
+		}
+		if len(res.Purchased) != 49 {
+			t.Fatalf("len(res.Purchased) = %d, want 49", len(res.Purchased))
+		}
+		dep, err := depotRepo.FindByCharacterID(context.Background(), char.ID)
+		if err != nil {
+			t.Fatalf("depot not found: %v", err)
+		}
+		if len(dep.Items) != 49 {
+			t.Fatalf("depot rows = %d, want 49", len(dep.Items))
+		}
+		for i, it := range dep.Items {
+			if it.DefinitionID != "armor-01" || it.Quantity != 1 {
+				t.Fatalf("row %d = %+v, want armor-01 qty 1", i, it)
+			}
+		}
+	})
+
+	t.Run("49 stackable consumables split across lines merge into one depot row", func(t *testing.T) {
+		svc, charRepo, _, depotRepo, _, _ := setupParityTest(t)
+		char := createTestCharacter(t, charRepo, "Hero", 100000)
+
+		res, err := svc.BatchPurchase(context.Background(), char.ID, shop.ShopTypeItem, []shop.BatchPurchaseItemRequest{
+			{ItemDefinitionID: "item-001", Quantity: 20},
+			{ItemDefinitionID: "item-001", Quantity: 29},
+		})
+		if err != nil {
+			t.Fatalf("49 items failed: %v", err)
+		}
+		if res.TotalPrice != 49*20 {
+			t.Errorf("TotalPrice = %d, want %d", res.TotalPrice, 49*20)
+		}
+		dep, err := depotRepo.FindByCharacterID(context.Background(), char.ID)
+		if err != nil {
+			t.Fatalf("depot not found: %v", err)
+		}
+		if len(dep.Items) != 1 || dep.Items[0].DefinitionID != "item-001" || dep.Items[0].Quantity != 49 {
+			t.Fatalf("depot items = %+v, want single item-001 stack of 49", dep.Items)
+		}
+	})
+
+	t.Run("rejects totals above 49 and overflow without changing wallet or depot", func(t *testing.T) {
+		cases := []struct {
+			name string
+			req  []shop.BatchPurchaseItemRequest
+		}{
+			{
+				name: "50 on one line",
+				req:  []shop.BatchPurchaseItemRequest{{ItemDefinitionID: "weapon-01", Quantity: 50}},
+			},
+			{
+				name: "49 plus 1 across lines",
+				req: []shop.BatchPurchaseItemRequest{
+					{ItemDefinitionID: "weapon-01", Quantity: 49},
+					{ItemDefinitionID: "weapon-01", Quantity: 1},
+				},
+			},
+			{
+				name: "25 plus 25 across lines",
+				req: []shop.BatchPurchaseItemRequest{
+					{ItemDefinitionID: "weapon-01", Quantity: 25},
+					{ItemDefinitionID: "weapon-02", Quantity: 25},
+				},
+			},
+			{
+				name: "overflow second line",
+				req: []shop.BatchPurchaseItemRequest{
+					{ItemDefinitionID: "weapon-01", Quantity: 1},
+					{ItemDefinitionID: "weapon-01", Quantity: math.MaxInt},
+				},
+			},
+			{
+				name: "zero quantity line",
+				req:  []shop.BatchPurchaseItemRequest{{ItemDefinitionID: "weapon-01", Quantity: 0}},
+			},
+			{
+				name: "negative quantity line",
+				req:  []shop.BatchPurchaseItemRequest{{ItemDefinitionID: "weapon-01", Quantity: -1}},
+			},
+		}
+
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				svc, charRepo, _, depotRepo, _, _ := setupParityTest(t)
+				char := createTestCharacter(t, charRepo, "Hero", 100000)
+
+				_, err := svc.BatchPurchase(context.Background(), char.ID, shop.ShopTypeWeapon, tc.req)
+				if !errors.Is(err, shop.ErrInvalidQuantity) {
+					t.Fatalf("err = %v, want ErrInvalidQuantity", err)
+				}
+				savedChar, _ := charRepo.FindByID(context.Background(), char.ID)
+				if savedChar.Money != 100000 {
+					t.Errorf("wallet changed on rejection: got %d, want 100000", savedChar.Money)
+				}
+				if _, err := depotRepo.FindByCharacterID(context.Background(), char.ID); !errors.Is(err, depot.ErrNotFound) {
+					t.Errorf("depot modified on rejection: err = %v, want ErrNotFound", err)
+				}
+			})
+		}
+	})
 }

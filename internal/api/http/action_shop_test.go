@@ -69,9 +69,13 @@ type shopCommandService struct {
 
 func (s *shopCommandService) BatchPurchase(_ context.Context, _ string, kind shop.ShopType, items []shop.BatchPurchaseItemRequest) (shop.BatchPurchaseResult, error) {
 	s.batch = items
+	purchased := make([]coreitem.Instance, len(items))
+	for i, it := range items {
+		purchased[i] = coreitem.Instance{DefinitionID: it.ItemDefinitionID, Quantity: it.Quantity}
+	}
 	return shop.BatchPurchaseResult{
 		Character: corecharacter.Character{Name: "Hero"}, TotalPrice: 40,
-		Purchased: make([]coreitem.Instance, len(items)), ItemNames: map[string]string{"item-001": "薬草"},
+		Purchased: purchased, ItemNames: map[string]string{"item-001": "薬草"},
 	}, s.err
 }
 
@@ -98,13 +102,17 @@ func TestShopBatchPurchaseAndSynthesisCommands(t *testing.T) {
 		store.selection = playercontext.Selection{Destination: tc.scene}
 		status, raw := gatewayRequest(t, router, "hero", "session", "application/json", tc.body, nil)
 		var result struct {
-			NPCMessage string `json:"npc_message"`
+			PurchasedCount int    `json:"purchased_count"`
+			NPCMessage     string `json:"npc_message"`
 		}
 		if err := json.Unmarshal(raw["result"], &result); err != nil {
 			t.Fatal(err)
 		}
 		if status != 200 || result.NPCMessage != tc.message {
 			t.Fatalf("%s: %d %s", tc.body, status, raw)
+		}
+		if tc.scene == "shop_item" && result.PurchasedCount != 2 {
+			t.Fatalf("purchased_count = %d, want 2", result.PurchasedCount)
 		}
 	}
 	if len(stub.batch) != 1 || stub.batch[0] != (shop.BatchPurchaseItemRequest{ItemDefinitionID: "item-001", Quantity: 2}) || stub.synthesize != "ruby" {
@@ -179,6 +187,7 @@ func TestShopCommandsRejectInvalidInputsWithoutWrites(t *testing.T) {
 		{"shop_weapon", `{"action":"shop_sell","params":{"shop_type":"weapon","item_instance_id":"missing"}}`, 404, "SHOP_ITEM_NOT_OWNED"},
 		{"shop_accessory", `{"action":"shop_batch_purchase","params":{"shop_type":"accessory","items":[{"item_definition_id":"item-143","quantity":1}]}}`, 409, "ACTION_UNAVAILABLE"},
 		{"shop_item", `{"action":"shop_batch_purchase","params":{"shop_type":"item","items":[]}}`, 400, "SHOP_EMPTY_PURCHASE_LIST"},
+		{"shop_item", `{"action":"shop_batch_purchase","params":{"shop_type":"item","items":[{"item_definition_id":"item-001","quantity":25},{"item_definition_id":"item-001","quantity":25}]}}`, 400, "SHOP_INVALID_QUANTITY"},
 	} {
 		store.selection = playercontext.Selection{Destination: tc.scene}
 		status, raw := gatewayRequest(t, router, "hero", "session", "application/json", tc.body, nil)
