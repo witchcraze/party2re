@@ -175,12 +175,12 @@ func (s *Service) EnterContest(
 			return ErrForbidden
 		}
 
-		// Consecutive entry check: if character is in active contest, cannot enter preparing contest
-		activeRound, err := s.contests.GetActiveRound(txCtx)
-		if err != nil && !errors.Is(err, ErrContestNotFound) {
-			return err
+		// Lock active round before preparing round (matching settlement lock order).
+		activeRound, activeErr := s.contests.GetActiveRoundForUpdate(txCtx)
+		if activeErr != nil && !errors.Is(activeErr, ErrContestNotFound) {
+			return activeErr
 		}
-		if err == nil && activeRound.Status == StatusActive {
+		if activeErr == nil && activeRound.Status == StatusActive {
 			_, err := s.contests.FindEntryByRoundAndCharacter(txCtx, activeRound.Round, characterID)
 			if err == nil {
 				return ErrConsecutiveEntryDisallowed
@@ -196,6 +196,24 @@ func (s *Service) EnterContest(
 			return err
 		}
 		prepRoundEndTime = prepRound.EndTime
+
+		// Re-check consecutive entry while holding prepRound if a concurrent settlement
+		// promoted a round to active before we acquired prepRound.
+		if errors.Is(activeErr, ErrContestNotFound) {
+			activeRound, err := s.contests.GetActiveRound(txCtx)
+			if err != nil && !errors.Is(err, ErrContestNotFound) {
+				return err
+			}
+			if err == nil && activeRound.Status == StatusActive {
+				_, err := s.contests.FindEntryByRoundAndCharacter(txCtx, activeRound.Round, characterID)
+				if err == nil {
+					return ErrConsecutiveEntryDisallowed
+				}
+				if !errors.Is(err, ErrEntryNotFound) {
+					return err
+				}
+			}
+		}
 
 		// Check if character already entered this preparing round
 		if existing, err := s.contests.FindEntryByRoundAndCharacter(txCtx, prepRound.Round, characterID); err == nil {
@@ -287,7 +305,7 @@ func (s *Service) Vote(
 			return err
 		}
 
-		activeRound, err := s.contests.GetActiveRound(txCtx)
+		activeRound, err := s.contests.GetActiveRoundForUpdate(txCtx)
 		if err != nil {
 			if errors.Is(err, ErrContestNotFound) {
 				return ErrContestNotActive

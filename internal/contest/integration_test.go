@@ -1798,3 +1798,528 @@ func TestContestSettlement_ConcurrencyStress_DatabaseIntegration(t *testing.T) {
 		t.Fatalf("medal total = %d, want %d (reward conservation violated)", totalMedals, wantMedals)
 	}
 }
+
+type pauseAfterListEntriesRepo struct {
+	*database.ContestRepository
+	targetRound int
+	once        sync.Once
+	entered     chan struct{}
+	release     chan struct{}
+}
+
+func (r *pauseAfterListEntriesRepo) ListEntriesByRound(ctx context.Context, round int) ([]contest.ContestEntry, error) {
+	entries, err := r.ContestRepository.ListEntriesByRound(ctx, round)
+	if err == nil && round == r.targetRound {
+		r.once.Do(func() {
+			close(r.entered)
+			<-r.release
+		})
+	}
+	return entries, err
+}
+
+func TestContest_VoteAndEntrySerializedWithSettlement_DatabaseIntegration(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	t.Run("vote blocked during settlement is refused and vote counts stay exact", func(t *testing.T) {
+		db, contestRepo, charRepo, txProvider := contestIntegrationDB(t)
+		memRepo, err := database.NewCharacterMemoryRepository(db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		now := time.Date(2026, 10, 20, 12, 0, 0, 0, time.UTC)
+
+		_, entries1 := seedContestRoundWithEntries(t, ctx, db, contestRepo, 1, contest.StatusActive, now.Add(-10*24*time.Hour), now.Add(-time.Hour), contest.MinEntriesForContest)
+		_, _ = seedContestRoundWithEntries(t, ctx, db, contestRepo, 2, contest.StatusPreparing, now.Add(-time.Hour), now.Add(9*24*time.Hour), contest.MinEntriesForContest)
+		// Reset seeded Votes to 0 so votes strictly match contest_votes rows.
+		for _, e := range entries1 {
+			e.Votes = 0
+			if err := contestRepo.SaveEntry(ctx, e); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		voter, err := database.CreateTestCharacterWithFunds(ctx, db, "LateVoter-"+id.New()[:4], 1000)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		pausedRepo := &pauseAfterListEntriesRepo{
+			ContestRepository: contestRepo,
+			targetRound:       1,
+			entered:           make(chan struct{}),
+			release:           make(chan struct{}),
+		}
+		settleSvc, err := contest.NewService(
+			charRepo,
+			pausedRepo,
+			contest.WithTransactionProvider(txProvider),
+			contest.WithPrizeDelivery(&dbTxPrizeDelivery{db: db}),
+			contest.WithMemoryRecorder(memRepo.AppendMemory),
+			contest.WithNowFunc(func() time.Time { return now }),
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		voteSvc, err := contest.NewService(
+			charRepo,
+			contestRepo,
+			contest.WithTransactionProvider(txProvider),
+			contest.WithNowFunc(func() time.Time { return now }),
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		settleErrCh := make(chan error, 1)
+		go func() {
+			_, err := settleSvc.SettleContest(ctx, false)
+			settleErrCh <- err
+		}()
+
+		select {
+		case <-pausedRepo.entered:
+		case <-time.After(5 * time.Second):
+			t.Fatal("timed out waiting for settlement to pause")
+		}
+
+		voteErrCh := make(chan error, 1)
+		go func() {
+			_, err := voteSvc.Vote(ctx, voter.ID, entries1[0].ID, "late vote")
+			voteErrCh <- err
+		}()
+
+		// Vote must remain blocked while settlement holds the active round lock.
+		select {
+		case err := <-voteErrCh:
+			close(pausedRepo.release)
+			<-settleErrCh
+			t.Fatalf("Vote completed before settlement released active round lock: err=%v", err)
+		case <-time.After(150 * time.Millisecond):
+		}
+
+		close(pausedRepo.release)
+
+		select {
+		case err := <-settleErrCh:
+			if err != nil {
+				t.Fatalf("SettleContest failed: %v", err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("timed out waiting for SettleContest")
+		}
+
+		select {
+		case err := <-voteErrCh:
+			if !errors.Is(err, contest.ErrContestNotActive) && !errors.Is(err, contest.ErrEntryNotFound) {
+				t.Fatalf("Vote after settlement err = %v, want ErrContestNotActive or ErrEntryNotFound", err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("timed out waiting for Vote")
+		}
+
+		votesInR1, err := contestRepo.ListVotesByRound(ctx, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(votesInR1) != 0 {
+			t.Fatalf("expected 0 votes stored in settled round 1, got %d", len(votesInR1))
+		}
+		entriesAfter, err := contestRepo.ListEntriesByRound(ctx, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range entriesAfter {
+			entryVotes, err := contestRepo.ListVotesByEntryID(ctx, e.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if e.Votes != len(entryVotes) {
+				t.Fatalf("entry %s votes=%d != contest_votes rows=%d", e.ID, e.Votes, len(entryVotes))
+			}
+		}
+	})
+
+	t.Run("consecutive entry refused across active+preparing rollover", func(t *testing.T) {
+		db, contestRepo, charRepo, txProvider := contestIntegrationDB(t)
+		memRepo, err := database.NewCharacterMemoryRepository(db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		now := time.Date(2026, 10, 20, 12, 0, 0, 0, time.UTC)
+
+		_, _ = seedContestRoundWithEntries(t, ctx, db, contestRepo, 1, contest.StatusActive, now.Add(-10*24*time.Hour), now.Add(-time.Hour), contest.MinEntriesForContest)
+		chars2, _ := seedContestRoundWithEntries(t, ctx, db, contestRepo, 2, contest.StatusPreparing, now.Add(-time.Hour), now.Add(9*24*time.Hour), contest.MinEntriesForContest)
+
+		entrySvc, err := contest.NewService(
+			charRepo,
+			contestRepo,
+			contest.WithTransactionProvider(txProvider),
+			contest.WithNowFunc(func() time.Time { return now }),
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		photo, err := entrySvc.CaptureScreenshot(ctx, chars2[0].ID, contest.ScreenshotCapture{Title: "Snap"})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		pausedRepo := &pauseAfterListEntriesRepo{
+			ContestRepository: contestRepo,
+			targetRound:       1,
+			entered:           make(chan struct{}),
+			release:           make(chan struct{}),
+		}
+		settleSvc, err := contest.NewService(
+			charRepo,
+			pausedRepo,
+			contest.WithTransactionProvider(txProvider),
+			contest.WithPrizeDelivery(&dbTxPrizeDelivery{db: db}),
+			contest.WithMemoryRecorder(memRepo.AppendMemory),
+			contest.WithNowFunc(func() time.Time { return now }),
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		settleErrCh := make(chan error, 1)
+		go func() {
+			_, err := settleSvc.SettleContest(ctx, false)
+			settleErrCh <- err
+		}()
+
+		select {
+		case <-pausedRepo.entered:
+		case <-time.After(5 * time.Second):
+			t.Fatal("timed out waiting for settlement to pause")
+		}
+
+		enterErrCh := make(chan error, 1)
+		go func() {
+			_, err := entrySvc.EnterContest(ctx, chars2[0].ID, photo.ID, "ConsecutiveTitle")
+			enterErrCh <- err
+		}()
+
+		select {
+		case err := <-enterErrCh:
+			close(pausedRepo.release)
+			<-settleErrCh
+			t.Fatalf("EnterContest completed before settlement released round lock: err=%v", err)
+		case <-time.After(150 * time.Millisecond):
+		}
+
+		close(pausedRepo.release)
+
+		select {
+		case err := <-settleErrCh:
+			if err != nil {
+				t.Fatalf("SettleContest failed: %v", err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("timed out waiting for SettleContest")
+		}
+
+		select {
+		case err := <-enterErrCh:
+			if !errors.Is(err, contest.ErrConsecutiveEntryDisallowed) {
+				t.Fatalf("EnterContest err = %v, want ErrConsecutiveEntryDisallowed", err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("timed out waiting for EnterContest")
+		}
+
+		if _, err := contestRepo.FindEntryByRoundAndCharacter(ctx, 3, chars2[0].ID); !errors.Is(err, contest.ErrEntryNotFound) {
+			t.Fatalf("expected no entry in round 3 for round 2 entrant, got err=%v", err)
+		}
+	})
+
+	t.Run("consecutive entry refused across initial preparing-only promotion", func(t *testing.T) {
+		db, contestRepo, charRepo, txProvider := contestIntegrationDB(t)
+		now := time.Date(2026, 10, 20, 12, 0, 0, 0, time.UTC)
+
+		chars1, _ := seedContestRoundWithEntries(t, ctx, db, contestRepo, 1, contest.StatusPreparing, now.Add(-10*24*time.Hour), now.Add(-time.Hour), contest.MinEntriesForContest)
+
+		entrySvc, err := contest.NewService(
+			charRepo,
+			contestRepo,
+			contest.WithTransactionProvider(txProvider),
+			contest.WithNowFunc(func() time.Time { return now }),
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		photo, err := entrySvc.CaptureScreenshot(ctx, chars1[0].ID, contest.ScreenshotCapture{Title: "Snap"})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		pausedRepo := &pauseAfterListEntriesRepo{
+			ContestRepository: contestRepo,
+			targetRound:       1,
+			entered:           make(chan struct{}),
+			release:           make(chan struct{}),
+		}
+		settleSvc, err := contest.NewService(
+			charRepo,
+			pausedRepo,
+			contest.WithTransactionProvider(txProvider),
+			contest.WithNowFunc(func() time.Time { return now }),
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		settleErrCh := make(chan error, 1)
+		go func() {
+			_, err := settleSvc.SettleContest(ctx, false)
+			settleErrCh <- err
+		}()
+
+		select {
+		case <-pausedRepo.entered:
+		case <-time.After(5 * time.Second):
+			t.Fatal("timed out waiting for settlement to pause")
+		}
+
+		enterErrCh := make(chan error, 1)
+		go func() {
+			_, err := entrySvc.EnterContest(ctx, chars1[0].ID, photo.ID, "ConsecutiveInitTitle")
+			enterErrCh <- err
+		}()
+
+		select {
+		case err := <-enterErrCh:
+			close(pausedRepo.release)
+			<-settleErrCh
+			t.Fatalf("EnterContest completed before settlement released preparing round lock: err=%v", err)
+		case <-time.After(150 * time.Millisecond):
+		}
+
+		close(pausedRepo.release)
+
+		select {
+		case err := <-settleErrCh:
+			if err != nil {
+				t.Fatalf("SettleContest failed: %v", err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("timed out waiting for SettleContest")
+		}
+
+		select {
+		case err := <-enterErrCh:
+			if !errors.Is(err, contest.ErrConsecutiveEntryDisallowed) {
+				t.Fatalf("EnterContest err = %v, want ErrConsecutiveEntryDisallowed", err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("timed out waiting for EnterContest")
+		}
+
+		if _, err := contestRepo.FindEntryByRoundAndCharacter(ctx, 2, chars1[0].ID); !errors.Is(err, contest.ErrEntryNotFound) {
+			t.Fatalf("expected no entry in round 2 for round 1 entrant, got err=%v", err)
+		}
+	})
+}
+
+func TestContest_SettlementVoteAndEntryStress_DatabaseIntegration(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	db, contestRepo, charRepo, txProvider := contestIntegrationDB(t)
+	memRepo, err := database.NewCharacterMemoryRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	now := time.Date(2026, 10, 20, 12, 0, 0, 0, time.UTC)
+	chars1, entries1 := seedContestRoundWithEntries(t, ctx, db, contestRepo, 1, contest.StatusActive, now.Add(-10*24*time.Hour), now.Add(-time.Hour), contest.MinEntriesForContest)
+	chars2, entries2 := seedContestRoundWithEntries(t, ctx, db, contestRepo, 2, contest.StatusPreparing, now.Add(-time.Hour), now.Add(9*24*time.Hour), contest.MinEntriesForContest)
+
+	for _, e := range append(append([]contest.ContestEntry{}, entries1...), entries2...) {
+		e.Votes = 0
+		if err := contestRepo.SaveEntry(ctx, e); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	svc, err := contest.NewService(
+		charRepo,
+		contestRepo,
+		contest.WithTransactionProvider(txProvider),
+		contest.WithPrizeDelivery(&dbTxPrizeDelivery{db: db}),
+		contest.WithMemoryRecorder(memRepo.AppendMemory),
+		contest.WithNowFunc(func() time.Time { return now }),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := testutil.GetStressConfig()
+	totalOps := cfg.Workers * cfg.OpsPerWorker
+
+	voters := make([]corecharacter.Character, totalOps)
+	for i := range voters {
+		c, err := database.CreateTestCharacterWithFunds(ctx, db, fmt.Sprintf("SVoter-%d-%s", i, id.New()[:4]), 1000)
+		if err != nil {
+			t.Fatal(err)
+		}
+		voters[i] = c
+	}
+
+	r2Photos := make([]contest.Photo, len(chars2))
+	for i, c := range chars2 {
+		p, err := svc.CaptureScreenshot(ctx, c.ID, contest.ScreenshotCapture{Title: fmt.Sprintf("R2Snap-%d", i)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r2Photos[i] = p
+	}
+
+	freshChars := make([]corecharacter.Character, totalOps)
+	freshPhotos := make([]contest.Photo, totalOps)
+	for i := range freshChars {
+		c, err := database.CreateTestCharacterWithFunds(ctx, db, fmt.Sprintf("SFresh-%d-%s", i, id.New()[:4]), 1000)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, err := svc.CaptureScreenshot(ctx, c.ID, contest.ScreenshotCapture{Title: fmt.Sprintf("FreshSnap-%d", i)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		freshChars[i] = c
+		freshPhotos[i] = p
+	}
+
+	var settledCount atomic.Int32
+	res := testutil.RunConcurrentStressTest(t, cfg, func(worker, op int) error {
+		idx := worker*cfg.OpsPerWorker + op
+		switch idx % 4 {
+		case 0:
+			out, err := svc.SettleContest(ctx, false)
+			if err != nil {
+				if errors.Is(err, contest.ErrContestNotReadyToSettle) || errors.Is(err, contest.ErrRoundTransitionConflict) {
+					return nil
+				}
+				return err
+			}
+			if out.PrizesDistributed {
+				settledCount.Add(1)
+			}
+			return nil
+		case 1:
+			target := entries1[idx%len(entries1)]
+			_, err := svc.Vote(ctx, voters[idx].ID, target.ID, "great")
+			if err != nil {
+				if errors.Is(err, contest.ErrContestNotActive) || errors.Is(err, contest.ErrEntryNotFound) || errors.Is(err, contest.ErrAlreadyVoted) {
+					return nil
+				}
+				return err
+			}
+			return nil
+		case 2:
+			r2Idx := idx % len(chars2)
+			_, err := svc.EnterContest(ctx, chars2[r2Idx].ID, r2Photos[r2Idx].ID, fmt.Sprintf("Consec-%d", idx))
+			if err != nil {
+				if errors.Is(err, contest.ErrAlreadyEntered) || errors.Is(err, contest.ErrConsecutiveEntryDisallowed) {
+					return nil
+				}
+				return err
+			}
+			return fmt.Errorf("round 2 entrant %s unexpectedly entered another round", chars2[r2Idx].ID)
+		default:
+			_, err := svc.EnterContest(ctx, freshChars[idx].ID, freshPhotos[idx].ID, fmt.Sprintf("Fresh-%d", idx))
+			if err != nil {
+				if errors.Is(err, contest.ErrAlreadyEntered) || errors.Is(err, contest.ErrDuplicateTitle) {
+					return nil
+				}
+				return err
+			}
+			return nil
+		}
+	})
+	if res.Deadlocks > 0 || res.Failures > 0 {
+		t.Fatalf("unexpected concurrency failures: %+v", res)
+	}
+	if got := settledCount.Load(); got != 1 {
+		t.Fatalf("expected exactly 1 settlement with prize distribution, got %d", got)
+	}
+
+	r1, err := contestRepo.GetRoundByNumber(ctx, 1)
+	if err != nil || r1.Status != contest.StatusSettled {
+		t.Fatalf("round 1 = %+v (err=%v), want settled", r1, err)
+	}
+	r2, err := contestRepo.GetRoundByNumber(ctx, 2)
+	if err != nil || r2.Status != contest.StatusActive {
+		t.Fatalf("round 2 = %+v (err=%v), want active", r2, err)
+	}
+	r3, err := contestRepo.GetRoundByNumber(ctx, 3)
+	if err != nil || r3.Status != contest.StatusPreparing {
+		t.Fatalf("round 3 = %+v (err=%v), want preparing", r3, err)
+	}
+
+	// Verify every settled Round 1 entry's votes equals its contest_votes rows.
+	r1Entries, err := contestRepo.ListEntriesByRound(ctx, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var winnerEntryID string
+	for _, e := range r1Entries {
+		votes, err := contestRepo.ListVotesByEntryID(ctx, e.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if e.Votes != len(votes) {
+			t.Fatalf("settled round 1 entry %s votes=%d != contest_votes rows=%d", e.ID, e.Votes, len(votes))
+		}
+		if e.Ranking == 1 {
+			winnerEntryID = e.ID
+		}
+	}
+	if winnerEntryID == "" {
+		t.Fatal("expected a rank-1 winner in settled round 1")
+	}
+
+	// Verify reward conservation including all voters who voted for the rank-1 entry.
+	winnerVotes, err := contestRepo.ListVotesByEntryID(ctx, winnerEntryID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	allChars := make([]corecharacter.Character, 0, len(chars1)+len(chars2)+len(voters)+len(freshChars))
+	allChars = append(allChars, chars1...)
+	allChars = append(allChars, chars2...)
+	allChars = append(allChars, voters...)
+	allChars = append(allChars, freshChars...)
+	var totalGoldDelta, totalMedals int64
+	for _, c := range allChars {
+		got, err := charRepo.FindByID(ctx, c.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		totalGoldDelta += int64(got.Money - 1000)
+		totalMedals += int64(got.Deposit)
+	}
+	wantGold := int64(contest.PrizeFirst.Gold + contest.PrizeSecond.Gold + contest.PrizeThird.Gold)
+	wantMedals := int64(contest.PrizeFirst.Medals + contest.PrizeSecond.Medals + contest.PrizeThird.Medals + len(winnerVotes))
+	if totalGoldDelta != wantGold {
+		t.Fatalf("gold delta = %d, want %d", totalGoldDelta, wantGold)
+	}
+	if totalMedals != wantMedals {
+		t.Fatalf("medal total = %d, want %d (winnerVotes=%d)", totalMedals, wantMedals, len(winnerVotes))
+	}
+
+	// Verify no Round 2 (now active) entrant also entered Round 3 (now preparing).
+	r3Entries, err := contestRepo.ListEntriesByRound(ctx, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r2CharSet := make(map[string]bool, len(chars2))
+	for _, c := range chars2 {
+		r2CharSet[c.ID] = true
+	}
+	for _, e := range r3Entries {
+		if r2CharSet[e.CharacterID] {
+			t.Fatalf("consecutive entry violation: character %s is in both active round 2 and preparing round 3", e.CharacterID)
+		}
+	}
+}
