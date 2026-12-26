@@ -738,110 +738,110 @@ func TestExchangeJob_OverLevel_Rejected(t *testing.T) {
 func TestExchangeJob_GenderMismatch_Rejected(t *testing.T) {
 	ctx := context.Background()
 
-	// Male character
-	maleChar := corecharacter.Character{
-		ID:        "char-male",
-		Name:      "MaleHero",
-		Gender:    "m",
-		JobID:     "job-01",
-		OldJobID:  "job-02",
-		SP:        50,
-		OldSP:     40,
-		OverLevel: false,
-	}
-	maleState, _ := corejob.NewCharacterJob(maleChar.ID, maleChar.JobID)
-	maleState.RecordMastery("job-03", 80, 80)
-	maleState.RecordMastery("job-13", 90, 90)   // 吟遊詩人: required_gender = "m"
-	maleState.RecordMastery("job-14", 100, 100) // 踊り子: required_gender = "f"
-	maleState.RecordMastery("job-16", 140, 140) // 白魔術師: required_gender = "f"
+	// Legacy job_exchange / tmp_job_exchange check gender only on the current job,
+	// never on the previous job (party2/lib/job_change.cgi:385-435,466-516).
+	for _, recallItem := range []string{"item-168", "item-243"} {
+		wantKind := corecharacter.JobMemoryKindPersistent
+		if recallItem == "item-243" {
+			wantKind = corecharacter.JobMemoryKindTemporary
+		}
+		t.Run(recallItem, func(t *testing.T) {
+			// Male character
+			maleChar := corecharacter.Character{
+				ID:        "char-male",
+				Name:      "MaleHero",
+				Gender:    "m",
+				JobID:     "job-01",
+				OldJobID:  "job-02",
+				SP:        50,
+				OldSP:     40,
+				OverLevel: false,
+			}
+			maleState, _ := corejob.NewCharacterJob(maleChar.ID, maleChar.JobID)
+			maleState.RecordMastery("job-03", 80, 80)
+			maleState.RecordMastery("job-13", 90, 90)   // 吟遊詩人: required_gender = "m"
+			maleState.RecordMastery("job-14", 100, 100) // 踊り子: required_gender = "f"
+			maleState.RecordMastery("job-16", 140, 140) // 白魔術師: required_gender = "f"
 
-	invMale, _ := coreinventory.New(maleChar.ID)
-	crystal, _ := item.NewInstance("item-168", 1)
-	_ = invMale.Add(crystal)
+			invMale, _ := coreinventory.New(maleChar.ID)
+			crystal, _ := item.NewInstance(recallItem, 1)
+			_ = invMale.Add(crystal)
 
-	maleRepo := &repositoryStub{value: maleState}
-	maleCharRepo := &charRepoStub{char: maleChar}
-	maleInvRepo := &inventoryRepoStub{inventory: invMale}
-	svcMale, _ := NewService(maleRepo, WithCharacterRepository(maleCharRepo), WithInventoryRepository(maleInvRepo), withTestEconomy(t))
+			maleRepo := &repositoryStub{value: maleState}
+			maleCharRepo := &charRepoStub{char: maleChar}
+			maleInvRepo := &inventoryRepoStub{inventory: invMale}
+			svcMale, _ := NewService(maleRepo, WithCharacterRepository(maleCharRepo), WithInventoryRepository(maleInvRepo), withTestEconomy(t))
 
-	// Male attempting to recall female-exclusive job as targetJobID
-	_, _, err := svcMale.ExchangeJob(ctx, maleChar.ID, "job-14", "job-03")
-	if !errors.Is(err, corejob.ErrJobUnavailable) {
-		t.Fatalf("expected ErrJobUnavailable when male recalls female-exclusive job-14 as targetJobID, got %v", err)
-	}
+			// Male attempting to recall female-exclusive job as targetJobID is rejected.
+			_, _, err := svcMale.ExchangeJob(ctx, maleChar.ID, "job-14", "job-03")
+			if !errors.Is(err, corejob.ErrJobUnavailable) {
+				t.Fatalf("expected ErrJobUnavailable when male recalls female-exclusive job-14 as targetJobID, got %v", err)
+			}
+			_, _, err = svcMale.ExchangeJob(ctx, maleChar.ID, "job-16", "job-03")
+			if !errors.Is(err, corejob.ErrJobUnavailable) {
+				t.Fatalf("expected ErrJobUnavailable when male recalls female-exclusive job-16 as targetJobID, got %v", err)
+			}
 
-	// Male attempting to recall female-exclusive job as targetOldJobID
-	_, _, err = svcMale.ExchangeJob(ctx, maleChar.ID, "job-03", "job-14")
-	if !errors.Is(err, corejob.ErrJobUnavailable) {
-		t.Fatalf("expected ErrJobUnavailable when male recalls female-exclusive job-14 as targetOldJobID, got %v", err)
-	}
+			// Male recalling neutral job-03 with female-exclusive job-14 as targetOldJobID succeeds.
+			maleUpdated, _, err := svcMale.ExchangeJob(ctx, maleChar.ID, "job-03", "job-14")
+			if err != nil {
+				t.Fatalf("expected male recalling job-14 as targetOldJobID with %s to succeed, got %v", recallItem, err)
+			}
+			if maleUpdated.JobID != "job-03" || maleUpdated.SP != 80 || maleUpdated.OldJobID != "job-14" || maleUpdated.OldSP != 100 {
+				t.Fatalf("unexpected jobs/SP after exchange: %+v", maleUpdated)
+			}
+			if maleUpdated.JobMemory == nil || maleUpdated.JobMemory.Kind != wantKind {
+				t.Fatalf("JobMemory = %+v, want kind %s", maleUpdated.JobMemory, wantKind)
+			}
 
-	// Male attempting to recall female-exclusive job-16
-	_, _, err = svcMale.ExchangeJob(ctx, maleChar.ID, "job-16", "job-03")
-	if !errors.Is(err, corejob.ErrJobUnavailable) {
-		t.Fatalf("expected ErrJobUnavailable when male recalls female-exclusive job-16, got %v", err)
-	}
+			// Female character
+			femaleChar := corecharacter.Character{
+				ID:        "char-female",
+				Name:      "FemaleHero",
+				Gender:    "f",
+				JobID:     "job-01",
+				OldJobID:  "job-02",
+				SP:        50,
+				OldSP:     40,
+				OverLevel: false,
+			}
+			femaleState, _ := corejob.NewCharacterJob(femaleChar.ID, femaleChar.JobID)
+			femaleState.RecordMastery("job-03", 80, 80)
+			femaleState.RecordMastery("job-13", 90, 90)   // 吟遊詩人: required_gender = "m"
+			femaleState.RecordMastery("job-14", 100, 100) // 踊り子: required_gender = "f"
+			femaleState.RecordMastery("job-47", 160, 160) // ソルジャー: required_gender = "m"
 
-	// Male recalling male-exclusive job-13 and neutral job-03 succeeds
-	maleUpdated, _, err := svcMale.ExchangeJob(ctx, maleChar.ID, "job-13", "job-03")
-	if err != nil {
-		t.Fatalf("expected male recalling job-13 to succeed, got %v", err)
-	}
-	if maleUpdated.JobID != "job-13" || maleUpdated.OldJobID != "job-03" {
-		t.Fatalf("unexpected jobs after exchange: JobID=%s, OldJobID=%s", maleUpdated.JobID, maleUpdated.OldJobID)
-	}
+			invFemale, _ := coreinventory.New(femaleChar.ID)
+			crystalFemale, _ := item.NewInstance(recallItem, 1)
+			_ = invFemale.Add(crystalFemale)
 
-	// Female character
-	femaleChar := corecharacter.Character{
-		ID:        "char-female",
-		Name:      "FemaleHero",
-		Gender:    "f",
-		JobID:     "job-01",
-		OldJobID:  "job-02",
-		SP:        50,
-		OldSP:     40,
-		OverLevel: false,
-	}
-	femaleState, _ := corejob.NewCharacterJob(femaleChar.ID, femaleChar.JobID)
-	femaleState.RecordMastery("job-03", 80, 80)
-	femaleState.RecordMastery("job-13", 90, 90)   // 吟遊詩人: required_gender = "m"
-	femaleState.RecordMastery("job-14", 100, 100) // 踊り子: required_gender = "f"
-	femaleState.RecordMastery("job-47", 160, 160) // ソルジャー: required_gender = "m"
+			femaleRepo := &repositoryStub{value: femaleState}
+			femaleCharRepo := &charRepoStub{char: femaleChar}
+			femaleInvRepo := &inventoryRepoStub{inventory: invFemale}
+			svcFemale, _ := NewService(femaleRepo, WithCharacterRepository(femaleCharRepo), WithInventoryRepository(femaleInvRepo), withTestEconomy(t))
 
-	invFemale, _ := coreinventory.New(femaleChar.ID)
-	crystalFemale, _ := item.NewInstance("item-168", 1)
-	_ = invFemale.Add(crystalFemale)
+			// Female attempting to recall male-exclusive job as targetJobID is rejected.
+			_, _, err = svcFemale.ExchangeJob(ctx, femaleChar.ID, "job-13", "job-03")
+			if !errors.Is(err, corejob.ErrJobUnavailable) {
+				t.Fatalf("expected ErrJobUnavailable when female recalls male-exclusive job-13 as targetJobID, got %v", err)
+			}
+			_, _, err = svcFemale.ExchangeJob(ctx, femaleChar.ID, "job-47", "job-03")
+			if !errors.Is(err, corejob.ErrJobUnavailable) {
+				t.Fatalf("expected ErrJobUnavailable when female recalls male-exclusive job-47 as targetJobID, got %v", err)
+			}
 
-	femaleRepo := &repositoryStub{value: femaleState}
-	femaleCharRepo := &charRepoStub{char: femaleChar}
-	femaleInvRepo := &inventoryRepoStub{inventory: invFemale}
-	svcFemale, _ := NewService(femaleRepo, WithCharacterRepository(femaleCharRepo), WithInventoryRepository(femaleInvRepo), withTestEconomy(t))
-
-	// Female attempting to recall male-exclusive job-13 as targetJobID
-	_, _, err = svcFemale.ExchangeJob(ctx, femaleChar.ID, "job-13", "job-03")
-	if !errors.Is(err, corejob.ErrJobUnavailable) {
-		t.Fatalf("expected ErrJobUnavailable when female recalls male-exclusive job-13 as targetJobID, got %v", err)
-	}
-
-	// Female attempting to recall male-exclusive job-13 as targetOldJobID
-	_, _, err = svcFemale.ExchangeJob(ctx, femaleChar.ID, "job-03", "job-13")
-	if !errors.Is(err, corejob.ErrJobUnavailable) {
-		t.Fatalf("expected ErrJobUnavailable when female recalls male-exclusive job-13 as targetOldJobID, got %v", err)
-	}
-
-	// Female attempting to recall male-exclusive job-47
-	_, _, err = svcFemale.ExchangeJob(ctx, femaleChar.ID, "job-47", "job-03")
-	if !errors.Is(err, corejob.ErrJobUnavailable) {
-		t.Fatalf("expected ErrJobUnavailable when female recalls male-exclusive job-47, got %v", err)
-	}
-
-	// Female recalling female-exclusive job-14 and neutral job-03 succeeds
-	femaleUpdated, _, err := svcFemale.ExchangeJob(ctx, femaleChar.ID, "job-14", "job-03")
-	if err != nil {
-		t.Fatalf("expected female recalling job-14 to succeed, got %v", err)
-	}
-	if femaleUpdated.JobID != "job-14" || femaleUpdated.OldJobID != "job-03" {
-		t.Fatalf("unexpected jobs after exchange: JobID=%s, OldJobID=%s", femaleUpdated.JobID, femaleUpdated.OldJobID)
+			// Female recalling female-exclusive job-14 with male-exclusive job-13 as targetOldJobID succeeds.
+			femaleUpdated, _, err := svcFemale.ExchangeJob(ctx, femaleChar.ID, "job-14", "job-13")
+			if err != nil {
+				t.Fatalf("expected female recalling job-13 as targetOldJobID with %s to succeed, got %v", recallItem, err)
+			}
+			if femaleUpdated.JobID != "job-14" || femaleUpdated.SP != 100 || femaleUpdated.OldJobID != "job-13" || femaleUpdated.OldSP != 90 {
+				t.Fatalf("unexpected jobs/SP after exchange: %+v", femaleUpdated)
+			}
+			if femaleUpdated.JobMemory == nil || femaleUpdated.JobMemory.Kind != wantKind {
+				t.Fatalf("JobMemory = %+v, want kind %s", femaleUpdated.JobMemory, wantKind)
+			}
+		})
 	}
 }
 

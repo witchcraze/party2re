@@ -15,6 +15,7 @@ import (
 type TempleStatus struct {
 	Changeable      []corejob.Definition
 	Recallable      []corejob.Definition
+	RecallOld       []corejob.Definition
 	RecallItem      string // the held recall item ExchangeJob would use, or ""
 	FutureMemories  []corecharacter.FutureMemory
 	CanRecall       bool
@@ -58,13 +59,17 @@ func (s *Service) TempleStatus(ctx context.Context, characterID string) (TempleS
 	}
 	reqCtx := s.buildChangeContextNoItems(char, state)
 	for _, def := range s.ListDefinitions() {
-		if def.RequiredGender != "" && def.RequiredGender != char.Gender {
-			continue
-		}
-		// Legacy lists every job_master.cgi entry except job 0 (job_change.cgi:402).
+		genderOK := def.RequiredGender == "" || def.RequiredGender == char.Gender
+		// Legacy checks gender only for the recalled current job (job_change.cgi:388-395,411-438).
 		if _, ok := state.SavedSP(def.ID); ok && state.HasRecordedJob(def.ID) && def.ID != "starter" &&
 			!char.OverLevel && char.JobMemory == nil {
-			status.Recallable = append(status.Recallable, def)
+			status.RecallOld = append(status.RecallOld, def)
+			if genderOK {
+				status.Recallable = append(status.Recallable, def)
+			}
+		}
+		if !genderOK {
+			continue
 		}
 		if char.JobMemory != nil || corejob.ValidateRequirements(def, reqCtx) != nil {
 			continue
@@ -78,7 +83,7 @@ func (s *Service) TempleStatus(ctx context.Context, characterID string) (TempleS
 		status.Changeable = append(status.Changeable, def)
 	}
 	// job_change.cgi:118-127 offers only the memory commands that apply.
-	status.CanRecall = char.JobMemory == nil && status.RecallItem != "" && len(status.Recallable) >= 2
+	status.CanRecall = char.JobMemory == nil && status.RecallItem != "" && len(status.Recallable) >= 1 && len(status.RecallOld) >= 2
 	status.CanRestore = char.JobMemory.IsPersistent() && !char.OverLevel
 	status.CanRecallFuture = char.JobMemory == nil && len(status.FutureMemories) > 0
 	return status, nil

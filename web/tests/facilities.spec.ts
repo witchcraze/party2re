@@ -70,7 +70,7 @@ test.describe("Town facilities", () => {
   const merchant: Schemas["EventPlazaSceneData"] = { ...town_, merchant_tier: 1, goods: [{ item_id: "item-72", name: "ちず", price: 60 }] };
   const prayers: Schemas["ChapelSceneData"] = { ...town_, blessing: { active_blessing: "GOLD", character_id: "char-1", prayed_at: at, updated_at: at }, available_blessings: [{ number: 1, type: "GOLD", name: "お金がほしい", description: "" }] };
   const temple: Schemas["JobTempleSceneData"] = {
-    ...town_, ...stored, previous_job: { job_id: "job-01", name: "戦士", sp: 3 }, jobs: [{ job_id: "job-05", name: "僧侶" }], recall_jobs: [],
+    ...town_, ...stored, previous_job: { job_id: "job-01", name: "戦士", sp: 3 }, jobs: [{ job_id: "job-05", name: "僧侶" }], recall_jobs: [], recall_old_jobs: [],
     future_memories: [{ id: "fm1", job_name: "僧侶", old_job_name: "戦士", level: 40, max_hp: 300, max_mp: 200, attack: 31, defense: 32, agility: 33 }],
   };
 
@@ -213,5 +213,21 @@ test.describe("Town facilities", () => {
     await expect(page.locator("#play-result li")).toHaveText(["はずれです"]);
     await spin.click();
     await expect(page.locator("#play-result li")).toHaveCount(0);
+  });
+
+  test("job recall offers separate current and previous job lists", async ({ page }) => {
+    const recall = facility(
+      "job",
+      {
+        ...temple,
+        recall_jobs: [{ job_id: "job-02", name: "剣士" }],
+        recall_old_jobs: [{ job_id: "job-02", name: "剣士" }, { job_id: "job-14", name: "踊り子" }],
+        recall_item: "item-168",
+      },
+      offer("job_recall", "job_recall", { job_id: id, old_job_id: id }, ["job_id", "old_job_id"]),
+    );
+    await play(page, recall);
+    await expect(page.locator("#actions select[name=job_id] option")).toHaveText(["剣士"]);
+    await expect(page.locator("#actions select[name=old_job_id] option")).toHaveText(["剣士", "踊り子"]);
   });
 });

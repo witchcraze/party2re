@@ -70,6 +70,7 @@ func newJobTempleFixture(t *testing.T) (*jobTempleFixture, *gatewayNavigationSto
 	f := &jobTempleFixture{gatewayFixture: newGatewayFixture(t), status: jobapp.TempleStatus{
 		Changeable:      []corejob.Definition{{ID: "job-01", Name: "戦士"}},
 		Recallable:      []corejob.Definition{{ID: "job-01", Name: "戦士"}, {ID: "job-05", Name: "僧侶"}},
+		RecallOld:       []corejob.Definition{{ID: "job-01", Name: "戦士"}, {ID: "job-05", Name: "僧侶"}, {ID: "job-14", Name: "踊り子"}},
 		RecallItem:      "item-168",
 		FutureMemories:  []corecharacter.FutureMemory{{ID: "fm1", JobID: "job-05", OldJobID: "job-01", Level: 40, MaxHP: 300}},
 		CanRecall:       true,
@@ -101,7 +102,7 @@ func TestJobTempleSceneObservesChoices(t *testing.T) {
 		t.Fatalf("previous job: %+v", got)
 	}
 	if status != 200 || observation.Scene.Title != "転職の神殿" || len(data.Jobs) != 1 || data.Jobs[0] != (JobOption{JobID: "job-01", Name: "戦士"}) ||
-		len(data.RecallJobs) != 2 || data.JobMemory != "" || len(data.FutureMemories) != 1 ||
+		len(data.RecallJobs) != 2 || len(data.RecallOldJobs) != 3 || data.JobMemory != "" || len(data.FutureMemories) != 1 ||
 		data.FutureMemories[0] != (JobFutureMemory{ID: "fm1", JobName: "僧侶", OldJobName: "戦士", Level: 40, MaxHP: 300}) {
 		t.Fatalf("scene: %d %+v", status, data)
 	}
