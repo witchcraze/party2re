@@ -1,6 +1,7 @@
 package architecture_test
 
 import (
+	"io/fs"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -20,10 +21,6 @@ var (
 	markdownLinkText   = regexp.MustCompile(`\[([^\]]*)\]\([^)]*\)`)
 	markdownScheme     = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9+.-]*:`)
 )
-
-// markdownSkipDirs are untracked or generated trees; party2-main is the
-// gitignored legacy checkout.
-var markdownSkipDirs = []string{".git", "party2-main", "node_modules", ".worktrees", ".cache", "bin", "dist", "out"}
 
 // markdownLines returns a file's lines outside fenced code blocks.
 func markdownLines(text string) []string {
@@ -101,17 +98,11 @@ func brokenMarkdownLinks(root string) ([]string, error) {
 		return anchorCache[path], nil
 	}
 	var broken []string
-	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+	err := walkRepoDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		if d.IsDir() {
-			if path != root && slices.Contains(markdownSkipDirs, d.Name()) {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if !strings.HasSuffix(path, ".md") {
+		if d.IsDir() || !strings.HasSuffix(path, ".md") {
 			return nil
 		}
 		data, err := os.ReadFile(path)
@@ -200,7 +191,11 @@ func TestMarkdownRelativeLinksResolve_SelfTest(t *testing.T) {
 		"[bad](#nope)",
 	}, "\n"))
 	write("README.md", "# Readme\n")
-	write("party2-main/legacy.md", "[ignored](missing.md)\n")
+	write(".gitignore", "ignored-local/\n")
+	write("ignored-local/doc.md", "[ignored](missing.md)\n")
+	write(".worktrees/branch/doc.md", "[ignored](missing.md)\n")
+	write("sub/.gitignore", "/generated/\n")
+	write("sub/generated/doc.md", "[ignored](missing.md)\n")
 	broken, err := brokenMarkdownLinks(root)
 	if err != nil {
 		t.Fatal(err)
