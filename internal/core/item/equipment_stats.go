@@ -52,9 +52,6 @@ func CalculateWeaponStatsAndTable(defID string, char corecharacter.Character, rn
 
 func calculateWeaponStats(defID string, char corecharacter.Character, rng random.Generator, hasExAmuletOrAwakening bool, table *int) (attack, weight int) {
 	no := parseItemIndex(defID, "weapon-")
-	if no <= 0 {
-		no = parseItemIndex(defID, "item-")
-	}
 	defer func() {
 		if table != nil && no != 69 && no != 70 && no != 71 {
 			*table = attack

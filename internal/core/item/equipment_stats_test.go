@@ -105,3 +105,17 @@ func TestCalculateArmorStats_IgnoresItemPrefix(t *testing.T) {
 		}
 	}
 }
+
+func TestCalculateWeaponStats_IgnoresItemPrefix(t *testing.T) {
+	for _, id := range []string{"item-001", "item-012", "item-040", "item-071"} {
+		if atk, wt := item.NominalWeaponStats(id); atk != 0 || wt != 0 {
+			t.Errorf("NominalWeaponStats(%q) = (%d, %d), want (0, 0)", id, atk, wt)
+		}
+		if atk, wt := item.CalculateWeaponStats(id, corecharacter.Character{}, nil, false); atk != 0 || wt != 0 {
+			t.Errorf("CalculateWeaponStats(%q) = (%d, %d), want (0, 0)", id, atk, wt)
+		}
+		if atk, wt, tbl := item.CalculateWeaponStatsAndTable(id, corecharacter.Character{}, nil, false); atk != 0 || wt != 0 || tbl != 0 {
+			t.Errorf("CalculateWeaponStatsAndTable(%q) = (%d, %d, %d), want (0, 0, 0)", id, atk, wt, tbl)
+		}
+	}
+}
