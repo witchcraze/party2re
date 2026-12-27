@@ -79,7 +79,8 @@ func (w *Worker) processDueActions(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
-		w.processAction(ctx, action)
+		// Once started, an action finishes even if the worker is stopped, and its outcome is recorded.
+		w.processAction(context.WithoutCancel(ctx), action)
 	}
 }
 

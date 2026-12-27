@@ -38,6 +38,7 @@ services:
         condition: service_healthy
     ports:
       - "8080:8080"
+    stop_grace_period: 30s # the server finishes running requests and scheduled work for up to 20 seconds
     restart: unless-stopped
 
   mariadb:
