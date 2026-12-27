@@ -706,8 +706,35 @@
     background: var(--band);
   }
 
+  /* What fits the text in the box takes the other commands' place. */
+  .choices {
+    display: none;
+    grid-template-columns: repeat(auto-fill, minmax(var(--command-width), 1fr));
+    gap: var(--s2);
+  }
+
+  .choices > button {
+    text-align: start;
+  }
+
+  .picking > .choices {
+    display: grid;
+  }
+
+  .picking > :not(.choices),
+  .asking > :not(.commands),
+  .asking > .commands > :not(.asked) {
+    display: none;
+  }
+
+  .say > .hint {
+    margin-top: var(--s1);
+    min-height: 1lh; /* the box stays where it is when the line comes and goes */
+    font-size: var(--text-small);
+  }
+
   .say > form {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     gap: var(--s2);
     max-width: none;
   }
@@ -766,6 +793,10 @@
 
     .place > :not(h3) {
       display: none;
+    }
+
+    .play.choosing {
+      grid-template-rows: auto auto minmax(var(--log-least), 1fr) minmax(0, calc(2 * var(--low))) auto;
     }
   }
 

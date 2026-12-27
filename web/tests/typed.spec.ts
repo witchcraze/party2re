@@ -1,0 +1,205 @@
+// The box runs commands (docs/architecture/browser-client.md#commands-and-the-input-box). What each text means is command.spec.ts's; this is what the page then shows and sends.
+import { expect, test, type Page } from "@playwright/test";
+import { actionKey, commands, contextKey, offer, play, say, speakIn, town, type Action, type Context, type Reply } from "./support";
+
+test.use({ locale: "en-US" });
+
+const verb = (name: string, action: Action): Action => ({ ...action, verb: name });
+const text = { type: "string" };
+const products = [["w1", "ヒノキの棒", 20], ["w2", "竹の槍", 60]].map(([id, name, price]) => ({ id, name, base_price: price, retail_price: price, select_params: { target_kind: "item", target_id: id }, purchase_params: { item_definition_id: id } }));
+const buy = verb("かう", offer("shop_purchase", "店でアイテム購入", { shop_type: { ...text, const: "weapon" }, item_definition_id: text }, ["shop_type", "item_definition_id"], { shop_type: "weapon" }));
+const enter = verb("いどう", offer("scene_enter", "施設を選ぶ", { destination: { ...text, enum: ["bank", "home", "shop_weapon"] } }, ["destination"]));
+const whisper = verb("ささやき", offer("place_whisper", "ささやく", { recipient_name: text, text }, ["recipient_name", "text"]));
+const talk = verb("はなす", offer("npc_talk", "はなす"));
+const password = verb("ぱすわーど", offer("password_change", "ぱすわーど", { current_password: { ...text, format: "password" }, new_password: { ...text, format: "password" } }, ["current_password", "new_password"]));
+const inspect = [verb("しらべる", offer("npc_inspect", "しらべる")), verb("しらべる", offer("player_inspect", "しらべる", { target_character_name: text }))];
+const all = [enter, buy, whisper, talk, password, ...inspect, say];
+const shop = (actions = all, overrides: NonNullable<Parameters<typeof town>[0]> = {}): Context =>
+  town({ scene: { location_id: "shop_weapon", kind: "facility", title: "武器屋", data: { parent: "town", title: "武器屋", shop_type: "weapon", quantity: { minimum: 1, maximum: 49 }, items: products, batch_items: [], held: [] } as never }, available_actions: actions, ...overrides });
+const done = (action: string, context = shop()): Reply => ({ status: 200, json: { success: true, action, result: {}, context } });
+
+const box = (page: Page) => page.locator("#say-text");
+const hint = (page: Page) => page.locator("#say-hint");
+const picks = (page: Page) => page.locator("#candidates button");
+const send = (page: Page, words: string) => box(page).fill(words).then(() => box(page).press("Enter"));
+/** Plays in the Japanese view. */
+const enterPlay = async (page: Page, handlers = {}, context = shop()) => {
+  const calls = await play(page, context, handlers);
+  await speakIn(page, "日本語");
+  return calls;
+};
+
+test("typed commands send what their buttons would, and speech stays speech", async ({ page }) => {
+  const calls = await enterPlay(page, { [actionKey]: ["shop_purchase", "scene_enter", "scene_enter", "place_whisper", "place_whisper", "npc_talk", "place_say"].map((a) => done(a)) });
+  const sent: [string, string, unknown][] = [
+    ["＠かう>ヒノキの棒", "shop_purchase", { shop_type: "weapon", item_definition_id: "w1" }],
+    ["@いどう＞銀行", "scene_enter", { destination: "bank" }],
+    ["＠ほーむ", "scene_enter", { destination: "home" }],
+    ["＠ささやき>まほこ ひみつ", "place_whisper", { recipient_name: "まほこ", text: "ひみつ" }],
+    ["ひみつ＠ささやき>まほこ", "place_whisper", { recipient_name: "まほこ", text: "ひみつ" }],
+    ["＠はなす", "npc_talk", {}],
+    [" 値段は＠20Gかな ", "place_say", { text: " 値段は＠20Gかな " }],
+  ];
+  for (const [words] of sent) {
+    await send(page, words);
+    await expect(box(page)).toHaveValue("");
+  }
+  expect(commands(calls)).toEqual(sent.map(([, action, params]) => ({ action, params })));
+});
+
+test("the one thing a command is about is still named", async ({ page }) => {
+  const sell = verb("うる", offer("shop_sell", "店にアイテム売却", { shop_type: { ...text, const: "weapon" }, item_instance_id: { ...text, const: "i1" } }, ["shop_type", "item_instance_id"], { shop_type: "weapon", item_instance_id: "i1" }));
+  const holding = shop([sell, say], { scene: { location_id: "shop_weapon", kind: "facility", title: "武器屋", data: { sale_offer: { item_instance_id: "i1", name: "ヒノキの棒", payout: 10 } } as never } });
+  const calls = await enterPlay(page, { [actionKey]: done("shop_sell", holding) }, holding);
+  await box(page).fill("＠うる");
+  await expect(picks(page)).toHaveText([/^ヒノキの棒/]);
+  await send(page, "＠うる>ヒノキの棒");
+  await expect(box(page)).toHaveValue("");
+  expect(commands(calls)).toEqual([{ action: "shop_sell", params: { shop_type: "weapon", item_instance_id: "i1" } }]);
+});
+
+test("the lists narrow while a command is typed, and give the other commands back", async ({ page }) => {
+  await enterPlay(page);
+  const actions = page.locator("#actions");
+  await expect(actions).toBeVisible();
+  await expect(page.locator("#say [type=submit]")).toHaveText("発言する");
+  await box(page).fill("＠か");
+  await expect(actions).toBeHidden();
+  await expect(hint(page)).toHaveText("使えるコマンド：1件");
+  await expect(picks(page)).toHaveText(["＠かう 店でアイテム購入"]);
+  await box(page).fill("＠かう");
+  await expect(picks(page)).toHaveText(["ヒノキの棒 20G", "竹の槍 60G"].map((row) => new RegExp(`^${row}`)));
+  await expect(hint(page)).toHaveText("アイテムの候補：2件");
+  await expect(page.locator("#say [type=submit]")).toHaveText("実行する");
+  await box(page).fill("＠かう>斧");
+  await expect(hint(page)).toHaveText("アイテムの候補に、同じものがありません。");
+  await box(page).press("Escape");
+  await expect(box(page)).toHaveValue("");
+  await expect(actions).toBeVisible();
+});
+
+test("a choice is made with the keyboard alone and then sent", async ({ page }) => {
+  const calls = await enterPlay(page, { [actionKey]: done("shop_purchase") });
+  await box(page).fill("＠かう");
+  await box(page).press("Enter"); // an unfinished command leads to its choices
+  await expect(picks(page).first()).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(picks(page).nth(1)).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  await expect(box(page)).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(box(page)).toHaveValue("＠かう>竹の槍");
+  await expect(hint(page)).toHaveText("送ると実行します。");
+  expect(commands(calls)).toEqual([]);
+  await page.locator("#say [type=submit]").click();
+  await expect(box(page)).toHaveValue("");
+  expect(commands(calls)).toEqual([{ action: "shop_purchase", params: { shop_type: "weapon", item_definition_id: "w2" } }]);
+});
+
+test("text that is no usable command is kept and never said, unless the player says so", async ({ page }) => {
+  const calls = await enterPlay(page, { [actionKey]: done("place_say") });
+  for (const [words, told] of [["＠かつ>ヒノキの棒", "ここでは使えないコマンドです。"], ["これ＠かう>ヒノキの棒", "まだ送っていません。コマンドは文の先頭に書いてください。"], ["ひみつ＠てがみ>まほこ", "まだ送っていません。コマンドは文の先頭に書いてください。"], ["＠はなす ねえ", "コマンドの後に、余分な文があります。"], ["＠ささやき>まほこ", "続けて「発言」を入れてください。"]]) {
+    await send(page, words!);
+    await expect(hint(page)).toHaveText(told!);
+    await expect(box(page)).toHaveValue(words!);
+  }
+  expect(commands(calls)).toEqual([]);
+  await box(page).fill("＠町娘 こんにちは");
+  await page.getByRole("button", { name: "このまま発言する" }).click();
+  await expect(box(page)).toHaveValue("");
+  expect(commands(calls)).toEqual([{ action: "place_say", params: { text: "＠町娘 こんにちは" } }]);
+});
+
+test("a command that takes a password opens its form and keeps nothing typed after its name", async ({ page }) => {
+  const calls = await enterPlay(page, { [actionKey]: done("password_change") });
+  await box(page).pressSequentially("＠ぱすわーど>hunter2");
+  await expect(box(page)).toHaveValue("＠ぱすわーど"); // each letter after the name is dropped
+  await expect(hint(page)).toHaveText("フォームに入れて送ってください。");
+  await expect(page.locator("#actions form:visible")).toHaveCount(1);
+  await box(page).press("Enter");
+  await expect(page.locator("#actions [name=current_password]")).toBeFocused();
+  await page.locator("#actions [name=current_password]").fill("old-password-123");
+  await page.locator("#actions [name=new_password]").fill("new-password-123");
+  await page.keyboard.press("Enter");
+  await expect(box(page)).toHaveValue(""); // the form took effect
+  expect(commands(calls)).toEqual([{ action: "password_change", params: { current_password: "old-password-123", new_password: "new-password-123" } }]);
+});
+
+test("during the wait speech is sent and a command stays until it can run", async ({ page }) => {
+  const calls = await enterPlay(page, { [actionKey]: done("place_say", shop([say], { character: { action_wait_ms: 60_000 } })), [contextKey]: { status: 200, json: shop() } }, shop([say], { character: { action_wait_ms: 60_000 } }));
+  await send(page, "まってるよ");
+  await expect(box(page)).toHaveValue("");
+  await send(page, "＠かう>ヒノキの棒");
+  await expect(hint(page)).toHaveText("次の行動まで、コマンドは送れません。");
+  await expect(page.locator("#timers li").first()).toHaveText(/^次の行動まで \d+ 秒$/);
+  await send(page, "ひみつ＠ささやき>まほこ"); // the whisper is not offered now, and still not said aloud
+  await expect(box(page)).toHaveValue("ひみつ＠ささやき>まほこ");
+  await box(page).fill("＠かう>ヒノキの棒");
+  await page.locator("#play-reload").dispatchEvent("click");
+  await expect(hint(page)).toHaveText("送ると実行します。");
+  expect(commands(calls).map((c) => c.action)).toEqual(["place_say"]);
+});
+
+test("a failed or unknown command keeps its text and is not sent again by itself", async ({ page }) => {
+  const calls = await enterPlay(page, { [actionKey]: [{ status: 409, json: { error: { code: "INSUFFICIENT_GOLD", message: "x" }, context: shop() } }, "abort"], [contextKey]: { status: 200, json: shop() } });
+  await send(page, "＠かう>竹の槍");
+  await expect(page.locator("#play-status")).not.toBeEmpty();
+  await expect(box(page)).toHaveValue("＠かう>竹の槍");
+  await expect(page.locator("#play-reload")).toBeEnabled();
+  await box(page).press("Enter");
+  await expect(page.locator("#play-status")).toHaveText(/^コマンドの結果を確認できませんでした。/);
+  await expect(box(page)).toHaveValue("＠かう>竹の槍");
+  expect(commands(calls)).toHaveLength(2);
+});
+
+test("the last line sent comes back, and the box is emptied in one press", async ({ page }) => {
+  await enterPlay(page, { [actionKey]: [done("place_say"), done("place_say")] });
+  const again = page.locator("#say-again");
+  await expect(again).toBeHidden();
+  await send(page, "やあ");
+  await expect(box(page)).toHaveValue("");
+  await again.click();
+  await expect(box(page)).toHaveValue("やあ");
+  await again.click();
+  await expect(box(page)).toHaveValue("");
+  await box(page).press("ArrowUp");
+  await expect(box(page)).toHaveValue("やあ");
+});
+
+test("the Enter that confirms a Japanese conversion sends nothing", async ({ page }) => {
+  const calls = await enterPlay(page);
+  await box(page).fill("こんにちは");
+  const passed = await box(page).evaluate((input) => input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode: 229, bubbles: true, cancelable: true } as KeyboardEventInit)));
+  expect(passed).toBe(false); // the browser's own submit is stopped
+  expect(commands(calls)).toEqual([]);
+});
+
+test("the English view takes its own labels beside the ＠ names", async ({ page }) => {
+  const calls = await play(page, shop(), { [actionKey]: [done("scene_enter"), done("shop_purchase")] });
+  await send(page, "@go to>Bank");
+  await expect(box(page)).toHaveValue("");
+  await send(page, "@buy>竹の槍");
+  await expect(box(page)).toHaveValue("");
+  expect(commands(calls).map((c) => c.action)).toEqual(["scene_enter", "shop_purchase"]);
+});
+
+test("a battle's moves are commands of their own, with the target each one takes", async ({ page }) => {
+  const act = verb("{operation}", offer("run_operation", "行動する", { run_id: { ...text, const: "r" }, version: { type: "integer", const: 1 }, command_id: text, operation: { ...text, enum: ["attack", "guard"] }, target_id: { ...text, enum: ["foe-a", "foe-b"] }, input: text }, ["run_id", "version", "command_id", "operation"], { run_id: "r", version: 1 }));
+  act.params_schema = { ...act.params_schema, allOf: [{ if: { properties: { operation: { enum: ["guard"] } } }, then: { properties: { target_id: false, input: false } } }] };
+  const actor = (id: string, name: string, enemy: boolean) => ({ id, name, team_id: "", hp: 5, max_hp: 5, hp_percent: 100, npc: enemy, enemy, leader: false });
+  const operations = [["attack", "こうげき"], ["guard", "ぼうぎょ"]].map(([operation, name]) => ({ operation, name, kind: "battle", mp_cost: 0, submittable: true }));
+  const fight = town({ scene: { location_id: "adventure", kind: "activity", title: "たたかい", data: { activities: [], run: { run_id: "r", version: 1, round: 1, speed: 3, actors: [actor("me", "ゆうしゃ", false), actor("foe-a", "スライムA", true), actor("foe-b", "スライムB", true)], boxes: [], operations, ready_at: "2026-12-16T00:00:00Z", server_time: "2026-12-16T00:00:00Z" } } as never }, available_actions: [act, say] });
+  const calls = await enterPlay(page, { [actionKey]: [done("run_operation", fight), done("run_operation", fight), done("run_operation", fight)] }, fight);
+  await box(page).fill("＠こうげき>");
+  await expect(picks(page)).toHaveText(["スライムA", "スライムB"]);
+  for (const words of ["＠こうげき>スライムB", "＠こうげき", "＠ぼうぎょ"]) {
+    await send(page, words);
+    await expect(box(page)).toHaveValue("");
+  }
+  const sent = commands(calls).map((c) => c.params as Record<string, unknown>);
+  expect(sent.map(({ operation, target_id }) => [operation, target_id])).toEqual([["attack", "foe-b"], ["attack", undefined], ["guard", undefined]]);
+  expect(new Set(sent.map((p) => p.command_id)).size).toBe(3);
+});
