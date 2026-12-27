@@ -6,7 +6,7 @@ This document owns the settings of the application daemon. The development stack
 
 | Variable | Requirement | Description | Example |
 | :--- | :--- | :--- | :--- |
-| `PARTY2_DB_DSN` | **Required** | MariaDB connection DSN. Startup fails when unset. | `party2:pass@tcp(db:3306)/party2?parseTime=true` |
+| `PARTY2_DB_DSN` | **Required** | MariaDB connection DSN. Startup fails when unset or invalid. Unless the DSN sets them, `timeout` is `5s`, `readTimeout` and `writeTimeout` are `10s`, and `innodb_lock_wait_timeout` is `8` seconds. The lock wait must be shorter than `readTimeout`, or startup fails: the server could still apply a change after the player sees an error. | `party2:pass@tcp(db:3306)/party2?parseTime=true` |
 | `PARTY2_VALKEY_ADDR` | **Required** | Valkey address. When unset, the alias `VALKEY_ADDR` is used; without either, the daemon connects to `localhost:6379`. | `valkey:6379` |
 
 ## Optional variables

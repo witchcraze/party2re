@@ -33,8 +33,8 @@ docker compose up -d --wait mariadb valkey >&"$LOG_FD"
 
 echo "==> Running tests with adaptive deep stress enabled..." >&"$LOG_FD"
 set +e
-PARTY2_DB_DSN="${PARTY2_DB_DSN:-party2:party2@tcp(127.0.0.1:3306)/party2?parseTime=true}" \
-PARTY2_TEST_DB_ADMIN_DSN="${PARTY2_TEST_DB_ADMIN_DSN:-root:root@tcp(127.0.0.1:3306)/?parseTime=true}" \
+PARTY2_DB_DSN="${PARTY2_DB_DSN:-party2:party2@tcp(127.0.0.1:3306)/party2?parseTime=true&readTimeout=60s&innodb_lock_wait_timeout=50}" \
+PARTY2_TEST_DB_ADMIN_DSN="${PARTY2_TEST_DB_ADMIN_DSN:-root:root@tcp(127.0.0.1:3306)/?parseTime=true&readTimeout=60s&innodb_lock_wait_timeout=50}" \
 PARTY2_VALKEY_ADDR="${PARTY2_VALKEY_ADDR:-127.0.0.1:6379}" \
 PARTY2_STRESS_ENABLED="1" \
 go test -json -v -count=1 "${TEST_ARGS[@]}" | go run ./scripts/stresscheck/main.go -json="$JSON_OUTPUT"

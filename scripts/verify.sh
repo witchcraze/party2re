@@ -111,8 +111,8 @@ if command -v go >/dev/null 2>&1; then
         echo "==> [verify.sh] ERROR: No test packages resolved for Step 6." >&2
         exit 1
     fi
-    PARTY2_DB_DSN="party2:party2@tcp(127.0.0.1:${TEST_DB_PORT})/party2?parseTime=true" \
-    PARTY2_TEST_DB_ADMIN_DSN="root:root@tcp(127.0.0.1:${TEST_DB_PORT})/?parseTime=true" \
+    PARTY2_DB_DSN="party2:party2@tcp(127.0.0.1:${TEST_DB_PORT})/party2?parseTime=true&readTimeout=60s&innodb_lock_wait_timeout=50" \
+    PARTY2_TEST_DB_ADMIN_DSN="root:root@tcp(127.0.0.1:${TEST_DB_PORT})/?parseTime=true&readTimeout=60s&innodb_lock_wait_timeout=50" \
     PARTY2_VALKEY_ADDR="127.0.0.1:${TEST_VALKEY_PORT}" \
     go test ${TIMEOUT_ARG} ${SUITE_PKGS}
 else

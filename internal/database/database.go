@@ -3,13 +3,15 @@ package database
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"errors"
+	"fmt"
 	"os"
 	"strconv"
 	"strings"
 	"time"
 
-	_ "github.com/go-sql-driver/mysql"
+	"github.com/go-sql-driver/mysql"
 )
 
 // Default connection pool configuration baseline values.
@@ -18,6 +20,15 @@ const (
 	DefaultMaxIdleConns    = 25
 	DefaultConnMaxLifetime = 5 * time.Minute
 	DefaultConnMaxIdleTime = 1 * time.Minute
+)
+
+// Limits applied when the DSN does not set them, so an unresponsive server fails a statement or a
+// commit, which a context cannot interrupt.
+const (
+	defaultDialTimeout     = 5 * time.Second
+	defaultIOTimeout       = 10 * time.Second
+	defaultLockWaitSeconds = 8
+	lockWaitParam          = "innodb_lock_wait_timeout"
 )
 
 // Config holds database connection and connection pool parameters.
@@ -89,6 +100,37 @@ func ConfigFromEnvironment() (Config, error) {
 	return cfg, nil
 }
 
+func boundedConnector(dsn string) (driver.Connector, error) {
+	cfg, err := mysql.ParseDSN(dsn)
+	if err != nil {
+		return nil, err
+	}
+	if cfg.Timeout == 0 {
+		cfg.Timeout = defaultDialTimeout
+	}
+	if cfg.ReadTimeout == 0 {
+		cfg.ReadTimeout = defaultIOTimeout
+	}
+	if cfg.WriteTimeout == 0 {
+		cfg.WriteTimeout = defaultIOTimeout
+	}
+	if cfg.Params == nil {
+		cfg.Params = make(map[string]string)
+	}
+	if cfg.Params[lockWaitParam] == "" {
+		cfg.Params[lockWaitParam] = strconv.Itoa(defaultLockWaitSeconds)
+	}
+	lockWait, err := strconv.Atoi(cfg.Params[lockWaitParam])
+	if err != nil {
+		return nil, fmt.Errorf("%s in the database settings must be whole seconds: %w", lockWaitParam, err)
+	}
+	// The server still applies a statement whose lock wait outlasts the client's read.
+	if time.Duration(lockWait)*time.Second >= cfg.ReadTimeout {
+		return nil, fmt.Errorf("%s (%ds) in the database settings must be shorter than readTimeout (%s)", lockWaitParam, lockWait, cfg.ReadTimeout)
+	}
+	return mysql.NewConnector(cfg)
+}
+
 // OpenWithConfig opens a database connection using the provided configuration.
 func OpenWithConfig(cfg Config) (*sql.DB, error) {
 	if strings.TrimSpace(cfg.DSN) == "" {
@@ -112,10 +154,11 @@ func OpenWithConfig(cfg Config) (*sql.DB, error) {
 		cfg.MaxIdleConns = cfg.MaxOpenConns
 	}
 
-	db, err := sql.Open("mysql", cfg.DSN)
+	connector, err := boundedConnector(cfg.DSN)
 	if err != nil {
 		return nil, err
 	}
+	db := sql.OpenDB(connector)
 
 	db.SetMaxOpenConns(cfg.MaxOpenConns)
 	db.SetMaxIdleConns(cfg.MaxIdleConns)
