@@ -69,15 +69,15 @@ func NewService(repo Repository, characters CharacterReader, sleep SleepTimer, t
 }
 
 // SetWaits replaces the periods for new verdicts and withdrawals; recorded
-// sentences keep their deadlines. A non-positive period is ignored.
+// sentences keep their deadlines. A period shorter than one second is ignored.
 func (s *Service) SetWaits(w Waits) {
-	if w.GuiltySleep > 0 {
+	if w.GuiltySleep >= time.Second {
 		s.waits.GuiltySleep = w.GuiltySleep
 	}
-	if w.AcquittalSleep > 0 {
+	if w.AcquittalSleep >= time.Second {
 		s.waits.AcquittalSleep = w.AcquittalSleep
 	}
-	if w.CancelWait > 0 {
+	if w.CancelWait >= time.Second {
 		s.waits.CancelWait = w.CancelWait
 	}
 }

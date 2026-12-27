@@ -31,6 +31,9 @@ func DefaultWaits() Waits {
 
 // SleepText words a verdict's sleep, such as 5日間 or 1時間30分間.
 func SleepText(d time.Duration) string {
+	if d < time.Second {
+		return "0秒間"
+	}
 	text := ""
 	for _, u := range []struct {
 		size time.Duration

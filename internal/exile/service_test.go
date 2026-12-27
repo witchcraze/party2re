@@ -471,7 +471,8 @@ func TestConfiguredWaits(t *testing.T) {
 	f := newFixture(t, 10)
 	ctx := context.Background()
 	f.svc.SetWaits(exile.Waits{GuiltySleep: 90 * time.Second, AcquittalSleep: 90 * time.Minute, CancelWait: time.Minute})
-	f.svc.SetWaits(exile.Waits{}) // non-positive periods are ignored
+	f.svc.SetWaits(exile.Waits{})                                                                                                                // non-positive periods are ignored
+	f.svc.SetWaits(exile.Waits{GuiltySleep: 500 * time.Millisecond, AcquittalSleep: 500 * time.Millisecond, CancelWait: 500 * time.Millisecond}) // sub-second periods are ignored
 
 	f.petition(t, "app", "bad")
 	if _, err := f.svc.Vote(ctx, "app", "bad", false, f.now.Add(time.Minute-time.Second)); !errors.Is(err, exile.ErrCancelLocked) {
@@ -499,6 +500,7 @@ func TestConfiguredWaits(t *testing.T) {
 
 func TestSleepText(t *testing.T) {
 	for d, want := range map[time.Duration]string{
+		-time.Second: "0秒間", 0: "0秒間", 500 * time.Millisecond: "0秒間", time.Second: "1秒間",
 		5 * 24 * time.Hour: "5日間", time.Hour: "1時間", 90 * time.Minute: "1時間30分間", 10 * time.Second: "10秒間", 25*time.Hour + time.Second: "1日1時間1秒間",
 	} {
 		if got := exile.SleepText(d); got != want {

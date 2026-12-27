@@ -72,9 +72,10 @@ func (s *Service) SetCompanionPhraseLimit(limit int) {
 	}
 }
 
-// SetLetterLimits overrides the mailbox log and body limits and the resend wait; a non-positive value is ignored.
+// SetLetterLimits overrides the mailbox log and body limits and the resend wait;
+// non-positive limits and waits shorter than one second are ignored.
 func (s *Service) SetLetterLimits(logLimit, maxLength int, wait time.Duration) {
-	if wait > 0 {
+	if wait >= time.Second {
 		s.letterWait = wait
 	}
 	if logLimit > 0 {
