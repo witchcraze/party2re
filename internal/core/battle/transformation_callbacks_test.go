@@ -233,7 +233,7 @@ func TestTransformationSerializedContinuationAndReset(t *testing.T) {
 			draws      []float64
 		}{
 			{"job-82-form", "", nil}, {"job-300-tune", "", []float64{0, .99}}, {"job-300-form", "", nil}, {"tool-168-memory", "job-01", nil},
-			{"job-36-copy", "ally", nil}, {"tool-214-copy", "ignored", []float64{.25}}, {"gem-100-appearance", "", []float64{.5}},
+			{"job-36-copy", "ally", nil}, {"tool-214-copy", "ignored", []float64{.25}},
 		} {
 			rng := &targetRNG{t: t, draws: step.draws}
 			if _, err := s.ApplyTransformation(&c, step.id, step.target, rng); err != nil {

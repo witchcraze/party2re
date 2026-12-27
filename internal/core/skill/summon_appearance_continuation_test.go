@@ -13,7 +13,7 @@ import (
 
 func TestSummonGemRegisteredSkippedAndMissingPool(t *testing.T) {
 	for _, count := range []int{1, 2, 9, 10} {
-		s, c, tc, d := summonAppearanceFixture()
+		s, c, d := summonAppearanceFixture()
 		if count == 2 {
 			a := s.Actors[1]
 			a.ID, a.HP = "fallen-enemy", 0
@@ -28,7 +28,7 @@ func TestSummonGemRegisteredSkippedAndMissingPool(t *testing.T) {
 			}
 		}
 		c.EnemyPool, c.AppearancePositions, c.RequesterLevel, c.EnemyTeamID = nil, nil, nil, ""
-		d.RegisterSummonAppearanceGems(&c, &tc)
+		d.RegisterSummonAppearanceGems(&c)
 		d.RegisterDefenseGems()
 		f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"self", "tail"}}
 		ids := []string{"gem_summon_sky", "gem_guard_1"}
@@ -49,28 +49,21 @@ func TestSummonGemRegisteredSkippedAndMissingPool(t *testing.T) {
 }
 
 func TestSummonAppearanceAdmissionNeverRunsPorts(t *testing.T) {
-	s, c, tc, d := summonAppearanceFixture()
+	s, c, d := summonAppearanceFixture()
 	apply := func(corebattle.TargetContext, corebattle.TargetEffect, random.Generator) error {
 		t.Fatal("admission executed external Apply port")
 		return nil
 	}
 	c.Damage = apply
 	c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { t.Fatal("admission executed defeat"); return nil })
-	tc.Damage = apply
-	tc.AreaDamage = func(corebattle.TargetContext, float64, corebattle.CallbackCategory, bool, random.Generator) error {
-		t.Fatal("admission executed area damage")
-		return nil
-	}
 	c.DamageCalls, c.TensionCalls = 7, 3
-	d.RegisterSummonAppearanceGems(&c, &tc)
+	d.RegisterSummonAppearanceGems(&c)
 	d.RegisterDefenseGems()
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"self", "tail"}, Damage: &c.DamageContext, ArithmeticDivisor: 11}
 	before, _ := json.Marshal(s)
 	poolBefore, _ := json.Marshal(c.EnemyPool)
-	for _, id := range []string{"gem_summon_sky", "gem-100-appearance"} {
-		if _, err := d.InvocationAction(&s, &f, []string{id, "gem_guard_1"}, noArithmeticDraws{t}); err != nil {
-			t.Fatal(id, err)
-		}
+	if _, err := d.InvocationAction(&s, &f, []string{"gem_summon_sky", "gem_guard_1"}, noArithmeticDraws{t}); err != nil {
+		t.Fatal("gem_summon_sky", err)
 	}
 	after, _ := json.Marshal(s)
 	poolAfter, _ := json.Marshal(c.EnemyPool)
@@ -85,7 +78,6 @@ func TestSummonAppearanceFrozenPayloadReloadAndRebuiltPorts(t *testing.T) {
 		Positions         []int
 		Hard              bool
 		EnemyTeamID       string
-		Forms             [108]string
 		Target            corebattle.TargetContext
 		Arguments         []string
 		Next, DamageCalls int
@@ -96,24 +88,23 @@ func TestSummonAppearanceFrozenPayloadReloadAndRebuiltPorts(t *testing.T) {
 	}
 	var finals []checkpoint
 	for _, reload := range []bool{false, true} {
-		s, c, tc, _ := summonAppearanceFixture()
-		saved := checkpoint{s, frozenInput{Pool: c.EnemyPool, Positions: c.AppearancePositions, Hard: c.Hard, EnemyTeamID: c.EnemyTeamID, Forms: tc.MonsterForms, Target: c.TargetContext, Arguments: []string{"self", "tail"}, DamageCalls: 7}}
-		ids := []string{"gem_summon_sky", "gem_guard_1", "gem-100-appearance"}
+		s, c, _ := summonAppearanceFixture()
+		saved := checkpoint{s, frozenInput{Pool: c.EnemyPool, Positions: c.AppearancePositions, Hard: c.Hard, EnemyTeamID: c.EnemyTeamID, Target: c.TargetContext, Arguments: []string{"self", "tail"}, DamageCalls: 7}}
+		ids := []string{"gem_summon_sky", "gem_guard_1"}
 		for saved.Input.Next < len(ids) {
 			in := &saved.Input
 			// Only resulting facts and frozen input are persisted, never closures.
 			roster := corebattle.RosterContext{EnemyPool: in.Pool, AppearancePositions: in.Positions, Hard: in.Hard, EnemyTeamID: in.EnemyTeamID}
-			appearance := corebattle.TransformationContext{MonsterForms: in.Forms}
 			roster.TargetContext, roster.DamageCalls = in.Target, in.DamageCalls
 			var rebuilt BattleDefinitions
-			rebuilt.RegisterSummonAppearanceGems(&roster, &appearance)
+			rebuilt.RegisterSummonAppearanceGems(&roster)
 			rebuilt.RegisterDefenseGems()
 			f := corebattle.CallbackContext{TargetContext: in.Target, Arguments: in.Arguments, Damage: &roster.DamageContext}
 			ops, err := rebuilt.InvocationAction(&saved.State, &f, ids[in.Next:], noArithmeticDraws{t})
 			if err != nil {
 				t.Fatal(reload, in.Next, err)
 			}
-			draws := [][]float64{{.999, 0}, nil, {.999}}[in.Next]
+			draws := [][]float64{{.999, 0}, nil}[in.Next]
 			rng := &damageGemDraws{t: t, draws: draws}
 			if err := saved.State.ApplyInvocations(&f, rebuilt.Invocations, ops[:1], rng); err != nil || rng.used != len(draws) {
 				t.Fatal(reload, in.Next, err, rng)
@@ -130,7 +121,7 @@ func TestSummonAppearanceFrozenPayloadReloadAndRebuiltPorts(t *testing.T) {
 				}
 			}
 		}
-		if saved.State.RosterSequence != 1 || len(saved.State.Actors) != 3 || saved.State.Actors[2].RosterIdentity != "species-Z" || saved.State.Actors[0].Icon != "mon_108" || saved.State.Actors[0].Temporary != corebattle.TemporaryDefense || saved.Input.DamageCalls != 7 || *saved.Input.Pool[0].Gear.WeaponAttack != 12 || *saved.Input.Pool[0].JobHistory["job-7"] != 17 {
+		if saved.State.RosterSequence != 1 || len(saved.State.Actors) != 3 || saved.State.Actors[2].RosterIdentity != "species-Z" || saved.State.Actors[0].Temporary != corebattle.TemporaryDefense || saved.Input.DamageCalls != 7 || *saved.Input.Pool[0].Gear.WeaponAttack != 12 || *saved.Input.Pool[0].JobHistory["job-7"] != 17 {
 			t.Fatal(saved)
 		}
 		saved.State.TakeNarration() // a checkpoint persists no narration

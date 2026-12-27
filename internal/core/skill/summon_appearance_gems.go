@@ -1,32 +1,10 @@
 package skill
 
-import (
-	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	"github.com/witchcraze/party2re/internal/core/random"
-)
+import corebattle "github.com/witchcraze/party2re/internal/core/battle"
 
 // RegisterSummonAppearanceGems binds the existing bodies.
-// Rebuild operation ports from frozen stage/appearance facts after reload.
-func (d *BattleDefinitions) RegisterSummonAppearanceGems(roster *corebattle.RosterContext, appearance *corebattle.TransformationContext) {
+// Rebuild operation ports from frozen stage facts after reload.
+func (d *BattleDefinitions) RegisterSummonAppearanceGems(roster *corebattle.RosterContext) {
 	inv := d.invocations()
 	inv.Entries["gem_summon_sky"] = rosterInvocation(roster, "gem_summon_sky")
-	inv.Entries["gem-100-appearance"] = corebattle.CallbackDefinition{
-		Validate: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) error {
-			if appearance == nil {
-				return corebattle.ErrInternal
-			}
-			child := *appearance
-			child.TargetContext = f.TargetContext
-			return s.ValidateTransformation(&child, "gem-100-appearance", "", random.Default())
-		},
-		Execute: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext, rng random.Generator) error {
-			if appearance == nil {
-				return corebattle.ErrInternal
-			}
-			appearance.TargetContext = f.TargetContext
-			_, err := s.ApplyTransformation(appearance, "gem-100-appearance", "", rng)
-			f.TargetContext = appearance.TargetContext
-			return err
-		},
-	}
 }

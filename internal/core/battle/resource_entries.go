@@ -4,9 +4,7 @@ import "github.com/witchcraze/party2re/internal/core/random"
 
 type ResourceEntry struct {
 	CallbackEntry
-	SourceID int
-	// CMPChange is applied to an actor with a status; it is not a cost.
-	CMPChange   int
+	SourceID    int
 	TargetScope string
 }
 
@@ -18,10 +16,6 @@ func ResourceEntries() []ResourceEntry {
 		{CallbackEntry: CallbackEntry{ID: "gem_mp_heal_sky_2", Name: "self-mp-100"}, SourceID: 25, TargetScope: TargetScopeSelf},
 		{CallbackEntry: CallbackEntry{ID: "gem_drain_mp_sky", Name: "mp-drain"}, SourceID: 27, TargetScope: TargetScopeSingleEnemy},
 		{CallbackEntry: CallbackEntry{ID: "gem_debuff_mp", Name: "area-mp-down"}, SourceID: 97, TargetScope: TargetScopeAllEnemies},
-		{CallbackEntry: CallbackEntry{ID: "gem_mp_burst", Name: "mp-burst"}, SourceID: 98, TargetScope: TargetScopeAllEnemies},
-		{CallbackEntry: CallbackEntry{ID: "gem_cmp_burst", Name: "cmp-burst"}, SourceID: 99, TargetScope: TargetScopeAllEnemies},
-		{CallbackEntry: CallbackEntry{ID: "gem_status_cmp_3", Name: "status-cmp-3"}, SourceID: 103, CMPChange: -3, TargetScope: TargetScopeSelf},
-		{CallbackEntry: CallbackEntry{ID: "gem_status_cmp_10", Name: "status-cmp-10"}, SourceID: 104, CMPChange: -10, TargetScope: TargetScopeSelf},
 		{CallbackEntry: MustJobEntry("job-50-entry-5"), TargetScope: TargetScopeSingleAlly},
 	}
 }
@@ -50,9 +44,6 @@ func (s *LifetimeState) ApplyResource(c *DamageContext, id, targetID string, rng
 	if err := s.ValidateResource(c, id, rng); err != nil {
 		return nil, err
 	}
-	if s.applyExactResource(c, id) {
-		return nil, nil
-	}
 	entry, _ := resourceEntry(id)
 	if c.Custom && s.actor(targetID) == nil {
 		targetID = c.ActorID
@@ -78,39 +69,6 @@ func (s *LifetimeState) ApplyResource(c *DamageContext, id, targetID string, rng
 		return append(results, tail), err
 	case 97:
 		return s.ApplyPartyStat(&c.EffectContext, .2, CategoryMagic, StatMP, true, rng)
-	case 98, 99:
-		a := s.actor(c.ActorID)
-		power := float64(a.MP) * 1.5
-		if entry.SourceID == 99 {
-			power = float64(a.CMP) * 3.5
-		}
-		r, err := s.ApplyAreaDamage(c, power, CategoryMagic, true, rng)
-		if err != nil {
-			return r, err
-		}
-		a = s.actor(c.ActorID)
-		if entry.SourceID == 98 {
-			a.MP = 0
-		} else {
-			a.CMP = 1
-		}
-		return r, nil
 	}
 	return nil, ErrInternal
-}
-
-// applyExactResource applies the deterministic 103/104 bodies; false leaves the
-// entry to the general executor. They inspect the current status; they never
-// assign poison or consume a target.
-func (s *LifetimeState) applyExactResource(c *DamageContext, id string) bool {
-	entry, ok := resourceEntry(id)
-	if !ok || (entry.SourceID != 103 && entry.SourceID != 104) {
-		return false
-	}
-	a := s.actor(c.ActorID)
-	if a.Status != "" {
-		a.CMP = max(0, a.CMP+entry.CMPChange)
-	}
-	s.Narrate(Narration{Kind: NarrateStatus, Target: a.ID, Status: string(a.Status)})
-	return true
 }

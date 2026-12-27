@@ -425,7 +425,7 @@ func TestNPC407AndEnemySummonShareStageLoadedFlagAndRollback(t *testing.T) {
 	var loaded bool
 	c.StageLoaded = &loaded
 	c.EnemyTeamID = "party"
-	d.RegisterSummonAppearanceGems(c, nil)
+	d.RegisterSummonAppearanceGems(c)
 	d.Invocations.Entries["fail-at-exec"] = corebattle.CallbackDefinition{
 		Validate: func(*corebattle.LifetimeState, *corebattle.CallbackContext) error { return nil },
 		Execute: func(*corebattle.LifetimeState, *corebattle.CallbackContext, random.Generator) error {

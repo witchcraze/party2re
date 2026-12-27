@@ -44,7 +44,7 @@ var narrationPending = map[string]string{
 	"ApplyHybridBreath":     "skill_39–41 and skill_44 write no text of their own",
 	"ApplyMachineFamiliar":  "skill_79, skill_81 and skill_82 write no text of their own here",
 	"ApplyNPCChoice":        "delegates to ApplyNormalAttack or the position's invocations",
-	"ApplyResource":         "delegates to its shared effects and applyExactResource",
+	"ApplyResource":         "delegates to its shared effects",
 }
 
 // TestBattleEffectsNarrate keeps quest-room narration from going silently
