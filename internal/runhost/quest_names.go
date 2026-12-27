@@ -3,26 +3,18 @@ package runhost
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"time"
 
 	"github.com/witchcraze/party2re/internal/core/timer"
-	"github.com/witchcraze/party2re/internal/id"
 )
 
 // ErrNameTaken rejects a creation under the name of a live quest of any kind.
 var ErrNameTaken = errors.New("quest name already in use")
 
-const (
-	// shortcut: a creation slower than this can race another of its name; renew the lock if one ever is.
-	questNameLockTTL   = 10 * time.Second
-	questNameLockWait  = 5 * time.Second
-	questNameLockRetry = 10 * time.Millisecond
-)
-
 // NameLocks is the token lock that serializes creations under one name.
 type NameLocks interface {
 	TryLockWithToken(ctx context.Context, category, targetID, token string, duration time.Duration) (bool, error)
+	RenewLock(ctx context.Context, category, targetID, token string, duration time.Duration) (bool, error)
 	ReleaseLockWithToken(ctx context.Context, category, targetID, token string) (bool, error)
 }
 
@@ -45,32 +37,18 @@ func NewQuestNames(locks NameLocks, readers ...NameReader) *QuestNames {
 // Hold runs create as the only creation under name; create calls CheckFree and
 // must have committed or published its room when it returns.
 func (q *QuestNames) Hold(ctx context.Context, name string, create func(context.Context) error) error {
-	token := id.New()
-	for deadline := time.Now().Add(questNameLockWait); ; {
-		locked, err := q.locks.TryLockWithToken(ctx, timer.CategoryQuestName, name, token, questNameLockTTL)
-		if err != nil {
-			return err
-		}
-		if locked {
-			break
-		}
-		if time.Now().After(deadline) {
-			return ErrNameTaken
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(questNameLockRetry):
-		}
+	lock := timer.TokenLock{
+		Take: func(ctx context.Context, token string, ttl time.Duration) (bool, error) {
+			return q.locks.TryLockWithToken(ctx, timer.CategoryQuestName, name, token, ttl)
+		},
+		Renew: func(ctx context.Context, token string, ttl time.Duration) (bool, error) {
+			return q.locks.RenewLock(ctx, timer.CategoryQuestName, name, token, ttl)
+		},
+		Release: func(ctx context.Context, token string) (bool, error) {
+			return q.locks.ReleaseLockWithToken(ctx, timer.CategoryQuestName, name, token)
+		},
 	}
-	defer func() {
-		releaseCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
-		defer cancel()
-		if _, err := q.locks.ReleaseLockWithToken(releaseCtx, timer.CategoryQuestName, name, token); err != nil {
-			slog.WarnContext(ctx, "quest name lock release failed; it expires on its own", slog.String("error", err.Error()))
-		}
-	}()
-	return create(ctx)
+	return timer.HoldLock(ctx, lock, false, ErrNameTaken, func(ctx context.Context, _ string) error { return create(ctx) })
 }
 
 // CheckFree returns ErrNameTaken while a live quest has name.

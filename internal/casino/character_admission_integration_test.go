@@ -245,7 +245,7 @@ func TestCharacterAdmission_ConcurrentCreateAndCancellation(t *testing.T) {
 
 	waiter := prefix + "-waiter"
 	lockKey := casino.DefaultCharacterLockKeyPrefix + waiter
-	if err := raw.Do(ctx, raw.B().Set().Key(lockKey).Value("foreign-token").Ex(casino.DefaultRoomLockTTL).Build()).Error(); err != nil {
+	if err := raw.Do(ctx, raw.B().Set().Key(lockKey).Value("foreign-token").Ex(timer.HeldLockTTL).Build()).Error(); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
