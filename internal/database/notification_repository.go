@@ -56,11 +56,14 @@ func (r *NotificationRepository) ListNews(ctx context.Context, limit, offset int
 		return nil, 0, err
 	}
 
+	// The inner query skips rows within the index; skipping full rows makes late pages several times slower.
 	rows, err := executor.QueryContext(ctx, `
-		SELECT id, category, title, content, published_at
-		FROM news_articles
-		ORDER BY published_at DESC, id
-		LIMIT ? OFFSET ?
+		SELECT n.id, n.category, n.title, n.content, n.published_at
+		FROM (
+			SELECT id FROM news_articles ORDER BY published_at DESC, id LIMIT ? OFFSET ?
+		) page
+		JOIN news_articles n ON n.id = page.id
+		ORDER BY n.published_at DESC, n.id
 	`, limit, offset)
 	if err != nil {
 		return nil, 0, err
