@@ -96,6 +96,10 @@ func TestNewsRetention(t *testing.T) {
 				if total != len(out) {
 					t.Fatalf("total = %d, listed %v", total, out)
 				}
+				whole, _, err := repo.ListNews(ctx, total+1, 0)
+				if err != nil || !slices.EqualFunc(whole, out, func(n notification.NewsArticle, id string) bool { return n.ID == id }) {
+					t.Fatalf("one page lists %+v, %v; single rows list %v", whole, err, out)
+				}
 				return out
 			}
 			out = append(out, page[0].ID)
