@@ -6,6 +6,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/witchcraze/party2re/internal/ranking"
@@ -54,33 +55,34 @@ func TestPublishedBoard_ServedFromMemoryUntilNextPublication(t *testing.T) {
 }
 
 func TestPublishedBoard_ConcurrentFirstReadsShareOneQuery(t *testing.T) {
-	ctx := context.Background()
-	repo := &countingSnapshotRepo{mockRankingRepository: newMockRepo(), gate: make(chan struct{})}
-	repo.snapshots[ranking.RankingTypePlayerList] = ranking.RankingSnapshot{RankingType: ranking.RankingTypePlayerList, SnapshotData: `[{"character_id":"c"}]`, TotalCount: 1}
-	svc, err := ranking.NewService(repo, ranking.WithTransactionProvider(txtest.Passthrough{}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	const readers = 25
-	errs := make([]error, readers)
-	var wg sync.WaitGroup
-	for i := range readers {
-		wg.Go(func() {
-			page, err := svc.GetPlayerList(ctx, "", false, 10, 0)
-			if err == nil && len(page.Entries) != 1 {
-				err = errors.New("short page")
-			}
-			errs[i] = err
-		})
-	}
-	close(repo.gate)
-	wg.Wait()
-	if err := errors.Join(errs...); err != nil {
-		t.Fatal(err)
-	}
-	if got := repo.reads.Load(); got != 1 {
-		t.Fatalf("first reads issued %d queries, want 1", got)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		repo := &countingSnapshotRepo{mockRankingRepository: newMockRepo(), gate: make(chan struct{})}
+		repo.snapshots[ranking.RankingTypePlayerList] = ranking.RankingSnapshot{RankingType: ranking.RankingTypePlayerList, SnapshotData: `[{"character_id":"c"}]`, TotalCount: 1}
+		svc, err := ranking.NewService(repo, ranking.WithTransactionProvider(txtest.Passthrough{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		errs := make([]error, 25)
+		var wg sync.WaitGroup
+		for i := range errs {
+			wg.Go(func() {
+				page, err := svc.GetPlayerList(t.Context(), "", false, 10, 0)
+				if err == nil && len(page.Entries) != 1 {
+					err = errors.New("short page")
+				}
+				errs[i] = err
+			})
+		}
+		synctest.Wait() // every reader is now blocked, on the query or on the reader running it
+		if got := repo.reads.Load(); got != 1 {
+			t.Errorf("first reads issued %d queries, want 1", got)
+		}
+		close(repo.gate)
+		wg.Wait()
+		if err := errors.Join(errs...); err != nil {
+			t.Fatal(err)
+		}
+	})
 }
 
 // lostReplyTx commits but reports an error, as when the connection drops during COMMIT.

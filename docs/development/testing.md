@@ -263,8 +263,8 @@ This procedure decides whether public data has one. Keeping the current read pat
 **Measure.** Compare the current path with the candidate on one synthetic dataset in a
 [dedicated database](#52-dedicated-database-setup) and an isolated Valkey keyspace. Record no player data or credentials.
 [`BenchmarkPublishedBoards`](../../internal/ranking/snapshot_read_bench_test.go) shows the measurement for SQL and
-in-process reads; add the candidate's paths beside them. Run it against the
-[test stack](#4-container-roles); it is skipped unless `PARTY2_DB_DSN`, `PARTY2_TEST_DB_ADMIN_DSN` and `PARTY2_VALKEY_ADDR` are set:
+in-process reads; add the candidate's paths beside them. Run it against the [test stack](#4-container-roles) with
+`PARTY2_DB_DSN` and `PARTY2_TEST_DB_ADMIN_DSN` set, and also `PARTY2_VALKEY_ADDR` once a path uses Valkey:
 
 ```bash
 go test -run='^$' -bench=PublishedBoards -benchtime=200x -count=5 ./internal/ranking
