@@ -47,6 +47,7 @@ func (f questNameFixture) guildLeader(t *testing.T) corecharacter.Character {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, f.db, c)
 	t.Cleanup(func() {
 		if _, err := f.db.ExecContext(context.Background(), `DELETE FROM guilds WHERE id = ?`, g.ID); err != nil {
 			t.Error(err)

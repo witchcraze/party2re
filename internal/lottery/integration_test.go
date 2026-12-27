@@ -403,6 +403,7 @@ func TestRaffleDatabaseIntegration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		database.RegisterCharacterCleanup(t, db, char299)
 		if _, err := lotteryRepo.AddRaffleTickets(ctx, char299.ID, 299); err != nil {
 			t.Fatal(err)
 		}
@@ -430,6 +431,7 @@ func TestRaffleDatabaseIntegration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		database.RegisterCharacterCleanup(t, db, char300)
 		if _, err := lotteryRepo.AddRaffleTickets(ctx, char300.ID, 300); err != nil {
 			t.Fatal(err)
 		}
@@ -457,6 +459,7 @@ func TestRaffleDatabaseIntegration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		database.RegisterCharacterCleanup(t, db, char301)
 		if _, err := lotteryRepo.AddRaffleTickets(ctx, char301.ID, 301); err != nil {
 			t.Fatal(err)
 		}
@@ -485,6 +488,7 @@ func TestRaffleDatabaseIntegration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		database.RegisterCharacterCleanup(t, db, char)
 		if _, err := lotteryRepo.AddRaffleTickets(ctx, char.ID, 300); err != nil {
 			t.Fatal(err)
 		}
@@ -549,6 +553,7 @@ func TestRaffleDatabaseIntegration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		database.RegisterCharacterCleanup(t, db, char)
 		if _, err := lotteryRepo.AddRaffleTickets(ctx, char.ID, 303); err != nil {
 			t.Fatal(err)
 		}
@@ -639,6 +644,7 @@ func TestRaffleDatabaseIntegration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		database.RegisterCharacterCleanup(t, db, charHand)
 		if _, err := lotteryRepo.AddRaffleTickets(ctx, charHand.ID, 3); err != nil {
 			t.Fatal(err)
 		}
@@ -663,6 +669,7 @@ func TestRaffleDatabaseIntegration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		database.RegisterCharacterCleanup(t, db, charDepot)
 		if _, err := lotteryRepo.AddRaffleTickets(ctx, charDepot.ID, 3); err != nil {
 			t.Fatal(err)
 		}

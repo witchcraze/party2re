@@ -27,6 +27,7 @@ func TestGemBoxRepositorySaveAndFind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, char)
 
 	inst1, err := item.NewInstance("gem_atk_1", 1)
 	if err != nil {

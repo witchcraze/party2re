@@ -31,6 +31,7 @@ func TestPlayerRepositorySaveAndFind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, char)
 	player, err := coreplayer.New("unstored", "securepassword123", now)
 	if err != nil {
 		t.Fatal(err)
@@ -39,6 +40,11 @@ func TestPlayerRepositorySaveAndFind(t *testing.T) {
 	if err := repository.Save(context.Background(), player); err != nil {
 		t.Fatalf("Save() error = %v", err)
 	}
+	t.Cleanup(func() {
+		if delErr := repository.Delete(context.Background(), player.ID); delErr != nil {
+			t.Errorf("cleanup Delete %s: %v", player.ID, delErr)
+		}
+	})
 
 	// FindByID
 	gotByID, err := repository.FindByID(context.Background(), player.ID)

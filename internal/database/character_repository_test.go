@@ -44,6 +44,7 @@ func TestCharacterRepositoryPersistsAndLoadsCharacter(t *testing.T) {
 	if err := repository.Save(ctx, want); err != nil {
 		t.Fatalf("Save() error = %v", err)
 	}
+	RegisterCharacterCleanup(t, db, want)
 
 	// Verify auto-initialized depot
 	depotRepo, err := NewDepotRepository(db)
@@ -185,10 +186,7 @@ func TestCharacterRepositoryFindNamesByIDs(t *testing.T) {
 	if err := repo.Save(ctx, c2); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		_ = repo.Delete(context.Background(), c1.ID)
-		_ = repo.Delete(context.Background(), c2.ID)
-	})
+	RegisterCharacterCleanup(t, db, c1, c2)
 
 	got, err := repo.FindNamesByIDs(ctx, []string{c1.ID, c2.ID, c1.ID, "", "missing-id"})
 	if err != nil {
@@ -240,10 +238,7 @@ func TestCharacterRepositoryFindPresentationsByIDs(t *testing.T) {
 	if err := repo.Save(ctx, c2); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		_ = repo.Delete(context.Background(), c1.ID)
-		_ = repo.Delete(context.Background(), c2.ID)
-	})
+	RegisterCharacterCleanup(t, db, c1, c2)
 
 	if err := repo.SaveProfile(ctx, character.Profile{
 		CharacterID: c1.ID,

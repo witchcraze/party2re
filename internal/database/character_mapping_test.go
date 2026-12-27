@@ -183,6 +183,7 @@ func TestUpdateCharacter_Integration(t *testing.T) {
 	if err := repo.Save(ctx, char); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
+	RegisterCharacterCleanup(t, db, char)
 
 	// 1. Update same values (0 rows affected in MySQL) -> should succeed
 	if err := updateCharacter(ctx, db, char); err != nil {

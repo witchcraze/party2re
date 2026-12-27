@@ -55,6 +55,7 @@ func TestBankIntegrationConcurrentDepositsAndWithdrawals(t *testing.T) {
 	if err := charRepo.Save(ctx, char1); err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char1)
 
 	const concurrentOps = 10
 	var wg sync.WaitGroup

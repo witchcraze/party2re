@@ -34,6 +34,7 @@ func TestContestRepository_Database(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char, voter)
 
 	repo, err := database.NewContestRepository(db)
 	if err != nil {

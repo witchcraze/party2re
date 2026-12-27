@@ -28,6 +28,7 @@ func TestBlacksmithRepositoryStorage_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, char)
 
 	// 1. Initial list should be empty
 	initialList, err := bsRepo.ListByCharacterID(ctx, char.ID)

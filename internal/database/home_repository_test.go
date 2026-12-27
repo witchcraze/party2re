@@ -27,10 +27,12 @@ func TestHomeRepository_Database(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char1)
 	char2, err := database.CreateTestCharacter(ctx, db, char2Name)
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char2)
 	t.Cleanup(func() {
 		cleanupCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
@@ -332,10 +334,12 @@ func TestHomeRepository_ActiveTownHousesExcludeSoftBannedOwners(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, activeChar)
 	bannedChar, err := database.CreateTestCharacter(ctx, db, id.New()[:corecharacter.MaxNameLength])
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, bannedChar)
 	t.Cleanup(func() {
 		cleanupCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()

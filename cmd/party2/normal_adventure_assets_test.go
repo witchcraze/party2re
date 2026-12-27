@@ -63,6 +63,7 @@ func TestNormalRunAssetMutationProduction(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		database.RegisterCharacterCleanup(t, db, c)
 		c.Level, c.JobLevel, c.SP = 15, 7, 10
 		c.Stats.HP, c.Stats.MaxHP = 200, 200
 		if err := core.charRepo.Update(ctx, c); err != nil {

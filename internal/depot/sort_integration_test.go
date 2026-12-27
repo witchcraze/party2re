@@ -48,6 +48,7 @@ func sortDBFixture(t *testing.T, failSave bool) (*depot.Service, corecharacter.C
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, actor)
 	catalog, err := item.DefaultCatalog()
 	if err != nil {
 		t.Fatal(err)

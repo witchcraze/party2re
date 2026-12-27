@@ -48,10 +48,12 @@ func TestCasinoRoomMultiplayerDatabaseIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char1)
 	char2, err := database.CreateTestCharacterWithFunds(ctx, db, "PokerGuest", 10000)
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char2)
 
 	// 2. Buy casino coins (costs 20 gold per coin)
 	if _, _, err := svc.ExchangeGoldToCoins(ctx, char1.ID, 500); err != nil {
@@ -157,6 +159,7 @@ func TestCasinoPrizeDepotDatabaseIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char)
 
 	// 2. Buy 500 casino coins (costs 10,000 gold)
 	acc, _, err := svc.ExchangeGoldToCoins(ctx, char.ID, 500)
@@ -286,6 +289,7 @@ func TestCasinoSlotMachineDatabaseIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char)
 	if _, err := db.ExecContext(ctx, "UPDATE characters SET money = ? WHERE id = ?", 10000, char.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -349,6 +353,7 @@ func TestCasinoSlotMachine_ConcurrencyExploitPrevented(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char)
 	if _, err := db.ExecContext(ctx, "UPDATE characters SET money = ? WHERE id = ?", 200, char.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -450,10 +455,12 @@ func TestCasinoIndianPoker_ConcurrencyExploitPrevented(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char1)
 	char2, err := database.CreateTestCharacterWithFunds(ctx, db, "PokerConcurGuest", 10000)
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char2)
 
 	if _, _, err := svc.ExchangeGoldToCoins(ctx, char1.ID, 500); err != nil {
 		t.Fatal(err)
@@ -569,6 +576,7 @@ func TestCasinoBulkEquipmentPrizeDepotDatabaseIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char)
 
 	// 2. Buy 100,000 casino coins (costs 2,000,000 gold)
 	acc, _, err := svc.ExchangeGoldToCoins(ctx, char.ID, 100000)
@@ -680,6 +688,7 @@ func TestExchangeGoldToCoins_RealDB_OverflowAndBoundary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char)
 
 	// 2. Initial casino account must have 0 coins
 	initialAcc, err := casinoRepo.GetAccount(ctx, char.ID)

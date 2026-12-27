@@ -24,6 +24,7 @@ func TestTavernRepository_Database(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char)
 
 	repo, err := database.NewTavernRepository(db)
 	if err != nil {
@@ -81,6 +82,7 @@ func TestTavernRepository_Database(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char2)
 	if err := repo.ResetFullness(ctx, char2.ID); err != nil {
 		t.Fatalf("ResetFullness on missing status failed: %v", err)
 	}

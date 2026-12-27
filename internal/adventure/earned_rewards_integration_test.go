@@ -48,6 +48,7 @@ func TestAdventure_EarnedRewardSettlementConcurrentIntegration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		database.RegisterCharacterCleanup(t, db, c)
 		ids = append(ids, c.ID)
 	}
 	res := testutil.RunConcurrentStressTest(t, testutil.GetStressConfig(), func(worker, op int) error {

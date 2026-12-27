@@ -78,13 +78,7 @@ func (r plantationRepos) actor(ctx context.Context, t *testing.T, money int) cor
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 60*time.Second)
-		defer cleanupCancel()
-		if err := r.chars.Delete(cleanupCtx, actor.ID); err != nil {
-			t.Error(err)
-		}
-	})
+	database.RegisterCharacterCleanup(t, r.db, actor)
 	return actor
 }
 

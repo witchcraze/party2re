@@ -137,14 +137,17 @@ func TestRunHostTimeout_AnchoredToLastSaveAndFixedAcrossRetry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, c1)
 	c2, err := database.CreateTestCharacterWithFunds(ctx, db, "aft-"+id.New()[:6], 0)
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, c2)
 	c3, err := database.CreateTestCharacterWithFunds(ctx, db, "elp-"+id.New()[:6], 0)
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, c3)
 
 	runID, err := svc.Open(ctx, "slot-"+id.New(), runhost.Admission{StageID: "king-test", Speed: 12}, nil)
 	if err != nil {

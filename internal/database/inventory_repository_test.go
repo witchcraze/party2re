@@ -14,6 +14,7 @@ func TestInventoryRepositoryPersistsAndLoadsInventory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, character)
 
 	instance, err := item.NewInstance("potion", 1)
 	if err != nil {

@@ -29,6 +29,7 @@ func TestCollectionServiceDatabaseIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char)
 
 	// 2. Record monster defeats
 	_, _, _ = svc.RecordMonsterDefeat(ctx, char.ID, collection.DefeatedMonsterRecord{
@@ -119,6 +120,7 @@ func TestCollectionServiceDatabaseIntegration_VerifiedIconDeduplication(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char)
 
 	// Two encounters of species monster-110 count as one discovery
 	// and preserve the first capture's immutable snapshot.
@@ -234,6 +236,7 @@ func TestCollectionServiceDatabaseIntegration_IconChangeAndPreGACoexistence(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, hatchChar)
 	if _, _, err := svc.RecordMonsterDefeat(ctx, hatchChar.ID, collection.DefeatedMonsterRecord{
 		MonsterID:   "king2-boss-0",
 		SpeciesID:   "monster-710",
@@ -271,6 +274,7 @@ func TestCollectionServiceDatabaseIntegration_IconChangeAndPreGACoexistence(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, legacyChar)
 	if _, err := collectionRepo.RecordMonsterDefeat(ctx, legacyChar.ID, collection.DefeatedMonsterRecord{
 		MonsterID:   "ordinary-08-monster-143",
 		MonsterName: "イタズラ妖精",

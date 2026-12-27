@@ -46,6 +46,7 @@ func TestConcurrencyStressBankDepositsAndWithdrawals(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		RegisterCharacterCleanup(t, db, c)
 
 		// Initial deposit in DB
 		_, err = db.ExecContext(ctx, "UPDATE characters SET deposit = ? WHERE id = ?", initialDepositPerChar, c.ID)
@@ -122,10 +123,20 @@ func TestConcurrencyStressGuildConcurrentDonations(t *testing.T) {
 	}
 
 	suffix := id.New()[:8]
-	createdGuild, _, err := CreateTestGuildWithLeader(ctx, db, "StressG_"+suffix, 50000)
+	createdGuild, guildLeader, err := CreateTestGuildWithLeader(ctx, db, "StressG_"+suffix, 50000)
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, guildLeader)
+	t.Cleanup(func() {
+		cleanupCtx := context.Background()
+		if _, err := db.ExecContext(cleanupCtx, "DELETE FROM guild_members WHERE guild_id = ?", createdGuild.ID); err != nil {
+			t.Errorf("cleanup guild_members %s: %v", createdGuild.ID, err)
+		}
+		if _, err := db.ExecContext(cleanupCtx, "DELETE FROM guilds WHERE id = ?", createdGuild.ID); err != nil {
+			t.Errorf("cleanup guild %s: %v", createdGuild.ID, err)
+		}
+	})
 
 	cfg := GetStressConfig()
 	pointsAmountPerOp := 50
@@ -140,6 +151,7 @@ func TestConcurrencyStressGuildConcurrentDonations(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		RegisterCharacterCleanup(t, db, c)
 
 		_, err = guildRepo.AddMember(ctx, guild.Member{
 			GuildID:     createdGuild.ID,
@@ -202,6 +214,7 @@ func TestConcurrencyStressShopStockDepletion(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		RegisterCharacterCleanup(t, db, c)
 		buyers[w] = c
 	}
 
@@ -335,6 +348,7 @@ func TestConcurrencyStressDepotRemittanceCrossTransfers(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		RegisterCharacterCleanup(t, db, cA, cB)
 		pairs[i] = pair{charA: cA, charB: cB}
 	}
 
@@ -404,10 +418,20 @@ func TestConcurrencyStressMultiDomainChaos(t *testing.T) {
 	suffix := id.New()[:8]
 
 	// Shared Guild via centralized factory
-	sharedGuild, _, err := CreateTestGuildWithLeader(ctx, db, "ChaosG_"+suffix, 50000)
+	sharedGuild, chaosLeader, err := CreateTestGuildWithLeader(ctx, db, "ChaosG_"+suffix, 50000)
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, chaosLeader)
+	t.Cleanup(func() {
+		cleanupCtx := context.Background()
+		if _, err := db.ExecContext(cleanupCtx, "DELETE FROM guild_members WHERE guild_id = ?", sharedGuild.ID); err != nil {
+			t.Errorf("cleanup guild_members %s: %v", sharedGuild.ID, err)
+		}
+		if _, err := db.ExecContext(cleanupCtx, "DELETE FROM guilds WHERE id = ?", sharedGuild.ID); err != nil {
+			t.Errorf("cleanup guild %s: %v", sharedGuild.ID, err)
+		}
+	})
 
 	// Setup 10 chaos subjects via centralized factories
 	numSubjects := 10
@@ -422,6 +446,7 @@ func TestConcurrencyStressMultiDomainChaos(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		RegisterCharacterCleanup(t, db, c)
 
 		_, err = bankRepo.Deposit(ctx, c.ID, 5000)
 		if err != nil {
@@ -828,6 +853,16 @@ func TestConcurrencyStressGuildConcurrentDepartures(t *testing.T) {
 		if err != nil {
 			t.Fatalf("failed to create test guild %d: %v", gIdx, err)
 		}
+		RegisterCharacterCleanup(t, db, leaderChar)
+		t.Cleanup(func() {
+			cleanupCtx := context.Background()
+			if _, err := db.ExecContext(cleanupCtx, "DELETE FROM guild_members WHERE guild_id = ?", createdG.ID); err != nil {
+				t.Errorf("cleanup guild_members %s: %v", createdG.ID, err)
+			}
+			if _, err := db.ExecContext(cleanupCtx, "DELETE FROM guilds WHERE id = ?", createdG.ID); err != nil {
+				t.Errorf("cleanup guild %s: %v", createdG.ID, err)
+			}
+		})
 
 		charIDs := []string{leaderChar.ID}
 
@@ -837,6 +872,7 @@ func TestConcurrencyStressGuildConcurrentDepartures(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			RegisterCharacterCleanup(t, db, c)
 			_, err = guildRepo.AddMember(ctx, guild.Member{
 				GuildID:     createdG.ID,
 				CharacterID: c.ID,
@@ -857,6 +893,7 @@ func TestConcurrencyStressGuildConcurrentDepartures(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			RegisterCharacterCleanup(t, db, c)
 			_, err = guildRepo.AddMember(ctx, guild.Member{
 				GuildID:     createdG.ID,
 				CharacterID: c.ID,

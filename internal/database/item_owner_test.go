@@ -73,6 +73,7 @@ func TestItemSavesRejectAnotherCharactersItem(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			RegisterCharacterCleanup(t, db, owner)
 			other, err := CreateTestCharacter(ctx, db, "Item other")
 			if err != nil {
 				t.Fatal(err)

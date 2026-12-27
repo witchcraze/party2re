@@ -40,6 +40,7 @@ func TestShopIntegrationPurchaseAndSell(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, createdChar)
 
 	catalog, err := item.InitialCatalog()
 	if err != nil {
@@ -129,6 +130,7 @@ func TestConcurrentShopPurchasesPreventOverdraft(t *testing.T) {
 	txProvider := database.NewTransactionProvider(db)
 
 	char, _ := database.CreateTestCharacter(ctx, db, "Concurrent Buyer")
+	database.RegisterCharacterCleanup(t, db, char)
 	char.Money = 250
 	_ = charRepo.Update(ctx, char)
 
@@ -189,6 +191,7 @@ func TestConcurrentShopSalesPreventDoubleSpending(t *testing.T) {
 	txProvider := database.NewTransactionProvider(db)
 
 	char, _ := database.CreateTestCharacter(ctx, db, "Concurrent Seller")
+	database.RegisterCharacterCleanup(t, db, char)
 	char.Money = 0
 	_ = charRepo.Update(ctx, char)
 
@@ -303,6 +306,7 @@ func TestShopIntegration_MandatoryInductionRollback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char)
 
 	// 1. Initial purchase attempt fails because legend induction fails
 	_, err = shopService.PurchaseInShop(ctx, char.ID, shop.ShopTypeItem, "item-001")

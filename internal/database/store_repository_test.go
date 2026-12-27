@@ -33,6 +33,7 @@ func TestStoreRepositorySaveAndFind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, char)
 
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	expiresAt := now.Add(90 * 24 * time.Hour)

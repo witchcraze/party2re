@@ -46,6 +46,7 @@ func newShopFixture(t *testing.T, money int) shopFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char)
 	if _, err := database.CreateTestDepot(ctx, db, char.ID, 0, nil); err != nil {
 		t.Fatal(err)
 	}

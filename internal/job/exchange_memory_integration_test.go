@@ -56,6 +56,7 @@ func TestExchangeJobTrajectoryDatabaseSnapshotsAndRollback(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			database.RegisterCharacterCleanup(t, db, char)
 			char.JobID, char.SP, char.OldJobID, char.OldSP, char.Level = "job-01", 50, "job-02", 40, 20
 			if err := chars.Update(ctx, char); err != nil {
 				t.Fatal(err)
@@ -234,6 +235,7 @@ func TestExchangeJobTrajectoryDatabaseSnapshotsAndRollback(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		database.RegisterCharacterCleanup(t, db, char)
 		char.JobID, char.SP, char.Level = "job-01", 90, 20
 		if err := chars.Update(ctx, char); err != nil {
 			t.Fatal(err)

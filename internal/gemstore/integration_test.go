@@ -93,13 +93,7 @@ func (f *gemStoreDBFixture) createCharacter(t *testing.T, ctx context.Context, n
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		cleanupCtx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-		defer cancel()
-		if err := f.chars.Delete(cleanupCtx, actor.ID); err != nil {
-			t.Error(err)
-		}
-	})
+	database.RegisterCharacterCleanup(t, f.db, actor)
 	return actor
 }
 

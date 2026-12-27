@@ -96,6 +96,7 @@ func TestCelestialWishSynchronizesJobStateAcrossDatabaseReload(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			database.RegisterCharacterCleanup(t, db, char)
 			// Level 5 proves the normal Lv20 gate is not applied.
 			char.JobID, char.OldJobID, char.SP, char.OldSP, char.Level = "job-01", "", tc.sp, 0, 5
 			char.GodVisit = string(god.RealmHeaven)
@@ -319,6 +320,7 @@ func TestChangeJob_CostumeResetContract(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		database.RegisterCharacterCleanup(t, db, char)
 		char.JobID, char.OldJobID, char.SP, char.Level = "job-01", "", 10, 20
 		if err := chars.Update(ctx, char); err != nil {
 			t.Fatal(err)
@@ -608,6 +610,7 @@ func TestCelestialWish_CostumeResetContract(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		database.RegisterCharacterCleanup(t, db, char)
 		char.JobID, char.OldJobID, char.SP, char.Level = "job-01", "", 30, 5
 		char.GodVisit = string(god.RealmHeaven)
 		if err := chars.Update(ctx, char); err != nil {
@@ -765,6 +768,7 @@ func TestNewWorldWish_Appearance(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			database.RegisterCharacterCleanup(t, db, char)
 			char.GodVisit = string(god.RealmHeaven)
 			if err := chars.Update(ctx, char); err != nil {
 				t.Fatal(err)
@@ -855,6 +859,7 @@ func TestJobMemoryAndFutureRecall_CostumeResetContract(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		database.RegisterCharacterCleanup(t, db, char)
 		char.JobID, char.OldJobID, char.SP, char.OldSP, char.Level = "job-01", "job-02", 50, 40, 20
 		if err := chars.Update(ctx, char); err != nil {
 			t.Fatal(err)

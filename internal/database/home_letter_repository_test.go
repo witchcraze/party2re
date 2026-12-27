@@ -23,10 +23,12 @@ func TestHomeRepository_DeleteLetter_ConcurrentMutualDeletion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char1)
 	char2, err := database.CreateTestCharacter(ctx, db, char2Name)
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char2)
 
 	repo, err := database.NewHomeRepository(db)
 	if err != nil {
@@ -100,14 +102,17 @@ func TestHomeRepository_DeleteLetter_SelfLetterIndependentAndConcurrent(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, charA)
 	charB, err := database.CreateTestCharacter(ctx, db, fmt.Sprintf("SelfB_%d", prefix))
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, charB)
 	charC, err := database.CreateTestCharacter(ctx, db, fmt.Sprintf("SelfC_%d", prefix))
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, charC)
 
 	repo, err := database.NewHomeRepository(db)
 	if err != nil {

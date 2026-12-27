@@ -87,13 +87,7 @@ func (f *blackMarketDBFixture) createCharacter(t *testing.T, ctx context.Context
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 60*time.Second)
-		defer cleanupCancel()
-		if err := f.chars.Delete(cleanupCtx, char.ID); err != nil {
-			t.Error(err)
-		}
-	})
+	database.RegisterCharacterCleanup(t, f.db, char)
 
 	char.JobLevel = blackmarket.MinAccessJobLevel
 	if err := f.chars.Update(ctx, char); err != nil {

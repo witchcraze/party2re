@@ -74,18 +74,22 @@ func TestRunHostCommand_CleanupSkipsDeletedMemberAndWatcher(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, actor)
 	deletedPeer, err := database.CreateTestCharacterWithFunds(ctx, db, "cln-del-"+id.New()[:6], 0)
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, deletedPeer)
 	deletedWatcher, err := database.CreateTestCharacterWithFunds(ctx, db, "cln-wdel-"+id.New()[:6], 0)
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, deletedWatcher)
 	aliveWatcher, err := database.CreateTestCharacterWithFunds(ctx, db, "cln-walv-"+id.New()[:6], 0)
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, aliveWatcher)
 
 	runID, err := svc.Open(ctx, "slot-"+id.New(), runhost.Admission{StageID: "king-test", Speed: 12}, nil)
 	if err != nil {
@@ -537,6 +541,7 @@ func TestRunHostCommand_DeletedActorStillFails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, actor)
 	runID, err := svc.Open(ctx, "slot-"+id.New(), runhost.Admission{StageID: "king-test", Speed: 12}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -592,10 +597,12 @@ func TestRunHostCommand_UnexpectedCharRepoErrorsFailAndRollback(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		database.RegisterCharacterCleanup(t, db, actor)
 		peer, err := database.CreateTestCharacterWithFunds(ctx, db, "err-peer-"+id.New()[:6], 0)
 		if err != nil {
 			t.Fatal(err)
 		}
+		database.RegisterCharacterCleanup(t, db, peer)
 		runID, err := svc.Open(ctx, "slot-"+id.New(), runhost.Admission{StageID: "king-test", Speed: 12}, nil)
 		if err != nil {
 			t.Fatal(err)
@@ -634,10 +641,12 @@ func TestRunHostCommand_UnexpectedCharRepoErrorsFailAndRollback(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		database.RegisterCharacterCleanup(t, db, actor)
 		watcher, err := database.CreateTestCharacterWithFunds(ctx, db, "werr-w-"+id.New()[:6], 0)
 		if err != nil {
 			t.Fatal(err)
 		}
+		database.RegisterCharacterCleanup(t, db, watcher)
 		runID, err := svc.Open(ctx, "slot-"+id.New(), runhost.Admission{StageID: "king-test", Speed: 12}, nil)
 		if err != nil {
 			t.Fatal(err)
@@ -680,10 +689,12 @@ func TestRunHostCommand_UnexpectedCharRepoErrorsFailAndRollback(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		database.RegisterCharacterCleanup(t, db, actor)
 		banishedPeer, err := database.CreateTestCharacterWithFunds(ctx, db, "berr-p-"+id.New()[:6], 0)
 		if err != nil {
 			t.Fatal(err)
 		}
+		database.RegisterCharacterCleanup(t, db, banishedPeer)
 		runID, err := svc.Open(ctx, "slot-"+id.New(), runhost.Admission{StageID: "king-test", Speed: 12}, nil)
 		if err != nil {
 			t.Fatal(err)

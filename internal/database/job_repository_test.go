@@ -15,6 +15,7 @@ func TestCharacterJobRepositoryPersistsAndLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, character)
 	want, _ := corejob.NewCharacterJob(character.ID, "starter")
 	target := corejob.Definition{ID: "vanguard", Name: "Vanguard", HPGrowth: 6, MPGrowth: 1, AttackGrowth: 3, DefenseGrowth: 5, AgilityGrowth: 2, CMPTier: 1, RequiredGender: ""}
 	if err := want.ChangeTo(target, 20, "unspecified"); err != nil {

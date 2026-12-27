@@ -161,6 +161,7 @@ func TestBattleCollectionSettlement_SingleCharacter_RealDB_FailureAndRecovery(t 
 	if err != nil {
 		t.Fatalf("CreateTestCharacterWithFunds failed: %v", err)
 	}
+	database.RegisterCharacterCleanup(t, db, char)
 	initialMoney := char.Money
 	initialExp := char.Experience
 
@@ -419,6 +420,7 @@ func TestBattleCollectionSettlement_MultiCharacter_RealDB_FailureAndRecovery(t *
 	if err != nil {
 		t.Fatalf("CreateTestCharacter 2 failed: %v", err)
 	}
+	database.RegisterCharacterCleanup(t, db, char1, char2)
 
 	req := battle.ApplyPostBattleRequest{
 		CharacterIDs:         []string{char1.ID, char2.ID},
@@ -593,6 +595,7 @@ func TestBattleCollectionSettlement_Concurrency_NoDeadlock(t *testing.T) {
 		if err != nil {
 			t.Fatalf("CreateTestCharacter %d failed: %v", i, err)
 		}
+		database.RegisterCharacterCleanup(t, db, c)
 		chars[i] = c
 	}
 

@@ -311,6 +311,7 @@ func TestCharacterDeletionRemovesRunRecipients(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, c)
 	run := id.New()
 	if _, err := db.ExecContext(ctx, `INSERT INTO run_recipients (run_id,character_id,roster_order,recipient_json) VALUES (?,?,0,'{}')`, run, c.ID); err != nil {
 		t.Fatal(err)

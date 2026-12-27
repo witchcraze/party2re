@@ -36,6 +36,7 @@ func TestDeliverRewardItems_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char)
 
 	item1 := coreitem.Instance{
 		ID:           fmt.Sprintf("item_%016x", now.UnixNano()),
@@ -96,6 +97,7 @@ func TestDeliverRewardItems_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char2)
 	// Fill inventory (1 item)
 	fillInvItem := coreitem.Instance{
 		ID:           fmt.Sprintf("item_inv_%016x", now.UnixNano()),
@@ -182,6 +184,7 @@ func TestDeliverRewardItem_TreasureReproductionVectors_Integration(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char)
 	char.JobLevel = 0
 	if err := charRepo.Update(ctx, char); err != nil {
 		t.Fatal(err)
@@ -272,6 +275,7 @@ func TestDeliverRewardItem_TreasureReproductionVectors_Integration(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, charSpace)
 	charSpace.JobLevel = 0
 	if err := charRepo.Update(ctx, charSpace); err != nil {
 		t.Fatal(err)
@@ -359,6 +363,7 @@ func TestDeliverRewardItem_TreasureReproductionVectors_Integration(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, charEmpty)
 	charEmpty.JobLevel = 0
 	if err := charRepo.Update(ctx, charEmpty); err != nil {
 		t.Fatal(err)

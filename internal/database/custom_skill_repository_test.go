@@ -30,6 +30,7 @@ func TestCustomSkillRepositorySaveAndFind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, char)
 
 	skill := customskill.CustomSkill{
 		CharacterID: char.ID,
@@ -77,6 +78,7 @@ func TestCustomSkillServiceGemBoxIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, char)
 
 	// Put ruby and diamond in gem box
 	inst1, _ := item.NewInstance("ruby", 1)

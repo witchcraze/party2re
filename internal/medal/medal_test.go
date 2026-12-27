@@ -435,13 +435,7 @@ func TestMedalClaimRollback_Integration(t *testing.T) {
 	if err := chars.Update(ctx, actor); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 60*time.Second)
-		defer cleanupCancel()
-		if err := chars.Delete(cleanupCtx, actor.ID); err != nil {
-			t.Error(err)
-		}
-	})
+	database.RegisterCharacterCleanup(t, db, actor)
 
 	depots := &failingDepotRepo{DepotRepository: baseDepots, failSave: true}
 	txRunner := txtest.NewEconomy(t, chars, invs, database.NewTransactionProvider(db))

@@ -47,6 +47,7 @@ func TestMonsterService_SQL_LocationAndOwnershipMatrix(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateTestCharacter c1: %v", err)
 	}
+	RegisterCharacterCleanup(t, db, c1)
 	c2, err := CreateTestCharacter(ctx, db, "MonM2")
 	if err != nil {
 		t.Fatalf("CreateTestCharacter c2: %v", err)
@@ -170,6 +171,7 @@ func TestMonsterService_SQL_BoxEntryOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, alice)
 	bob, err := CreateTestCharacter(ctx, db, "BoxOrdB")
 	if err != nil {
 		t.Fatal(err)
@@ -336,6 +338,7 @@ func TestMonsterService_SQL_ConcurrencyStress(t *testing.T) {
 		if err != nil {
 			t.Fatalf("CreateTestCharacter %s: %v", prefix, err)
 		}
+		RegisterCharacterCleanup(t, db, c)
 		c.JobLevel = 100
 		c.OverMonster = 5
 		if err := charRepo.Update(ctx, c); err != nil {
@@ -587,6 +590,7 @@ func TestMonsterService_SQL_ConcurrencyStress(t *testing.T) {
 			if err != nil {
 				t.Fatalf("CreateTestCharacter sender %d: %v", w, err)
 			}
+			RegisterCharacterCleanup(t, db, sender)
 			senders[w] = sender
 			cleanupChars = append(cleanupChars, sender)
 		}
@@ -712,6 +716,7 @@ func TestMonsterService_SQL_GodHomeCompanionsAndRollback(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateTestCharacter c1: %v", err)
 	}
+	RegisterCharacterCleanup(t, db, c1)
 	c2, err := CreateTestCharacter(ctx, db, "GodMon2")
 	if err != nil {
 		t.Fatalf("CreateTestCharacter c2: %v", err)

@@ -27,6 +27,7 @@ func TestAlchemyRepositoryLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, char)
 
 	// 1. Initially empty state
 	initialState, err := alcRepo.GetSynthesisState(ctx, char.ID)
@@ -140,6 +141,7 @@ func TestAlchemyRepositoryDiscoveredRecipesOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, char)
 
 	t1 := time.Date(2026, 1, 1, 0, 0, 1, 0, time.UTC)
 	t2 := time.Date(2026, 1, 1, 0, 0, 2, 0, time.UTC)

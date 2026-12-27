@@ -235,6 +235,7 @@ func TestNormalRunReplayPartyViewsAndExitPrefixes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, f.db, spectator)
 	entry, err := f.svc.EnterParty(t.Context(), a.PlayerID, a.ID, lobby)
 	if err != nil {
 		t.Fatal(err)
