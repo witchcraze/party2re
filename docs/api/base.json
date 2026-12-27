@@ -3086,6 +3086,11 @@
             "type": "string",
             "maxLength": 128
           },
+          "verb": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "The name a player types after ＠, as the place log prints it. A {param} part stands for the displayed name or number of the value chosen for that input. Empty for a command that has no such name. Commands offered together may share one."
+          },
           "label": {
             "type": "string",
             "maxLength": 128
@@ -3145,6 +3150,7 @@
         },
         "required": [
           "action",
+          "verb",
           "label",
           "category",
           "style",

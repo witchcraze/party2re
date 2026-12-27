@@ -284,7 +284,7 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 		outcome := playercontext.CommandOutcome{Succeeded: true}
-		if echo, ok := result.(echoResult); ok && def.LegacyVerb != "" {
+		if echo, ok := result.(echoResult); ok {
 			if e := echo.placeEcho(); e == (commandEcho{}) {
 				// A private $mes writes no log and starts no wait (lib/system.cgi:651).
 				outcome.PrivateReply = true

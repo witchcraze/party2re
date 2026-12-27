@@ -423,7 +423,7 @@ func TestOpenAPIGatewayResultConditions(t *testing.T) {
 			t.Fatalf("valid scene_enter adventure_record result: %v", err)
 		}
 
-		npcInspect := decodeGatewayFixture(t, `{"success":true,"action":"npc_inspect","result":{"npc_name":"@道具屋","dialogue":"奥に秘密の扉があるようだ…","private":true,"offered_action":{"action":"scene_enter","label":"秘密の店","category":"navigation","style":"secondary","required_params":["destination"],"params_schema":{"type":"object","additionalProperties":false,"properties":{"destination":{"const":"secretshop"}},"required":["destination"]},"params_template":{"destination":"secretshop"}}},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		npcInspect := decodeGatewayFixture(t, `{"success":true,"action":"npc_inspect","result":{"npc_name":"@道具屋","dialogue":"奥に秘密の扉があるようだ…","private":true,"offered_action":{"action":"scene_enter","verb":"いどう","label":"秘密の店","category":"navigation","style":"secondary","required_params":["destination"],"params_schema":{"type":"object","additionalProperties":false,"properties":{"destination":{"const":"secretshop"}},"required":["destination"]},"params_template":{"destination":"secretshop"}}},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
 		if err := checkOpenAPIPayload(schemas, schema, npcInspect); err != nil {
 			t.Fatalf("valid npc_inspect result: %v", err)
 		}

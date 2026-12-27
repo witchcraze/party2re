@@ -76,8 +76,11 @@ commands always take a second press, and no confirmation dialog is added. Pressi
 fills the current command's target; without one it attacks a foe or whispers to a player.
 On touch screens a press does not open the keyboard unless text must follow.
 
-**One name, one meaning.** `＠しらべる` examines the place's character or a player depending on
-its target, as in the original, and `＠ほーむ` likewise means one's own home without a target.
+**Shared names.** Commands may share a name, as in the original, such as starting a dungeon alone
+and opening a dungeon party. A listed target decides; where it cannot, the choices offer each by
+its label. `＠しらべる` examines the place's character or a player depending on
+its target, and `＠ほーむ` likewise means one's own home without a target.
+
 One 更新 replaces the separate reload and refresh. Entering play is part of signing in and is
 not offered while playing.
 

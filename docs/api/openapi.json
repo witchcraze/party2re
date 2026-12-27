@@ -14740,10 +14740,16 @@
               "secondary"
             ],
             "type": "string"
+          },
+          "verb": {
+            "description": "The name a player types after ＠, as the place log prints it. A {param} part stands for the displayed name or number of the value chosen for that input. Empty for a command that has no such name. Commands offered together may share one.",
+            "maxLength": 128,
+            "type": "string"
           }
         },
         "required": [
           "action",
+          "verb",
           "label",
           "category",
           "style",

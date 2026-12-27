@@ -399,7 +399,7 @@ const home = town({
   scene: { kind: "facility", location_id: "home" },
   available_actions: [
     {
-      action: "home_token_issue", label: "とーくん", category: "home", style: "secondary", required_params: [],
+      action: "home_token_issue", verb: "", label: "とーくん", category: "home", style: "secondary", required_params: [],
       params_schema: { type: "object", additionalProperties: false, properties: { expires_at: { type: "string", format: "date-time", "x-source": "player" } }, required: [] },
     },
   ],

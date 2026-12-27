@@ -113,6 +113,7 @@ type OngoingActionSnapshot struct {
 
 type ContextAction struct {
 	Action         string          `json:"action"`
+	Verb           string          `json:"verb"`
 	Label          string          `json:"label"`
 	Category       string          `json:"category"`
 	Style          string          `json:"style"`

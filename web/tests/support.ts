@@ -148,6 +148,7 @@ export function offer(action: string, label: string, properties: Record<string, 
   const params = published.get(action);
   return {
     action,
+    verb: "",
     label,
     category: "navigation",
     style: "secondary",
