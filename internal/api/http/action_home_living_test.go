@@ -39,6 +39,9 @@ func (f *homeSceneFixture) ClearDeliveryNotices(_ context.Context, actor string,
 }
 func (f *homeSceneFixture) TalkToCompanion(_ context.Context, owner string, presentCharacters int) (home.CompanionTalkResult, error) {
 	f.talkCharacters = append(f.talkCharacters, presentCharacters)
+	if f.livingErr != nil {
+		return home.CompanionTalkResult{}, f.livingErr
+	}
 	talk, ok := f.talk[owner]
 	if !ok {
 		return home.CompanionTalkResult{}, home.ErrNoPetsAtHome
@@ -228,5 +231,14 @@ func TestHomePhraseTeachRejectsUnicodeLineAndParagraphSeparators(t *testing.T) {
 	}
 	if len(f.living) != 0 {
 		t.Fatalf("home service should not be called on rejected phrase, got calls %v", f.living)
+	}
+}
+
+func TestHomeNPCTalkMapsCharacterNotFoundTo404(t *testing.T) {
+	f, _, router := homeSceneRouter(t)
+	f.livingErr = home.ErrCharacterNotFound
+	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"npc_talk"}`, nil)
+	if status != 404 || actionErrorCode(t, raw) != "CHARACTER_NOT_FOUND" {
+		t.Fatalf("npc_talk on missing/banned home owner = (%d, %q), want (404, CHARACTER_NOT_FOUND)", status, actionErrorCode(t, raw))
 	}
 }
