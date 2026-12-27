@@ -49,7 +49,9 @@ func TestCatalog_SharedVerbsAreDistinguishable(t *testing.T) {
 	seen := map[[2]string]bool{}
 	for i, a := range DefaultCatalog {
 		for _, b := range DefaultCatalog[i+1:] {
-			if a.LegacyVerb == "" || a.LegacyVerb != b.LegacyVerb || a.Label != b.Label || a.ActivityKind != b.ActivityKind {
+			// Different activities never meet, but global support is offered in each of them.
+			apart := a.ActivityKind != b.ActivityKind && !a.GlobalSupport && !b.GlobalSupport
+			if a.LegacyVerb == "" || a.LegacyVerb != b.LegacyVerb || a.Label != b.Label || apart {
 				continue
 			}
 			pair := [2]string{a.ID, b.ID}
