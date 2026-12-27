@@ -16,7 +16,7 @@ type Stats = { attack: number; defense: number; agility: number };
 const stats = (s: Stats, language: Language) => (["attack", "defense", "agility"] as const).map((k) => `${t(language, `stat.${k}`)} ${s[k]}`).join(" ");
 const storedStats = (s: Stats, language: Language) => t(language, "fact.stored", { stats: stats(s, language) });
 
-/** Both forms also list fixed amounts, led by all the gold there is to move (bank.cgi azukeru, hikidasu). A press sends at once, so only amounts there are to move. */
+/** Both forms also list fixed amounts, led by all the gold there is to move (bank.cgi azukeru, hikidasu). Only amounts there are to move are listed. */
 export const bank: SceneView<Facility<"bank">> = {
   controls({ data }, { language, choices }) {
     const amounts = (all: number) => [...new Set([all, 1000, 5000, 10000, 50000, 100000, 500000])].filter((amount) => amount > 0 && amount <= all).map((amount): [string, { amount: number }] => [t(language, "unit.gold", { price: amount }), { amount }]);

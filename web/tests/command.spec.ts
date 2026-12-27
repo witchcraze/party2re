@@ -155,3 +155,33 @@ test("a listed thing writes its command, whatever its name contains", () => {
   expect(say(readText(room.text, offers, room))).toBe('join_arena {"room":"r9"}');
   expect(written(offers.find((o) => o.action === "look")!, {}, "").text).toBe("＠しらべる");
 });
+
+test("a row or button without an input to name writes the bare command, and an amount its digits", () => {
+  const collect = offer("withdraw", ["ひきだす"], [listed("item", held, false)]);
+  const bare = written(collect, {}, "うけとる");
+  expect(bare.text).toBe("＠ひきだす");
+  expect(say(readText(bare.text, [collect], bare))).toBe("withdraw {}");
+  const amount = written(offers.find((o) => o.action === "deposit")!, { amount: 1000 }, "1000G");
+  expect(amount.text).toBe("＠あずける>1000");
+  expect(say(readText(amount.text, offers))).toBe('deposit {"amount":1000}'); // as typed by hand
+  expect(written(offers.find((o) => o.action === "buy")!, { item: "w1", shop_type: "weapon" }, "").params).toEqual({ item: "w1" }); // only what the box asks for
+});
+
+test("words written before a whisper stay when another player is pressed", () => {
+  const press = (text: string, name: string, bound?: Bound) => aim(text, offers, { name }, bound);
+  const other = press("ひみつ だよ＠ささやき>ナイト", "まほこ")!;
+  expect(other.text).toBe("ひみつ だよ＠ささやき>まほこ");
+  expect(say(readText(other.text, offers, other))).toBe('whisper {"to":"まほこ","text":"ひみつ だよ"}');
+  expect(press("ひみつ＠ささやき>", "まほこ")?.text).toBe("ひみつ＠ささやき>まほこ");
+  const spaced = press("ひみつ＠ささやき>ナイト", "a b")!;
+  expect(say(readText(spaced.text, offers, spaced))).toBe('whisper {"to":"a b","text":"ひみつ"}');
+});
+
+test("the target alone is replaced, however the command was written", () => {
+  const press = (text: string, name: string, value?: unknown) => aim(text, offers, { name, value })?.text;
+  expect(press("＠こうげき スライムA", "スライムB", "b")).toBe("＠こうげき>スライムB");
+  expect(press("＠おくる>やくそう まほこ", "ナイト")).toBe("＠おくる>やくそう ナイト");
+  expect(press("＠おくる>100 まほこ", "ナイト")).toBe("＠おくる>100 ナイト");
+  const odd = aim("＠ささやき", offers, { name: "a>b c" })!;
+  expect(say(readText(`${odd.text} `, offers, odd))).toBe("text!"); // a space is not yet a word
+});

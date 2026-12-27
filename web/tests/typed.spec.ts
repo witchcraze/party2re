@@ -340,3 +340,61 @@ test("pressing a foe attacks it, by any name, and another one takes its place", 
   await expect(box(page)).toHaveValue("");
   expect(commands(calls).map(({ params }) => [(params as Record<string, unknown>).operation, (params as Record<string, unknown>).target_id])).toEqual([["attack", "foe-b"], ["magic", "foe-a"]]);
 });
+
+test("collecting money at the Depot is written and sent like any other command", async ({ page }) => {
+  const withdraw = verb("ひきだす", offer("depot_withdraw", "ひきだす", { item_id: text }, []), "economy");
+  const depot = town({ scene: { location_id: "depot", kind: "facility", title: "預かり所", data: { items: [{ id: "i1", definition_id: "item-001", name: "やくそう", custom_name: "", quantity: 1, enhancement_level: 0 }], pending_remittances: [{ amount: 5 }], item_count: 1, capacity: 5, ex_depot: 0 } as never }, available_actions: [withdraw, say] });
+  const calls = await enterPlay(page, { [actionKey]: done("depot_withdraw", depot) }, depot);
+  await page.locator("#actions").getByRole("button").first().click();
+  await expect(box(page)).toHaveValue("＠ひきだす");
+  await page.locator("#say [type=submit]").click();
+  await expect(box(page)).toHaveValue("");
+  expect(commands(calls)).toEqual([{ action: "depot_withdraw", params: {} }]);
+});
+
+test("words already written survive every press", async ({ page }) => {
+  await enterPlay(page, {}, crowded);
+  await box(page).fill("ひみつ");
+  await page.locator("#place-log .who").click();
+  await who(page, "まほこ").click();
+  await expect(box(page)).toHaveValue("ひみつ＠ささやき>まほこ"); // the wrong person was pressed first
+  for (const words of ["これ＠かう>ヒノキの棒", "＠町娘 こんにちは"]) {
+    await box(page).fill(words);
+    await who(page, "@ブッキー").click();
+    await expect(box(page)).toHaveValue(words);
+  }
+});
+
+test("a refresh keeps what was pressed and drops what is no longer offered", async ({ page }) => {
+  const odd = { ...products[1]!, id: "w3", name: "竹の槍", select_params: { target_kind: "item", target_id: "w3" }, purchase_params: { item_definition_id: "w3" } };
+  const stall = (actions = [buy, whisper, ...inspect, visit, say], wait = 0) => shop(actions, { character: { action_wait_ms: wait }, scene: { members: [person("まほこ")], data: { items: [...products, odd], batch_items: [], held: [] } as never } });
+  const calls = await enterPlay(page, { [actionKey]: done("shop_purchase", stall()), [contextKey]: [{ status: 200, json: { ...stall(), scene: { ...stall().scene, title: "べつの名前" } } }, { status: 200, json: stall([whisper, ...inspect, say]) }, { status: 200, json: stall([say], 60_000) }] }, stall());
+  const refresh = async () => {
+    const read = page.waitForResponse((r) => r.url().endsWith("/context"));
+    await page.locator("#play-reload").dispatchEvent("click");
+    await read;
+    await expect(page.locator("#play-reload")).toBeEnabled();
+  };
+  await page.locator("#actions").getByRole("button", { name: /^竹の槍/ }).last().click();
+  await refresh();
+  await expect(hint(page)).toHaveText("送ると実行します。");
+  await page.locator("#say [type=submit]").click();
+  await expect(box(page)).toHaveValue("");
+  expect(commands(calls)).toEqual([{ action: "shop_purchase", params: { shop_type: "weapon", item_definition_id: "w3" } }]);
+  await who(page, "まほこ").click();
+  await expect(picks(page)).toHaveCount(3);
+  await refresh();
+  await expect(picks(page)).toHaveText(["＠ささやき", "＠しらべる"]);
+  await expect(picks(page).first()).toHaveAttribute("aria-pressed", "true");
+  await refresh();
+  await expect(picks(page).filter({ hasText: "しらべる" })).toHaveCount(0);
+});
+
+test("during the wait a press names the command it would be", async ({ page }) => {
+  await enterPlay(page, {}, { ...crowded, character: { ...crowded.character, action_wait_ms: 60_000 }, available_actions: [say] });
+  await who(page, "@ブッキー").click();
+  await expect(box(page)).toHaveValue("＠はなす");
+  await expect(hint(page)).toHaveText("次の行動まで、コマンドは送れません。");
+  await who(page, "まほこ").click(); // what a press wrote, the next press replaces
+  await expect(box(page)).toHaveValue("＠ささやき>まほこ ");
+});

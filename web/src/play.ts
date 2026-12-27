@@ -85,6 +85,7 @@ let shownPlace: string | undefined; // the place whose commands are drawn; anoth
 let told: { outcome: Outcome | undefined; language: Language } | undefined; // the result last drawn
 let commandsHere: Offer[] = []; // what the box can run now
 let bound: Bound | undefined; // what was chosen from a list for the text in the box
+let pressed = ""; // what a press last wrote, which the next one may replace
 let beside: { text: string; picks: Pick[] } | undefined; // what else can be done with the person just pressed
 let asked: Action | undefined; // the command whose form the box opened
 const sources = new WeakMap<Offer, Action>(); // which offered command each of the box's commands is
@@ -280,16 +281,24 @@ function pressWho({ name = "", value, kind = "" }: DOMStringMap): void {
   const aimed = aim(text, commandsHere, target, bound);
   if (aimed) return choose({ text: "", name, bound: aimed });
   const options = dealings(target, kind);
+  const read = readText(text, commandsHere);
   const whisper = options.find(({ offer }) => offer.action === "place_whisper");
-  // Words already written are never replaced: they become a whisper, in the original's order, or are left alone.
-  if (readText(text, commandsHere).kind === "speech") {
-    if (whisper) write(`${text}＠${whisper.offer.names[0]}>${name}`);
+  if (read.kind === "speech" && whisper) {
+    // Words already written become a whisper, in the original's order.
+    const verb = whisper.offer.names[0];
+    const chosen = aim(`${text}＠${verb}>`, commandsHere, target);
+    write(chosen?.text ?? text, chosen);
     return rest(false);
   }
+  // Other words, a command inside them or one that is not known here are the player's own and stay.
+  const known = !["speech", "held"].includes(read.kind) && !(read.kind === "pick" && !read.picks.length && read.of === undefined);
+  if (text.trim() && text !== pressed && !known) return rest(false);
   const chosen = options[0];
   beside = chosen && { text: chosen.text, picks: options.map((option) => ({ text: `＠${option.offer.names[0]}`, name, bound: option })) };
   // During the wait nothing is offered; the box then says so.
-  write(chosen?.text ?? `＠${kind === "player" ? "ささやき" : "こうげき"}>${name}`, chosen);
+  const usual = { player: `＠ささやき>${name} `, npc: "＠はなす", box: `＠しらべる>${name}` }[kind] ?? `＠こうげき>${name}`;
+  pressed = chosen?.text ?? usual;
+  write(pressed, chosen);
   rest(false);
 }
 
@@ -400,6 +409,7 @@ export function closePlay(): void {
   commandsHere = [];
   box().value = "";
   bound = beside = undefined;
+  pressed = "";
 }
 
 export function initPlay(onRender: () => void, onSessionEnded: () => void): void {
@@ -954,7 +964,15 @@ function renderScene(scene: Context["scene"]): void {
     });
     byId("actions").replaceChildren(...[...own, previousPage(scene), ...generic].filter((node) => node !== undefined));
     commandsHere = readCommands(context!.available_actions, extra);
-    bound = bound && rebind(bound);
+    const kept = bound && rebind(bound);
+    if (beside) {
+      const picks = beside.picks.flatMap((pick) => {
+        const again = pick.bound === bound ? kept : rebind(pick.bound);
+        return again ? [{ ...pick, bound: again }] : [];
+      });
+      beside = { ...beside, picks };
+    }
+    bound = kept;
   }
   const place = `${scene.kind}/${scene.location_id}`;
   const moved = place !== shownPlace;

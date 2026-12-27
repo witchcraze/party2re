@@ -160,6 +160,16 @@ function decide(hits: { offer: Offer; tail: string; name: string }[]): Reading {
   return list(fitting.map(({ offer }) => offer));
 }
 
+/** The original's order, 本文＠ささやき>名前, for a command that takes someone and then words. */
+function wordsFirst(line: string, at: number, hits: { offer: Offer; tail: string; name: string }[]) {
+  for (const { offer, tail, name } of hits) {
+    const [to, words, ...others] = offer.slots?.({}) ?? [];
+    if (!to || words?.kind !== "words" || others.length || !equal(tail).startsWith(">")) continue;
+    return { offer, name, to, words, said: line.slice(0, at).trim(), target: tail.slice(1).trim() };
+  }
+  return undefined;
+}
+
 export function readText(text: string, offers: Offer[], bound?: Bound): Reading {
   if (!text.trim()) return { kind: "empty" };
   // Typed letter by letter, a password would otherwise become part of the name or of what was chosen.
@@ -168,7 +178,7 @@ export function readText(text: string, offers: Offer[], bound?: Bound): Reading 
   if (secret) return { kind: "form", offer: secret.offer, keep: `＠${secret.name}` };
   if (bound && text.startsWith(bound.text)) {
     const chosen = inputs(bound, text.slice(bound.text.length));
-    if (text === bound.text || (chosen.kind !== "extra" && chosen.kind !== "missing")) return chosen;
+    if (!text.slice(bound.text.length).trim() || (chosen.kind !== "extra" && chosen.kind !== "missing")) return chosen;
     // Added text can also turn the chosen name into a longer one.
     const typed = readText(text, offers);
     return chosen.kind === "extra" || typed.kind === "ready" ? typed : chosen;
@@ -185,15 +195,10 @@ export function readText(text: string, offers: Offer[], bound?: Bound): Reading 
   for (let i = folded.text.indexOf("@"); i > 0; i = folded.text.indexOf("@", i + 1)) {
     const command = line.slice(folded.from[i + 1]);
     const hits = named(command, offers);
-    // The original writes the words first: 本文＠ささやき>名前.
-    for (const { offer, tail } of hits) {
-      const [to, words, ...others] = offer.slots?.({}) ?? [];
-      if (!to || words?.kind !== "words" || others.length || !equal(tail).startsWith(">")) continue;
-      const target = tail.slice(1).trim();
-      const taken = target ? take(to, target) : undefined;
-      if (taken && "value" in taken && !taken.rest.trim()) {
-        return { kind: "ready", offer, params: { [to.name]: taken.value, [words.name]: line.slice(0, folded.from[i]).trim() } };
-      }
+    const whispered = wordsFirst(line, folded.from[i]!, hits);
+    if (whispered?.target) {
+      const taken = take(whispered.to, whispered.target);
+      if (taken && "value" in taken && !taken.rest.trim()) return { kind: "ready", offer: whispered.offer, params: { [whispered.to.name]: taken.value, [whispered.words.name]: whispered.said } };
     }
     if (hits.length || /^@[^\s@>]+>/.test(folded.text.slice(i))) return { kind: "held" };
   }
@@ -203,28 +208,51 @@ export function readText(text: string, offers: Offer[], bound?: Bound): Reading 
 /** What a list's row or button writes: the command with these values, whatever the name shown for them contains. */
 export function written(offer: Offer, params: Record<string, unknown>, shown: string): Bound {
   const slot = offer.slots?.({}).find((s) => s.name in params);
-  const name = slot?.rows.find((row) => row.value === params[slot.name])?.name ?? shown;
-  return { ...start(offer), ...(slot && { text: `＠${offer.names[0]}>${name}` }), params };
+  if (!slot) return { text: `＠${offer.names[0]}`, offer, params: {} };
+  const value = params[slot.name];
+  const name = slot.kind === "number" ? String(value) : (slot.rows.find((row) => row.value === value)?.name ?? shown);
+  return { text: `＠${offer.names[0]}>${name}`, offer, params: { [slot.name]: value } };
 }
 
-/** One command aimed at what was pressed: with its name where it takes one, else alone. */
-export function toward(offer: Offer, target: Target): Bound {
-  const slot = offer.slots?.({}).find((s) => s.kind === "who" || s.rows.some((row) => row.value === target.value));
-  return slot ? settle({ text: `＠${offer.names[0]}>`, offer, params: {} }, slot, target.name, slot.kind === "who" ? target.name : target.value) : start(offer);
+const takes = (slot: Slot, target: Target): Row | undefined =>
+  slot.kind === "who" ? { value: target.name, name: target.name, text: "" } : slot.rows.find((row) => (target.value === undefined ? equal(row.name) === equal(target.name) : row.value === target.value));
+
+/** One command aimed at what was pressed: with its name where it takes one, else alone. What was already given for its other inputs stays. */
+export function toward(offer: Offer, target: Target, given: Record<string, unknown> = {}): Bound {
+  let settled: Bound = { text: `＠${offer.names[0]}>`, offer, params: {} };
+  let aimed = false;
+  for (;;) {
+    const slot: Slot | undefined = offer.slots?.(settled.params).find((s) => !(s.name in settled.params));
+    const row: Row | undefined = slot && !aimed ? takes(slot, target) : undefined;
+    const old = slot && slot.name in given ? given[slot.name] : undefined;
+    if (!slot || (!row && old === undefined)) break;
+    aimed ||= row !== undefined;
+    const { value, name } = row ?? { value: old, name: slot.rows.find((r) => r.value === old)?.name ?? String(old) };
+    const gap = Object.keys(settled.params).length && !settled.text.endsWith(" ") ? " " : "";
+    settled = settle({ ...settled, text: settled.text + gap }, slot, name, value);
+  }
+  return aimed ? settled : { text: `＠${offer.names[0]}`, offer, params: {} };
 }
 
 /** The text's command aimed at what was pressed, in place of any target it has; words already written stay. Undefined when it takes no such target. */
 export function aim(text: string, offers: Offer[], target: Target, bound?: Bound): Bound | undefined {
-  const at = (reading: Reading): Bound | undefined => {
-    if (reading.kind === "pick") return reading.picks.find((pick) => (target.value !== undefined && Object.values(pick.bound.params).includes(target.value)) || equal(pick.name) === equal(target.name))?.bound;
-    return reading.kind === "missing" && reading.slot.kind === "who" ? settle(reading.settled, reading.slot, target.name, target.name) : undefined;
-  };
   const reading = readText(text, offers, bound);
-  const next = at(reading);
-  if (next || after(text.trimStart(), "＠", true) === undefined) return next;
-  const command = text.slice(0, fold(text).from[(fold(text).text + ">").indexOf(">")]);
-  const again = at(readText(`${command}>`, offers));
-  const slot = again?.offer.slots!(again.params).find((s) => s.kind === "words" && !(s.name in again.params));
-  const words = slot && reading.kind === "ready" ? reading.params[slot.name] : undefined;
-  return again && (typeof words === "string" ? { ...again, text: `${again.text.trimEnd()} ${words}`, params: { ...again.params, [slot!.name]: words } } : again);
+  if (reading.kind === "pick") {
+    const pick = reading.picks.find(({ name, bound: { params } }) => (target.value === undefined ? equal(name) === equal(target.name) : Object.values(params).includes(target.value)));
+    if (reading.of !== undefined && pick) return pick.bound;
+  }
+  if (reading.kind === "missing" && reading.slot.kind === "who") return settle(reading.settled, reading.slot, target.name, target.name);
+  const line = text.trimStart();
+  const { text: folded, from } = fold(line);
+  if (!folded.startsWith("@")) {
+    for (let i = folded.indexOf("@"); i > 0; i = folded.indexOf("@", i + 1)) {
+      const whispered = wordsFirst(line, from[i]!, named(line.slice(from[i + 1]), offers));
+      const row = whispered && takes(whispered.to, target);
+      if (whispered && row) return { text: `${line.slice(0, from[i])}＠${whispered.name}>${row.name}`, offer: whispered.offer, params: { [whispered.to.name]: row.value, [whispered.words.name]: whispered.said } };
+    }
+    return undefined;
+  }
+  const given = reading.kind === "ready" ? reading.params : {};
+  const own = reading.kind === "ready" ? [reading.offer] : [];
+  return [...own, ...named(line.slice(from[1]), offers).map((hit) => hit.offer)].map((offer) => toward(offer, target, given)).find(({ params }) => Object.keys(params).length > 0);
 }
