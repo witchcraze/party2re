@@ -100,6 +100,17 @@ func (r *memoryCharRepo) FindByID(_ context.Context, id string) (corecharacter.C
 	return c, nil
 }
 
+func (r *memoryCharRepo) FindByName(_ context.Context, name string) (corecharacter.Character, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, c := range r.characters {
+		if c.Name == name {
+			return c, nil
+		}
+	}
+	return corecharacter.Character{}, corecharacter.ErrNotFound
+}
+
 func (r *memoryCharRepo) FindByIDForUpdate(ctx context.Context, id string) (corecharacter.Character, error) {
 	return r.FindByID(ctx, id)
 }
@@ -786,7 +797,7 @@ func TestSendMoneyAndItem(t *testing.T) {
 	service, _ := newDepotTestService(depotRepo, charRepo, invRepo, txProv, WithRemittanceRepository(depotRepo))
 
 	// Send money
-	_, err := service.SendMoney(ctx, sender.ID, recipient.ID, 300)
+	_, err := service.SendMoney(ctx, sender.ID, recipient.Name, 300)
 	if err != nil {
 		t.Fatalf("SendMoney error: %v", err)
 	}
@@ -798,7 +809,7 @@ func TestSendMoneyAndItem(t *testing.T) {
 	}
 
 	// Send item
-	_, err = service.SendItem(ctx, sender.ID, recipient.ID, sword.ID)
+	_, err = service.SendItem(ctx, sender.ID, recipient.Name, sword.ID)
 	if err != nil {
 		t.Fatalf("SendItem error: %v", err)
 	}
@@ -838,11 +849,11 @@ func TestSendToFullRecipientDepotIsRejected(t *testing.T) {
 	_ = depotRepo.Save(ctx, full)
 	service, _ := newDepotTestService(depotRepo, charRepo, invRepo, &memoryTxProvider{}, WithRemittanceRepository(depotRepo))
 
-	if _, err := service.SendMoney(ctx, sender.ID, recipient.ID, 100); !errors.Is(err, ErrRecipientDepotFull) {
+	if _, err := service.SendMoney(ctx, sender.ID, recipient.Name, 100); !errors.Is(err, ErrRecipientDepotFull) {
 		t.Fatalf("gold to full depot: %v", err)
 	}
 	// item-001 already has a stack, which does not bypass the check.
-	if _, err := service.SendItem(ctx, sender.ID, recipient.ID, herb.ID); !errors.Is(err, ErrRecipientDepotFull) {
+	if _, err := service.SendItem(ctx, sender.ID, recipient.Name, herb.ID); !errors.Is(err, ErrRecipientDepotFull) {
 		t.Fatalf("stackable item to full depot: %v", err)
 	}
 	upSender, _ := charRepo.FindByID(ctx, sender.ID)

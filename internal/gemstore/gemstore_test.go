@@ -78,6 +78,17 @@ func (m *mockCharacterRepo) FindByID(ctx context.Context, id string) (corecharac
 	return c, nil
 }
 
+func (m *mockCharacterRepo) FindByName(_ context.Context, name string) (corecharacter.Character, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	for _, c := range m.characters {
+		if c.Name == name {
+			return c, nil
+		}
+	}
+	return corecharacter.Character{}, corecharacter.ErrNotFound
+}
+
 func (m *mockCharacterRepo) FindByIDForUpdate(ctx context.Context, id string) (corecharacter.Character, error) {
 	return m.FindByID(ctx, id)
 }
@@ -323,11 +334,11 @@ func TestGemStore_SendGem(t *testing.T) {
 	charRepo := newMockCharacterRepo()
 
 	char1 := corecharacter.Character{ID: "char_1", PlayerID: "p1", Name: "Sender", JobLevel: 10, Money: 1000}
-	char2 := corecharacter.Character{ID: "char_2", PlayerID: "p2", Name: "Recipient", JobLevel: 10, Money: 1000}
+	char2 := corecharacter.Character{ID: "char_2", PlayerID: "p2", Name: "Friend", JobLevel: 10, Money: 1000}
 	charRepo.characters[char1.ID] = char1
 	charRepo.characters[char2.ID] = char2
 
-	svc, err := gemstore.NewService(catalog, charRepo, gemstore.WithTransactionProvider(txtest.Passthrough{}), testGemStoreRunner(t, charRepo, txtest.Passthrough{}), gemstore.WithGemBoxRepository(newMockGemBoxRepo()))
+	svc, err := gemstore.NewService(catalog, charRepo, gemstore.WithTransactionProvider(txtest.Passthrough{}), testGemStoreRunner(t, charRepo, txtest.Passthrough{}), gemstore.WithGemBoxRepository(newMockGemBoxRepo()), gemstore.WithCharacterNames(charRepo))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -341,7 +352,7 @@ func TestGemStore_SendGem(t *testing.T) {
 		t.Fatalf("expected BuyGem success: %v", err)
 	}
 
-	res, err := svc.SendGem(ctx, "char_1", "char_2", buyRes.ItemInstance.ID)
+	res, err := svc.SendGem(ctx, "char_1", "Friend", buyRes.ItemInstance.ID)
 	if err != nil {
 		t.Fatalf("expected SendGem success, got: %v", err)
 	}

@@ -184,7 +184,7 @@ func TestInheritedSubjectSceneViewsTheParentSubject(t *testing.T) {
 	owned := func(_ context.Context, actor, target string) (bool, error) { return actor == target, nil }
 	s := NewService(r, r, r, WithNavigation(store, SceneDefinition{ID: "town"},
 		SceneDefinition{ID: "home", Parent: "town", SubjectKind: "home", SubjectAvailable: available, SubjectOwned: owned},
-		SceneDefinition{ID: "record", Parent: "home", InheritsSubject: true}))
+		SceneDefinition{ID: "record", Parent: "home", InheritsSubject: true}), WithCharacterNames(ownerNames{"other": "other"}))
 	visited := Subject{Kind: "home", ID: "other"}
 	for _, step := range []func() (Selection, error){
 		func() (Selection, error) { return s.EnterHome(r.ctx, "owner", "hero", "other") },
@@ -230,6 +230,39 @@ func TestInheritedSubjectRequiresASubjectParent(t *testing.T) {
 	NewService(r, r, r, WithNavigation(&navigationStore{}, SceneDefinition{ID: "town"}, SceneDefinition{ID: "record", Parent: "town", InheritsSubject: true}))
 }
 
+// ownerNames resolves names to character IDs.
+type ownerNames map[string]string
+
+func (n ownerNames) FindByName(_ context.Context, name string) (character.Character, error) {
+	if id, ok := n[name]; ok {
+		return character.Character{ID: id, Name: name}, nil
+	}
+	return character.Character{}, character.ErrNotFound
+}
+
+type nameLookup func() error
+
+func (l nameLookup) FindByName(context.Context, string) (character.Character, error) {
+	return character.Character{}, l()
+}
+
+func TestEnterHomeChecksEntryBeforeTheOwnerName(t *testing.T) {
+	r := &queryReaders{character: character.Character{ID: "hero", PlayerID: "owner"}, ctx: context.Background()}
+	failure, lookups := errors.New("db down"), 0
+	denied := true
+	store := &navigationStore{selection: Selection{Destination: "town"}}
+	s := NewService(r, r, r, WithNavigation(store, SceneDefinition{ID: "town"},
+		SceneDefinition{ID: "home", Parent: "town", CanEnter: func(context.Context, character.Character) (bool, error) { return !denied, nil }}),
+		WithCharacterNames(nameLookup(func() error { lookups++; return failure })))
+	if _, err := s.EnterHome(r.ctx, "owner", "hero", "Other"); !errors.Is(err, ErrSceneAccessDenied) || lookups != 0 {
+		t.Fatalf("refused entry = %v after %d lookups", err, lookups)
+	}
+	denied = false
+	if _, err := s.EnterHome(r.ctx, "owner", "hero", "Other"); !errors.Is(err, failure) || lookups != 1 || store.selection.Destination != "town" {
+		t.Fatalf("failed lookup = %v after %d lookups, at %+v", err, lookups, store.selection)
+	}
+}
+
 func TestEnterHomeVisitsKnownAndFallsBackToOwn(t *testing.T) {
 	r := &queryReaders{character: character.Character{ID: "hero", PlayerID: "owner"}, ctx: context.Background()}
 	store := &navigationStore{selection: Selection{Destination: "town"}}
@@ -239,23 +272,27 @@ func TestEnterHomeVisitsKnownAndFallsBackToOwn(t *testing.T) {
 			SubjectAvailable: func(_ context.Context, _, target string) (bool, error) {
 				return target == "other" || target == "hero", readErr
 			},
-			SubjectOwned: func(_ context.Context, actor, target string) (bool, error) { return actor == target, nil }}))
+			SubjectOwned: func(_ context.Context, actor, target string) (bool, error) { return actor == target, nil }}),
+		WithCharacterNames(ownerNames{"Hero": "hero", "Other": "other", "Banned": "banned"}))
 	// scene_select is no longer offered or admitted for home.
 	got, err := s.Query(r.ctx, "hero", "owner")
 	if err != nil || !slices.Contains(s.sceneActions(got.Navigation), "scene_home") {
 		t.Fatalf("town should offer scene_home: %v %v", got.Navigation, err)
 	}
-	if _, err := s.EnterHome(r.ctx, "owner", "hero", "other"); err != nil || store.selection != (Selection{Destination: "home", Subject: Subject{Kind: "home", ID: "other"}}) {
+	if _, err := s.EnterHome(r.ctx, "owner", "hero", "Other"); err != nil || store.selection != (Selection{Destination: "home", Subject: Subject{Kind: "home", ID: "other"}}) {
 		t.Fatalf("known target: %v %+v", err, store.selection)
 	}
-	if _, err := s.EnterHome(r.ctx, "owner", "hero", "hero"); err != nil || store.selection != (Selection{Destination: "home"}) {
+	if _, err := s.EnterHome(r.ctx, "owner", "hero", "Hero"); err != nil || store.selection != (Selection{Destination: "home"}) {
 		t.Fatalf("own target: %v %+v", err, store.selection)
 	}
-	if _, err := s.EnterHome(r.ctx, "owner", "hero", ""); err != nil || store.selection != (Selection{Destination: "home"}) {
-		t.Fatalf("empty target: %v %+v", err, store.selection)
+	for _, name := range []string{"Nobody", "bad name!", ""} {
+		store.selection = Selection{Destination: "town"}
+		if _, err := s.EnterHome(r.ctx, "owner", "hero", name); err != nil || store.selection != (Selection{Destination: "home"}) {
+			t.Fatalf("unknown owner %q: %v %+v", name, err, store.selection)
+		}
 	}
-	if _, err := s.EnterHome(r.ctx, "owner", "hero", "missing"); err != nil || store.selection != (Selection{Destination: "home"}) {
-		t.Fatalf("missing target: %v %+v", err, store.selection)
+	if _, err := s.EnterHome(r.ctx, "owner", "hero", "Banned"); err != nil || store.selection != (Selection{Destination: "home"}) {
+		t.Fatalf("unavailable home: %v %+v", err, store.selection)
 	}
 	if _, err := s.Select(r.ctx, "owner", "hero", Subject{Kind: "home", ID: "other"}); !errors.Is(err, ErrInvalidSelection) {
 		t.Fatalf("Select must reject home: %v", err)
@@ -265,7 +302,7 @@ func TestEnterHomeVisitsKnownAndFallsBackToOwn(t *testing.T) {
 		t.Fatalf("home actions: %v %v", s.sceneActions(got.Navigation), err)
 	}
 	readErr = errors.New("db down")
-	if _, err := s.EnterHome(r.ctx, "owner", "hero", "other"); !errors.Is(err, readErr) {
+	if _, err := s.EnterHome(r.ctx, "owner", "hero", "Other"); !errors.Is(err, readErr) {
 		t.Fatalf("subject error hidden: %v", err)
 	}
 }

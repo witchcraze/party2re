@@ -98,6 +98,7 @@ type Receipt struct {
 	Depot
 	ItemName      string // deposited, withdrawn or sent definition
 	ReturnedName  string // withdrawal: the hand occupant returned to storage
+	RecipientID   string
 	RecipientName string
 	// Registered names the held items this withdrawal newly entered in the item collection.
 	Registered []string

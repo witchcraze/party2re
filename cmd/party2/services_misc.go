@@ -106,6 +106,7 @@ func newMiscServices(
 		monster.WithTransactionProvider(core.txProvider),
 		monster.WithHomeCompanionStore(homeMemberRepo),
 		monster.WithSpeciesCatalog(species),
+		monster.WithCharacterNames(core.characterNames()),
 	)
 	if err != nil {
 		return nil, err

@@ -15,7 +15,7 @@ import (
 func TestHomePlaceLogAndMembersAreScopedToObservedOwner(t *testing.T) {
 	log := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
 	members := &fakePlaceMembers{byPlace: map[placelog.Place][]placelog.Member{}}
-	options := []Option{WithPlaceLog(log), WithPlaceMembers(members), WithCharacterNames(fakeCharacterNames{"Hero": "hero"})}
+	options := []Option{WithPlaceLog(log), WithPlaceMembers(members), WithSpeechNames(fakeCharacterNames{"Hero": "hero"})}
 	f, store, router := homeSceneRouter(t, options...)
 	f.char.Color = "#123456"
 	f.pets = map[string][]home.HomePet{

@@ -1,6 +1,9 @@
 package depot
 
-import "github.com/witchcraze/party2re/internal/economy"
+import (
+	"github.com/witchcraze/party2re/internal/economy"
+	"github.com/witchcraze/party2re/internal/placelog"
+)
 
 func WithTransactionRunner(runner TransactionRunner) Option {
 	return func(s *Service) { s.runner = runner }
@@ -15,5 +18,9 @@ func newDepotTestService(repo Repository, chars CharacterRepository, inv Invento
 	if err != nil {
 		return nil, err
 	}
-	return NewService(repo, chars, inv, append([]Option{WithTransactionProvider(tx), WithEconomy(eco)}, opts...)...)
+	base := []Option{WithTransactionProvider(tx), WithEconomy(eco)}
+	if names, ok := chars.(placelog.CharacterNameLookup); ok {
+		base = append(base, WithCharacterNames(names))
+	}
+	return NewService(repo, chars, inv, append(base, opts...)...)
 }

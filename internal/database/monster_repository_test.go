@@ -29,7 +29,7 @@ func openMonsterTestDB(t *testing.T) (*sql.DB, *CharacterRepository, *MonsterRep
 	if err != nil {
 		t.Fatalf("NewMonsterRepository: %v", err)
 	}
-	svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(NewTransactionProvider(db)))
+	svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(NewTransactionProvider(db)), monster.WithCharacterNames(charRepo))
 	if err != nil {
 		t.Fatalf("monster.NewService: %v", err)
 	}
@@ -91,7 +91,7 @@ func TestMonsterService_SQL_LocationAndOwnershipMatrix(t *testing.T) {
 	if _, _, err := svc.Rename(ctx, c1.ID, homePet.ID, "改名不可"); !errors.Is(err, monster.ErrInvalidLocation) {
 		t.Fatalf("Rename home pet: got %v, want %v", err, monster.ErrInvalidLocation)
 	}
-	if _, err := svc.SendMonster(ctx, c1.ID, c2.ID, homePet.ID); !errors.Is(err, monster.ErrInvalidLocation) {
+	if _, _, err := svc.SendMonster(ctx, c1.ID, c2.Name, homePet.ID); !errors.Is(err, monster.ErrInvalidLocation) {
 		t.Fatalf("SendMonster home pet: got %v, want %v", err, monster.ErrInvalidLocation)
 	}
 	if _, err := svc.ReleaseMonster(ctx, c1.ID, homePet.ID); !errors.Is(err, monster.ErrInvalidLocation) {
@@ -113,7 +113,7 @@ func TestMonsterService_SQL_LocationAndOwnershipMatrix(t *testing.T) {
 	if _, _, err := svc.Rename(ctx, c2.ID, c1BoxMonster.ID, "他箱"); !errors.Is(err, monster.ErrForbidden) {
 		t.Fatalf("Rename unowned box monster: got %v, want %v", err, monster.ErrForbidden)
 	}
-	if _, err := svc.SendMonster(ctx, c2.ID, c1.ID, c1BoxMonster.ID); !errors.Is(err, monster.ErrForbidden) {
+	if _, _, err := svc.SendMonster(ctx, c2.ID, c1.Name, c1BoxMonster.ID); !errors.Is(err, monster.ErrForbidden) {
 		t.Fatalf("SendMonster unowned box monster: got %v, want %v", err, monster.ErrForbidden)
 	}
 	if _, err := svc.ReleaseMonster(ctx, c2.ID, c1BoxMonster.ID); !errors.Is(err, monster.ErrForbidden) {
@@ -130,11 +130,11 @@ func TestMonsterService_SQL_LocationAndOwnershipMatrix(t *testing.T) {
 	}
 
 	// Send c1 -> c2 (now c1 box has 49, c2 box has 1)
-	if _, err := svc.SendMonster(ctx, c1.ID, c2.ID, c1BoxMonster.ID); err != nil {
+	if _, _, err := svc.SendMonster(ctx, c1.ID, c2.Name, c1BoxMonster.ID); err != nil {
 		t.Fatalf("SendMonster c1 -> c2: %v", err)
 	}
 	// Send back c2 -> c1 (covers reverse character lock order)
-	if _, err := svc.SendMonster(ctx, c2.ID, c1.ID, c1BoxMonster.ID); err != nil {
+	if _, _, err := svc.SendMonster(ctx, c2.ID, c1.Name, c1BoxMonster.ID); err != nil {
 		t.Fatalf("SendMonster c2 -> c1: %v", err)
 	}
 	// Release from c1 box
@@ -160,6 +160,7 @@ func TestMonsterService_SQL_BoxEntryOrder(t *testing.T) {
 		monRepo,
 		monster.WithTransactionProvider(NewTransactionProvider(db)),
 		monster.WithHomeCompanionStore(homeMemberRepo),
+		monster.WithCharacterNames(charRepo),
 	)
 	if err != nil {
 		t.Fatalf("monster.NewService: %v", err)
@@ -214,7 +215,7 @@ func TestMonsterService_SQL_BoxEntryOrder(t *testing.T) {
 	if err := monRepo.Save(ctx, older); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.SendMonster(ctx, alice.ID, bob.ID, older.ID); err != nil {
+	if _, _, err := svc.SendMonster(ctx, alice.ID, bob.Name, older.ID); err != nil {
 		t.Fatalf("SendMonster alice -> bob: %v", err)
 	}
 
@@ -231,7 +232,7 @@ func TestMonsterService_SQL_BoxEntryOrder(t *testing.T) {
 	}
 
 	// Self gift moves selected entry to the end.
-	if _, err := svc.SendMonster(ctx, bob.ID, bob.ID, first.ID); err != nil {
+	if _, _, err := svc.SendMonster(ctx, bob.ID, bob.Name, first.ID); err != nil {
 		t.Fatalf("SendMonster self: %v", err)
 	}
 	if got, want := boxIDs(reloadedRepo, bob.ID), []string{second.ID, older.ID, first.ID}; !slices.Equal(got, want) {
@@ -281,8 +282,8 @@ func TestMonsterService_SQL_BoxEntryOrder(t *testing.T) {
 		}
 	}
 	beforeFull := boxIDs(reloadedRepo, bob.ID)
-	if _, err := svc.SendMonster(ctx, bob.ID, bob.ID, older.ID); !errors.Is(err, monster.ErrRecipientBoxFull) {
-		t.Fatalf("self gift at capacity = %v, want ErrRecipientBoxFull", err)
+	if _, _, err := svc.SendMonster(ctx, bob.ID, bob.Name, older.ID); !errors.Is(err, monster.RecipientBoxFullError{Name: bob.Name}) {
+		t.Fatalf("self gift at capacity = %v, want RecipientBoxFullError", err)
 	}
 	if got := boxIDs(reloadedRepo, bob.ID); !slices.Equal(got, beforeFull) {
 		t.Fatalf("order changed after full self gift: %v != %v", got, beforeFull)
@@ -314,7 +315,7 @@ func TestMonsterService_SQL_ConcurrencyStress(t *testing.T) {
 		}
 
 		res := RunConcurrentStressTest(t, cfg, func(_, _ int) error {
-			_, err := svc.SendMonster(ctx, actor.ID, actor.ID, inst.ID)
+			_, _, err := svc.SendMonster(ctx, actor.ID, actor.Name, inst.ID)
 			return err
 		})
 		if res.Failures != 0 {
@@ -400,7 +401,7 @@ func TestMonsterService_SQL_ConcurrencyStress(t *testing.T) {
 			instID := monsters[idx].ID
 
 			if (workerID+op)%2 == 0 {
-				_, err := svc.SendMonster(ctx, c1.ID, c2.ID, instID)
+				_, _, err := svc.SendMonster(ctx, c1.ID, c2.Name, instID)
 				if err == nil {
 					sentToC2[idx].Add(1)
 					return nil
@@ -412,7 +413,7 @@ func TestMonsterService_SQL_ConcurrencyStress(t *testing.T) {
 				return err
 			}
 
-			_, err := svc.SendMonster(ctx, c1.ID, c3.ID, instID)
+			_, _, err := svc.SendMonster(ctx, c1.ID, c3.Name, instID)
 			if err == nil {
 				sentToC3[idx].Add(1)
 				return nil
@@ -514,7 +515,7 @@ func TestMonsterService_SQL_ConcurrencyStress(t *testing.T) {
 			instID := monsters[idx].ID
 
 			if (workerID+op)%2 == 0 {
-				_, err := svc.SendMonster(ctx, sender.ID, recipient.ID, instID)
+				_, _, err := svc.SendMonster(ctx, sender.ID, recipient.Name, instID)
 				if err == nil {
 					sentFlags[idx].Add(1)
 					return nil
@@ -642,12 +643,12 @@ func TestMonsterService_SQL_ConcurrencyStress(t *testing.T) {
 		var rejectedFull atomic.Int32
 
 		res := RunConcurrentStressTest(t, cfg, func(workerID, op int) error {
-			_, err := svc.SendMonster(ctx, senders[workerID].ID, recipient.ID, contenderMonsters[workerID][op].ID)
+			_, _, err := svc.SendMonster(ctx, senders[workerID].ID, recipient.Name, contenderMonsters[workerID][op].ID)
 			if err == nil {
 				accepted.Add(1)
 				return nil
 			}
-			if errors.Is(err, monster.ErrRecipientBoxFull) {
+			if errors.Is(err, monster.RecipientBoxFullError{Name: recipient.Name}) {
 				rejectedFull.Add(1)
 				return nil
 			}
@@ -683,7 +684,7 @@ func TestMonsterService_SQL_ConcurrencyStress(t *testing.T) {
 		if int64(totalSenderRemaining) != res.TotalOps-1 {
 			t.Fatalf("remaining sender monsters = %d, want %d", totalSenderRemaining, res.TotalOps-1)
 		}
-		t.Logf("LastSlotCapacityRace completed: %d contenders, 1 accepted, %d rejected with ErrRecipientBoxFull in %v",
+		t.Logf("LastSlotCapacityRace completed: %d contenders, 1 accepted, %d rejected with RecipientBoxFullError in %v",
 			res.TotalOps, rejectedFull.Load(), res.Duration)
 	})
 }

@@ -20,7 +20,7 @@ func TestSceneCommandsQueryOnlyForPreflightAndRefresh(t *testing.T) {
 	} {
 		t.Run(tc.action, func(t *testing.T) {
 			log := &fakePlaceLog{}
-			f, store, _, router := secretShopSceneRouterWith(t, []Option{WithPlaceLog(log), WithCharacterNames(fakeCharacterNames{"Bob": "bob"})})
+			f, store, _, router := secretShopSceneRouterWith(t, []Option{WithPlaceLog(log), WithSpeechNames(fakeCharacterNames{"Bob": "bob"})})
 			store.selection = playercontext.Selection{Destination: tc.destination}
 			f.char.JobLevel = 7
 			status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"`+tc.action+`","params":`+tc.params+`}`, nil)

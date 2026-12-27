@@ -60,7 +60,7 @@ func TestSendMoneyAndItemToSelf(t *testing.T) {
 	svc.SetDeliveryNotifier(notifier)
 
 	// Send gold to self.
-	moneyReceipt, err := svc.SendMoney(ctx, actor.ID, actor.ID, 300)
+	moneyReceipt, err := svc.SendMoney(ctx, actor.ID, actor.Name, 300)
 	if err != nil {
 		t.Fatalf("SendMoney to self error: %v", err)
 	}
@@ -74,7 +74,7 @@ func TestSendMoneyAndItemToSelf(t *testing.T) {
 	}
 
 	// Send equipped customized weapon to self.
-	itemReceipt, err := svc.SendItem(ctx, actor.ID, actor.ID, sword.ID)
+	itemReceipt, err := svc.SendItem(ctx, actor.ID, actor.Name, sword.ID)
 	if err != nil {
 		t.Fatalf("SendItem to self error: %v", err)
 	}
@@ -131,10 +131,10 @@ func TestSendToOwnFullDepotIsRejected(t *testing.T) {
 	svc, _ := newDepotTestService(depots, chars, invs, &memoryTxProvider{}, WithRemittanceRepository(depots))
 	svc.SetDeliveryNotifier(notifier)
 
-	if _, err := svc.SendMoney(ctx, actor.ID, actor.ID, 100); !errors.Is(err, ErrRecipientDepotFull) {
+	if _, err := svc.SendMoney(ctx, actor.ID, actor.Name, 100); !errors.Is(err, ErrRecipientDepotFull) {
 		t.Fatalf("gold to own full depot: %v", err)
 	}
-	if _, err := svc.SendItem(ctx, actor.ID, actor.ID, herb.ID); !errors.Is(err, ErrRecipientDepotFull) {
+	if _, err := svc.SendItem(ctx, actor.ID, actor.Name, herb.ID); !errors.Is(err, ErrRecipientDepotFull) {
 		t.Fatalf("item to own full depot: %v", err)
 	}
 	upActor, _ := chars.FindByID(ctx, actor.ID)
@@ -170,7 +170,7 @@ func TestSendTransfer_SenderDepotReadOnlyWithoutForUpdate(t *testing.T) {
 	}
 
 	wantCap := CalculateCapacity(sender.JobLevel, 0, sender.OverDepot)
-	receipt, err := svc.SendMoney(ctx, sender.ID, recipient.ID, 100)
+	receipt, err := svc.SendMoney(ctx, sender.ID, recipient.Name, 100)
 	if err != nil {
 		t.Fatalf("SendMoney error: %v", err)
 	}
@@ -185,7 +185,7 @@ func TestSendTransfer_SenderDepotReadOnlyWithoutForUpdate(t *testing.T) {
 	}
 
 	depots.readIDs, depots.forUpdateIDs = nil, nil
-	receipt, err = svc.SendItem(ctx, sender.ID, recipient.ID, sword.ID)
+	receipt, err = svc.SendItem(ctx, sender.ID, recipient.Name, sword.ID)
 	if err != nil {
 		t.Fatalf("SendItem error: %v", err)
 	}

@@ -635,17 +635,18 @@ func TestSendMoneyAndItemToSelf_Integration(t *testing.T) {
 		depot.WithItemDefinitionProvider(catalog),
 		depot.WithEquipmentRepository(equipRepo),
 		depot.WithRemittanceRepository(depotRepo),
+		depot.WithCharacterNames(charRepo),
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	// Send gold to oneself.
-	if _, err := svc.SendMoney(ctx, actor.ID, actor.ID, 300); err != nil {
+	if _, err := svc.SendMoney(ctx, actor.ID, actor.Name, 300); err != nil {
 		t.Fatalf("SendMoney to self failed: %v", err)
 	}
 	// Send equipped customized weapon to oneself.
-	itemReceipt, err := svc.SendItem(ctx, actor.ID, actor.ID, sword.ID)
+	itemReceipt, err := svc.SendItem(ctx, actor.ID, actor.Name, sword.ID)
 	if err != nil {
 		t.Fatalf("SendItem to self failed: %v", err)
 	}
@@ -729,6 +730,7 @@ func TestSendToSelfConcurrentWithPeer_Integration(t *testing.T) {
 		depot.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, txProvider)),
 		depot.WithTransactionProvider(txProvider),
 		depot.WithRemittanceRepository(depotRepo),
+		depot.WithCharacterNames(charRepo),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -747,10 +749,10 @@ func TestSendToSelfConcurrentWithPeer_Integration(t *testing.T) {
 
 	res := testutil.RunConcurrentStressTest(t, testutil.GetStressConfig(), func(workerID, _ int) error {
 		if workerID%2 == 0 {
-			_, err := svc.SendMoney(ctx, selfChar.ID, selfChar.ID, 10)
+			_, err := svc.SendMoney(ctx, selfChar.ID, selfChar.Name, 10)
 			return err
 		}
-		_, err := svc.SendMoney(ctx, peerChar.ID, selfChar.ID, 10)
+		_, err := svc.SendMoney(ctx, peerChar.ID, selfChar.Name, 10)
 		return err
 	})
 	if res.Failures != 0 || res.Deadlocks != 0 {

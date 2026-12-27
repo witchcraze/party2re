@@ -16,6 +16,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/pagination"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
@@ -24,7 +25,8 @@ type homeSceneFixture struct {
 	*homeGatewayFixture
 	viewService     *home.Service
 	repo            *homeSceneRepository
-	living          []string // owner-command calls as "action actor arg"
+	names           placelog.CharacterNameLookup // letter recipients and visited owners
+	living          []string                     // owner-command calls as "action actor arg"
 	livingErr       error
 	itemResult      *home.UseHomeItemResult             // home_item_use's result; nil means a used small medal
 	talk            map[string]home.CompanionTalkResult // by home owner; absent means nobody is home
@@ -46,6 +48,10 @@ type homeSceneFixture struct {
 	imageWrites       []string
 	imageUnlockErr    error
 	imageUnlockReads  int
+}
+
+func (f *homeSceneFixture) FindByName(ctx context.Context, name string) (corecharacter.Character, error) {
+	return f.names.FindByName(ctx, name)
 }
 
 func (f *homeSceneFixture) OpenOwnRecord(ctx context.Context, playerID, actor string) (any, error) {
@@ -177,7 +183,7 @@ func homeSceneRouter(t *testing.T, options ...Option) (*homeSceneFixture, *gatew
 
 // homeSceneRouterWith also enforces the legacy action wait when wait is set.
 func homeSceneRouterWith(t *testing.T, wait bool, options ...Option) (*homeSceneFixture, *gatewayNavigationStore, http.Handler) {
-	f := &homeSceneFixture{homeGatewayFixture: newHomeGatewayFixture(t)}
+	f := &homeSceneFixture{homeGatewayFixture: newHomeGatewayFixture(t), names: fakeCharacterNames{"Hero": "hero", "Other": "other"}}
 	f.expectedContext = nil
 	f.repo = &homeSceneRepository{homeGatewayRepository: homeGatewayRepository{fixture: f.homeGatewayFixture}, letters: []home.Letter{
 		{ID: "letter-2", Content: "private letter", CreatedAt: time.Unix(2, 0)}, {ID: "letter-1", Content: "older letter", CreatedAt: time.Unix(1, 0)},
@@ -215,9 +221,9 @@ func homeSceneRouterWith(t *testing.T, wait bool, options ...Option) (*homeScene
 	if wait {
 		contextOptions = append(contextOptions, playercontext.WithActionWait(f.timers, playercontext.DefaultActionWait))
 	}
-	contextOptions = append(contextOptions, playercontext.WithEntryEffects(playercontext.EntryEffects{OpenOwnRecord: f.OpenOwnRecord}))
+	contextOptions = append(contextOptions, playercontext.WithEntryEffects(playercontext.EntryEffects{OpenOwnRecord: f.OpenOwnRecord}), playercontext.WithCharacterNames(f))
 	service := playercontext.NewService(f.homeGatewayFixture, f.gatewayFixture, f.timers, contextOptions...)
-	h, err := NewTestHandler(f.gatewayFixture, f, homeSceneAdventures{f: f}, &struct{ ShopService }{}, append([]Option{WithHome(f), WithPlayerContext(service), WithCharacterNames(fakeCharacterNames{"Hero": "hero", "Other": "other"})}, options...)...)
+	h, err := NewTestHandler(f.gatewayFixture, f, homeSceneAdventures{f: f}, &struct{ ShopService }{}, append([]Option{WithHome(f), WithPlayerContext(service)}, options...)...)
 	if err != nil {
 		t.Fatal(err)
 	}

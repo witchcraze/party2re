@@ -10,6 +10,7 @@ import (
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/economy"
+	"github.com/witchcraze/party2re/internal/placelog"
 )
 
 const (
@@ -29,7 +30,6 @@ var (
 	ErrInvalidCharacterID    = errors.New("invalid character ID")
 	ErrInvalidItemInstanceID = errors.New("invalid item instance ID")
 	ErrDepotMaxExpanded      = errors.New("depot is already at maximum expansion")
-	ErrRecipientNotFound     = errors.New("recipient character not found")
 	ErrRecipientDepotFull    = errors.New("recipient depot is at full capacity")
 	ErrEmptyItemList         = errors.New("item list cannot be empty")
 	ErrInvalidQuantity       = errors.New("item quantity is invalid")
@@ -323,6 +323,11 @@ func WithEconomy(eco *economy.Service) Option {
 	}
 }
 
+// WithCharacterNames supplies the lookup of characters addressed by sends.
+func WithCharacterNames(names placelog.CharacterNameLookup) Option {
+	return func(s *Service) { s.names = names }
+}
+
 func WithItemDefinitionProvider(provider ItemDefinitionProvider) Option {
 	return func(s *Service) { s.itemDefs = provider }
 }
@@ -335,6 +340,7 @@ type Service struct {
 	mutationCheck func(context.Context, string) error
 	depotRepo     Repository
 	charRepo      CharacterRepository
+	names         placelog.CharacterNameLookup
 	invRepo       InventoryRepository
 	txProvider    TransactionProvider
 	runner        TransactionRunner

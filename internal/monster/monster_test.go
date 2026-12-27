@@ -12,6 +12,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/monster"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/stagedata"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
@@ -41,6 +42,17 @@ func (m *mockCharacterRepo) FindByID(ctx context.Context, id string) (corecharac
 		return corecharacter.Character{}, corecharacter.ErrNotFound
 	}
 	return c, nil
+}
+
+func (m *mockCharacterRepo) FindByName(_ context.Context, name string) (corecharacter.Character, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, c := range m.characters {
+		if c.Name == name {
+			return c, nil
+		}
+	}
+	return corecharacter.Character{}, corecharacter.ErrNotFound
 }
 
 func (m *mockCharacterRepo) FindByIDForUpdate(ctx context.Context, id string) (corecharacter.Character, error) {
@@ -273,7 +285,7 @@ func TestMonsterService_Rename_Validation(t *testing.T) {
 	monRepo := newMockMonsterRepo()
 	charRepo.characters["c1"] = corecharacter.Character{ID: "c1", Name: "Hero"}
 
-	svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}))
+	svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}), monster.WithCharacterNames(charRepo))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -356,7 +368,7 @@ func TestMonsterService_TameMonster_Whitespace(t *testing.T) {
 	charRepo := newMockCharacterRepo()
 	monRepo := newMockMonsterRepo()
 	charRepo.characters["c1"] = corecharacter.Character{ID: "c1", Name: "Hero"}
-	svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}))
+	svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}), monster.WithCharacterNames(charRepo))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -382,7 +394,7 @@ func TestMonsterService_TameMonster_CatalogAtNames(t *testing.T) {
 	charRepo := newMockCharacterRepo()
 	monRepo := newMockMonsterRepo()
 	charRepo.characters["c1"] = corecharacter.Character{ID: "c1", Name: "Hero"}
-	svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}))
+	svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}), monster.WithCharacterNames(charRepo))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -462,7 +474,7 @@ func TestMonsterService_TameAndSummary(t *testing.T) {
 	monRepo := newMockMonsterRepo()
 	charRepo.characters["c1"] = corecharacter.Character{ID: "c1", Name: "Hero", OverMonster: 0}
 
-	svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}))
+	svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}), monster.WithCharacterNames(charRepo))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -509,7 +521,7 @@ func TestMonsterService_BringToHomeAndDeposit(t *testing.T) {
 	monRepo := newMockMonsterRepo()
 	charRepo.characters["c1"] = corecharacter.Character{ID: "c1", Name: "Hero", OverMonster: 0}
 
-	svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}))
+	svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}), monster.WithCharacterNames(charRepo))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -578,7 +590,7 @@ func TestMonsterService_MaxCapacityLimits(t *testing.T) {
 	monRepo := newMockMonsterRepo()
 	charRepo.characters["c1"] = corecharacter.Character{ID: "c1", Name: "Hero", OverMonster: 0}
 
-	svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}))
+	svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}), monster.WithCharacterNames(charRepo))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -630,7 +642,7 @@ func TestMonsterService_SendAndRelease(t *testing.T) {
 	charRepo.characters["c1"] = corecharacter.Character{ID: "c1", Name: "Alice"}
 	charRepo.characters["c2"] = corecharacter.Character{ID: "c2", Name: "Bob"}
 
-	svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}))
+	svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}), monster.WithCharacterNames(charRepo))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -640,18 +652,18 @@ func TestMonsterService_SendAndRelease(t *testing.T) {
 		t.Fatalf("TameMonster failed: %v", err)
 	}
 
-	if sent, err := svc.SendMonster(ctx, "c1", "c1", inst.ID); err != nil || sent.ID != inst.ID || sent.CharacterID != "c1" || !sent.CreatedAt.Equal(inst.CreatedAt) {
+	if sent, _, err := svc.SendMonster(ctx, "c1", "Alice", inst.ID); err != nil || sent.ID != inst.ID || sent.CharacterID != "c1" || !sent.CreatedAt.Equal(inst.CreatedAt) {
 		t.Fatalf("SendMonster to self = %+v, %v, want same identity %+v", sent, err, inst)
 	}
 
 	// Cannot send to non-existent recipient
-	_, err = svc.SendMonster(ctx, "c1", "c999", inst.ID)
-	if err != monster.ErrRecipientNotFound {
-		t.Errorf("expected ErrRecipientNotFound, got %v", err)
+	_, _, err = svc.SendMonster(ctx, "c1", "Nobody", inst.ID)
+	if err != (placelog.RecipientNotFoundError{Name: "Nobody"}) {
+		t.Errorf("expected RecipientNotFoundError, got %v", err)
 	}
 
 	// Send to Bob
-	sent, err := svc.SendMonster(ctx, "c1", "c2", inst.ID)
+	sent, _, err := svc.SendMonster(ctx, "c1", "Bob", inst.ID)
 	if err != nil || sent.ID != inst.ID || sent.CharacterID != "c2" {
 		t.Fatalf("SendMonster = %+v, %v", sent, err)
 	}
@@ -704,26 +716,26 @@ func TestMonsterService_SendCapacityUsesSenderLimit(t *testing.T) {
 			for _, tc := range []struct {
 				boxCount int
 				wantErr  error
-			}{{sender.limit - 1, nil}, {sender.limit, monster.ErrRecipientBoxFull}} {
+			}{{sender.limit - 1, nil}, {sender.limit, monster.RecipientBoxFullError{Name: "r"}}} {
 				t.Run(fmt.Sprintf("%s to %s with %d", sender.name, recipientName, tc.boxCount), func(t *testing.T) {
 					ctx := context.Background()
 					charRepo := newMockCharacterRepo()
 					monRepo := newMockMonsterRepo()
-					charRepo.characters["s"] = corecharacter.Character{ID: "s", JobLevel: sender.jobLevel, OverMonster: sender.overTier}
+					charRepo.characters["s"] = corecharacter.Character{ID: "s", Name: "s", JobLevel: sender.jobLevel, OverMonster: sender.overTier}
 					r := recipient
-					r.ID = "r"
+					r.ID, r.Name = "r", "r"
 					charRepo.characters["r"] = r
 					for i := 0; i < tc.boxCount; i++ {
 						id := fmt.Sprintf("r%d", i)
 						monRepo.monsters[id] = monster.MonsterInstance{ID: id, CharacterID: "r", MonsterID: "slime", CustomName: id, Location: monster.LocationBox}
 					}
 					monRepo.monsters["gift"] = monster.MonsterInstance{ID: "gift", CharacterID: "s", MonsterID: "slime", CustomName: "gift", Location: monster.LocationBox}
-					svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}))
+					svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}), monster.WithCharacterNames(charRepo))
 					if err != nil {
 						t.Fatal(err)
 					}
 
-					if _, err := svc.SendMonster(ctx, "s", "r", "gift"); !errors.Is(err, tc.wantErr) {
+					if _, _, err := svc.SendMonster(ctx, "s", "r", "gift"); !errors.Is(err, tc.wantErr) {
 						t.Fatalf("SendMonster: got %v, want %v", err, tc.wantErr)
 					}
 					wantOwner := "r"
@@ -746,7 +758,7 @@ func TestMonsterService_LocationAndOwnershipMatrix(t *testing.T) {
 	charRepo.characters["c1"] = corecharacter.Character{ID: "c1", Name: "Alice", OverMonster: 0}
 	charRepo.characters["c2"] = corecharacter.Character{ID: "c2", Name: "Bob", OverMonster: 0}
 
-	svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}))
+	svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}), monster.WithCharacterNames(charRepo))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -773,8 +785,8 @@ func TestMonsterService_LocationAndOwnershipMatrix(t *testing.T) {
 	if err != nil || len(boxed) != monster.BaseBoxCapacity {
 		t.Fatalf("full box: got %d monsters, %v", len(boxed), err)
 	}
-	if _, err := svc.SendMonster(ctx, "c1", "c1", boxed[0].ID); !errors.Is(err, monster.ErrRecipientBoxFull) {
-		t.Fatalf("SendMonster to self on full box: got %v, want %v", err, monster.ErrRecipientBoxFull)
+	if _, _, err := svc.SendMonster(ctx, "c1", "Alice", boxed[0].ID); !errors.Is(err, monster.RecipientBoxFullError{Name: "Alice"}) {
+		t.Fatalf("SendMonster to self on full box: got %v", err)
 	}
 
 	// Create a boxed monster for c2
@@ -787,7 +799,7 @@ func TestMonsterService_LocationAndOwnershipMatrix(t *testing.T) {
 	if _, _, err := svc.Rename(ctx, "c1", homePet.ID, "改名不可"); !errors.Is(err, monster.ErrInvalidLocation) {
 		t.Fatalf("Rename on home pet: got %v, want %v", err, monster.ErrInvalidLocation)
 	}
-	if _, err := svc.SendMonster(ctx, "c1", "c2", homePet.ID); !errors.Is(err, monster.ErrInvalidLocation) {
+	if _, _, err := svc.SendMonster(ctx, "c1", "Bob", homePet.ID); !errors.Is(err, monster.ErrInvalidLocation) {
 		t.Fatalf("SendMonster on home pet: got %v, want %v", err, monster.ErrInvalidLocation)
 	}
 	if _, err := svc.ReleaseMonster(ctx, "c1", homePet.ID); !errors.Is(err, monster.ErrInvalidLocation) {
@@ -810,10 +822,10 @@ func TestMonsterService_LocationAndOwnershipMatrix(t *testing.T) {
 	if _, _, err := svc.Rename(ctx, "c1", otherBoxMon.ID, "乗っ取り"); !errors.Is(err, monster.ErrForbidden) {
 		t.Fatalf("Rename unowned box monster: got %v, want %v", err, monster.ErrForbidden)
 	}
-	if _, err := svc.SendMonster(ctx, "c1", "c2", otherBoxMon.ID); !errors.Is(err, monster.ErrForbidden) {
+	if _, _, err := svc.SendMonster(ctx, "c1", "Bob", otherBoxMon.ID); !errors.Is(err, monster.ErrForbidden) {
 		t.Fatalf("SendMonster unowned box monster: got %v, want %v", err, monster.ErrForbidden)
 	}
-	if _, err := svc.SendMonster(ctx, "c1", "c1", otherBoxMon.ID); !errors.Is(err, monster.ErrForbidden) {
+	if _, _, err := svc.SendMonster(ctx, "c1", "Alice", otherBoxMon.ID); !errors.Is(err, monster.ErrForbidden) {
 		t.Fatalf("SendMonster unowned box monster to self: got %v, want %v", err, monster.ErrForbidden)
 	}
 	if _, err := svc.ReleaseMonster(ctx, "c1", otherBoxMon.ID); !errors.Is(err, monster.ErrForbidden) {
@@ -963,7 +975,7 @@ func TestMonsterService_BoxEntryOrder(t *testing.T) {
 	monRepo := newMockMonsterRepo()
 	charRepo.characters["alice"] = corecharacter.Character{ID: "alice", Name: "Alice"}
 	charRepo.characters["bob"] = corecharacter.Character{ID: "bob", Name: "Bob"}
-	svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}))
+	svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}), monster.WithCharacterNames(charRepo))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -997,7 +1009,7 @@ func TestMonsterService_BoxEntryOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.SendMonster(ctx, "alice", "bob", older.ID); err != nil {
+	if _, _, err := svc.SendMonster(ctx, "alice", "Bob", older.ID); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := boxIDs("bob"), []string{b1.ID, b2.ID, older.ID}; !slices.Equal(got, want) {
@@ -1005,7 +1017,7 @@ func TestMonsterService_BoxEntryOrder(t *testing.T) {
 	}
 
 	// Self gift moves the selected entry to the end.
-	if _, err := svc.SendMonster(ctx, "bob", "bob", b1.ID); err != nil {
+	if _, _, err := svc.SendMonster(ctx, "bob", "Bob", b1.ID); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := boxIDs("bob"), []string{b2.ID, older.ID, b1.ID}; !slices.Equal(got, want) {
@@ -1049,8 +1061,8 @@ func TestMonsterService_BoxEntryOrder(t *testing.T) {
 		}
 	}
 	beforeFull := boxIDs("bob")
-	if _, err := svc.SendMonster(ctx, "bob", "bob", older.ID); !errors.Is(err, monster.ErrRecipientBoxFull) {
-		t.Fatalf("self gift at capacity = %v, want ErrRecipientBoxFull", err)
+	if _, _, err := svc.SendMonster(ctx, "bob", "Bob", older.ID); !errors.Is(err, monster.RecipientBoxFullError{Name: "Bob"}) {
+		t.Fatalf("self gift at capacity = %v, want RecipientBoxFullError", err)
 	}
 	if got := boxIDs("bob"); !slices.Equal(got, beforeFull) {
 		t.Fatalf("order changed after full self gift: %v != %v", got, beforeFull)

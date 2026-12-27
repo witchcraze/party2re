@@ -7,49 +7,46 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/placelog"
 )
 
-func (s *Service) lockTransferCharacters(txCtx context.Context, fromCharacterID, toCharacterID string) (corecharacter.Character, corecharacter.Character, error) {
-	if fromCharacterID == toCharacterID {
-		c, err := s.charRepo.FindByIDForUpdate(txCtx, fromCharacterID)
-		if err != nil {
-			if errors.Is(err, corecharacter.ErrNotFound) {
-				return corecharacter.Character{}, corecharacter.Character{}, ErrRecipientNotFound
-			}
-			return corecharacter.Character{}, corecharacter.Character{}, err
+// lockTransferCharacters locks both sides in ascending ID order. The resolved
+// recipient may have been deleted since the name lookup.
+func (s *Service) lockTransferCharacters(txCtx context.Context, senderID string, addressed corecharacter.Character) (sender, recipient corecharacter.Character, err error) {
+	lock := func(characterID string) (corecharacter.Character, error) {
+		char, err := s.charRepo.FindByIDForUpdate(txCtx, characterID)
+		if characterID == addressed.ID && errors.Is(err, corecharacter.ErrNotFound) {
+			err = placelog.RecipientNotFoundError{Name: addressed.Name}
 		}
-		return c, c, nil
+		return char, err
 	}
-
-	firstID, secondID := id.Sort2(fromCharacterID, toCharacterID)
-	c1, err := s.charRepo.FindByIDForUpdate(txCtx, firstID)
+	firstID, secondID := id.Sort2(senderID, addressed.ID)
+	first, err := lock(firstID)
+	second := first
+	if err == nil && firstID != secondID {
+		second, err = lock(secondID)
+	}
 	if err != nil {
-		if errors.Is(err, corecharacter.ErrNotFound) {
-			return corecharacter.Character{}, corecharacter.Character{}, ErrRecipientNotFound
-		}
 		return corecharacter.Character{}, corecharacter.Character{}, err
 	}
-	c2, err := s.charRepo.FindByIDForUpdate(txCtx, secondID)
-	if err != nil {
-		if errors.Is(err, corecharacter.ErrNotFound) {
-			return corecharacter.Character{}, corecharacter.Character{}, ErrRecipientNotFound
-		}
-		return corecharacter.Character{}, corecharacter.Character{}, err
+	if first.ID == senderID {
+		return first, second, nil
 	}
-	if c1.ID == fromCharacterID {
-		return c1, c2, nil
-	}
-	return c2, c1, nil
+	return second, first, nil
 }
 
 // SendMoney moves gold from the sender's wallet into a remittance held for the
-// recipient (including oneself), under ascending character row locks, then Depot(5) and notice rows(8).
-func (s *Service) SendMoney(ctx context.Context, fromCharacterID, toCharacterID string, amount int) (Receipt, error) {
+// named recipient (including oneself), under ascending character row locks, then Depot(5) and notice rows(8).
+func (s *Service) SendMoney(ctx context.Context, fromCharacterID, recipientName string, amount int) (Receipt, error) {
 	fromCharacterID = strings.TrimSpace(fromCharacterID)
-	toCharacterID = strings.TrimSpace(toCharacterID)
-	if fromCharacterID == "" || toCharacterID == "" {
+	if fromCharacterID == "" {
 		return Receipt{}, ErrInvalidCharacterID
 	}
+	addressed, err := placelog.ResolveRecipient(ctx, s.names, recipientName)
+	if err != nil {
+		return Receipt{}, err
+	}
+	toCharacterID := addressed.ID
 	if amount <= 0 {
 		return Receipt{}, ErrInvalidAmount
 	}
@@ -58,17 +55,16 @@ func (s *Service) SendMoney(ctx context.Context, fromCharacterID, toCharacterID 
 	}
 
 	var senderDepot Depot
-	var recipientName string
 
-	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
-		sender, recipient, err := s.lockTransferCharacters(txCtx, fromCharacterID, toCharacterID)
+	err = s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
+		sender, recipient, err := s.lockTransferCharacters(txCtx, fromCharacterID, addressed)
 		if err != nil {
 			return err
 		}
 		if err := s.checkMutation(txCtx, fromCharacterID); err != nil {
 			return err
 		}
-		recipientName = recipient.Name
+		addressed = recipient // the locked row holds the current name
 
 		// okuru rejects a full recipient Depot before gold too (depot.cgi:349-353).
 		recDepot, err := s.findOrCreateDepot(txCtx, toCharacterID, recipient)
@@ -108,37 +104,41 @@ func (s *Service) SendMoney(ctx context.Context, fromCharacterID, toCharacterID 
 	if err != nil {
 		return Receipt{}, err
 	}
-	return Receipt{Depot: senderDepot, RecipientName: recipientName}, nil
+	return Receipt{Depot: senderDepot, RecipientID: addressed.ID, RecipientName: addressed.Name}, nil
 }
 
-// SendItem transfers an item from sender's inventory to recipient's depot (including oneself) using strict lock hierarchy:
+// SendItem transfers an item from sender's inventory to the named recipient's depot (including oneself) using strict lock hierarchy:
 // Transaction: RunInTx.
 // Lock Order: characters(2, ascending IDs) -> sender inventory/equipment(3) -> recipient Depot(5) -> notice insert.
-func (s *Service) SendItem(ctx context.Context, fromCharacterID, toCharacterID, itemInstanceID string) (Receipt, error) {
+func (s *Service) SendItem(ctx context.Context, fromCharacterID, recipientName, itemInstanceID string) (Receipt, error) {
 	fromCharacterID = strings.TrimSpace(fromCharacterID)
-	toCharacterID = strings.TrimSpace(toCharacterID)
 	itemInstanceID = strings.TrimSpace(itemInstanceID)
 
-	if fromCharacterID == "" || toCharacterID == "" {
+	if fromCharacterID == "" {
 		return Receipt{}, ErrInvalidCharacterID
 	}
+	addressed, err := placelog.ResolveRecipient(ctx, s.names, recipientName)
+	if err != nil {
+		return Receipt{}, err
+	}
+	toCharacterID := addressed.ID
 	if itemInstanceID == "" {
 		return Receipt{}, ErrInvalidItemInstanceID
 	}
 
 	var senderDepot Depot
-	var itemName, recipientName string
+	var itemName string
 
-	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
+	err = s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		// Rank 2: Characters in ascending order (locked once on self-transfer)
-		sender, recipient, err := s.lockTransferCharacters(txCtx, fromCharacterID, toCharacterID)
+		sender, recipient, err := s.lockTransferCharacters(txCtx, fromCharacterID, addressed)
 		if err != nil {
 			return err
 		}
 		if err := s.checkMutation(txCtx, fromCharacterID); err != nil {
 			return err
 		}
-		recipientName = recipient.Name
+		addressed = recipient // the locked row holds the current name
 
 		// Rank 3: Sender inventory
 		senderInv, err := s.invRepo.FindByCharacterIDForUpdate(txCtx, fromCharacterID)
@@ -199,5 +199,5 @@ func (s *Service) SendItem(ctx context.Context, fromCharacterID, toCharacterID, 
 	if err != nil {
 		return Receipt{}, err
 	}
-	return Receipt{Depot: senderDepot, ItemName: itemName, RecipientName: recipientName}, nil
+	return Receipt{Depot: senderDepot, ItemName: itemName, RecipientID: addressed.ID, RecipientName: addressed.Name}, nil
 }

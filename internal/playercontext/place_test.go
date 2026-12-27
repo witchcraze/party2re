@@ -39,7 +39,7 @@ func newPlaceFixture(t *testing.T, from Selection) *placeFixture {
 				}
 				return f.admitErr
 			}},
-	), WithPlaceDeparture(func(_ context.Context, id string) error {
+	), WithCharacterNames(ownerNames{"hero": "hero", "peer": "peer"}), WithPlaceDeparture(func(_ context.Context, id string) error {
 		if id != "hero" {
 			t.Fatalf("removed %q", id)
 		}

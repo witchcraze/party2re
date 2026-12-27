@@ -10,6 +10,7 @@ import (
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/economy"
+	"github.com/witchcraze/party2re/internal/placelog"
 )
 
 var errTestBoom = errors.New("database connection failed")
@@ -52,6 +53,10 @@ func (s *stubCharRepo) FindByID(ctx context.Context, id string) (corecharacter.C
 		return s.findFn(ctx, id)
 	}
 	return corecharacter.Character{ID: id, Money: 1000}, nil
+}
+
+func (s *stubCharRepo) FindByName(_ context.Context, name string) (corecharacter.Character, error) {
+	return corecharacter.Character{ID: name, Name: name}, nil
 }
 
 func (s *stubCharRepo) FindByIDForUpdate(ctx context.Context, id string) (corecharacter.Character, error) {
@@ -296,8 +301,8 @@ func TestSendMoney_ValidationAndExecutionErrors(t *testing.T) {
 	if _, err := svc.SendMoney(ctx, "", "char-2", 100); !errors.Is(err, ErrInvalidCharacterID) {
 		t.Fatalf("expected ErrInvalidCharacterID, got %v", err)
 	}
-	if _, err := svc.SendMoney(ctx, "char-1", "", 100); !errors.Is(err, ErrInvalidCharacterID) {
-		t.Fatalf("expected ErrInvalidCharacterID, got %v", err)
+	if _, err := svc.SendMoney(ctx, "char-1", "", 100); err != (placelog.RecipientNotFoundError{}) {
+		t.Fatalf("expected RecipientNotFoundError, got %v", err)
 	}
 
 	// Invalid amount
@@ -319,8 +324,8 @@ func TestSendItem_ValidationAndExecutionErrors(t *testing.T) {
 	if _, err := svc.SendItem(ctx, "", "char-2", "item-1"); !errors.Is(err, ErrInvalidCharacterID) {
 		t.Fatalf("expected ErrInvalidCharacterID, got %v", err)
 	}
-	if _, err := svc.SendItem(ctx, "char-1", "", "item-1"); !errors.Is(err, ErrInvalidCharacterID) {
-		t.Fatalf("expected ErrInvalidCharacterID, got %v", err)
+	if _, err := svc.SendItem(ctx, "char-1", "", "item-1"); err != (placelog.RecipientNotFoundError{}) {
+		t.Fatalf("expected RecipientNotFoundError, got %v", err)
 	}
 
 	// Invalid item instance ID

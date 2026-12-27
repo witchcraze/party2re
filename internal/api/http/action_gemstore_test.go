@@ -18,6 +18,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/gemstore"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
@@ -54,13 +55,17 @@ func (f *gemStoreGatewayFixture) BuyGem(ctx context.Context, actor, gemID string
 	return gemstore.BuyResult{Character: f.char, GemBox: gemstore.GemBox{CharacterID: actor, Capacity: 5}, Gem: gemstore.Gem{ID: "gem_atk_1", Name: "攻撃の天珠Ⅰ"}, Cost: 300}, err
 }
 
-func (f *gemStoreGatewayFixture) SendGem(ctx context.Context, actor, recipientID, itemID string) (gemstore.SendResult, error) {
-	f.inputs = []string{recipientID, itemID}
-	_, err := f.execute(ctx, actor, 0)
+func (f *gemStoreGatewayFixture) SendGem(ctx context.Context, actor, recipientName, itemID string) (gemstore.SendResult, error) {
+	recipient, err := placelog.ResolveRecipient(ctx, fakeCharacterNames{"Friend": "friend"}, recipientName)
+	if err != nil {
+		return gemstore.SendResult{}, err
+	}
+	f.inputs = []string{recipient.ID, itemID}
+	_, err = f.execute(ctx, actor, 0)
 	return gemstore.SendResult{SenderGemBox: gemstore.GemBox{CharacterID: actor, Capacity: 5}, Gem: gemstore.Gem{ID: "gem_atk_1", Name: "攻撃の天珠Ⅰ"},
 		SenderCharacter:    corecharacter.Character{ID: actor, PlayerID: "sender-player", Money: 12345},
-		RecipientCharacter: corecharacter.Character{ID: recipientID, Name: "Friend", PlayerID: "private-player", Money: 987654, Deposit: 555777},
-		RecipientGemBox:    gemstore.GemBox{CharacterID: recipientID, Capacity: 99, Items: []coreitem.Instance{{ID: "private-gem", DefinitionID: "gem_atk_9"}}}}, err
+		RecipientCharacter: corecharacter.Character{ID: recipient.ID, Name: recipient.Name, PlayerID: "private-player", Money: 987654, Deposit: 555777},
+		RecipientGemBox:    gemstore.GemBox{CharacterID: recipient.ID, Capacity: 99, Items: []coreitem.Instance{{ID: "private-gem", DefinitionID: "gem_atk_9"}}}}, err
 }
 
 func (f *gemStoreGatewayFixture) SynthesizeGem(ctx context.Context, actor, recipeID string) (gemstore.SynthesizeResult, error) {
@@ -90,7 +95,7 @@ func (f *gemStoreGatewayFixture) router(t *testing.T, timers timer.Service, opti
 	t.Helper()
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, StandingIn("town"), WithTestSleepStatus(f.gatewayFixture),
 		playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return f.activities, nil }))
-	opts := []Option{WithGemStore(f), WithCharacterNames(fakeCharacterNames{"Friend": "friend"}), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}
+	opts := []Option{WithGemStore(f), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, append(opts, options...)...)
 	if err != nil {
 		t.Fatal(err)
@@ -99,24 +104,12 @@ func (f *gemStoreGatewayFixture) router(t *testing.T, timers timer.Service, opti
 	return h.Router()
 }
 
-// An unknown name is rejected before the service with the keeper's own line (gem_store.cgi:225-228).
+// An unknown name is rejected with the keeper's own line (gem_store.cgi:225-228).
 func TestGemStoreSendRejectsAnUnknownRecipientName(t *testing.T) {
 	f := &gemStoreGatewayFixture{gatewayFixture: newGatewayFixture(t)}
 	status, got := gatewayRequest(t, f.router(t, timertest.NewMemoryService()), "hero", "session", "application/json",
 		saleGatewayBody("gemstore_send", `{"recipient_name":"Nobody","item_id":"owned-gem"}`), nil)
 	if status != 404 || f.executions != 0 || !strings.Contains(string(got["error"]), "Player Nobody was not found.") {
-		t.Fatalf("%d %s", status, got["error"])
-	}
-	assertGatewayError(t, got, "RECIPIENT_NOT_FOUND")
-}
-
-// A recipient deleted after the name lookup gets the same keeper line as an unknown name, as Depot and Farm do.
-func TestGemStoreSendMapsARecipientDeletedAfterLookup(t *testing.T) {
-	f := &gemStoreGatewayFixture{gatewayFixture: newGatewayFixture(t)}
-	f.executionErr = fmt.Errorf("lock recipient: %w", corecharacter.ErrNotFound)
-	status, got := gatewayRequest(t, f.router(t, timertest.NewMemoryService()), "hero", "session", "application/json",
-		saleGatewayBody("gemstore_send", `{"recipient_name":"Friend","item_id":"owned-gem"}`), nil)
-	if status != 404 || f.executions != 1 || !strings.Contains(string(got["error"]), "Player Friend was not found.") {
 		t.Fatalf("%d %s", status, got["error"])
 	}
 	assertGatewayError(t, got, "RECIPIENT_NOT_FOUND")

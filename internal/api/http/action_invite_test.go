@@ -51,7 +51,7 @@ func roomInviteRouter(t *testing.T, kind, action string, round int, opts ...Opti
 	log := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
 	members := &fakePlaceMembers{byPlace: map[placelog.Place][]placelog.Member{placelog.QuestLobbyPlace: {{CharacterID: "bob", Name: "Bob", Color: "#123456"}}}}
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
-		append(opts, WithPlayerContext(pc), WithPlaceLog(log), WithPlaceMembers(members), WithCharacterNames(fakeCharacterNames{"Bob": "bob", "Carol": "carol"}))...)
+		append(opts, WithPlayerContext(pc), WithPlaceLog(log), WithPlaceMembers(members), WithSpeechNames(fakeCharacterNames{"Bob": "bob", "Carol": "carol"}))...)
 	if err != nil {
 		t.Fatal(err)
 	}

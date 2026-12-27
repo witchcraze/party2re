@@ -37,8 +37,8 @@ var (
 	ErrUnknownInviteKind = errors.New("placelog: unknown invite kind")
 )
 
-// RecipientNotFoundError reports that a whisper or invitation named a character
-// who does not exist.
+// RecipientNotFoundError reports that a command addressed a character who does
+// not exist.
 type RecipientNotFoundError struct {
 	Name string
 }
@@ -66,6 +66,23 @@ type SpeakerLookup interface {
 // CharacterNameLookup resolves an addressed character by exact name.
 type CharacterNameLookup interface {
 	FindByName(ctx context.Context, name string) (corecharacter.Character, error)
+}
+
+// ResolveRecipient finds the character a command addresses by name, as legacy
+// ＠あいて> does. A malformed name belongs to nobody; a failed lookup is returned as is.
+func ResolveRecipient(ctx context.Context, names CharacterNameLookup, name string) (corecharacter.Character, error) {
+	if names == nil {
+		return corecharacter.Character{}, errors.New("placelog: character name lookup is required")
+	}
+	valid, err := validation.ValidateCharacterName(name)
+	if err != nil {
+		return corecharacter.Character{}, RecipientNotFoundError{Name: name}
+	}
+	recipient, err := names.FindByName(ctx, valid)
+	if errors.Is(err, corecharacter.ErrNotFound) {
+		return corecharacter.Character{}, RecipientNotFoundError{Name: valid}
+	}
+	return recipient, err
 }
 
 // RoomRenewer checks room admission, runs publish to append the log row, and
@@ -302,7 +319,7 @@ func (s *SpeechService) Invite(ctx context.Context, req InviteRequest) (InviteRe
 		return InviteResult{Candidates: rows}, nil
 	}
 	row := formatRow(req.Format, name, body)
-	recipientID, err := s.resolveRecipient(ctx, name)
+	recipient, err := ResolveRecipient(ctx, s.names, name)
 	if err != nil {
 		return InviteResult{}, err
 	}
@@ -313,7 +330,7 @@ func (s *SpeechService) Invite(ctx context.Context, req InviteRequest) (InviteRe
 		Name:                 speaker.Name,
 		Color:                speaker.Color,
 		Text:                 row,
-		RecipientCharacterID: recipientID,
+		RecipientCharacterID: recipient.ID,
 	}
 	if err := s.log.Append(ctx, route.Lobby, entry); err != nil {
 		return InviteResult{}, err
@@ -344,25 +361,14 @@ func (s *SpeechService) resolveSpeaker(ctx context.Context, playerID, actorID st
 	return char, nil
 }
 
-func (s *SpeechService) resolveRecipient(ctx context.Context, name string) (string, error) {
-	recipient, err := s.names.FindByName(ctx, name)
-	if errors.Is(err, corecharacter.ErrNotFound) {
-		return "", RecipientNotFoundError{Name: name}
-	}
-	if err != nil {
-		return "", err
-	}
-	return recipient.ID, nil
-}
-
 func (s *SpeechService) publish(ctx context.Context, speaker corecharacter.Character, place Place, text, recipientName string) (SpeechResult, error) {
 	recipientID := ""
 	if recipientName != "" {
-		var err error
-		recipientID, err = s.resolveRecipient(ctx, recipientName)
+		recipient, err := ResolveRecipient(ctx, s.names, recipientName)
 		if err != nil {
 			return SpeechResult{}, err
 		}
+		recipientID = recipient.ID
 	}
 	if place.Kind == KindRunRoom {
 		if s.runSpeak == nil {

@@ -74,6 +74,11 @@ type activeCharacterNames struct {
 	players character.PlayerReader
 }
 
+// characterNames is the one lookup every command resolves an addressed character through.
+func (c *coreServices) characterNames() activeCharacterNames {
+	return activeCharacterNames{characters: c.charRepo, players: c.playerRepo}
+}
+
 func (a activeCharacterNames) FindByName(ctx context.Context, name string) (corecharacter.Character, error) {
 	char, err := a.characters.FindByName(ctx, name)
 	if err != nil {
@@ -107,7 +112,7 @@ func newSpeechService(core *coreServices, soc *socServices, cmbt *cmbtServices, 
 		Log:         soc.placeLog,
 		Members:     soc.placeMembers,
 		Speakers:    core.charRepo,
-		Names:       activeCharacterNames{characters: core.charRepo, players: core.playerRepo},
+		Names:       core.characterNames(),
 		CasinoRenew: misc.casino.RenewRoom,
 		WaitingRooms: []placelog.WaitingRoom{
 			{Renew: cmbt.party.RenewLobby, NotFound: party.ErrNotFound},

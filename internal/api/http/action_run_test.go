@@ -299,7 +299,7 @@ func TestRunGatewayRoundZeroInviteHasItsOwnCommand(t *testing.T) {
 	}))
 	log := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithNormalRuns(f.runs), WithPlayerContext(pc),
-		WithPlaceLog(log), WithPlaceMembers(&fakePlaceMembers{byPlace: map[placelog.Place][]placelog.Member{}}), WithCharacterNames(fakeCharacterNames{"Bob": "bob"}), func(h *Handler) { h.homes = f.gatewayFixture })
+		WithPlaceLog(log), WithPlaceMembers(&fakePlaceMembers{byPlace: map[placelog.Place][]placelog.Member{}}), WithSpeechNames(fakeCharacterNames{"Bob": "bob"}), func(h *Handler) { h.homes = f.gatewayFixture })
 	if err != nil {
 		t.Fatal(err)
 	}

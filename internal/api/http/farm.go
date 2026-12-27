@@ -18,7 +18,7 @@ type MonsterService interface {
 	BringToHome(ctx context.Context, characterID, instanceID string) (monster.MonsterInstance, error)
 	DepositToBox(ctx context.Context, characterID, instanceID string) (monster.MonsterInstance, error)
 	Rename(ctx context.Context, characterID, instanceID, newName string) (monster.MonsterInstance, string, error)
-	SendMonster(ctx context.Context, senderCharID, recipientCharID, instanceID string) (monster.MonsterInstance, error)
+	SendMonster(ctx context.Context, senderCharID, recipientName, instanceID string) (monster.MonsterInstance, string, error)
 	ReleaseMonster(ctx context.Context, characterID, instanceID string) (monster.MonsterInstance, error)
 }
 
@@ -48,11 +48,6 @@ type FarmResult struct {
 	Monster monster.MonsterInstance `json:"monster"`
 	Message string                  `json:"message"`
 }
-
-// farmRecipientFullError names the recipient, as legacy's reply does.
-type farmRecipientFullError struct{ name string }
-
-func (e farmRecipientFullError) Error() string { return "recipient monster box is full: " + e.name }
 
 func (r FarmResult) placeEcho() commandEcho { return commandEcho{target: r.target, reply: r.Message} }
 
@@ -88,18 +83,7 @@ func WithMonster(service MonsterService) Option {
 		}, farmRejection)(h)
 		// Legacy addresses a gift by the recipient's name (okuru).
 		withEchoCommand("farm_send", func(ctx context.Context, actor string, p farmSendRequest) (FarmResult, error) {
-			recipient, err := h.recipientByName(ctx, p.RecipientName)
-			if err != nil {
-				return FarmResult{}, err
-			}
-			name := recipient.Name
-			inst, err := service.SendMonster(ctx, actor, recipient.ID, p.InstanceID)
-			if errors.Is(err, monster.ErrRecipientNotFound) {
-				return FarmResult{}, placelog.RecipientNotFoundError{Name: name}
-			}
-			if errors.Is(err, monster.ErrRecipientBoxFull) {
-				return FarmResult{}, farmRecipientFullError{name: name}
-			}
+			inst, name, err := service.SendMonster(ctx, actor, p.RecipientName, p.InstanceID)
 			if err != nil {
 				return FarmResult{}, err
 			}
@@ -125,12 +109,12 @@ func (h *Handler) farmSceneData(ctx context.Context, r playercontext.Result) (an
 
 func farmRejection(err error) (int, ErrorDetail) {
 	var missing placelog.RecipientNotFoundError
-	var full farmRecipientFullError
+	var full monster.RecipientBoxFullError
 	switch {
 	case errors.As(err, &missing):
 		return http.StatusNotFound, ErrorDetail{Code: "RECIPIENT_NOT_FOUND", Message: "Player " + missing.Name + " was not found."}
 	case errors.As(err, &full):
-		return http.StatusConflict, ErrorDetail{Code: "FARM_RECIPIENT_FULL", Message: full.name + "'s monster box is full."}
+		return http.StatusConflict, ErrorDetail{Code: "FARM_RECIPIENT_FULL", Message: full.Name + "'s monster box is full."}
 	case errors.Is(err, monster.ErrHomeFull):
 		return http.StatusConflict, ErrorDetail{Code: "FARM_HOME_FULL", Message: "Your home is full. Deposit a monster first."}
 	case errors.Is(err, monster.ErrDuplicatePetNameAtHome):

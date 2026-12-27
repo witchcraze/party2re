@@ -15,7 +15,8 @@ import (
 func homeEchoRouter(t *testing.T) (*homeSceneFixture, *gatewayNavigationStore, *fakePlaceLog, func(string) (int, map[string]json.RawMessage)) {
 	t.Helper()
 	log := &fakePlaceLog{}
-	f, store, router := homeSceneRouterWith(t, true, WithPlaceLog(log), WithCharacterNames(letterNames{"Bob": "bob"}))
+	f, store, router := homeSceneRouterWith(t, true, WithPlaceLog(log))
+	f.names = fakeCharacterNames{"Bob": "bob"}
 	f.char.Color = "#00ff00"
 	run := func(body string) (int, map[string]json.RawMessage) {
 		t.Helper()

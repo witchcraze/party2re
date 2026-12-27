@@ -155,17 +155,9 @@ func WithHome(service HomeService) Option {
 		}, homeActionRejection)(h)
 		// Legacy addresses a letter by the recipient's name (send_letter).
 		withActionCommand("home_letter_send", func(ctx context.Context, actor string, p homeLetterSendRequest) (any, error) {
-			recipient, err := h.recipientByName(ctx, p.RecipientName)
-			if err != nil {
-				return nil, err
-			}
-			letter, err := service.SendLetter(ctx, actor, recipient.ID, p.Content)
+			letter, err := service.SendLetterTo(ctx, actor, p.RecipientName, p.Content)
 			if isTextValidationError(err) {
 				return nil, invalidLetterError{err}
-			}
-			// SendLetter reports a recipient deleted after the lookup as ErrCharacterNotFound.
-			if errors.Is(err, home.ErrCharacterNotFound) {
-				return nil, placelog.RecipientNotFoundError{Name: recipient.Name}
 			}
 			return letter, err
 		}, homeActionRejection)(h)

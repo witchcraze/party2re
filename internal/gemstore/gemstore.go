@@ -10,6 +10,7 @@ import (
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/economy"
+	"github.com/witchcraze/party2re/internal/placelog"
 )
 
 type Option func(*Service)
@@ -18,6 +19,13 @@ type Option func(*Service)
 func WithItemDefinitionProvider(provider ItemDefinitionProvider) Option {
 	return func(s *Service) {
 		s.items = provider
+	}
+}
+
+// WithCharacterNames supplies the lookup of characters addressed by gem sends.
+func WithCharacterNames(names placelog.CharacterNameLookup) Option {
+	return func(s *Service) {
+		s.names = names
 	}
 }
 
@@ -54,6 +62,7 @@ type Service struct {
 	mutationCheck func(context.Context, string) error
 	catalog       *Catalog
 	characters    CharacterRepository
+	names         placelog.CharacterNameLookup
 	depots        DepotRepository
 	gemBoxes      GemBoxRepository
 	items         ItemDefinitionProvider

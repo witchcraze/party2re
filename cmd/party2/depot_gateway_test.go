@@ -57,7 +57,7 @@ func (f depotEquipmentFixture) gateway(t *testing.T) http.Handler {
 		t.Fatal(err)
 	}
 	return newStubGateway(t, depotGatewayPlayer{owner: f.sender.PlayerID}, chars, map[string]apihttp.Option{
-		"depot": apihttp.WithDepot(f.econ.depot), "playerContext": apihttp.WithPlayerContext(pc), "characterNames": apihttp.WithCharacterNames(f.core.charRepo),
+		"depot": apihttp.WithDepot(f.econ.depot), "playerContext": apihttp.WithPlayerContext(pc),
 	}).Router()
 }
 
@@ -84,7 +84,7 @@ func TestWireDepotGatewayMovement_Integration(t *testing.T) {
 					f.econ.depot, err = depot.NewService(depotMovementStorageFailure{f.econ.depotRepo}, f.core.charRepo, f.core.invRepo,
 						depot.WithEconomy(f.core.economy),
 						depot.WithTransactionProvider(f.core.txProvider),
-						depot.WithItemDefinitionProvider(f.core.itemCatalog), depot.WithEquipmentRepository(f.econ.equipRepo))
+						depot.WithItemDefinitionProvider(f.core.itemCatalog), depot.WithEquipmentRepository(f.econ.equipRepo), depot.WithCharacterNames(f.core.charRepo))
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -198,7 +198,7 @@ func TestWireDepotRemittanceSendAndCollectConcurrency_Integration(t *testing.T) 
 	var collected atomic.Int64
 	result := testutil.RunConcurrentStressTest(t, testutil.GetStressConfig(), func(worker, op int) error {
 		if (worker+op)%2 == 0 {
-			_, err := f.econ.depot.SendMoney(ctx, f.sender.ID, f.recipient.ID, 1)
+			_, err := f.econ.depot.SendMoney(ctx, f.sender.ID, f.recipient.Name, 1)
 			return err
 		}
 		_, got, err := f.econ.depot.WithdrawItem(ctx, f.recipient.ID, "")

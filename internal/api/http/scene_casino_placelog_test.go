@@ -25,7 +25,7 @@ func casinoLogRouter(t *testing.T) (*casinoSceneFixture, *fakePlaceLog, *fakePla
 	f := newCasinoSceneFixture(t)
 	log := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
 	members := &fakePlaceMembers{byPlace: map[placelog.Place][]placelog.Member{}}
-	router := f.router(WithPlaceLog(log), WithPlaceMembers(members), WithCharacterNames(fakeCharacterNames{"peer": "peer"}))
+	router := f.router(WithPlaceLog(log), WithPlaceMembers(members), WithSpeechNames(fakeCharacterNames{"peer": "peer"}))
 	return f, log, members, router
 }
 

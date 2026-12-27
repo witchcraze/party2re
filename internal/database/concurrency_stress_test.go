@@ -311,7 +311,7 @@ func TestConcurrencyStressDepotRemittanceCrossTransfers(t *testing.T) {
 	txProvider := NewTransactionProvider(db)
 	depotSvc, err := depot.NewService(depotRepo, charRepo, invRepo,
 		depot.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, txProvider)),
-		depot.WithTransactionProvider(txProvider), depot.WithRemittanceRepository(depotRepo))
+		depot.WithTransactionProvider(txProvider), depot.WithRemittanceRepository(depotRepo), depot.WithCharacterNames(charRepo))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -341,11 +341,11 @@ func TestConcurrencyStressDepotRemittanceCrossTransfers(t *testing.T) {
 	// Two workers per pair send in opposite directions to exercise id.Sort2 lock ordering.
 	res := RunConcurrentStressTest(t, ConcurrencyStressConfig{Workers: numPairs * 2, OpsPerWorker: 5}, func(workerID int, op int) error {
 		p := pairs[workerID/2]
-		from, to := p.charA.ID, p.charB.ID
+		from, to := p.charA, p.charB
 		if workerID%2 == 1 {
 			from, to = to, from
 		}
-		_, err := depotSvc.SendMoney(ctx, from, to, 10)
+		_, err := depotSvc.SendMoney(ctx, from.ID, to.Name, 10)
 		return err
 	})
 

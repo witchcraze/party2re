@@ -30,7 +30,7 @@ func (f fakeCharacterNames) FindByName(_ context.Context, name string) (corechar
 func speechRouter(t *testing.T, log PlaceLog) (*bankGatewayFixture, timer.Service, http.Handler) {
 	t.Helper()
 	return actionWaitRouterWith(t, "bank", timertest.NewMemoryService(), playercontext.DefaultActionWait,
-		WithPlaceLog(log), WithCharacterNames(fakeCharacterNames{"Bob": "bob"}))
+		WithPlaceLog(log), WithSpeechNames(fakeCharacterNames{"Bob": "bob"}))
 }
 
 func speechResult(t *testing.T, raw map[string]json.RawMessage) SpeechResult {
@@ -189,7 +189,7 @@ func TestSpeechWithRealValkey(t *testing.T) {
 		}
 	})
 	bob, tag := "bob-"+id.New(), id.New()
-	_, _, router := actionWaitRouterWith(t, "bank", timers, time.Minute, WithPlaceLog(log), WithCharacterNames(fakeCharacterNames{"Bob": bob}))
+	_, _, router := actionWaitRouterWith(t, "bank", timers, time.Minute, WithPlaceLog(log), WithSpeechNames(fakeCharacterNames{"Bob": bob}))
 	if err := timers.SetLock(ctx, timer.CategoryActionWait, "hero", time.Minute); err != nil {
 		t.Fatal(err)
 	}

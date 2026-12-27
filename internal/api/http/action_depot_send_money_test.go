@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/depot"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
@@ -21,9 +22,9 @@ type depotSendMoneyFixture struct {
 	amount int
 }
 
-func (f *depotSendMoneyFixture) SendMoney(ctx context.Context, actor, recipient string, amount int) (depot.Receipt, error) {
-	f.recipient, f.amount = recipient, amount
-	return f.receipt(ctx, actor)
+func (f *depotSendMoneyFixture) SendMoney(ctx context.Context, actor, recipientName string, amount int) (depot.Receipt, error) {
+	f.amount = amount
+	return f.sendReceipt(ctx, actor, recipientName)
 }
 
 type depotSendMoneyRig struct {
@@ -49,7 +50,7 @@ func depotSendMoneyRouterWith(t *testing.T, pcOpts []func(*playercontext.Service
 	timers := timertest.NewMemoryService()
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, append([]func(*playercontext.Service){playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "depot", Parent: "town", Pageable: true}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}, playercontext.SceneDefinition{ID: "auction", Parent: "town"})}, pcOpts...)...)
-	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, append([]Option{WithDepot(f), WithCharacterNames(fakeCharacterNames{"Bob": "recipient", "Hero": "hero"}), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}, opts...)...)
+	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, append([]Option{WithDepot(f), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}, opts...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +113,7 @@ func TestDepotSendMoneyGatewayDelegatesExplicitIntent(t *testing.T) {
 		{`{"amount":0,"recipient_name":"Bob"}`, depot.ErrInvalidAmount, 400, "DEPOT_INVALID_AMOUNT"},
 		{`{"amount":-1,"recipient_name":"Bob"}`, depot.ErrInvalidAmount, 400, "DEPOT_INVALID_AMOUNT"},
 		{`{"amount":999999999,"recipient_name":"Bob"}`, depot.ErrInsufficientFunds, 400, "DEPOT_INSUFFICIENT_FUNDS"},
-		{`{"amount":1,"recipient_name":"Bob"}`, depot.ErrRecipientNotFound, 404, "RECIPIENT_NOT_FOUND"},
+		{`{"amount":1,"recipient_name":"Bob"}`, placelog.RecipientNotFoundError{Name: "Bob"}, 404, "RECIPIENT_NOT_FOUND"},
 		{`{"amount":1,"recipient_name":"Bob"}`, depot.ErrRecipientDepotFull, 400, "DEPOT_RECIPIENT_FULL"},
 		{`{"amount":1,"recipient_name":"Bob"}`, errors.New("private storage"), 500, "EXECUTION_FAILED"},
 	} {

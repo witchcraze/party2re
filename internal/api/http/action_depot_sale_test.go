@@ -18,6 +18,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/economy"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
@@ -50,9 +51,20 @@ func (f *depotSaleFixture) WithdrawItem(ctx context.Context, actor, id string) (
 	return dep, f.collected, err
 }
 
-func (f *depotSaleFixture) SendItem(ctx context.Context, actor, recipient, id string) (depot.Receipt, error) {
-	f.ids, f.batch, f.recipient = []string{id}, false, recipient
-	return f.receipt(ctx, actor)
+func (f *depotSaleFixture) SendItem(ctx context.Context, actor, recipientName, id string) (depot.Receipt, error) {
+	f.ids, f.batch = []string{id}, false
+	return f.sendReceipt(ctx, actor, recipientName)
+}
+
+func (f *depotSaleFixture) sendReceipt(ctx context.Context, actor, recipientName string) (depot.Receipt, error) {
+	recipient, err := placelog.ResolveRecipient(ctx, fakeCharacterNames{"Bob": "recipient", "Hero": "hero"}, recipientName)
+	if err != nil {
+		return depot.Receipt{}, err
+	}
+	f.recipient = recipient.ID
+	r, err := f.receipt(ctx, actor)
+	r.RecipientID = recipient.ID
+	return r, err
 }
 
 func (f *depotSaleFixture) SellItem(ctx context.Context, actor, id string) (depot.Receipt, int, error) {
@@ -75,7 +87,7 @@ func depotSaleRouter(t *testing.T) (*depotSaleFixture, *gatewayNavigationStore, 
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, WithTestSleepStatus(f.gatewayFixture), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "depot", Parent: "town", Pageable: true}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}),
 		playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return f.activities, nil }))
-	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithDepot(f), WithCharacterNames(fakeCharacterNames{"Bob": "recipient", "Hero": "hero"}), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture })
+	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithDepot(f), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +220,7 @@ func TestDepotItemGatewayErrors(t *testing.T) {
 			code   string
 		}{
 			{depot.ErrDepotFull, 400, "DEPOT_FULL"}, {depot.ErrInventoryFull, 400, "DEPOT_HAND_CONFLICT"},
-			{depot.ErrRecipientDepotFull, 400, "DEPOT_RECIPIENT_FULL"}, {depot.ErrRecipientNotFound, 404, "RECIPIENT_NOT_FOUND"},
+			{depot.ErrRecipientDepotFull, 400, "DEPOT_RECIPIENT_FULL"}, {placelog.RecipientNotFoundError{Name: "Bob"}, 404, "RECIPIENT_NOT_FOUND"},
 			{depot.ErrInvalidCharacterID, 400, "DEPOT_INVALID_CHARACTER_ID"}, {depot.ErrInvalidItemInstanceID, 400, "DEPOT_INVALID_ITEM_INSTANCE_ID"},
 			{depot.ErrEmptyItemList, 400, "DEPOT_EMPTY_ITEM_LIST"}, {depot.ErrInvalidAmount, 400, "DEPOT_INVALID_AMOUNT"}, {depot.ErrInvalidQuantity, 400, "DEPOT_INVALID_QUANTITY"},
 			{depot.ErrItemNotFound, 404, "DEPOT_ITEM_NOT_FOUND"}, {depot.ErrNotFound, 404, "DEPOT_NOT_FOUND"}, {corecharacter.ErrNotFound, 404, "CHARACTER_NOT_FOUND"},

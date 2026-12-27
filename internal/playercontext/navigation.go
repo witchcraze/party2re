@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/placelog"
 )
 
 var (
@@ -107,6 +108,11 @@ var godVisitScenes = map[string]string{character.GodVisitHeaven: "god", characte
 // scene requires it.
 func WithGodVisitForfeit(forfeit func(ctx context.Context, characterID string) error) func(*Service) {
 	return func(s *Service) { s.forfeitGodVisit = forfeit }
+}
+
+// WithCharacterNames supplies the lookup of home owners addressed by EnterHome.
+func WithCharacterNames(names placelog.CharacterNameLookup) func(*Service) {
+	return func(s *Service) { s.names = names }
 }
 
 // SceneDefinitions returns the closed registry in stable ID order for adapters.

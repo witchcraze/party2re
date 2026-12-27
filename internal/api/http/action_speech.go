@@ -7,14 +7,12 @@ import (
 	"net/http"
 
 	"github.com/witchcraze/party2re/internal/casino"
-	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/runhost"
-	"github.com/witchcraze/party2re/internal/validation"
 )
 
 // SpeechService coordinates say, whisper and room invitation publication.
@@ -29,33 +27,10 @@ func WithSpeech(service SpeechService) Option {
 	return func(h *Handler) { h.speech = service }
 }
 
-// CharacterNameLookup resolves an addressed character by exact name.
-type CharacterNameLookup interface {
-	FindByName(ctx context.Context, name string) (corecharacter.Character, error)
-}
-
-// WithCharacterNames configures the recipient lookup of commands that name a character.
-func WithCharacterNames(lookup CharacterNameLookup) Option {
-	return func(h *Handler) { h.characterNames = lookup }
-}
-
 // SpeechResult echoes the stored row text.
 type SpeechResult struct {
 	Text    string `json:"text"`
 	Private bool   `json:"private"`
-}
-
-// recipientByName finds the character a gift or letter names, as legacy ＠あいて> does.
-func (h *Handler) recipientByName(ctx context.Context, name string) (corecharacter.Character, error) {
-	valid, err := validation.ValidateCharacterName(name)
-	if err != nil {
-		return corecharacter.Character{}, placelog.RecipientNotFoundError{Name: name}
-	}
-	recipient, err := h.characterNames.FindByName(ctx, valid)
-	if errors.Is(err, corecharacter.ErrNotFound) {
-		return corecharacter.Character{}, placelog.RecipientNotFoundError{Name: valid}
-	}
-	return recipient, err
 }
 
 func speechRejection(err error) (int, ErrorDetail) {

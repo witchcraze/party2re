@@ -214,7 +214,6 @@ func newHTTPHandler(
 		http.WithPlaceLog(soc.placeLog),
 		http.WithPlaceMembers(soc.placeMembers),
 		http.WithSpeech(speech),
-		http.WithCharacterNames(activeCharacterNames{characters: core.charRepo, players: core.playerRepo}),
 		http.WithActivity(core.activity),
 		http.WithPresence(core.presence),
 		http.WithRegistration(core.playerService, int64(cfg.InactivityRetention/(24*time.Hour))),
