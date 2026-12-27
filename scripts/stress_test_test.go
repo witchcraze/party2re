@@ -89,7 +89,7 @@ exit "${TEST_EXIT:-0}"
 			if len(args) == 0 {
 				args = []string{"./..."}
 			}
-			connections := []string{"party2:party2@tcp(127.0.0.1:3306)/party2?parseTime=true", "root:root@tcp(127.0.0.1:3306)/?parseTime=true", "127.0.0.1:6379"}
+			connections := []string{"party2:party2@tcp(127.0.0.1:3306)/party2?parseTime=true&readTimeout=60s&innodb_lock_wait_timeout=50", "root:root@tcp(127.0.0.1:3306)/?parseTime=true&readTimeout=60s&innodb_lock_wait_timeout=50", "127.0.0.1:6379"}
 			if tc.name == "custom connections" {
 				connections = []string{"custom-db", "custom-admin", "custom-cache"}
 			}

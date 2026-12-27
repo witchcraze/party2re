@@ -25,8 +25,8 @@ echo "==> [check-changed] Ensuring services are healthy and migrations are appli
 
 # internal/architecture and internal/core read source across packages, which import data cannot reveal.
 timeout="${TEST_TIMEOUT-30m}"
-PARTY2_DB_DSN="party2:party2@tcp(127.0.0.1:${TEST_DB_PORT})/party2?parseTime=true" \
-PARTY2_TEST_DB_ADMIN_DSN="root:root@tcp(127.0.0.1:${TEST_DB_PORT})/?parseTime=true" \
+PARTY2_DB_DSN="party2:party2@tcp(127.0.0.1:${TEST_DB_PORT})/party2?parseTime=true&readTimeout=60s&innodb_lock_wait_timeout=50" \
+PARTY2_TEST_DB_ADMIN_DSN="root:root@tcp(127.0.0.1:${TEST_DB_PORT})/?parseTime=true&readTimeout=60s&innodb_lock_wait_timeout=50" \
 PARTY2_VALKEY_ADDR="127.0.0.1:${TEST_VALKEY_PORT}" \
 go test ${timeout:+-timeout="$timeout"} -count=1 ./internal/architecture ./internal/core $packages
 

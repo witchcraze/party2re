@@ -222,7 +222,7 @@ func TestPing_LiveClientOrSkip(t *testing.T) {
 	}
 }
 
-// Requests carry no deadline, so a read must fail by itself while Valkey is unreachable.
+// Worker reads can carry no deadline, so a read must fail by itself while Valkey is unreachable.
 func TestClient_ReadFailsWhileUnreachableAndRecovers(t *testing.T) {
 	if os.Getenv("PARTY2_VALKEY_ADDR") == "" {
 		t.Skip("PARTY2_VALKEY_ADDR is not configured")

@@ -211,7 +211,9 @@ while still joining the worker before cleanup rather than relaxing normal deadlo
 or adding wall-clock performance assertions; overlap legitimate multi-second lock/TTL
 boundary waits with unique-ID `t.Parallel()` isolation instead of weakening
 real Valkey `EX` expiry or caller-deadline checks. Do not relax SQL lock-wait settings or suppress deadline,
-deadlock or cancellation errors. Wait for barriers/state observations rather than
+deadlock or cancellation errors. The test entrypoints already set the lock wait to MariaDB's own 50 seconds instead of
+the [server's 8](environment-variables.md#required-variables): workers queueing for one row while all packages run
+outlast it without any fault. Wait for barriers/state observations rather than
 fixed sleeps, make channel waits cancellation-aware, and join all workers before
 assertions and fixture cleanup. Existing concurrency helpers join workers; their
 callbacks must honor cancellation themselves.

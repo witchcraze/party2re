@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net"
 	nethttp "net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -307,5 +308,21 @@ func TestConfigureLoggingInstallsRedactedDefaultSlog(t *testing.T) {
 		if strings.Contains(line, "synthetic-quoted-secret") {
 			t.Fatalf("line %d leaked quoted value at default level: %s", i, line)
 		}
+	}
+}
+
+func TestServerBoundsEachRequest(t *testing.T) {
+	var remaining time.Duration
+	server := newServer("", nethttp.HandlerFunc(func(_ nethttp.ResponseWriter, r *nethttp.Request) {
+		if deadline, ok := r.Context().Deadline(); ok {
+			remaining = time.Until(deadline)
+		}
+	}))
+	server.Handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(nethttp.MethodGet, "/", nil))
+	if remaining <= 0 || remaining > requestTimeout {
+		t.Fatalf("request deadline in %v, want within %v", remaining, requestTimeout)
+	}
+	if server.WriteTimeout <= requestTimeout {
+		t.Fatalf("write timeout %v leaves no time to answer after %v", server.WriteTimeout, requestTimeout)
 	}
 }

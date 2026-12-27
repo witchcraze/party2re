@@ -39,6 +39,25 @@ func run(ctx context.Context, logger logging.Logger) error {
 
 const startupCheckTimeout = 5 * time.Second
 
+// requestTimeout bounds a request, including its wait for a database connection. A commit begun just
+// before it can add the database's 10-second read limit, and both must fit WriteTimeout.
+const requestTimeout = 15 * time.Second
+
+func newServer(addr string, handler nethttp.Handler) *nethttp.Server {
+	return &nethttp.Server{
+		Addr: addr,
+		Handler: nethttp.HandlerFunc(func(w nethttp.ResponseWriter, r *nethttp.Request) {
+			ctx, cancel := context.WithTimeout(r.Context(), requestTimeout)
+			defer cancel()
+			handler.ServeHTTP(w, r.WithContext(ctx))
+		}),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+}
+
 func runWithConfig(ctx context.Context, cfg Config, logger logging.Logger) error {
 	if logger == nil {
 		logger = logging.Nop()
@@ -83,14 +102,7 @@ func runWithConfig(ctx context.Context, cfg Config, logger logging.Logger) error
 	}
 	defer ln.Close()
 
-	server := &nethttp.Server{
-		Addr:              ln.Addr().String(),
-		Handler:           app.handler.Router(),
-		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       15 * time.Second,
-		WriteTimeout:      30 * time.Second,
-		IdleTimeout:       60 * time.Second,
-	}
+	server := newServer(ln.Addr().String(), app.handler.Router())
 
 	serverErr := make(chan error, 1)
 	go func() {

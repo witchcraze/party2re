@@ -1,15 +1,18 @@
 package database
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"errors"
+	"fmt"
 	"os"
 	"strconv"
 	"strings"
 	"time"
 
-	_ "github.com/go-sql-driver/mysql"
+	"github.com/go-sql-driver/mysql"
 )
 
 // Default connection pool configuration baseline values.
@@ -18,6 +21,15 @@ const (
 	DefaultMaxIdleConns    = 25
 	DefaultConnMaxLifetime = 5 * time.Minute
 	DefaultConnMaxIdleTime = 1 * time.Minute
+)
+
+// Limits applied when the DSN does not set them, so an unresponsive server fails a statement or a
+// commit, which a context cannot interrupt.
+const (
+	defaultDialTimeout     = 5 * time.Second
+	defaultIOTimeout       = 10 * time.Second
+	defaultLockWaitSeconds = 8
+	lockWaitParam          = "innodb_lock_wait_timeout"
 )
 
 // Config holds database connection and connection pool parameters.
@@ -89,6 +101,46 @@ func ConfigFromEnvironment() (Config, error) {
 	return cfg, nil
 }
 
+func boundedConnector(dsn string) (driver.Connector, error) {
+	cfg, err := mysql.ParseDSN(dsn)
+	if err != nil {
+		return nil, err
+	}
+	// The driver treats a negative limit as none.
+	if cfg.Timeout < 0 || cfg.ReadTimeout < 0 || cfg.WriteTimeout < 0 {
+		return nil, errors.New("timeouts in the database settings must not be negative")
+	}
+	cfg.Timeout = cmp.Or(cfg.Timeout, defaultDialTimeout)
+	cfg.ReadTimeout = cmp.Or(cfg.ReadTimeout, defaultIOTimeout)
+	cfg.WriteTimeout = cmp.Or(cfg.WriteTimeout, defaultIOTimeout)
+
+	// Variable names ignore case on the server, but not in Params.
+	lockWaitText, set := strconv.Itoa(defaultLockWaitSeconds), false
+	for name, value := range cfg.Params {
+		if !strings.EqualFold(name, lockWaitParam) {
+			continue
+		}
+		if set {
+			return nil, fmt.Errorf("%s is set twice in the database settings", lockWaitParam)
+		}
+		lockWaitText, set = value, true
+		delete(cfg.Params, name)
+	}
+	lockWait, err := strconv.ParseUint(lockWaitText, 10, 32)
+	if err != nil || lockWait == 0 {
+		return nil, fmt.Errorf("%s in the database settings must be a positive number of seconds", lockWaitParam)
+	}
+	// The server still applies a statement whose lock wait outlasts the client's read.
+	if time.Duration(lockWait)*time.Second >= cfg.ReadTimeout {
+		return nil, fmt.Errorf("%s (%ds) in the database settings must be shorter than readTimeout (%s)", lockWaitParam, lockWait, cfg.ReadTimeout)
+	}
+	if cfg.Params == nil {
+		cfg.Params = make(map[string]string)
+	}
+	cfg.Params[lockWaitParam] = strconv.FormatUint(lockWait, 10)
+	return mysql.NewConnector(cfg)
+}
+
 // OpenWithConfig opens a database connection using the provided configuration.
 func OpenWithConfig(cfg Config) (*sql.DB, error) {
 	if strings.TrimSpace(cfg.DSN) == "" {
@@ -112,10 +164,11 @@ func OpenWithConfig(cfg Config) (*sql.DB, error) {
 		cfg.MaxIdleConns = cfg.MaxOpenConns
 	}
 
-	db, err := sql.Open("mysql", cfg.DSN)
+	connector, err := boundedConnector(cfg.DSN)
 	if err != nil {
 		return nil, err
 	}
+	db := sql.OpenDB(connector)
 
 	db.SetMaxOpenConns(cfg.MaxOpenConns)
 	db.SetMaxIdleConns(cfg.MaxIdleConns)

@@ -41,7 +41,7 @@ down:
 
 run:
 	@echo "Starting application server (port $(PORT))..."
-	@docker compose run --rm -p 127.0.0.1:$(PORT):$(PORT) -e PARTY2_PORT=$(PORT) app go run ./cmd/party2
+	@docker compose run --rm -p 127.0.0.1:$(PORT):$(PORT) -e PARTY2_PORT=$(PORT) -e PARTY2_DB_DSN="party2:party2@tcp(mariadb:3306)/party2?parseTime=true" app go run ./cmd/party2
 
 db-migrate:
 	@./scripts/migrate.sh
@@ -55,7 +55,7 @@ test:
 
 test-integration:
 	@echo "Running integration tests against local container DB..."
-	@PARTY2_DB_DSN="party2:party2@tcp(127.0.0.1:3306)/party2?parseTime=true" PARTY2_TEST_DB_ADMIN_DSN="root:root@tcp(127.0.0.1:3306)/?parseTime=true" PARTY2_VALKEY_ADDR="127.0.0.1:6379" go test $(TIMEOUT_ARG) -count=1 ./...
+	@PARTY2_DB_DSN="party2:party2@tcp(127.0.0.1:3306)/party2?parseTime=true&readTimeout=60s&innodb_lock_wait_timeout=50" PARTY2_TEST_DB_ADMIN_DSN="root:root@tcp(127.0.0.1:3306)/?parseTime=true&readTimeout=60s&innodb_lock_wait_timeout=50" PARTY2_VALKEY_ADDR="127.0.0.1:6379" go test $(TIMEOUT_ARG) -count=1 ./...
 
 test-docker:
 	@echo "Running tests in Docker..."

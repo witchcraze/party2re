@@ -2,9 +2,14 @@ package database
 
 import (
 	"context"
+	"net"
 	"os"
+	"strings"
+	"sync"
 	"testing"
 	"time"
+
+	"github.com/go-sql-driver/mysql"
 )
 
 func TestOpenFromEnvironmentUsesConfiguredDSN(t *testing.T) {
@@ -201,5 +206,137 @@ func TestPingContext_CanceledContext(t *testing.T) {
 
 	if err := PingContext(ctx, db); err == nil {
 		t.Fatal("expected error with canceled context, got nil")
+	}
+}
+
+func TestOpenWithConfig_LockWaitMustEndBeforeRead(t *testing.T) {
+	const dsn = "party2:secret@tcp(example:3306)/party2"
+	for params, valid := range map[string]bool{
+		"":                                  true,
+		"?innodb_lock_wait_timeout=3":       true,
+		"?readTimeout=30s":                  true,
+		"?readTimeout=5s":                   false,
+		"?innodb_lock_wait_timeout=10":      false,
+		"?innodb_lock_wait_timeout=forever": false,
+		"?INNODB_LOCK_WAIT_TIMEOUT=3":       true,
+		"?INNODB_LOCK_WAIT_TIMEOUT=50":      false,
+		"?innodb_lock_wait_timeout=3&Innodb_Lock_Wait_Timeout=3": false,
+		"?innodb_lock_wait_timeout=0":                            false,
+		"?innodb_lock_wait_timeout=-1":                           false,
+		"?innodb_lock_wait_timeout=9223372037":                   false,
+		"?timeout=-1s":                                           false,
+		"?readTimeout=-1s":                                       false,
+		"?writeTimeout=-1s":                                      false,
+	} {
+		db, err := OpenWithConfig(DefaultConfig(dsn + params))
+		if (err == nil) != valid {
+			t.Errorf("%q: got error %v, want valid=%t", params, err, valid)
+		}
+		if err != nil && strings.Contains(err.Error(), "secret") {
+			t.Errorf("%q: error shows the password: %v", params, err)
+		}
+		if db != nil {
+			db.Close()
+		}
+	}
+}
+
+// stallingProxy forwards to the database until stalled, then accepts data without answering.
+type stallingProxy struct {
+	net.Listener
+	mu      sync.Mutex
+	stalled bool
+}
+
+func (p *stallingProxy) setStalled(stalled bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.stalled = stalled
+}
+
+func (p *stallingProxy) forward(dst, src net.Conn) {
+	defer dst.Close()
+	defer src.Close()
+	buf := make([]byte, 32<<10)
+	for {
+		n, err := src.Read(buf)
+		p.mu.Lock()
+		stalled := p.stalled
+		p.mu.Unlock()
+		if err != nil {
+			return
+		}
+		if stalled {
+			continue
+		}
+		if _, err := dst.Write(buf[:n]); err != nil {
+			return
+		}
+	}
+}
+
+func TestOpenWithConfig_StalledServerFailsAndRecovers(t *testing.T) {
+	t.Parallel()
+	if os.Getenv("PARTY2_DB_DSN") == "" {
+		t.Skip("PARTY2_DB_DSN is not set")
+	}
+	dsn, err := mysql.ParseDSN(os.Getenv("PARTY2_DB_DSN"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	backend := dsn.Addr
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	proxy := &stallingProxy{Listener: ln}
+	defer proxy.Close()
+	go func() {
+		for {
+			in, err := proxy.Accept()
+			if err != nil {
+				return
+			}
+			out, err := net.Dial("tcp", backend)
+			if err != nil {
+				in.Close()
+				continue
+			}
+			go proxy.forward(out, in)
+			go proxy.forward(in, out)
+		}
+	}()
+	dsn.Net, dsn.Addr = "tcp", ln.Addr().String()
+	dsn.ReadTimeout = 2 * time.Second
+	dsn.Params = map[string]string{strings.ToUpper(lockWaitParam): "1"}
+	db, err := OpenWithConfig(DefaultConfig(dsn.FormatDSN()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	var lockWait int
+	if err := db.QueryRow("SELECT @@innodb_lock_wait_timeout").Scan(&lockWait); err != nil || lockWait != 1 {
+		t.Fatalf("session lock wait = %d, %v", lockWait, err)
+	}
+	// The commit gets no context, so only the connection's own limit can end it.
+	done := make(chan error, 1)
+	go func() {
+		done <- RunInTx(context.Background(), db, func(context.Context) error {
+			proxy.setStalled(true)
+			return nil
+		})
+	}()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Fatal("commit succeeded without an answer")
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("commit still waits for the stalled server")
+	}
+	proxy.setStalled(false)
+	if err := db.Ping(); err != nil {
+		t.Fatalf("after the stall: %v", err)
 	}
 }
