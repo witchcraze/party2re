@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/witchcraze/party2re/internal/core/item"
@@ -111,6 +112,9 @@ func (r *DepotRepository) Save(ctx context.Context, value depot.Depot) error {
 	})
 }
 
+// depotSaveBatch is how many items one statement writes: a full depot, well under the 65,535 parameters MariaDB accepts.
+const depotSaveBatch = depot.MaxDepotCapacity
+
 func saveDepotTx(ctx context.Context, executor sqlContextExecutor, value depot.Depot) error {
 	seen := make(map[string]struct{}, len(value.Items))
 	for _, instance := range value.Items {
@@ -138,28 +142,34 @@ func saveDepotTx(ctx context.Context, executor sqlContextExecutor, value depot.D
 
 	currentIDs := make([]any, 0, len(value.Items)+1)
 	currentIDs = append(currentIDs, value.CharacterID)
-	placeholders := make([]string, len(value.Items))
-	for idx, instance := range value.Items {
+	for _, instance := range value.Items {
 		currentIDs = append(currentIDs, instance.ID)
-		placeholders[idx] = "?"
+	}
+	position := 0
+	for batch := range slices.Chunk(value.Items, depotSaveBatch) {
+		args := make([]any, 0, len(batch)*6)
+		for _, instance := range batch {
+			args = append(args, instance.ID, value.CharacterID, instance.DefinitionID, instance.Quantity, instance.EnhancementLevel, position)
+			position++
+		}
 		if _, err := executor.ExecContext(ctx, `
 			INSERT INTO depot_items (id, character_id, definition_id, quantity, enhancement_level, sort_position)
-			VALUES (?, ?, ?, ?, ?, ?)
+			VALUES (?, ?, ?, ?, ?, ?)`+strings.Repeat(", (?, ?, ?, ?, ?, ?)", len(batch)-1)+`
 			ON DUPLICATE KEY UPDATE
 				character_id = IF(character_id = VALUES(character_id), character_id, NULL),
 				definition_id = IF(character_id = VALUES(character_id), VALUES(definition_id), definition_id),
 				quantity = IF(character_id = VALUES(character_id), VALUES(quantity), quantity),
 				enhancement_level = IF(character_id = VALUES(character_id), VALUES(enhancement_level), enhancement_level),
 				sort_position = IF(character_id = VALUES(character_id), VALUES(sort_position), sort_position)
-		`, instance.ID, value.CharacterID, instance.DefinitionID, instance.Quantity, instance.EnhancementLevel, idx); err != nil {
+		`, args...); err != nil {
 			if strings.Contains(err.Error(), "character_id") && strings.Contains(err.Error(), "cannot be null") {
-				return fmt.Errorf("item %s belongs to another character: %w", instance.ID, err)
+				return fmt.Errorf("a depot item belongs to another character: %w", err)
 			}
 			return err
 		}
 	}
 
-	query := fmt.Sprintf("DELETE depot_items FROM depot_items FORCE INDEX (idx_depot_items_character) WHERE character_id = ? AND id NOT IN (%s)", strings.Join(placeholders, ","))
+	query := fmt.Sprintf("DELETE depot_items FROM depot_items FORCE INDEX (idx_depot_items_character) WHERE character_id = ? AND id NOT IN (?%s)", strings.Repeat(", ?", len(value.Items)-1))
 	if _, err := executor.ExecContext(ctx, query, currentIDs...); err != nil {
 		return err
 	}

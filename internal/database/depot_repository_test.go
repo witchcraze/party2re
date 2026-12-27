@@ -219,6 +219,37 @@ func TestDepotRepositoryExecuteTransaction(t *testing.T) {
 	}
 }
 
+func TestDepotRepositorySavesMoreItemsThanOneBatch(t *testing.T) {
+	db := OpenTestDB(t)
+	ctx := context.Background()
+	actor, err := CreateTestCharacter(ctx, db, "Depot batches")
+	if err != nil {
+		t.Fatal(err)
+	}
+	RegisterCharacterCleanup(t, db, actor)
+	items := make([]item.Instance, 2*depotSaveBatch+1)
+	for i := range items {
+		items[i] = item.Instance{ID: fmt.Sprintf("%s%04d", actor.ID[:28], len(items)-i), DefinitionID: "item-001", Quantity: i + 1}
+	}
+	dep, err := CreateTestDepot(ctx, db, actor.ID, 0, items)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo, err := NewDepotRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range [][]item.Instance{items, items[1 : len(items)-1]} { // then remove from both ends
+		dep.Items = want
+		if err := repo.Save(ctx, dep); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := repo.FindByCharacterID(ctx, actor.ID); err != nil || !slices.Equal(got.Items, want) {
+			t.Fatalf("reloaded %d items in a different order or content, want %d: %v", len(got.Items), len(want), err)
+		}
+	}
+}
+
 func TestDepotRepositoryCannotUpdateOtherCharacterItem(t *testing.T) {
 	db := OpenTestDB(t)
 
@@ -259,11 +290,23 @@ func TestDepotRepositoryCannotUpdateOtherCharacterItem(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dep2.Items = []item.Instance{hijackedItem}
+	own := item.Instance{ID: char2.ID[:30] + "01", DefinitionID: "weapon-02", Quantity: 1}
+	dep2.Items = []item.Instance{own}
+	if err := repo.Save(ctx, dep2); err != nil {
+		t.Fatal(err)
+	}
+	changed := own
+	changed.EnhancementLevel = 3
+	dep2.Items = []item.Instance{changed, hijackedItem}
 
 	err = repo.Save(ctx, dep2)
 	if err == nil {
 		t.Fatal("expected error when saving depot with item ID owned by another character, got nil")
+	}
+
+	// The items saved with it are rolled back too.
+	if d2, err := repo.FindByCharacterID(ctx, char2.ID); err != nil || !slices.Equal(d2.Items, []item.Instance{own}) {
+		t.Fatalf("rejected save changed its own depot: %+v, %v", d2.Items, err)
 	}
 
 	// Verify Char 1's depot is completely untouched
