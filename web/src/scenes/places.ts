@@ -45,7 +45,7 @@ export const guildRoom: SceneView<SceneAt<"facility", "guild">> = {
 /** Titled screenshots, or the line that says there are none. */
 function gallery(heading: MessageKey, none: MessageKey, shots: [title: (string | HTMLElement)[], capture: Schemas["ScreenshotCapture"]][], language: Language): HTMLElement[] {
   const list = element("ul");
-  list.className = "screenshots";
+  list.className = "screenshots plain";
   list.append(
     ...shots.map(([title, capture]) => {
       const item = element("li");

@@ -20,7 +20,7 @@ function sceneNodes(scene: components["schemas"]["ReplayScene"], language: Langu
   const members = element("ul");
   // The party shares one colour; the others keep the default.
   members.append(...scene.members.map((m) => memberItem(m, m.npc ? "" : (scene.color ?? ""), language)));
-  const log = Object.assign(element("ul"), { className: "screenshot-log" });
+  const log = Object.assign(element("ul"), { className: "screenshot-log lines" });
   log.append(...scene.comments.map((entry) => logLine(entry, language)));
   return [title, members, log];
 }
@@ -105,9 +105,10 @@ export const replay: SceneView<SceneAt<"facility", "replay">> = {
     draw(number);
     if (own.playing) run();
 
-    const label = element("label", t(language, "replay.number"));
-    label.append(input, t(language, "replay.total", { total }));
-    const bar = Object.assign(element("div"), { className: "replay" });
+    const label = element("label");
+    label.className = "row";
+    label.append(t(language, "replay.number"), input, t(language, "replay.total", { total }));
+    const bar = Object.assign(element("div"), { className: "row" });
     bar.append(label, gauge, ...own.controls.slice(1));
     return [...pending, shown, bar];
   },
