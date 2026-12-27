@@ -41,7 +41,7 @@ down:
 
 run:
 	@echo "Starting application server (port $(PORT))..."
-	@docker compose run --rm -p 127.0.0.1:$(PORT):$(PORT) -e PARTY2_PORT=$(PORT) app go run ./cmd/party2
+	@docker compose run --rm -p 127.0.0.1:$(PORT):$(PORT) -e PARTY2_PORT=$(PORT) -e PARTY2_DB_DSN="party2:party2@tcp(mariadb:3306)/party2?parseTime=true" app go run ./cmd/party2
 
 db-migrate:
 	@./scripts/migrate.sh

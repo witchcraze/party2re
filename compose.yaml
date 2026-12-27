@@ -4,8 +4,9 @@ services:
       context: .
       dockerfile: Dockerfile.dev
     environment:
-      PARTY2_DB_DSN: party2:party2@tcp(mariadb:3306)/party2?parseTime=true
-      PARTY2_TEST_DB_ADMIN_DSN: root:root@tcp(mariadb:3306)/?parseTime=true
+      # The default command runs the tests, so these keep MariaDB's own lock wait; `make run` uses the server's limits.
+      PARTY2_DB_DSN: party2:party2@tcp(mariadb:3306)/party2?parseTime=true&readTimeout=60s&innodb_lock_wait_timeout=50
+      PARTY2_TEST_DB_ADMIN_DSN: root:root@tcp(mariadb:3306)/?parseTime=true&readTimeout=60s&innodb_lock_wait_timeout=50
       PARTY2_VALKEY_ADDR: valkey:6379
       PARTY2_LOG_LEVEL: ${PARTY2_LOG_LEVEL:-debug}
       PARTY2_MAX_PLAYERS: "999"

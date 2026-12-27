@@ -1,6 +1,7 @@
 package database
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"database/sql/driver"
@@ -105,29 +106,38 @@ func boundedConnector(dsn string) (driver.Connector, error) {
 	if err != nil {
 		return nil, err
 	}
-	if cfg.Timeout == 0 {
-		cfg.Timeout = defaultDialTimeout
+	// The driver treats a negative limit as none.
+	if cfg.Timeout < 0 || cfg.ReadTimeout < 0 || cfg.WriteTimeout < 0 {
+		return nil, errors.New("timeouts in the database settings must not be negative")
 	}
-	if cfg.ReadTimeout == 0 {
-		cfg.ReadTimeout = defaultIOTimeout
+	cfg.Timeout = cmp.Or(cfg.Timeout, defaultDialTimeout)
+	cfg.ReadTimeout = cmp.Or(cfg.ReadTimeout, defaultIOTimeout)
+	cfg.WriteTimeout = cmp.Or(cfg.WriteTimeout, defaultIOTimeout)
+
+	// Variable names ignore case on the server, but not in Params.
+	lockWaitText, set := strconv.Itoa(defaultLockWaitSeconds), false
+	for name, value := range cfg.Params {
+		if !strings.EqualFold(name, lockWaitParam) {
+			continue
+		}
+		if set {
+			return nil, fmt.Errorf("%s is set twice in the database settings", lockWaitParam)
+		}
+		lockWaitText, set = value, true
+		delete(cfg.Params, name)
 	}
-	if cfg.WriteTimeout == 0 {
-		cfg.WriteTimeout = defaultIOTimeout
-	}
-	if cfg.Params == nil {
-		cfg.Params = make(map[string]string)
-	}
-	if cfg.Params[lockWaitParam] == "" {
-		cfg.Params[lockWaitParam] = strconv.Itoa(defaultLockWaitSeconds)
-	}
-	lockWait, err := strconv.Atoi(cfg.Params[lockWaitParam])
-	if err != nil {
-		return nil, fmt.Errorf("%s in the database settings must be whole seconds: %w", lockWaitParam, err)
+	lockWait, err := strconv.ParseUint(lockWaitText, 10, 32)
+	if err != nil || lockWait == 0 {
+		return nil, fmt.Errorf("%s in the database settings must be a positive number of seconds", lockWaitParam)
 	}
 	// The server still applies a statement whose lock wait outlasts the client's read.
 	if time.Duration(lockWait)*time.Second >= cfg.ReadTimeout {
 		return nil, fmt.Errorf("%s (%ds) in the database settings must be shorter than readTimeout (%s)", lockWaitParam, lockWait, cfg.ReadTimeout)
 	}
+	if cfg.Params == nil {
+		cfg.Params = make(map[string]string)
+	}
+	cfg.Params[lockWaitParam] = strconv.FormatUint(lockWait, 10)
 	return mysql.NewConnector(cfg)
 }
 

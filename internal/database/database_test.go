@@ -218,6 +218,15 @@ func TestOpenWithConfig_LockWaitMustEndBeforeRead(t *testing.T) {
 		"?readTimeout=5s":                   false,
 		"?innodb_lock_wait_timeout=10":      false,
 		"?innodb_lock_wait_timeout=forever": false,
+		"?INNODB_LOCK_WAIT_TIMEOUT=3":       true,
+		"?INNODB_LOCK_WAIT_TIMEOUT=50":      false,
+		"?innodb_lock_wait_timeout=3&Innodb_Lock_Wait_Timeout=3": false,
+		"?innodb_lock_wait_timeout=0":                            false,
+		"?innodb_lock_wait_timeout=-1":                           false,
+		"?innodb_lock_wait_timeout=9223372037":                   false,
+		"?timeout=-1s":                                           false,
+		"?readTimeout=-1s":                                       false,
+		"?writeTimeout=-1s":                                      false,
 	} {
 		db, err := OpenWithConfig(DefaultConfig(dsn + params))
 		if (err == nil) != valid {
@@ -299,7 +308,7 @@ func TestOpenWithConfig_StalledServerFailsAndRecovers(t *testing.T) {
 	}()
 	dsn.Net, dsn.Addr = "tcp", ln.Addr().String()
 	dsn.ReadTimeout = 2 * time.Second
-	dsn.Params = map[string]string{lockWaitParam: "1"}
+	dsn.Params = map[string]string{strings.ToUpper(lockWaitParam): "1"}
 	db, err := OpenWithConfig(DefaultConfig(dsn.FormatDSN()))
 	if err != nil {
 		t.Fatal(err)
