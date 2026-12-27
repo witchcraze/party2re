@@ -190,7 +190,7 @@ func newHTTPHandler(
 	soc *socServices,
 	misc *miscServices,
 ) (*http.Handler, error) {
-	inspector := character.Inspector{Characters: core.charRepo, Players: core.playerRepo, Equipment: econ.equipRepo, Inventory: core.invRepo, Items: core.itemCatalog, RNG: random.Default()}
+	inspector := character.Inspector{Characters: core.charRepo, Players: core.playerRepo, Inventory: core.invRepo, Items: core.itemCatalog, RNG: random.Default()}
 	opts := []http.Option{
 		http.WithLogger(logger),
 		http.WithRateLimiter(soc.limiter),

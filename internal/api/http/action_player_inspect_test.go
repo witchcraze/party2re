@@ -9,7 +9,6 @@ import (
 
 	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	coreequipment "github.com/witchcraze/party2re/internal/core/equipment"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/playercontext"
@@ -113,12 +112,6 @@ func (inspectedCharacter) FindByName(context.Context, string) (corecharacter.Cha
 	return corecharacter.Character{}, corecharacter.ErrNotFound
 }
 
-type emptySlots struct{}
-
-func (emptySlots) FindByCharacterID(_ context.Context, id string) (coreequipment.Equipment, error) {
-	return coreequipment.New(id)
-}
-
 type carriedItems []coreitem.Instance
 
 func (c carriedItems) FindByCharacterID(_ context.Context, id string) (coreinventory.Inventory, error) {
@@ -149,7 +142,7 @@ func TestPlayerInspectGatewayShowsTheHeldTool(t *testing.T) {
 				}
 				carried = carriedItems{{ID: "held", DefinitionID: tc.id, Quantity: 1}}
 			}
-			f.inspector = &character.Inspector{Characters: inspectedCharacter{}, Equipment: emptySlots{}, Inventory: carried, Items: catalog}
+			f.inspector = &character.Inspector{Characters: inspectedCharacter{}, Inventory: carried, Items: catalog}
 			status, got := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"player_inspect"}`, nil)
 			var result PlayerInspection
 			if err := json.Unmarshal(got["result"], &result); err != nil {

@@ -5,7 +5,6 @@ import (
 	"errors"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	coreequipment "github.com/witchcraze/party2re/internal/core/equipment"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/core/random"
@@ -49,9 +48,6 @@ type Inspector struct {
 		FindByName(ctx context.Context, name string) (corecharacter.Character, error)
 	}
 	Players   PlayerReader
-	Equipment interface {
-		FindByCharacterID(ctx context.Context, characterID string) (coreequipment.Equipment, error)
-	}
 	Inventory interface {
 		FindByCharacterID(ctx context.Context, characterID string) (coreinventory.Inventory, error)
 	}
@@ -84,43 +80,33 @@ func (s Inspector) Inspect(ctx context.Context, inspectorID, targetID, targetNam
 	if err != nil {
 		return InspectResult{}, err
 	}
-	equip, err := s.Equipment.FindByCharacterID(ctx, char.ID)
-	if err != nil {
-		return InspectResult{}, err
-	}
 	inv, err := s.Inventory.FindByCharacterID(ctx, char.ID)
 	if err != nil {
 		return InspectResult{}, err
 	}
-	var tool *EquippedItemInfo
+	hands := s.heldFrom(char, inv)
+	var weapon, armor, tool *EquippedItemInfo
+	if hands.Weapon != nil {
+		weapon = &hands.Weapon.EquippedItemInfo
+	}
+	if hands.Armor != nil {
+		armor = &hands.Armor.EquippedItemInfo
+	}
 	if held, ok := inv.HeldTool(); ok && held.ID != "" {
 		tool = new(s.itemInfo(held, ""))
 	}
 	// Legacy shows armor only when a weapon is equipped ("if $p{wea}"), a copy
-	// defect; armor is shown whenever equipped.
+	// defect; armor is shown whenever carried.
 	return InspectResult{
 		CharacterID: char.ID, Name: char.Name, Gender: string(char.Gender), Level: char.Level,
 		JobID: char.JobID, SP: char.SP, OldJobID: char.OldJobID, OldSP: char.OldSP,
 		Tired: char.Tired, MaxHP: char.Stats.MaxHP, MaxMP: char.Stats.MaxMP,
 		Attack: char.Stats.Attack, Defense: char.Stats.Defense, Agility: char.Stats.Agility,
-		Weapon:    s.equipped(equip, inv, coreitem.SlotMainHand, char.WeaponCustomName),
-		Armor:     s.equipped(equip, inv, coreitem.SlotBody, char.ArmorCustomName),
+		Weapon:    weapon,
+		Armor:     armor,
 		Accessory: tool,
 		Self:      char.ID == inspectorID,
 	}, nil
-}
-
-func (s Inspector) equipped(equip coreequipment.Equipment, inv coreinventory.Inventory, slot coreitem.Slot, customName string) *EquippedItemInfo {
-	id, ok := equip.Equipped(slot)
-	if !ok {
-		return nil
-	}
-	inst, ok := inv.Find(id)
-	if !ok {
-		return nil
-	}
-	info := s.itemInfo(inst, customName)
-	return &info
 }
 
 func (s Inspector) itemInfo(inst coreitem.Instance, customName string) EquippedItemInfo {

@@ -9,7 +9,6 @@ import (
 
 	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	coreequipment "github.com/witchcraze/party2re/internal/core/equipment"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/core/random"
@@ -19,8 +18,8 @@ func TestHeld_ProjectsLegacyHandsIndependentlyOfSlots(t *testing.T) {
 	bob := corecharacter.Character{ID: "char-2", Name: "Bob", WeaponCustomName: "Bobの剣", ArmorCustomName: "Bobの鎧"}
 	held := func(t *testing.T, items ...coreitem.Instance) character.HeldItems {
 		t.Helper()
-		f := &inspectFakes{equips: map[string]coreequipment.Equipment{}, invs: map[string]coreinventory.Inventory{}}
-		equipBob(t, f, items, nil) // nothing equipped: hands do not follow equipment slots
+		f := &inspectFakes{invs: map[string]coreinventory.Inventory{}}
+		carryBob(t, f, items)
 		got, err := character.Inspector{Inventory: inspectInventory{f}, Items: inspectItems{"armor-1": "鉄の鎧", "item-001": "やくそう", "item-140": "盾", "item-150": "指輪"}}.Held(context.Background(), bob)
 		if err != nil {
 			t.Fatal(err)
@@ -107,9 +106,9 @@ func TestNewStatusHeader_AdjustsStoredStatsByCarriedWeaponAndArmor(t *testing.T)
 }
 
 func TestStatusHeader_ReadsHandsOnceAndPreservesReadFailure(t *testing.T) {
-	f := &inspectFakes{equips: map[string]coreequipment.Equipment{}, invs: map[string]coreinventory.Inventory{}}
+	f := &inspectFakes{invs: map[string]coreinventory.Inventory{}}
 	bob := corecharacter.Character{ID: "char-2", Stats: corecharacter.Stats{Attack: 30, Defense: 20, Agility: 10}}
-	equipBob(t, f, []coreitem.Instance{{ID: "w", DefinitionID: "weapon-2", Quantity: 1}}, nil)
+	carryBob(t, f, []coreitem.Instance{{ID: "w", DefinitionID: "weapon-2", Quantity: 1}})
 	got, err := character.Inspector{Inventory: inspectInventory{f}, Items: inspectItems{}, RNG: &rollRNG{}}.StatusHeader(context.Background(), bob)
 	if err != nil || got.Held.Weapon == nil || got.Attack != 34 || got.Agility != 8 {
 		t.Fatalf("got %+v, %v", got, err)
