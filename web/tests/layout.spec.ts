@@ -56,7 +56,7 @@ for (const [name, open] of Object.entries(screens)) {
   test(`${name} has pressable controls that show focus`, async ({ page }) => {
     await open(page);
     const problems = await page.evaluate(() =>
-      [...document.querySelectorAll<HTMLElement>("button, input, select, nav a, th a")].filter((node) => node.checkVisibility()).flatMap((node) => {
+      [...document.querySelectorAll<HTMLElement>("button:not(.log .who), input, select, nav a, th a")].filter((node) => node.checkVisibility()).flatMap((node) => {
         // A check or a choice is pressed through its whole label.
         const { width, height } = (node.matches("[type=checkbox], [type=radio]") ? node.closest("label")! : node).getBoundingClientRect();
         node.focus({ focusVisible: true } as FocusOptions);

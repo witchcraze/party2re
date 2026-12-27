@@ -33,6 +33,16 @@ export function coloredName(name: string, shade: string): HTMLElement {
   return element;
 }
 
+/** A name that is pressed to aim a command at its owner; value is what a battle's lists know them by. */
+export function whoButton(name: string, shade: string, kind: "player" | "npc" | "foe" | "box", value = ""): HTMLElement {
+  const node = document.createElement("button");
+  node.type = "button";
+  node.className = "who";
+  Object.assign(node.dataset, { name, kind, value });
+  node.append(coloredName(name, shade));
+  return node;
+}
+
 /** A list item in the character's colour with its avatar, each only when it matches the contract. */
 export function characterItem(character: { color: string; icon_url: string }): HTMLLIElement {
   const item = document.createElement("li");
@@ -51,12 +61,12 @@ export function characterItem(character: { color: string; icon_url: string }): H
 }
 
 /** A log line: the speaker in their colour when valid, the text, and the local time. Log text is data even when it looks like markup. */
-export function logLine(entry: { name: string; color: string; text: string; occurred_at: string }, language: Language): HTMLLIElement {
+export function logLine(entry: { name: string; color: string; text: string; occurred_at: string }, language: Language, speaker: HTMLElement = coloredName(entry.name, entry.color)): HTMLLIElement {
   const item = document.createElement("li");
   const time = document.createElement("time");
   time.dateTime = entry.occurred_at;
   time.textContent = new Date(entry.occurred_at).toLocaleString(language);
-  item.append(coloredName(entry.name, entry.color), t(language, "mark.colon"), playerText(entry.text), " ", time);
+  item.append(speaker, t(language, "mark.colon"), playerText(entry.text), " ", time);
   return item;
 }
 

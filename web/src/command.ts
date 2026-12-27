@@ -19,7 +19,9 @@ export type Offer = {
 };
 /** Text whose meaning was chosen from a list: it holds while the text still starts with it. */
 export type Bound = { text: string; offer: Offer; params: Record<string, unknown> };
-export type Pick = { text: string; bound: Bound };
+export type Pick = { text: string; name: string; bound: Bound };
+/** Someone or something pressed: the name shown, and the value a list knows it by. */
+export type Target = { name: string; value?: unknown };
 export type Reading =
   | { kind: "empty" | "speech" }
   /** A command inside a sentence, or something written like one, is not said aloud. */
@@ -27,7 +29,8 @@ export type Reading =
   | { kind: "ready"; offer: Offer; params: Record<string, unknown> }
   /** Choices for the named input, or commands when there is none; an empty list means that nothing fits. */
   | { kind: "pick"; picks: Pick[]; of?: string }
-  | { kind: "missing"; of: string }
+  /** The named input is still to be typed after what is settled. */
+  | { kind: "missing"; of: string; slot: Slot; settled: Bound }
   | { kind: "extra" }
   | { kind: "form"; offer: Offer; keep: string };
 
@@ -100,31 +103,36 @@ function inputs({ text: head, offer, params }: Bound, tail: string): Reading {
       // A written > asks for a choice even where the command can do without one.
       const asked = slot.required || (done === head && />\s*$/.test(equal(head)));
       if (!asked) { skipped.add(slot.name); continue; }
-      return slot.kind === "listed" ? choose(slot, slot.rows) : { kind: "missing", of: slot.label };
+      return slot.kind === "listed" ? choose(slot, slot.rows) : missing(slot);
     }
     const taken = take(slot, rest);
-    if (!taken) return { kind: "missing", of: slot.label };
+    if (!taken) return missing(slot);
     if ("rows" in taken) return choose(slot, taken.rows);
     done += (done === head ? "" : " ") + rest.slice(0, rest.length - taken.rest.length);
     given = { ...given, [slot.name]: taken.value };
     rest = taken.rest.trimStart();
   }
+  function missing(slot: Slot): Reading {
+    return { kind: "missing", of: slot.label, slot, settled: { text: before(), offer, params: given } };
+  }
   function choose(slot: Slot, rows: Row[]): Reading {
-    const before = done === head ? head : `${done} `;
-    return {
-      kind: "pick",
-      of: slot.label,
-      picks: rows.map((row) => {
-        const chosen = { ...given, [slot.name]: row.value };
-        const more = offer.slots!(chosen).some((next) => !(next.name in chosen) && next.required);
-        return { text: row.text, bound: { text: `${before}${row.name}${more ? " " : ""}`, offer, params: chosen } };
-      }),
-    };
+    const settled = { text: before(), offer, params: given };
+    return { kind: "pick", of: slot.label, picks: rows.map(({ text, name, value }) => ({ text, name, bound: settle(settled, slot, name, value) })) };
+  }
+  function before(): string {
+    return done === head ? head : `${done} `;
   }
 }
 
+/** Adds one input's value to what is settled, with a space where another must follow. */
+function settle({ text, offer, params }: Bound, slot: Slot, name: string, value: unknown): Bound {
+  const chosen = { ...params, [slot.name]: value };
+  const more = offer.slots!(chosen).some((next) => !(next.name in chosen) && next.required);
+  return { text: `${text}${name}${more ? " " : ""}`, offer, params: chosen };
+}
+
 const start = (offer: Offer): Bound => ({ text: `＠${offer.names[0]}${offer.secret || offer.slots?.({}).length === 0 ? "" : ">"}`, offer, params: {} });
-const list = (offers: Offer[]): Reading => ({ kind: "pick", picks: offers.map((offer) => ({ text: `＠${offer.names[0]}${offer.label === offer.names[0] ? "" : ` ${offer.label}`}`, bound: start(offer) })) });
+const list = (offers: Offer[]): Reading => ({ kind: "pick", picks: offers.map((offer) => ({ text: `＠${offer.names[0]}${offer.label === offer.names[0] ? "" : ` ${offer.label}`}`, name: offer.names[0]!, bound: start(offer) })) });
 
 /** What the text after one name means, among the commands that share it. */
 function decide(hits: { offer: Offer; tail: string; name: string }[]): Reading {
@@ -141,6 +149,9 @@ function decide(hits: { offer: Offer; tail: string; name: string }[]): Reading {
   if (bare.length === 1) return bare[0]!.reading;
   if (ready.length === 1) return ready[0]!.reading;
   if (ready.length > 1) return list(ready.map(({ offer }) => offer));
+  // The one command that already took a value goes on: ＠おくる>やくそう asks whom to send it to.
+  const further = fitting.filter(({ reading }) => reading.kind === "missing" && Object.keys(reading.settled.params).length > 0);
+  if (further.length === 1) return further[0]!.reading;
   // Lists of one name, such as every kind of room to join, are one list; a command to type or fill in stands beside others by its label.
   const picks = read.flatMap(({ reading }) => (reading.kind === "pick" ? [reading] : []));
   const rows = picks.flatMap((reading) => reading.picks);
@@ -157,7 +168,7 @@ export function readText(text: string, offers: Offer[], bound?: Bound): Reading 
   if (secret) return { kind: "form", offer: secret.offer, keep: `＠${secret.name}` };
   if (bound && text.startsWith(bound.text)) {
     const chosen = inputs(bound, text.slice(bound.text.length));
-    if (chosen.kind !== "extra" && chosen.kind !== "missing") return chosen;
+    if (text === bound.text || (chosen.kind !== "extra" && chosen.kind !== "missing")) return chosen;
     // Added text can also turn the chosen name into a longer one.
     const typed = readText(text, offers);
     return chosen.kind === "extra" || typed.kind === "ready" ? typed : chosen;
@@ -187,4 +198,33 @@ export function readText(text: string, offers: Offer[], bound?: Bound): Reading 
     if (hits.length || /^@[^\s@>]+>/.test(folded.text.slice(i))) return { kind: "held" };
   }
   return { kind: "speech" };
+}
+
+/** What a list's row or button writes: the command with these values, whatever the name shown for them contains. */
+export function written(offer: Offer, params: Record<string, unknown>, shown: string): Bound {
+  const slot = offer.slots?.({}).find((s) => s.name in params);
+  const name = slot?.rows.find((row) => row.value === params[slot.name])?.name ?? shown;
+  return { ...start(offer), ...(slot && { text: `＠${offer.names[0]}>${name}` }), params };
+}
+
+/** One command aimed at what was pressed: with its name where it takes one, else alone. */
+export function toward(offer: Offer, target: Target): Bound {
+  const slot = offer.slots?.({}).find((s) => s.kind === "who" || s.rows.some((row) => row.value === target.value));
+  return slot ? settle({ text: `＠${offer.names[0]}>`, offer, params: {} }, slot, target.name, slot.kind === "who" ? target.name : target.value) : start(offer);
+}
+
+/** The text's command aimed at what was pressed, in place of any target it has; words already written stay. Undefined when it takes no such target. */
+export function aim(text: string, offers: Offer[], target: Target, bound?: Bound): Bound | undefined {
+  const at = (reading: Reading): Bound | undefined => {
+    if (reading.kind === "pick") return reading.picks.find((pick) => (target.value !== undefined && Object.values(pick.bound.params).includes(target.value)) || equal(pick.name) === equal(target.name))?.bound;
+    return reading.kind === "missing" && reading.slot.kind === "who" ? settle(reading.settled, reading.slot, target.name, target.name) : undefined;
+  };
+  const reading = readText(text, offers, bound);
+  const next = at(reading);
+  if (next || after(text.trimStart(), "＠", true) === undefined) return next;
+  const command = text.slice(0, fold(text).from[(fold(text).text + ">").indexOf(">")]);
+  const again = at(readText(`${command}>`, offers));
+  const slot = again?.offer.slots!(again.params).find((s) => s.kind === "words" && !(s.name in again.params));
+  const words = slot && reading.kind === "ready" ? reading.params[slot.name] : undefined;
+  return again && (typeof words === "string" ? { ...again, text: `${again.text.trimEnd()} ${words}`, params: { ...again.params, [slot!.name]: words } } : again);
 }

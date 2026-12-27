@@ -1,6 +1,6 @@
 // What typed text means, without a page: every shape of command, the spellings that are equal, and the text that must not be said aloud.
 import { expect, test } from "@playwright/test";
-import { readText, type Bound, type Offer, type Reading, type Slot } from "../src/command";
+import { aim, readText, written, type Bound, type Offer, type Reading, type Slot } from "../src/command";
 
 const row = (value: unknown, name: string, fact = "") => ({ value, name, text: `${name}${fact}` });
 const listed = (name: string, rows: Slot["rows"], required = true): Slot => ({ name, label: name, kind: "listed", required, rows });
@@ -68,7 +68,7 @@ const cases: [text: string, means: string][] = [
   ["＠こうげき", "attack {}"], ["＠こうげき>", "target? スライムA|スライムB"], ["＠こうげき>スライムB", 'attack {"target":"b"}'], ["＠すくしょ", "shot {}"], ["＠すくしょ>記念 写真", 'shot {"title":"記念 写真"}'],
   // Shared names.
   ["＠しらべる", "look {}"], ["＠しらべる>", "who!"], ["＠しらべる>まほこ", 'inspect {"who":"まほこ"}'],
-  ["＠おくる", "command? send_item|send_money"], ["＠おくる>100 まほこ", 'send_money {"amount":100,"to":"まほこ"}'], ["＠おくる>やくそう まほこ", 'send_item {"item":"i1","to":"まほこ"}'], ["＠おくる>やく", "item? やくそう"],
+  ["＠おくる", "command? send_item|send_money"], ["＠おくる>100 まほこ", 'send_money {"amount":100,"to":"まほこ"}'], ["＠おくる>やくそう まほこ", 'send_item {"item":"i1","to":"まほこ"}'], ["＠おくる>やく", "item? やくそう"], ["＠おくる>やくそう", "to!"],
   ["＠さんか", "room? しあい|たんけん"], ["＠さんか>たんけん", 'join_party {"party":"p1"}'], ["＠さんか>ない", "room? "],
   ["＠ダンジョン", "command? solo|party"], ["＠まとめてかう>やくそう", "form buy_many [＠まとめてかう>やくそう]"],
   // Not said aloud.
@@ -123,4 +123,35 @@ test("a chosen command keeps its place among others of its name, and each choice
   expect(say(readText(item.text, offers, item))).toBe("to!");
   expect(say(readText(`${item.text}まほこ`, offers, item))).toBe('send_item {"item":"i1","to":"まほこ"}');
   expect(say(readText(pick(readText("＠ダンジョン", offers), 1).text, offers, pick(readText("＠ダンジョン", offers), 1)))).toMatch(/^form party/);
+});
+
+test("a pressed name becomes the target of the command in the box", () => {
+  const press = (text: string, name: string, value?: unknown, bound?: Bound) => {
+    const aimed = aim(text, offers, { name, value }, bound);
+    return aimed && `${aimed.text} = ${say(readText(aimed.text, offers, aimed))}`;
+  };
+  expect(press("＠こうげき>", "スライムB", "b")).toBe('＠こうげき>スライムB = attack {"target":"b"}');
+  expect(press("＠こうげき", "スライムB", "b")).toBe('＠こうげき>スライムB = attack {"target":"b"}');
+  expect(press("＠こうげき>スライムA", "スライムB", "b")).toBe('＠こうげき>スライムB = attack {"target":"b"}'); // another target
+  expect(press("＠ささやき", "まほこ")).toBe("＠ささやき>まほこ  = text!");
+  expect(press("＠ささやき>ナイト ひみつ だよ", "まほこ")).toBe('＠ささやき>まほこ ひみつ だよ = whisper {"to":"まほこ","text":"ひみつ だよ"}');
+  expect(press("＠おくる>やくそう ", "まほこ")).toBe('＠おくる>やくそう まほこ = send_item {"item":"i1","to":"まほこ"}');
+  expect(press("＠しらべる", "まほこ")).toBe('＠しらべる>まほこ = inspect {"who":"まほこ"}');
+  expect(press("＠かう", "まほこ")).toBeUndefined();
+  expect(press("こんにちは", "まほこ")).toBeUndefined();
+  expect(press("", "まほこ")).toBeUndefined();
+  // A name that looks like syntax still reaches its owner.
+  expect(press("＠ささやき", "a>b c")).toBe("＠ささやき>a>b c  = text!");
+  const odd = aim("＠ささやき", offers, { name: "a>b" })!;
+  expect(say(readText(`${odd.text}ひみつ`, offers, odd))).toBe('whisper {"to":"a>b","text":"ひみつ"}');
+});
+
+test("a listed thing writes its command, whatever its name contains", () => {
+  const sell = offers.find((o) => o.action === "sell")!;
+  const second = written(sell, { item: "i3" }, "剣 +2");
+  expect(second.text).toBe("＠うる>剣");
+  expect(say(readText(second.text, offers, second))).toBe('sell {"item":"i3"}');
+  const room = written(offers.find((o) => o.action === "join_arena")!, { room: "r9" }, "a > b ＠c");
+  expect(say(readText(room.text, offers, room))).toBe('join_arena {"room":"r9"}');
+  expect(written(offers.find((o) => o.action === "look")!, {}, "").text).toBe("＠しらべる");
 });
