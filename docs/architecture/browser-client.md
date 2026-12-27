@@ -60,14 +60,18 @@ foe's `target_id`. Inputs the server fixed are added unchanged.
 
 - `＠` and `@`, `>` and `＞`, and both space widths are equal when resolving. A command is
   known by the name its log echo shows and by its label in either language.
-- Text that names an offered command is never published as speech by mistake. The original
-  publishes a mistyped command, and a prototype sent a whisper to everyone this way.
+- Two inputs are typed in one order everywhere: what it is about, a number, a player, then words.
+  The one thing the server already settled, such as the item to sell, may still be named.
+- Text that names an offered command, or is written like one as `＠name>`, is never published as
+  speech by mistake: a whisper is not offered during the action wait. The original publishes a
+  mistyped command, and a prototype sent a whisper to everyone this way.
 - The original runs a command found inside a sentence and logs the whole sentence. One
   request cannot do both, so the sentence is held instead of being split into two.
-- Choosing a listed row remembers its value until the text is edited. Typed text that fits
+- Choosing a listed row remembers its value until the text is edited; text added after it may still
+  name a longer row. Typed text that fits
   several rows, such as two items of one name, runs nothing and asks to choose a row.
 - Commands with more inputs, batches and settings open their form among the choices.
-  Secrets are only typed into a form: text after such a command is neither sent nor kept.
+  Secrets are only typed into a form: anything typed after such a command's name is dropped at once.
 - During the action wait speech is sent and a command stays in the box.
 
 **Pressing.** A press writes the text and the send button runs it. Commands that only move
@@ -78,7 +82,8 @@ On touch screens a press does not open the keyboard unless text must follow.
 
 **Shared names.** Commands may share a name, as in the original, such as starting a dungeon alone
 and opening a dungeon party. A listed target decides; where it cannot, the choices offer each by
-its label. `＠しらべる` examines the place's character or a player depending on
+its label. A keeper's special offer, such as the god's hidden wish, goes by its own label beside the
+ordinary command. `＠しらべる` examines the place's character or a player depending on
 its target, and `＠ほーむ` likewise means one's own home without a target.
 
 One 更新 replaces the separate reload and refresh. Entering play is part of signing in and is

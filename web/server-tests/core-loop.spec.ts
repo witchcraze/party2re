@@ -54,8 +54,27 @@ test("a new player registers, shops, fights a solo Adventure either way and logs
   await expect(weapon).toHaveText(item!);
   await expect(gold).toHaveText(`${before - parseInt(price!)}G`);
 
+  // The same by typing alone: move, buy and speak.
+  const type = async (text: string) => {
+    await ready(page);
+    await page.locator("#say-text").fill(text);
+    await page.locator("#say-text").press("Enter");
+    await expect(page.locator("#say-text")).toHaveValue("");
+  };
+  await type("＠いどう>Item Shop");
+  await expect(page.locator("#scene-title")).toHaveText("Item Shop");
   await ready(page);
-  await page.getByRole("button", { name: "Back" }).click();
+  await page.locator("#say-text").fill("＠かう");
+  const goods = page.locator("#candidates button");
+  await expect(goods.first()).toBeVisible();
+  const [tool, cost] = (await goods.first().innerText()).split(" ");
+  const left = parseInt(await gold.innerText());
+  await type(`＠かう>${tool}`);
+  await expect(page.locator("#status-list dd").nth(9)).toHaveText(tool!);
+  await expect(gold).toHaveText(`${left - parseInt(cost!)}G`);
+  await type("こんにちは");
+  await expect(page.locator("#place-log li").last()).toContainText("こんにちは");
+  await type("＠いどう>Plaza");
   await expect(page.locator("#scene-title")).toHaveText("Plaza");
   await goTo(page, "Adventuring Parties");
   const start = page.locator("form", { has: page.getByRole("button", { name: "Set out" }) });

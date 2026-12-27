@@ -119,6 +119,7 @@
         </section>
         <section id="commands" class="panel" aria-labelledby="commands-heading">
           <h3 id="commands-heading" class="visually-hidden" data-i18n="play.commands"></h3>
+          <div id="candidates" class="choices" role="group" aria-labelledby="say-hint"></div>
           <div id="actions" class="commands"></div>
           <button type="button" id="logout" data-i18n="playing.logout"></button>
           <button type="button" id="play-reload" data-i18n="account.retry"></button>
@@ -151,9 +152,11 @@
           <div class="row wait"><ul id="timers" class="plain row"></ul><progress id="wait-gauge" aria-hidden="true"></progress></div>
           <form id="say" hidden>
             <label class="visually-hidden" for="say-text" data-i18n="param.text"></label>
-            <input id="say-text" name="text" required autocomplete="off" enterkeyhint="send">
+            <input id="say-text" name="text" autocomplete="off" enterkeyhint="send" aria-describedby="say-hint">
+            <button type="button" id="say-again" hidden></button>
             <button type="submit"></button>
           </form>
+          <p id="say-hint" class="hint" role="status"></p>
         </section>
       </section>
       <section id="online" aria-labelledby="online-heading">
