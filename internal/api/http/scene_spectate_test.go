@@ -219,15 +219,18 @@ func TestSpectateEntersConfinedRoomScene(t *testing.T) {
 	for _, tc := range []struct {
 		err  error
 		want int
+		code string
 	}{
-		{errors.New("store unavailable"), 500},
-		{errors.Join(runhost.ErrRecovery, runhost.ErrBusy), 500}, // unknown commit
-		{runhost.ErrBusy, 409},
-		{runhost.ErrConflict, 409},
-		{runhost.ErrForbidden, 403},
+		{errors.New("store unavailable"), 500, ""},
+		{errors.Join(runhost.ErrRecovery, runhost.ErrBusy), 500, ""}, // unknown commit
+		{runhost.ErrCooldown, 409, "RUN_COOLDOWN"},
+		{runhost.ErrBusy, 409, "ACTION_UNAVAILABLE"},
+		{runhost.ErrConflict, 409, "ACTION_UNAVAILABLE"},
+		{runhost.ErrForbidden, 403, "NAVIGATION_FORBIDDEN"},
 	} {
 		runs.leaveErr = tc.err
-		if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_back","params":{}}`, nil); status != tc.want || store.selection.Destination != "spectate" {
+		status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_back","params":{}}`, nil)
+		if status != tc.want || store.selection.Destination != "spectate" || (tc.code != "" && !strings.Contains(string(raw["error"]), `"code":"`+tc.code+`"`)) {
 			t.Fatalf("leave failed with %v: %d %s %+v", tc.err, status, raw, store.selection)
 		}
 	}
