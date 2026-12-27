@@ -8,7 +8,6 @@ import (
 
 	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	coreequipment "github.com/witchcraze/party2re/internal/core/equipment"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
@@ -150,8 +149,7 @@ func TestInspect_SoftBannedTargetTreatedAsAbsent(t *testing.T) {
 			"char-1": {ID: "char-1", PlayerID: "p1", Name: "Alice"},
 			"char-2": {ID: "char-2", PlayerID: "p2", Name: "BannedBob"},
 		},
-		equips: map[string]coreequipment.Equipment{},
-		invs:   map[string]coreinventory.Inventory{},
+		invs: map[string]coreinventory.Inventory{},
 	}
 	players := stubPlayerReader{players: map[string]coreplayer.Player{
 		"p1": {ID: "p1"},

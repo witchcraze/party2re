@@ -4,6 +4,7 @@ import (
 	"context"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/core/random"
 )
@@ -30,6 +31,10 @@ func (s Inspector) Held(ctx context.Context, char corecharacter.Character) (Held
 	if err != nil {
 		return HeldItems{}, err
 	}
+	return s.heldFrom(char, inv), nil
+}
+
+func (s Inspector) heldFrom(char corecharacter.Character, inv coreinventory.Inventory) HeldItems {
 	var held HeldItems
 	hands := [...]**HeldItem{1: &held.Weapon, 2: &held.Armor, 3: &held.Item}
 	customNames := [...]string{1: char.WeaponCustomName, 2: char.ArmorCustomName, 3: ""}
@@ -40,7 +45,7 @@ func (s Inspector) Held(ctx context.Context, char corecharacter.Character) (Held
 			*hand = &HeldItem{EquippedItemInfo: s.itemInfo(inst, customNames[kind]), Quantity: inst.Quantity}
 		}
 	}
-	return held, nil
+	return held
 }
 
 // StatusHeader is the owner's status header (lib/system.cgi header_html): the
