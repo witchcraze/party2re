@@ -3,19 +3,15 @@ package http
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"net/http"
-	"time"
 
 	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/challenge"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/dungeon"
-	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/pagination"
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/placelog"
-	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
@@ -93,72 +89,20 @@ const escapeMessage = "戦闘から離脱しました。"
 type leaveResponse struct {
 	Message        string `json:"message"`
 	DeliveryNotice string `json:"delivery_notice,omitempty"`
-	commandEcho
+	// private is a leave that emptied the room or was already done: legacy sets
+	// $mes, which starts no wait (_battle.cgi:1330–1335, lib/system.cgi:651).
+	private bool
 }
 
-// leaveEcho logs ＠にげる, and the leader handover, in a room that keeps members;
-// without a roomName the leave set $mes (_battle.cgi:1330–1345).
-func leaveEcho(roomID, roomName, newLeader string) commandEcho {
-	if roomName == "" {
-		return commandEcho{}
-	}
-	echo := commandEcho{place: placelog.Place{Kind: placelog.KindQuestRoom, ID: roomID}}
-	if newLeader != "" {
-		echo.reply = leaderChangeText(roomName, newLeader)
-	}
-	return echo
+// LeaveRows words a leave from a waiting room and the notice of its new leader
+// (_battle.cgi:1330–1345).
+func LeaveRows(l placelog.Leave) (row, handover placelog.Entry) {
+	return placelog.Entry{Text: legacyVerb("party_leave")},
+		placelog.Entry{Name: "＠", Color: npcColor, Text: leaderChangeText(l.RoomName, l.NewLeader)}
 }
 
 func leaderChangeText(room, leader string) string {
 	return room + "のリーダーは" + leader + "に引き継がれました。"
-}
-
-func (h *Handler) wireRecoveredLeaveHooks() {
-	if hook, ok := h.pvp.(interface {
-		SetRecoveredLeaveHook(func(context.Context, pvp.RecoveredLeave))
-	}); ok {
-		hook.SetRecoveredLeaveHook(func(ctx context.Context, left pvp.RecoveredLeave) {
-			h.appendRecoveredLeave(ctx, left.RoomID, left.RoomName, left.ActorID, left.ActorName, left.ActorColor, left.NewLeader, left.OccurredAt)
-		})
-	}
-	if hook, ok := h.gvg.(interface {
-		SetRecoveredLeaveHook(func(context.Context, gvg.RecoveredLeave))
-	}); ok {
-		hook.SetRecoveredLeaveHook(func(ctx context.Context, left gvg.RecoveredLeave) {
-			h.appendRecoveredLeave(ctx, left.RoomID, left.RoomName, left.ActorID, left.ActorName, left.ActorColor, left.NewLeader, left.OccurredAt)
-		})
-	}
-}
-
-func (h *Handler) appendRecoveredLeave(ctx context.Context, roomID, roomName, actorID, actorName, actorColor, newLeader string, occurredAt time.Time) {
-	if h.placeLog == nil || roomID == "" {
-		return
-	}
-	now := occurredAt.UTC()
-	if now.IsZero() {
-		now = time.Now().UTC()
-	}
-	rows := []placelog.Entry{{
-		OccurredAt:         now,
-		SpeakerKind:        placelog.SpeakerCharacter,
-		SpeakerCharacterID: actorID,
-		Name:               actorName,
-		Color:              actorColor,
-		Text:               legacyVerb("pvp_leave"),
-	}}
-	if newLeader != "" {
-		rows = append(rows, placelog.Entry{
-			OccurredAt:  now,
-			SpeakerKind: placelog.SpeakerNPC,
-			Name:        "＠",
-			Color:       npcColor,
-			Text:        leaderChangeText(roomName, newLeader),
-		})
-	}
-	place := placelog.Place{Kind: placelog.KindQuestRoom, ID: roomID}
-	if err := h.placeLog.Append(ctx, place, rows...); err != nil {
-		slog.WarnContext(ctx, "recovered leave place log append failed", slog.String("place", place.Kind+":"+place.ID), slog.String("error", err.Error()))
-	}
 }
 
 type partyEntryResult struct {
@@ -224,15 +168,12 @@ func partyJoinCommand(service PartyService) Option {
 }
 
 func partyLeaveCommand(service PartyService) Option {
-	return withEchoCommand("party_leave", func(ctx context.Context, actor string, p partyLeaveParams) (leaveResponse, error) {
+	return withActionCommand("party_leave", func(ctx context.Context, actor string, p partyLeaveParams) (any, error) {
 		res, err := service.LeaveParty(ctx, p.PartyID, actor)
 		if err != nil {
-			return leaveResponse{}, err
+			return nil, err
 		}
-		resp := leaveResponse{Message: escapeMessage, commandEcho: leaveEcho(p.PartyID, res.PartyName, res.NewLeader)}
-		if res.PartyName != "" {
-			resp.partyID = p.PartyID
-		}
+		resp := leaveResponse{Message: escapeMessage, private: !res.RoomKept}
 		if d := res.Delivery; d != nil {
 			resp.DeliveryNotice = deliveryNoticeText(d.ItemName, d.Paid)
 		}

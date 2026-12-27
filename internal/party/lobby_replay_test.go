@@ -3,11 +3,14 @@ package party
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/witchcraze/party2re/internal/adventure"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
@@ -380,4 +383,48 @@ func boolErr(enabled bool, msg string) error {
 		return nil
 	}
 	return errors.New(msg)
+}
+
+// The rows follow the commit: a failed leave, the last member's and a retry publish none.
+func TestLeavePartyPublishesRows(t *testing.T) {
+	ctx := t.Context()
+	now := time.Date(2026, 12, 27, 12, 0, 0, 0, time.UTC)
+	var leaves []placelog.Leave
+	var repo *mockPartyRepository
+	svc, repo, chars := setupTestService(t, WithClock(func() time.Time { return now }),
+		WithLeaveLog(func(ctx context.Context, l placelog.Leave) {
+			// The Replay scene that follows shows the remaining members.
+			if _, err := repo.GetMember(ctx, l.Room.ID, l.ActorID); !errors.Is(err, ErrCharacterNotInParty) {
+				t.Errorf("published before %s left: %v", l.ActorID, err)
+			}
+			leaves = append(leaves, l)
+		}))
+	repo.parties["p"] = Party{ID: "p", Name: "冒険の旅", LeaderCharacterID: "c1", Status: StatusRecruiting}
+	repo.members["p"] = map[string]Member{}
+	for i, id := range []string{"c1", "c2", "c3"} {
+		seedPartyCharacter(chars, id, "N"+id)
+		c := chars.chars[id]
+		c.Color = "#" + id
+		chars.chars[id] = c
+		repo.members["p"][id] = Member{PartyID: "p", CharacterID: id, CharacterName: "N" + id, IsLeader: i == 0, JoinedAt: now.Add(time.Duration(i) * time.Second)}
+		repo.memberParty[id] = "p"
+	}
+	if _, err := svc.LeaveParty(ctx, "p", "stranger"); !errors.Is(err, ErrCharacterNotInParty) || len(leaves) != 0 {
+		t.Fatalf("refused leave = %v, published %+v", err, leaves)
+	}
+	for _, id := range []string{"c1", "c3", "c2"} {
+		if _, err := svc.LeaveParty(ctx, "p", id); err != nil {
+			t.Fatalf("LeaveParty(%s): %v", id, err)
+		}
+		if _, err := svc.LeaveParty(ctx, "p", id); err == nil {
+			t.Fatalf("repeated LeaveParty(%s) succeeded", id)
+		}
+	}
+	left := func(id, newLeader string) placelog.Leave {
+		return placelog.Leave{Room: placelog.Place{Kind: placelog.KindQuestRoom, ID: "p"}, RoomName: "冒険の旅",
+			ActorID: id, ActorName: "N" + id, ActorColor: "#" + id, NewLeader: newLeader, OccurredAt: now}
+	}
+	if want := []placelog.Leave{left("c1", "Nc2"), left("c3", "")}; !slices.Equal(leaves, want) {
+		t.Fatalf("published %+v, want %+v", leaves, want)
+	}
 }

@@ -151,9 +151,9 @@ func TestPvPLeaveSideEffects(t *testing.T) {
 			id  string
 			res pvp.LeaveResult
 		}{
-			{"c1", pvp.LeaveResult{RefundedBet: 50, RoomName: "Arena", NewLeader: "Bob"}},
+			{"c1", pvp.LeaveResult{RefundedBet: 50, RoomKept: true}},
 			{"c1", pvp.LeaveResult{}}, // Already applied.
-			{"c3", pvp.LeaveResult{RefundedBet: 50, RoomName: "Arena"}},
+			{"c3", pvp.LeaveResult{RefundedBet: 50, RoomKept: true}},
 			{"c2", pvp.LeaveResult{RefundedBet: 50}},
 		} {
 			if got, err := svc.LeaveRoom(ctx, want.id, room.Room.ID); err != nil || got != want.res {
@@ -366,27 +366,25 @@ func (stubTimerService) ExtendLockUntil(context.Context, string, string, time.Ti
 }
 func (stubTimerService) IsLocked(context.Context, string, string) (bool, error) { return false, nil }
 
-func TestPvPLeaveRecoveryReporting(t *testing.T) {
+func TestPvPLeavePublication(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 
-	newHarness := func(now time.Time, extraOpts ...pvp.Option) (*pvp.Service, *failingRoomRepo, *mockCharRepo, *[]pvp.RecoveredLeave) {
+	newHarness := func(now time.Time, extraOpts ...pvp.Option) (*pvp.Service, *failingRoomRepo, *mockCharRepo, *[]placelog.Leave) {
 		charRepo := newMockCharRepo()
 		rooms := &failingRoomRepo{RoomRepository: newMemoryRoomRepository()}
+		var published []placelog.Leave
 		opts := append([]pvp.Option{
 			pvp.WithTransactionProvider(txtest.Passthrough{}),
 			pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()),
 			pvptest.WithStubs(),
+			pvp.WithLeaveLog(func(_ context.Context, l placelog.Leave) { published = append(published, l) }),
 			pvp.WithClock(func() time.Time { return now }),
 		}, extraOpts...)
 		svc, err := pvp.NewService(rooms, charRepo, opts...)
 		if err != nil {
 			t.Fatal(err)
 		}
-		var recovered []pvp.RecoveredLeave
-		svc.SetRecoveredLeaveHook(func(_ context.Context, left pvp.RecoveredLeave) {
-			recovered = append(recovered, left)
-		})
 		for id, pair := range map[string][2]string{
 			"c1": {"Alice", "#FF3333"},
 			"c2": {"Bob", "#33CCFF"},
@@ -396,12 +394,38 @@ func TestPvPLeaveRecoveryReporting(t *testing.T) {
 			c.Color = pair[1]
 			charRepo.add(c)
 		}
-		return svc, rooms, charRepo, &recovered
+		return svc, rooms, charRepo, &published
 	}
 
-	t.Run("own retry after SaveRoom failure returns LeaveResult once without invoking hook", func(t *testing.T) {
+	left := func(roomID, actorID, newLeader string, at time.Time) placelog.Leave {
+		c := map[string][2]string{"c1": {"Alice", "#FF3333"}, "c2": {"Bob", "#33CCFF"}, "c3": {"Carol", "#33FF33"}}[actorID]
+		return placelog.Leave{Room: placelog.Place{Kind: placelog.KindQuestRoom, ID: roomID}, RoomName: "Arena",
+			ActorID: actorID, ActorName: c[0], ActorColor: c[1], NewLeader: newLeader, OccurredAt: at}
+	}
+
+	t.Run("direct leaves publish once and the last member's publishes nothing", func(t *testing.T) {
 		now := time.Unix(1_700_000_000, 0).UTC()
-		svc, rooms, _, recovered := newHarness(now)
+		svc, _, _, published := newHarness(now)
+		room, _ := svc.CreateRoom(ctx, "c1", pvp.CreateRoomRequest{Name: "Arena", Bet: 50, MaxMembers: 4})
+		for _, id := range []string{"c2", "c3"} {
+			if _, err := svc.JoinRoom(ctx, id, room.Room.ID, ""); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, id := range []string{"c1", "c1", "c3", "c2"} { // The second c1 is a retry.
+			if _, err := svc.LeaveRoom(ctx, id, room.Room.ID); err != nil {
+				t.Fatalf("LeaveRoom(%s): %v", id, err)
+			}
+		}
+		want := []placelog.Leave{left(room.Room.ID, "c1", "Bob", now), left(room.Room.ID, "c3", "", now)}
+		if !slices.Equal(*published, want) {
+			t.Fatalf("published = %+v, want %+v", *published, want)
+		}
+	})
+
+	t.Run("own retry after SaveRoom failure publishes once", func(t *testing.T) {
+		now := time.Unix(1_700_000_000, 0).UTC()
+		svc, rooms, _, published := newHarness(now)
 		room, _ := svc.CreateRoom(ctx, "c1", pvp.CreateRoomRequest{Name: "Arena", Bet: 50, MaxMembers: 4})
 		_, _ = svc.JoinRoom(ctx, "c2", room.Room.ID, "")
 
@@ -412,21 +436,21 @@ func TestPvPLeaveRecoveryReporting(t *testing.T) {
 		rooms.failSaveRoom = false
 
 		res, err := svc.LeaveRoom(ctx, "c1", room.Room.ID)
-		if err != nil || res != (pvp.LeaveResult{RoomName: "Arena", NewLeader: "Bob"}) {
-			t.Fatalf("own retry = %+v, %v; want RoomName=Arena NewLeader=Bob", res, err)
+		if err != nil || res != (pvp.LeaveResult{RoomKept: true}) {
+			t.Fatalf("own retry = %+v, %v; want RoomKept", res, err)
 		}
-		if len(*recovered) != 0 {
-			t.Fatalf("own retry must not invoke recovered hook: %+v", *recovered)
+		if want := []placelog.Leave{left(room.Room.ID, "c1", "Bob", now)}; !slices.Equal(*published, want) {
+			t.Fatalf("published = %+v, want %+v", *published, want)
 		}
 		res2, err := svc.LeaveRoom(ctx, "c1", room.Room.ID)
-		if err != nil || res2 != (pvp.LeaveResult{}) || len(*recovered) != 0 {
-			t.Fatalf("second retry = %+v, %v, recovered=%+v", res2, err, *recovered)
+		if err != nil || res2 != (pvp.LeaveResult{}) || len(*published) != 1 {
+			t.Fatalf("second retry = %+v, %v, published=%+v", res2, err, *published)
 		}
 	})
 
-	t.Run("another command recovery invokes hook once with leaver facts", func(t *testing.T) {
+	t.Run("another command publishes the recovered leave before its own", func(t *testing.T) {
 		now := time.Unix(1_700_000_000, 0).UTC()
-		svc, rooms, _, recovered := newHarness(now)
+		svc, rooms, _, published := newHarness(now)
 		room, _ := svc.CreateRoom(ctx, "c1", pvp.CreateRoomRequest{Name: "Arena", Bet: 50, MaxMembers: 4})
 		_, _ = svc.JoinRoom(ctx, "c2", room.Room.ID, "")
 		_, _ = svc.JoinRoom(ctx, "c3", room.Room.ID, "")
@@ -437,22 +461,14 @@ func TestPvPLeaveRecoveryReporting(t *testing.T) {
 		}
 		rooms.failSaveRoom = false
 
-		// c2 leaves while c3 stays; only c2's leave is in c2's LeaveResult, while c1's is reported via hook.
+		// c2 leaves while c3 stays; c1's recovered leave is published first.
 		res, err := svc.LeaveRoom(ctx, "c2", room.Room.ID)
-		if err != nil || res != (pvp.LeaveResult{RefundedBet: 50, RoomName: "Arena", NewLeader: "Carol"}) {
+		if err != nil || res != (pvp.LeaveResult{RefundedBet: 50, RoomKept: true}) {
 			t.Fatalf("c2 LeaveRoom = %+v, %v", res, err)
 		}
-		want := []pvp.RecoveredLeave{{
-			RoomID:     room.Room.ID,
-			RoomName:   "Arena",
-			ActorID:    "c1",
-			ActorName:  "Alice",
-			ActorColor: "#FF3333",
-			NewLeader:  "Bob",
-			OccurredAt: now,
-		}}
-		if !slices.Equal(*recovered, want) {
-			t.Fatalf("recovered = %+v, want %+v", *recovered, want)
+		want := []placelog.Leave{left(room.Room.ID, "c1", "Bob", now), left(room.Room.ID, "c2", "Carol", now)}
+		if !slices.Equal(*published, want) {
+			t.Fatalf("published = %+v, want %+v", *published, want)
 		}
 
 		// Original leaver retry and further SelectTeam add nothing.
@@ -462,14 +478,14 @@ func TestPvPLeaveRecoveryReporting(t *testing.T) {
 		if _, err := svc.SelectTeam(ctx, "c3", room.Room.ID, pvp.ColorRed); err != nil {
 			t.Fatalf("c3 SelectTeam: %v", err)
 		}
-		if len(*recovered) != 1 {
-			t.Fatalf("hook called more than once: %+v", *recovered)
+		if len(*published) != 2 {
+			t.Fatalf("published more than once: %+v", *published)
 		}
 	})
 
 	t.Run("non-leader leave recovered by SelectTeam omits NewLeader", func(t *testing.T) {
 		now := time.Unix(1_700_000_000, 0).UTC()
-		svc, rooms, _, recovered := newHarness(now)
+		svc, rooms, _, published := newHarness(now)
 		room, _ := svc.CreateRoom(ctx, "c1", pvp.CreateRoomRequest{Name: "Arena", Bet: 50, MaxMembers: 4})
 		_, _ = svc.JoinRoom(ctx, "c2", room.Room.ID, "")
 
@@ -482,25 +498,18 @@ func TestPvPLeaveRecoveryReporting(t *testing.T) {
 		if _, err := svc.SelectTeam(ctx, "c1", room.Room.ID, pvp.ColorRed); err != nil {
 			t.Fatalf("SelectTeam: %v", err)
 		}
-		want := []pvp.RecoveredLeave{{
-			RoomID:     room.Room.ID,
-			RoomName:   "Arena",
-			ActorID:    "c2",
-			ActorName:  "Bob",
-			ActorColor: "#33CCFF",
-			OccurredAt: now,
-		}}
-		if !slices.Equal(*recovered, want) {
-			t.Fatalf("recovered = %+v, want %+v", *recovered, want)
+		want := []placelog.Leave{left(room.Room.ID, "c2", "", now)}
+		if !slices.Equal(*published, want) {
+			t.Fatalf("published = %+v, want %+v", *published, want)
 		}
-		if retryRes, err := svc.LeaveRoom(ctx, "c2", room.Room.ID); !errors.Is(err, pvp.ErrCharacterNotInRoom) || retryRes != (pvp.LeaveResult{}) || len(*recovered) != 1 {
-			t.Fatalf("c2 retry after SelectTeam = %+v, %v, recovered=%+v", retryRes, err, *recovered)
+		if retryRes, err := svc.LeaveRoom(ctx, "c2", room.Room.ID); !errors.Is(err, pvp.ErrCharacterNotInRoom) || retryRes != (pvp.LeaveResult{}) || len(*published) != 1 {
+			t.Fatalf("c2 retry after SelectTeam = %+v, %v, published=%+v", retryRes, err, *published)
 		}
 	})
 
-	t.Run("last-member disband recovery reports nothing", func(t *testing.T) {
+	t.Run("last-member disband recovery publishes nothing", func(t *testing.T) {
 		now := time.Unix(1_700_000_000, 0).UTC()
-		svc, rooms, _, recovered := newHarness(now)
+		svc, rooms, _, published := newHarness(now)
 		room, _ := svc.CreateRoom(ctx, "c1", pvp.CreateRoomRequest{Name: "Solo", Bet: 50, MaxMembers: 4})
 
 		rooms.failDeleteRoom = true
@@ -510,8 +519,8 @@ func TestPvPLeaveRecoveryReporting(t *testing.T) {
 		rooms.failDeleteRoom = false
 
 		res, err := svc.LeaveRoom(ctx, "c1", room.Room.ID)
-		if err != nil || res != (pvp.LeaveResult{}) || len(*recovered) != 0 {
-			t.Fatalf("disband retry = %+v, %v, recovered=%+v", res, err, *recovered)
+		if err != nil || res != (pvp.LeaveResult{}) || len(*published) != 0 {
+			t.Fatalf("disband retry = %+v, %v, published=%+v", res, err, *published)
 		}
 	})
 
@@ -521,7 +530,7 @@ func TestPvPLeaveRecoveryReporting(t *testing.T) {
 			Version: 2,
 			Kind:    pvp.TransitionLeave,
 			ActorID: "c1",
-			Leave: &pvp.RecoveredLeave{
+			Leave: &pvp.LeaveFacts{
 				RoomID: "r1", RoomName: "Arena", ActorID: "c1", ActorName: "Alice", ActorColor: "#FF3333", NewLeader: "Bob", OccurredAt: now,
 			},
 		}
@@ -538,10 +547,10 @@ func TestPvPLeaveRecoveryReporting(t *testing.T) {
 		}
 	})
 
-	t.Run("RecoverCharacterDeparture notifies when pending kick is replaced by pending leave before lock", func(t *testing.T) {
+	t.Run("RecoverCharacterDeparture publishes a leave when pending kick is replaced by pending leave before lock", func(t *testing.T) {
 		now := time.Unix(1_700_000_000, 0).UTC()
 		waits := &recordingActionWait{err: errors.New("wait down")}
-		svc, rooms, _, recovered := newHarness(now, pvp.WithActionWait(waits))
+		svc, rooms, _, published := newHarness(now, pvp.WithActionWait(waits))
 
 		room, _ := svc.CreateRoom(ctx, "c1", pvp.CreateRoomRequest{Name: "Arena", Bet: 50, MaxMembers: 4})
 		_, _ = svc.JoinRoom(ctx, "c2", room.Room.ID, "")
@@ -566,17 +575,9 @@ func TestPvPLeaveRecoveryReporting(t *testing.T) {
 		if err := svc.RecoverCharacterDeparture(ctx, "c2"); err != nil {
 			t.Fatalf("RecoverCharacterDeparture: %v", err)
 		}
-		want := []pvp.RecoveredLeave{{
-			RoomID:     room.Room.ID,
-			RoomName:   "Arena",
-			ActorID:    "c1",
-			ActorName:  "Alice",
-			ActorColor: "#FF3333",
-			NewLeader:  "Carol",
-			OccurredAt: now,
-		}}
-		if !slices.Equal(*recovered, want) {
-			t.Fatalf("recovered = %+v, want %+v", *recovered, want)
+		want := []placelog.Leave{left(room.Room.ID, "c1", "Carol", now)}
+		if !slices.Equal(*published, want) {
+			t.Fatalf("published = %+v, want %+v", *published, want)
 		}
 		detail, err := rooms.GetRoom(ctx, room.Room.ID)
 		if err != nil || len(detail.Members) != 1 || detail.Room.LeaderCharacterID != "c3" {

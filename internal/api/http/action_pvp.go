@@ -70,12 +70,12 @@ type pvpKickParams struct {
 }
 
 func pvpLeaveCommand(service PvPService) Option {
-	return withEchoCommand("pvp_leave", func(ctx context.Context, actor string, p pvpLeaveParams) (leaveResponse, error) {
+	return withActionCommand("pvp_leave", func(ctx context.Context, actor string, p pvpLeaveParams) (any, error) {
 		res, err := service.LeaveRoom(ctx, actor, p.RoomID)
 		if err != nil {
-			return leaveResponse{}, err
+			return nil, err
 		}
-		resp := leaveResponse{Message: escapeMessage, commandEcho: leaveEcho(p.RoomID, res.RoomName, res.NewLeader)}
+		resp := leaveResponse{Message: escapeMessage, private: !res.RoomKept}
 		if res.RefundedBet > 0 {
 			// Pre-start refund notice from _battle.cgi:1230-1234.
 			resp.Message += "\n賭け金" + strconv.Itoa(res.RefundedBet) + " Gを返却しました。"

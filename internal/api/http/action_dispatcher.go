@@ -81,7 +81,6 @@ func withActionCommand[P any](id string, execute func(context.Context, string, P
 // Results embed it unexported, so it is never serialized.
 type commandEcho struct {
 	verb                   string         // Commands with a result-dependent verb, such as a Wishing Well stat.
-	partyID                string         // The waiting lobby whose Replay records the command's scene.
 	place                  placelog.Place // Overrides the current scene's place, which an activity conflict hides.
 	speaker                string         // Overrides the scene NPC, such as a guild room's @<guild>.
 	color                  string         // The actor's colour when the command changed it before legacy wrote the row.
@@ -319,11 +318,6 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 				} else {
 					h.appendNPCLog(r.Context(), current, row, name, reply, recipient)
 				}
-				if e.partyID != "" {
-					if err := h.recordLobbyScene(r.Context(), current, e.partyID, placelog.Place{Kind: placelog.KindQuestRoom, ID: e.partyID}); err != nil {
-						slog.WarnContext(r.Context(), "lobby replay scene not recorded", slog.String("party_id", e.partyID), slog.String("error", err.Error()))
-					}
-				}
 			}
 		}
 		if npcRes, ok := result.(NPCResult); ok && npcRes.Private {
@@ -331,6 +325,8 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 			outcome.PrivateReply = true
 		}
 		switch nav := result.(type) {
+		case leaveResponse:
+			outcome.PrivateReply = nav.private
 		case sceneEnterResult:
 			outcome.NavigationTarget = &nav.Selection
 		case sceneBackResult:

@@ -8,6 +8,7 @@ import (
 
 	valkeygo "github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/adventure"
+	"github.com/witchcraze/party2re/internal/api/http"
 	"github.com/witchcraze/party2re/internal/battle"
 	"github.com/witchcraze/party2re/internal/boss"
 	"github.com/witchcraze/party2re/internal/challenge"
@@ -140,6 +141,7 @@ func newCmbtServices(
 	}
 	questNames := runhost.NewQuestNames(soc.timer, partyRepo.NameInUse, gvgRoomRepo.NameInUse, sqlNames.InUse)
 
+	leaveLog := placelog.LeaveLog{Log: soc.placeLog, Rows: http.LeaveRows}
 	pvpService, err := pvp.NewService(
 		pvpRoomRepo,
 		normalWriter(core),
@@ -153,6 +155,7 @@ func newCmbtServices(
 		pvp.WithKickWait(soc.kickWait),
 		pvp.WithRoomIdle(soc.roomIdle),
 		pvp.WithKickLog(soc.kickLog.Publish),
+		pvp.WithLeaveLog(leaveLog.Publish),
 		pvp.WithQuestNames(questNames),
 	)
 	if err != nil {
@@ -177,6 +180,7 @@ func newCmbtServices(
 		gvg.WithKickWait(soc.kickWait),
 		gvg.WithRoomIdle(soc.roomIdle),
 		gvg.WithKickLog(soc.kickLog.Publish),
+		gvg.WithLeaveLog(leaveLog.Publish),
 		gvg.WithQuestNames(questNames),
 	)
 	if err != nil {
@@ -236,6 +240,8 @@ func newCmbtServices(
 	}, adventureStages, replayArchive, core.charRepo)
 	partyKicks := soc.kickLog
 	partyKicks.Record = recordPartyScene
+	partyLeaves := leaveLog
+	partyLeaves.Record = recordPartyScene
 	partyService, err = party.NewService(
 		partyRepo,
 		core.charRepo,
@@ -252,6 +258,7 @@ func newCmbtServices(
 		party.WithKickWait(soc.kickWait),
 		party.WithRoomIdle(soc.roomIdle),
 		party.WithKickLog(partyKicks.Publish),
+		party.WithLeaveLog(partyLeaves.Publish),
 		party.WithQuestNames(questNames),
 	)
 	if err != nil {

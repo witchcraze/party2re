@@ -45,7 +45,7 @@ type Transition struct {
 	IdleTimeout   time.Duration `json:"-"`
 	PenaltyUntil  time.Time
 	PenaltyUntils map[string]time.Time `json:"PenaltyUntils,omitempty"`
-	Leave         *RecoveredLeave      `json:"Leave,omitempty"`
+	Leave         *LeaveFacts          `json:"Leave,omitempty"`
 	Kick          *KickFacts           `json:"Kick,omitempty"`
 	Pending       bool
 }
@@ -239,6 +239,17 @@ func (s *Service) publishTransition(ctx context.Context, t Transition) (Transiti
 			OccurredAt:  k.OccurredAt,
 		})
 	}
+	if l := t.Leave; settled && l != nil {
+		s.publishLeave(ctx, placelog.Leave{
+			Room:       placelog.Place{Kind: placelog.KindQuestRoom, ID: l.RoomID},
+			RoomName:   l.RoomName,
+			ActorID:    l.ActorID,
+			ActorName:  l.ActorName,
+			ActorColor: l.ActorColor,
+			NewLeader:  l.NewLeader,
+			OccurredAt: l.OccurredAt,
+		})
+	}
 	return t, nil
 }
 
@@ -258,14 +269,8 @@ func (s *Service) RecoverCharacterDeparture(ctx context.Context, characterID str
 		if err != nil || !latest.Pending {
 			return err
 		}
-		published, err := s.publishTransition(lockedCtx, latest)
-		if err != nil {
-			return err
-		}
-		if published.Kind == TransitionLeave {
-			s.notifyRecoveredLeave(lockedCtx, published)
-		}
-		return nil
+		_, err = s.publishTransition(lockedCtx, latest)
+		return err
 	})
 }
 
@@ -309,9 +314,6 @@ func (s *Service) recoverRoom(ctx context.Context, roomID, characterID string) (
 			t = published
 			t.Pending = false
 			recovered = t
-			if t.Kind == TransitionLeave {
-				s.notifyRecoveredLeave(lockedCtx, t)
-			}
 		}
 		if t.Version > 0 && t.Detail.Room.Status != StatusDisbanded && (characterID == "" || hasRoomMember(t.Detail.Members, characterID)) && s.isInactive(t.LastActivityAt, s.now()) {
 			if _, roomErr := s.repo.GetRoom(lockedCtx, roomID); roomErr != nil && !errors.Is(roomErr, ErrRoomNotFound) {

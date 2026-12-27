@@ -728,7 +728,8 @@ func TestPvPLeaveRecoveryPlaceLog(t *testing.T) {
 				},
 			}
 			rooms := &failingSavePvPRoomRepo{RoomRepository: pvptest.NewMemoryRoomRepository()}
-			svc, err := pvp.NewService(rooms, store, pvptest.WithStubs(), pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithTransactionProvider(txtest.Passthrough{}))
+			placeLog := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
+			svc, err := pvp.NewService(rooms, store, pvptest.WithStubs(), pvp.WithLeaveLog(leavesTo(placeLog)), pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -744,7 +745,6 @@ func TestPvPLeaveRecoveryPlaceLog(t *testing.T) {
 					return []playercontext.Activity{{Kind: "pvp", ID: detail.Room.ID, Phase: detail.Room.Status, Round: detail.Room.Round, Role: "member", Actions: []string{"pvp_leave", "pvp_team"}}}, nil
 				}),
 			)
-			placeLog := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
 			h, err := NewTestHandler(store, store, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPvP(svc), WithPlayerContext(pc), WithPlaceLog(placeLog))
 			if err != nil {
 				t.Fatal(err)

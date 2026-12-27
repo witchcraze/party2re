@@ -146,13 +146,11 @@ type DeliveryOutcome struct {
 type LeaveResult struct {
 	RefundedBet int
 	Delivery    *DeliveryOutcome
-	RoomName    string // Set when this call left the room to other members.
-	NewLeader   string // Set when the leave handed the lead over.
+	RoomKept    bool // This call left the room to other members.
 }
 
-// RecoveredLeave carries the facts of a waiting-room leave whose Valkey
-// publication was completed by recovery rather than the original call.
-type RecoveredLeave struct {
+// LeaveFacts keeps what a leave's rows show until its publication completes.
+type LeaveFacts struct {
 	RoomID     string    `json:"room_id"`
 	RoomName   string    `json:"room_name"`
 	ActorID    string    `json:"actor_id"`

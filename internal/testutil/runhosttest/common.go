@@ -22,6 +22,8 @@ func (Idle) ImposeActionWaitUntil(context.Context, string, time.Time) error { re
 
 func (Idle) PublishKick(context.Context, placelog.Kick) {}
 
+func (Idle) PublishLeave(context.Context, placelog.Leave) {}
+
 func (Idle) GetActiveBlessing(context.Context, string) (battle.Blessing, error) {
 	return battle.BlessingNone, nil
 }

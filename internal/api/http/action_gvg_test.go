@@ -15,7 +15,7 @@ import (
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	"github.com/witchcraze/party2re/internal/core/scheduling"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/party"
@@ -259,33 +259,28 @@ func TestGvGEntryRejectionTexts(t *testing.T) {
 	}
 }
 
-func TestWaitingRoomLeaveRows(t *testing.T) {
-	type want = []placelog.Entry
-	actor := placelog.Entry{SpeakerKind: placelog.SpeakerCharacter, SpeakerCharacterID: "hero", Name: "Hero", Text: "＠にげる"}
-	handover := placelog.Entry{SpeakerKind: placelog.SpeakerNPC, Name: "＠", Color: npcColor, Text: "冒険のリーダーはAllyに引き継がれました。"}
+// The room's service writes the rows; the Gateway keeps the action wait only for
+// a leave that wrote them (_battle.cgi:1330–1345, lib/system.cgi:651).
+func TestWaitingRoomLeaveWait(t *testing.T) {
 	for _, tc := range []struct {
-		name            string
-		room, newLeader string
-		err, conflict   bool
-		status          int
-		rows            want
+		name      string
+		kept, err bool
+		status    int
 	}{
-		{"member", "冒険", "", false, false, 200, want{actor}},
-		{"leader", "冒険", "Ally", false, false, 200, want{handover, actor}},
-		{"leader in an activity conflict", "冒険", "Ally", false, true, 200, want{handover, actor}},
-		{"last member or replay", "", "", false, false, 200, nil},
-		{"refusal", "", "", true, false, 404, nil},
+		{"room kept", true, false, 200},
+		{"last member or replay", false, false, 200},
+		{"refusal", false, true, 404},
 	} {
 		for kind, setup := range map[string]func() (Option, string){
 			"party": func() (Option, string) {
-				stub := &partyLobbyStub{leaveRes: party.LeaveResult{PartyName: tc.room, NewLeader: tc.newLeader}}
+				stub := &partyLobbyStub{leaveRes: party.LeaveResult{RoomKept: tc.kept}}
 				if tc.err {
 					stub.err = party.ErrNotFound
 				}
 				return WithParty(stub), "party_id"
 			},
 			"pvp": func() (Option, string) {
-				stub := pvpLeaveStub{res: pvp.LeaveResult{RoomName: tc.room, NewLeader: tc.newLeader}}
+				stub := pvpLeaveStub{res: pvp.LeaveResult{RoomKept: tc.kept}}
 				if tc.err {
 					stub.err = pvp.ErrRoomNotFound
 				}
@@ -296,33 +291,25 @@ func TestWaitingRoomLeaveRows(t *testing.T) {
 					if tc.err {
 						return gvg.LeaveResult{}, gvg.ErrRoomNotFound
 					}
-					return gvg.LeaveResult{RoomName: tc.room, NewLeader: tc.newLeader}, nil
+					return gvg.LeaveResult{RoomKept: tc.kept}, nil
 				}}), "room_id"
 			},
 		} {
 			t.Run(kind+" "+tc.name, func(t *testing.T) {
 				f := newBankGatewayFixture(t).gatewayFixture
-				f.char.Name = "Hero"
-				if tc.conflict {
-					f.actions = []scheduling.ScheduledAction{{ID: "overdue", State: scheduling.StateProcessing, ExecuteAt: time.Now().Add(-time.Hour)}}
-				}
-				pc := playercontext.NewService(f, f, timertest.NewMemoryService(), StandingIn("town"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
-					return []playercontext.Activity{{Kind: kind, ID: "r1", Phase: "recruiting", Role: "member", Actions: []string{kind + "_leave"}}}, nil
+				waits := timertest.NewMemoryService()
+				pc := playercontext.NewService(f, f, waits, StandingIn("town"), playercontext.WithActionWait(waits, playercontext.DefaultActionWait), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+					return []playercontext.Activity{{Kind: kind, ID: "r1", Phase: "recruiting", Role: "member", Pace: 18 * time.Second, Actions: []string{kind + "_leave"}}}, nil
 				}))
 				service, param := setup()
-				place := placelog.Place{Kind: placelog.KindQuestRoom, ID: "r1"}
-				log := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
-				router := f.router("rescue_request", timertest.NewMemoryService(), service, WithPlayerContext(pc), WithPlaceLog(log))
+				log := &fakePlaceLog{}
+				router := f.router("rescue_request", waits, service, WithPlayerContext(pc), WithPlaceLog(log))
 				status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"`+kind+`_leave","params":{"`+param+`":"r1"}}`, nil)
-				if status != tc.status {
-					t.Fatalf("status %d %s", status, raw)
+				if status != tc.status || log.writes != 0 {
+					t.Fatalf("status %d %s, %d Gateway log writes", status, raw, log.writes)
 				}
-				rows := log.byPlace[place]
-				for i := range rows {
-					rows[i].OccurredAt = time.Time{}
-				}
-				if !slices.Equal(rows, tc.rows) || len(log.byPlace) > 1 {
-					t.Fatalf("log = %+v, want %+v", log.byPlace, tc.rows)
+				if wait, err := waits.GetRemainingLock(t.Context(), timer.CategoryActionWait, "hero"); err != nil || (wait > 0) != tc.kept {
+					t.Fatalf("wait = %v, %v, want kept %v", wait, err, tc.kept)
 				}
 			})
 		}
@@ -384,9 +371,11 @@ func TestGvGLeaveRecoveryPlaceLog(t *testing.T) {
 				},
 				charGuilds: map[string]string{"hero": "g1", "ally": "g1", "rival": "g2"},
 			}
+			placeLog := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
 			svc, err := gvg.NewService(
 				rooms, guilds, store,
 				gvgtest.WithStubs(),
+				gvg.WithLeaveLog(leavesTo(placeLog)),
 				gvg.WithTransactionProvider(txtest.Passthrough{}),
 			)
 			if err != nil {
@@ -403,7 +392,6 @@ func TestGvGLeaveRecoveryPlaceLog(t *testing.T) {
 					return []playercontext.Activity{{Kind: "gvg", ID: detail.Room.ID, Phase: detail.Room.Status, Round: detail.Room.Round, Role: "member", Actions: []string{"gvg_leave", "place_say"}}}, nil
 				}),
 			)
-			placeLog := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
 			h, err := NewTestHandler(store, store, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithGvG(svc), WithPlayerContext(pc), WithPlaceLog(placeLog))
 			if err != nil {
 				t.Fatal(err)

@@ -23,6 +23,7 @@ func WithStubs() gvg.Option {
 		gvg.WithActivityReader(runhosttest.Idle{})(s)
 		gvg.WithActionWait(runhosttest.Idle{})(s)
 		gvg.WithKickLog(runhosttest.Idle{}.PublishKick)(s)
+		gvg.WithLeaveLog(runhosttest.Idle{}.PublishLeave)(s)
 		gvg.WithQuestNames(runhosttest.QuestNames())(s)
 	}
 }

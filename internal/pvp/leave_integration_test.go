@@ -152,7 +152,7 @@ func (r *lapsedLockTransitions) AcknowledgeTransition(ctx context.Context, roomI
 	return r.TransitionRepository.AcknowledgeTransition(ctx, roomID, version)
 }
 
-func TestPvPKickPublishedOnceAfterRoomLockLapses(t *testing.T) {
+func TestPvPDeparturesPublishedOnceAfterRoomLockLapses(t *testing.T) {
 	if os.Getenv("PARTY2_DB_DSN") == "" || os.Getenv("PARTY2_VALKEY_ADDR") == "" {
 		t.Skip("PARTY2_DB_DSN and PARTY2_VALKEY_ADDR are required")
 	}
@@ -173,14 +173,16 @@ func TestPvPKickPublishedOnceAfterRoomLockLapses(t *testing.T) {
 	}
 	transitions := &lapsedLockTransitions{TransitionRepository: store}
 	var kicks []placelog.Kick
+	var leaves []placelog.Leave
 	svc, err := pvp.NewService(rooms, chars, pvptest.WithStubs(), pvp.WithTransitionRepository(transitions),
 		pvp.WithKickLog(func(_ context.Context, k placelog.Kick) { kicks = append(kicks, k) }),
+		pvp.WithLeaveLog(func(_ context.Context, l placelog.Leave) { leaves = append(leaves, l) }),
 		pvp.WithTransactionProvider(database.NewTransactionProvider(db)))
 	if err != nil {
 		t.Fatal(err)
 	}
 	var members []corecharacter.Character
-	for range 2 {
+	for range 3 {
 		c, err := database.CreateTestCharacterWithFunds(ctx, db, "L"+id.New()[:7], 500)
 		if err != nil {
 			t.Fatal(err)
@@ -197,22 +199,42 @@ func TestPvPKickPublishedOnceAfterRoomLockLapses(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	if _, err := svc.JoinRoom(ctx, members[1].ID, room.Room.ID, ""); err != nil {
-		t.Fatal(err)
-	}
-	transitions.rival = func(roomID string) {
-		if err := client.Do(ctx, client.B().Del().Key(pvp.DefaultRoomLockKeyPrefix+roomID).Build()).Error(); err != nil {
-			t.Fatal(err)
-		}
-		if err := svc.RecoverCharacterDeparture(ctx, members[1].ID); err != nil {
+	for _, member := range members[1:] {
+		if _, err := svc.JoinRoom(ctx, member.ID, room.Room.ID, ""); err != nil {
 			t.Fatal(err)
 		}
 	}
+	overtake := func(finish func() error) {
+		transitions.rival = func(roomID string) {
+			if err := client.Do(ctx, client.B().Del().Key(pvp.DefaultRoomLockKeyPrefix+roomID).Build()).Error(); err != nil {
+				t.Fatal(err)
+			}
+			if err := finish(); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	overtake(func() error { return svc.RecoverCharacterDeparture(ctx, members[1].ID) })
 	// The kick still succeeds for the leader whose publication was overtaken.
 	if res, err := svc.KickMember(ctx, room.Room.ID, members[0].ID, members[1].ID); err != nil || res.TargetName != members[1].Name {
 		t.Fatalf("overtaken kick = %+v, %v", res, err)
 	}
 	if len(kicks) != 1 || kicks[0].TargetID != members[1].ID {
 		t.Fatalf("published %+v, want the kick once", kicks)
+	}
+
+	leave := func() error {
+		res, err := svc.LeaveRoom(ctx, members[0].ID, room.Room.ID)
+		if err == nil && !res.RoomKept {
+			t.Errorf("leave = %+v, want the room kept", res)
+		}
+		return err
+	}
+	overtake(leave) // The leaver's own retry finishes first.
+	if err := leave(); err != nil {
+		t.Fatalf("overtaken leave: %v", err)
+	}
+	if len(leaves) != 1 || leaves[0].ActorID != members[0].ID || leaves[0].NewLeader != members[2].Name {
+		t.Fatalf("published %+v, want the leave once", leaves)
 	}
 }
