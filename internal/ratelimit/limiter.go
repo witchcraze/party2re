@@ -40,7 +40,6 @@ type ValkeyLimiter struct {
 	client    valkey.Client
 	script    *valkey.Lua
 	keyPrefix string
-	failOpen  bool
 }
 
 // ValkeyOption configures optional parameters on ValkeyLimiter.
@@ -55,7 +54,6 @@ func NewValkeyLimiter(client valkey.Client, opts ...ValkeyOption) *ValkeyLimiter
 		client:    client,
 		script:    valkey.NewLuaScript(rateLimitLua),
 		keyPrefix: defaultKeyPrefix,
-		failOpen:  true,
 	}
 	for _, opt := range opts {
 		opt(lim)
@@ -84,17 +82,11 @@ func (v *ValkeyLimiter) Allow(ctx context.Context, key string, limit int64, wind
 	})
 
 	if err := res.Error(); err != nil {
-		if v.failOpen {
-			return Result{Allowed: true, Limit: limit, Remaining: limit, ResetAfter: 0}, nil
-		}
 		return Result{}, fmt.Errorf("valkey rate limit check failed: %w", err)
 	}
 
 	vals, err := res.AsIntSlice()
 	if err != nil || len(vals) < 2 {
-		if v.failOpen {
-			return Result{Allowed: true, Limit: limit, Remaining: limit, ResetAfter: 0}, nil
-		}
 		return Result{}, fmt.Errorf("invalid valkey lua result: %v (err: %w)", vals, err)
 	}
 

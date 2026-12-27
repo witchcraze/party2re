@@ -6,10 +6,3 @@ func WithKeyPrefix(prefix string) ValkeyOption {
 		v.keyPrefix = prefix
 	}
 }
-
-// WithFailOpen specifies whether the limiter should allow requests when Valkey is down in tests.
-func WithFailOpen(failOpen bool) ValkeyOption {
-	return func(v *ValkeyLimiter) {
-		v.failOpen = failOpen
-	}
-}

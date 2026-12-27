@@ -15,7 +15,6 @@ import (
 type MaintenanceService interface {
 	GetStatus(ctx context.Context) (maintenance.Status, error)
 	SetMaintenance(ctx context.Context, enabled bool, message string, estimatedEndTime *time.Time) (maintenance.Status, error)
-	IsEnabled(ctx context.Context) bool
 }
 
 // setMaintenanceRequest represents the payload for enabling/disabling maintenance mode.
@@ -74,31 +73,32 @@ func (h *Handler) isAdminRequest(r *http.Request) bool {
 	return subtle.ConstantTimeCompare([]byte(providedKey), []byte(h.adminAPIKey)) == 1
 }
 
-// maintenanceMiddleware intercepts requests during active maintenance and responds with 503 Service Unavailable,
-// bypassing health, openapi, maintenance status, and authorized administrator requests.
+// isSystemPath reports the public system endpoints and the browser client's files. They stay available
+// during maintenance and store outages, because the client reports both itself.
+func isSystemPath(path string) bool {
+	return path == "/health" || path == "/openapi.json" || path == "/maintenance" || path == "/" || strings.HasPrefix(path, "/assets/")
+}
+
+// maintenanceMiddleware responds with 503 Service Unavailable during active maintenance, except to system
+// paths and authorized administrator requests. An unreadable status fails the request.
 func (h *Handler) maintenanceMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if h.maintenance == nil || !h.maintenance.IsEnabled(r.Context()) {
+		if h.maintenance == nil || isSystemPath(r.URL.Path) {
 			next.ServeHTTP(w, r)
 			return
 		}
-
-		path := r.URL.Path
-		// Whitelist public system endpoints and the browser client, which reports maintenance itself.
-		if path == "/health" || path == "/openapi.json" || path == "/maintenance" || path == "/" || strings.HasPrefix(path, "/assets/") {
-			next.ServeHTTP(w, r)
-			return
-		}
-
-		// Whitelist admin requests
-		if h.isAdminRequest(r) {
-			next.ServeHTTP(w, r)
-			return
-		}
-
 		st, err := h.maintenance.GetStatus(r.Context())
+		if err != nil {
+			writeServerError(w, http.StatusInternalServerError, err)
+			return
+		}
+		if !st.Enabled || h.isAdminRequest(r) {
+			next.ServeHTTP(w, r)
+			return
+		}
+
 		msg := "The system is currently undergoing maintenance. Please try again later."
-		if err == nil && st.Message != "" {
+		if st.Message != "" {
 			msg = st.Message
 		}
 

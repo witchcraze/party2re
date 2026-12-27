@@ -18,9 +18,11 @@ govern service authorization. Route schemas and security requirements are in
   shares this boundary.
 - **HTTP throttling.** Registration and login are limited by client IP.
   General throttling combines an aggregate IP quota with a caller quota keyed
-  by bearer-token digest or, without a token, by IP. Limiter failures skip the
-  affected check and leave the route's authorization in place. See the
+  by bearer-token digest or, without a token, by IP. See the
   [approved reload policy](../design/player-and-character.md#27-request-throttling-and-reload-sleep-penalty-reconciliation-approved-departure).
+- **Store outages.** A request fails with `500` when its quota or the maintenance
+  status cannot be read. Health, the API document and the browser client's files
+  are still served, so the client can report the outage.
 - **Middleware responses.** Every OpenAPI operation declares the throttling
   `429`, maintenance `503`, and optional `X-RateLimit-*` response headers its
   route can emit so generated clients see them

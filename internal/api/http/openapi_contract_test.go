@@ -462,7 +462,7 @@ func TestOpenAPIMiddlewareResponses(t *testing.T) {
 			PublicLimit: 1, PublicWindow: time.Minute, GeneralLimit: 1, GeneralWindow: time.Minute,
 		})},
 		{http.StatusServiceUnavailable, "ServiceUnavailable", []string{"Retry-After"}, gamehttp.WithMaintenance(&stubMaintenanceService{
-			status: maintenance.Status{Enabled: true}, isEnable: true,
+			status: maintenance.Status{Enabled: true},
 		})},
 	} {
 		t.Run(tc.response, func(t *testing.T) {
@@ -612,7 +612,7 @@ func TestOpenAPIMiddlewareResponses(t *testing.T) {
 		// Rate-limited maintenance 503 also emits X-RateLimit-* alongside Retry-After.
 		mh, err := gamehttp.NewTestHandler(&stubPlayerService{}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{},
 			gamehttp.WithRateLimiter(allowAllLimiter{}, rateCfg),
-			gamehttp.WithMaintenance(&stubMaintenanceService{status: maintenance.Status{Enabled: true}, isEnable: true}),
+			gamehttp.WithMaintenance(&stubMaintenanceService{status: maintenance.Status{Enabled: true}}),
 		)
 		if err != nil {
 			t.Fatal(err)

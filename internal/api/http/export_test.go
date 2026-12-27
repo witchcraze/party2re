@@ -20,6 +20,7 @@ import (
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/home"
+	"github.com/witchcraze/party2re/internal/maintenance"
 	"github.com/witchcraze/party2re/internal/pagination"
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/placelog"
@@ -179,7 +180,9 @@ func (idleHomes) ListInbox(context.Context, string, int, int) (home.LetterListRe
 
 type idleMaintenance struct{ MaintenanceService }
 
-func (idleMaintenance) IsEnabled(context.Context) bool { return false }
+func (idleMaintenance) GetStatus(context.Context) (maintenance.Status, error) {
+	return maintenance.Status{}, nil
+}
 
 type plainStatusHeader struct{}
 

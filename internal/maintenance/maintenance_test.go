@@ -52,9 +52,6 @@ func TestMaintenanceService(t *testing.T) {
 		if status.Enabled {
 			t.Errorf("expected maintenance to be disabled, got true")
 		}
-		if svc.IsEnabled(ctx) {
-			t.Errorf("expected IsEnabled to return false")
-		}
 	})
 
 	t.Run("enable maintenance mode", func(t *testing.T) {
@@ -72,8 +69,8 @@ func TestMaintenanceService(t *testing.T) {
 		if status.EstimatedEndTime == nil || *status.EstimatedEndTime != endTime {
 			t.Errorf("unexpected estimated end time: %v", status.EstimatedEndTime)
 		}
-		if !svc.IsEnabled(ctx) {
-			t.Errorf("expected IsEnabled to return true")
+		if got, err := svc.GetStatus(ctx); err != nil || !got.Enabled {
+			t.Errorf("expected stored status to be enabled, got %+v, %v", got, err)
 		}
 	})
 
@@ -90,9 +87,6 @@ func TestMaintenanceService(t *testing.T) {
 		}
 		if status.EstimatedEndTime != nil {
 			t.Errorf("expected nil estimated end time, got: %v", status.EstimatedEndTime)
-		}
-		if svc.IsEnabled(ctx) {
-			t.Errorf("expected IsEnabled to return false")
 		}
 	})
 
