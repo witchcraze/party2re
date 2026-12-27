@@ -41,10 +41,12 @@ func TestDepotRemittancesHoldCollectAndRollBack_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, sender)
 	recipient, err := CreateTestCharacterWithFunds(ctx, db, "Remit Recipient", corecharacter.MaxMoney-320)
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, recipient)
 	service := func(remittances depot.RemittanceRepository) *depot.Service {
 		txProvider := NewTransactionProvider(db)
 		s, err := depot.NewService(depotRepo, charRepo, invRepo, depot.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, txProvider)), depot.WithTransactionProvider(txProvider), depot.WithRemittanceRepository(remittances), depot.WithCharacterNames(charRepo))

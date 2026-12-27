@@ -38,6 +38,7 @@ func TestRescueServiceIntegration_ConcurrentRescueAddsOnePenalty(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char)
 	scene := playercontext.NewValkeyNavigationRepository(valkeyClient)
 	timerSvc := timer.NewService(valkeyClient)
 	t.Cleanup(func() {

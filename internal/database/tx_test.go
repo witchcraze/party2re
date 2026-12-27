@@ -73,6 +73,7 @@ func TestMultiModuleTransactionOrchestrationCommitAndRollback(t *testing.T) {
 		}
 		char.PlayerID = player.ID
 		char.Money = 5000
+		RegisterCharacterCleanup(t, db, char)
 
 		// Orchestrate multi-module atomic flow across 5 repositories in a single RunInTx
 		err = RunInTx(ctx, db, func(txCtx context.Context) error {

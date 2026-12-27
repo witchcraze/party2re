@@ -96,7 +96,9 @@ func weakTier(tier string) map[string]challenge.ChallengeTier {
 
 func newRunFixture(t *testing.T, count int) *runFixture {
 	t.Helper()
-	return newRunFixtureAtStage(t, database.OpenTestDB(t), count, fmt.Sprintf("-%d", time.Now().UnixNano()))
+	f := newRunFixtureAtStage(t, database.OpenTestDB(t), count, fmt.Sprintf("-%d", time.Now().UnixNano()))
+	database.RegisterCharacterCleanup(t, f.db, f.actors...)
+	return f
 }
 
 func newRunFixtureAtStage(t *testing.T, db *sql.DB, count int, stage string) *runFixture {

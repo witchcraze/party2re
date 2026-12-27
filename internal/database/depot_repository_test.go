@@ -28,6 +28,7 @@ func TestDepotRepositoryPreservesItemOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, actor)
 	repo, err := NewDepotRepository(db)
 	if err != nil {
 		t.Fatal(err)
@@ -116,6 +117,7 @@ func TestDepotRepositorySaveAndFind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, char)
 
 	inst, err := item.NewInstance("item-001", 5)
 	if err != nil {
@@ -157,6 +159,7 @@ func TestDepotRepositoryExecuteTransaction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, char)
 	char.Money = 500000
 	if err := charRepo.Update(ctx, char); err != nil {
 		t.Fatal(err)
@@ -263,6 +266,7 @@ func TestDepotRepositoryFindByCharacterIDForUpdateReadsLatestCommittedData(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, char)
 
 	itemInitial, _ := item.NewInstance("weapon-01", 1)
 	if _, err := CreateTestDepot(ctx, db, char.ID, 0, []item.Instance{itemInitial}); err != nil {
@@ -366,6 +370,7 @@ func TestDepotRepositoryPriorNonLockingReadPreventsStaleSnapshotAndItemLoss(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, char)
 
 	initialItem, _ := item.NewInstance("weapon-31", 1)
 	if _, err := CreateTestDepot(ctx, db, char.ID, 0, []item.Instance{initialItem}); err != nil {

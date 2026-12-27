@@ -16,6 +16,7 @@ func TestEquipmentRepositoryPersistsAndLoadsSlots(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, character)
 
 	inventory, err := coreinventory.New(character.ID)
 	if err != nil {

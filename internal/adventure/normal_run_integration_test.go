@@ -184,6 +184,7 @@ func newNormalFixture(t *testing.T, count int) *normalFixture {
 		if err != nil {
 			t.Fatal(err)
 		}
+		database.RegisterCharacterCleanup(t, db, c)
 		f.actors = append(f.actors, c)
 	}
 	jobCatalog, err := job.InitialCatalog()

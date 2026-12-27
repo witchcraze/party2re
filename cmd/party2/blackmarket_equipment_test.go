@@ -49,6 +49,7 @@ func newBlackMarketEquipmentFixture(t *testing.T, slot item.Slot, definitionID s
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char)
 	char.JobLevel = blackmarket.MinAccessJobLevel
 	char.WeaponCustomName, char.WeaponSeal, char.ArmorCustomName = "Named blade", 3, "Named mail"
 	if err := core.charRepo.Update(ctx, char); err != nil {

@@ -25,6 +25,7 @@ func TestNormalRunSpectatingFromLobbyIntoRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, f.db, viewer)
 	waiting := runhost.WaitingRooms(a.service.WaitingRoom)
 	if err := waiting.AdmitSpectator(ctx, lobby, "bad"); !errors.Is(err, runhost.ErrInvalidPassword) {
 		t.Fatalf("lobby wrong password: %v", err)
@@ -102,6 +103,7 @@ func TestNormalRunSpectatingRejectsClosedRooms(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, f.db, viewer)
 	if err := f.svc.Speak(ctx, runhost.Speech{PlayerID: viewer.PlayerID, ActorID: viewer.ID, RoomID: lobby, Text: "x"}); !errors.Is(err, runhost.ErrNotParticipant) {
 		t.Fatalf("outsider spoke in a closed room: %v", err)
 	}
@@ -150,6 +152,7 @@ func TestNormalRunPublicViewsFollowTravelStage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, f.db, viewer)
 	start := runhost.Admission{ActorID: c.ID, Name: "travel-quest", StageID: adventure.StarterAdventure, Mode: "normal", Speed: 3, AllowSpectators: true}
 	entry, err := f.svc.Enroll(ctx, c.PlayerID, "travel-public", start)
 	if err != nil {

@@ -22,6 +22,7 @@ func TestChapelRepository_LifecycleAndQuota(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char)
 
 	// 1. Initial unprayed state
 	currentTime := time.Date(2026, 10, 9, 10, 0, 0, 0, timer.JST)
@@ -127,6 +128,7 @@ func TestChapelRepository_ConcurrentSelectBlessing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char)
 
 	repo, err := database.NewChapelRepository(db)
 	if err != nil {
@@ -192,6 +194,7 @@ func TestChapelRepository_ConcurrentSelectAndClear(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char)
 
 	today := time.Date(2026, 10, 9, 12, 0, 0, 0, timer.JST)
 	repo, err := database.NewChapelRepository(db, database.WithChapelNowFunc(func() time.Time {

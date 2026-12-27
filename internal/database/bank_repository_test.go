@@ -21,6 +21,7 @@ func TestBankRepositoryDepositAndWithdraw(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, char1)
 
 	// 2. Deposit 4,000 gold
 	updatedChar, err := bankRepo.Deposit(ctx, char1.ID, 4000)

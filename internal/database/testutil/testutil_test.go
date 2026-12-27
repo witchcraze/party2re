@@ -21,6 +21,7 @@ func TestTestutilReExports(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateTestCharacterWithFunds failed: %v", err)
 	}
+	database.RegisterCharacterCleanup(t, db, c)
 	if c.Money != 8888 || c.Name != name {
 		t.Fatalf("expected money 8888 and name %s, got %+v", name, c)
 	}
@@ -31,6 +32,17 @@ func TestTestutilReExports(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateTestGuildWithLeader failed: %v", err)
 	}
+	database.RegisterCharacterCleanup(t, db, leader)
+	t.Cleanup(func() {
+		guildRepo, repoErr := database.NewGuildRepository(db)
+		if repoErr != nil {
+			t.Errorf("cleanup NewGuildRepository: %v", repoErr)
+			return
+		}
+		if disbandErr := guildRepo.DisbandGuild(context.Background(), g.ID); disbandErr != nil {
+			t.Errorf("cleanup DisbandGuild %s: %v", g.ID, disbandErr)
+		}
+	})
 	if g.LeaderCharacterID != leader.ID || g.Name != gname {
 		t.Fatalf("expected leader ID and name match: %s vs %s, %s vs %s", g.LeaderCharacterID, leader.ID, g.Name, gname)
 	}

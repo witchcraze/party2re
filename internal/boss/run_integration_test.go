@@ -303,6 +303,7 @@ func (f *sealFixture) hero(t *testing.T) corecharacter.Character {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, f.db, c)
 	c.Level, c.Stats = 99, corecharacter.Stats{HP: 900, MaxHP: 900, MP: 100, MaxMP: 100, Attack: 900, Defense: 900, Agility: 900}
 	if err := f.chars.Update(ctx, c); err != nil {
 		t.Fatal(err)

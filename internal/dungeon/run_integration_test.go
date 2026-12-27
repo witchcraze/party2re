@@ -222,6 +222,7 @@ func newRunFixture(t *testing.T, count int) *runFixture {
 		if err != nil {
 			t.Fatal(err)
 		}
+		database.RegisterCharacterCleanup(t, f.db, c)
 		f.actors, ids = append(f.actors, c), append(ids, c.ID)
 	}
 	f.cfg = dungeon.RunConfig{

@@ -125,6 +125,7 @@ func TestPostBattleMonsterTaming_RealDB_RollbackAndRetry(t *testing.T) {
 				if err != nil {
 					t.Fatalf("CreateTestCharacterWithFunds failed: %v", err)
 				}
+				database.RegisterCharacterCleanup(t, db, c)
 				chars = append(chars, c)
 				ids = append(ids, c.ID)
 				remHP[c.ID] = 85
@@ -217,6 +218,7 @@ func TestPostBattleMonsterTaming_RealDB_BoxFull(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateTestCharacterWithFunds failed: %v", err)
 	}
+	database.RegisterCharacterCleanup(t, db, char)
 
 	for i := 0; i < monster.BaseBoxCapacity; i++ {
 		if err := monRepo.Save(ctx, monster.MonsterInstance{

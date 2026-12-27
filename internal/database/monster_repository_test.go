@@ -336,6 +336,7 @@ func TestMonsterService_SQL_ConcurrencyStress(t *testing.T) {
 		if err != nil {
 			t.Fatalf("CreateTestCharacter %s: %v", prefix, err)
 		}
+		RegisterCharacterCleanup(t, db, c)
 		c.JobLevel = 100
 		c.OverMonster = 5
 		if err := charRepo.Update(ctx, c); err != nil {

@@ -30,6 +30,7 @@ func TestGuildRepositoryLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, leaderChar)
 	if _, err := db.ExecContext(ctx, "UPDATE characters SET money = ? WHERE id = ?", 10000, leaderChar.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -38,6 +39,7 @@ func TestGuildRepositoryLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, memberChar)
 	if _, err := db.ExecContext(ctx, "UPDATE characters SET money = ? WHERE id = ?", 5000, memberChar.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -69,6 +71,15 @@ func TestGuildRepositoryLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateGuild failed: %v", err)
 	}
+	t.Cleanup(func() {
+		cleanupCtx := context.Background()
+		if _, err := db.ExecContext(cleanupCtx, "DELETE FROM guild_members WHERE guild_id = ?", createdG.ID); err != nil {
+			t.Errorf("cleanup guild_members %s: %v", createdG.ID, err)
+		}
+		if _, err := db.ExecContext(cleanupCtx, "DELETE FROM guilds WHERE id = ?", createdG.ID); err != nil {
+			t.Errorf("cleanup guild %s: %v", createdG.ID, err)
+		}
+	})
 	if createdG.ID != guildID || createdM.Role != guild.RoleLeader || createdM.Title != guild.DefaultTitleLeader {
 		t.Errorf("unexpected created guild/member: %+v, %+v", createdG, createdM)
 	}
@@ -257,6 +268,7 @@ func TestGuildRepository_ConcurrentPoints(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to create leader char: %v", err)
 	}
+	RegisterCharacterCleanup(t, db, leaderChar)
 
 	guildID := id.New()
 	g, m, _, err := guildRepo.CreateGuild(ctx, guild.Guild{
@@ -278,6 +290,15 @@ func TestGuildRepository_ConcurrentPoints(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to create guild: %v", err)
 	}
+	t.Cleanup(func() {
+		cleanupCtx := context.Background()
+		if _, err := db.ExecContext(cleanupCtx, "DELETE FROM guild_members WHERE guild_id = ?", g.ID); err != nil {
+			t.Errorf("cleanup guild_members %s: %v", g.ID, err)
+		}
+		if _, err := db.ExecContext(cleanupCtx, "DELETE FROM guilds WHERE id = ?", g.ID); err != nil {
+			t.Errorf("cleanup guild %s: %v", g.ID, err)
+		}
+	})
 	_ = m
 
 	// Create 4 members, each adding 500 GP concurrently
@@ -289,6 +310,7 @@ func TestGuildRepository_ConcurrentPoints(t *testing.T) {
 		if err != nil {
 			t.Fatalf("failed to create member char %d: %v", i+1, err)
 		}
+		RegisterCharacterCleanup(t, db, memChar)
 		if err := charRepo.Update(ctx, memChar); err != nil {
 			t.Fatal(err)
 		}
@@ -354,6 +376,16 @@ func TestGuildRepository_TransferLeadership_PendingApplicant(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, leaderChar, applicantChar)
+	t.Cleanup(func() {
+		cleanupCtx := context.Background()
+		if _, err := db.ExecContext(cleanupCtx, "DELETE FROM guild_members WHERE guild_id = ?", gCreated.ID); err != nil {
+			t.Errorf("cleanup guild_members %s: %v", gCreated.ID, err)
+		}
+		if _, err := db.ExecContext(cleanupCtx, "DELETE FROM guilds WHERE id = ?", gCreated.ID); err != nil {
+			t.Errorf("cleanup guild %s: %v", gCreated.ID, err)
+		}
+	})
 	guildID := gCreated.ID
 	now := time.Now().UTC().Truncate(time.Second)
 
@@ -421,12 +453,23 @@ func TestGuildRepository_TransferLeadership_InvalidSuccessor(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateTestGuildWithLeader failed: %v", err)
 	}
+	RegisterCharacterCleanup(t, db, leaderChar)
+	t.Cleanup(func() {
+		cleanupCtx := context.Background()
+		if _, err := db.ExecContext(cleanupCtx, "DELETE FROM guild_members WHERE guild_id = ?", gCreated.ID); err != nil {
+			t.Errorf("cleanup guild_members %s: %v", gCreated.ID, err)
+		}
+		if _, err := db.ExecContext(cleanupCtx, "DELETE FROM guilds WHERE id = ?", gCreated.ID); err != nil {
+			t.Errorf("cleanup guild %s: %v", gCreated.ID, err)
+		}
+	})
 
 	// Create a real character who is NOT in the guild
 	nonMemberChar, err := CreateTestCharacter(ctx, db, "NonMemberSucc")
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, nonMemberChar)
 
 	// Attempt transfer to a non-member successor
 	err = guildRepo.TransferLeadership(ctx, gCreated.ID, leaderChar.ID, nonMemberChar.ID)
@@ -462,10 +505,21 @@ func TestGuildRepository_TransferLeadership_StaleLeader(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateTestGuildWithLeader failed: %v", err)
 	}
+	RegisterCharacterCleanup(t, db, leaderChar)
+	t.Cleanup(func() {
+		cleanupCtx := context.Background()
+		if _, err := db.ExecContext(cleanupCtx, "DELETE FROM guild_members WHERE guild_id = ?", gCreated.ID); err != nil {
+			t.Errorf("cleanup guild_members %s: %v", gCreated.ID, err)
+		}
+		if _, err := db.ExecContext(cleanupCtx, "DELETE FROM guilds WHERE id = ?", gCreated.ID); err != nil {
+			t.Errorf("cleanup guild %s: %v", gCreated.ID, err)
+		}
+	})
 	memberChar, err := CreateTestCharacter(ctx, db, "MemberForStale")
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, memberChar)
 	_, err = guildRepo.AddMember(ctx, guild.Member{
 		GuildID:     gCreated.ID,
 		CharacterID: memberChar.ID,
@@ -509,6 +563,16 @@ func TestGuildRepository_GetGuildForUpdate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateTestGuildWithLeader failed: %v", err)
 	}
+	RegisterCharacterCleanup(t, db, leaderChar)
+	t.Cleanup(func() {
+		cleanupCtx := context.Background()
+		if _, err := db.ExecContext(cleanupCtx, "DELETE FROM guild_members WHERE guild_id = ?", gCreated.ID); err != nil {
+			t.Errorf("cleanup guild_members %s: %v", gCreated.ID, err)
+		}
+		if _, err := db.ExecContext(cleanupCtx, "DELETE FROM guilds WHERE id = ?", gCreated.ID); err != nil {
+			t.Errorf("cleanup guild %s: %v", gCreated.ID, err)
+		}
+	})
 
 	// Inside RunInTx, acquire Rank 7 lock
 	err = RunInTx(ctx, db, func(txCtx context.Context) error {

@@ -28,6 +28,7 @@ func TestPlantationRepositoryLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, char)
 
 	// 1. Initially no plot
 	_, err = repo.GetPlot(ctx, char.ID)

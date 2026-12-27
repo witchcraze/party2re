@@ -48,6 +48,7 @@ func TestAlchemyIntegrationOvernightDepotSynthesis(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, createdChar)
 
 	itemCatalog, err := item.InitialCatalog()
 	if err != nil {
@@ -228,6 +229,7 @@ func TestAlchemyIntegrationGearConsumptionAndRollback(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		database.RegisterCharacterCleanup(t, db, createdChar)
 		recipe, err := recipeCatalog.FindByID(recipeID)
 		if err != nil {
 			t.Fatal(err)
@@ -340,6 +342,7 @@ func TestAlchemyIntegrationConcurrentSynthesize(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char)
 
 	itemCatalog, err := item.InitialCatalog()
 	if err != nil {
@@ -436,6 +439,7 @@ func TestAlchemyIntegrationViewRecipes_LegendRollbackAndRetry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char)
 
 	itemCatalog, err := item.InitialCatalog()
 	if err != nil {
@@ -680,6 +684,7 @@ func TestAlchemyIntegrationConcurrentClaimsDeliverOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char)
 
 	itemCatalog, err := item.InitialCatalog()
 	if err != nil {

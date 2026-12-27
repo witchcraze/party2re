@@ -35,6 +35,7 @@ func TestBlacksmithIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char)
 	char.Crystal = 2000
 	if err := charRepo.Update(ctx, char); err != nil {
 		t.Fatal(err)

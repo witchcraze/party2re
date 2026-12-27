@@ -103,6 +103,7 @@ func TestDatabaseTestEntityFactories(t *testing.T) {
 	ctx := context.Background()
 
 	// 1. CreateTestCharacterWithFunds
+	parentT := t
 	var charID string
 	t.Run("CreateTestCharacterWithFunds", func(t *testing.T) {
 		name := id.New()[:8]
@@ -110,6 +111,7 @@ func TestDatabaseTestEntityFactories(t *testing.T) {
 		if err != nil {
 			t.Fatalf("CreateTestCharacterWithFunds error: %v", err)
 		}
+		RegisterCharacterCleanup(parentT, db, c)
 		if c.ID == "" || c.Money != 7777 || c.Name != name {
 			t.Errorf("unexpected character attributes: %+v", c)
 		}
@@ -123,6 +125,16 @@ func TestDatabaseTestEntityFactories(t *testing.T) {
 		if err != nil {
 			t.Fatalf("CreateTestGuildWithLeader error: %v", err)
 		}
+		RegisterCharacterCleanup(t, db, leader)
+		t.Cleanup(func() {
+			cleanupCtx := context.Background()
+			if _, err := db.ExecContext(cleanupCtx, "DELETE FROM guild_members WHERE guild_id = ?", g.ID); err != nil {
+				t.Errorf("cleanup guild_members %s: %v", g.ID, err)
+			}
+			if _, err := db.ExecContext(cleanupCtx, "DELETE FROM guilds WHERE id = ?", g.ID); err != nil {
+				t.Errorf("cleanup guild %s: %v", g.ID, err)
+			}
+		})
 		if g.ID == "" || g.Name != gname || g.LeaderCharacterID != leader.ID {
 			t.Errorf("unexpected guild attributes: %+v", g)
 		}

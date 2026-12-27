@@ -25,6 +25,7 @@ func TestGuildRepository_ApplicationsAndApprovals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, leaderChar)
 	if _, err := db.ExecContext(ctx, "UPDATE characters SET money = 10000 WHERE id = ?", leaderChar.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -33,11 +34,13 @@ func TestGuildRepository_ApplicationsAndApprovals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, appChar1)
 
 	appChar2, err := CreateTestCharacter(ctx, db, "Applicant2")
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, appChar2)
 
 	guildID := id.New()
 	g, _, _, err := guildRepo.CreateGuild(ctx, guild.Guild{
@@ -59,6 +62,15 @@ func TestGuildRepository_ApplicationsAndApprovals(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateGuild failed: %v", err)
 	}
+	t.Cleanup(func() {
+		cleanupCtx := context.Background()
+		if _, err := db.ExecContext(cleanupCtx, "DELETE FROM guild_members WHERE guild_id = ?", g.ID); err != nil {
+			t.Errorf("cleanup guild_members %s: %v", g.ID, err)
+		}
+		if _, err := db.ExecContext(cleanupCtx, "DELETE FROM guilds WHERE id = ?", g.ID); err != nil {
+			t.Errorf("cleanup guild %s: %v", g.ID, err)
+		}
+	})
 
 	// 1. Applicant 1 applies
 	_, err = guildRepo.AddMember(ctx, guild.Member{
@@ -158,6 +170,7 @@ func TestGuildRepository_CustomizationMarkAndWallpaper(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, leaderChar)
 	if _, err := db.ExecContext(ctx, "UPDATE characters SET money = 10000 WHERE id = ?", leaderChar.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -182,6 +195,15 @@ func TestGuildRepository_CustomizationMarkAndWallpaper(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateGuild failed: %v", err)
 	}
+	t.Cleanup(func() {
+		cleanupCtx := context.Background()
+		if _, err := db.ExecContext(cleanupCtx, "DELETE FROM guild_members WHERE guild_id = ?", g.ID); err != nil {
+			t.Errorf("cleanup guild_members %s: %v", g.ID, err)
+		}
+		if _, err := db.ExecContext(cleanupCtx, "DELETE FROM guilds WHERE id = ?", g.ID); err != nil {
+			t.Errorf("cleanup guild %s: %v", g.ID, err)
+		}
+	})
 
 	// 1. Update Mark (3,000G fee)
 	updatedChar, err := guildRepo.UpdateMark(ctx, g.ID, "42", 3000, leaderChar.ID)
@@ -423,14 +445,17 @@ func TestGuildRepository_MultiplePendingApplicationsAndAffiliation(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, leader1)
 	leader2, err := CreateTestCharacter(ctx, db, "L2_MultiApp")
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, leader2)
 	applicant, err := CreateTestCharacter(ctx, db, "Applicant_Multi")
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, applicant)
 
 	g1ID := id.New()
 	g1, _, _, err := guildRepo.CreateGuild(ctx, guild.Guild{
@@ -452,6 +477,15 @@ func TestGuildRepository_MultiplePendingApplicationsAndAffiliation(t *testing.T)
 	if err != nil {
 		t.Fatalf("CreateGuild 1 failed: %v", err)
 	}
+	t.Cleanup(func() {
+		cleanupCtx := context.Background()
+		if _, err := db.ExecContext(cleanupCtx, "DELETE FROM guild_members WHERE guild_id = ?", g1.ID); err != nil {
+			t.Errorf("cleanup guild_members %s: %v", g1.ID, err)
+		}
+		if _, err := db.ExecContext(cleanupCtx, "DELETE FROM guilds WHERE id = ?", g1.ID); err != nil {
+			t.Errorf("cleanup guild %s: %v", g1.ID, err)
+		}
+	})
 
 	g2ID := id.New()
 	g2, _, _, err := guildRepo.CreateGuild(ctx, guild.Guild{
@@ -473,6 +507,15 @@ func TestGuildRepository_MultiplePendingApplicationsAndAffiliation(t *testing.T)
 	if err != nil {
 		t.Fatalf("CreateGuild 2 failed: %v", err)
 	}
+	t.Cleanup(func() {
+		cleanupCtx := context.Background()
+		if _, err := db.ExecContext(cleanupCtx, "DELETE FROM guild_members WHERE guild_id = ?", g2.ID); err != nil {
+			t.Errorf("cleanup guild_members %s: %v", g2.ID, err)
+		}
+		if _, err := db.ExecContext(cleanupCtx, "DELETE FROM guilds WHERE id = ?", g2.ID); err != nil {
+			t.Errorf("cleanup guild %s: %v", g2.ID, err)
+		}
+	})
 
 	// 2. Applicant can apply to Guild 1 and Guild 2
 	_, err = guildRepo.AddMember(ctx, guild.Member{

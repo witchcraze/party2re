@@ -87,6 +87,7 @@ func newPrizeDatabaseTest(t *testing.T, coins int64, exDepot int, items []item.I
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char)
 	f.charID = char.ID
 	if _, _, err := f.svc.ExchangeGoldToCoins(ctx, char.ID, coins); err != nil {
 		t.Fatal(err)

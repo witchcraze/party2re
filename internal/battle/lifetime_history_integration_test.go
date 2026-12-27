@@ -47,6 +47,7 @@ func TestLifetimeRecordedJobPresenceDatabaseAndStateRoundTrip(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			database.RegisterCharacterCleanup(t, db, char)
 			char.JobID, char.SP, char.OldJobID, char.OldSP = "job-82", 111, "job-36", 100
 			if err := chars.Update(ctx, char); err != nil {
 				t.Fatal(err)

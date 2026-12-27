@@ -23,6 +23,7 @@ func TestCollectionRepository_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char)
 
 	// 2. Record monster defeats
 	initialRec := collection.DefeatedMonsterRecord{

@@ -275,6 +275,7 @@ func (f *sysFixture) character(t *testing.T) corecharacter.Character {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, f.db, c)
 	return c
 }
 

@@ -29,6 +29,16 @@ func TestCharacterMemoryRepository(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, leader)
+	t.Cleanup(func() {
+		cleanupCtx := context.Background()
+		if _, err := db.ExecContext(cleanupCtx, "DELETE FROM guild_members WHERE guild_id = ?", g.ID); err != nil {
+			t.Errorf("cleanup guild_members %s: %v", g.ID, err)
+		}
+		if _, err := db.ExecContext(cleanupCtx, "DELETE FROM guilds WHERE id = ?", g.ID); err != nil {
+			t.Errorf("cleanup guild %s: %v", g.ID, err)
+		}
+	})
 	if err := repo.AppendMemory(ctx, leader.ID, corecharacter.MemoryGuildFound, "first"); err != nil {
 		t.Fatal(err)
 	}
@@ -81,6 +91,7 @@ func TestCharacterMemoryRepository(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, loner)
 	if err := repo.AppendMemory(ctx, loner.ID, corecharacter.MemoryBirth, "born"); err != nil {
 		t.Fatal(err)
 	}

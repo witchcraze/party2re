@@ -21,6 +21,7 @@ func TestChapelServiceDatabaseIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char)
 
 	currentTime := time.Date(2026, 10, 9, 10, 0, 0, 0, timer.JST)
 	nowFunc := func() time.Time { return currentTime }

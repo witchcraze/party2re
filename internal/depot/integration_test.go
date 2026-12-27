@@ -42,6 +42,7 @@ func TestDepotLifecycle_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, createdChar)
 
 	catalog, err := item.InitialCatalog()
 	if err != nil {
@@ -180,6 +181,7 @@ func TestDepotStackWithdrawRollbackAndConcurrent_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char)
 	stack, err := item.NewInstance("item-001", 3)
 	if err != nil {
 		t.Fatal(err)
@@ -244,6 +246,7 @@ func TestConcurrentDepotExpansion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char)
 
 	txProvider := database.NewTransactionProvider(db)
 	depotService, err := depot.NewService(depotRepo, charRepo, invRepo, depot.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, txProvider)), depot.WithTransactionProvider(txProvider))
@@ -344,6 +347,7 @@ func TestDepotIntegration_MandatoryInductionRollback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char)
 
 	// Setup depot with item-001
 	itemInst, err := item.NewInstance("item-001", 1)
@@ -437,6 +441,7 @@ func expansionDBFixture(t *testing.T, count, funds int, failSave bool) (*depot.S
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, actor)
 	storedItem, err := item.NewInstance("weapon-01", 2)
 	if err != nil {
 		t.Fatal(err)
@@ -605,6 +610,7 @@ func TestSendMoneyAndItemToSelf_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, actor)
 	actor.WeaponCustomName = "SelfBlade"
 	actor.WeaponSeal = 3
 	if err := charRepo.Update(ctx, actor); err != nil {
@@ -742,10 +748,12 @@ func TestSendToSelfConcurrentWithPeer_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, selfChar)
 	peerChar, err := database.CreateTestCharacterWithFunds(ctx, db, "PeerConc_"+suffix, initialMoney)
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, peerChar)
 
 	res := testutil.RunConcurrentStressTest(t, testutil.GetStressConfig(), func(workerID, _ int) error {
 		if workerID%2 == 0 {

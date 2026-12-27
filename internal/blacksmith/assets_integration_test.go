@@ -80,13 +80,7 @@ func (f *blacksmithAssetsFixture) createEquippedCharacter(t *testing.T, ctx cont
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 60*time.Second)
-		defer cleanupCancel()
-		if err := f.chars.CharacterRepository.Delete(cleanupCtx, char.ID); err != nil {
-			t.Error(err)
-		}
-	})
+	database.RegisterCharacterCleanup(t, f.db, char)
 
 	if crystals > 0 {
 		if err := char.AddCrystal(crystals); err != nil {

@@ -21,6 +21,7 @@ func TestBlackMarketRepository_Database(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char)
 
 	repo, err := database.NewBlackMarketRepository(db)
 	if err != nil {

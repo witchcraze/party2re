@@ -38,6 +38,7 @@ func TestFutureMemoryUnmasteredSPDatabaseRoundTripAndRollback(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		database.RegisterCharacterCleanup(t, db, char)
 		char.JobID, char.OldJobID, char.SP, char.OldSP, char.Level = "job-01", "job-02", 17, 0, 50
 		chars, err := database.NewCharacterRepository(db)
 		if err != nil {
@@ -166,6 +167,7 @@ func TestChangeJobRecordsPresenceAcrossDatabaseReload(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		database.RegisterCharacterCleanup(t, db, char)
 		char.JobID, char.OldJobID, char.SP, char.Level = "job-01", "", 0, 20
 		if err := chars.Update(ctx, char); err != nil {
 			t.Fatal(err)
@@ -224,6 +226,7 @@ func TestJobMasteryDatabaseProjectionRegression(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char)
 	char.JobID, char.OldJobID, char.SP, char.OldSP = "job-03", "job-04", 9, 11
 	chars, err := database.NewCharacterRepository(db)
 	if err != nil {
@@ -381,6 +384,7 @@ func TestExchangeJobUnmasteredSPDatabaseRoundTripAndRollback(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		database.RegisterCharacterCleanup(t, db, char)
 		char.JobID, char.OldJobID, char.SP, char.OldSP, char.Level = "job-03", "job-04", 9, 11, 20
 		if err := chars.Update(ctx, char); err != nil {
 			t.Fatal(err)
@@ -442,6 +446,7 @@ func TestExchangeJobUnmasteredSPDatabaseRoundTripAndRollback(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		database.RegisterCharacterCleanup(t, db, char)
 		char.JobID, char.OldJobID, char.SP, char.OldSP, char.Level = "job-03", "job-04", 9, 11, 20
 		if err := chars.Update(ctx, char); err != nil {
 			t.Fatal(err)
@@ -593,6 +598,7 @@ func TestMasteredJobDepartureAndFutureSaveRefreshRetainedSPDatabaseRoundTrip(t *
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, char)
 	char.JobID, char.OldJobID, char.SP, char.OldSP, char.Level = "job-01", "", 80, 0, 20
 	if err := chars.Update(ctx, char); err != nil {
 		t.Fatal(err)

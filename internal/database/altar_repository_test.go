@@ -23,11 +23,22 @@ func TestAltarRepositorySaveAndGetLatest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() {
+		playerRepo, repoErr := NewPlayerRepository(db)
+		if repoErr != nil {
+			t.Errorf("cleanup NewPlayerRepository: %v", repoErr)
+			return
+		}
+		if delErr := playerRepo.Delete(context.Background(), player.ID); delErr != nil {
+			t.Errorf("cleanup delete player %s: %v", player.ID, delErr)
+		}
+	})
 
 	char, err := CreateTestCharacter(ctx, db, player.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCharacterCleanup(t, db, char)
 
 	altarRepo, err := NewAltarRepository(db)
 	if err != nil {

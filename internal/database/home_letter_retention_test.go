@@ -28,6 +28,7 @@ func TestLetterThrottleAndRetention(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		database.RegisterCharacterCleanup(t, db, char)
 		return char
 	}
 	letterAt := func(from, to corecharacter.Character, at time.Time) home.Letter {

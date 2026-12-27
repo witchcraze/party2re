@@ -125,10 +125,12 @@ func TestRunHostTimeout_SkipsDeletedCharacterInSweepAndRecovery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, c1)
 	c2, err := database.CreateTestCharacterWithFunds(ctx, db, "alv1-"+id.New()[:6], 0)
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, c2)
 	runID1, err := svc.Open(ctx, "slot-"+id.New(), runhost.Admission{StageID: "king-test", Speed: 12}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -148,10 +150,12 @@ func TestRunHostTimeout_SkipsDeletedCharacterInSweepAndRecovery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, c3)
 	c4, err := database.CreateTestCharacterWithFunds(ctx, db, "alv2-"+id.New()[:6], 0)
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, c4)
 	runID2, err := svc.Open(ctx, "slot-"+id.New(), runhost.Admission{StageID: "king-test", Speed: 12}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -244,6 +248,7 @@ func TestRunHostTimeout_SkipsDeletedWatcherInDisposeAndTimeout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, w1)
 	runID1, err := svc.Open(ctx, "slot-"+id.New(), runhost.Admission{StageID: "king-test", Speed: 12}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -277,10 +282,12 @@ func TestRunHostTimeout_SkipsDeletedWatcherInDisposeAndTimeout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, w2)
 	alive, err := database.CreateTestCharacterWithFunds(ctx, db, "walv2-"+id.New()[:6], 0)
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, alive)
 	runID2, err := svc.Open(ctx, "slot-"+id.New(), runhost.Admission{StageID: "king-test", Speed: 12}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -345,10 +352,12 @@ func TestRunHostTimeout_FailsOnUnexpectedCharRepoError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, c1)
 	c2, err := database.CreateTestCharacterWithFunds(ctx, db, "err2-"+id.New()[:6], 0)
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, c2)
 	runID, err := svc.Open(ctx, "slot-"+id.New(), runhost.Admission{StageID: "king-test", Speed: 12}, nil)
 	if err != nil {
 		t.Fatal(err)

@@ -67,6 +67,7 @@ func saleDBFixtureWithOptions(t *testing.T, failCharSave, failDepotSave bool, ca
 	if err != nil {
 		t.Fatal(err)
 	}
+	database.RegisterCharacterCleanup(t, db, actor)
 	items := make([]item.Instance, 3)
 	for i, defID := range []string{"first", "second", "survivor"} {
 		items[i], err = item.NewInstance(defID, []int{2, 1, 4}[i])
