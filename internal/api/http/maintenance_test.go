@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/valkey-io/valkey-go"
@@ -341,7 +342,8 @@ func TestStoreOutage_RejectsRequestsUntilRecovery(t *testing.T) {
 			return coreplayer.Player{ID: "player-1"}, nil
 		},
 	}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{},
-		apihttp.WithRateLimiter(limiter), apihttp.WithMaintenance(maint), apihttp.WithAdminAPIKey("admin")).Router()
+		apihttp.WithRateLimiter(limiter), apihttp.WithMaintenance(maint), apihttp.WithAdminAPIKey("admin"),
+		apihttp.WithWebClient(fstest.MapFS{"index.html": {}, "assets/app.js": {}})).Router()
 	serve := func(method, path string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, path, strings.NewReader(`{"username":"testuser","password":"password123"}`))
 		req.Header.Set("Content-Type", "application/json")
@@ -367,8 +369,10 @@ func TestStoreOutage_RejectsRequestsUntilRecovery(t *testing.T) {
 			if registered != 0 {
 				t.Errorf("registration ran %d times during the outage", registered)
 			}
-			if rec := serve(http.MethodGet, "/health"); rec.Code != http.StatusOK {
-				t.Errorf("/health: got %d", rec.Code)
+			for _, path := range []string{"/health", "/openapi.json", "/", "/assets/app.js"} {
+				if rec := serve(http.MethodGet, path); rec.Code != http.StatusOK {
+					t.Errorf("%s: got %d", path, rec.Code)
+				}
 			}
 			setOutage(nil)
 			if rec := serve(http.MethodPost, "/players"); rec.Code != http.StatusCreated || registered != 1 {

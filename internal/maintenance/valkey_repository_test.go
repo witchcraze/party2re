@@ -268,7 +268,7 @@ func TestValkeyRepository_GetStatus_FailsWhileEitherStoreIsDown(t *testing.T) {
 	ctx := context.Background()
 	store := newFakeValkeyStore(time.Unix(1_700_000_000, 0))
 	fallback := &countingFallbackRepo{status: maintenance.Status{Enabled: true, Message: "Maintenance"}}
-	repo := maintenance.NewValkeyRepository(store.client(), fallback, maintenance.WithMemoryCacheTTL(time.Nanosecond))
+	repo := maintenance.NewValkeyRepository(store.client(), fallback, maintenance.WithMemoryCacheTTL(0))
 	setDown := func(valkeyErr error, dbDown bool) {
 		store.mu.Lock()
 		store.failGet = valkeyErr
@@ -299,6 +299,34 @@ func TestValkeyRepository_GetStatus_FailsWhileEitherStoreIsDown(t *testing.T) {
 		if st, err := repo.GetStatus(ctx); err != nil || !st.Enabled {
 			t.Fatalf("%s: after recovery: %+v, %v", tc.name, st, err)
 		}
+	}
+}
+
+func TestValkeyRepository_GetStatus_FailsWhenBackfillFails(t *testing.T) {
+	store := newFakeValkeyStore(time.Unix(1_700_000_000, 0))
+	store.failSet = errors.New("valkey SET failed")
+	repo := maintenance.NewValkeyRepository(store.client(), &countingFallbackRepo{status: maintenance.Status{Enabled: true}})
+	for range 2 { // the unsaved status must not be remembered either
+		if st, err := repo.GetStatus(context.Background()); !errors.Is(err, store.failSet) || st.Enabled {
+			t.Fatalf("got %+v, %v", st, err)
+		}
+	}
+}
+
+func TestNewValkeyRepository_RequiresBothStores(t *testing.T) {
+	client := newFakeValkeyStore(time.Unix(0, 0)).client()
+	for name, construct := range map[string]func(){
+		"client": func() { maintenance.NewValkeyRepository(nil, &countingFallbackRepo{}) },
+		"store":  func() { maintenance.NewValkeyRepository(client, nil) },
+	} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("expected nil %s to be rejected", name)
+				}
+			}()
+			construct()
+		}()
 	}
 }
 

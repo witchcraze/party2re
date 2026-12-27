@@ -73,8 +73,8 @@ func (h *Handler) isAdminRequest(r *http.Request) bool {
 	return subtle.ConstantTimeCompare([]byte(providedKey), []byte(h.adminAPIKey)) == 1
 }
 
-// isSystemPath reports the public system endpoints and the browser client's files. They stay available
-// during maintenance and store outages, because the client reports both itself.
+// isSystemPath reports the paths that skip the maintenance check and a failed quota check, so that the
+// browser client can load and report either state. /maintenance still fails when the status is unreadable.
 func isSystemPath(path string) bool {
 	return path == "/health" || path == "/openapi.json" || path == "/maintenance" || path == "/" || strings.HasPrefix(path, "/assets/")
 }

@@ -41,8 +41,11 @@ type ValkeyRepository struct {
 	hasCached bool
 }
 
-// NewValkeyRepository constructs a new ValkeyRepository in front of store.
+// NewValkeyRepository constructs a new ValkeyRepository in front of store. It panics if either is nil.
 func NewValkeyRepository(client valkey.Client, store Repository, opts ...ValkeyOption) *ValkeyRepository {
+	if client == nil || store == nil {
+		panic("maintenance: Valkey client and store are required")
+	}
 	r := &ValkeyRepository{
 		client:    client,
 		store:     store,
