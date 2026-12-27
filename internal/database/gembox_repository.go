@@ -143,9 +143,9 @@ func saveGemBoxTx(ctx context.Context, executor sqlContextExecutor, value gemsto
 		if _, err := executor.ExecContext(ctx, `
 			INSERT INTO gem_box_items (id, character_id, definition_id, slot_index)
 			VALUES (?, ?, ?, ?)
-			ON DUPLICATE KEY UPDATE slot_index = VALUES(slot_index)
+			ON DUPLICATE KEY UPDATE `+keepOwner+`, slot_index = VALUES(slot_index)
 		`, inst.ID, value.CharacterID, inst.DefinitionID, idx); err != nil {
-			return err
+			return itemOwnerError(err)
 		}
 	}
 	return nil
