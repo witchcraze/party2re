@@ -77,7 +77,7 @@ let refreshEvery = 0; // the chosen 更新 interval in seconds
 let refreshAt = 0; // when the next automatic GET is due; each new context restarts it, as a page load did
 let poll: ReturnType<typeof setTimeout> | undefined;
 let tick: ReturnType<typeof setInterval> | undefined;
-const controls = new Map<string, HTMLElement>(); // the drawn control of each generic command
+const controls = new Map<Action, HTMLElement>(); // the drawn control of each offered command
 let drawn: { context: Context; language: Language; offer: Action | undefined } | undefined;
 let offered: string | undefined; // what the drawn controls were built from; unset to rebuild them
 let outcome: Outcome | undefined; // the last command's own result
@@ -85,7 +85,8 @@ let shownPlace: string | undefined; // the place whose commands are drawn; anoth
 let told: { outcome: Outcome | undefined; language: Language } | undefined; // the result last drawn
 let commandsHere: Offer[] = []; // what the box can run now
 let bound: Bound | undefined; // what was chosen from a list for the text in the box
-let asked: string | undefined; // the command whose form the box opened
+let asked: Action | undefined; // the command whose form the box opened
+const sources = new WeakMap<Offer, Action>(); // which offered command each of the box's commands is
 let lastSent = "";
 let waitFull = 0; // the action wait when context arrived, which the gauge fills over
 let language: Language = "en";
@@ -172,7 +173,7 @@ async function execute(action: string, params: Record<string, unknown>): Promise
   outcome = result.ok && !issue ? ({ action: result.data.action || action, result: result.data.result } as Outcome) : undefined;
   if (result.ok) {
     offered = undefined; // the command took effect, so its form starts over
-    if (asked === action) write("");
+    if (asked?.action === action) write("");
     if (result.data.context) {
       accept(result.data.context);
       notice = [];
@@ -210,12 +211,11 @@ function write(text: string, chosen?: Bound): void {
 }
 
 /** Sends what the box means; text that may not have taken effect stays in it. */
-async function deliver(action: string, params: Record<string, unknown>): Promise<void> {
-  const offer = [...context!.available_actions, offeredActionOf(outcome)].find((a) => a?.action === action);
-  if (!offer || busy) return;
+async function deliver(action: Action | undefined, params: Record<string, unknown>): Promise<void> {
+  if (!action || busy) return;
   const text = box().value;
   followLog();
-  if (!(await execute(action, paramsOf(offer, params)))) return;
+  if (!(await execute(action.action, paramsOf(action, params)))) return;
   lastSent = text;
   if (box().value === text) write("");
 }
@@ -225,8 +225,8 @@ const firstChoice = () => document.querySelector<HTMLElement>("#candidates butto
 
 function submitBox(): void {
   const read = reading();
-  if (read.kind === "speech") void deliver("place_say", { text: box().value });
-  else if (read.kind === "ready") void deliver(read.offer.action, { ...read.offer.fixed, ...read.params });
+  if (read.kind === "speech") void deliver(offerOf("place_say"), { text: box().value });
+  else if (read.kind === "ready") void deliver(sources.get(read.offer), { ...read.offer.fixed, ...read.params });
   else if (read.kind === "form" || (read.kind === "pick" && read.picks.length)) firstChoice()?.focus();
 }
 
@@ -269,10 +269,10 @@ function renderBox(): void {
     candidates.dataset.shown = shown;
     candidates.replaceChildren(
       ...picks.map((pick) => button(pick.text, () => choose(pick))),
-      ...(aloud ? [button(say("sayAnyway"), () => void deliver("place_say", { text: box().value }))] : []),
+      ...(aloud ? [button(say("sayAnyway"), () => void deliver(spoken, { text: box().value }))] : []),
     );
   }
-  asked = read.kind === "form" ? read.offer.action : undefined;
+  asked = read.kind === "form" ? sources.get(read.offer) : undefined;
   for (const [action, node] of controls) node.classList.toggle("asked", action === asked);
   const panel = byId("commands");
   panel.classList.toggle("picking", candidates.childElementCount > 0);
@@ -658,13 +658,13 @@ function inForce(schema: Action["params_schema"], chosen: Record<string, unknown
 }
 
 /** Translates a command label, preferring a template-specialized key (e.g. a hidden NPC offer) before the base command key. */
-function actionLabel(action: Action, template: Record<string, unknown>): string {
-  for (const value of Object.values(template)) {
+function actionLabel(action: Action, l = language): string {
+  for (const value of Object.values(action.params_template ?? {})) {
     if (typeof value !== "string") continue;
-    const specific = translate(language, `action.${action.action}.${value}`, "");
+    const specific = translate(l, `action.${action.action}.${value}`, "");
     if (specific) return specific;
   }
-  return translate(language, `action.${action.action}`, action.label);
+  return translate(l, `action.${action.action}`, action.label);
 }
 
 /** What is sent for a command: what was given, what the server fixed, and a new identity where it takes one. */
@@ -699,13 +699,13 @@ const inputLabel = (action: string, name: string) => translate(language, `param.
 const slotKinds = ["listed", "number", "who", "words"] as const; // the order they are typed in
 
 /** The offered command as the box reads it: under its ＠ name and its labels, or once per value where the name is a value's. */
-function typedOffers(action: Action): Offer[] {
+function typedOffers(action: Action, special: boolean): Offer[] {
   if (inputsOf(action, {}).some((i) => i.required && unlisted(i))) return [];
-  const label = actionLabel(action, action.params_template ?? {});
-  const labels = [label, ...(["ja", "en"] as const).map((l) => translate(l, `action.${action.action}`, action.label))];
+  const label = actionLabel(action);
+  const labels = [label, action.label, ...(["ja", "en"] as const).map((l) => actionLabel(action, l))];
   const secret = Object.entries(action.params_schema.properties as Record<string, Property>).some(([name, p]) => p.format === "password" && action.params_schema.required.includes(name));
   // A thing the server already settled, as the one item in hand, is still named: ＠うる>品物.
-  const only = Object.entries(action.params_template ?? {}).flatMap(([name, value]): Input[] => {
+  const only = special ? [] : Object.entries(action.params_template ?? {}).flatMap(([name, value]): Input[] => {
     const property = (action.params_schema.properties as Record<string, Property>)[name];
     const choices = Array.isArray(property?.["x-source"]) ? choicesOf(name, { ...property, enum: undefined })?.filter((choice) => choice.value === value) : undefined;
     return choices?.length ? [{ name, property: property!, required: true, choices, typed: false }] : [];
@@ -724,21 +724,28 @@ function typedOffers(action: Action): Offer[] {
           kind: !typed ? "listed" : property.type === "integer" || property.type === "number" ? "number" : /^(recipient|target|target_character|owner)_name$/.test(name) ? "who" : "words",
         }))
         .sort((a, b) => slotKinds.indexOf(a.kind) - slotKinds.indexOf(b.kind));
-    return { action: action.action, label: title, names: [...new Set(names)].filter(Boolean), fixed, secret, slots: secret || complex ? undefined : slots };
+    const own: Offer = { action: action.action, label: title, names: [...new Set(names)].filter(Boolean), fixed, secret, slots: secret || complex ? undefined : slots };
+    sources.set(own, action);
+    return own;
   };
+  // A case of a command that is offered as well, such as the god's hidden wish, goes by its own label; the ＠ name stays the ordinary one's.
+  if (special) return [offer(labels, {}, label)];
   const named = action.verb.match(/\{(\w+)\}/)?.[1];
   if (!named) return [offer([action.verb, ...labels], {}, label)];
   const values = inputsOf(action, {}).find((i) => i.name === named)?.choices ?? [];
-  return [...values.map(({ value, name, text }) => offer([action.verb.replace(`{${named}}`, name)], { [named]: value }, text)), { ...offer(labels, {}, label), slots: undefined }];
+  return [...values.map(({ value, name, text }) => offer([action.verb.replace(`{${named}}`, name)], { [named]: value }, text)), offer(labels, {}, label)];
 }
 
 /** Everything the box can run here. ＠ほーむ alone leads to one's own home. */
-function readCommands(actions: Action[]): Offer[] {
+function readCommands(actions: Action[], extra: Action | undefined): Offer[] {
   const home = actions.find((a) => a.action === "scene_enter");
   const own = home && inputsOf(home, {}).some((i) => i.choices?.some(({ value }) => value === "home"));
+  const alone: Offer | undefined = !own ? undefined : { action: "scene_enter", label: t(language, "destination.home"), names: ["ほーむ"], fixed: { destination: "home" }, slots: () => [] };
+  if (alone) sources.set(alone, home!);
   return [
-    ...actions.filter((a) => a.action !== "place_say" && a.action !== "presence_enter").flatMap(typedOffers),
-    ...(own ? [{ action: "scene_enter", label: t(language, "destination.home"), names: ["ほーむ"], fixed: { destination: "home" }, slots: () => [] }] : []),
+    ...actions.filter((a) => a.action !== "place_say" && a.action !== "presence_enter").flatMap((a) => typedOffers(a, false)),
+    ...(extra ? typedOffers(extra, actions.some((a) => a.action === extra.action)) : []),
+    ...(alone ? [alone] : []),
   ];
 }
 
@@ -756,7 +763,7 @@ function rebind({ text, offer, params }: Bound): Bound | undefined {
 
 /** One offered command, built from its params schema; selected constants come from params_template. */
 function control(action: Action): HTMLElement | undefined {
-  const label = actionLabel(action, action.params_template ?? {});
+  const label = actionLabel(action);
   const submit = (params: Record<string, unknown>) => void execute(action.action, paramsOf(action, params));
   const inputs = (chosen: Record<string, unknown>) => inputsOf(action, chosen);
   const offered = inputs({});
@@ -820,7 +827,7 @@ function choices(id: string, entries: Entry[]): HTMLElement | undefined {
   const action = context!.available_actions.find((a) => a.action === id);
   if (!action || entries.length === 0) return undefined;
   const send = (params: Record<string, unknown>) => void execute(id, { ...params, ...action.params_template, ...("command_id" in action.params_schema.properties && { command_id: mint() }) });
-  return group(
+  const node = group(
     translate(language, `action.${id}`, action.label),
     entries.map(([text, params, locked]) => {
       if (locked === undefined) return button(text, () => send(params));
@@ -837,6 +844,8 @@ function choices(id: string, entries: Entry[]): HTMLElement | undefined {
       return form;
     }),
   );
+  controls.set(action, node);
+  return node;
 }
 
 /** Reads a chosen page; nothing is sent while another request runs. */
@@ -871,15 +880,15 @@ function renderScene(scene: Context["scene"]): void {
   const offers = JSON.stringify([language, scene.kind, scene.location_id, scene.data, context!.character.held, context!.available_actions, extra]);
   if (offers !== offered) {
     offered = offers;
-    const own = view.controls?.(scene, { language, choices }) ?? [];
-    const offeredHere = [...context!.available_actions, ...(extra ? [extra] : [])];
     controls.clear();
-    for (const action of offeredHere) {
-      const node = action.action !== "place_say" && !view.bound?.includes(action.action) ? control(action) : undefined;
-      if (node) controls.set(action.action, node);
-    }
-    byId("actions").replaceChildren(...[...own, previousPage(scene), ...controls.values()].filter((node) => node !== undefined));
-    commandsHere = readCommands(offeredHere);
+    const own = view.controls?.(scene, { language, choices }) ?? [];
+    const generic = [...context!.available_actions.filter((a) => a.action !== "place_say" && !view.bound?.includes(a.action)), ...(extra ? [extra] : [])].map((action) => {
+      const node = control(action);
+      if (node) controls.set(action, node);
+      return node;
+    });
+    byId("actions").replaceChildren(...[...own, previousPage(scene), ...generic].filter((node) => node !== undefined));
+    commandsHere = readCommands(context!.available_actions, extra);
     bound = bound && rebind(bound);
   }
   const place = `${scene.kind}/${scene.location_id}`;

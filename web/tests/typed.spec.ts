@@ -128,6 +128,46 @@ test("a command that takes a password opens its form and keeps nothing typed aft
   expect(commands(calls)).toEqual([{ action: "password_change", params: { current_password: "old-password-123", new_password: "new-password-123" } }]);
 });
 
+test("a password command chosen from the list takes no password either", async ({ page }) => {
+  await enterPlay(page);
+  await box(page).fill("＠ぱ");
+  await picks(page).first().click();
+  await box(page).focus();
+  await page.keyboard.type("hunter2");
+  await expect(box(page)).toHaveValue("＠ぱすわーど");
+});
+
+test("a keeper's special offer stands beside the command it is a case of", async ({ page }) => {
+  const wishes = [["wish_exp", "つよくなりたい"], ["wish_gold", "おかねがほしい"]].map(([id, name]) => ({ id, name, description: "", realm: "heaven", available: true }));
+  const wish = verb("ねがう", offer("god_wish", "神の願い・限界突破", { wish_id: { ...text, enum: ["wish_exp", "wish_gold", "wish_secret_maid"], "x-source": [{ list: "/scene/data/wishes", value: "id", label: ["name"] }] } }, ["wish_id"]));
+  const maid: Action = { ...wish, label: "家にメイドを迎えたい", params_template: { wish_id: "wish_secret_maid" }, params_schema: { ...wish.params_schema, properties: { wish_id: { ...text, const: "wish_secret_maid" } } } };
+  const heaven = town({ scene: { location_id: "god", kind: "facility", title: "天界", data: { wishes } as never }, available_actions: [wish, inspect[0]!, say] });
+  const found: Reply = { status: 200, json: { success: true, action: "npc_inspect", result: { npc_name: "@神", dialogue: "…", private: true, offered_action: maid }, context: heaven } };
+  const calls = await enterPlay(page, { [actionKey]: [found, done("god_wish", heaven)] }, heaven);
+  await expect(page.locator("#actions").getByRole("button", { name: "つよくなりたい" })).toBeVisible();
+  await send(page, "＠しらべる");
+  await expect(box(page)).toHaveValue("");
+  await expect(page.locator("#actions").getByRole("button", { name: "つよくなりたい" })).toBeVisible(); // the ordinary wishes stay
+  await box(page).fill("＠ねがう");
+  await expect(picks(page)).toHaveText([/^つよくなりたい/, /^おかねがほしい/]);
+  await box(page).fill("＠");
+  await picks(page).filter({ hasText: "メイド" }).click();
+  await page.locator("#say [type=submit]").click();
+  await expect(box(page)).toHaveValue("");
+  expect(commands(calls).at(-1)).toEqual({ action: "god_wish", params: { wish_id: "wish_secret_maid" } });
+});
+
+test("a command drawn by its scene is opened by its label too", async ({ page }) => {
+  const slot = verb("＄{bet}すろっと", offer("casino_slot", "カジノスロット", { bet: { type: "integer", enum: [1, 10] } }, ["bet"]));
+  const casino = town({ scene: { location_id: "casino", kind: "facility", title: "カジノ", data: { coins: 50, menu: { slot_bet_rates: [1, 10] }, prizes: [], rooms: [] } as never }, available_actions: [slot, say] });
+  const calls = await enterPlay(page, { [actionKey]: done("casino_slot", casino) }, casino);
+  await box(page).fill("＠カジノスロット");
+  await expect(picks(page)).toHaveText(["1", "10"]);
+  await send(page, "＠カジノスロット>10");
+  await expect(box(page)).toHaveValue("");
+  expect(commands(calls)).toEqual([{ action: "casino_slot", params: { bet: 10 } }]);
+});
+
 test("during the wait speech is sent and a command stays until it can run", async ({ page }) => {
   const calls = await enterPlay(page, { [actionKey]: done("place_say", shop([say], { character: { action_wait_ms: 60_000 } })), [contextKey]: { status: 200, json: shop() } }, shop([say], { character: { action_wait_ms: 60_000 } }));
   await send(page, "まってるよ");

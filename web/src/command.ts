@@ -46,11 +46,11 @@ function fold(text: string): { text: string; from: number[] } {
 }
 const equal = (text: string) => fold(text).text;
 
-/** The raw text left after a name that ends here, at a space or at a >; undefined when the text does not start with it. */
-function after(text: string, name: string): string | undefined {
+/** The raw text left after a name that ends here, at a space or at a >, or anywhere when open; undefined when the text does not start with it. */
+function after(text: string, name: string, open = false): string | undefined {
   const { text: folded, from } = fold(text);
   const start = equal(name);
-  if (!start || !folded.startsWith(start) || !/^($|[\s>])/.test(folded.slice(start.length))) return undefined;
+  if (!start || !folded.startsWith(start) || !(open || /^($|[\s>])/.test(folded.slice(start.length)))) return undefined;
   return text.slice(from[start.length]);
 }
 
@@ -123,7 +123,7 @@ function inputs({ text: head, offer, params }: Bound, tail: string): Reading {
   }
 }
 
-const start = (offer: Offer): Bound => ({ text: `＠${offer.names[0]}${offer.slots?.({}).length === 0 ? "" : ">"}`, offer, params: {} });
+const start = (offer: Offer): Bound => ({ text: `＠${offer.names[0]}${offer.secret || offer.slots?.({}).length === 0 ? "" : ">"}`, offer, params: {} });
 const list = (offers: Offer[]): Reading => ({ kind: "pick", picks: offers.map((offer) => ({ text: `＠${offer.names[0]}${offer.label === offer.names[0] ? "" : ` ${offer.label}`}`, bound: start(offer) })) });
 
 /** What the text after one name means, among the commands that share it. */
@@ -151,14 +151,21 @@ function decide(hits: { offer: Offer; tail: string; name: string }[]): Reading {
 
 export function readText(text: string, offers: Offer[], bound?: Bound): Reading {
   if (!text.trim()) return { kind: "empty" };
-  if (bound && text.startsWith(bound.text)) return inputs(bound, text.slice(bound.text.length));
+  // Typed letter by letter, a password would otherwise become part of the name or of what was chosen.
+  const command = after(text.trimStart(), "＠", true);
+  const secret = offers.flatMap((offer) => (offer.secret ? offer.names.map((name) => ({ offer, name })) : [])).find(({ name }) => command !== undefined && equal(command).startsWith(equal(name)));
+  if (secret) return { kind: "form", offer: secret.offer, keep: `＠${secret.name}` };
+  if (bound && text.startsWith(bound.text)) {
+    const chosen = inputs(bound, text.slice(bound.text.length));
+    if (chosen.kind !== "extra" && chosen.kind !== "missing") return chosen;
+    // Added text can also turn the chosen name into a longer one.
+    const typed = readText(text, offers);
+    return chosen.kind === "extra" || typed.kind === "ready" ? typed : chosen;
+  }
   const line = text.trimStart();
   const folded = fold(line);
   if (folded.text.startsWith("@")) {
     const command = line.slice(folded.from[1]);
-    // Typed letter by letter, a password would otherwise become part of the name.
-    const secret = offers.flatMap((offer) => (offer.secret ? offer.names.map((name) => ({ offer, name })) : [])).find(({ name }) => equal(command).startsWith(equal(name)));
-    if (secret) return { kind: "form", offer: secret.offer, keep: `＠${secret.name}` };
     const hits = named(command, offers);
     if (hits.length) return decide(hits);
     const word = equal(command).split(">")[0]!.trim();

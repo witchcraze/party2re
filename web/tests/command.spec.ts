@@ -94,6 +94,25 @@ test("a chosen row keeps its value until its text is edited", () => {
   expect(say(readText("＠うる>けん", offers, second))).toBe("item? ");
 });
 
+test("a password command chosen from the list keeps nothing typed after it either", () => {
+  const reading = readText("＠ぱ", offers);
+  if (reading.kind !== "pick") throw new Error(reading.kind);
+  const chosen = reading.picks[0]!.bound;
+  expect(chosen.text).toBe("＠ぱすわーど");
+  for (const more of ["h", ">hunter2", " hunter2"]) expect(say(readText(chosen.text + more, offers, chosen))).toBe("form password [＠ぱすわーど]");
+});
+
+test("text added to a chosen row can name another one", () => {
+  const pick = (text: string) => (readText(text, offers) as Extract<Reading, { kind: "pick" }>).picks[0]!.bound;
+  const spear = pick("＠かう>竹");
+  expect(say(readText(spear.text, offers, spear))).toBe('buy {"item":"w2"}');
+  expect(say(readText(`${spear.text} 改`, offers, spear))).toBe('buy {"item":"w3"}');
+  const priced = [offer("list", ["しゅっぴん"], [listed("item", goods), typed("price", "number")])];
+  const first = (readText("＠しゅっぴん>竹", priced) as Extract<Reading, { kind: "pick" }>).picks[0]!.bound;
+  expect(say(readText(`${first.text}60`, priced, first))).toBe('list {"item":"w2","price":60}');
+  expect(say(readText(`${first.text}改 60`, priced, first))).toBe('list {"item":"w3","price":60}');
+});
+
 test("a chosen command keeps its place among others of its name, and each choice asks for the next", () => {
   const pick = (reading: Reading, n: number): Bound => (reading as Extract<Reading, { kind: "pick" }>).picks[n]!.bound;
   const money = pick(readText("＠おくる", offers), 1);
