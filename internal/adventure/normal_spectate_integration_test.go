@@ -138,3 +138,66 @@ func TestNormalRunSoloRoomPassword(t *testing.T) {
 		t.Fatalf("replay: %+v %v", again, err)
 	}
 }
+
+// After combat travel, the public quest list and spectator view both report the
+// current stage while Admission keeps the enrolled stage for replay.
+func TestNormalRunPublicViewsFollowTravelStage(t *testing.T) {
+	ctx := context.Background()
+	f := newNormalFixture(t, 1)
+	addTravelTool(t, f, 0, "item-066")
+	c := f.actors[0]
+	viewer, err := database.CreateTestCharacterWithFunds(ctx, f.db, id.New()[:8], 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := runhost.Admission{ActorID: c.ID, Name: "travel-quest", StageID: adventure.StarterAdventure, Mode: "normal", Speed: 3, AllowSpectators: true}
+	entry, err := f.svc.Enroll(ctx, c.PlayerID, "travel-public", start)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runID := entry.Command.RunID
+	f.send(t, runID, 0, "advance", "")
+
+	findRoom := func(rooms []runhost.QuestRoom) (runhost.QuestRoom, bool) {
+		for _, room := range rooms {
+			if room.RoomID == runID {
+				return room, true
+			}
+		}
+		return runhost.QuestRoom{}, false
+	}
+
+	// Before travel, both public views report the enrolled stage.
+	rooms, err := f.svc.ListQuestRooms(ctx)
+	room, found := findRoom(rooms)
+	if err != nil || !found || room.StageID != adventure.StarterAdventure {
+		t.Fatalf("pre-travel quest list: found=%v room=%+v err=%v", found, room, err)
+	}
+	view, err := f.svc.SpectateRoom(ctx, viewer.ID, runID)
+	if err != nil || view == nil || view.StageID != adventure.StarterAdventure {
+		t.Fatalf("pre-travel spectate: %+v err=%v", view, err)
+	}
+
+	// Travel via item-066 (ラーの鏡 -> stage-15 鏡の世界).
+	if _, err := f.svc.Command(ctx, travelCommand(t, f, runID, 0, `{}`)); err != nil {
+		t.Fatalf("travel command: %v", err)
+	}
+	rooms, err = f.svc.ListQuestRooms(ctx)
+	room, found = findRoom(rooms)
+	if err != nil || !found || room.StageID != "stage-15" || room.Round != 1 {
+		t.Fatalf("post-travel quest list: found=%v room=%+v err=%v", found, room, err)
+	}
+	view, err = f.svc.SpectateRoom(ctx, viewer.ID, runID)
+	obs, ok := view.Room.(adventure.StageObservation)
+	if err != nil || view == nil || view.StageID != "stage-15" || view.Round != 1 || !ok || obs.StageName != "鏡の世界" {
+		t.Fatalf("post-travel spectate: %+v err=%v", view, err)
+	}
+	adm, err := f.store.FindAdmission(ctx, runID)
+	if err != nil || adm == nil || adm.StageID != adventure.StarterAdventure {
+		t.Fatalf("stored admission changed after travel: %+v err=%v", adm, err)
+	}
+	again, err := f.svc.ReplaySolo(ctx, c.PlayerID, "travel-public", start)
+	if err != nil || again == nil || again.Command.RunID != runID {
+		t.Fatalf("enrollment replay after travel: %+v err=%v", again, err)
+	}
+}

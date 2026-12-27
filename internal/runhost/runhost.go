@@ -61,6 +61,9 @@ type State struct {
 	// Mode is legacy $mode, the Adventure mode in force; it starts as the
 	// admission's and is empty for the other kinds.
 	Mode string `json:"mode,omitempty"`
+	// StageID is legacy $stage when travel changes it; empty falls back to
+	// Admission.StageID so enrollment replay keeps the original admission.
+	StageID string `json:"stage_id,omitempty"`
 	// Round is legacy $round: every mode's progress counter (floor, Lv.).
 	Round        int                      `json:"round"`
 	Enemies      []string                 `json:"enemies"`

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
@@ -101,7 +102,7 @@ func TestSpectateEntersConfinedRoomScene(t *testing.T) {
 			ObserveSubject: playercontext.ObserveSpectatedRoom(rooms), AdmitSubject: rooms.AdmitSpectator},
 	))
 	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, navigationShopService{},
-		WithNormalRuns(&runStub{t: t}), WithParty(parties), WithQuestStages(questStageStub{{ID: "stage-00", Name: "はじまりの森"}}),
+		WithNormalRuns(&runStub{t: t}), WithParty(parties), WithQuestStages(questStageStub{{ID: "stage-00", Name: "はじまりの森"}, {ID: "stage-15", Name: "鏡の世界"}}),
 		WithDungeon(dungeonQuotaStub{&runStub{t: t}}), WithChallenge(challengeRunStub{ChallengeService: questTierStub{}, runs: &runStub{t: t}}),
 		WithSpectating(rooms), WithPlayerContext(service), WithPlaceLog(placeLog))
 	if err != nil {
@@ -183,17 +184,21 @@ func TestSpectateEntersConfinedRoomScene(t *testing.T) {
 		t.Fatalf("unowned actor status = %d", status)
 	}
 	assertReads(0, 0)
-	for _, tc := range []struct{ kind, stageID, name string }{
-		{"dungeon", "native-map-1", "洞窟"},
-		{"challenge", "novice", "Novice"},
-		{"pvp", "stage-00", ""},
-		{"gvg", "stage-00", ""},
+	for _, tc := range []struct {
+		name, kind, stageID, stageName, wantTitle string
+		room                                      any
+	}{
+		{"normal_traveled", "normal", "stage-15", "鏡の世界", "鏡の世界 3階", adventure.StageObservation{StageName: "鏡の世界"}},
+		{"dungeon", "dungeon", "native-map-1", "洞窟", "Quest", nil},
+		{"challenge", "challenge", "novice", "Novice", "Quest", nil},
+		{"pvp", "pvp", "stage-00", "", "Quest", nil},
+		{"gvg", "gvg", "stage-00", "", "Quest", nil},
 	} {
-		t.Run(tc.kind, func(t *testing.T) {
-			runs.run.Kind, runs.run.StageID = tc.kind, tc.stageID
+		t.Run(tc.name, func(t *testing.T) {
+			runs.run.Kind, runs.run.StageID, runs.run.Room = tc.kind, tc.stageID, tc.room
 			status, obs := navigationGET(t, router)
-			if got := decodeSceneData[SpectateSceneData](t, obs); status != 200 || got.Run == nil || got.Run.StageName != tc.name {
-				t.Fatalf("stage name for %s: %d %+v", tc.kind, status, got.Run)
+			if got := decodeSceneData[SpectateSceneData](t, obs); status != 200 || got.Run == nil || got.Run.StageID != tc.stageID || got.Run.StageName != tc.stageName || obs.Scene.Title != tc.wantTitle {
+				t.Fatalf("stage name for %s: %d title=%q %+v", tc.name, status, obs.Scene.Title, got.Run)
 			}
 			if runs.reads != 1 || lobbies.reads != 0 {
 				t.Fatalf("room reads: run=%d lobby=%d", runs.reads, lobbies.reads)
