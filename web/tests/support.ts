@@ -144,6 +144,7 @@ export function offerAll(action: string, label: string, template?: Record<string
   return offer(action, label, properties, required, template);
 }
 
+/** An offer in the navigation category, whose buttons run at one press; typed.spec.ts sets the others. */
 export function offer(action: string, label: string, properties: Record<string, unknown> = {}, required: string[] = [], template?: Record<string, unknown>): Action {
   const params = published.get(action);
   return {

@@ -2,7 +2,7 @@ import type { ActionResults, SceneAt } from "../api/client";
 import type { components } from "../api/schema.gen";
 import { element } from "../dom";
 import { t, translate, type Language, type MessageKey } from "../i18n";
-import { coloredName, playerText } from "../presence";
+import { coloredName, playerText, whoButton } from "../presence";
 import type { SceneView } from "./index";
 
 type Schemas = components["schemas"];
@@ -17,8 +17,8 @@ export type Outcome = { [A in keyof ActionResults]: { action: A; result: ActionR
 /** Every published command explicitly chooses what its result shows beyond the place log. */
 export type ResultViews = { [A in keyof ActionResults]: (result: ActionResults[A], language: Language) => Line[] };
 
-/** A member as the battle screen prints it: name, HP with its gauge, and the states or tension above them. */
-export function memberItem(m: Member, shade: string, language: Language): HTMLElement {
+/** A member as the battle screen prints it: name, HP with its gauge, and the states or tension above them. A Replay's names are not pressed. */
+export function memberItem(m: Member, shade: string, language: Language, name = coloredName(m.name, shade)): HTMLElement {
   const item = element("li");
   const gauge = Object.assign(element("meter"), { max: 100, value: m.hp_percent });
   gauge.setAttribute("aria-label", t(language, "play.percent", { percent: m.hp_percent })); // the only reading of a hidden HP
@@ -30,16 +30,16 @@ export function memberItem(m: Member, shade: string, language: Language): HTMLEl
     extended && t(language, "play.extended", { effect: extended, turns: m.extended_turns ?? 0 }),
     m.tension && translate(language, `tension.${m.tension}`, ""),
   ].filter(Boolean);
-  item.append(coloredName(m.name, shade), ` ${[t(language, "play.hp", { hp: m.hp ?? "???", max: m.max_hp ?? "???" }), ...states].join(" ")} `, gauge);
+  item.append(name, ` ${[t(language, "play.hp", { hp: m.hp ?? "???", max: m.max_hp ?? "???" }), ...states].join(" ")} `, gauge);
   return item;
 }
 
 function roster(room: { actors: Schemas["RunActorView"][]; boxes?: Schemas["RunBoxView"][] } | undefined, language: Language) {
   if (!room) return undefined;
-  const actors = (enemy: boolean) => room.actors.filter((a) => a.enemy === enemy).map((a) => memberItem(a, a.team_id, language));
+  const actors = (enemy: boolean) => room.actors.filter((a) => a.enemy === enemy).map((a) => memberItem(a, a.team_id, language, whoButton(a.name, a.team_id, enemy ? "foe" : a.npc ? "npc" : "player", a.id)));
   const boxes = (room.boxes ?? []).map((b) => {
     const item = element("li");
-    item.append(playerText(b.name));
+    item.append(whoButton(b.name, "", "box", b.id));
     if (b.item_name) item.append(t(language, "mark.colon"), playerText(b.item_name));
     return item;
   });

@@ -418,6 +418,22 @@
     min-width: 0;
   }
 
+  /* A name to press. */
+  .who {
+    padding: 0 var(--s1);
+    border: 0;
+    background: none;
+    text-align: start;
+    text-decoration: underline dotted;
+  }
+
+  .log .who {
+    min-width: 0;
+    min-height: 0; /* a name inside text */
+    padding: 0;
+    font: inherit;
+  }
+
   .person a {
     color: inherit;
   }

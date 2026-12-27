@@ -1,10 +1,10 @@
 import { api, call, outcomeUnknown, type Failure } from "./api/client";
 import type { components } from "./api/schema.gen";
-import { readText, type Bound, type Offer, type Pick, type Reading, type Slot } from "./command";
+import { aim, readText, toward, written, type Bound, type Offer, type Pick, type Reading, type Slot } from "./command";
 import { byId, element, named } from "./dom";
 import { t, translate, type EnglishKey, type Language, type MessageKey } from "./i18n";
 import { followLog, initLog, renderLog, resetLog } from "./log";
-import { characterItem, playerText } from "./presence";
+import { characterItem, playerText, whoButton } from "./presence";
 import { viewOf, type Entry } from "./scenes";
 import { offeredActionOf, resultLines, type Outcome } from "./scenes/run";
 import { tokenIssued } from "./tokens";
@@ -85,6 +85,8 @@ let shownPlace: string | undefined; // the place whose commands are drawn; anoth
 let told: { outcome: Outcome | undefined; language: Language } | undefined; // the result last drawn
 let commandsHere: Offer[] = []; // what the box can run now
 let bound: Bound | undefined; // what was chosen from a list for the text in the box
+let pressed = ""; // what a press last wrote, which the next one may replace
+let beside: { text: string; picks: Pick[] } | undefined; // what else can be done with the person just pressed
 let asked: Action | undefined; // the command whose form the box opened
 const sources = new WeakMap<Offer, Action>(); // which offered command each of the box's commands is
 let lastSent = "";
@@ -230,11 +232,74 @@ function submitBox(): void {
   else if (read.kind === "form" || (read.kind === "pick" && read.picks.length)) firstChoice()?.focus();
 }
 
-function choose(pick: Pick): void {
-  write(pick.bound.text, pick.bound);
-  // On a touch screen the box is focused, which opens the keyboard, only when something is left to type.
-  if (matchMedia("(pointer: coarse)").matches && reading().kind !== "missing") byId("say").querySelector<HTMLElement>("[type=submit]")!.focus();
-  else box().focus();
+/** Commands that only move or look need no second press; the rest are written into the box and sent from there. */
+const atOnce = (action: Action) =>
+  ["navigation", "npc"].includes(action.category) ||
+  ["alchemy_recipes", "casino_room_spectate", "home_letter_read", "home_notice_ack", "home_wake", "oracle_blackmarket", "player_inspect", "presence_refresh", "run_spectate", "shop_secretshop"].includes(action.action);
+
+/** On a touch screen the box is focused, which opens the keyboard, only when asked for. */
+function rest(typing: boolean): void {
+  if (typing || !matchMedia("(pointer: coarse)").matches) box().focus();
+  else byId("say").querySelector<HTMLElement>("[type=submit]")!.focus();
+}
+
+function choose({ bound: chosen }: Pick): void {
+  write(chosen.text, chosen);
+  const read = reading();
+  const action = read.kind === "ready" ? sources.get(read.offer) : undefined;
+  if (action && atOnce(action)) submitBox();
+  else rest(read.kind === "missing");
+}
+
+/** A listed thing or a command without inputs was pressed. */
+function pressRow(action: Action, params: Record<string, unknown>, shown: string): void {
+  const given = { ...params, ...action.params_template };
+  const offer = commandsHere.find((o) => sources.get(o) === action && o.slots && Object.entries(o.fixed).every(([name, value]) => given[name] === value));
+  if (!offer || atOnce(action)) return void execute(action.action, paramsOf(action, params));
+  const chosen = written(offer, given, shown);
+  write(chosen.text, chosen);
+  rest(false);
+}
+
+/** What can be done with someone or something, the likeliest first. */
+function dealings({ name, value }: { name: string; value?: string }, kind: string): Bound[] {
+  const foe = kind === "foe" || kind === "box";
+  const listing = foe ? commandsHere.filter((o) => o.slots?.({}).some((slot) => slot.rows.some((row) => row.value === value))) : [];
+  const first = listing.find((o) => (kind === "box" ? o.action === "run_chest" : o.fixed.operation === "attack")) ?? listing[0];
+  const own = name === context!.character.name;
+  const by = (...actions: string[]) => actions.flatMap((action) => commandsHere.find((o) => o.action === action) ?? []);
+  const offers = foe ? (first ? [first] : []) : kind === "npc" ? by("npc_talk", "npc_inspect") : own ? by("player_inspect") : by("place_whisper", "player_inspect", "scene_home");
+  return offers.map((offer) => toward(offer, { name, value }));
+}
+
+function pressWho({ name = "", value, kind = "" }: DOMStringMap): void {
+  // The log writes foes as speakers with a mark before their name.
+  const listed = kind === "npc" && !value ? [...document.querySelectorAll<HTMLElement>("#foes .who")].find((node) => `@${node.dataset.name}` === name.replace("＠", "@")) : undefined;
+  if (listed) return pressWho(listed.dataset);
+  const target = { name, value: value || undefined };
+  const text = box().value;
+  const aimed = aim(text, commandsHere, target, bound);
+  if (aimed) return choose({ text: "", name, bound: aimed });
+  const options = dealings(target, kind);
+  const read = readText(text, commandsHere);
+  const whisper = options.find(({ offer }) => offer.action === "place_whisper");
+  if (read.kind === "speech" && whisper) {
+    // Words already written become a whisper, in the original's order.
+    const verb = whisper.offer.names[0];
+    const chosen = aim(`${text}＠${verb}>`, commandsHere, target);
+    write(chosen?.text ?? text, chosen);
+    return rest(false);
+  }
+  // Other words, a command inside them or one that is not known here are the player's own and stay.
+  const known = !["speech", "held"].includes(read.kind) && !(read.kind === "pick" && !read.picks.length && read.of === undefined);
+  if (text.trim() && text !== pressed && !known) return rest(false);
+  const chosen = options[0];
+  beside = chosen && { text: chosen.text, picks: options.map((option) => ({ text: `＠${option.offer.names[0]}`, name, bound: option })) };
+  // During the wait nothing is offered; the box then says so.
+  const usual = { player: `＠ささやき>${name} `, npc: "＠はなす", box: `＠しらべる>${name}` }[kind] ?? `＠こうげき>${name}`;
+  pressed = chosen?.text ?? usual;
+  write(pressed, chosen);
+  rest(false);
 }
 
 /** Shows what the box's text means: choices or the command's form in place of the other commands, and a line about it. */
@@ -261,14 +326,19 @@ function renderBox(): void {
   const hint = hints[read.kind]();
   if (byId("say-hint").textContent !== hint) byId("say-hint").textContent = hint;
 
-  const picks = read.kind === "pick" ? read.picks : [];
+  if (beside && box().value !== beside.text) beside = undefined;
+  const picks = beside && read.kind !== "pick" ? beside.picks : read.kind === "pick" ? read.picks : [];
   const aloud = spoken && (read.kind === "held" || (none && read.of === undefined));
-  const shown = JSON.stringify([language, picks.map(({ text, bound }) => [text, bound.text, bound.params]), aloud]);
+  const shown = JSON.stringify([language, picks.map((pick) => [pick.text, pick.bound.text, pick.bound.params, beside && pick.bound === bound]), aloud]);
   const candidates = byId("candidates");
   if (candidates.dataset.shown !== shown) {
     candidates.dataset.shown = shown;
     candidates.replaceChildren(
-      ...picks.map((pick) => button(pick.text, () => choose(pick))),
+      ...picks.map((pick) => {
+        const node = button(pick.text, () => choose(pick));
+        if (beside) node.setAttribute("aria-pressed", String(pick.bound === bound));
+        return node;
+      }),
       ...(aloud ? [button(say("sayAnyway"), () => void deliver(spoken, { text: box().value }))] : []),
     );
   }
@@ -338,7 +408,8 @@ export function closePlay(): void {
   lastSent = "";
   commandsHere = [];
   box().value = "";
-  bound = undefined;
+  bound = beside = undefined;
+  pressed = "";
 }
 
 export function initPlay(onRender: () => void, onSessionEnded: () => void): void {
@@ -353,6 +424,10 @@ export function initPlay(onRender: () => void, onSessionEnded: () => void): void
     if (event.key !== "Escape") return;
     openMenu(false);
     byId("menu-toggle").focus();
+  });
+  byId("playing").addEventListener("click", (event) => {
+    const who = (event.target as HTMLElement).closest<HTMLElement>(".who");
+    if (who && !busy) pressWho(who.dataset);
   });
   byId("say").addEventListener("submit", (event) => {
     event.preventDefault();
@@ -465,7 +540,7 @@ function renderStatus(character: Context["character"], scene: Context["scene"]):
 
 function memberItem(member: Context["scene"]["members"][number]): HTMLLIElement {
   const item = characterItem(member);
-  item.append(playerText(member.name));
+  item.append(whoButton(member.name, "", member.kind === "npc" ? "npc" : "player"));
   return item;
 }
 
@@ -770,12 +845,12 @@ function control(action: Action): HTMLElement | undefined {
   // Nothing to choose from: the command has no valid input now, and an optional choice is not asked.
   if (offered.some((i) => i.required && unlisted(i))) return undefined;
   const asked = offered.filter((i) => !unlisted(i));
-  if (asked.length === 0) return button(label, () => submit({}));
+  if (asked.length === 0) return button(label, () => pressRow(action, {}, label));
 
   const only = asked.length === 1 ? asked[0]! : undefined;
   if (only?.required && !only.typed && !only.property.items && !only.property.additionalProperties) {
     // One button per value, as the original lists each destination.
-    return group(label, only.choices!.map(({ value, text }) => button(text, () => submit({ [only.name]: value }))));
+    return group(label, only.choices!.map(({ value, text }) => button(text, () => pressRow(action, { [only.name]: value }, text))));
   }
   const form = element("form");
   form.className = "action";
@@ -830,7 +905,7 @@ function choices(id: string, entries: Entry[]): HTMLElement | undefined {
   const node = group(
     translate(language, `action.${id}`, action.label),
     entries.map(([text, params, locked]) => {
-      if (locked === undefined) return button(text, () => send(params));
+      if (locked === undefined) return button(text, () => pressRow(action, params, text));
       // The original prefills ＠あいことば> after a locked room's name.
       const password = Object.assign(element("input"), { type: "password", required: true, autocomplete: "off" });
       password.setAttribute("aria-label", t(language, "play.passwordOf", { room: locked }));
@@ -889,7 +964,15 @@ function renderScene(scene: Context["scene"]): void {
     });
     byId("actions").replaceChildren(...[...own, previousPage(scene), ...generic].filter((node) => node !== undefined));
     commandsHere = readCommands(context!.available_actions, extra);
-    bound = bound && rebind(bound);
+    const kept = bound && rebind(bound);
+    if (beside) {
+      const picks = beside.picks.flatMap((pick) => {
+        const again = pick.bound === bound ? kept : rebind(pick.bound);
+        return again ? [{ ...pick, bound: again }] : [];
+      });
+      beside = { ...beside, picks };
+    }
+    bound = kept;
   }
   const place = `${scene.kind}/${scene.location_id}`;
   const moved = place !== shownPlace;

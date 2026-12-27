@@ -1,7 +1,7 @@
 import type { components } from "./api/schema.gen";
 import { byId, element } from "./dom";
 import { t, type Language } from "./i18n";
-import { logLine } from "./presence";
+import { logLine, whoButton } from "./presence";
 
 type Entry = components["schemas"]["PlaceLogEntry"];
 
@@ -46,11 +46,14 @@ export function resetLog(): void {
 }
 
 function line(entry: Entry, own: string, language: Language): HTMLLIElement {
-  const item = logLine(entry, language);
+  const mine = entry.speaker_kind === "character" && entry.name === own;
+  const speaker = mine || !entry.name.replace(/^[@＠]/, "") ? undefined : whoButton(entry.name, entry.color, entry.speaker_kind === "character" ? "player" : "npc");
+  if (speaker) speaker.tabIndex = -1; // the keyboard finds everyone present above the log, not once per line
+  const item = logLine(entry, language, speaker);
   if (entry.private) {
     item.className = "whisper";
     item.prepend(element("small", t(language, "play.whispered")), " ");
-  } else if (entry.speaker_kind === "character" && entry.name === own) item.className = "own";
+  } else if (mine) item.className = "own";
   return item;
 }
 

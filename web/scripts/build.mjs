@@ -9,7 +9,7 @@ const { packages } = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
 const styles = fs.readFileSync("src/style.css", "utf8").replace(/\/\*[^]*?\*\//g, "").replace(/@layer tokens \{[^]*?\n\}/, "");
 const painted = /(?<![\w-])(--[\w-]+|[\w-]*color|background(?:-image)?|border(?:-(?:top|right|bottom|left|block|inline)(?:-(?:start|end))?)?|outline|fill|stroke|(?:box|text)-shadow|text-decoration)\s*:\s*([^;{}]+)/gi;
 for (const [declaration, , value] of styles.matchAll(painted)) {
-  const rest = value.replace(/var\(--[\w-]+\)|\b(?:none|inherit|transparent|currentcolor|solid|dashed|underline)\b|!important|[\d.]+(?:px|rem|%)?/gi, "").trim();
+  const rest = value.replace(/var\(--[\w-]+\)|\b(?:none|inherit|transparent|currentcolor|solid|dashed|dotted|underline)\b|!important|[\d.]+(?:px|rem|%)?/gi, "").trim();
   if (rest) throw new Error(`src/style.css: "${declaration.trim()}" needs a colour token instead of "${rest}"`);
 }
 const id = styles.match(/#[\w-]+/);

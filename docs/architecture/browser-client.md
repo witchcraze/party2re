@@ -76,9 +76,11 @@ foe's `target_id`. Inputs the server fixed are added unchanged.
 
 **Pressing.** A press writes the text and the send button runs it. Commands that only move
 or look, such as `＠いどう` and `＠はなす`, run at once. So buying, selling and irreversible
-commands always take a second press, and no confirmation dialog is added. Pressing a figure
-fills the current command's target; without one it attacks a foe or whispers to a player.
-On touch screens a press does not open the keyboard unless text must follow.
+commands always take a second press, and no confirmation dialog is added. A form's own button
+is that second press. Pressing someone, also in the log, makes them the target of the command in
+the box. Without one it attacks a foe, whispers to a player or talks to the place's character, and
+offers what else can be done with them. Words already written are never replaced: they become a
+whisper to the player pressed. On touch screens a press on a name does not open the keyboard.
 
 **Shared names.** Commands may share a name, as in the original, such as starting a dungeon alone
 and opening a dungeon party. A listed target decides; where it cannot, the choices offer each by

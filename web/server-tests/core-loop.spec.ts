@@ -50,7 +50,10 @@ test("a new player registers, shops, fights a solo Adventure either way and logs
   const product = page.getByRole("group", { name: "Buy" }).getByRole("button").first();
   await expect(product).toBeVisible();
   const [item, price] = (await product.innerText()).split(" ");
-  await product.click();
+  await product.click(); // writes the purchase into the box; only sending it buys
+  await expect(page.locator("#say-text")).toHaveValue(`＠かう>${item}`);
+  await expect(gold).toHaveText(`${before}G`);
+  await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(weapon).toHaveText(item!);
   await expect(gold).toHaveText(`${before - parseInt(price!)}G`);
 
@@ -92,14 +95,21 @@ test("a new player registers, shops, fights a solo Adventure either way and logs
     if (rounds > 0 && !(operations.includes("こうげき") && foes.length)) break;
     expect(rounds++, "the first battle should be decided within 40 actions").toBeLessThan(40);
     const attack = operations.includes("こうげき") && foes.length > 0;
-    await page.locator("#actions select[name=operation]").selectOption({ label: attack ? "こうげき" : "すすむ" });
-    if (attack) await page.locator("#actions select[name=target_id]").selectOption({ label: foes[0]! });
-    await page.getByRole("button", { name: "Act" }).click();
+    if (attack) {
+      await page.locator("#foes").getByRole("button", { name: foes[0]!, exact: true }).click();
+      await expect(page.locator("#say-text")).toHaveValue(`＠こうげき>${foes[0]}`);
+      await page.getByRole("button", { name: "Run", exact: true }).click();
+      await expect(page.locator("#say-text")).toHaveValue("");
+    } else {
+      await page.locator("#actions select[name=operation]").selectOption({ label: "すすむ" });
+      await page.getByRole("button", { name: "Act" }).click();
+    }
     await ready(page);
     await expect(page.locator("#play-status")).toBeEmpty();
   }
 
   await page.getByRole("button", { name: "Flee" }).click();
+  await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(page.locator("#scene-title")).toHaveText("Adventuring Parties");
   await page.getByRole("button", { name: "Log out" }).click();
   await expect(page.getByRole("button", { name: "@Log in" })).toBeVisible();
