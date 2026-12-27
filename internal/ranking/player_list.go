@@ -53,7 +53,7 @@ type PlayerListEntry struct {
 
 // playerListColumns orders the list by each column of the original page, named by its response
 // field. Text compares as printed but without case, as the original's sorter does.
-var playerListColumns = map[string]func([]PlayerListEntry, bool) []PlayerListEntry{
+var playerListColumns = map[string]func(list []PlayerListEntry, descending bool, limit, offset int) []PlayerListEntry{
 	"character_name": orderedBy(func(e *PlayerListEntry) string { return strings.ToLower(e.CharacterName) }),
 	"gender":         orderedBy(func(e *PlayerListEntry) string { return e.Gender }),
 	"guild_name":     orderedBy(func(e *PlayerListEntry) string { return strings.ToLower(e.GuildName) }),
@@ -86,9 +86,9 @@ var playerListColumns = map[string]func([]PlayerListEntry, bool) []PlayerListEnt
 	}),
 }
 
-// orderedBy returns a sorted copy, since the published list is shared; ties keep the opening order.
-func orderedBy[K cmp.Ordered](key func(*PlayerListEntry) K) func([]PlayerListEntry, bool) []PlayerListEntry {
-	return func(list []PlayerListEntry, descending bool) []PlayerListEntry {
+// orderedBy sorts references and copies only the page, since the published list is shared; ties keep the opening order.
+func orderedBy[K cmp.Ordered](key func(*PlayerListEntry) K) func([]PlayerListEntry, bool, int, int) []PlayerListEntry {
+	return func(list []PlayerListEntry, descending bool, limit, offset int) []PlayerListEntry {
 		type row struct {
 			key   K
 			entry *PlayerListEntry
@@ -103,11 +103,12 @@ func orderedBy[K cmp.Ordered](key func(*PlayerListEntry) K) func([]PlayerListEnt
 			}
 			return cmp.Compare(a.key, b.key)
 		})
-		sorted := make([]PlayerListEntry, len(rows))
+		rows = paginateSlice(rows, limit, offset)
+		page := make([]PlayerListEntry, len(rows))
 		for i, r := range rows {
-			sorted[i] = *r.entry
+			page[i] = *r.entry
 		}
-		return sorted
+		return page
 	}
 }
 
@@ -144,7 +145,7 @@ func (s *Service) GetPlayerList(ctx context.Context, column string, descending b
 	if !ok {
 		return RankingPage[PlayerListEntry]{}, ErrInvalidPlayerListColumn
 	}
-	return arrangedSnapshotPage(ctx, s, RankingTypePlayerList, limit, offset, func(list []PlayerListEntry) []PlayerListEntry {
-		return order(list, descending)
+	return arrangedSnapshotPage(ctx, s, RankingTypePlayerList, limit, offset, func(list []PlayerListEntry, limit, offset int) []PlayerListEntry {
+		return order(list, descending, limit, offset)
 	})
 }

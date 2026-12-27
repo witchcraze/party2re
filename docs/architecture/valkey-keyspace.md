@@ -32,7 +32,6 @@ A new Cache row must meet the [adoption criteria](../development/testing.md#71-v
 | `party2:scheduled:lock:<id>` | Coordination | `internal/scheduling` | 5-minute safety TTL | Removed by finalization. |
 | `party2:scheduled:actor:<actor_id>` | Master | `internal/scheduling` | Membership ends at finalization | Finds unfinished work for an actor. |
 | `party2:ratelimit:<key>` | Coordination | `internal/ratelimit` | The rate limit window | |
-| `party2:ranking:snapshot:<category>`<br>`party2:ranking:snapshot:pair:<leader>:<dependent>` | Cache | `internal/ranking` | 5 minutes | Rebuilt from MariaDB's `ranking_snapshots`; an older snapshot never replaces a newer one. A board and the one that excludes its leaders share a key so that both come from one publication. |
 | `party2:party:lobby:<party_id>` | Master | `internal/party` | Room safety expiry | [Waiting lobby lifecycle](transient-run-state.md#party-waiting-lobbies). |
 | `party2:party:character:<character_id>` | Master | `internal/party` | Room safety expiry, renewed with the lobby | |
 | `party2:party:replay:{<party_id>}:scenes` | Master | `internal/replay` | Room safety expiry, refreshed on append | [Pre-run Replay scenes](../design/replay.md#capture-and-display-projection), [limited by count](../design/replay.md#ordering-and-limits). |

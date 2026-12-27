@@ -47,7 +47,6 @@ var requiredDocumentedKeys = []string{
 	"party2:ratelimit:",
 	"party2:placelog:",
 	"party2:placemember:",
-	"party2:ranking:snapshot:",
 	"party2:party:lobby:",
 	"party2:party:lobbies",
 	"party2:party:character:",

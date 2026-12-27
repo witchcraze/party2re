@@ -9,24 +9,11 @@ import (
 	"time"
 )
 
-const (
-	DefaultCacheTTL = 5 * time.Minute
-)
-
-type cacheEntry struct {
-	data      any
-	total     int
-	expiresAt time.Time
-	updatedAt time.Time
-}
-
-type pairCacheData struct {
-	leader         []CharacterRankingEntry
-	leaderTotal    int
-	leaderCalc     time.Time
-	dependent      []CharacterRankingEntry
-	dependentTotal int
-	dependentCalc  time.Time
+// publishedBoard is one decoded snapshot, held until the next publication.
+type publishedBoard struct {
+	data         any
+	total        int
+	calculatedAt time.Time
 }
 
 // TransactionProvider defines ambient transaction runner contract.
@@ -36,27 +23,20 @@ type TransactionProvider interface {
 
 // Service provides high-level ranking and leaderboard operations.
 type Service struct {
-	repo        Repository
-	valkeyCache SnapshotCache
-	sf          group
-	nowFunc     func() time.Time
-	cacheTTL    time.Duration
-	refreshMu   sync.Mutex
-	mu          sync.RWMutex
-	cache       map[string]cacheEntry
-	refreshSeq  map[string]uint64
-	txProvider  TransactionProvider
+	repo       Repository
+	sf         group
+	nowFunc    func() time.Time
+	refreshMu  sync.Mutex
+	txProvider TransactionProvider
+
+	mu        sync.RWMutex
+	published map[RankingType]publishedBoard
+	// generation changes with every publication, so a slower read cannot store what it replaced.
+	generation uint64
 }
 
 // ServiceOption configures optional parameters for Service.
 type ServiceOption func(*Service)
-
-// WithSnapshotCache configures a distributed snapshot cache (e.g. Valkey) for the Service.
-func WithSnapshotCache(cache SnapshotCache) ServiceOption {
-	return func(s *Service) {
-		s.valkeyCache = cache
-	}
-}
 
 // WithTransactionProvider configures a transaction provider for atomic ranking operations.
 func WithTransactionProvider(txProvider TransactionProvider) ServiceOption {
@@ -71,11 +51,9 @@ func NewService(repo Repository, opts ...ServiceOption) (*Service, error) {
 		return nil, errors.New("ranking repository is required")
 	}
 	s := &Service{
-		repo:       repo,
-		nowFunc:    func() time.Time { return time.Now().UTC() },
-		cacheTTL:   DefaultCacheTTL,
-		cache:      make(map[string]cacheEntry),
-		refreshSeq: make(map[string]uint64),
+		repo:      repo,
+		nowFunc:   func() time.Time { return time.Now().UTC() },
+		published: make(map[RankingType]publishedBoard),
 	}
 	for _, opt := range opts {
 		opt(s)
@@ -131,220 +109,45 @@ func unmarshalList[T any](raw string) (any, error) {
 	return list, nil
 }
 
-func pairCacheKey(pair boardPairSpec) string {
-	return "pair:" + string(pair.leaderType) + ":" + string(pair.dependentType)
-}
-
-func (s *Service) readFreshCache(key string) (cacheEntry, uint64, bool) {
-	now := s.nowFunc().UTC()
-	s.mu.RLock()
-	cached, exists := s.cache[key]
-	seq := s.refreshSeq[key]
-	s.mu.RUnlock()
-	if exists && cached.expiresAt.After(now) {
-		return cached, seq, true
-	}
-	return cacheEntry{}, seq, false
-}
-
-func (s *Service) storeRefreshedCache(key string, data any, total int, updatedAt time.Time) {
-	now := s.nowFunc().UTC()
-	s.mu.Lock()
-	s.refreshSeq[key]++
-	if existing, ok := s.cache[key]; ok && existing.updatedAt.After(updatedAt) {
-		s.mu.Unlock()
-		return
-	}
-	s.cache[key] = cacheEntry{
-		data:      data,
-		total:     total,
-		expiresAt: now.Add(s.cacheTTL),
-		updatedAt: updatedAt,
-	}
-	s.mu.Unlock()
-}
-
-func (s *Service) storeBackfillCache(key string, seqBefore uint64, data any, total int, updatedAt time.Time) cacheEntry {
-	now := s.nowFunc().UTC()
+// publish replaces the held boards after their transaction has committed.
+func (s *Service) publish(items ...preparedSnapshot) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
-	if existing, ok := s.cache[key]; ok {
-		if s.refreshSeq[key] != seqBefore {
-			if existing.expiresAt.After(now) {
-				return existing
-			}
-			// A refresh occurred while fallback was in flight; do not overwrite cache with stale data.
-			return cacheEntry{data: data, total: total, updatedAt: updatedAt}
+	s.generation++
+	for _, item := range items {
+		s.published[item.snapshot.RankingType] = publishedBoard{
+			data:         item.data,
+			total:        item.snapshot.TotalCount,
+			calculatedAt: item.snapshot.CalculatedAt,
 		}
-		if existing.updatedAt.After(updatedAt) {
-			return existing
-		}
-	} else if s.refreshSeq[key] != seqBefore {
-		return cacheEntry{data: data, total: total, updatedAt: updatedAt}
 	}
-
-	entry := cacheEntry{
-		data:      data,
-		total:     total,
-		expiresAt: now.Add(s.cacheTTL),
-		updatedAt: updatedAt,
-	}
-	s.cache[key] = entry
-	return entry
 }
 
-func (s *Service) publishSingleSnapshot(ctx context.Context, snap RankingSnapshot, data any) {
-	if s.valkeyCache != nil {
-		_, _ = s.valkeyCache.Set(ctx, snap.RankingType, snap, s.cacheTTL, CacheWriteRefresh)
-	}
-	s.storeRefreshedCache(string(snap.RankingType), data, snap.TotalCount, snap.CalculatedAt)
+// forgetPublished makes the next reads load from SQL. A failed publication may still have
+// committed, and nothing else would replace the held boards until the next one.
+func (s *Service) forgetPublished() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.generation++
+	clear(s.published)
 }
 
-func (s *Service) publishPairSnapshots(ctx context.Context, pair boardPairSpec, leader, dependent preparedSnapshot) {
-	if s.valkeyCache != nil {
-		_, _ = s.valkeyCache.SetPair(ctx, SnapshotPair{
-			Leader:    leader.snapshot,
-			Dependent: dependent.snapshot,
-		}, s.cacheTTL, CacheWriteRefresh)
-	}
-	leaderList, _ := leader.data.([]CharacterRankingEntry)
-	depList, _ := dependent.data.([]CharacterRankingEntry)
-	pairData := pairCacheData{
-		leader:         leaderList,
-		leaderTotal:    leader.snapshot.TotalCount,
-		leaderCalc:     leader.snapshot.CalculatedAt,
-		dependent:      depList,
-		dependentTotal: dependent.snapshot.TotalCount,
-		dependentCalc:  dependent.snapshot.CalculatedAt,
-	}
-	s.storeRefreshedCache(pairCacheKey(pair), pairData, 0, laterTime(leader.snapshot.CalculatedAt, dependent.snapshot.CalculatedAt))
+func (s *Service) held(t RankingType) (publishedBoard, uint64, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	board, ok := s.published[t]
+	return board, s.generation, ok
 }
 
-func (s *Service) getOrLoadSnapshot(ctx context.Context, t RankingType) (any, int, time.Time, error) {
-	if pair, ok := exclusionPairFor(t); ok {
-		return s.getOrLoadPairSnapshot(ctx, pair, t)
+func (s *Service) loadPublished(ctx context.Context, t RankingType) (publishedBoard, error) {
+	if board, _, ok := s.held(t); ok {
+		return board, nil
 	}
-	return s.getOrLoadSingleSnapshot(ctx, t)
-}
-
-func (s *Service) getOrLoadPairSnapshot(ctx context.Context, pair boardPairSpec, t RankingType) (any, int, time.Time, error) {
-	key := pairCacheKey(pair)
-	if cached, _, ok := s.readFreshCache(key); ok {
-		if pairData, ok := cached.data.(pairCacheData); ok {
-			data, total, calc := extractPairBoard(pairData, pair, t)
-			return data, total, calc, nil
+	res, err := s.sf.Do(string(t), func() (any, error) {
+		board, before, ok := s.held(t)
+		if ok {
+			return board, nil
 		}
-	}
-
-	res, err := s.sf.Do(key, func() (any, error) {
-		if cached, _, ok := s.readFreshCache(key); ok {
-			if pairData, ok := cached.data.(pairCacheData); ok {
-				return pairData, nil
-			}
-		}
-
-		// Capture refresh sequence before checking external stores so a concurrent refresh wins.
-		_, seqBefore, _ := s.readFreshCache(key)
-
-		var failedRaw string
-		if s.valkeyCache != nil {
-			sp, raw, found, err := s.getPairFromCache(ctx, pair.leaderType, pair.dependentType)
-			if err == nil {
-				if found {
-					if pairData, updatedAt, decErr := decodePairSnapshot(pair, sp); decErr == nil {
-						stored := s.storeBackfillCache(key, seqBefore, pairData, 0, updatedAt)
-						if pd, ok := stored.data.(pairCacheData); ok {
-							return pd, nil
-						}
-						return pairData, nil
-					}
-				}
-				failedRaw = raw
-			}
-		}
-
-		all, err := s.repo.GetAllSnapshots(ctx)
-		if err != nil {
-			return nil, err
-		}
-		leaderSnap, okL := all[pair.leaderType]
-		depSnap, okD := all[pair.dependentType]
-		if !okL || !okD {
-			return nil, ErrSnapshotNotFound
-		}
-
-		sp := SnapshotPair{Leader: leaderSnap, Dependent: depSnap}
-		pairData, updatedAt, err := decodePairSnapshot(pair, sp)
-		if err != nil {
-			return nil, err
-		}
-
-		if s.valkeyCache != nil {
-			written, setErr := s.backfillPairToCache(ctx, sp, failedRaw)
-			if setErr == nil && !written {
-				if reloaded, found, getErr := s.valkeyCache.GetPair(ctx, pair.leaderType, pair.dependentType); getErr == nil && found {
-					if newerData, newerUpdatedAt, decErr := decodePairSnapshot(pair, reloaded); decErr == nil {
-						pairData = newerData
-						updatedAt = newerUpdatedAt
-					}
-				}
-			}
-		}
-
-		stored := s.storeBackfillCache(key, seqBefore, pairData, 0, updatedAt)
-		if pd, ok := stored.data.(pairCacheData); ok {
-			return pd, nil
-		}
-		return pairData, nil
-	})
-	if err != nil {
-		return nil, 0, time.Time{}, err
-	}
-
-	pairData, ok := res.(pairCacheData)
-	if !ok {
-		return nil, 0, time.Time{}, fmt.Errorf("unexpected loaded pair snapshot result %T for %s", res, t)
-	}
-	data, total, calc := extractPairBoard(pairData, pair, t)
-	return data, total, calc, nil
-}
-
-func (s *Service) getOrLoadSingleSnapshot(ctx context.Context, t RankingType) (any, int, time.Time, error) {
-	key := string(t)
-	if cached, _, ok := s.readFreshCache(key); ok {
-		return cached.data, cached.total, cached.updatedAt, nil
-	}
-
-	res, err := s.sf.Do(key, func() (any, error) {
-		if cached, _, ok := s.readFreshCache(key); ok {
-			return loadedSnapshot{
-				data:         cached.data,
-				total:        cached.total,
-				calculatedAt: cached.updatedAt,
-			}, nil
-		}
-
-		_, seqBefore, _ := s.readFreshCache(key)
-
-		var failedRaw string
-		if s.valkeyCache != nil {
-			snap, raw, found, err := s.getSingleFromCache(ctx, t)
-			if err == nil {
-				if found && snap.SnapshotData != "" {
-					if data, decErr := unmarshalSnapshotData(t, snap.SnapshotData); decErr == nil {
-						stored := s.storeBackfillCache(key, seqBefore, data, snap.TotalCount, snap.CalculatedAt)
-						return loadedSnapshot{
-							data:         stored.data,
-							total:        stored.total,
-							calculatedAt: stored.updatedAt,
-						}, nil
-					}
-				}
-				failedRaw = raw
-			}
-		}
-
 		snap, err := s.repo.GetSnapshot(ctx, t)
 		if err != nil {
 			return nil, err
@@ -353,47 +156,34 @@ func (s *Service) getOrLoadSingleSnapshot(ctx context.Context, t RankingType) (a
 		if err != nil {
 			return nil, fmt.Errorf("decode ranking snapshot %s: %w", t, err)
 		}
-		total := snap.TotalCount
-		calcAt := snap.CalculatedAt
+		board = publishedBoard{data: data, total: snap.TotalCount, calculatedAt: snap.CalculatedAt}
 
-		if s.valkeyCache != nil {
-			written, setErr := s.backfillSingleToCache(ctx, t, snap, failedRaw)
-			if setErr == nil && !written {
-				if reloaded, found, getErr := s.valkeyCache.Get(ctx, t); getErr == nil && found && reloaded.SnapshotData != "" {
-					if newerData, decErr := unmarshalSnapshotData(t, reloaded.SnapshotData); decErr == nil {
-						data = newerData
-						total = reloaded.TotalCount
-						calcAt = reloaded.CalculatedAt
-					}
-				}
-			}
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.generation == before {
+			s.published[t] = board
+		} else if newer, ok := s.published[t]; ok {
+			board = newer
 		}
-
-		stored := s.storeBackfillCache(key, seqBefore, data, total, calcAt)
-		return loadedSnapshot{
-			data:         stored.data,
-			total:        stored.total,
-			calculatedAt: stored.updatedAt,
-		}, nil
+		return board, nil
 	})
 	if err != nil {
-		return nil, 0, time.Time{}, err
+		return publishedBoard{}, err
 	}
-
-	loaded, ok := res.(loadedSnapshot)
+	board, ok := res.(publishedBoard)
 	if !ok {
-		return nil, 0, time.Time{}, fmt.Errorf("unexpected loaded snapshot result %T for %s", res, t)
+		return publishedBoard{}, fmt.Errorf("unexpected loaded snapshot result %T for %s", res, t)
 	}
-	return loaded.data, loaded.total, loaded.calculatedAt, nil
+	return board, nil
 }
 
 // snapshotPage pages a published list; it is empty before the first publication.
 func snapshotPage[T any](ctx context.Context, s *Service, t RankingType, limit, offset int) (RankingPage[T], error) {
-	return arrangedSnapshotPage(ctx, s, t, limit, offset, func(list []T) []T { return list })
+	return arrangedSnapshotPage(ctx, s, t, limit, offset, paginateSlice[T])
 }
 
-// arrangedSnapshotPage pages what arrange makes of the published list, which it must not change.
-func arrangedSnapshotPage[T any](ctx context.Context, s *Service, t RankingType, limit, offset int, arrange func([]T) []T) (RankingPage[T], error) {
+// arrangedSnapshotPage returns the page arrange takes from the published list, which it must not change.
+func arrangedSnapshotPage[T any](ctx context.Context, s *Service, t RankingType, limit, offset int, arrange func(list []T, limit, offset int) []T) (RankingPage[T], error) {
 	limit, offset = NormalizePagination(limit, offset)
 	page := RankingPage[T]{
 		RankingType: t,
@@ -401,18 +191,18 @@ func arrangedSnapshotPage[T any](ctx context.Context, s *Service, t RankingType,
 		Limit:       limit,
 		Offset:      offset,
 	}
-	data, total, calcTime, err := s.getOrLoadSnapshot(ctx, t)
+	board, err := s.loadPublished(ctx, t)
 	if err != nil {
 		if errors.Is(err, ErrSnapshotNotFound) {
 			return page, nil
 		}
 		return RankingPage[T]{}, err
 	}
-	list, ok := data.([]T)
+	list, ok := board.data.([]T)
 	if !ok {
-		return RankingPage[T]{}, fmt.Errorf("unexpected snapshot data type %T for %s", data, t)
+		return RankingPage[T]{}, fmt.Errorf("unexpected snapshot data type %T for %s", board.data, t)
 	}
-	page.Entries, page.Total, page.CalculatedAt, page.IsSnapshot = paginateSlice(arrange(list), limit, offset), total, calcTime, true
+	page.Entries, page.Total, page.CalculatedAt, page.IsSnapshot = arrange(list, limit, offset), board.total, board.calculatedAt, true
 	return page, nil
 }
 
