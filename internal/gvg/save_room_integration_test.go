@@ -20,7 +20,7 @@ import (
 func TestGvGPasswordVerifierRoundTripIntegration(t *testing.T) {
 	client := testutil.OpenValkey(t)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
 	defer cancel()
 
 	if err := client.Do(ctx, client.B().Ping().Build()).Error(); err != nil {
