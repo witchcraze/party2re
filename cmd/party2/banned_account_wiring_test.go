@@ -15,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/item"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/database"
+	"github.com/witchcraze/party2re/internal/exile"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/testutil"
@@ -167,6 +168,10 @@ func TestSoftBannedAccounts_ProductionWiring_Integration(t *testing.T) {
 				"DELETE FROM character_memories WHERE character_id IN (SELECT id FROM characters WHERE player_id = ?)",
 				"DELETE FROM character_activity WHERE character_id IN (SELECT id FROM characters WHERE player_id = ?)",
 				"DELETE FROM character_profiles WHERE character_id IN (SELECT id FROM characters WHERE player_id = ?)",
+				"DELETE FROM exile_votes WHERE voter_id IN (SELECT id FROM characters WHERE player_id = ?)",
+				"DELETE FROM exile_petitions WHERE applicant_id IN (SELECT id FROM characters WHERE player_id = ?)",
+				"DELETE FROM exile_petitions WHERE target_id IN (SELECT id FROM characters WHERE player_id = ?)",
+				"DELETE FROM weekly_job_changes WHERE character_id IN (SELECT id FROM characters WHERE player_id = ?)",
 				"DELETE FROM character_jobs WHERE character_id IN (SELECT id FROM characters WHERE player_id = ?)",
 				"DELETE FROM inventory_items WHERE character_id IN (SELECT id FROM characters WHERE player_id = ?)",
 				"DELETE FROM characters WHERE player_id = ?",
@@ -181,6 +186,9 @@ func TestSoftBannedAccounts_ProductionWiring_Integration(t *testing.T) {
 			if _, err := db.ExecContext(ctx, "DELETE FROM news_articles WHERE title = ?", "新しい冒険者「"+n+"」さんが旅立ちました。"); err != nil {
 				t.Error(err)
 			}
+		}
+		if _, err := db.ExecContext(ctx, "DELETE FROM news_articles WHERE category = 'exile' AND title LIKE ?", nameB+"から%に対する追放申請%"); err != nil {
+			t.Error(err)
 		}
 	})
 
@@ -367,5 +375,79 @@ func TestSoftBannedAccounts_ProductionWiring_Integration(t *testing.T) {
 	}
 	if _, err := charSvc.ChangeName(ctx, charB, nameA); !errors.Is(err, character.ErrNameAlreadyTaken) {
 		t.Fatalf("ChangeName to banned name err = %v, want ErrNameAlreadyTaken", err)
+	}
+
+	// 8. #4732: GET /homes/{id} and HasHome hide soft-banned owners while serving active owners.
+	for id, want := range map[string]int{charA: http.StatusNotFound, charB: http.StatusOK} {
+		rec = httptest.NewRecorder()
+		router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/homes/"+id, nil))
+		if rec.Code != want {
+			t.Fatalf("GET /homes/%s status = %d, want %d: %s", id, rec.Code, want, rec.Body.String())
+		}
+	}
+	econ, err := newEconServices(db, core)
+	if err != nil {
+		t.Fatal(err)
+	}
+	soc, err := newSocServices(db, core, econ, valkeyClient, logging.Nop())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := soc.home.HasHome(ctx, charB, charA); err != nil || ok {
+		t.Fatalf("HasHome(banned) = (%t, %v), want (false, nil)", ok, err)
+	}
+	if ok, err := soc.home.HasHome(ctx, charB, charB); err != nil || !ok {
+		t.Fatalf("HasHome(active) = (%t, %v), want (true, nil)", ok, err)
+	}
+
+	// 9. #4732: active weekly job-change ranking excludes soft-banned accounts from entries and total.
+	rankingRepo, err := database.NewRankingRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, totalBefore, err := rankingRepo.GetActiveWeeklyJobChangeRanking(ctx, 100, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO weekly_job_changes (character_id, change_count) VALUES (?, 99), (?, 50)`, charA, charB); err != nil {
+		t.Fatal(err)
+	}
+	wjcEntries, totalAfter, err := rankingRepo.GetActiveWeeklyJobChangeRanking(ctx, 100, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if totalAfter != totalBefore+1 {
+		t.Fatalf("weekly-job-change total = %d, want %d (banned row must not be counted)", totalAfter, totalBefore+1)
+	}
+	var sawA, sawB bool
+	for _, e := range wjcEntries {
+		if e.CharacterID == charA {
+			sawA = true
+		}
+		if e.CharacterID == charB {
+			sawB = true
+		}
+	}
+	if sawA || !sawB {
+		t.Fatalf("weekly-job-change entries sawBanned=%t sawActive=%t, want false/true", sawA, sawB)
+	}
+
+	// 10. #4732: wired exile_petition rejects soft-banned targets while accepting active targets.
+	if _, err := db.ExecContext(ctx, `UPDATE characters SET job_level = ? WHERE id = ?`, exile.MinJobLevel, charB); err != nil {
+		t.Fatal(err)
+	}
+	if backRec := postAction("scene_enter", `{"destination":"town"}`); backRec.Code != http.StatusOK {
+		t.Fatalf("return to town for exile: %d %s", backRec.Code, backRec.Body.String())
+	}
+	if exileNav := postAction("scene_enter", `{"destination":"exile"}`); exileNav.Code != http.StatusOK {
+		t.Fatalf("navigate exile: %d %s", exileNav.Code, exileNav.Body.String())
+	}
+	rec = postAction("exile_petition", `{"target_name":"`+nameA+`","reason":"banned target test"}`)
+	if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), `"EXILE_TARGET_NOT_FOUND"`) {
+		t.Fatalf("exile_petition(banned) = %d %s, want 404 EXILE_TARGET_NOT_FOUND", rec.Code, rec.Body.String())
+	}
+	rec = postAction("exile_petition", `{"target_name":"`+nameC+`","reason":"active target test"}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("exile_petition(active) = %d %s, want 200", rec.Code, rec.Body.String())
 	}
 }

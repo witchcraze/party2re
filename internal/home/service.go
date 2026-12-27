@@ -10,6 +10,7 @@ import (
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/pagination"
@@ -26,6 +27,7 @@ type LetterListResult = pagination.Page[Letter]
 type Service struct {
 	repo                   Repository
 	charReader             CharacterReader
+	players                PlayerReader
 	rngMu                  sync.Mutex
 	rng                    random.Generator
 	nowFunc                func() time.Time
@@ -110,12 +112,24 @@ func NewService(repo Repository, charReader CharacterReader, opts ...ServiceOpti
 	return s, nil
 }
 
-// HasHome reports whether ownerID has a Home. Every character has a Home
-// (defaulting without a character_homes row), so only the owner's existence
-// decides availability.
+func (s *Service) requireActiveOwner(ctx context.Context, playerID string) error {
+	if s.players == nil {
+		return nil
+	}
+	player, err := s.players.FindByID(ctx, playerID)
+	if errors.Is(err, coreplayer.ErrPlayerNotFound) || (err == nil && player.IsBanned()) {
+		return ErrCharacterNotFound
+	}
+	return err
+}
+
+// HasHome reports whether ownerID has an active Home.
 func (s *Service) HasHome(ctx context.Context, _, ownerID string) (bool, error) {
-	_, err := s.charReader.FindByID(ctx, ownerID)
-	if errors.Is(err, corecharacter.ErrNotFound) {
+	owner, err := s.charReader.FindByID(ctx, ownerID)
+	if err == nil {
+		err = s.requireActiveOwner(ctx, owner.PlayerID)
+	}
+	if errors.Is(err, corecharacter.ErrNotFound) || errors.Is(err, ErrCharacterNotFound) {
 		return false, nil
 	}
 	return err == nil, err
@@ -143,6 +157,9 @@ func (s *Service) GetHomeView(ctx context.Context, homeCharacterID, visitorChara
 		if errors.Is(err, corecharacter.ErrNotFound) {
 			return HomeView{}, ErrCharacterNotFound
 		}
+		return HomeView{}, err
+	}
+	if err := s.requireActiveOwner(ctx, homeChar.PlayerID); err != nil {
 		return HomeView{}, err
 	}
 

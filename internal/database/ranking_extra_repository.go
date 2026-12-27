@@ -6,6 +6,7 @@ import (
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/ranking"
 )
 
@@ -56,7 +57,13 @@ func (r *RankingRepository) IncrementJobChangeCount(ctx context.Context, charact
 // GetActiveWeeklyJobChangeRanking retrieves the current week's active job change leaderboard.
 func (r *RankingRepository) GetActiveWeeklyJobChangeRanking(ctx context.Context, limit, offset int) ([]ranking.CharacterRankingEntry, int, error) {
 	var total int
-	err := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, "SELECT COUNT(*) FROM weekly_job_changes").Scan(&total)
+	countQuery := `
+		SELECT COUNT(*)
+		FROM weekly_job_changes wjc
+		JOIN characters c ON wjc.character_id = c.id
+		JOIN players p ON p.id = c.player_id AND p.banned_at IS NULL AND p.id <> ?
+	`
+	err := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, countQuery, coreplayer.SystemPlayerID).Scan(&total)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -65,10 +72,11 @@ func (r *RankingRepository) GetActiveWeeklyJobChangeRanking(ctx context.Context,
 		SELECT c.id, c.name, wjc.guild_name, wjc.color, wjc.icon, wjc.change_count
 		FROM weekly_job_changes wjc
 		JOIN characters c ON wjc.character_id = c.id
+		JOIN players p ON p.id = c.player_id AND p.banned_at IS NULL AND p.id <> ?
 		ORDER BY wjc.change_count DESC, c.level DESC, c.id ASC
 		LIMIT ? OFFSET ?
 	`
-	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, query, limit, offset)
+	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, query, coreplayer.SystemPlayerID, limit, offset)
 	if err != nil {
 		return nil, 0, err
 	}
