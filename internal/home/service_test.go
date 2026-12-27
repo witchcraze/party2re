@@ -1200,6 +1200,21 @@ func TestSendLetterLimits(t *testing.T) {
 	if err := send(DefaultLetterMaxLength); err != nil {
 		t.Fatalf("non-positive overrides must be ignored, got %v", err)
 	}
+	if repo.letterLogLimit != DefaultLetterLogLimit || repo.letterWait != DefaultLetterWait {
+		t.Fatalf("non-positive overrides must preserve defaults, got %d and %v", repo.letterLogLimit, repo.letterWait)
+	}
+
+	now := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
+	service.SetLetterLimits(0, 0, 500*time.Millisecond)
+	if err := send(DefaultLetterMaxLength); err != nil {
+		t.Fatalf("sub-second wait override must be ignored, got %v", err)
+	}
+	if repo.letterWait != DefaultLetterWait {
+		t.Fatalf("sub-second wait must preserve default %v, got %v", DefaultLetterWait, repo.letterWait)
+	}
+	if !IsLetterThrottled("char-1", "char-1", now, now, repo.letterWait) {
+		t.Fatalf("expected consecutive letter to remain throttled with wait %v", repo.letterWait)
+	}
 
 	service.SetLetterLimits(5, 10, 7*time.Second)
 	if err := send(10); err != nil {
@@ -1210,6 +1225,17 @@ func TestSendLetterLimits(t *testing.T) {
 	}
 	if err := send(11); !errors.Is(err, ErrContentTooLong) {
 		t.Fatalf("expected ErrContentTooLong, got %v", err)
+	}
+
+	service.SetLetterLimits(0, 0, 500*time.Millisecond)
+	if err := send(10); err != nil {
+		t.Fatalf("sub-second wait override must be ignored after custom wait, got %v", err)
+	}
+	if repo.letterWait != 7*time.Second {
+		t.Fatalf("sub-second wait must preserve 7s, got %v", repo.letterWait)
+	}
+	if !IsLetterThrottled("char-1", "char-1", now, now, repo.letterWait) {
+		t.Fatalf("expected consecutive letter to remain throttled with wait %v", repo.letterWait)
 	}
 }
 
