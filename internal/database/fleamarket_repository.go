@@ -68,11 +68,18 @@ type scanner interface {
 }
 
 func (r *FleaMarketRepository) GetListingByIDForUpdate(ctx context.Context, listingID string) (fleamarket.Listing, error) {
+	// EXISTS filters soft-banned sellers without acquiring FOR UPDATE locks on characters/players out of rank order.
 	row := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `
-		SELECT id, listing_no, seller_character_id, seller_name, item_id, item_name, item_category, enhancement_level,
-		       price, created_at
-		FROM fleamarket_listings
-		WHERE id = ?
+		SELECT f.id, f.listing_no, f.seller_character_id, f.seller_name, f.item_id, f.item_name, f.item_category, f.enhancement_level,
+		       f.price, f.created_at
+		FROM fleamarket_listings f
+		WHERE f.id = ?
+		  AND EXISTS (
+		      SELECT 1
+		      FROM characters c
+		      JOIN players p ON p.id = c.player_id
+		      WHERE c.id = f.seller_character_id AND p.banned_at IS NULL
+		  )
 		FOR UPDATE
 	`, listingID)
 	return r.scanListing(row)
@@ -84,18 +91,22 @@ func (r *FleaMarketRepository) ListActiveListings(ctx context.Context, limit, of
 	var total int
 	err := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `
 		SELECT COUNT(*)
-		FROM fleamarket_listings
+		FROM fleamarket_listings f
+		JOIN characters c ON c.id = f.seller_character_id
+		JOIN players p ON p.id = c.player_id AND p.banned_at IS NULL
 	`).Scan(&total)
 	if err != nil {
 		return nil, 0, err
 	}
 
 	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, `
-		SELECT id, listing_no, seller_character_id, seller_name, item_id, item_name, item_category, enhancement_level,
-		       price, created_at
-		FROM fleamarket_listings
-		ORDER BY FIELD(SUBSTRING_INDEX(item_id, '-', 1), 'weapon', 'armor', 'item'),
-		         CAST(SUBSTRING_INDEX(item_id, '-', -1) AS UNSIGNED), price, listing_no, id
+		SELECT f.id, f.listing_no, f.seller_character_id, f.seller_name, f.item_id, f.item_name, f.item_category, f.enhancement_level,
+		       f.price, f.created_at
+		FROM fleamarket_listings f
+		JOIN characters c ON c.id = f.seller_character_id
+		JOIN players p ON p.id = c.player_id AND p.banned_at IS NULL
+		ORDER BY FIELD(SUBSTRING_INDEX(f.item_id, '-', 1), 'weapon', 'armor', 'item'),
+		         CAST(SUBSTRING_INDEX(f.item_id, '-', -1) AS UNSIGNED), f.price, f.listing_no, f.id
 		LIMIT ? OFFSET ?
 	`, limit, offset)
 	if err != nil {
