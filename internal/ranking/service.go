@@ -143,12 +143,12 @@ func (s *Service) loadPublished(ctx context.Context, t RankingType) (publishedBo
 	if board, _, ok := s.held(t); ok {
 		return board, nil
 	}
-	res, err := s.sf.Do(string(t), func() (any, error) {
+	res, err := s.sf.Do(ctx, string(t), func(loadCtx context.Context) (any, error) {
 		board, before, ok := s.held(t)
 		if ok {
 			return board, nil
 		}
-		snap, err := s.repo.GetSnapshot(ctx, t)
+		snap, err := s.repo.GetSnapshot(loadCtx, t)
 		if err != nil {
 			return nil, err
 		}

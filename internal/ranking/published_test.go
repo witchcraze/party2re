@@ -22,7 +22,11 @@ type countingSnapshotRepo struct {
 func (r *countingSnapshotRepo) GetSnapshot(ctx context.Context, t ranking.RankingType) (ranking.RankingSnapshot, error) {
 	r.reads.Add(1)
 	if r.gate != nil {
-		<-r.gate
+		select {
+		case <-r.gate:
+		case <-ctx.Done():
+			return ranking.RankingSnapshot{}, ctx.Err()
+		}
 	}
 	return r.mockRankingRepository.GetSnapshot(ctx, t)
 }
@@ -81,6 +85,144 @@ func TestPublishedBoard_ConcurrentFirstReadsShareOneQuery(t *testing.T) {
 		wg.Wait()
 		if err := errors.Join(errs...); err != nil {
 			t.Fatal(err)
+		}
+	})
+}
+
+func TestPublishedBoard_LeaderCancelDoesNotFailFollower(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		repo := &countingSnapshotRepo{mockRankingRepository: newMockRepo(), gate: make(chan struct{})}
+		repo.snapshots[ranking.RankingTypePlayerList] = ranking.RankingSnapshot{RankingType: ranking.RankingTypePlayerList, SnapshotData: `[{"character_id":"c"}]`, TotalCount: 1}
+		svc, err := ranking.NewService(repo, ranking.WithTransactionProvider(txtest.Passthrough{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		leaderCtx, cancelLeader := context.WithCancel(t.Context())
+		defer cancelLeader()
+
+		leaderErrCh := make(chan error, 1)
+		go func() {
+			_, err := svc.GetPlayerList(leaderCtx, "", false, 10, 0)
+			leaderErrCh <- err
+		}()
+		synctest.Wait()
+
+		type pageResult struct {
+			page ranking.RankingPage[ranking.PlayerListEntry]
+			err  error
+		}
+		followerResCh := make(chan pageResult, 1)
+		go func() {
+			page, err := svc.GetPlayerList(t.Context(), "", false, 10, 0)
+			followerResCh <- pageResult{page: page, err: err}
+		}()
+		synctest.Wait()
+
+		if got := repo.reads.Load(); got != 1 {
+			t.Fatalf("reads = %d, want 1", got)
+		}
+
+		cancelLeader()
+		synctest.Wait()
+
+		select {
+		case err := <-leaderErrCh:
+			if !errors.Is(err, context.Canceled) {
+				t.Fatalf("leader err = %v, want context.Canceled", err)
+			}
+		default:
+			t.Fatal("leader did not return promptly on cancellation")
+		}
+
+		close(repo.gate)
+		res := <-followerResCh
+		if res.err != nil {
+			t.Fatalf("follower err = %v, want nil", res.err)
+		}
+		if len(res.page.Entries) != 1 || res.page.Entries[0].CharacterID != "c" {
+			t.Fatalf("follower page = %+v, want character c", res.page)
+		}
+
+		// Board must be held in memory after the shared load finishes.
+		page, err := svc.GetPlayerList(t.Context(), "", false, 10, 0)
+		if err != nil || len(page.Entries) != 1 || page.Entries[0].CharacterID != "c" {
+			t.Fatalf("cached read = %+v, %v, want character c", page, err)
+		}
+		if got := repo.reads.Load(); got != 1 {
+			t.Fatalf("reads after cached lookup = %d, want 1", got)
+		}
+	})
+}
+
+func TestPublishedBoard_FollowerCancelReturnsPromptly(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		repo := &countingSnapshotRepo{mockRankingRepository: newMockRepo(), gate: make(chan struct{})}
+		repo.snapshots[ranking.RankingTypePlayerList] = ranking.RankingSnapshot{RankingType: ranking.RankingTypePlayerList, SnapshotData: `[{"character_id":"c"}]`, TotalCount: 1}
+		svc, err := ranking.NewService(repo, ranking.WithTransactionProvider(txtest.Passthrough{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		type pageResult struct {
+			page ranking.RankingPage[ranking.PlayerListEntry]
+			err  error
+		}
+		leaderResCh := make(chan pageResult, 1)
+		go func() {
+			page, err := svc.GetPlayerList(t.Context(), "", false, 10, 0)
+			leaderResCh <- pageResult{page: page, err: err}
+		}()
+		synctest.Wait()
+
+		followerCtx, cancelFollower := context.WithCancel(t.Context())
+		defer cancelFollower()
+
+		followerErrCh := make(chan error, 1)
+		go func() {
+			_, err := svc.GetPlayerList(followerCtx, "", false, 10, 0)
+			followerErrCh <- err
+		}()
+		synctest.Wait()
+
+		cancelFollower()
+		synctest.Wait()
+
+		select {
+		case err := <-followerErrCh:
+			if !errors.Is(err, context.Canceled) {
+				t.Fatalf("follower err = %v, want context.Canceled", err)
+			}
+		default:
+			t.Fatal("follower did not return promptly on cancellation")
+		}
+
+		close(repo.gate)
+		res := <-leaderResCh
+		if res.err != nil {
+			t.Fatalf("leader err = %v, want nil", res.err)
+		}
+		if len(res.page.Entries) != 1 || res.page.Entries[0].CharacterID != "c" {
+			t.Fatalf("leader page = %+v, want character c", res.page)
+		}
+		if got := repo.reads.Load(); got != 1 {
+			t.Fatalf("reads = %d, want 1", got)
+		}
+	})
+}
+
+func TestPublishedBoard_SharedLoadTimesOutWhenQueryHangs(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		repo := &countingSnapshotRepo{mockRankingRepository: newMockRepo(), gate: make(chan struct{})}
+		repo.snapshots[ranking.RankingTypePlayerList] = ranking.RankingSnapshot{RankingType: ranking.RankingTypePlayerList, SnapshotData: `[{"character_id":"c"}]`, TotalCount: 1}
+		svc, err := ranking.NewService(repo, ranking.WithTransactionProvider(txtest.Passthrough{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		_, err = svc.GetPlayerList(t.Context(), "", false, 10, 0)
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("err = %v, want context.DeadlineExceeded", err)
 		}
 	})
 }
