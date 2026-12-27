@@ -1,6 +1,6 @@
 import type { Scene } from "../api/client";
 import type { components } from "../api/schema.gen";
-import type { Language } from "../i18n";
+import type { Language, MessageKey } from "../i18n";
 import { casinoRoom, lobby, selected } from "./casino";
 import { depot } from "./depot";
 import * as facilities from "./facilities";
@@ -9,7 +9,7 @@ import { questBoard } from "./quest";
 import { adventureRecord, collection, jobMaster, monsterBook, profile } from "./records";
 import { replay } from "./replay";
 import { gvg, party, pvp, run, spectate } from "./run";
-import { gearShop } from "./shop";
+import { gearShop, shop } from "./shop";
 
 /** One observed row as a button: its text and params, and a locked room's name to ask its password for. */
 export type Entry = [text: string, params: Record<string, unknown>, locked?: string];
@@ -21,6 +21,10 @@ export type SceneView<S = Scene> = {
   /** Commands whose rows say more than one listed value: controls draws them instead of the generic ones. */
   bound?: string[];
   controls?(scene: S, ui: { language: Language; choices: (action: string, entries: Entry[]) => HTMLElement | undefined }): (HTMLElement | undefined)[];
+  /** Commands named before the others, in this order; the place opens on the first that lists something. */
+  first?: string[];
+  /** Two commands over one list, drawn as one table: a name buys or sells one, its last column several. */
+  goods?: { one: string; many: string; columns?(row: unknown): [term: MessageKey, value: number][] };
   /** The scene's own facts, below its commands; readPage is for a view that chooses its page itself. */
   details?(scene: S, language: Language, readPage: (page: PageParams) => Promise<void>): HTMLElement[];
   /** What follows a listed row's name and price; priceField is the row field its list is priced by. */
@@ -40,6 +44,7 @@ type SceneKey<S> = S extends { kind: infer K extends string; location_id: infer 
 export type SceneViews = { [S in Scene as SceneKey<S>]: SceneView<S> };
 
 const controlsOnly = {};
+const home = { first: ["home_letter_send", "home_item_use"] };
 
 const views: SceneViews = {
   "activity/*": controlsOnly,
@@ -69,7 +74,7 @@ const views: SceneViews = {
   "facility/god": facilities.god,
   "facility/guild": places.guildRoom,
   "facility/helper": facilities.helper,
-  "facility/home": controlsOnly,
+  "facility/home": home,
   "facility/home_adventure_record": adventureRecord,
   "facility/home_collection": collection,
   "facility/home_custom_skill": controlsOnly,
@@ -90,9 +95,9 @@ const views: SceneViews = {
   "facility/quest": questBoard,
   "facility/replay": replay,
   "facility/secretshop": controlsOnly,
-  "facility/shop_accessory": controlsOnly,
+  "facility/shop_accessory": shop,
   "facility/shop_armor": gearShop,
-  "facility/shop_item": controlsOnly,
+  "facility/shop_item": shop,
   "facility/shop_weapon": gearShop,
   "facility/takarakuji": facilities.takarakuji,
   "facility/tavern": facilities.tavern,
@@ -105,7 +110,7 @@ const views: SceneViews = {
   "selection_unavailable/*": controlsOnly,
   "subject/*": controlsOnly,
   "subject/casino": selected,
-  "subject/home": controlsOnly,
+  "subject/home": home,
   "subject/home_adventure_record": adventureRecord,
   "subject/home_collection": collection,
   "subject/home_job_master": jobMaster,
@@ -123,7 +128,8 @@ const views: SceneViews = {
   "subject/town2": places.store,
   "subject/town3": places.store,
   "subject/town4": places.store,
-  "town/town": controlsOnly,
+  // Its pages turn a list that ＠いどう already gives whole.
+  "town/town": { first: ["scene_enter"], bound: ["scene_page"] },
 };
 
 export function viewOf(scene: Scene): SceneView {

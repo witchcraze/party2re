@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { actionKey, back, bank, commands, contextKey, count, entered, login, markup, offer, plaza, play, say, signedIn, stubApi, town, type Reply, inMenu, speakIn } from "./support";
+import { actionKey, back, bank, commands, contextKey, count, entered, login, markup, offer, plaza, play, say, signedIn, stubApi, town, type Reply, inMenu, speakIn, logOut, openName, inForm } from "./support";
 
 const wake = offer("home_wake", "起きる");
 const rescue = offer("rescue_request", "救助", { reason: { type: "string" } }, ["reason"]);
@@ -71,13 +71,15 @@ test.describe("English", () => {
     await expect(page.locator("#actions input[name=cursor]")).toHaveCount(0);
     // A click disables the controls at once; enabled again means the response rebuilt the scene.
     const submit = async (name: string) => {
-      await page.getByRole("button", { name }).click();
+      await page.locator("#names, #actions").getByRole("button", { name }).last().click();
       await expect(page.locator("#play-reload")).toBeEnabled();
     };
+    await openName(page, "Join");
     await submit("Join");
     await page.locator("#actions input[name=password]").fill("secret");
     await submit("Join");
     await submit("Leave the party");
+    await openName(page, "Use item");
     await submit("やくそう ×3");
     await submit("Next page");
     await expect.poll(() => commands(calls)).toEqual([
@@ -119,7 +121,7 @@ test.describe("English", () => {
       await page.getByRole("button", { name: "Bank" }).click();
       await expect(page.locator("#play-status")).toContainText("Could not confirm the result of the command.");
       await expect(page.locator("#play-status")).toContainText("Could not load the game state.");
-      await page.getByRole("button", { name: "Reload" }).click();
+      await page.locator("#play-reload").click();
       await expect(page.locator("#scene-title")).toHaveText("Bank");
       expect(commands(calls)).toHaveLength(1);
       expect(count(calls, contextKey)).toBe(2);
@@ -187,7 +189,7 @@ test.describe("English", () => {
     const unavailable = town({ scene: { kind: "selection_unavailable", location_id: "shop_weapon", title: "選択した対象は利用できません", dialogue: "戻って対象を選び直してください。", data: { parent: "town" } }, available_actions: [back] });
     const calls = await play(page, unavailable, { [actionKey]: { status: 200, json: { success: true, action: "scene_back", result: {}, context: plaza } } });
     await expect(page.locator("#scene-title")).toHaveText("The selected target is not available.");
-    await expect(page.locator("#actions button")).toHaveText(["Back"]);
+    await expect(page.locator("#names button")).toHaveText(["Back", "More"]);
     await page.getByRole("button", { name: "Back" }).click();
     await expect(page.locator("#scene-title")).toHaveText("Plaza");
     expect(commands(calls)).toEqual([{ action: "scene_back", params: {} }]);
@@ -339,7 +341,7 @@ test.describe("English", () => {
     await page.clock.fastForward(5_000);
     expect(count(calls, contextKey)).toBe(2); // nor after a lost response
 
-    await page.getByRole("button", { name: "Log out" }).click();
+    await logOut(page);
     await expect(page.getByRole("button", { name: "@Log in" })).toBeVisible();
     await page.clock.fastForward(60_000);
     expect(count(calls, contextKey)).toBe(2);
@@ -401,7 +403,8 @@ test.describe("Private results and offered actions", () => {
     await play(page, scene, { [actionKey]: replies });
 
     await expect(page.locator("#play-result")).toHaveAttribute("aria-live", "polite");
-    await page.getByRole("button", { name: "Examine" }).click();
+    await openName(page, "More");
+    await inForm(page, "Examine").click();
     await expect(page.locator("#play-result li")).toHaveText(["目を引くものはありませんでした。"]);
 
     await page.getByRole("button", { name: "Talk" }).click();
@@ -446,7 +449,8 @@ test.describe("Private results and offered actions", () => {
     };
     await play(page, scene, { [actionKey]: { status: 200, json: { success: true, action: "player_inspect", result: card, context: scene } } });
 
-    await page.getByRole("button", { name: "Inspect player" }).click();
+    await openName(page, "More");
+    await inForm(page, "Inspect player").click();
     const lines = page.locator("#play-result li");
     await expect(lines).toHaveText([
       `${markup} is at ${markup}の家.`,
@@ -496,7 +500,8 @@ test.describe("Private results and offered actions", () => {
     };
     await play(page, scene, { [actionKey]: { status: 200, json: { success: true, action: "player_inspect", result: card, context: scene } } });
 
-    await page.getByRole("button", { name: "Inspect player" }).click();
+    await openName(page, "More");
+    await inForm(page, "Inspect player").click();
     const lines = page.locator("#play-result li");
     await expect(lines).toHaveText([
       "Alice Female Lv5 戦士(SP 10)",
@@ -575,6 +580,7 @@ test.describe("Private results and offered actions", () => {
     await page.getByRole("button", { name: "Wake up" }).click();
     await expect(page.locator("#play-result li")).toHaveText(["よく眠れた！"]);
 
+    await openName(page, "Send letter");
     const letterForm = page.locator("form.action", { has: page.getByRole("button", { name: "Send letter" }) });
     await letterForm.locator("input[name='recipient_name']").fill(markup);
     await letterForm.locator("input[name='content']").fill("やあ");
@@ -631,7 +637,8 @@ test.describe("Private results and offered actions", () => {
     const calls = await play(page, oracle, { [actionKey]: replies, [contextKey]: { status: 200, json: heaven } });
 
     // Oracle -> Black Market
-    await page.getByRole("button", { name: "Examine" }).click();
+    await openName(page, "More");
+    await inForm(page, "Examine").click();
     await expect(page.locator("#play-result li")).toHaveText(["@ラクル「ほほう、何か探し物かの？わしは裏の噂など知らんよ」"]);
     await page.getByRole("button", { name: "Black Market" }).click();
     await expect(page.locator("#play-result li")).toHaveText(["闇市場への入り口を見つけました。"]);
@@ -639,20 +646,23 @@ test.describe("Private results and offered actions", () => {
 
     // Item shop -> Secret Shop
     await page.getByRole("button", { name: "Back" }).click();
-    await page.getByRole("button", { name: "Examine" }).click();
+    await openName(page, "More");
+    await inForm(page, "Examine").click();
     await page.getByRole("button", { name: "Secret Shop" }).click();
     await expect(page.locator("#play-result li")).toHaveText(["秘密の店への入り口を見つけました。"]);
     await expect(page.getByRole("button", { name: "Secret Shop" })).toHaveCount(0);
 
     // Heaven -> hidden maid wish with fixed params_template, plus refused private reply
     await page.getByRole("button", { name: "Back" }).click();
-    await page.getByRole("button", { name: "Examine" }).click();
+    await openName(page, "More");
+    await inForm(page, "Examine").click();
     await page.getByRole("button", { name: "Hire a maid" }).click();
     await expect(page.locator("#play-result li")).toHaveText(["まだ早い"]);
     await expect(page.getByRole("button", { name: "Hire a maid" })).toHaveCount(0);
 
     // Next context via Reload removes offered_action and stale result (and Japanese keeps the server label)
-    await page.getByRole("button", { name: "Examine" }).click();
+    await openName(page, "More");
+    await inForm(page, "Examine").click();
     await expect(page.getByRole("button", { name: "Hire a maid" })).toBeVisible();
     await speakIn(page, "日本語");
     await expect(page.getByRole("button", { name: "家にメイドを迎えたい" })).toBeVisible();
@@ -683,7 +693,8 @@ test.describe("Private results and offered actions", () => {
     ];
     await play(page, heaven, { [actionKey]: replies, [contextKey]: { status: 500, json: { error: { code: "INTERNAL_SERVER_ERROR", message: "down" } } } });
 
-    await page.getByRole("button", { name: "Examine" }).click();
+    await openName(page, "More");
+    await inForm(page, "Examine").click();
     await expect(page.getByRole("button", { name: "Hire a maid" })).toBeVisible();
     await page.getByRole("button", { name: "Back" }).click();
     await expect(page.getByRole("button", { name: "Hire a maid" })).toHaveCount(0);

@@ -1,5 +1,6 @@
 // The core loop through the served client against a real server: no stubs, so the client must accept what the server sends.
 import { expect, test, type Page } from "@playwright/test";
+import { inForm, logOut, openName } from "../tests/support";
 
 const name = `b${Math.random().toString(36).slice(2, 9)}`;
 const password = "browser-smoke-password";
@@ -14,8 +15,7 @@ const options = (page: Page, input: string) => page.locator(`#actions select[nam
 async function goTo(page: Page, facility: string): Promise<void> {
   await ready(page);
   const destinations = page.getByRole("group", { name: "Go to" });
-  // The Plaza lists its facilities over two pages.
-  if (!(await destinations.getByRole("button", { name: facility, exact: true }).isVisible())) await page.getByRole("button", { name: "Next page" }).click();
+  if (!(await destinations.isVisible())) await openName(page, "Go to");
   await destinations.getByRole("button", { name: facility, exact: true }).click();
   await expect(page.locator("#scene-title")).toHaveText(facility);
   await ready(page);
@@ -47,15 +47,16 @@ test("a new player registers, shops, fights a solo Adventure either way and logs
   const weapon = page.locator("#status-list dd").nth(7);
   await goTo(page, "Weapon Shop");
   const before = parseInt(await gold.innerText());
-  const product = page.getByRole("group", { name: "Buy" }).getByRole("button").first();
+  const product = page.getByRole("table", { name: "Buy" }).getByRole("row").nth(1);
   await expect(product).toBeVisible();
-  const [item, price] = (await product.innerText()).split(" ");
-  await product.click(); // writes the purchase into the box; only sending it buys
+  const item = await product.getByRole("button").innerText();
+  const price = await product.getByRole("cell").first().innerText();
+  await product.getByRole("button").click(); // writes the purchase into the box; only sending it buys
   await expect(page.locator("#say-text")).toHaveValue(`＠かう>${item}`);
   await expect(gold).toHaveText(`${before}G`);
   await page.getByRole("button", { name: "Run", exact: true }).click();
-  await expect(weapon).toHaveText(item!);
-  await expect(gold).toHaveText(`${before - parseInt(price!)}G`);
+  await expect(weapon).toHaveText(item);
+  await expect(gold).toHaveText(`${before - parseInt(price)}G`);
 
   // The same by typing alone: move, buy and speak.
   const type = async (text: string) => {
@@ -102,7 +103,7 @@ test("a new player registers, shops, fights a solo Adventure either way and logs
       await expect(page.locator("#say-text")).toHaveValue("");
     } else {
       await page.locator("#actions select[name=operation]").selectOption({ label: "すすむ" });
-      await page.getByRole("button", { name: "Act" }).click();
+      await inForm(page, "Act").click();
     }
     await ready(page);
     await expect(page.locator("#play-status")).toBeEmpty();
@@ -111,7 +112,7 @@ test("a new player registers, shops, fights a solo Adventure either way and logs
   await page.getByRole("button", { name: "Flee" }).click();
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(page.locator("#scene-title")).toHaveText("Adventuring Parties");
-  await page.getByRole("button", { name: "Log out" }).click();
+  await logOut(page);
   await expect(page.getByRole("button", { name: "@Log in" })).toBeVisible();
   expect(problems).toEqual([]);
 });

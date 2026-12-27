@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { actionKey, back, bank, commands, contextKey, markup, offer, play, town, type Action, type Context, type Reply } from "./support";
+import { actionKey, back, bank, commands, contextKey, markup, offer, play, town, type Action, type Context, type Reply, openName, logOut } from "./support";
 
 test.describe("Listed choices", () => {
   test.use({ locale: "en-US" });
@@ -16,6 +16,7 @@ test.describe("Listed choices", () => {
     await expect(page.getByRole("group", { name: "Trade" }).getByRole("button")).toHaveText(["ふくびき券 5 pt", `${markup} 9 pt`]);
     await page.getByRole("button", { name: markup }).click();
     await expect(page.locator("#play-reload")).toBeEnabled();
+    await openName(page, "Apply seal");
     await page.getByRole("button", { name: "会心 30 crystals" }).click();
     await expect.poll(() => commands(calls)).toEqual([
       { action: "blackmarket_trade", params: { prize_id: "u-1" } },
@@ -136,8 +137,8 @@ test.describe("Listed choices", () => {
     const complete = offer("helper_complete", "わたす", { quest_id: text });
     const calls = await play(page, at("plantation", { seeds: [], quests: [] }, sow, complete, back), { [actionKey]: ok(bank) });
     await expect(page.locator("#actions select, #actions input")).toHaveCount(0);
-    await expect(page.locator("#actions button")).toHaveCount(2); // no sowing
-    await page.locator("#actions button").first().click();
+    await expect(page.locator("#names button")).toHaveText(["Complete request", "Back", "More"]); // no sowing
+    await openName(page, "Complete request");
     await expect.poll(() => commands(calls)).toEqual([{ action: "helper_complete", params: {} }]);
   });
 
@@ -146,7 +147,9 @@ test.describe("Listed choices", () => {
     const bet = offer("casino_slot", "スロット", { bet: { type: "integer", enum: [1, 10] } }, ["bet"]);
     // Another facility's view, so the generic controls draw both commands.
     await play(page, at("medal", { casino: { controls: { actions: ["call", "fold"] } }, menu: { slot_bet_rates: [1, 10, 100] } }, kick, bet));
-    await expect(page.locator("#actions button")).toHaveText(["Continue", "Fold", "1", "10"]);
+    await expect(page.locator("#actions button")).toHaveText(["Continue", "Fold"]);
+    await openName(page, "Play slots");
+    await expect(page.locator("#actions button")).toHaveText(["1", "10"]);
   });
 
   test("a row without a name shows its value beside the price", async ({ page }) => {
@@ -248,15 +251,18 @@ test.describe("Listed choices", () => {
     const change = offer("password_change", "パスワード変更", { current_password: password, new_password: password }, ["current_password", "new_password"]);
     const home = at("home", { color_samples: [{ color: "#FF3333", name: "赤" }] }, color, change);
     const calls = await play(page, home, { [actionKey]: ok(home) });
+    await openName(page, "Change password");
     await expect(page.locator("#actions input[type=password]")).toHaveCount(2);
+    await openName(page, "Change color");
     const field = page.locator("#actions input[name=color]");
     await expect(page.locator(`datalist#${await field.getAttribute("list")} option`)).toHaveAttribute("value", "#FF3333");
     await field.fill("#123456");
     await field.press("Enter");
     await expect.poll(() => commands(calls)).toEqual([{ action: "home_color", params: { color: "#123456" } }]);
     await expect(page.locator("#play-reload")).toBeEnabled();
+    await openName(page, "Change password");
     await page.locator("#actions input[type=password]").first().fill("typed but never sent");
-    await page.getByRole("button", { name: "Log out" }).click();
+    await logOut(page);
     await expect(page.getByRole("button", { name: "@Log in" })).toBeVisible();
     await expect(page.locator("#actions input")).toHaveCount(0);
   });

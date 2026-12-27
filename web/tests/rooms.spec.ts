@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { actionKey, back, commands, offer, play, questList, town, type Action, type Context, type Reply, speakIn } from "./support";
+import { actionKey, back, commands, offer, play, questList, town, type Action, type Context, type Reply, speakIn, openName, inForm } from "./support";
 
 test.describe("Rooms", () => {
   test.use({ locale: "en-US" });
@@ -44,7 +44,9 @@ test.describe("Rooms", () => {
     await play(page, quest({}, [named("guild_create"), named("casino_room_create"), named("name_change")]));
     const form = (name: string) => page.locator("form", { has: page.getByRole("button", { name }) });
     await expect(form("Create guild").locator("label")).toHaveText("Guild name");
+    await openName(page, "Open a room");
     await expect(form("Open a room").locator("label")).toHaveText("Room name");
+    await openName(page, "Change name");
     await expect(form("Change name").locator("label")).toHaveText("Name");
   });
 
@@ -53,13 +55,18 @@ test.describe("Rooms", () => {
     const calls = await play(page, list, { [actionKey]: ok("pvp_create", list) });
     const form = (name: string) => page.locator("form", { has: page.getByRole("button", { name }) });
     await expect(form("Open a challenge").locator("select[name=stage_id] option")).toHaveText(["最弱逆襲", "怒羊牧場"]);
+    await openName(page, "Open a dungeon party");
     await expect(form("Open a dungeon party").locator("select[name=stage_id] option")).toHaveText(["地下迷宮"]);
+    await openName(page, "Open an arena");
     await expect(form("Open an arena").locator("select[name=stage] option")).toHaveText(["草原", "火山"]); // the original's select has no blank
     await expect(page.locator("#actions input[name=stage_id], #actions input[name=stage]")).toHaveCount(0);
 
+    await openName(page, "Open a challenge");
     await expect(form("Open a challenge").getByLabel("Challenge name")).toBeVisible();
+    await openName(page, "Open a dungeon party");
     await expect(form("Open a dungeon party").getByLabel("Party name")).toBeVisible();
     await expect(form("Open a dungeon party").getByLabel("Members")).toHaveValue("4");
+    await openName(page, "Open an arena");
     await expect(form("Open an arena").getByLabel("Bet")).toHaveValue("10");
     await expect(form("Open an arena").getByLabel("Members")).toHaveValue("8");
     const wins = form("Open an arena").getByLabel("Wins needed");
@@ -68,7 +75,7 @@ test.describe("Rooms", () => {
 
     await form("Open an arena").getByLabel("Arena name").fill("とうぎ");
     await form("Open an arena").locator("select[name=stage]").selectOption({ label: "火山" });
-    await page.getByRole("button", { name: "Open an arena" }).click();
+    await inForm(page, "Open an arena").click();
     await expect.poll(() => commands(calls)).toEqual([{ action: "pvp_create", params: { name: "とうぎ", stage: 3, bet: 10, max_members: 8, target_wins: 1 } }]);
   });
 
@@ -76,26 +83,36 @@ test.describe("Rooms", () => {
     const calls = await play(page, rooms, { [actionKey]: [ok("pvp_join", rooms), ok("gvg_join", rooms), ok("run_spectate", rooms), ok("sealing_join", rooms)] });
     await expect(page.locator("#actions [name=room_id], #actions [name=run_id]")).toHaveCount(0);
     const group = (name: string) => page.getByRole("group", { name });
+    await openName(page, "Join an arena");
     await expect(group("Join an arena").getByRole("button")).toHaveText(["あそび Bet 100G [1/2] あるじ"]);
+    await openName(page, "Join a guild battle");
     await expect(group("Join a guild battle").getByRole("button")).toHaveText(["せんそう [1/4] あるじ"]);
+    await openName(page, "Join a sealing battle");
     await expect(group("Join a sealing battle").getByRole("button")).toHaveText(["封印の間 [0/4]"]);
     // A full room allowing visitors and a started run are watched; a run closed to visitors is only listed, as 見学×.
+    await openName(page, "Watch");
     await expect(group("Watch").getByRole("button")).toHaveText(["ふかく 地下迷宮 [2/2] あるじ / なかま", "まんいん Bet 50G [2/2] あるじ / きゃく", "しれん 最弱逆襲 [2/4] あるじ / なかま"]);
     // A full lobby is never chosen for ＠さんか: it is watched or, closed to visitors, only listed.
+    await openName(page, "Choose");
     await expect(group("Choose").getByRole("button")).toHaveText(["あき 地下迷宮 [1/2] あるじ"]);
-    await expect(page.locator("#actions li")).toHaveText(["うちわ 地下迷宮 [2/2] あるじ / なかま (no visitors)", "ひみつ 最弱逆襲 [2/4] あるじ / なかま (no visitors)"]);
+    await expect(page.locator("#scene-details li")).toHaveText(["うちわ 地下迷宮 [2/2] あるじ / なかま (no visitors)", "ひみつ 最弱逆襲 [2/4] あるじ / なかま (no visitors)"]);
 
     const settle = () => expect(page.locator("#play-reload")).toBeEnabled();
+    await openName(page, "Join an arena");
     await group("Join an arena").getByLabel("Password for あそび").fill("secret");
     await group("Join an arena").getByRole("button").click();
     await settle();
+    await openName(page, "Join a guild battle");
     await group("Join a guild battle").getByRole("button").click();
     await settle();
+    await openName(page, "Watch");
     await group("Watch").getByRole("button", { name: /しれん/ }).click();
     await settle();
+    await openName(page, "Watch");
     await group("Watch").getByLabel("Password for ふかく").fill("door");
     await group("Watch").getByRole("button", { name: /ふかく/ }).click();
     await settle();
+    await openName(page, "Join a sealing battle");
     await group("Join a sealing battle").getByRole("button").click();
     await settle();
     expect(commands(calls)).toEqual([
@@ -110,6 +127,7 @@ test.describe("Rooms", () => {
   test("a stale row keeps the rejection with the refreshed list", async ({ page }) => {
     const gone = quest({ runs: [closed] });
     const calls = await play(page, rooms, { [actionKey]: { status: 422, json: { success: false, error: { code: "SPECTATE_NOT_ALLOWED", message: "x" }, context: gone } } });
+    await openName(page, "Watch");
     await page.getByRole("group", { name: "Watch" }).getByRole("button", { name: /しれん/ }).click();
     await expect(page.locator("#play-status")).not.toBeEmpty();
     await expect(page.getByRole("group", { name: "Watch" })).toHaveCount(0);

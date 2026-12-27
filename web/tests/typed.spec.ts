@@ -1,6 +1,6 @@
 // The box runs commands (docs/architecture/browser-client.md#commands-and-the-input-box). What each text means is command.spec.ts's; this is what the page then shows and sends.
 import { expect, test, type Page } from "@playwright/test";
-import { actionKey, commands, contextKey, offer, play, say, speakIn, town, type Action, type Context, type Reply } from "./support";
+import { actionKey, commands, contextKey, offer, play, say, speakIn, town, type Action, type Context, type Reply, openName } from "./support";
 
 test.use({ locale: "en-US" });
 
@@ -259,6 +259,7 @@ test("a listed thing is written into the box and bought only by sending", async 
   expect(commands(calls)).toEqual([]);
   await page.locator("#say [type=submit]").click();
   await expect(box(page)).toHaveValue("");
+  await openName(page, "いどう");
   await page.locator("#actions").getByRole("button", { name: "銀行" }).click(); // moving needs no second press
   await expect.poll(() => commands(calls)).toEqual([
     { action: "shop_purchase", params: { shop_type: "weapon", item_definition_id: "w2" } },
@@ -269,7 +270,7 @@ test("a listed thing is written into the box and bought only by sending", async 
 test("a command that cannot be taken back waits for the send button", async ({ page }) => {
   const leave = verb("だったい", offer("guild_leave", "だったい"), "guild");
   const calls = await enterPlay(page, { [actionKey]: done("guild_leave", shop([leave, say])) }, shop([leave, say]));
-  await page.locator("#actions").getByRole("button", { name: "だったい" }).click();
+  await page.locator("#names").getByRole("button", { name: "だったい" }).click();
   await expect(box(page)).toHaveValue("＠だったい");
   expect(commands(calls)).toEqual([]);
   await page.locator("#say [type=submit]").click();
@@ -375,6 +376,7 @@ test("a refresh keeps what was pressed and drops what is no longer offered", asy
     await read;
     await expect(page.locator("#play-reload")).toBeEnabled();
   };
+  await openName(page, "かう");
   await page.locator("#actions").getByRole("button", { name: /^竹の槍/ }).last().click();
   await refresh();
   await expect(hint(page)).toHaveText("送ると実行します。");

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { components } from "../src/api/schema.gen";
-import { login, signedIn, stubApi } from "./support";
+import { login, signedIn, stubApi, logOut } from "./support";
 
 type Character = components["schemas"]["PresenceCharacter"];
 
@@ -283,7 +283,7 @@ test.describe("entry notice freshness", () => {
     await page.goto("/");
     await expect(page.locator("#population")).toHaveClass(/error/);
     await login(page, "ゆうしゃ", "");
-    await page.getByRole("button", { name: "Log out" }).click();
+    await logOut(page);
     await expect(page.locator("#population")).toHaveText("Capacity 12 / 999");
     await expect(page.locator("#population")).not.toHaveClass(/error/);
     await expect(page.locator("#screenshot-feed > li")).toHaveText([/\[new\]/]);

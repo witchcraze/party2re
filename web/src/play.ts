@@ -1,11 +1,12 @@
 import { api, call, outcomeUnknown, type Failure } from "./api/client";
 import type { components } from "./api/schema.gen";
 import { aim, readText, toward, written, type Bound, type Offer, type Pick, type Reading, type Slot } from "./command";
-import { byId, element, named } from "./dom";
+import { byId, element, fill, named } from "./dom";
 import { t, translate, type EnglishKey, type Language, type MessageKey } from "./i18n";
 import { followLog, initLog, renderLog, resetLog } from "./log";
 import { characterItem, playerText, whoButton } from "./presence";
-import { viewOf, type Entry } from "./scenes";
+import { viewOf, type Entry, type SceneView } from "./scenes";
+import { byKind } from "./scenes/moves";
 import { offeredActionOf, resultLines, type Outcome } from "./scenes/run";
 import { tokenIssued } from "./tokens";
 
@@ -33,12 +34,14 @@ type Branch = { properties: Record<string, Property | false> };
 /** A schema condition on chosen values, where false tests that nothing is chosen; as an outcome, false removes an input. */
 type Condition = { if: Branch; then?: Branch; else?: Branch };
 /** A listed value: how it is printed with its facts, and the bare name it is typed by. */
-type Choice = { value: unknown; text: string; name: string };
+type Choice = { value: unknown; text: string; name: string; row?: unknown };
 /** One input of a command's form. Typed inputs may still list samples; the others take one of their choices. */
 type Input = { name: string; property: Property; required: boolean; choices?: Choice[]; typed: boolean };
 /** A drawn input and how to read it; a value read as undefined is omitted. */
 type Field = { node: HTMLElement; read: () => unknown };
 type Notice = { key: string; fallback?: string };
+/** A command name and what it opens. A command without inputs opens nothing: its name acts. */
+type Tab = { key: string; text: string; actions: Action[]; nodes: HTMLElement[]; act?: () => void };
 
 // Every command has an English label, and every command input and word-valued choice has a dictionary label
 // (en is held to ja's keys), so the type check fails before a raw schema name or Japanese command label reaches the UI.
@@ -77,11 +80,17 @@ let refreshEvery = 0; // the chosen 更新 interval in seconds
 let refreshAt = 0; // when the next automatic GET is due; each new context restarts it, as a page load did
 let poll: ReturnType<typeof setTimeout> | undefined;
 let tick: ReturnType<typeof setInterval> | undefined;
-const controls = new Map<Action, HTMLElement>(); // the drawn control of each offered command
+let tabs: Tab[] = []; // the command names of the drawn scene
+let facts: HTMLElement[] = []; // what the place says about itself, above whatever is open
+let pager: HTMLElement[] = []; // turns the pages of the place's own lists
+let open: string | undefined; // the opened name's key; kept while the action wait hides it
+const forms = new Map<string, { from: string; node: HTMLElement | undefined }>(); // drawn controls with what they were drawn from, so that a refresh keeps what was filled in
+let opening = ""; // what pressing a command's name wrote
 let drawn: { context: Context; language: Language; offer: Action | undefined } | undefined;
 let offered: string | undefined; // what the drawn controls were built from; unset to rebuild them
 let outcome: Outcome | undefined; // the last command's own result
-let shownPlace: string | undefined; // the place whose commands are drawn; another one starts at the top
+let shownPlace: string | undefined; // the place whose commands are drawn; another one starts over
+let shownSubject = ""; // and what is selected in it
 let told: { outcome: Outcome | undefined; language: Language } | undefined; // the result last drawn
 let commandsHere: Offer[] = []; // what the box can run now
 let bound: Bound | undefined; // what was chosen from a list for the text in the box
@@ -175,7 +184,8 @@ async function execute(action: string, params: Record<string, unknown>): Promise
   outcome = result.ok && !issue ? ({ action: result.data.action || action, result: result.data.result } as Outcome) : undefined;
   if (result.ok) {
     offered = undefined; // the command took effect, so its form starts over
-    if (asked?.action === action) write("");
+    for (const key of forms.keys()) if (key.startsWith(`${action} `)) forms.delete(key);
+    if (asked?.action === action || (opening && box().value === opening)) write("");
     if (result.data.context) {
       accept(result.data.context);
       notice = [];
@@ -223,7 +233,7 @@ async function deliver(action: Action | undefined, params: Record<string, unknow
 }
 
 /** The first thing to press or fill in for the text in the box. */
-const firstChoice = () => document.querySelector<HTMLElement>("#candidates button, #actions .asked :is(input, select, button)");
+const firstChoice = () => document.querySelector<HTMLElement>("#candidates button") ?? document.querySelector<HTMLElement>("#actions :is(input, select, button)");
 
 function submitBox(): void {
   const read = reading();
@@ -251,10 +261,13 @@ function choose({ bound: chosen }: Pick): void {
   else rest(read.kind === "missing");
 }
 
+/** A control outlives a refresh, so its command may be an equal copy of the one offered now. */
+const same = (a: Action, b: Action) => a === b || JSON.stringify(a) === JSON.stringify(b);
+
 /** A listed thing or a command without inputs was pressed. */
 function pressRow(action: Action, params: Record<string, unknown>, shown: string): void {
   const given = { ...params, ...action.params_template };
-  const offer = commandsHere.find((o) => sources.get(o) === action && o.slots && Object.entries(o.fixed).every(([name, value]) => given[name] === value));
+  const offer = commandsHere.find((o) => same(sources.get(o)!, action) && o.slots && Object.entries(o.fixed).every(([name, value]) => given[name] === value));
   if (!offer || atOnce(action)) return void execute(action.action, paramsOf(action, params));
   const chosen = written(offer, given, shown);
   write(chosen.text, chosen);
@@ -270,6 +283,43 @@ function dealings({ name, value }: { name: string; value?: string }, kind: strin
   const by = (...actions: string[]) => actions.flatMap((action) => commandsHere.find((o) => o.action === action) ?? []);
   const offers = foe ? (first ? [first] : []) : kind === "npc" ? by("npc_talk", "npc_inspect") : own ? by("player_inspect") : by("place_whisper", "player_inspect", "scene_home");
   return offers.map((offer) => toward(offer, { name, value }));
+}
+
+/** Words, a command inside them and one that is not known here are the player's own and stay. */
+function replaceable(): boolean {
+  const text = box().value;
+  const read = readText(text, commandsHere);
+  return !text.trim() || text === pressed || !(["speech", "held"].includes(read.kind) || (read.kind === "pick" && !read.picks.length && read.of === undefined));
+}
+
+/** Opens a command by its name, which is also written where one choice from the list completes it. */
+function pressTab(tab: Tab): void {
+  if (tab.act) return tab.act();
+  show(tab.key);
+  if (!replaceable()) return;
+  const [action] = tab.actions;
+  const offer = commandsHere.find((o) => sources.get(o) === action && !Object.keys(o.fixed).length && o.slots?.({}).length === 1);
+  opening = pressed = offer ? `＠${offer.names[0]}>` : "";
+  write(opening, offer && { text: opening, offer, params: {} });
+  if (offer && !matchMedia("(pointer: coarse)").matches) box().focus();
+}
+
+/** Shows one command's controls, or the place's facts alone. */
+function show(key: string | undefined): void {
+  const moved = open !== key;
+  open = key;
+  const tab = tabs.find((t) => t.key === key);
+  const aside = key === "move" || key === "more"; // not what the place itself is about
+  const panel = byId("actions");
+  fill(panel, [...(aside ? [] : facts), ...(tab?.nodes ?? []), ...(aside ? [] : pager)]);
+  for (const name of byId("names").querySelectorAll<HTMLElement>("[aria-pressed]")) {
+    name.setAttribute("aria-pressed", String(name.dataset.tab === key));
+    if (moved && name.dataset.tab === key) name.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+  byId("scene-details").hidden = aside;
+  byId("commands").classList.toggle("more", key === "more");
+  for (const node of panel.querySelectorAll("button")) node.disabled = busy;
+  if (moved) byId("commands").scrollTop = 0;
 }
 
 function pressWho({ name = "", value, kind = "" }: DOMStringMap): void {
@@ -290,9 +340,7 @@ function pressWho({ name = "", value, kind = "" }: DOMStringMap): void {
     write(chosen?.text ?? text, chosen);
     return rest(false);
   }
-  // Other words, a command inside them or one that is not known here are the player's own and stay.
-  const known = !["speech", "held"].includes(read.kind) && !(read.kind === "pick" && !read.picks.length && read.of === undefined);
-  if (text.trim() && text !== pressed && !known) return rest(false);
+  if (!replaceable()) return rest(false);
   const chosen = options[0];
   beside = chosen && { text: chosen.text, picks: options.map((option) => ({ text: `＠${option.offer.names[0]}`, name, bound: option })) };
   // During the wait nothing is offered; the box then says so.
@@ -327,7 +375,9 @@ function renderBox(): void {
   if (byId("say-hint").textContent !== hint) byId("say-hint").textContent = hint;
 
   if (beside && box().value !== beside.text) beside = undefined;
-  const picks = beside && read.kind !== "pick" ? beside.picks : read.kind === "pick" ? read.picks : [];
+  // A pressed name shows its command's own list, which typing on then narrows.
+  const listed = read.kind === "pick" && opening !== "" && box().value === opening && tabs.some((tab) => tab.key === open);
+  const picks = listed ? [] : beside && read.kind !== "pick" ? beside.picks : read.kind === "pick" ? read.picks : [];
   const aloud = spoken && (read.kind === "held" || (none && read.of === undefined));
   const shown = JSON.stringify([language, picks.map((pick) => [pick.text, pick.bound.text, pick.bound.params, beside && pick.bound === bound]), aloud]);
   const candidates = byId("candidates");
@@ -343,10 +393,9 @@ function renderBox(): void {
     );
   }
   asked = read.kind === "form" ? sources.get(read.offer) : undefined;
-  for (const [action, node] of controls) node.classList.toggle("asked", action === asked);
-  const panel = byId("commands");
-  panel.classList.toggle("picking", candidates.childElementCount > 0);
-  panel.classList.toggle("asking", asked !== undefined && controls.has(asked));
+  const form = asked && tabs.find((tab) => tab.actions.includes(asked!));
+  if (form && form.key !== open) show(form.key);
+  byId("commands").classList.toggle("picking", candidates.childElementCount > 0);
   byId("playing").classList.toggle("choosing", read.kind !== "empty" && read.kind !== "speech");
 
   const runs = read.kind !== "empty" && read.kind !== "speech";
@@ -404,7 +453,11 @@ export function closePlay(): void {
   told = shownPlace = undefined;
   resetLog(); // a left view keeps no whispers
   openMenu(false);
-  byId("actions").replaceChildren(); // a left view keeps no typed password
+  tabs = facts = pager = [];
+  show(undefined);
+  byId("names").replaceChildren();
+  forms.clear(); // a left view keeps no typed password
+  opening = shownSubject = "";
   lastSent = "";
   commandsHere = [];
   box().value = "";
@@ -416,7 +469,8 @@ export function initPlay(onRender: () => void, onSessionEnded: () => void): void
   render = onRender;
   sessionEnded = onSessionEnded;
   initLog();
-  byId("play-reload").addEventListener("click", () => void reload());
+  // The original's 更新 also counts as being here, which a plain read never does.
+  byId("play-reload").addEventListener("click", () => void (offerOf("presence_refresh") ? execute("presence_refresh", {}) : reload()));
   byId("menu-toggle").addEventListener("click", () => openMenu(byId("play-menu").hidden));
   // Its link back to play only closes the menu.
   byId("menu-top").addEventListener("click", () => openMenu(false));
@@ -590,7 +644,7 @@ function choicesOf(name: string, property: Property): Choice[] | undefined {
     for (const row of at(context, list.list)) {
       const value = list.value ? at(row, list.value)[0] : row;
       if (value === undefined || rows.has(value) || (property.enum && !property.enum.includes(value))) continue;
-      rows.set(value, { text: rowText(row, list, word(value)), name: rowName(row, list, word(value)) });
+      rows.set(value, { text: rowText(row, list, word(value)), name: rowName(row, list, word(value)), row });
     }
   }
   return [...rows].map(([value, row]) => ({ value, ...row }));
@@ -868,9 +922,7 @@ function control(action: Action): HTMLElement | undefined {
         return [input.name, { input, drawnFrom, field }];
       }),
     );
-    const nodes = [...[...fields.values()].flatMap(({ field }) => field?.node ?? []), send];
-    for (const node of [...form.children]) if (!nodes.includes(node as HTMLElement)) node.remove();
-    nodes.forEach((node, n) => form.children[n] !== node && form.insertBefore(node, form.children[n] ?? null));
+    fill(form, [...[...fields.values()].flatMap(({ field }) => field?.node ?? []), send]);
   };
   arrange(asked);
   // A required input the browser cannot render is left to the feature's own view.
@@ -898,11 +950,11 @@ function control(action: Action): HTMLElement | undefined {
 }
 
 /** One button per observed entry, as the original lists each item by name; a locked room's entry also asks its password. The offered template still wins. */
-function choices(id: string, entries: Entry[]): HTMLElement | undefined {
+function choices(bound: Map<string, HTMLElement>, id: string, entries: Entry[]): HTMLElement | undefined {
   const action = context!.available_actions.find((a) => a.action === id);
   if (!action || entries.length === 0) return undefined;
   const send = (params: Record<string, unknown>) => void execute(id, { ...params, ...action.params_template, ...("command_id" in action.params_schema.properties && { command_id: mint() }) });
-  const node = group(
+  const node = keep(`${id} rows`, [action, entries], () => group(
     translate(language, `action.${id}`, action.label),
     entries.map(([text, params, locked]) => {
       if (locked === undefined) return button(text, () => pressRow(action, params, text));
@@ -918,8 +970,8 @@ function choices(id: string, entries: Entry[]): HTMLElement | undefined {
       });
       return form;
     }),
-  );
-  controls.set(action, node);
+  ))!;
+  bound.set(id, node);
   return node;
 }
 
@@ -938,8 +990,197 @@ function previousPage(scene: Context["scene"]): HTMLElement | undefined {
   return button(t(language, "page.previous"), () => void readPage({ destination, offset: Math.max(0, page.offset - page.limit), limit: page.limit }));
 }
 
+// What can be done anywhere. Everything not named here or in moves is the place's own; choosing one product is not, as it shows nothing its list lacks.
+const asides = ["npc_talk", "npc_inspect", "place_whisper", "player_inspect", "place_screenshot", "rescue_request"];
+const isAside = (a: Action) => asides.includes(a.action) || (a.action === "scene_select" && a.params_template?.target_kind === "item");
+const moves = ["scene_back", "scene_enter", "scene_home"];
+
+/** Battle and Casino rooms replace the original's basic commands, for a spectator too; a sleeper keeps the logout button. */
+const mayLeave = ({ kind, location_id }: Context["scene"]) => location_id !== "spectate" && (kind !== "activity" || ["sleep", "scheduled"].includes(location_id));
+
+/** The control drawn earlier, with what the player filled in, unless what it is drawn from changed. */
+function keep(key: string, from: unknown, build: () => HTMLElement | undefined): HTMLElement | undefined {
+  const text = JSON.stringify([language, from]);
+  const old = forms.get(key);
+  if (old?.from === text) return old.node;
+  const node = build();
+  forms.set(key, { from: text, node });
+  return node;
+}
+
+/** Everything a command's control is drawn from: its schema, the rows it lists and the values it starts from. */
+function basis(action: Action): unknown {
+  const branches = ((action.params_schema.allOf ?? []) as Condition[]).flatMap(({ then, else: otherwise }) => [then, otherwise].flatMap((branch) => Object.entries(branch?.properties ?? {})));
+  const inputs = [...Object.entries(action.params_schema.properties as Record<string, Property>), ...branches].filter((input): input is [string, Property] => Boolean(input[1]));
+  return [action, inputs.map(([name, property]) => [choicesOf(name, property), startOf(property)])];
+}
+
+const drawnControl = (action: Action, special = false) => keep(`${action.action} ${special ? "special" : ""}`, basis(action), () => control(action));
+
+/** The place's goods as one table to compare: a name takes one of them, the last column several at once. */
+function goodsTable(one: Action, many: Action | undefined, columns: NonNullable<SceneView["goods"]>["columns"]): HTMLElement | undefined {
+  const input = inputsOf(one, {}).find((i) => i.choices?.length);
+  const batch = many && inputsOf(many, {}).find((i) => i.property.items && i.choices?.length);
+  if (!input && !batch) return undefined;
+  const line = batch?.property.items;
+  const key = line && keyOf(line)?.[0];
+  const count = key ? Object.entries(line!.properties!).find(([name]) => name !== key) : undefined;
+  const priced = [one, many].flatMap((action) => (action ? Object.values(action.params_schema.properties as Record<string, Property>) : []))
+    .flatMap((p) => [p, ...Object.values(p.items?.properties ?? {})]).flatMap((p) => (Array.isArray(p["x-source"]) ? p["x-source"] : [])).find((list): list is List => list !== "player" && Boolean(list.price))?.price;
+  const rows = [...new Map([...(input?.choices ?? []), ...(batch?.choices ?? [])].map((choice) => [choice.value, choice])).values()];
+  const cell = (content: string | HTMLElement, number = false) => {
+    const node = element("td");
+    node.append(content);
+    if (number) node.className = "number";
+    return node;
+  };
+  const lines: (() => unknown)[] = [];
+  const several = (choice: Choice): HTMLElement => {
+    if (!batch?.choices!.some(({ value }) => value === choice.value)) return cell("");
+    const field = element("input");
+    if (!count) {
+      const label = element("label");
+      Object.assign(field, { type: "checkbox" }).setAttribute("aria-label", choice.text);
+      lines.push(() => (field.checked ? choice.value : undefined));
+      label.append(field);
+      return cell(label);
+    }
+    const [name, { minimum = 1, maximum }] = count;
+    Object.assign(field, { type: "number", step: "1", min: String(minimum), max: String(maximum ?? ""), autocomplete: "off" }).setAttribute("aria-label", t(language, "play.quantityOf", { item: choice.name }));
+    lines.push(() => (field.value === "" ? undefined : { [key!]: choice.value, [name]: Number(field.value) }));
+    return cell(field);
+  };
+  const table = element("table");
+  const heads: MessageKey[] = ["record.item", ...(priced ? ["record.price" as const] : []), ...(columns?.(rows[0]!.row).map(([term]) => term) ?? []), ...(batch ? ["play.several" as const] : [])];
+  const head = element("tr");
+  head.append(...heads.map((term) => Object.assign(element("th", t(language, term)), { scope: "col" })));
+  const top = element("thead");
+  top.append(head);
+  const body = element("tbody");
+  body.append(
+    ...rows.map((choice) => {
+      const node = element("tr");
+      const name = Object.assign(element("th"), { scope: "row" });
+      const shown = named(choice.name, (choice.row as { quantity?: number }).quantity ?? 1);
+      name.append(input?.choices!.some(({ value }) => value === choice.value) ? button(shown, () => pressRow(one, { [input.name]: choice.value }, choice.name)) : shown);
+      const price = priced && (at(choice.row, priced.field)[0] as number | undefined);
+      node.append(name, ...(priced ? [cell(price === undefined ? "" : t(language, `unit.${priced.unit}`, { price }), true)] : []), ...(columns?.(choice.row).map(([, value]) => cell(String(value), true)) ?? []), ...(batch ? [several(choice)] : []));
+      return node;
+    }),
+  );
+  table.append(element("caption", actionLabel(input ? one : many!)), top, body);
+  if (!batch) return table;
+  const form = element("form");
+  form.className = "action goods";
+  form.append(table, button(actionLabel(many!)));
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const chosen = lines.map((read) => read()).filter((value) => value !== undefined);
+    if (chosen.length) void execute(many!.action, paramsOf(many!, { [batch.name]: chosen }));
+  });
+  return form;
+}
+
+/** Every destination in one list, by kind, with the present place marked. */
+function destinations(action: Action, here: string): HTMLElement | undefined {
+  const input = inputsOf(action, {}).find((i) => i.choices?.length);
+  if (!input) return undefined;
+  return group(
+    actionLabel(action),
+    byKind(input.choices!).map(([kind, places]) =>
+      group(
+        t(language, `play.move.${kind}`),
+        places.map(({ value, text }) => {
+          const node = button(text, () => pressRow(action, { [input.name]: value }, text));
+          if (value === here) node.setAttribute("aria-current", "location");
+          return node;
+        }),
+      ),
+    ),
+  );
+}
+
+/** Draws the command names, the place's own first, with what each one opens. A command this client does not know is the place's own. */
+function drawNames(scene: Context["scene"], view: SceneView, actions: Action[], extra: Action | undefined): void {
+  const bound = new Map<string, HTMLElement>(); // the lists that the scene draws itself
+  const rows = view.controls?.(scene, { language, choices: (id, entries) => choices(bound, id, entries) }) ?? [];
+  facts = rows.filter((node) => node !== undefined && ![...bound.values()].includes(node)) as HTMLElement[];
+  const find = (id: string) => actions.find((a) => a !== extra && a.action === id);
+  const goods = view.goods && find(view.goods.one) ? view.goods : undefined;
+  const plain = (action: Action) => !bound.has(action.action) && !view.bound?.includes(action.action) && inputsOf(action, {}).every((i) => !i.required && unlisted(i));
+  const act = (action: Action) => () => pressRow(action, {}, actionLabel(action));
+  const nodesOf = (action: Action) => {
+    if (goods?.one === action.action) {
+      const many = find(goods.many);
+      return [keep(`${many?.action ?? action.action} goods`, [basis(action), many && basis(many)], () => goodsTable(action, many, goods.columns))];
+    }
+    return [bound.get(action.action), view.bound?.includes(action.action) ? undefined : drawnControl(action, action === extra)];
+  };
+  const drawn = (nodes: (HTMLElement | undefined)[]) => nodes.filter((node) => node !== undefined);
+
+  const hidden = ["place_say", "presence_enter", "presence_refresh", "scene_page", ...(goods ? [goods.many] : [])];
+  const isMove = ({ action }: Action) => moves.includes(action) && !bound.has(action); // a district's houses are its own
+  const first = (action: Action) => (view.first?.includes(action.action) ? view.first.indexOf(action.action) : (view.first?.length ?? 0));
+  const own = actions
+    .filter((a) => a === extra || !(hidden.includes(a.action) || isMove(a) || isAside(a)))
+    .sort((a, b) => first(a) - first(b))
+    .flatMap((action): Tab[] => {
+      const key = action === extra ? `${action.action}+` : action.action;
+      const several = goods?.one === action.action ? find(goods.many) : undefined;
+      if (plain(action)) return [{ key, text: "", actions: [action], nodes: [], act: act(action) }];
+      const nodes = drawn(nodesOf(action));
+      return nodes.length ? [{ key, text: "", actions: several ? [action, several] : [action], nodes }] : [];
+    });
+  // The Japanese names are the ＠ names, unless two commands here share one.
+  const verbs = own.map(({ actions: [action] }) => (language === "ja" && action !== extra && !action!.verb.includes("{") ? action!.verb : ""));
+  own.forEach((tab, i) => (tab.text = verbs[i] && verbs.indexOf(verbs[i]!) === verbs.lastIndexOf(verbs[i]!) ? verbs[i]! : actionLabel(tab.actions[0]!)));
+
+  const going = moves.flatMap((id) => find(id) ?? []).filter(isMove);
+  const move = drawn(going.map((action) => (action.action === "scene_enter" ? destinations(action, scene.subject ? "" : scene.location_id) : drawnControl(action))));
+  const aside = asides.flatMap((id) => find(id) ?? []);
+  const picking = actions.filter((a) => a !== extra && isAside(a) && !asides.includes(a.action)).flatMap((action) => {
+    const fold = () => {
+      const node = control(action);
+      if (!node) return undefined;
+      const details = element("details");
+      details.append(element("summary", actionLabel(action)), node);
+      return details;
+    };
+    return keep(`${action.action} fold`, basis(action), fold) ?? [];
+  });
+  tabs = [
+    ...own,
+    ...(going.length === 1 && going[0]!.action === "scene_back" ? [{ key: "move", text: actionLabel(going[0]!), actions: going, nodes: [], act: act(going[0]!) }] : move.length ? [{ key: "move", text: (language === "ja" && find("scene_enter")?.verb) || actionLabel(find("scene_enter") ?? going[0]!), actions: going.filter((a) => a.action === "scene_enter"), nodes: move }] : []),
+  ];
+  const rest = [...drawn(aside.map((action) => drawnControl(action))), ...picking];
+  if (rest.length || mayLeave(scene)) tabs.push({ key: "more", text: t(language, "play.more"), actions: aside, nodes: rest });
+  const next = view.bound?.includes("scene_page") ? undefined : find("scene_page");
+  pager = drawn([previousPage(scene), next && button(actionLabel(next), () => pressRow(next, {}, actionLabel(next)))]);
+
+  const names = byId("names");
+  const focused = names.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.tab : undefined;
+  const strip = (some: Tab[]) => {
+    const node = element("div");
+    node.append(
+      ...some.map((tab) => {
+        const name = button(tab.text, () => pressTab(tab));
+        name.dataset.tab = tab.key;
+        if (!tab.act) {
+          name.setAttribute("aria-pressed", "false");
+          name.disabled = false; // opening sends nothing, so it never waits for a reply
+        }
+        return name;
+      }),
+    );
+    return node;
+  };
+  names.replaceChildren(strip(own), strip(tabs.slice(own.length)));
+  if (focused) names.querySelector<HTMLElement>(`[data-tab="${CSS.escape(focused)}"]`)?.focus();
+}
+
 function renderScene(scene: Context["scene"]): void {
   const view = viewOf(scene);
+  const place = `${scene.kind}/${scene.location_id}`;
   // Only a facility's default title is translated; a selected Home, room or store keeps its own.
   const key = scene.kind === "selection_unavailable" ? "play.unavailable" : `destination.${scene.location_id}`;
   const generic = scene.kind === "selection_unavailable" || scene.title === translate("ja", key, "");
@@ -955,14 +1196,14 @@ function renderScene(scene: Context["scene"]): void {
   const offers = JSON.stringify([language, scene.kind, scene.location_id, scene.data, context!.character.held, context!.available_actions, extra]);
   if (offers !== offered) {
     offered = offers;
-    controls.clear();
-    const own = view.controls?.(scene, { language, choices }) ?? [];
-    const generic = [...context!.available_actions.filter((a) => a.action !== "place_say" && !view.bound?.includes(a.action)), ...(extra ? [extra] : [])].map((action) => {
-      const node = control(action);
-      if (node) controls.set(action, node);
-      return node;
-    });
-    byId("actions").replaceChildren(...[...own, previousPage(scene), ...generic].filter((node) => node !== undefined));
+    const next = extra ? [...context!.available_actions, extra] : context!.available_actions;
+    const subject = JSON.stringify(scene.subject ?? null);
+    if (place !== shownPlace || subject !== shownSubject) {
+      forms.clear();
+      open = undefined;
+    }
+    shownSubject = subject;
+    drawNames(scene, view, next, extra);
     commandsHere = readCommands(context!.available_actions, extra);
     const kept = bound && rebind(bound);
     if (beside) {
@@ -974,12 +1215,22 @@ function renderScene(scene: Context["scene"]): void {
     }
     bound = kept;
   }
-  const place = `${scene.kind}/${scene.location_id}`;
   const moved = place !== shownPlace;
-  if (moved) byId("commands").scrollTop = 0;
   shownPlace = place;
   const details = view.details?.(scene, language, readPage) ?? [];
   byId("scene-details").replaceChildren(...details);
+  // The action wait hides most commands; what was open comes back at its end, and a place just entered opens then.
+  const gated = context!.character.action_wait_ms > 0 && (open !== undefined || tabs.length < 2);
+  if (!tabs.some((tab) => tab.key === open) && !gated) {
+    // The place opens on what it is for; with nothing of its own, on where to go next.
+    const own = tabs.filter((tab) => tab.key !== "move" && tab.key !== "more");
+    const move = tabs.find((tab) => tab.key === "move" && tab.nodes.length);
+    const idle = !own.length && !details.length && !pager.length && !facts.length;
+    const start = view.first?.[0] === "scene_enter" && move ? move : own.find((tab) => tab.nodes.length);
+    open = (start ?? (idle ? move ?? tabs.find((tab) => tab.nodes.length) : undefined))?.key;
+  }
+  show(open);
+  if (moved) byId("commands").scrollTop = 0;
   byId("playing").classList.toggle("detailed", details.length > 0); // more to read than to say
   const roster = view.roster?.(scene, language);
   byId("members").replaceChildren(...(roster?.members ?? scene.members.map(memberItem)));
@@ -1003,9 +1254,7 @@ export function renderPlay(current: Language): void {
   byId<HTMLButtonElement>("play-reload").disabled = busy;
   for (const option of byId<HTMLSelectElement>("play-refresh").options) option.text = option.value === "0" ? t(language, "play.refreshOff") : t(language, "play.seconds", { seconds: option.value });
   if (!context) return;
-  // Battle and Casino rooms replace the original's basic commands, for a spectator too; a sleeper keeps the logout button.
-  const { kind, location_id } = context.scene;
-  byId("logout").hidden = location_id === "spectate" || (kind === "activity" && !["sleep", "scheduled"].includes(location_id));
+  byId("logout").hidden = !mayLeave(context.scene);
   const offer = offeredActionOf(outcome);
   // Rebuilding only for a new observation keeps typed input across unrelated renders.
   if (drawn?.context !== context || drawn.language !== language || drawn.offer !== offer) {
@@ -1024,6 +1273,6 @@ export function renderPlay(current: Language): void {
     );
   }
   renderBox();
-  for (const node of document.querySelectorAll<HTMLButtonElement>("#actions button, #candidates button, #say button")) node.disabled = busy;
+  for (const node of document.querySelectorAll<HTMLButtonElement>("#names button:not([aria-pressed]), #actions button, #candidates button, #say button")) node.disabled = busy;
   renderTimers();
 }

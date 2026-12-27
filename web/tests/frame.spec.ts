@@ -1,6 +1,6 @@
 // The play screen's frame (docs/architecture/browser-client.md#play-screen): what stays in sight, and what a refresh must not disturb.
 import { expect, test, type Page } from "@playwright/test";
-import { actionKey, commands, contextKey, enter, login, play, say, town, type Context } from "./support";
+import { actionKey, commands, contextKey, enter, login, play, say, town, type Context, logOut } from "./support";
 
 test.use({ locale: "en-US" });
 
@@ -31,7 +31,7 @@ for (const [width, height] of [[360, 800], [768, 1024], [1280, 800], [360, 420],
   test(`status, place, newest line and box are in sight at ${width}×${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await play(page, place(30, 1, { name: "W".repeat(8), text: `${"W".repeat(480)} end` }));
-    for (const part of [page.locator("#playing-name"), page.locator("#status-list .vital").first(), page.locator("#scene-title"), box(page), page.getByRole("button", { name: "Say" }), page.getByRole("button", { name: "Bank" })]) {
+    for (const part of [page.locator("#playing-name"), page.locator("#status-list .vital").first(), page.locator("#scene-title"), box(page), page.getByRole("button", { name: "Say" }), height < 800 ? page.locator("#names").getByRole("button", { name: "Go to" }) : page.getByRole("button", { name: "Bank" })]) {
       await expect(part).toBeInViewport({ ratio: 0.5 });
     }
     expect((await page.locator(".band").boundingBox())!.height).toBeLessThan(height < 800 || width < 768 ? 70 : 110); // the band stays a band
@@ -171,7 +171,7 @@ test("signing out leaves no log behind, and signing in again starts at the newes
   await view.evaluate((node) => (node.scrollTop = 200));
   await refresh(page);
   await expect(page.locator("#log-new")).toBeVisible();
-  await page.getByRole("button", { name: "Log out" }).click();
+  await logOut(page);
   await expect(page.locator("#login-form")).toBeVisible();
   await expect(page.locator("#place-log li")).toHaveCount(0);
   await login(page, "ゆうしゃ", "");

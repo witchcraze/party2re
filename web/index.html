@@ -107,6 +107,7 @@
         </div>
         <section class="place" aria-labelledby="scene-title">
           <h3 id="scene-title"></h3>
+          <button type="button" id="play-reload" data-i18n="play.reload"></button>
           <ul id="foes" class="plain row" hidden></ul>
           <ul id="members" class="plain row" aria-labelledby="scene-title"></ul>
           <p id="scene-dialogue"></p>
@@ -119,10 +120,10 @@
         </section>
         <section id="commands" class="panel" aria-labelledby="commands-heading">
           <h3 id="commands-heading" class="visually-hidden" data-i18n="play.commands"></h3>
+          <div id="names" class="names" role="group" aria-labelledby="commands-heading"></div>
           <div id="candidates" class="choices" role="group" aria-labelledby="say-hint"></div>
           <div id="actions" class="commands"></div>
-          <button type="button" id="logout" data-i18n="playing.logout"></button>
-          <button type="button" id="play-reload" data-i18n="account.retry"></button>
+          <button type="button" id="logout" class="aside" data-i18n="playing.logout"></button>
           <div id="scene-details"></div>
         </section>
         <section id="play-menu" class="menu" hidden aria-labelledby="menu-heading">

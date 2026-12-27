@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { actionKey, back, commands, contextKey, count, offer, play, town, type Action, type Context, type Reply } from "./support";
+import { actionKey, back, commands, contextKey, count, offer, play, town, type Action, type Context, type Reply, openName } from "./support";
 
 test.describe("Shops and Depot", () => {
   test.use({ locale: "en-US" });
@@ -44,7 +44,11 @@ test.describe("Shops and Depot", () => {
   test("only a priced product shows its strength and weight", async ({ page }) => {
     const choose = offer("scene_select", "対象を選ぶ", { target_kind: { type: "string" }, target_id: { type: "string" } }, ["target_kind", "target_id"], { target_kind: "item" });
     await play(page, shop([product("weapon-02", "こんぼう", 50, 8, 6)], {}, 120, [choose]));
-    await expect(page.getByRole("group", { name: "Buy" }).getByRole("button")).toHaveText(["こんぼう 50G Strength 8 Weight 6"]);
+    await expect(goods(page).getByRole("row")).toHaveText([/^Item\s*Price\s*Strength\s*Weight$/, /^こんぼう\s*50G\s*8\s*6$/]);
+    // Choosing a product alone shows nothing more, so it waits among the rest, folded.
+    await openName(page, "More");
+    await expect(page.getByRole("group", { name: "Choose" })).toBeHidden();
+    await page.locator("summary", { hasText: "Choose" }).click();
     await expect(page.getByRole("group", { name: "Choose" }).getByRole("button")).toHaveText(["こんぼう"]);
   });
 
@@ -73,6 +77,8 @@ test.describe("Shops and Depot", () => {
       ? { success: false, error: { code, message: "x" }, context, ...(context ? {} : { context_error: { code: "CONTEXT_REFRESH_FAILED", message: "x" } }) }
       : { success: true, action, result: {}, context, ...(context ? {} : { context_error: { code: "CONTEXT_REFRESH_FAILED", message: "x" } }) },
   });
+  /** The one list of a shop's goods, or of what can be sold. */
+  const goods = (page: Page) => page.getByRole("table");
   const settled = (page: Page) => expect(page.locator("#play-reload")).toBeEnabled();
 
   test("a later Depot page leads back to the rows before it, even once its last item is withdrawn", async ({ page }) => {
@@ -103,13 +109,14 @@ test.describe("Shops and Depot", () => {
     const after = shop([product("weapon-02", "こんぼう", 50)], { weapon: club }, 70);
     const calls = await play(page, before, { [actionKey]: [reply("shop_purchase", after), reply("shop_sell", before)] });
     await expect(page.locator("#scene-title")).toHaveText("Weapon Shop");
-    await expect(page.getByRole("group", { name: "Buy" }).getByRole("button")).toHaveText(["こんぼう 50G Strength 8 Weight 6"]);
+    await expect(goods(page).getByRole("row").nth(1)).toHaveText(/^こんぼう\s*50G\s*8\s*6$/);
     await expect(page.getByRole("group", { name: "Sell" })).toHaveCount(0); // nothing in the shop's hand
     await expect(page.locator("#actions input")).toHaveCount(0);
 
-    await page.getByRole("button", { name: "こんぼう 50G" }).click();
+    await page.getByRole("button", { name: "こんぼう" }).click();
     await expect(page.locator("#status-list dd").nth(3)).toHaveText("70G");
     await expect(page.locator("#status-list dd").nth(7)).toHaveText("こんぼう");
+    await openName(page, "Sell");
     await page.getByRole("group", { name: "Sell" }).getByRole("button", { name: "こんぼう 25G" }).click();
     await expect(page.locator("#status-list dd").nth(7)).toHaveText("None");
     expect(commands(calls)).toEqual([
@@ -125,14 +132,14 @@ test.describe("Shops and Depot", () => {
       [actionKey]: [reply("shop_purchase", restocked, 404, "SHOP_ITEM_NOT_FOUND"), reply("shop_purchase", null, 400, "SHOP_INSUFFICIENT_FUNDS")],
       [contextKey]: [{ status: 500, json: { error: { code: "INTERNAL_SERVER_ERROR", message: "x" } } }],
     });
-    await page.getByRole("button", { name: "こんぼう 50G" }).click();
+    await page.getByRole("button", { name: "こんぼう" }).click();
     await expect(page.locator("#play-status")).toHaveText("That item is not sold here.");
-    await expect(page.getByRole("group", { name: "Buy" }).getByRole("button")).toHaveText(["てつのやり 80G Strength 0 Weight 0"]); // an omitted value is 0
+    await expect(goods(page).getByRole("row").nth(1)).toHaveText(/^てつのやり\s*80G\s*0\s*0$/); // an omitted value is 0
     // A rejection whose refresh failed is read by GET; the failed read keeps the rejection and the last scene.
-    await page.getByRole("button", { name: "てつのやり 80G" }).click();
+    await page.getByRole("button", { name: "てつのやり" }).click();
     await expect(page.locator("#play-status")).toContainText("You do not have enough gold.");
     await expect(page.locator("#play-status")).toContainText("Could not load the game state.");
-    await expect(page.getByRole("button", { name: "てつのやり 80G" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "てつのやり" })).toBeEnabled();
     expect(commands(calls)).toHaveLength(2);
     expect(count(calls, contextKey)).toBe(1);
   });
@@ -150,6 +157,7 @@ test.describe("Shops and Depot", () => {
     await page.getByRole("group", { name: "Deposit" }).getByRole("button", { name: "こんぼう" }).click();
     await expect(page.locator("#actions p")).toHaveText("Stored: 1 / 5");
     await expect(page.locator("#status-list dd").nth(7)).toHaveText("None");
+    await openName(page, "Withdraw");
     await page.getByRole("group", { name: "Withdraw" }).getByRole("button", { name: "こんぼう" }).click();
     await expect(page.locator("#status-list dd").nth(7)).toHaveText("こんぼう");
     expect(commands(calls)).toEqual([
@@ -161,9 +169,11 @@ test.describe("Shops and Depot", () => {
   test("a full Depot keeps the rejection, and held gold is collected without an item", async ({ page }) => {
     const full = depot([1, 2, 3, 4, 5].map((n) => ({ id: `s-${n}`, definition_id: "item-001", name: "やくそう", quantity: 1, enhancement_level: 0, payout: 4 })), { weapon: club }, [{ amount: 300, source: "depot_transfer", sender_name: "Ann" }]);
     const calls = await play(page, full, { [actionKey]: [reply("depot_deposit", full, 400, "DEPOT_FULL"), reply("depot_withdraw", full)] });
+    await openName(page, "Deposit");
     await page.getByRole("group", { name: "Deposit" }).getByRole("button", { name: "こんぼう" }).click();
     await expect(page.locator("#play-status")).toHaveText("The Depot is full.");
     await settled(page);
+    await openName(page, "Withdraw");
     await page.getByRole("button", { name: "Collect held gold" }).click();
     await expect(page.locator("#play-status")).toBeEmpty();
     expect(commands(calls)).toEqual([
@@ -181,12 +191,12 @@ test.describe("Shops and Depot", () => {
     const actions = [sellStored, sellBatch];
     const after = depot([rows[2]!], {}, [], { actions });
     const calls = await play(page, depot(rows, {}, [], { actions }), { [actionKey]: [reply("depot_sell", depot(rows.slice(1), {}, [], { actions })), reply("depot_sell_batch", after)] });
-    const one = page.getByRole("group", { name: "Sell", exact: true });
-    await expect(one.getByRole("button")).toHaveText(["こんぼう 25G", "やくそう ×3 12G", "lost"]); // a row without a value is listed by name alone
-    await one.getByRole("button", { name: "こんぼう 25G" }).click();
+    await openName(page, "Sell");
+    await expect(goods(page).getByRole("row")).toHaveText([/^Item\s*Price\s*Several$/, /^こんぼう\s*25G$/, /^やくそう ×3\s*12G$/, /^lost$/]); // a row without a value is listed by name alone
+    await goods(page).getByRole("button", { name: "こんぼう" }).click();
     await expect(page.locator("#actions p")).toHaveText("Stored: 2 / 5");
 
-    const batch = page.getByRole("group", { name: "Sell several" });
+    const batch = goods(page);
     await expect(batch.getByRole("checkbox")).toHaveCount(2);
     await page.getByRole("button", { name: "Sell several" }).click(); // nothing checked sends nothing
     await batch.getByLabel("やくそう ×3 12G").check();
@@ -206,12 +216,12 @@ test.describe("Shops and Depot", () => {
       [actionKey]: [reply("depot_sell_batch", null, 404, "DEPOT_ITEM_NOT_FOUND")],
       [contextKey]: [{ status: 200, json: depot([], {}, [], { actions }) }],
     });
-    await page.getByRole("group", { name: "Sell several" }).getByLabel("こんぼう 25G").check();
+    await openName(page, "Sell");
+    await goods(page).getByLabel("こんぼう 25G").check();
     await page.getByRole("button", { name: "Sell several" }).click();
     await expect(page.locator("#actions p")).toHaveText("Stored: 0 / 5");
     await expect(page.locator("#play-status")).not.toBeEmpty();
-    await expect(page.getByRole("group", { name: "Sell", exact: true })).toHaveCount(0);
-    await expect(page.getByRole("group", { name: "Sell several" })).toHaveCount(0);
+    await expect(goods(page)).toHaveCount(0);
     expect(commands(calls)).toHaveLength(1);
     expect(count(calls, contextKey)).toBe(1);
   });
@@ -221,6 +231,7 @@ test.describe("Shops and Depot", () => {
     const calls = await play(page, before, { [actionKey]: [reply("depot_send_item", depot([], { item: herb }, [], { actions: [send] }))] });
     await expect(page.locator("#actions p")).toHaveText("Stored: 0 / 5 / Expanded 2 times");
     const form = page.locator("form.action", { has: page.getByRole("button", { name: "Send" }) });
+    await openName(page, "Send");
     await expect(form.getByLabel("Item").locator("option")).toHaveText(["こんぼう", "やくそう ×3"]);
     await form.getByLabel("Item").selectOption({ label: "やくそう ×3" });
     await form.getByLabel("To").fill("なかま");
@@ -239,12 +250,11 @@ test.describe("Shops and Depot", () => {
   test("batch-listed products are bought together, each in its own quantity", async ({ page }) => {
     const catalog = [product("weapon-02", "こんぼう", 50), product("weapon-03", "どうのつるぎ", 100), product("weapon-04", "てつのやり", 80)];
     const calls = await play(page, shop(catalog, {}, 500, [buyBatch], catalog.slice(0, 2)), { [actionKey]: [reply("shop_batch_purchase", shop(catalog, {}, 300, [buyBatch], catalog.slice(0, 2)))] });
-    const batch = page.getByRole("group", { name: "Buy several" });
-    await expect(batch.getByRole("checkbox")).toHaveCount(2); // a product the batch listing filters out is not offered
-    await expect(batch.getByLabel("Quantity of こんぼう 50G")).toBeDisabled();
-    await batch.getByRole("checkbox", { name: "こんぼう 50G" }).check();
-    await batch.getByLabel("Quantity of こんぼう 50G").fill("2");
-    await batch.getByRole("checkbox", { name: "どうのつるぎ 100G" }).check();
+    await expect(goods(page).getByRole("button")).toHaveText(["こんぼう", "どうのつるぎ", "てつのやり"]);
+    await expect(goods(page).getByRole("spinbutton")).toHaveCount(2); // a product the batch listing filters out is only bought alone
+    await page.getByRole("button", { name: "Buy several" }).click(); // no quantity sends nothing
+    await goods(page).getByLabel("Quantity of こんぼう").fill("2");
+    await goods(page).getByLabel("Quantity of どうのつるぎ").fill("1");
     await page.getByRole("button", { name: "Buy several" }).click();
     await expect(page.locator("#status-list dd").nth(3)).toHaveText("300G");
     expect(commands(calls)).toEqual([

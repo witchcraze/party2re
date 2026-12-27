@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { actionKey, back, commands, contextKey, offer, play, questList, town, type Action, type Context, type Reply, speakIn } from "./support";
+import { actionKey, back, commands, contextKey, offer, play, questList, town, type Action, type Context, type Reply, speakIn, inForm, openName } from "./support";
 
 test.describe("Battle screen", () => {
   test.use({ locale: "en-US" });
@@ -75,12 +75,12 @@ test.describe("Battle screen", () => {
       await expect(row(page, "CMP")).toHaveText("2 / 8");
       await page.locator("#actions select[name=operation]").selectOption("attack");
       await page.locator("#actions select[name=target_id]").selectOption("foe");
-      await page.getByRole("button", { name: "Act" }).click();
+      await inForm(page, "Act").click();
       await expect(page.locator("#play-reload")).toBeEnabled();
       await page.getByRole("button", { name: "Flee" }).click();
       await expect(row(page, "CMP")).toHaveCount(0); // a spectator has no header of its own
       await shown();
-      await page.locator("#actions button").click();
+      await page.getByRole("button", { name: "Back" }).click();
       await expect(page.locator("#scene-title")).toHaveText("Adventuring Parties");
       await expect(page.locator("#play-result li")).toHaveText(["シチューが届きました。"]);
       expect(commands(calls).map((c) => c.action)).toEqual(["run_operation", "run_exit", "scene_back"]);
@@ -115,7 +115,7 @@ test.describe("Battle screen", () => {
     await page.locator("[name=follow_up_operation]").selectOption("attack");
     await page.locator("[name=operation]").selectOption("attack");
     await expect(followUp).toHaveCount(0); // and what was chosen there is not sent
-    await page.getByRole("button", { name: "Act" }).click();
+    await inForm(page, "Act").click();
     await expect.poll(() => commands(calls).map((c) => c.params)).toEqual([{ run_id: "run-1", version: 1, command_id: expect.any(String), operation: "attack", second_operation: "attack", input: "ことば" }]);
   });
 
@@ -129,7 +129,7 @@ test.describe("Battle screen", () => {
     await expect(page.locator("select[name=input] option")).toHaveText(["", "戦士", "魔法使い"]);
     await expect(page.locator("[name=target_id]")).toHaveCount(0);
     await page.locator("select[name=input]").selectOption({ label: "魔法使い" });
-    await page.getByRole("button", { name: "Act" }).click();
+    await inForm(page, "Act").click();
     await expect.poll(() => commands(calls).map((c) => c.params)).toEqual([{ run_id: "run-1", version: 1, command_id: expect.any(String), operation: "magic", input: "job-06" }]);
   });
 
@@ -319,6 +319,7 @@ test.describe("Battle screen", () => {
     const { number, press, calls } = await watch(page, replayAt(1, 20), [{ status: 200, json: { success: true, action: "scene_back", result: {}, context: town() } }]);
     await number.fill("20");
     await press("Start");
+    await openName(page, "Go to");
     await page.getByRole("button", { name: "Back" }).click();
     await expect(page.locator("#scene-details")).toBeEmpty();
     await page.clock.runFor(30_000);
