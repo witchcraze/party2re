@@ -1,6 +1,7 @@
 package runhost
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"time"
@@ -81,7 +82,9 @@ func (r *State) QuestRoom() QuestRoom {
 	}
 	return QuestRoom{
 		RoomID: roomID, AllowSpectators: a.AllowSpectators, HasPassword: a.PasswordHash != "",
-		Name: a.Name, Speed: a.Speed, StageID: a.StageID, Mode: r.Mode, NeedJoin: a.NeedJoin, Round: r.Round,
+		Name: a.Name, Speed: a.Speed, StageID: r.stageID(), Mode: r.Mode, NeedJoin: a.NeedJoin, Round: r.Round,
 		LeaderName: names[r.LeaderID], MemberNames: members, MaxMembers: a.MaxMembers, Bet: a.Bet,
 	}
 }
+
+func (r *State) stageID() string { return cmp.Or(r.StageID, r.Admission.StageID) }

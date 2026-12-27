@@ -112,7 +112,7 @@ func questRouter(t *testing.T, f *gatewayFixture, store *gatewayNavigationStore,
 				return err == nil, err
 			}},
 	))
-	opts = append([]Option{WithNormalRuns(&runStub{t: t}), WithParty(lobbies), WithQuestStages(questStageStub{{ID: "stage-00", Name: "はじまりの森"}}), WithPlayerContext(service)}, opts...)
+	opts = append([]Option{WithNormalRuns(&runStub{t: t}), WithParty(lobbies), WithQuestStages(questStageStub{{ID: "stage-00", Name: "はじまりの森"}, {ID: "stage-15", Name: "鏡の世界"}}), WithPlayerContext(service)}, opts...)
 	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, navigationShopService{}, opts...)
 	if err != nil {
 		t.Fatal(err)
@@ -141,7 +141,7 @@ func TestQuestSceneListsLobbiesAndCreatesOrJoins(t *testing.T) {
 	store.selection = quest
 	status, obs := navigationGET(t, router)
 	data := decodeSceneData[QuestSceneData](t, obs)
-	if status != 200 || obs.Scene.LocationID != "quest" || len(data.Stages) != 1 || data.Stages[0].ID != "stage-00" || len(data.Parties) != 2 ||
+	if status != 200 || obs.Scene.LocationID != "quest" || len(data.Stages) != 2 || data.Stages[0].ID != "stage-00" || len(data.Parties) != 2 ||
 		!slices.Equal(data.Parties[0].MemberNames, []string{"Lead", "Ally"}) || data.Parties[0].SelectParams == nil || *data.Parties[0].SelectParams != (playercontext.Subject{Kind: "party", ID: "open"}) || data.Parties[1].SelectParams != nil {
 		t.Fatalf("quest scene: %d %+v", status, data)
 	}
@@ -292,6 +292,7 @@ func TestQuestSceneListsRunsAndPvPGvGRooms(t *testing.T) {
 	f, store := newGatewayFixture(t), &gatewayNavigationStore{}
 	lobbies := &partyLobbyStub{parties: []party.PartySummary{{ID: "open", Name: "Open", MemberNames: []string{"Lead"}, CurrentMembers: 1, MaxMembers: 4, Status: party.StatusRecruiting}}}
 	run := runhost.QuestRoom{Name: "Run", Speed: 3, StageID: "stage-00", Round: 2, LeaderName: "Lead", MemberNames: []string{"Lead", "Ally"}, MaxMembers: 4}
+	traveledRun := runhost.QuestRoom{Name: "Mirror", Speed: 3, StageID: "stage-15", Round: 1, LeaderName: "Lead", MemberNames: []string{"Lead"}, MaxMembers: 1}
 	arena := pvp.RoomSummary{ID: "arena", Name: "Arena", LeaderName: "Duel", MemberNames: []string{"Duel"}, CurrentMembers: 1, MaxMembers: 8, Bet: 10, NeedJoin: "joblv_3_u", Status: pvp.StatusRecruiting}
 	guildBattle := gvg.RoomSummary{ID: "gvg", Name: "Siege", LeaderName: "Guild", MemberNames: []string{"Guild"}, CurrentMembers: 1, MaxMembers: 8, Status: gvg.StatusRecruiting}
 	dungeonRun := runhost.QuestRoom{Name: "Cave", StageID: "native-map-1", Round: 1, LeaderName: "Delve", MemberNames: []string{"Delve"}, MaxMembers: 4}
@@ -300,7 +301,7 @@ func TestQuestSceneListsRunsAndPvPGvGRooms(t *testing.T) {
 	gvgRun := runhost.QuestRoom{Name: "War", StageID: "0", Round: 1, LeaderName: "Lord", MemberNames: []string{"Lord", "Foe"}, MaxMembers: 8}
 	removedStageRun := runhost.QuestRoom{Name: "Gone", StageID: "removed", MemberNames: []string{"Lead"}}
 	h, quest := questRouter(t, f, store, lobbies,
-		WithNormalRuns(&runStub{t: t, rooms: []runhost.QuestRoom{run, removedStageRun}}),
+		WithNormalRuns(&runStub{t: t, rooms: []runhost.QuestRoom{run, traveledRun, removedStageRun}}),
 		WithDungeon(dungeonQuotaStub{&runStub{t: t, rooms: []runhost.QuestRoom{dungeonRun}}}),
 		WithChallenge(challengeRunStub{ChallengeService: questTierStub{}, runs: &runStub{t: t, rooms: []runhost.QuestRoom{challengeRun}}}),
 		WithPvPRuns(&runStub{t: t, rooms: []runhost.QuestRoom{pvpRun}}), WithGvGRuns(&runStub{t: t, rooms: []runhost.QuestRoom{gvgRun}}),
@@ -309,7 +310,7 @@ func TestQuestSceneListsRunsAndPvPGvGRooms(t *testing.T) {
 	status, obs := navigationGET(t, h.Router())
 	data := decodeSceneData[QuestSceneData](t, obs)
 	wantRuns := []QuestRun{
-		{QuestRoom: run, Kind: "normal", StageName: "はじまりの森"}, {QuestRoom: removedStageRun, Kind: "normal"},
+		{QuestRoom: run, Kind: "normal", StageName: "はじまりの森"}, {QuestRoom: traveledRun, Kind: "normal", StageName: "鏡の世界"}, {QuestRoom: removedStageRun, Kind: "normal"},
 		{QuestRoom: dungeonRun, Kind: "dungeon", StageName: "洞窟"}, {QuestRoom: challengeRun, Kind: "challenge", StageName: "Novice"},
 		{QuestRoom: pvpRun, Kind: "pvp"}, {QuestRoom: gvgRun, Kind: "gvg"},
 	}

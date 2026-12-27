@@ -23,6 +23,7 @@ func TestStoredToolTravelThroughJob50(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			s, r, _, _ := travelFixture(t)
 			r.Mode = tc.mode
+			r.Admission.StageID = "stage-00"
 			for i := range r.Battle.Actors {
 				r.Battle.Actors[i].TeamID = "party"
 			}
@@ -42,8 +43,8 @@ func TestStoredToolTravelThroughJob50(t *testing.T) {
 			if err := r.Battle.ApplyInvocations(&f, d.Invocations, ops, s.cfg.RNG); err != nil {
 				t.Fatal(err)
 			}
-			if r.Stage.ID != tc.stage || f.Assets.StoredOutcomes[0].Result != tc.result || transition.Consume || !r.Battle.StoredToolHistory["party"]["item-066"] {
-				t.Fatal(r.Stage.ID, f.Assets.StoredOutcomes, transition, r.Battle.StoredToolHistory)
+			if r.Stage.ID != tc.stage || r.QuestRoom().StageID != tc.stage || r.Admission.StageID != "stage-00" || f.Assets.StoredOutcomes[0].Result != tc.result || transition.Consume || !r.Battle.StoredToolHistory["party"]["item-066"] {
+				t.Fatal(r.Stage.ID, r.QuestRoom().StageID, r.Admission.StageID, f.Assets.StoredOutcomes, transition, r.Battle.StoredToolHistory)
 			}
 		})
 	}

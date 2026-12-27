@@ -100,3 +100,38 @@ func TestSpectatingKeepsPlayerRoomAdmission(t *testing.T) {
 		t.Fatalf("observing the run kind: %+v, %v", view, err)
 	}
 }
+
+func TestPublicViewsPreferCurrentStageOverAdmission(t *testing.T) {
+	ctx := context.Background()
+	t0 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	traveled := State{
+		ID: "traveled", Kind: "normal", StageID: "stage-15", Round: 1,
+		Admission: Admission{Name: "Mirror", Speed: 3, StageID: "stage-00", MaxMembers: 1, AllowSpectators: true},
+		LeaderID:  "a", Roster: []string{"a"}, StartedAt: t0.Add(time.Minute),
+		Battle: corebattle.LifetimeState{Actors: []corebattle.LifetimeActor{roomActor("a", "Ann")}},
+	}
+	untraveled := State{
+		ID: "untraveled", Kind: "normal", Round: 2,
+		Admission: Admission{Name: "Forest", Speed: 3, StageID: "stage-00", MaxMembers: 1, AllowSpectators: true},
+		LeaderID:  "b", Roster: []string{"b"}, StartedAt: t0,
+		Battle: corebattle.LifetimeState{Actors: []corebattle.LifetimeActor{roomActor("b", "Bob")}},
+	}
+	store := &roomRunStore{runs: []State{untraveled, traveled}}
+	s := &Service[testRun, *testRun]{cfg: Config[testRun]{Kind: "normal", Store: store}}
+	rooms, err := s.ListQuestRooms(ctx)
+	if err != nil || len(rooms) != 2 || rooms[0].StageID != "stage-15" || rooms[1].StageID != "stage-00" {
+		t.Fatalf("quest rooms: %+v err=%v", rooms, err)
+	}
+	for _, tc := range []struct{ roomID, wantStage string }{
+		{"traveled", "stage-15"},
+		{"untraveled", "stage-00"},
+	} {
+		view, err := s.SpectateRoom(ctx, "watcher", tc.roomID)
+		if err != nil || view == nil || view.StageID != tc.wantStage {
+			t.Fatalf("spectate %s: %+v err=%v", tc.roomID, view, err)
+		}
+	}
+	if traveled.Admission.StageID != "stage-00" {
+		t.Fatalf("admission stage mutated: %q", traveled.Admission.StageID)
+	}
+}

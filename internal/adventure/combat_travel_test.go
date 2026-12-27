@@ -104,15 +104,19 @@ func TestCombatTravelCoordinatesAndNoEffect(t *testing.T) {
 				if erased := slices.Contains(kinds, corebattle.NarrateErased); len(kinds) == 0 || kinds[0] != travelKinds[tc.tool] || erased != want083 {
 					t.Fatal("wrong travel text", kinds)
 				}
-				if r.Stage.ID != tc.stage || r.Round != tc.want || !result.Consume {
-					t.Fatal(r.Stage.ID, r.Round, result)
+				wantStageID := ""
+				if travelStage(tc.tool, tc.input) != "" {
+					wantStageID = tc.stage
+				}
+				if r.Stage.ID != tc.stage || r.StageID != wantStageID || r.Round != tc.want || !result.Consume {
+					t.Fatal(r.Stage.ID, r.StageID, r.Round, result)
 				}
 				// Only coordinates change, even with no effect, living enemies or floor0 nonleader use.
 				var want NormalRun
 				if err := json.Unmarshal(before, &want); err != nil {
 					t.Fatal(err)
 				}
-				want.Stage, want.Round = r.Stage, tc.want
+				want.Stage, want.StageID, want.Round = r.Stage, wantStageID, tc.want
 				got, _ := json.Marshal(r)
 				expected, _ := json.Marshal(want)
 				if string(got) != string(expected) || rng.calls != 0 {

@@ -180,6 +180,7 @@ func (s *NormalRunService) applyCombatTravel(ctx context.Context, r *NormalRun, 
 			return combatTravelTransition{}, err
 		}
 		r.Stage = destination
+		r.StageID = destination.ID
 		r.Round = 1
 		narrate(stageTravel(tool, destination.Name))
 		return t, nil
