@@ -25,6 +25,9 @@ let notice: string[] = [];
 let render = (): void => {};
 let refreshTop = async (): Promise<void> => {};
 
+/** The play screen fills the window, unless a public page is open over it. */
+export const isPlaying = (): boolean => view.kind === "playing";
+
 /** The original's game pages replace the top page and its online list. */
 export function isSignedIn(): boolean {
   return view.kind === "playing" || view.kind === "registered";

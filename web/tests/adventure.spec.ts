@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Request } from "@playwright/test";
-import { actionKey, back, commands, contextKey, count, entered, login, offer, play, questList, signedIn, stubApi, town, type Context, type Reply } from "./support";
+import { actionKey, back, commands, contextKey, count, entered, login, offer, play, questList, signedIn, stubApi, town, type Context, type Reply, speakIn } from "./support";
 
 test.describe("Adventure", () => {
   test.use({ locale: "en-US" });
@@ -178,7 +178,7 @@ test.describe("Adventure", () => {
       battle_summary: { total_damage: 140, max_damage: 90, ko_count: 0, defeated_monsters: [], experience: 25, gold: 21, crystals: 1, duration_seconds: 45 },
     });
     await play(page, run(3, advance), { [actionKey]: [ok("run_exit", summaryExit, quest())] });
-    await page.getByRole("button", { name: "日本語" }).click();
+    await speakIn(page, "日本語");
     await page.getByRole("button", { name: "にげる" }).click();
     await expect(page.locator("#play-result li")).toHaveText([
       "戦闘から離脱しました。",
@@ -208,7 +208,7 @@ test.describe("Adventure", () => {
     });
     await page.getByRole("button", { name: "Act" }).click();
     await expect(page.locator("#play-result li")).toHaveText(["Could not act because of paralysis."]);
-    await page.getByRole("button", { name: "日本語" }).click();
+    await speakIn(page, "日本語");
     await expect(page.locator("#play-result li")).toHaveText(["麻痺のため行動できなかった"]);
     await page.getByRole("button", { name: "行動する" }).click();
     await expect(page.locator("#play-result li")).toHaveText(["petrifyのため行動できなかった"]); // an unlisted status keeps its id

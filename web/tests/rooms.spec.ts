@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { actionKey, back, commands, offer, play, questList, town, type Action, type Context, type Reply } from "./support";
+import { actionKey, back, commands, offer, play, questList, town, type Action, type Context, type Reply, speakIn } from "./support";
 
 test.describe("Rooms", () => {
   test.use({ locale: "en-US" });
@@ -166,7 +166,7 @@ test.describe("Rooms", () => {
     await play(page, view, {
       [actionKey]: cases.map(([status, code, message]) => ({ status, json: { success: false, error: { code, message }, context: view } })),
     });
-    await page.getByRole("button", { name: "日本語" }).click();
+    await speakIn(page, "日本語");
     for (const [, , , expected] of cases) {
       await page.getByRole("button", { name: /せんそう/ }).click();
       await expect(page.locator("#play-status")).toHaveText(expected);

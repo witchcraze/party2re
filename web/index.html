@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <!-- The page's resource policy; the server adds frame-ancestors, which a meta policy cannot carry. -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://i.imgur.com; connect-src 'self'; base-uri 'none'; form-action 'self'">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
     <title>Party2</title>
     <link rel="stylesheet" href="/assets/app.css">
     <script type="module" src="/assets/app.js"></script>
@@ -12,25 +12,27 @@
   <body>
     <header class="site row">
       <h1 data-i18n="title">Party2</h1>
-      <div class="row" role="group" aria-labelledby="language-label">
-        <span id="language-label" class="visually-hidden" data-i18n="language.label"></span>
-        <button type="button" data-language="ja" lang="ja">日本語</button>
-        <button type="button" data-language="en" lang="en">English</button>
+      <div id="site-tools" class="tools">
+        <div id="language" class="row" role="group" aria-labelledby="language-label">
+          <span id="language-label" class="visually-hidden" data-i18n="language.label"></span>
+          <button type="button" data-language="ja" lang="ja">日本語</button>
+          <button type="button" data-language="en" lang="en">English</button>
+        </div>
+        <nav id="menu" class="links row" aria-labelledby="menu-label">
+          <span id="menu-label" class="visually-hidden" data-i18n="menu.label"></span>
+          <a id="menu-top" href="#"></a>
+          <a href="#news" data-i18n="menu.news"></a>
+          <a href="#contest" data-i18n="menu.contest"></a>
+          <a href="#players" data-i18n="menu.players"></a>
+          <a href="#guilds" data-i18n="menu.guilds"></a>
+          <a href="#challenge" data-i18n="menu.challenge"></a>
+          <a href="#rankings" data-i18n="menu.rankings"></a>
+          <a href="#legends" data-i18n="menu.legends"></a>
+          <a href="#jobs" data-i18n="menu.jobs"></a>
+          <a href="#weekly" data-i18n="menu.weekly"></a>
+        </nav>
       </div>
     </header>
-    <nav id="menu" class="links row" aria-labelledby="menu-label">
-      <span id="menu-label" class="visually-hidden" data-i18n="menu.label"></span>
-      <a id="menu-top" href="#"></a>
-      <a href="#news" data-i18n="menu.news"></a>
-      <a href="#contest" data-i18n="menu.contest"></a>
-      <a href="#players" data-i18n="menu.players"></a>
-      <a href="#guilds" data-i18n="menu.guilds"></a>
-      <a href="#challenge" data-i18n="menu.challenge"></a>
-      <a href="#rankings" data-i18n="menu.rankings"></a>
-      <a href="#legends" data-i18n="menu.legends"></a>
-      <a href="#jobs" data-i18n="menu.jobs"></a>
-      <a href="#weekly" data-i18n="menu.weekly"></a>
-    </nav>
     <main id="page" hidden aria-labelledby="page-heading">
       <h2 id="page-heading"></h2>
       <nav id="page-tabs" class="links row" aria-labelledby="page-heading"></nav>
@@ -93,43 +95,65 @@
         <button type="button" id="play" data-i18n="registered.play"></button>
       </section>
       <button type="button" id="retry" hidden data-i18n="account.retry"></button>
-      <section id="playing" hidden aria-labelledby="playing-heading">
-        <h2 id="playing-heading" data-i18n="playing.heading"></h2>
-        <p id="playing-name"></p>
-        <dl id="status-list"></dl>
-        <section id="scene" aria-labelledby="scene-title">
+      <section id="playing" class="play" hidden aria-labelledby="playing-heading">
+        <h2 id="playing-heading" class="visually-hidden" data-i18n="playing.heading"></h2>
+        <div class="band" role="group" aria-labelledby="status-label">
+          <span id="status-label" class="visually-hidden" data-i18n="play.status"></span>
+          <div class="status">
+            <b id="playing-name"></b>
+            <dl id="status-list" class="tools"></dl>
+          </div>
+          <button type="button" id="menu-toggle" aria-expanded="false" aria-controls="play-menu" data-i18n="play.menu"></button>
+        </div>
+        <section class="place" aria-labelledby="scene-title">
           <h3 id="scene-title"></h3>
           <ul id="foes" class="plain row" hidden></ul>
           <ul id="members" class="plain row" aria-labelledby="scene-title"></ul>
           <p id="scene-dialogue"></p>
-          <p id="play-status" role="status"></p>
+        </section>
+        <section id="place-log-section" class="talk" aria-labelledby="place-log-heading">
+          <h3 id="place-log-heading" class="visually-hidden" data-i18n="play.log"></h3>
+          <div id="log-view" class="log" role="log" tabindex="0" aria-labelledby="place-log-heading"><ol id="place-log" class="lines"></ol></div>
+          <button type="button" id="log-new" hidden data-i18n="play.newLines"></button>
           <ul id="play-result" class="plain" aria-live="polite"></ul>
-          <ul id="timers" class="plain"></ul>
+        </section>
+        <section id="commands" class="panel" aria-labelledby="commands-heading">
+          <h3 id="commands-heading" class="visually-hidden" data-i18n="play.commands"></h3>
           <div id="actions" class="commands"></div>
           <button type="button" id="logout" data-i18n="playing.logout"></button>
           <button type="button" id="play-reload" data-i18n="account.retry"></button>
-          <label><span data-i18n="play.refresh"></span> <select id="play-refresh"></select></label>
           <div id="scene-details"></div>
-          <section id="place-log-section" aria-labelledby="place-log-heading">
-            <h4 id="place-log-heading" data-i18n="play.log"></h4>
-            <ol id="place-log" class="lines"></ol>
+        </section>
+        <section id="play-menu" class="menu" hidden aria-labelledby="menu-heading">
+          <h3 id="menu-heading" data-i18n="play.menu"></h3>
+          <label class="row"><span data-i18n="play.refresh"></span> <select id="play-refresh"></select></label>
+          <div id="play-tools" class="tools"></div>
+          <section id="tokens" aria-labelledby="tokens-heading" hidden>
+            <h3 id="tokens-heading" data-i18n="tokens.heading"></h3>
+            <p id="token-status" role="status"></p>
+            <div id="token-created" hidden>
+              <label><span data-i18n="tokens.secret"></span><input id="token-secret" readonly autocomplete="off" spellcheck="false"></label>
+              <p data-i18n="tokens.once"></p>
+              <button type="button" id="token-copy" data-i18n="tokens.copy"></button>
+              <button type="button" id="token-done" data-i18n="tokens.done"></button>
+            </div>
+            <div id="token-held" hidden>
+              <p id="token-meta"></p>
+              <p data-i18n="tokens.intro"></p>
+              <button type="button" id="token-revoke" data-i18n="tokens.revoke"></button>
+            </div>
+            <button type="button" id="token-refresh" data-i18n="tokens.refresh"></button>
           </section>
         </section>
-        <section id="tokens" aria-labelledby="tokens-heading" hidden>
-          <h3 id="tokens-heading" data-i18n="tokens.heading"></h3>
-          <p id="token-status" role="status"></p>
-          <div id="token-created" hidden>
-            <label><span data-i18n="tokens.secret"></span><input id="token-secret" readonly autocomplete="off" spellcheck="false"></label>
-            <p data-i18n="tokens.once"></p>
-            <button type="button" id="token-copy" data-i18n="tokens.copy"></button>
-            <button type="button" id="token-done" data-i18n="tokens.done"></button>
-          </div>
-          <div id="token-held" hidden>
-            <p id="token-meta"></p>
-            <p data-i18n="tokens.intro"></p>
-            <button type="button" id="token-revoke" data-i18n="tokens.revoke"></button>
-          </div>
-          <button type="button" id="token-refresh" data-i18n="tokens.refresh"></button>
+        <section class="say" aria-labelledby="say-heading">
+          <h3 id="say-heading" class="visually-hidden" data-i18n="play.box"></h3>
+          <p id="play-status" role="status"></p>
+          <div class="row wait"><ul id="timers" class="plain row"></ul><progress id="wait-gauge" aria-hidden="true"></progress></div>
+          <form id="say" hidden>
+            <label class="visually-hidden" for="say-text" data-i18n="param.text"></label>
+            <input id="say-text" name="text" required autocomplete="off" enterkeyhint="send">
+            <button type="submit"></button>
+          </form>
         </section>
       </section>
       <section id="online" aria-labelledby="online-heading">

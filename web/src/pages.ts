@@ -1,8 +1,9 @@
-import { isSignedIn } from "./account";
+import { isPlaying, isSignedIn } from "./account";
 import { api, call, type Failure } from "./api/client";
 import type { components, operations } from "./api/schema.gen";
 import { byId, element } from "./dom";
 import { t, translate, type Language, type MessageKey } from "./i18n";
+import { openMenu } from "./play";
 import { coloredName, phraseWith, playerText, screenshot } from "./presence";
 import { day, deadline, facts } from "./scenes/facilities";
 import { externalLink, monsterTable, profileLines, recordOf, table } from "./scenes/records";
@@ -423,6 +424,17 @@ export function initPages(onRender: () => void, refreshTop: () => Promise<void>)
 }
 
 export function renderPages(language: Language): void {
+  const inPlay = !route && isPlaying();
+  document.body.classList.toggle("in-play", inPlay);
+  // The language and the public pages are in the play screen's menu while it fills the window.
+  const tools = byId(inPlay ? "play-tools" : "site-tools");
+  const moved = [byId("language"), byId("menu")];
+  if (moved[0]!.parentElement !== tools) {
+    const active = document.activeElement as HTMLElement | null;
+    tools.append(...moved);
+    if (moved.some((node) => node.contains(active))) active!.focus();
+    openMenu(false);
+  }
   byId("game").hidden = route !== undefined;
   byId("page").hidden = route === undefined;
   byId("menu-top").textContent = t(language, isSignedIn() ? "menu.play" : "menu.top");

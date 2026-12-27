@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { components } from "../src/api/schema.gen";
-import { actionKey, commands, contextKey, markup, offer, play, town, type Action, type Context, type Reply } from "./support";
+import { actionKey, commands, contextKey, markup, offer, play, town, type Action, type Context, type Reply, speakIn } from "./support";
 
 test.describe("Town district", () => {
   test.use({ locale: "en-US" });
@@ -231,7 +231,7 @@ test.describe("Guilds, contest and stores", () => {
 
   test("the Japanese view keeps the original's marks", async ({ page }) => {
     await play(page, scene("facility", "contest", hall), { [contextKey]: { status: 200, json: scene("subject", "town1", inside(false), trade) } });
-    await page.getByRole("button", { name: "日本語" }).click();
+    await speakIn(page, "日本語");
     await expect(page.locator("#actions p")).toHaveText("第3回フォトコンテスト【投票終了日 12/20 09:05】 / 応募数が足りないため、開催を延期しています。");
     await expect(page.locator("#scene-details h5")).toHaveText(["作品No.1『ゆうやけ』", "1枚目", "2枚目"]);
     await page.locator("#play-reload").click();
@@ -266,7 +266,7 @@ test.describe("Guilds, contest and stores", () => {
     await play(page, there, {
       [actionKey]: cases.map(([status, code, message]) => ({ status, json: { success: false, error: { code, message }, context: there } })),
     });
-    await page.getByRole("button", { name: "日本語" }).click();
+    await speakIn(page, "日本語");
     for (const [, , , expected] of cases) {
       await page.getByRole("button", { name: "だったい" }).click();
       await expect(page.locator("#play-status")).toHaveText(expected);
@@ -305,7 +305,7 @@ test.describe("Guilds, contest and stores", () => {
       await page.getByRole("button", { name: "Leave guild" }).click();
       await expect(page.locator("#play-status")).toHaveText(expectedEn);
     }
-    await page.getByRole("button", { name: "日本語" }).click();
+    await speakIn(page, "日本語");
     await page.getByRole("button", { name: "だったい" }).click();
     await expect(page.locator("#play-status")).toHaveText("指定したプレイヤーは見つかりません。名前を確認してください。");
   });

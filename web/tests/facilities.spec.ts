@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { components } from "../src/api/schema.gen";
-import { actionKey, commands, contextKey, markup, offer, play, town, type Action, type Context, type Reply } from "./support";
+import { actionKey, commands, contextKey, markup, offer, play, town, type Action, type Context, type Reply, speakIn } from "./support";
 
 test.describe("Town facilities", () => {
   type Schemas = components["schemas"];
@@ -123,7 +123,7 @@ test.describe("Town facilities", () => {
     await expect(page.getByRole("button", { name: "Withdraw" })).toBeVisible();
     await page.getByRole("button", { name: "120G" }).click();
     await expect.poll(() => commands(calls)).toEqual([{ action: "bank_deposit", params: { amount: 120 } }]);
-    await page.getByRole("button", { name: "日本語" }).click();
+    await speakIn(page, "日本語");
     await expect(page.getByRole("button", { name: "銀行に預金する" })).toBeVisible();
     await expect(page.getByRole("button", { name: "銀行から引き出す" })).toBeVisible();
   });
@@ -155,7 +155,7 @@ test.describe("Town facilities", () => {
   test("the Japanese view keeps the original's marks", async ({ page }) => {
     const there = [facility("helper", quests, pick("helper_complete", "quest_id")), facility("takarakuji", draw)];
     await play(page, there[0]!, { [contextKey]: { status: 200, json: there[1] } });
-    await page.getByRole("button", { name: "日本語" }).click();
+    await speakIn(page, "日本語");
     await expect(page.locator("#actions button")).toHaveText(["たすけて ［ギルド専用］ 【やくそう ×3】 ★まほうのいと 〆12/20 09:05まで"]);
     await page.locator("#play-reload").click();
     await expect(page.locator("#scene-details caption")).toHaveText("2026/12/20に賞品を送ります");
@@ -193,7 +193,7 @@ test.describe("Town facilities", () => {
     await play(page, there, {
       [actionKey]: cases.map(([code, message]) => ({ status: 400, json: { success: false, error: { code, message }, context: there } })),
     });
-    await page.getByRole("button", { name: "日本語" }).click();
+    await speakIn(page, "日本語");
     for (const [, , expected] of cases) {
       await page.getByRole("button", { name: "120G" }).click();
       await expect(page.locator("#play-status")).toHaveText(expected);

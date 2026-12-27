@@ -43,6 +43,13 @@
     --form-width: 24rem;
     --command-width: 10rem;
     --page-width: 60rem;
+    --play-width: 80rem;
+
+    --panel-height: 17rem; /* the commands on a phone */
+    --panel-width: 18rem; /* the commands beside the log */
+    --panel-wide: 26rem;
+    --log-least: 4.5rem;
+    --low: 5rem; /* a region that gives way on a low screen */
 
     --edge: 1px solid var(--line);
     --edge-soft: 1px solid var(--line-soft);
@@ -102,6 +109,10 @@
   ol,
   dl {
     margin: var(--s2) 0;
+  }
+
+  p:empty {
+    margin: 0;
   }
 
   dl {
@@ -456,6 +467,10 @@
 }
 
 @layer screen {
+  .tools {
+    display: contents;
+  }
+
   .site {
     justify-content: space-between;
     margin: 0 calc(-1 * var(--s4));
@@ -494,6 +509,264 @@
     flex-wrap: wrap;
     gap: var(--s2);
     max-width: 100%;
+  }
+
+  /* The play screen fills the visible height; its log and commands scroll inside it. */
+  .in-play {
+    max-width: var(--play-width);
+    padding: 0;
+  }
+
+  /* Its menu holds the header's tools, and the site's name is still read aloud. */
+  .in-play .site {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  /* An account message, such as a failed logout, takes its room from the play screen. */
+  .in-play > main {
+    display: flex;
+    flex-direction: column;
+    height: var(--view, 100dvh);
+  }
+
+  .play {
+    position: relative;
+    display: grid;
+    grid-template:
+      "band" auto
+      "place" auto
+      "talk" minmax(var(--log-least), 1fr)
+      "panel" minmax(0, var(--panel-height))
+      "say" auto / minmax(0, 1fr);
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* A list to read needs more room than the talk around it. */
+  .play.detailed {
+    grid-template-rows: auto auto minmax(var(--log-least), 1fr) minmax(0, 3fr) auto;
+  }
+
+  .play > * {
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .play :is(p, ul, ol, dl, h3) {
+    margin: 0;
+  }
+
+  .band {
+    grid-area: band;
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    padding: var(--s1) var(--s2);
+    border-bottom: var(--edge);
+    background: var(--band);
+  }
+
+  .band > button {
+    flex: none;
+  }
+
+  .status {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--s3);
+    font-size: var(--text-small);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .status > b {
+    font-size: var(--text);
+  }
+
+  .status :is(dt, dd) {
+    display: inline;
+  }
+
+  .status dt {
+    margin-inline-end: var(--s1);
+  }
+
+  /* The job and the gold explain themselves beside the name; the gauges and the rest follow. */
+  .bare > dt {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .vital,
+  .extra {
+    order: 1;
+  }
+
+  .vital meter {
+    display: block;
+  }
+
+  .extra {
+    display: none;
+  }
+
+  .menu-open .extra {
+    display: block;
+  }
+
+  .place {
+    grid-area: place;
+    max-height: 30dvh;
+    padding: var(--s1) var(--s3);
+    border-bottom: var(--edge);
+    background: var(--panel);
+    overflow-y: auto;
+  }
+
+  .place .row {
+    gap: 0 var(--s3);
+  }
+
+  .talk {
+    grid-area: talk;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .log {
+    flex: 1;
+    min-height: 0;
+    padding: 0 var(--s3);
+    overflow-y: auto;
+    overflow-anchor: none; /* the script keeps the reader's place */
+  }
+
+  .log:focus-visible {
+    outline-offset: calc(-1 * var(--focus-gap));
+  }
+
+  /* Few lines stand beside the box, not at the far end. */
+  .log > ol {
+    display: flex;
+    flex-direction: column;
+    justify-content: end;
+    min-height: 100%;
+  }
+
+  .own {
+    padding-inline-start: var(--s2);
+    border-inline-start: var(--s1) solid var(--line);
+  }
+
+  .talk > button {
+    position: absolute;
+    inset: auto var(--s3) var(--s2) auto;
+    border-color: var(--accent);
+  }
+
+  .talk > ul {
+    max-height: 50%;
+    padding: 0 var(--s3);
+    border-top: var(--edge-soft);
+    overflow-y: auto;
+  }
+
+  .talk > ul:empty {
+    display: none;
+  }
+
+  .panel,
+  .menu {
+    grid-area: panel;
+    padding: var(--s2) var(--s3);
+    border-top: var(--edge);
+    background: var(--panel);
+    overflow-y: auto;
+  }
+
+  .menu {
+    grid-row: place / panel;
+  }
+
+  .menu > * + * {
+    margin-top: var(--s3);
+  }
+
+  .menu-open > :is(.place, .talk, .panel) {
+    display: none;
+  }
+
+  .say {
+    grid-area: say;
+    padding: var(--s1) var(--s2) max(var(--s2), env(safe-area-inset-bottom));
+    border-top: var(--edge);
+    background: var(--band);
+  }
+
+  .say > form {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--s2);
+    max-width: none;
+  }
+
+  .wait {
+    justify-content: space-between;
+    gap: 0 var(--s3);
+    margin-bottom: var(--s1);
+    font-size: var(--text-small);
+  }
+
+  @media (width >= 48rem) {
+    .play,
+    .play.detailed {
+      grid-template:
+        "band band" auto
+        "place panel" auto
+        "talk panel" minmax(var(--log-least), 1fr)
+        "say panel" auto / minmax(0, 1fr) var(--panel-width);
+    }
+
+    .extra {
+      display: block;
+    }
+
+    .panel,
+    .menu {
+      grid-area: panel;
+      border-top: 0;
+      border-inline-start: var(--edge);
+    }
+
+    .menu-open > :is(.place, .talk) {
+      display: revert-layer;
+    }
+
+    .menu-open > .talk {
+      display: flex;
+    }
+  }
+
+  @media (width >= 64rem) {
+    .play,
+    .play.detailed {
+      grid-template-columns: minmax(0, 1fr) var(--panel-wide);
+      border-inline: var(--edge);
+    }
+  }
+
+  /* An open keyboard, a phone on its side or enlarged text: talk and commands stay, the place gives way. */
+  @media (width < 48rem) and (height < 32rem) {
+    .play,
+    .play.detailed {
+      grid-template-rows: auto auto minmax(var(--log-least), 1fr) minmax(0, var(--low)) auto;
+    }
+
+    .place > :not(h3) {
+      display: none;
+    }
   }
 
   .map {

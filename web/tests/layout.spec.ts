@@ -32,7 +32,7 @@ const screens: Record<string, (page: Page) => Promise<unknown>> = {
   },
   shop: async (page) => {
     await play(page, shop);
-    await expect(page.locator("#actions button, #actions input")).toHaveCount(7 + 2 * 7 + 4); // products, batch lines, and the submit, speech and talk controls
+    await expect(page.locator("#actions button, #actions input")).toHaveCount(7 + 2 * 7 + 2); // products, batch lines, and the submit and talk controls
   },
   "player list": async (page) => {
     await stubApi(page, { "GET /api/v1/presence": presence(0) });
