@@ -101,17 +101,8 @@ type ApplyExperienceOptions struct {
 // ApplyExperienceWithJobFull is the canonical implementation: awards experience,
 // increments SP on each level-up (with 25% bonus for item 157), detects
 // SP-threshold skill learning, and applies job stat growth.
-func ApplyExperienceWithJobFull(value *character.Character, amount int, definition job.Definition, rng random.Source, opts ApplyExperienceOptions) (LevelUpResult, error) {
-	var roll growthRoll
-	if rng != nil {
-		roll = func(bound float64) (int, error) {
-			if f, ok := rng.(interface{ Float64() float64 }); ok {
-				return int(f.Float64() * bound), nil
-			}
-			return rng.Intn(int(bound))
-		}
-	}
-	return applyExperience(value, amount, definition, roll, opts, nil)
+func ApplyExperienceWithJobFull(value *character.Character, amount int, definition job.Definition, rng random.Generator, opts ApplyExperienceOptions) (LevelUpResult, error) {
+	return applyExperience(value, amount, definition, rng, opts, nil)
 }
 
 // LevelGrowth is the uncapped growth at each gained level and how many of them
@@ -134,8 +125,7 @@ func ApplyStockLevels(value *character.Character, definition job.Definition, rng
 	next := *value
 	stock := stockLevels{single: single}
 	opts := ApplyExperienceOptions{HasSkillOrb: held == "item-157", StatOrbItems: map[string]bool{held: true}}
-	roll := func(bound float64) (int, error) { return int(rng.Float64() * bound), nil }
-	if _, err := applyExperience(&next, 0, definition, roll, opts, &stock); err != nil {
+	if _, err := applyExperience(&next, 0, definition, rng, opts, &stock); err != nil {
 		return LevelGrowth{}, err
 	}
 	if len(stock.Levels) > 0 {
@@ -180,14 +170,12 @@ func AccrueExperience(value *character.Character, amount int) error {
 	return nil
 }
 
-type growthRoll func(bound float64) (int, error)
-
 type stockLevels struct {
 	LevelGrowth
 	single bool
 }
 
-func applyExperience(value *character.Character, amount int, definition job.Definition, roll growthRoll, opts ApplyExperienceOptions, stock *stockLevels) (LevelUpResult, error) {
+func applyExperience(value *character.Character, amount int, definition job.Definition, rng random.Generator, opts ApplyExperienceOptions, stock *stockLevels) (LevelUpResult, error) {
 	if value == nil {
 		return LevelUpResult{}, ErrNilCharacter
 	}
@@ -198,7 +186,7 @@ func applyExperience(value *character.Character, amount int, definition job.Defi
 	if value.Level < character.InitialLevel || value.Level > maxLvl {
 		return LevelUpResult{}, ErrInvalidCharacterLevel
 	}
-	if definition.ID != "" && roll == nil {
+	if definition.ID != "" && rng == nil {
 		return LevelUpResult{}, ErrInvalidGrowth
 	}
 
@@ -219,16 +207,10 @@ func applyExperience(value *character.Character, amount int, definition job.Defi
 		value.SP++
 
 		// スキルの宝珠 (item 157): 25% chance of +1 additional SP.
-		if opts.HasSkillOrb {
-			bonus, err := roll(4)
-			if err != nil {
-				return result, err
-			}
-			if bonus < 1 {
-				value.SP++
-				if stock != nil {
-					stock.OrbGlows++
-				}
+		if opts.HasSkillOrb && roll(rng, 4) < 1 {
+			value.SP++
+			if stock != nil {
+				stock.OrbGlows++
 			}
 		}
 
@@ -242,7 +224,7 @@ func applyExperience(value *character.Character, amount int, definition job.Defi
 		if definition.ID != "" {
 			// The fractional job-49 growth is read at CGI data load (party.cgi:12–13).
 			spGrowth := float64(startingSP) * .02
-			growth, err := rollGrowth(definition, spGrowth, roll, opts.StatOrbItems)
+			growth, err := rollGrowth(definition, spGrowth, rng, opts.StatOrbItems)
 			if err != nil {
 				return result, err
 			}
@@ -265,7 +247,7 @@ func applyExperience(value *character.Character, amount int, definition job.Defi
 	return result, nil
 }
 
-func rollGrowth(definition job.Definition, spGrowth float64, roll growthRoll, statOrbItems map[string]bool) (character.Stats, error) {
+func rollGrowth(definition job.Definition, spGrowth float64, rng random.Generator, statOrbItems map[string]bool) (character.Stats, error) {
 	growths := [5]float64{
 		float64(definition.HPGrowth), float64(definition.MPGrowth), float64(definition.AttackGrowth),
 		float64(definition.DefenseGrowth), float64(definition.AgilityGrowth),
@@ -281,11 +263,7 @@ func rollGrowth(definition job.Definition, spGrowth float64, roll growthRoll, st
 	orbs := [5]string{ItemLifeStatOrb, ItemMagicStatOrb, ItemPowerStatOrb, ItemDefenseStatOrb, ItemAgilityStatOrb}
 	var gains [5]int
 	for i, maxGrowth := range growths {
-		gain, err := growthValue(maxGrowth, roll, statOrbItems[orbs[i]])
-		if err != nil {
-			return character.Stats{}, err
-		}
-		gains[i] = gain
+		gains[i] = growthValue(maxGrowth, rng, statOrbItems[orbs[i]])
 	}
 	return character.Stats{MaxHP: gains[0] + 1, MaxMP: gains[1], Attack: gains[2], Defense: gains[3], Agility: gains[4]}, nil
 }
@@ -293,22 +271,18 @@ func rollGrowth(definition job.Definition, spGrowth float64, roll growthRoll, st
 // growthValue truncates the draw using the job's growth bound.
 // If the result exceeds growthCap (9), it is re-rolled as rand(1, 9)
 // to match the original CGI formula: $v > 9 → int(rand(9)+1).
-func growthValue(max float64, roll growthRoll, statOrb bool) (int, error) {
+func growthValue(max float64, rng random.Generator, statOrb bool) int {
 	bound := max + 1
 	if statOrb {
 		bound++
 	}
-	value, err := roll(bound)
-	if err != nil {
-		return 0, err
-	}
+	value := roll(rng, bound)
 	if value > growthCap {
 		// Re-roll: rand(9)+1 → [1, 9]
-		value, err = roll(growthCap)
-		if err != nil {
-			return 0, err
-		}
-		value++ // ensure minimum 1
+		value = roll(rng, growthCap) + 1
 	}
-	return value, nil
+	return value
 }
+
+// roll is int(rand(bound)); the bound may be fractional.
+func roll(rng random.Generator, bound float64) int { return int(rng.Float64() * bound) }

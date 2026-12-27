@@ -8,6 +8,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/core/progression"
+	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/god"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
@@ -115,9 +116,9 @@ func TestGod_HeavenWishOverLevelCeilings(t *testing.T) {
 	}
 }
 
-type zeroGrowthRandom struct{}
+type zeroGrowthRandom struct{ random.Generator }
 
-func (zeroGrowthRandom) Intn(int) (int, error) { return 0, nil }
+func (zeroGrowthRandom) Float64() float64 { return 0 }
 
 func TestGod_LimitBreakGrowsBeyondNormalStatCapAtLevel100(t *testing.T) {
 	repo := newMockCharacterRepo()

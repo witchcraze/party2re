@@ -8,17 +8,15 @@ import (
 	"github.com/witchcraze/party2re/internal/core/random"
 )
 
-func randInt(rng random.Source, n int) int {
+// randInt returns half the bound without a generator, for nominal stats.
+func randInt(rng random.Generator, n int) int {
 	if n <= 0 {
 		return 0
 	}
-	if rng != nil {
-		if v, err := rng.Intn(n); err == nil {
-			return v
-		}
+	if rng == nil {
+		return n / 2
 	}
-	// Fallback deterministic if rng is unavailable or errs
-	return n / 2
+	return rng.Intn(n)
 }
 
 func parseItemIndex(defID, prefix string) int {
@@ -41,18 +39,18 @@ func NominalArmorStats(defID string) (int, int) {
 }
 
 // CalculateWeaponStats returns (attackBonus, weight) according to @weas in _data.cgi:394-500 and _weapon_revision in _battle.cgi:1726-1745.
-func CalculateWeaponStats(defID string, char corecharacter.Character, rng random.Source, hasExAmuletOrAwakening bool) (int, int) {
+func CalculateWeaponStats(defID string, char corecharacter.Character, rng random.Generator, hasExAmuletOrAwakening bool) (int, int) {
 	return calculateWeaponStats(defID, char, rng, hasExAmuletOrAwakening, nil)
 }
 
 // CalculateWeaponStatsAndTable also retains the table-load attack before the
 // weapon revision. Explicit resets reuse this roll rather than rerolling gear.
-func CalculateWeaponStatsAndTable(defID string, char corecharacter.Character, rng random.Source, awakened bool) (attack, weight, tableAttack int) {
+func CalculateWeaponStatsAndTable(defID string, char corecharacter.Character, rng random.Generator, awakened bool) (attack, weight, tableAttack int) {
 	attack, weight = calculateWeaponStats(defID, char, rng, awakened, &tableAttack)
 	return
 }
 
-func calculateWeaponStats(defID string, char corecharacter.Character, rng random.Source, hasExAmuletOrAwakening bool, table *int) (attack, weight int) {
+func calculateWeaponStats(defID string, char corecharacter.Character, rng random.Generator, hasExAmuletOrAwakening bool, table *int) (attack, weight int) {
 	no := parseItemIndex(defID, "weapon-")
 	if no <= 0 {
 		no = parseItemIndex(defID, "item-")
@@ -216,12 +214,7 @@ func calculateWeaponStats(defID string, char corecharacter.Character, rng random
 		}
 		return v + int(float64(origLv)*2.0), 50
 	case 71:
-		randFrac := 0.25
-		if rng != nil {
-			if v, err := rng.Intn(500); err == nil {
-				randFrac = float64(v) / 1000.0
-			}
-		}
+		randFrac := float64(r(500)) / 1000.0
 		mult := 0.75 + randFrac
 		if table != nil {
 			*table = int(float64(char.Stats.Attack) * mult)
@@ -243,7 +236,7 @@ func calculateWeaponStats(defID string, char corecharacter.Character, rng random
 }
 
 // CalculateArmorStats returns (defenseBonus, weight) according to @arms in _data.cgi:506-613.
-func CalculateArmorStats(defID string, char corecharacter.Character, rng random.Source) (int, int) {
+func CalculateArmorStats(defID string, char corecharacter.Character, rng random.Generator) (int, int) {
 	no := parseItemIndex(defID, "armor-")
 	r := func(n int) int { return randInt(rng, n) }
 

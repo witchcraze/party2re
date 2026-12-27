@@ -26,7 +26,7 @@ func CalculateEquipmentStats(
 	char corecharacter.Character,
 	inv coreinventory.Inventory,
 	equip coreequipment.Equipment,
-	rng random.Source,
+	rng random.Generator,
 ) EquipmentStats {
 	var stats EquipmentStats
 

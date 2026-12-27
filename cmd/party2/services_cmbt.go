@@ -72,19 +72,6 @@ func (a costumeAppearanceAdapter) GetActiveAppearance(ctx context.Context, chara
 	return active.Icon, nil
 }
 
-type productionRandomSource struct{}
-
-func (productionRandomSource) Intn(max int) (int, error) {
-	if max <= 0 {
-		return 0, nil
-	}
-	return random.Intn(max), nil
-}
-
-func (productionRandomSource) Float64() float64 {
-	return random.Float64()
-}
-
 func newCmbtServices(
 	db *sql.DB,
 	core *coreServices,
@@ -118,7 +105,7 @@ func newCmbtServices(
 		battle.WithJobHistoryRepository(core.charJobRepo),
 		battle.WithTransactionProvider(core.txProvider),
 		battle.WithTransactionRunner(core.economy),
-		battle.WithRandomSource(productionRandomSource{}),
+		battle.WithRandomSource(random.Default()),
 		battle.WithSkillProvider(core.skillCatalog),
 		battle.WithUnsealClockWriter(bossRepo),
 	)
