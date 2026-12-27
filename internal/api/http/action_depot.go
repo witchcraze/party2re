@@ -63,35 +63,21 @@ func WithDepot(service DepotService) Option {
 			return res, nil
 		}, depotActionRejection)(h)
 		withEchoCommand("depot_send_item", func(ctx context.Context, actorID string, params sendItemRequest) (sendItemResponse, error) {
-			recipient, err := h.recipientByName(ctx, params.RecipientName)
-			if err != nil {
-				return sendItemResponse{}, err
-			}
 			itemID := strings.TrimSpace(params.ItemID)
-			value, err := service.SendItem(ctx, actorID, recipient.ID, itemID)
-			if errors.Is(err, depot.ErrRecipientNotFound) {
-				err = placelog.RecipientNotFoundError{Name: recipient.Name}
-			}
+			value, err := service.SendItem(ctx, actorID, params.RecipientName, itemID)
 			if err != nil {
 				return sendItemResponse{}, err
 			}
 			echo := commandEcho{target: value.ItemName + "＠あいて>" + value.RecipientName, reply: value.RecipientName + "宛てに" + value.ItemName + "を発送しました。"}
-			return sendItemResponse{Depot: toDepotResponse(value.Depot), RecipientCharacterID: recipient.ID, ItemID: itemID, commandEcho: echo}, nil
+			return sendItemResponse{Depot: toDepotResponse(value.Depot), RecipientCharacterID: value.RecipientID, ItemID: itemID, commandEcho: echo}, nil
 		}, depotActionRejection)(h)
 		withEchoCommand("depot_send_money", func(ctx context.Context, actorID string, params sendMoneyRequest) (sendMoneyResponse, error) {
-			recipient, err := h.recipientByName(ctx, params.RecipientName)
-			if err != nil {
-				return sendMoneyResponse{}, err
-			}
-			value, err := service.SendMoney(ctx, actorID, recipient.ID, params.Amount)
-			if errors.Is(err, depot.ErrRecipientNotFound) {
-				err = placelog.RecipientNotFoundError{Name: recipient.Name}
-			}
+			value, err := service.SendMoney(ctx, actorID, params.RecipientName, params.Amount)
 			if err != nil {
 				return sendMoneyResponse{}, err
 			}
 			echo := commandEcho{target: fmt.Sprintf("%dG＠あいて>%s", params.Amount, value.RecipientName), reply: fmt.Sprintf("%s宛てに%d Gの送金を済ませました。", value.RecipientName, params.Amount)}
-			return sendMoneyResponse{Depot: toDepotResponse(value.Depot), RecipientCharacterID: recipient.ID, Amount: params.Amount, commandEcho: echo}, nil
+			return sendMoneyResponse{Depot: toDepotResponse(value.Depot), RecipientCharacterID: value.RecipientID, Amount: params.Amount, commandEcho: echo}, nil
 		}, depotActionRejection)(h)
 		withEchoCommand("depot_sort", func(ctx context.Context, actorID string, _ struct{}) (depotEchoResponse, error) {
 			value, err := service.SortItems(ctx, actorID)

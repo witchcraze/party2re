@@ -5,14 +5,18 @@ import (
 	"slices"
 	"testing"
 
-	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/home"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/validation"
 )
 
-func (f *homeSceneFixture) SendLetter(_ context.Context, actor, recipient, content string) (home.Letter, error) {
-	return home.Letter{ID: "sent", RecipientCharacterID: recipient, Content: content}, f.record("send " + actor + " " + recipient + " " + content)
+func (f *homeSceneFixture) SendLetterTo(ctx context.Context, actor, recipientName, content string) (home.Letter, error) {
+	recipient, err := placelog.ResolveRecipient(ctx, f.names, recipientName)
+	if err != nil {
+		return home.Letter{}, err
+	}
+	return home.Letter{ID: "sent", RecipientCharacterID: recipient.ID, Content: content}, f.record("send " + actor + " " + recipient.ID + " " + content)
 }
 func (f *homeSceneFixture) ReadLetter(_ context.Context, letterID, actor string) error {
 	return f.record("read " + actor + " " + letterID)
@@ -21,17 +25,8 @@ func (f *homeSceneFixture) DeleteLetter(_ context.Context, letterID, actor strin
 	return f.record("delete " + actor + " " + letterID + " " + string(box))
 }
 
-type letterNames map[string]string
-
-func (n letterNames) FindByName(_ context.Context, name string) (corecharacter.Character, error) {
-	if id, ok := n[name]; ok {
-		return corecharacter.Character{ID: id, Name: name}, nil
-	}
-	return corecharacter.Character{}, corecharacter.ErrNotFound
-}
-
 func TestHomeLetterCommandsAreOfferedOnlyInOwnedMailboxScenes(t *testing.T) {
-	f, store, router := homeSceneRouter(t, WithCharacterNames(letterNames{}))
+	f, store, router := homeSceneRouter(t)
 	offered := func() []string {
 		t.Helper()
 		status, response := navigationGET(t, router)
@@ -74,9 +69,9 @@ func TestHomeLetterCommandsAreOfferedOnlyInOwnedMailboxScenes(t *testing.T) {
 }
 
 func TestHomeLetterCommandsActForTheActor(t *testing.T) {
-	f, store, router := homeSceneRouter(t, WithCharacterNames(letterNames{"Mage": "mage"}))
+	f, store, router := homeSceneRouter(t)
 	for _, tc := range []struct{ destination, action, params, call string }{
-		{"home", "home_letter_send", `{"recipient_name":"Mage","content":"やあ"}`, "send hero mage やあ"},
+		{"home", "home_letter_send", `{"recipient_name":"Other","content":"やあ"}`, "send hero other やあ"},
 		{"home_inbox", "home_letter_read", `{"letter_id":"letter-2"}`, "read hero letter-2"},
 		{"home_inbox", "home_letter_delete", `{"letter_id":"letter-2"}`, "delete hero letter-2 inbox"},
 		{"home_outbox", "home_letter_delete", `{"letter_id":"letter-1"}`, "delete hero letter-1 outbox"},
@@ -108,7 +103,7 @@ func TestHomeLetterCommandsActForTheActor(t *testing.T) {
 }
 
 func TestHomeLetterRejections(t *testing.T) {
-	f, store, router := homeSceneRouter(t, WithCharacterNames(letterNames{"Mage": "mage"}))
+	f, store, router := homeSceneRouter(t)
 	store.selection = playercontext.Selection{Destination: "home"}
 	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"home_letter_send","params":{"recipient_name":"Nobody","content":"x"}}`, nil)
 	if status != 404 || len(f.living) != 0 {
@@ -122,11 +117,9 @@ func TestHomeLetterRejections(t *testing.T) {
 		status                      int
 		code                        string
 	}{
-		{"home", "home_letter_send", `{"recipient_name":"Mage","content":"x"}`, home.ErrLetterThrottled, 429, "HOME_LETTER_THROTTLED"},
-		{"home", "home_letter_send", `{"recipient_name":"Mage","content":"x"}`, home.ErrEmptyContent, 400, "HOME_INVALID_LETTER"},
-		{"home", "home_letter_send", `{"recipient_name":"Mage","content":"x"}`, validation.ErrControlCharacter, 400, "HOME_INVALID_LETTER"},
-		// The recipient was deleted after the name lookup.
-		{"home", "home_letter_send", `{"recipient_name":"Mage","content":"x"}`, home.ErrCharacterNotFound, 404, "RECIPIENT_NOT_FOUND"},
+		{"home", "home_letter_send", `{"recipient_name":"Other","content":"x"}`, home.ErrLetterThrottled, 429, "HOME_LETTER_THROTTLED"},
+		{"home", "home_letter_send", `{"recipient_name":"Other","content":"x"}`, home.ErrEmptyContent, 400, "HOME_INVALID_LETTER"},
+		{"home", "home_letter_send", `{"recipient_name":"Other","content":"x"}`, validation.ErrControlCharacter, 400, "HOME_INVALID_LETTER"},
 		// Another character's letter is reported like a missing one.
 		{"home_inbox", "home_letter_read", `{"letter_id":"theirs"}`, home.ErrForbidden, 404, "HOME_LETTER_NOT_FOUND"},
 		{"home_outbox", "home_letter_delete", `{"letter_id":"gone"}`, home.ErrLetterNotFound, 404, "HOME_LETTER_NOT_FOUND"},

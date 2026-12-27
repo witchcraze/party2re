@@ -320,7 +320,8 @@ func TestSceneHomeNavigationByOwnerName(t *testing.T) {
 	})
 
 	t.Run("lookup error", func(t *testing.T) {
-		_, store, router := homeSceneRouter(t, WithCharacterNames(errorCharacterNames{err: errors.New("db down")}))
+		f, store, router := homeSceneRouter(t)
+		f.names = errorCharacterNames{err: errors.New("db down")}
 		store.selection = playercontext.Selection{Destination: "town"}
 		status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_home","params":{"owner_name":"Other"}}`, nil)
 		if status != http.StatusInternalServerError || store.writes != 0 {

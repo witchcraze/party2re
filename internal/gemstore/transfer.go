@@ -2,12 +2,14 @@ package gemstore
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
+	"github.com/witchcraze/party2re/internal/placelog"
 )
 
 // DeliveryNotifier records the recipient's Home notice inside the send transaction.
@@ -20,15 +22,19 @@ func (s *Service) SetDeliveryNotifier(notifier DeliveryNotifier) {
 	s.notifier = notifier
 }
 
-// SendGem moves a gem from the sender's Gem Box to the recipient's, who may be the sender.
-func (s *Service) SendGem(ctx context.Context, senderID, recipientID, itemInstanceOrDefID string) (SendResult, error) {
+// SendGem moves a gem from the sender's Gem Box to the named recipient's, who may be the sender.
+func (s *Service) SendGem(ctx context.Context, senderID, recipientName, itemInstanceOrDefID string) (SendResult, error) {
 	senderID = strings.TrimSpace(senderID)
-	recipientID = strings.TrimSpace(recipientID)
 	itemInstanceOrDefID = strings.TrimSpace(itemInstanceOrDefID)
 
-	if senderID == "" || recipientID == "" {
+	if senderID == "" {
 		return SendResult{}, ErrInvalidCharacterID
 	}
+	addressed, err := placelog.ResolveRecipient(ctx, s.names, recipientName)
+	if err != nil {
+		return SendResult{}, err
+	}
+	recipientID := addressed.ID
 	if itemInstanceOrDefID == "" {
 		return SendResult{}, ErrInvalidGemID
 	}
@@ -44,6 +50,9 @@ func (s *Service) SendGem(ctx context.Context, senderID, recipientID, itemInstan
 		chars := make(map[string]corecharacter.Character, len(ids))
 		for _, id := range ids {
 			char, err := s.characters.FindByIDForUpdate(txCtx, id)
+			if id == recipientID && errors.Is(err, corecharacter.ErrNotFound) {
+				return placelog.RecipientNotFoundError{Name: addressed.Name} // deleted after the lookup
+			}
 			if err != nil {
 				return err
 			}

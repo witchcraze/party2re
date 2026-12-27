@@ -49,10 +49,10 @@ func TestSendNotifiesOnlyTheRecipient(t *testing.T) {
 		WithRemittanceRepository(depots), WithItemDefinitionProvider(newMemoryItemCatalog()))
 	svc.SetDeliveryNotifier(notifier)
 
-	if _, err := svc.SendMoney(ctx, sender.ID, recipient.ID, 300); err != nil {
+	if _, err := svc.SendMoney(ctx, sender.ID, recipient.Name, 300); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.SendItem(ctx, sender.ID, recipient.ID, sword.ID); err != nil {
+	if _, err := svc.SendItem(ctx, sender.ID, recipient.Name, sword.ID); err != nil {
 		t.Fatal(err)
 	}
 	want := []recordedNotice{
@@ -65,10 +65,10 @@ func TestSendNotifiesOnlyTheRecipient(t *testing.T) {
 
 	// Rejected sends notify nobody.
 	notifier.notices = nil
-	if _, err := svc.SendMoney(ctx, sender.ID, recipient.ID, 5000); !errors.Is(err, ErrInsufficientFunds) {
+	if _, err := svc.SendMoney(ctx, sender.ID, recipient.Name, 5000); !errors.Is(err, ErrInsufficientFunds) {
 		t.Fatalf("overdraft: %v", err)
 	}
-	if _, err := svc.SendItem(ctx, sender.ID, recipient.ID, sword.ID); !errors.Is(err, ErrItemNotFound) {
+	if _, err := svc.SendItem(ctx, sender.ID, recipient.Name, sword.ID); !errors.Is(err, ErrItemNotFound) {
 		t.Fatalf("missing item: %v", err)
 	}
 	if len(notifier.notices) != 0 {
@@ -77,7 +77,7 @@ func TestSendNotifiesOnlyTheRecipient(t *testing.T) {
 
 	// A notice failure fails the send so its transaction rolls back.
 	notifier.err = errTestBoom
-	if _, err := svc.SendMoney(ctx, sender.ID, recipient.ID, 1); !errors.Is(err, errTestBoom) {
+	if _, err := svc.SendMoney(ctx, sender.ID, recipient.Name, 1); !errors.Is(err, errTestBoom) {
 		t.Fatalf("notice failure: %v", err)
 	}
 }

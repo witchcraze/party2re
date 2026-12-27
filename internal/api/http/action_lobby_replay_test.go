@@ -167,7 +167,7 @@ func newLobbyReplayRouter(t *testing.T, kind, role string, partyKind string, opt
 		WithPlayerContext(pc),
 		WithPlaceLog(log),
 		WithPlaceMembers(&fakePlaceMembers{byPlace: map[placelog.Place][]placelog.Member{}}),
-		WithCharacterNames(fakeCharacterNames{"Bob": "bob", "Carol": "carol"}),
+		WithSpeechNames(fakeCharacterNames{"Bob": "bob", "Carol": "carol"}),
 		WithQuestStages(questStageStub{{ID: "stage-00", Name: "はじまりの森"}}),
 		WithReplay(archive),
 		WithContest(noopContestScreenshotStub{}),

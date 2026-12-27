@@ -134,6 +134,7 @@ func (f *gemStoreDBFixture) service(t *testing.T) *gemstore.Service {
 		gemstore.WithTransactionRunner(txtest.NewEconomy(t, f.chars, f.inventories, txProvider)),
 		gemstore.WithItemDefinitionProvider(f.itemCatalog),
 		gemstore.WithDepotRepository(f.depots),
+		gemstore.WithCharacterNames(f.chars),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -418,7 +419,7 @@ func TestGemStoreConcurrentSendConservesGem_Integration(t *testing.T) {
 	send := func() error {
 		opCtx, opCancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer opCancel()
-		_, err := svc.SendGem(opCtx, actor.ID, recipient.ID, items[0].ID)
+		_, err := svc.SendGem(opCtx, actor.ID, recipient.Name, items[0].ID)
 		return err
 	}
 
@@ -460,7 +461,7 @@ func TestGemStoreSendToOneselfConservesGem_Integration(t *testing.T) {
 
 	send := func(from, itemID string) func() error {
 		return func() error {
-			_, err := svc.SendGem(ctx, from, actor.ID, itemID)
+			_, err := svc.SendGem(ctx, from, actor.Name, itemID)
 			return err
 		}
 	}

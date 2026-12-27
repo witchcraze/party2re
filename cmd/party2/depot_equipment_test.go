@@ -104,7 +104,7 @@ func newDepotEquipmentFixture(t *testing.T, slot item.Slot, equipped bool) depot
 
 func (f depotEquipmentFixture) move(ctx context.Context, send bool) (depot.Receipt, error) {
 	if send {
-		return f.econ.depot.SendItem(ctx, f.sender.ID, f.recipient.ID, f.instance.ID)
+		return f.econ.depot.SendItem(ctx, f.sender.ID, f.recipient.Name, f.instance.ID)
 	}
 	return f.econ.depot.DepositItem(ctx, f.sender.ID, f.instance.ID)
 }

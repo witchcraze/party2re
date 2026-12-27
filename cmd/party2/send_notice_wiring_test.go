@@ -52,11 +52,11 @@ func TestWireSendsNotifyRecipientHome_Integration(t *testing.T) {
 			t.Fatalf("production notices = %+v", notices)
 		}
 	}
-	if _, err := f.econ.depot.SendItem(ctx, f.sender.ID, f.recipient.ID, f.instance.ID); err != nil {
+	if _, err := f.econ.depot.SendItem(ctx, f.sender.ID, f.recipient.Name, f.instance.ID); err != nil {
 		t.Fatal(err)
 	}
 	assertNotice(1, 0)
-	if _, err := f.econ.depot.SendMoney(ctx, f.sender.ID, f.recipient.ID, 100); err != nil {
+	if _, err := f.econ.depot.SendMoney(ctx, f.sender.ID, f.recipient.Name, 100); err != nil {
 		t.Fatal(err)
 	}
 	assertNotice(1, 1)
@@ -64,7 +64,7 @@ func TestWireSendsNotifyRecipientHome_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.econ.gemStore.SendGem(ctx, f.sender.ID, f.recipient.ID, bought.ItemInstance.ID); err != nil {
+	if _, err := f.econ.gemStore.SendGem(ctx, f.sender.ID, f.recipient.Name, bought.ItemInstance.ID); err != nil {
 		t.Fatal(err)
 	}
 	assertNotice(2, 1)
@@ -79,10 +79,10 @@ func TestWireDepotNoticeRollback_Integration(t *testing.T) {
 	ctx := context.Background()
 	f.econ.depot.SetDeliveryNotifier(failAfterNotice{soc.home})
 	before := f.state(t)
-	if _, err := f.econ.depot.SendItem(ctx, f.sender.ID, f.recipient.ID, f.instance.ID); !errors.Is(err, errNoticeAfterWrite) {
+	if _, err := f.econ.depot.SendItem(ctx, f.sender.ID, f.recipient.Name, f.instance.ID); !errors.Is(err, errNoticeAfterWrite) {
 		t.Fatalf("failing item send: %v", err)
 	}
-	if _, err := f.econ.depot.SendMoney(ctx, f.sender.ID, f.recipient.ID, 100); !errors.Is(err, errNoticeAfterWrite) {
+	if _, err := f.econ.depot.SendMoney(ctx, f.sender.ID, f.recipient.Name, 100); !errors.Is(err, errNoticeAfterWrite) {
 		t.Fatalf("failing money send: %v", err)
 	}
 	notices, err := soc.home.ListDeliveryNotices(ctx, f.recipient.ID)
@@ -96,10 +96,10 @@ func TestWireDepotNoticeRollback_Integration(t *testing.T) {
 	if _, err := newSocServices(f.db, f.core, f.econ, testutil.OpenValkey(t), logging.Nop()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.econ.depot.SendItem(ctx, f.sender.ID, f.recipient.ID, f.instance.ID); err != nil {
+	if _, err := f.econ.depot.SendItem(ctx, f.sender.ID, f.recipient.Name, f.instance.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.econ.depot.SendMoney(ctx, f.sender.ID, f.recipient.ID, 100); err != nil {
+	if _, err := f.econ.depot.SendMoney(ctx, f.sender.ID, f.recipient.Name, 100); err != nil {
 		t.Fatal(err)
 	}
 	notices, err = soc.home.ListDeliveryNotices(ctx, f.recipient.ID)

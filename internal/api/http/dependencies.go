@@ -21,7 +21,6 @@ type Handler struct {
 	placeLog        PlaceLog
 	placeMembers    PlaceMembers
 	speech          SpeechService
-	characterNames  CharacterNameLookup
 	actionCommands  map[string]actionCommand
 	players         PlayerService
 	characters      CharacterService

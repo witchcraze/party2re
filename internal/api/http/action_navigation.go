@@ -89,23 +89,11 @@ func (h *Handler) registerNavigation(service *playercontext.Service) {
 		}
 		return newSceneEnterResult(entry), nil
 	})
-	navigationCommand(h, "scene_home", func(ctx context.Context, owner, actor string, p sceneHomeParams, current playercontext.Result) (playercontext.Selection, error) {
+	navigationCommand(h, "scene_home", func(ctx context.Context, owner, actor string, p sceneHomeParams, _ playercontext.Result) (playercontext.Selection, error) {
 		if p.OwnerName == "" {
 			return playercontext.Selection{}, playercontext.ErrInvalidSelection
 		}
-		if err := service.Enterable(ctx, current, "home"); err != nil {
-			return playercontext.Selection{}, err
-		}
-		targetID := ""
-		target, err := h.recipientByName(ctx, p.OwnerName)
-		var missing placelog.RecipientNotFoundError
-		if err != nil && !errors.As(err, &missing) {
-			return playercontext.Selection{}, err
-		}
-		if err == nil {
-			targetID = target.ID
-		}
-		return service.EnterHome(ctx, owner, actor, targetID)
+		return service.EnterHome(ctx, owner, actor, p.OwnerName)
 	})
 	navigationCommand(h, "scene_select", func(ctx context.Context, owner, actor string, p playercontext.Subject, _ playercontext.Result) (playercontext.Selection, error) {
 		return service.Select(ctx, owner, actor, p)

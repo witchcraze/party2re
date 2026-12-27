@@ -16,8 +16,8 @@ type DepotService interface {
 	SellItems(ctx context.Context, characterID string, itemInstanceIDs []string) (depot.Receipt, int, error)
 	SortItems(ctx context.Context, characterID string) (depot.Depot, error)
 	Expand(ctx context.Context, characterID string) (depot.Depot, error)
-	SendMoney(ctx context.Context, fromCharacterID, toCharacterID string, amount int) (depot.Receipt, error)
-	SendItem(ctx context.Context, fromCharacterID, toCharacterID, itemInstanceID string) (depot.Receipt, error)
+	SendMoney(ctx context.Context, fromCharacterID, recipientName string, amount int) (depot.Receipt, error)
+	SendItem(ctx context.Context, fromCharacterID, recipientName, itemInstanceID string) (depot.Receipt, error)
 }
 
 type depositItemRequest struct {

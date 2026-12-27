@@ -47,7 +47,7 @@ func TestDepotRemittancesHoldCollectAndRollBack_Integration(t *testing.T) {
 	}
 	service := func(remittances depot.RemittanceRepository) *depot.Service {
 		txProvider := NewTransactionProvider(db)
-		s, err := depot.NewService(depotRepo, charRepo, invRepo, depot.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, txProvider)), depot.WithTransactionProvider(txProvider), depot.WithRemittanceRepository(remittances))
+		s, err := depot.NewService(depotRepo, charRepo, invRepo, depot.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, txProvider)), depot.WithTransactionProvider(txProvider), depot.WithRemittanceRepository(remittances), depot.WithCharacterNames(charRepo))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -69,13 +69,13 @@ func TestDepotRemittancesHoldCollectAndRollBack_Integration(t *testing.T) {
 	}
 	walletStart := corecharacter.MaxMoney - 320
 
-	if _, err := service(&failingRemittances{DepotRepository: depotRepo, failAt: 1}).SendMoney(ctx, sender.ID, recipient.ID, 300); err == nil {
+	if _, err := service(&failingRemittances{DepotRepository: depotRepo, failAt: 1}).SendMoney(ctx, sender.ID, recipient.Name, 300); err == nil {
 		t.Fatal("injected send failure succeeded")
 	}
 	assertState("failed send", 1000, walletStart, []int{})
 
 	for _, amount := range []int{300, 50} {
-		if _, err := svc.SendMoney(ctx, sender.ID, recipient.ID, amount); err != nil {
+		if _, err := svc.SendMoney(ctx, sender.ID, recipient.Name, amount); err != nil {
 			t.Fatal(err)
 		}
 	}

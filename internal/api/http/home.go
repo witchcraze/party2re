@@ -22,7 +22,7 @@ type HomeEstateService interface {
 
 // HomeMailboxService defines player-to-player letter and mailbox operations.
 type HomeMailboxService interface {
-	SendLetter(ctx context.Context, senderID, recipientID, content string) (home.Letter, error)
+	SendLetterTo(ctx context.Context, senderID, recipientName, content string) (home.Letter, error)
 	ReadLetter(ctx context.Context, letterID, recipientID string) error
 	ListInbox(ctx context.Context, recipientID string, limit, offset int) (home.LetterListResult, error)
 	ListInboxByCursor(ctx context.Context, recipientID string, limit int, cursor string) (pagination.CursorPage[home.Letter], error)

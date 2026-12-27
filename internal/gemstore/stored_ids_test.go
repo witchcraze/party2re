@@ -13,7 +13,7 @@ import (
 )
 
 // gemStoreWith serves hero (box limit 5) and friend, whose items decoy definitions name after real gems and orbs.
-func gemStoreWith(t *testing.T, boxes *mockGemBoxRepo, depots *mockDepotRepo) (*gemstore.Service, *mockCharacterRepo) {
+func gemStoreWith(t *testing.T, boxes *mockGemBoxRepo, depots *mockDepotRepo, opts ...gemstore.Option) (*gemstore.Service, *mockCharacterRepo) {
 	t.Helper()
 	catalog, err := gemstore.DefaultCatalog()
 	if err != nil {
@@ -23,16 +23,17 @@ func gemStoreWith(t *testing.T, boxes *mockGemBoxRepo, depots *mockDepotRepo) (*
 	for _, id := range []string{"hero", "friend"} {
 		chars.characters[id] = corecharacter.Character{ID: id, PlayerID: id, Name: id, Money: 1000}
 	}
-	svc, err := gemstore.NewService(catalog, chars,
+	svc, err := gemstore.NewService(catalog, chars, append([]gemstore.Option{
 		gemstore.WithTransactionProvider(txtest.Passthrough{}),
 		testGemStoreRunner(t, chars, txtest.Passthrough{}),
 		gemstore.WithGemBoxRepository(boxes),
 		gemstore.WithDepotRepository(depots),
+		gemstore.WithCharacterNames(chars),
 		gemstore.WithItemDefinitionProvider(&mockItemProvider{items: map[string]coreitem.Definition{
 			"decoy-gem": {ID: "decoy-gem", Name: "攻撃の宝珠Ⅰ"},
 			"decoy-orb": {ID: "decoy-orb", Name: "光る宝珠"},
 		}}),
-	)
+	}, opts...)...)
 	if err != nil {
 		t.Fatal(err)
 	}

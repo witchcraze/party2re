@@ -60,7 +60,7 @@ func gemStoreAppraiseReply(res gemstore.AppraiseResult) GemStoreAppraiseResult {
 type GemStoreService interface {
 	BuyGem(ctx context.Context, characterID, gemID string) (gemstore.BuyResult, error)
 	SellGem(ctx context.Context, characterID, itemInstanceOrDefID string) (gemstore.SellResult, error)
-	SendGem(ctx context.Context, senderID, recipientID, itemInstanceOrDefID string) (gemstore.SendResult, error)
+	SendGem(ctx context.Context, senderID, recipientName, itemInstanceOrDefID string) (gemstore.SendResult, error)
 	SynthesizeGem(ctx context.Context, characterID, recipeID string) (gemstore.SynthesizeResult, error)
 	AppraiseItem(ctx context.Context, characterID, itemInstanceOrDefID string) (gemstore.AppraiseResult, error)
 	GetGemBox(ctx context.Context, characterID string) (gemstore.GemBox, error)
@@ -120,15 +120,7 @@ func WithGemStore(service GemStoreService) Option {
 				commandEcho: commandEcho{target: res.Gem.Name, reply: msg}}, nil
 		}, gemStoreActionRejection)(h)
 		withEchoCommand("gemstore_send", func(ctx context.Context, actor string, p gemStoreSendRequest) (gemStoreSendResponse, error) {
-			recipient, err := h.recipientByName(ctx, p.RecipientName)
-			if err != nil {
-				return gemStoreSendResponse{}, err
-			}
-			res, err := service.SendGem(ctx, actor, recipient.ID, p.ItemID)
-			// SendGem reports a recipient deleted after the lookup as the character lock's ErrNotFound.
-			if errors.Is(err, corecharacter.ErrNotFound) {
-				err = placelog.RecipientNotFoundError{Name: recipient.Name}
-			}
+			res, err := service.SendGem(ctx, actor, p.RecipientName, p.ItemID)
 			if err != nil {
 				return gemStoreSendResponse{}, err
 			}

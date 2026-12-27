@@ -9,6 +9,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
@@ -44,6 +45,7 @@ type Service struct {
 	actions          ActionReader
 	timers           TimerReader
 	navigation       NavigationRepository
+	names            placelog.CharacterNameLookup
 	scenes           map[string]SceneDefinition
 	observeRun       RunObserver
 	readActivities   ActivityReader

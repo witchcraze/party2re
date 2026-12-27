@@ -310,10 +310,10 @@ func TestHelperFarmAdapter_ConsumesInBoxEntryOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := misc.monster.SendMonster(ctx, alice.ID, bob.ID, older.ID); err != nil {
+	if _, _, err := misc.monster.SendMonster(ctx, alice.ID, bob.Name, older.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := misc.monster.SendMonster(ctx, bob.ID, bob.ID, b1.ID); err != nil {
+	if _, _, err := misc.monster.SendMonster(ctx, bob.ID, bob.Name, b1.ID); err != nil {
 		t.Fatal(err)
 	}
 

@@ -181,12 +181,12 @@ func TestGemStore_SendGem_UsesSenderJobLevelLimit(t *testing.T) {
 
 	charRepo := newMockCharacterRepo()
 
-	sender := corecharacter.Character{ID: "sender", JobLevel: 1, Money: 10000}
-	recipient := corecharacter.Character{ID: "recipient", JobLevel: 0, Money: 10000} // Cap 5
+	sender := corecharacter.Character{ID: "sender", Name: "Sender", JobLevel: 1, Money: 10000}
+	recipient := corecharacter.Character{ID: "recipient", Name: "Friend", JobLevel: 0, Money: 10000} // Cap 5
 	charRepo.characters[sender.ID] = sender
 	charRepo.characters[recipient.ID] = recipient
 
-	svc, err := gemstore.NewService(catalog, charRepo, gemstore.WithTransactionProvider(txtest.Passthrough{}), testGemStoreRunner(t, charRepo, txtest.Passthrough{}), gemstore.WithGemBoxRepository(newMockGemBoxRepo()))
+	svc, err := gemstore.NewService(catalog, charRepo, gemstore.WithTransactionProvider(txtest.Passthrough{}), testGemStoreRunner(t, charRepo, txtest.Passthrough{}), gemstore.WithGemBoxRepository(newMockGemBoxRepo()), gemstore.WithCharacterNames(charRepo))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -208,7 +208,7 @@ func TestGemStore_SendGem_UsesSenderJobLevelLimit(t *testing.T) {
 
 	// The sender's job level sets the limit (system.cgi:1482-1493): 5 < 10 accepts,
 	// leaving the recipient above its own capacity 5.
-	if _, err = svc.SendGem(ctx, sender.ID, recipient.ID, buyRes.ItemInstance.ID); err != nil {
+	if _, err = svc.SendGem(ctx, sender.ID, recipient.Name, buyRes.ItemInstance.ID); err != nil {
 		t.Fatalf("send under sender limit: %v", err)
 	}
 	if box, _ := svc.GetGemBox(ctx, recipient.ID); len(box.Items) != 6 {
@@ -222,7 +222,7 @@ func TestGemStore_SendGem_UsesSenderJobLevelLimit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = svc.SendGem(ctx, low.ID, sender.ID, lowBuy.ItemInstance.ID); err != nil {
+	if _, err = svc.SendGem(ctx, low.ID, sender.Name, lowBuy.ItemInstance.ID); err != nil {
 		t.Fatalf("send to empty box: %v", err)
 	}
 	for i := 0; i < 4; i++ {
@@ -234,7 +234,7 @@ func TestGemStore_SendGem_UsesSenderJobLevelLimit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = svc.SendGem(ctx, low.ID, sender.ID, lowBuy.ItemInstance.ID); err != gemstore.ErrRecipientGemBoxFull {
+	if _, err = svc.SendGem(ctx, low.ID, sender.Name, lowBuy.ItemInstance.ID); err != gemstore.ErrRecipientGemBoxFull {
 		t.Errorf("expected ErrRecipientGemBoxFull from sender limit, got %v", err)
 	}
 }

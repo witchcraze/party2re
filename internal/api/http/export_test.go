@@ -68,7 +68,6 @@ func NewTestHandler(players PlayerService, characters CharacterService, adventur
 	setDefault[BankService](&h.bank, idleBank{})
 	setDefault[BlackMarketService](&h.blackmarket, idleBlackMarket{})
 	setDefault[SecretShopService](&h.secretshop, idleSecretShop{})
-	setDefault[CharacterNameLookup](&h.characterNames, noNames{})
 	setDefault[GuildService](&h.guild, idleGuild{})
 	setDefault[PartyService](&h.parties, idleParties{})
 	setDefault[ChallengeService](&h.challenges, idleChallenges{})
@@ -80,7 +79,9 @@ func NewTestHandler(players PlayerService, characters CharacterService, adventur
 	setDefault[ReplayArchive](&h.replay, idleReplay{})
 	setDefault[fs.FS](&h.webClient, fstest.MapFS{})
 	if h.speech == nil {
-		h.speech = newTestSpeechService(h)
+		h.speech = newTestSpeechService(h, noNames{})
+	} else if named, ok := h.speech.(speechNames); ok {
+		h.speech = newTestSpeechService(h, named)
 	}
 	h.connect()
 	if unlogged {
@@ -90,6 +91,17 @@ func NewTestHandler(players PlayerService, characters CharacterService, adventur
 		}
 	}
 	return h, nil
+}
+
+// speechNames holds the speech slot until NewTestHandler builds the service.
+type speechNames struct {
+	SpeechService
+	placelog.CharacterNameLookup
+}
+
+// WithSpeechNames supplies the characters whispers and invitations can address.
+func WithSpeechNames(names placelog.CharacterNameLookup) Option {
+	return WithSpeech(speechNames{CharacterNameLookup: names})
 }
 
 // WithTestSleepStatus adapts a Home GetSleepStatus double for PlayerContext admission tests.
@@ -283,7 +295,7 @@ func (l testSpeakerLookup) FindByID(ctx context.Context, id string) (corecharact
 	return l.chars.Get(ctx, id)
 }
 
-func newTestSpeechService(h *Handler) *placelog.SpeechService {
+func newTestSpeechService(h *Handler, names placelog.CharacterNameLookup) *placelog.SpeechService {
 	var casinoRenew placelog.RoomRenewer
 	if r, ok := h.casino.(interface {
 		RenewRoom(context.Context, string, string, func(context.Context) error) error
@@ -346,7 +358,7 @@ func newTestSpeechService(h *Handler) *placelog.SpeechService {
 		Log:                    h.placeLog,
 		Members:                h.placeMembers,
 		Speakers:               testSpeakerLookup{chars: h.characters},
-		Names:                  h.characterNames,
+		Names:                  names,
 		CasinoRenew:            casinoRenew,
 		WaitingRooms:           waiting,
 		RunSpeak:               runSpeak,

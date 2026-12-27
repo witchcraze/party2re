@@ -143,6 +143,7 @@ func newSocServices(
 		home.WithGuildPoints(guildRepo),
 		home.WithOnlineCounter(presenceCounter{core.presence}),
 		home.WithPlayerReader(core.playerRepo),
+		home.WithCharacterNames(core.characterNames()),
 	)
 	if err != nil {
 		return nil, err
@@ -172,7 +173,7 @@ func newSocServices(
 	}
 	exileChars := exileCharacters{
 		CharacterRepository: core.charRepo,
-		names:               activeCharacterNames{characters: core.charRepo, players: core.playerRepo},
+		names:               core.characterNames(),
 	}
 	exileService := exile.NewService(exileRepo, exileChars, timerService, database.NewTransactionProvider(db),
 		notificationService.PublishLine)

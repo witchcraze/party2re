@@ -1,6 +1,11 @@
 package playercontext
 
-import "context"
+import (
+	"context"
+	"errors"
+
+	"github.com/witchcraze/party2re/internal/placelog"
+)
 
 func (s *Service) Enter(ctx context.Context, playerID, actorID, destination string) (Selection, error) {
 	return s.navigate(ctx, playerID, actorID, func(r Result) (Selection, error) {
@@ -15,26 +20,34 @@ func (s *Service) Enter(ctx context.Context, playerID, actorID, destination stri
 	})
 }
 
-// EnterHome moves to targetID's home from any non-confined scene, falling back
-// to the actor's own home when targetID is empty, the actor itself, or absent
+// EnterHome moves to the named owner's home from any non-confined scene, falling
+// back to the actor's own home when the name is the actor's or nobody's
 // (legacy ＠ほーむ>name, lib/system.cgi:418-432).
-func (s *Service) EnterHome(ctx context.Context, playerID, actorID, targetID string) (Selection, error) {
+func (s *Service) EnterHome(ctx context.Context, playerID, actorID, ownerName string) (Selection, error) {
 	return s.navigate(ctx, playerID, actorID, func(r Result) (Selection, error) {
 		if err := s.Enterable(ctx, r, "home"); err != nil {
 			return Selection{}, err
 		}
-		if targetID == "" || targetID == actorID || !navigationID.MatchString(targetID) {
+		target, err := placelog.ResolveRecipient(ctx, s.names, ownerName)
+		var missing placelog.RecipientNotFoundError
+		if errors.As(err, &missing) {
+			return Selection{Destination: "home"}, nil
+		}
+		if err != nil {
+			return Selection{}, err
+		}
+		if target.ID == actorID {
 			return Selection{Destination: "home"}, nil
 		}
 		d := s.scenes["home"]
-		_, available, err := d.observeSubject(ctx, actorID, targetID)
+		_, available, err := d.observeSubject(ctx, actorID, target.ID)
 		if err != nil {
 			return Selection{}, err
 		}
 		if !available {
 			return Selection{Destination: "home"}, nil
 		}
-		return Selection{Destination: "home", Subject: Subject{Kind: "home", ID: targetID}}, nil
+		return Selection{Destination: "home", Subject: Subject{Kind: "home", ID: target.ID}}, nil
 	})
 }
 

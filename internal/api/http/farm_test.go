@@ -10,6 +10,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/monster"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
@@ -44,8 +45,13 @@ func (f *farmFixture) Rename(ctx context.Context, actor, id, name string) (monst
 	return inst, "スラりん", err
 }
 
-func (f *farmFixture) SendMonster(ctx context.Context, actor, recipient, id string) (monster.MonsterInstance, error) {
-	return f.mutate(ctx, actor, "send:"+id+":"+recipient, monster.MonsterInstance{ID: id, CharacterID: recipient, CustomName: "スラりん"})
+func (f *farmFixture) SendMonster(ctx context.Context, actor, recipientName, id string) (monster.MonsterInstance, string, error) {
+	recipient, err := placelog.ResolveRecipient(ctx, fakeCharacterNames{"Bob": "bob", f.char.Name: f.char.ID}, recipientName)
+	if err != nil {
+		return monster.MonsterInstance{}, "", err
+	}
+	inst, err := f.mutate(ctx, actor, "send:"+id+":"+recipient.ID, monster.MonsterInstance{ID: id, CharacterID: recipient.ID, CustomName: "スラりん"})
+	return inst, recipient.Name, err
 }
 
 func (f *farmFixture) ReleaseMonster(ctx context.Context, actor, id string) (monster.MonsterInstance, error) {
@@ -58,8 +64,7 @@ func (f *farmFixture) router(t *testing.T, destination string, options ...Option
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true}, playercontext.SceneDefinition{ID: "bank", Parent: "town"},
 		playercontext.SceneDefinition{ID: "farm", Parent: "town"}))
-	opts := append([]Option{WithMonster(f), WithPlayerContext(pc), WithCharacterNames(fakeCharacterNames{"Bob": "bob", f.char.Name: f.char.ID}),
-		func(h *Handler) { h.homes = f.gatewayFixture }}, options...)
+	opts := append([]Option{WithMonster(f), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}, options...)
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, opts...)
 	if err != nil {
 		t.Fatal(err)
@@ -134,9 +139,9 @@ func TestFarmCommandErrors(t *testing.T) {
 		{"farm_rename", `{"instance_id":"m2","custom_name":"x"}`, monster.ErrInvalidLocation, "FARM_WRONG_LOCATION", "", 409},
 		{"farm_deposit", `{"instance_id":"m1"}`, monster.ErrInvalidLocation, "FARM_WRONG_LOCATION", "", 409},
 		{"farm_deposit", `{"instance_id":"m2"}`, monster.ErrBoxFull, "FARM_BOX_FULL", "Your monster box is full.", 409},
-		{"farm_send", `{"instance_id":"m1","recipient_name":"Bob"}`, monster.ErrRecipientBoxFull, "FARM_RECIPIENT_FULL", "Bob's monster box is full.", 409},
-		{"farm_send", `{"instance_id":"m1","recipient_name":"勇者"}`, monster.ErrRecipientBoxFull, "FARM_RECIPIENT_FULL", "勇者's monster box is full.", 409},
-		{"farm_send", `{"instance_id":"m1","recipient_name":"Bob"}`, monster.ErrRecipientNotFound, "RECIPIENT_NOT_FOUND", "Player Bob was not found.", 404},
+		{"farm_send", `{"instance_id":"m1","recipient_name":"Bob"}`, monster.RecipientBoxFullError{Name: "Bob"}, "FARM_RECIPIENT_FULL", "Bob's monster box is full.", 409},
+		{"farm_send", `{"instance_id":"m1","recipient_name":"勇者"}`, monster.RecipientBoxFullError{Name: "勇者"}, "FARM_RECIPIENT_FULL", "勇者's monster box is full.", 409},
+		{"farm_send", `{"instance_id":"m1","recipient_name":"Bob"}`, placelog.RecipientNotFoundError{Name: "Bob"}, "RECIPIENT_NOT_FOUND", "Player Bob was not found.", 404},
 		{"farm_release", `{"instance_id":"x"}`, monster.ErrForbidden, "FARM_MONSTER_NOT_FOUND", "", 404},
 		{"farm_release", `{"instance_id":"m1"}`, errors.New("private storage failure"), "EXECUTION_FAILED", "", 500},
 	} {

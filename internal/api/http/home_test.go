@@ -55,7 +55,7 @@ func (m *mockHomeService) UseHomeItem(context.Context, string, string) (*home.Us
 	return &home.UseHomeItemResult{}, nil
 }
 
-func (m *mockHomeService) SendLetter(context.Context, string, string, string) (home.Letter, error) {
+func (m *mockHomeService) SendLetterTo(context.Context, string, string, string) (home.Letter, error) {
 	return home.Letter{}, nil
 }
 

@@ -72,6 +72,7 @@ func newEconServices(db *sql.DB, core *coreServices) (*econServices, error) {
 		depot.WithItemDefinitionProvider(core.itemCatalog),
 		depot.WithEquipmentRepository(equipRepo),
 		depot.WithRemittanceRepository(depotRepo),
+		depot.WithCharacterNames(core.characterNames()),
 	)
 	if err != nil {
 		return nil, err
@@ -169,6 +170,7 @@ func newEconServices(db *sql.DB, core *coreServices) (*econServices, error) {
 		gemstore.WithTransactionRunner(core.economy),
 		gemstore.WithGemBoxRepository(gemBoxRepo),
 		gemstore.WithDepotRepository(depotRepo),
+		gemstore.WithCharacterNames(core.characterNames()),
 	)
 	if err != nil {
 		return nil, err

@@ -130,7 +130,7 @@ func TestWireDepotEquipmentPersistenceRollback_Integration(t *testing.T) {
 					depot.WithEconomy(txtest.NewEconomy(t, chars, inv, f.core.txProvider)),
 					depot.WithTransactionProvider(f.core.txProvider),
 					depot.WithItemDefinitionProvider(f.core.itemCatalog),
-					depot.WithEquipmentRepository(depotEquipmentFailure{f.econ.equipRepo, stage}))
+					depot.WithEquipmentRepository(depotEquipmentFailure{f.econ.equipRepo, stage}), depot.WithCharacterNames(f.core.charRepo))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -145,7 +145,7 @@ func TestWireDepotEquipmentPersistenceRollback_Integration(t *testing.T) {
 				f.econ.depot, err = depot.NewService(f.econ.depotRepo, f.core.charRepo, f.core.invRepo,
 					depot.WithEconomy(f.core.economy),
 					depot.WithTransactionProvider(f.core.txProvider),
-					depot.WithItemDefinitionProvider(f.core.itemCatalog), depot.WithEquipmentRepository(f.econ.equipRepo))
+					depot.WithItemDefinitionProvider(f.core.itemCatalog), depot.WithEquipmentRepository(f.econ.equipRepo), depot.WithCharacterNames(f.core.charRepo))
 				if err != nil {
 					t.Fatal(err)
 				}

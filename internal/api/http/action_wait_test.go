@@ -159,7 +159,7 @@ func TestNavigationActionWaitMatrix(t *testing.T) {
 		playercontext.WithEntryEffects(playercontext.EntryEffects{OpenOwnRecord: func(context.Context, string, string) (any, error) {
 			return adventure.RecordEntryResult{NewlyUnlocked: []string{}}, nil
 		}}),
-		playercontext.WithActionWait(timers, playercontext.DefaultActionWait))
+		playercontext.WithActionWait(timers, playercontext.DefaultActionWait), playercontext.WithCharacterNames(fakeCharacterNames{"Hero": "hero", "Other": "other"}))
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
 		WithBank(&bankSceneService{BankService: f, service: f.service}),
 		WithPlayerContext(pc),

@@ -9,6 +9,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/stagedata"
 	"github.com/witchcraze/party2re/internal/validation"
 )
@@ -20,12 +21,15 @@ var (
 	ErrDuplicatePetNameAtHome = errors.New("a pet with the same name already exists in home")
 	ErrInvalidName            = errors.New("monster name contains invalid characters or whitespace")
 	ErrNameTooLong            = errors.New("monster name exceeds maximum length of 8 characters")
-	ErrRecipientNotFound      = errors.New("recipient character not found")
-	ErrRecipientBoxFull       = errors.New("recipient monster box is full")
 	ErrCharacterNotFound      = errors.New("character not found")
 	ErrInvalidLocation        = errors.New("invalid monster location")
 	ErrForbidden              = errors.New("forbidden: monster belongs to another character")
 )
+
+// RecipientBoxFullError names the recipient of a refused gift, as legacy's reply does.
+type RecipientBoxFullError struct{ Name string }
+
+func (e RecipientBoxFullError) Error() string { return "recipient monster box is full: " + e.Name }
 
 const (
 	LocationBox            = "box"
@@ -84,6 +88,7 @@ type TransactionProvider interface {
 type Service struct {
 	mutationCheck func(context.Context, string) error
 	characters    CharacterRepository
+	names         placelog.CharacterNameLookup
 	monsters      MonsterRepository
 	companions    HomeCompanionStore
 	species       stagedata.SpeciesCatalog
@@ -95,6 +100,13 @@ type Option func(*Service)
 func WithTransactionProvider(tp TransactionProvider) Option {
 	return func(s *Service) {
 		s.txProvider = tp
+	}
+}
+
+// WithCharacterNames supplies the lookup of characters addressed by gifts.
+func WithCharacterNames(names placelog.CharacterNameLookup) Option {
+	return func(s *Service) {
+		s.names = names
 	}
 }
 
@@ -345,15 +357,20 @@ func (s *Service) Rename(ctx context.Context, characterID, instanceID, newName s
 	return updated, former, nil
 }
 
-// SendMonster gifts a boxed monster and appends it to the recipient's box order, including self gifts.
-func (s *Service) SendMonster(ctx context.Context, senderCharID, recipientCharID, instanceID string) (MonsterInstance, error) {
+// SendMonster gifts a boxed monster and appends it to the named recipient's box
+// order, including self gifts. It also returns the recipient's name.
+func (s *Service) SendMonster(ctx context.Context, senderCharID, recipientName, instanceID string) (MonsterInstance, string, error) {
 	senderCharID = strings.TrimSpace(senderCharID)
-	recipientCharID = strings.TrimSpace(recipientCharID)
-	if senderCharID == "" || recipientCharID == "" {
-		return MonsterInstance{}, errors.New("sender and recipient IDs cannot be empty")
+	if senderCharID == "" {
+		return MonsterInstance{}, "", errors.New("sender ID cannot be empty")
 	}
+	recipient, err := placelog.ResolveRecipient(ctx, s.names, recipientName)
+	if err != nil {
+		return MonsterInstance{}, "", err
+	}
+	recipientCharID := recipient.ID
 	var sent MonsterInstance
-	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
+	err = s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		// Acquire character locks in deterministic order
 		firstID, secondID := id.Sort2(senderCharID, recipientCharID)
 
@@ -361,7 +378,7 @@ func (s *Service) SendMonster(ctx context.Context, senderCharID, recipientCharID
 		if err != nil {
 			if errors.Is(err, corecharacter.ErrNotFound) {
 				if firstID != senderCharID {
-					return ErrRecipientNotFound
+					return placelog.RecipientNotFoundError{Name: recipient.Name}
 				}
 				return ErrCharacterNotFound
 			}
@@ -373,7 +390,7 @@ func (s *Service) SendMonster(ctx context.Context, senderCharID, recipientCharID
 			if err != nil {
 				if errors.Is(err, corecharacter.ErrNotFound) {
 					if secondID == recipientCharID {
-						return ErrRecipientNotFound
+						return placelog.RecipientNotFoundError{Name: recipient.Name}
 					}
 					return ErrCharacterNotFound
 				}
@@ -405,7 +422,7 @@ func (s *Service) SendMonster(ctx context.Context, senderCharID, recipientCharID
 		}
 		// The recipient's box is measured against the sender's limit, as in the original game.
 		if recipientBoxCount >= BoxCapacityForCharacter(senderChar) {
-			return ErrRecipientBoxFull
+			return RecipientBoxFullError{Name: recipient.Name}
 		}
 
 		// Self gifts also move the entry to the end of box order, matching legacy okuru.
@@ -418,9 +435,9 @@ func (s *Service) SendMonster(ctx context.Context, senderCharID, recipientCharID
 		return nil
 	})
 	if err != nil {
-		return MonsterInstance{}, err
+		return MonsterInstance{}, "", err
 	}
-	return sent, nil
+	return sent, recipient.Name, nil
 }
 
 // ReleaseMonster releases a boxed monster back into the wild and returns it.

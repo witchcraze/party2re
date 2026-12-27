@@ -164,7 +164,7 @@ func TestNormalRunAssetMutationProduction(t *testing.T) {
 				{"bank-deposit", func() error { _, err := econ.bank.Deposit(ctx, actor.ID, 1); return err }},
 				{"bank-withdraw", func() error { _, err := econ.bank.Withdraw(ctx, actor.ID, 1); return err }},
 				{"depot", func() error { _, err := econ.depot.DepositItem(ctx, actor.ID, inv.Items[0].ID); return err }},
-				{"depot-send", func() error { _, err := econ.depot.SendMoney(ctx, actor.ID, peer.ID, 1); return err }},
+				{"depot-send", func() error { _, err := econ.depot.SendMoney(ctx, actor.ID, peer.Name, 1); return err }},
 				{"fleamarket-buy", func() error {
 					_, err := econ.fleamarket.PurchaseListing(ctx, actor.ID, listing.ID)
 					return err
@@ -186,10 +186,10 @@ func TestNormalRunAssetMutationProduction(t *testing.T) {
 				{"tavern-cancel-delivery", func() error { return misc.tavern.CancelDelivery(ctx, actor.ID) }},
 				{"tavern-claim-delivery", func() error { _, err := misc.tavern.ClaimDelivery(ctx, actor.ID); return err }},
 				{"gem-buy", func() error { _, err := econ.gemStore.BuyGem(ctx, actor.ID, "gem_atk_1"); return err }},
-				{"gem-send", func() error { _, err := econ.gemStore.SendGem(ctx, actor.ID, peer.ID, "gem_atk_1"); return err }},
+				{"gem-send", func() error { _, err := econ.gemStore.SendGem(ctx, actor.ID, peer.Name, "gem_atk_1"); return err }},
 				{"monster-release", func() error { _, err := misc.monster.ReleaseMonster(ctx, actor.ID, "missing"); return err }},
 				{"monster-rename", func() error { _, _, err := misc.monster.Rename(ctx, actor.ID, "missing", "Pet"); return err }},
-				{"monster-send", func() error { _, err := misc.monster.SendMonster(ctx, actor.ID, peer.ID, "missing"); return err }},
+				{"monster-send", func() error { _, _, err := misc.monster.SendMonster(ctx, actor.ID, peer.Name, "missing"); return err }},
 				{"blacksmith", func() error { _, err := econ.blacksmith.ApplySeal(ctx, actor.ID, 1); return err }},
 				{"alchemy", func() error { _, err := econ.alchemy.Synthesize(ctx, actor.ID, "recipe-001"); return err }},
 				{"lottery", func() error { _, _, _, err := misc.lottery.PlayRaffle(ctx, actor.ID); return err }},
@@ -211,7 +211,7 @@ func TestNormalRunAssetMutationProduction(t *testing.T) {
 				}},
 				{"medal-exchange", func() error { _, err := misc.medal.Claim(ctx, actor.ID, "armor-32"); return err }},
 				{"plantation", func() error { _, err := econ.plantation.Sow(ctx, actor.ID, "red"); return err }},
-				{"depot-send-item", func() error { _, err := econ.depot.SendItem(ctx, actor.ID, peer.ID, inv.Items[0].ID); return err }},
+				{"depot-send-item", func() error { _, err := econ.depot.SendItem(ctx, actor.ID, peer.Name, inv.Items[0].ID); return err }},
 				{"wishingwell", func() error {
 					_, err := misc.wishingwell.Exchange(ctx, wishingwell.ExchangeRequest{CharacterID: actor.ID, Stat: corecharacter.SPExchangeMaxHP, SP: 1})
 					return err
@@ -245,7 +245,7 @@ func TestNormalRunAssetMutationProduction(t *testing.T) {
 			}); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := econ.depot.SendMoney(ctx, peer.ID, actor.ID, 5); err != nil {
+			if _, err := econ.depot.SendMoney(ctx, peer.ID, actor.Name, 5); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := econ.fleamarket.PurchaseListing(ctx, peer.ID, ownListing.ID); err != nil {
@@ -256,7 +256,7 @@ func TestNormalRunAssetMutationProduction(t *testing.T) {
 				t.Fatal(peerInv, err)
 			}
 			incoming := peerInv.Items[0]
-			if _, err := econ.depot.SendItem(ctx, peer.ID, actor.ID, incoming.ID); err != nil {
+			if _, err := econ.depot.SendItem(ctx, peer.ID, actor.Name, incoming.ID); err != nil {
 				t.Fatal("incoming item rejected", err)
 			}
 			if err := (monsterTamerAdapter{svc: misc.monster}).TameMonster(ctx, actor.ID, "monster-001", "Gift"); err != nil {
@@ -348,13 +348,13 @@ func TestNormalRunAssetMutationProduction(t *testing.T) {
 	heldBefore := heldGold(t, econ.depot, actor.ID)
 	result := testutil.RunConcurrentStressTest(t, testutil.GetStressConfig(), func(worker, op int) error {
 		if (worker+op)%2 == 0 {
-			_, err := econ.depot.SendMoney(ctx, actor.ID, peer.ID, 1)
+			_, err := econ.depot.SendMoney(ctx, actor.ID, peer.Name, 1)
 			if !errors.Is(err, runhost.ErrBusy) {
 				return fmt.Errorf("outgoing transfer: %v", err)
 			}
 			return nil
 		}
-		_, err := econ.depot.SendMoney(ctx, peer.ID, actor.ID, 1)
+		_, err := econ.depot.SendMoney(ctx, peer.ID, actor.Name, 1)
 		return err
 	})
 	if result.Failures != 0 {

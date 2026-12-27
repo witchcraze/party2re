@@ -51,6 +51,7 @@ func newPlayerContext(core *coreServices, soc *socServices, econ *econServices, 
 	activities := newContextActivities(cmbt, misc)
 	base := []func(*playercontext.Service){
 		playercontext.WithNavigation(core.navigation, scenes...),
+		playercontext.WithCharacterNames(core.characterNames()),
 		playercontext.WithGodVisitForfeit(misc.god.ForfeitVisit),
 		playercontext.WithEntryEffects(playercontext.EntryEffects{
 			ClaimAlchemy: func(ctx context.Context, characterID string) (any, error) {
