@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -46,10 +47,13 @@ func TestItemSavesRejectAnotherCharactersItem(t *testing.T) {
 		{
 			"depot",
 			func(id string, items []item.Instance) error {
-				return depots.Save(ctx, depot.Depot{CharacterID: id, Capacity: depot.DefaultDepotCapacity, Items: items})
+				return depots.Save(ctx, depot.Depot{CharacterID: id, Capacity: len(items), Items: items})
 			},
 			func(id string) ([]item.Instance, error) {
 				dep, err := depots.FindByCharacterID(ctx, id)
+				if err == nil && dep.Capacity != len(dep.Items) { // saved before the items
+					err = fmt.Errorf("capacity %d of a rejected save", dep.Capacity)
+				}
 				return dep.Items, err
 			},
 		},
@@ -85,12 +89,13 @@ func TestItemSavesRejectAnotherCharactersItem(t *testing.T) {
 				}
 			}
 
-			foreign := owned[1]
+			foreign := owned[0]
 			foreign.DefinitionID = "armor-01"
-			// The same save drops one of the character's own items.
-			err = store.save(other.ID, []item.Instance{own[0], foreign})
+			// Before it reaches the foreign item, the same save adds an item and drops an own one, and it
+			// would move the foreign item from the first place.
+			err = store.save(other.ID, []item.Instance{held(other.ID, "03", "weapon-05"), own[0], foreign})
 			if err == nil || !strings.Contains(err.Error(), "belongs to another character") {
-				t.Fatalf("err = %v, want the item rejected", err)
+				t.Errorf("err = %v, want the item rejected", err)
 			}
 			for id, want := range map[string][]item.Instance{owner.ID: owned, other.ID: own} {
 				if got, err := store.load(id); err != nil || !slices.Equal(got, want) {
