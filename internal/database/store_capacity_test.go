@@ -81,11 +81,15 @@ func TestStoreTownCapacitySerializesBuilders(t *testing.T) {
 	now := time.Now().UTC()
 	// Nine active stores plus an expired one, which must not count.
 	for i := range store.MaxTownStores {
+		owner, err := database.CreateTestCharacter(ctx, db, fmt.Sprintf("Filler%d", i))
+		if err != nil {
+			t.Fatal(err)
+		}
 		expires := now.Add(time.Hour)
 		if i == store.MaxTownStores-1 {
 			expires = now.Add(-time.Hour)
 		}
-		if err := repo.SaveStore(ctx, store.Store{ID: fmt.Sprintf("filler-%d", i), CharacterID: fmt.Sprintf("filler-char-%d", i), TownID: "town1",
+		if err := repo.SaveStore(ctx, store.Store{ID: fmt.Sprintf("filler-%d", i), CharacterID: owner.ID, TownID: "town1",
 			StoreName: fmt.Sprint(i), HouseStyle: "001", Wallpaper: "none", ExpiresAt: expires, CreatedAt: now, UpdatedAt: now}); err != nil {
 			t.Fatal(err)
 		}

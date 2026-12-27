@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -384,5 +385,126 @@ func TestStoreNameCollationMigration(t *testing.T) {
 		SELECT COUNT(*) FROM schema_migrations WHERE version = '187_store_name_exact_collation'
 	`).Scan(&applied); err != nil || applied != 1 {
 		t.Fatalf("schema_migrations count = %d, %v; want 1", applied, err)
+	}
+}
+
+func TestStoreRepositoryExcludeSoftBannedOwners(t *testing.T) {
+	db := OpenTestDB(t)
+	ctx := context.Background()
+
+	storeRepo, err := NewStoreRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	activeOwner, err := CreateTestCharacter(ctx, db, "ActiveSt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bannedOwner, err := CreateTestCharacter(ctx, db, "BannedSt")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	townID := fmt.Sprintf("town_ban_%d", time.Now().UnixNano()%100000000)
+	suffix := id.New()[:8]
+	activeStoreName := "有効店_" + suffix
+	bannedStoreName := "凍結店_" + suffix
+
+	activeStore := store.Store{
+		ID:          "st_" + activeOwner.ID,
+		CharacterID: activeOwner.ID,
+		TownID:      townID,
+		StoreName:   activeStoreName,
+		HouseStyle:  "001",
+		Wallpaper:   "none",
+		ExpiresAt:   now.Add(time.Hour),
+		CreatedAt:   now,
+		UpdatedAt:   now,
+	}
+	bannedStore := store.Store{
+		ID:          "st_" + bannedOwner.ID,
+		CharacterID: bannedOwner.ID,
+		TownID:      townID,
+		StoreName:   bannedStoreName,
+		HouseStyle:  "002",
+		Wallpaper:   "none",
+		ExpiresAt:   now.Add(time.Hour),
+		CreatedAt:   now.Add(time.Second),
+		UpdatedAt:   now,
+	}
+
+	t.Cleanup(func() {
+		cleanupCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		for _, storeID := range []string{activeStore.ID, bannedStore.ID} {
+			if err := storeRepo.DeleteStore(cleanupCtx, storeID); err != nil {
+				t.Errorf("cleanup DeleteStore %s: %v", storeID, err)
+			}
+		}
+		for _, c := range []struct{ id, playerID string }{
+			{activeOwner.ID, activeOwner.PlayerID},
+			{bannedOwner.ID, bannedOwner.PlayerID},
+		} {
+			if _, err := db.ExecContext(cleanupCtx, "DELETE FROM character_depots WHERE character_id = ?", c.id); err != nil {
+				t.Errorf("cleanup character_depots %s: %v", c.id, err)
+			}
+			if _, err := db.ExecContext(cleanupCtx, "DELETE FROM characters WHERE id = ?", c.id); err != nil {
+				t.Errorf("cleanup character %s: %v", c.id, err)
+			}
+			if c.playerID != "" {
+				if _, err := db.ExecContext(cleanupCtx, "DELETE FROM players WHERE id = ?", c.playerID); err != nil {
+					t.Errorf("cleanup player %s: %v", c.playerID, err)
+				}
+			}
+		}
+	})
+
+	for _, st := range []store.Store{activeStore, bannedStore} {
+		if err := storeRepo.SaveStore(ctx, st); err != nil {
+			t.Fatalf("SaveStore(%s): %v", st.ID, err)
+		}
+	}
+
+	if _, err := db.ExecContext(ctx, "UPDATE players SET banned_at = ? WHERE id = ?", now, bannedOwner.PlayerID); err != nil {
+		t.Fatalf("soft-ban player: %v", err)
+	}
+
+	// GetStoreByID: active succeeds, banned returns ErrStoreNotFound
+	gotActive, err := storeRepo.GetStoreByID(ctx, activeStore.ID)
+	if err != nil {
+		t.Fatalf("GetStoreByID(active) error = %v", err)
+	}
+	if gotActive.ID != activeStore.ID || gotActive.StoreName != activeStoreName {
+		t.Fatalf("GetStoreByID(active) = %+v, want id=%s name=%q", gotActive, activeStore.ID, activeStoreName)
+	}
+	if _, err := storeRepo.GetStoreByID(ctx, bannedStore.ID); !errors.Is(err, store.ErrStoreNotFound) {
+		t.Fatalf("GetStoreByID(banned) error = %v, want %v", err, store.ErrStoreNotFound)
+	}
+
+	// CountActiveTownStores: counts only active owner's store
+	count, err := storeRepo.CountActiveTownStores(ctx, townID, now)
+	if err != nil || count != 1 {
+		t.Fatalf("CountActiveTownStores = (%d, %v), want (1, nil)", count, err)
+	}
+
+	// ListActiveStoresInTown: returns only active owner's store
+	list, err := storeRepo.ListActiveStoresInTown(ctx, townID, now)
+	if err != nil {
+		t.Fatalf("ListActiveStoresInTown() error = %v", err)
+	}
+	if len(list) != 1 || list[0].ID != activeStore.ID || list[0].OwnerName != activeOwner.Name {
+		t.Fatalf("ListActiveStoresInTown() = %+v, want only active store %s (%s)", list, activeStore.ID, activeOwner.Name)
+	}
+
+	// ActiveStoreNameExists: true for active store name, false for banned-only store name
+	exists, err := storeRepo.ActiveStoreNameExists(ctx, activeStoreName, now)
+	if err != nil || !exists {
+		t.Fatalf("ActiveStoreNameExists(active) = (%v, %v), want (true, nil)", exists, err)
+	}
+	exists, err = storeRepo.ActiveStoreNameExists(ctx, bannedStoreName, now)
+	if err != nil || exists {
+		t.Fatalf("ActiveStoreNameExists(banned) = (%v, %v), want (false, nil)", exists, err)
 	}
 }

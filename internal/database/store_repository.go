@@ -30,16 +30,24 @@ func (r *StoreRepository) GetStoreByCharacterID(ctx context.Context, characterID
 
 func (r *StoreRepository) GetStoreByID(ctx context.Context, storeID string) (store.Store, error) {
 	return r.queryStore(ctx, `
-		SELECT id, character_id, town_id, store_name, house_style, wallpaper, expires_at, created_at, updated_at
-		FROM character_stores
-		WHERE id = ?
+		SELECT s.id, s.character_id, s.town_id, s.store_name, s.house_style, s.wallpaper, s.expires_at, s.created_at, s.updated_at
+		FROM character_stores s
+		JOIN characters c ON c.id = s.character_id
+		JOIN players p ON p.id = c.player_id AND p.banned_at IS NULL
+		WHERE s.id = ?
 	`, storeID)
 }
 
 func (r *StoreRepository) ActiveStoreNameExists(ctx context.Context, storeName string, now time.Time) (bool, error) {
 	var exists bool
 	err := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `
-		SELECT EXISTS(SELECT 1 FROM character_stores WHERE store_name = ? AND expires_at > ?)
+		SELECT EXISTS(
+			SELECT 1
+			FROM character_stores s
+			JOIN characters c ON c.id = s.character_id
+			JOIN players p ON p.id = c.player_id AND p.banned_at IS NULL
+			WHERE s.store_name = ? AND s.expires_at > ?
+		)
 	`, storeName, now).Scan(&exists)
 	return exists, err
 }
@@ -88,8 +96,10 @@ func (r *StoreRepository) CountActiveTownStores(ctx context.Context, townID stri
 	var count int
 	err := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `
 		SELECT COUNT(*)
-		FROM character_stores
-		WHERE town_id = ? AND expires_at > ?
+		FROM character_stores s
+		JOIN characters c ON c.id = s.character_id
+		JOIN players p ON p.id = c.player_id AND p.banned_at IS NULL
+		WHERE s.town_id = ? AND s.expires_at > ?
 	`, townID, now).Scan(&count)
 	if err != nil {
 		return 0, err
@@ -102,6 +112,7 @@ func (r *StoreRepository) ListActiveStoresInTown(ctx context.Context, townID str
 		SELECT s.id, s.character_id, s.town_id, s.store_name, s.house_style, s.wallpaper, s.expires_at, s.created_at, s.updated_at, c.name
 		FROM character_stores s
 		JOIN characters c ON c.id = s.character_id
+		JOIN players p ON p.id = c.player_id AND p.banned_at IS NULL
 		WHERE s.town_id = ? AND s.expires_at > ?
 		ORDER BY s.created_at ASC
 	`, townID, now)
