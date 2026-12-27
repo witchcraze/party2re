@@ -235,9 +235,10 @@ func (a *scenarioApp) weakenWave(runID string) {
 			if actor["npc"] == true {
 				actor["HP"], actor["Attack"], actor["MP"], actor["Defense"], actor["Agility"] = 1, 0, 0, 0, 0
 				actor["Skills"], actor["Abilities"] = []any{}, []any{}
-				// Enemies choose their skills by job, and a drawn healer restores a share of its maximum HP.
-				for _, jobs := range []string{"jobs", "original_jobs"} {
-					actor[jobs].(map[string]any)["JobID"] = "starter"
+				// Enemies choose skills by both jobs, and a healer restores a share of its maximum HP.
+				for _, key := range []string{"jobs", "original_jobs"} {
+					jobs := actor[key].(map[string]any)
+					jobs["JobID"], jobs["OldJobID"] = "starter", "starter"
 				}
 				delete(actor, "temporary")
 			} else {
