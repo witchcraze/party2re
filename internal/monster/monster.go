@@ -396,9 +396,14 @@ func (s *Service) SendMonster(ctx context.Context, senderCharID, recipientName, 
 				}
 				return err
 			}
+			// The locked rows hold the current names.
 			if secondID == senderCharID {
-				senderChar = secondChar
+				senderChar, recipient = secondChar, senderChar
+			} else {
+				recipient = secondChar
 			}
+		} else {
+			recipient = senderChar
 		}
 
 		if err := s.checkMutation(txCtx, senderCharID); err != nil {

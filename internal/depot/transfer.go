@@ -13,14 +13,18 @@ import (
 // lockTransferCharacters locks both sides in ascending ID order. The resolved
 // recipient may have been deleted since the name lookup.
 func (s *Service) lockTransferCharacters(txCtx context.Context, senderID string, addressed corecharacter.Character) (sender, recipient corecharacter.Character, err error) {
+	lock := func(characterID string) (corecharacter.Character, error) {
+		char, err := s.charRepo.FindByIDForUpdate(txCtx, characterID)
+		if characterID == addressed.ID && errors.Is(err, corecharacter.ErrNotFound) {
+			err = placelog.RecipientNotFoundError{Name: addressed.Name}
+		}
+		return char, err
+	}
 	firstID, secondID := id.Sort2(senderID, addressed.ID)
-	first, err := s.charRepo.FindByIDForUpdate(txCtx, firstID)
+	first, err := lock(firstID)
 	second := first
 	if err == nil && firstID != secondID {
-		second, err = s.charRepo.FindByIDForUpdate(txCtx, secondID)
-	}
-	if errors.Is(err, corecharacter.ErrNotFound) {
-		err = placelog.RecipientNotFoundError{Name: addressed.Name}
+		second, err = lock(secondID)
 	}
 	if err != nil {
 		return corecharacter.Character{}, corecharacter.Character{}, err

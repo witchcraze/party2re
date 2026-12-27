@@ -56,3 +56,21 @@ func TestSendsRefuseAnUnresolvedRecipientWithoutMovingAssets(t *testing.T) {
 		}
 	}
 }
+
+func TestSendsDoNotBlameTheRecipientForAMissingSender(t *testing.T) {
+	ctx := context.Background()
+	for _, senderID := range []string{"a-gone", "z-gone"} { // locked before and after the recipient
+		depots, chars, invs := newMemoryDepotRepo(), newMemoryCharRepo(), newMemoryInvRepo()
+		chars.characters["friend"] = corecharacter.Character{ID: "friend", Name: "Friend"}
+		svc, err := newDepotTestService(depots, chars, invs, &memoryTxProvider{}, WithRemittanceRepository(depots))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := svc.SendMoney(ctx, senderID, "Friend", 100); !errors.Is(err, corecharacter.ErrNotFound) {
+			t.Errorf("SendMoney from %s = %v, want ErrNotFound", senderID, err)
+		}
+		if _, err := svc.SendItem(ctx, senderID, "Friend", "sword"); !errors.Is(err, corecharacter.ErrNotFound) {
+			t.Errorf("SendItem from %s = %v, want ErrNotFound", senderID, err)
+		}
+	}
+}
