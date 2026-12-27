@@ -11,18 +11,15 @@ import (
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
+	"github.com/witchcraze/party2re/internal/core/random"
 )
 
 type mockRNG struct {
+	random.Generator
 	val int
 }
 
-func (m mockRNG) Intn(max int) (int, error) {
-	if m.val >= max {
-		return max - 1, nil
-	}
-	return m.val, nil
-}
+func (m mockRNG) Intn(max int) int { return min(m.val, max-1) }
 
 type fixedFloatRNG struct {
 	v float64

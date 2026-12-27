@@ -15,6 +15,7 @@ import (
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/core/job"
+	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/customskill"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/economy"
@@ -189,15 +190,11 @@ func (m *mockTxProvider) RunInTx(ctx context.Context, fn func(context.Context) e
 }
 
 type fixedRNG struct {
+	random.Generator
 	val int
 }
 
-func (f fixedRNG) Intn(n int) (int, error) {
-	if n <= 0 {
-		return 0, nil
-	}
-	return f.val % n, nil
-}
+func (f fixedRNG) Intn(n int) int { return f.val % n }
 
 // --- Unit Tests ---
 
@@ -422,7 +419,7 @@ func TestApplyPostBattleResult_SingleCharacterWithRunner(t *testing.T) {
 		battle.WithDepotRepository(depotRepo),
 		battle.WithJobDefinitionProvider(jobProv),
 		battle.WithTransactionRunner(txRunner),
-		battle.WithRandomSource(fixedRNG{val: 2}),
+		battle.WithRandomSource(fixedFloatRNG{}),
 	)
 
 	battleRes := corebattle.PartyBattleResult{

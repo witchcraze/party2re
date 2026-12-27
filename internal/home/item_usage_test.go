@@ -14,6 +14,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
+	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/testutil/randomtest"
@@ -1698,44 +1699,40 @@ func TestUseHomeItem_WeaponInspectionUsesTableStatsWithoutRevision(t *testing.T)
 	levelBands := []int{20, 60, 120}
 	weapons := []struct {
 		defID      string
-		wantPower  func(rng *homeRNGAdapter) int
+		wantPower  func(rng random.Generator) int
 		wantWeight int
 	}{
 		{
 			defID: "weapon-69", // 竜神の剣: int(rand(at*1.2)), weight 40
-			wantPower: func(rng *homeRNGAdapter) int {
-				v, _ := rng.Intn(int(float64(attack) * 1.2))
-				return v
+			wantPower: func(rng random.Generator) int {
+				return rng.Intn(int(float64(attack) * 1.2))
 			},
 			wantWeight: 40,
 		},
 		{
 			defID: "weapon-70", // 竜神王の剣: int(rand(at*1.6)), weight 50
-			wantPower: func(rng *homeRNGAdapter) int {
-				v, _ := rng.Intn(int(float64(attack) * 1.6))
-				return v
+			wantPower: func(rng random.Generator) int {
+				return rng.Intn(int(float64(attack) * 1.6))
 			},
 			wantWeight: 50,
 		},
 		{
 			defID: "weapon-71", // 聖剣カリバーン: int(at*(0.75 + rand(0.5))), weight 60
-			wantPower: func(rng *homeRNGAdapter) int {
-				v, _ := rng.Intn(500)
-				return int(float64(attack) * (0.75 + float64(v)/1000.0))
+			wantPower: func(rng random.Generator) int {
+				return int(float64(attack) * (0.75 + float64(rng.Intn(500))/1000.0))
 			},
 			wantWeight: 60,
 		},
 		{
 			defID: "weapon-33", // ガイアの剣 (dynamic, unrevised): int(rand(at*1.2)), weight 40
-			wantPower: func(rng *homeRNGAdapter) int {
-				v, _ := rng.Intn(int(float64(attack) * 1.2))
-				return v
+			wantPower: func(rng random.Generator) int {
+				return rng.Intn(int(float64(attack) * 1.2))
 			},
 			wantWeight: 40,
 		},
 		{
 			defID: "weapon-08", // 銅の剣 (fixed stats): power 14, weight 9
-			wantPower: func(_ *homeRNGAdapter) int {
+			wantPower: func(_ random.Generator) int {
 				return 14
 			},
 			wantWeight: 9,
@@ -1774,8 +1771,7 @@ func TestUseHomeItem_WeaponInspectionUsesTableStatsWithoutRevision(t *testing.T)
 				if err != nil {
 					t.Fatalf("UseHomeItem(%s, lv=%d) failed: %v", w.defID, lv, err)
 				}
-				expectedRNG := homeRNGAdapter{gen: randomtest.NewDeterministic(seed)}
-				wantPower := w.wantPower(&expectedRNG)
+				wantPower := w.wantPower(randomtest.NewDeterministic(seed))
 				if res.Action != "inspect" || res.Kind != 1 || res.Inspection == nil {
 					t.Fatalf("UseHomeItem(%s, lv=%d) = %+v, want weapon inspect", w.defID, lv, res)
 				}

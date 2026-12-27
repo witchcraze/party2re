@@ -12,6 +12,7 @@ import (
 	coreequipment "github.com/witchcraze/party2re/internal/core/equipment"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
+	"github.com/witchcraze/party2re/internal/core/random"
 )
 
 func TestHeld_ProjectsLegacyHandsIndependentlyOfSlots(t *testing.T) {
@@ -59,13 +60,14 @@ func TestHeld_PreservesReadFailure(t *testing.T) {
 
 // rollRNG returns roll and records each requested bound.
 type rollRNG struct {
+	random.Generator
 	roll   int
 	bounds []int
 }
 
-func (r *rollRNG) Intn(n int) (int, error) {
+func (r *rollRNG) Intn(n int) int {
 	r.bounds = append(r.bounds, n)
-	return min(r.roll, n-1), nil
+	return min(r.roll, n-1)
 }
 
 func TestNewStatusHeader_AdjustsStoredStatsByCarriedWeaponAndArmor(t *testing.T) {

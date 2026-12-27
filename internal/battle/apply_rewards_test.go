@@ -518,12 +518,7 @@ type scriptedFloatRNG struct {
 	index  int
 }
 
-func (r *scriptedFloatRNG) Intn(n int) (int, error) {
-	if n <= 0 {
-		return 0, nil
-	}
-	return int(r.Float64() * float64(n)), nil
-}
+func (r *scriptedFloatRNG) Intn(n int) int { return int(r.Float64() * float64(n)) }
 
 func (r *scriptedFloatRNG) Float64() float64 {
 	v := r.values[r.index]
@@ -536,7 +531,7 @@ func (r *scriptedFloatRNG) Float64() float64 {
 func setupOrbSettlementService(
 	t *testing.T,
 	useRunner bool,
-	rng random.Source,
+	rng random.Generator,
 	jobs mockJobProvider,
 ) (*battle.Service, *mockCharRepo, *mockInvRepo, *mockEquipRepo) {
 	t.Helper()

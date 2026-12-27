@@ -12,15 +12,16 @@ import (
 	coreequipment "github.com/witchcraze/party2re/internal/core/equipment"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
+	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/shop"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
 
-type zeroRandomSource struct{}
+type zeroRandomSource struct{ random.Generator }
 
-func (zeroRandomSource) Intn(_ int) (int, error) { return 0, nil }
+func (zeroRandomSource) Intn(int) int { return 0 }
 
 type shopFixture struct {
 	db   *sql.DB

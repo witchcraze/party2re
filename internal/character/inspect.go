@@ -59,7 +59,7 @@ type Inspector struct {
 		FindByID(id string) (coreitem.Definition, error)
 	}
 	// RNG rolls variable @weas/@arms entries for StatusHeader.
-	RNG random.Source
+	RNG random.Generator
 }
 
 // Inspect falls back to the inspector's own status when the target is omitted

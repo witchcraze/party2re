@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/battle"
 	"github.com/witchcraze/party2re/internal/chapel"
 	"github.com/witchcraze/party2re/internal/character"
+	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/costume"
 	"github.com/witchcraze/party2re/internal/database"
@@ -187,7 +188,7 @@ func newHTTPHandler(
 	soc *socServices,
 	misc *miscServices,
 ) (*http.Handler, error) {
-	inspector := character.Inspector{Characters: core.charRepo, Players: core.playerRepo, Equipment: econ.equipRepo, Inventory: core.invRepo, Items: core.itemCatalog, RNG: productionRandomSource{}}
+	inspector := character.Inspector{Characters: core.charRepo, Players: core.playerRepo, Equipment: econ.equipRepo, Inventory: core.invRepo, Items: core.itemCatalog, RNG: random.Default()}
 	opts := []http.Option{
 		http.WithLogger(logger),
 		http.WithRateLimiter(soc.limiter),

@@ -97,7 +97,7 @@ func BuildParticipantFromDataWithRNG(
 	char corecharacter.Character,
 	inv coreinventory.Inventory,
 	equip coreequipment.Equipment,
-	rng random.Source,
+	rng random.Generator,
 ) (corebattle.Participant, error) {
 	builder := corebattle.NewParticipantBuilder(char.ID).
 		WithName(char.Name).

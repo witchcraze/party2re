@@ -12,7 +12,6 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreequipment "github.com/witchcraze/party2re/internal/core/equipment"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
-	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/gvg"
@@ -22,11 +21,6 @@ import (
 	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
 	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
-
-type testDetRNG struct{ gen random.Generator }
-
-func (r testDetRNG) Intn(max int) (int, error) { return r.gen.Intn(max), nil }
-func (r testDetRNG) Float64() float64          { return r.gen.Float64() }
 
 // registerGuildCleanup deletes the guilds, then their leaders; each guild references its leader.
 func registerGuildCleanup(t *testing.T, db *sql.DB, guildIDs []string, leaders ...corecharacter.Character) {
@@ -91,7 +85,7 @@ func TestGvG_LeaveRoom_RejoinAfterPreStartExit_Integration(t *testing.T) {
 		battle.WithEquipmentRepository(equipRepo),
 		battle.WithTransactionRunner(econSvc),
 		battle.WithTransactionProvider(txProv),
-		battle.WithRandomSource(testDetRNG{gen: randomtest.NewDeterministic(1)}),
+		battle.WithRandomSource(randomtest.NewDeterministic(1)),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -314,7 +308,7 @@ func TestGvG_LeaveRoom_PartialPublicationRecoveryAndAdmissionGuard_Integration(t
 		battle.WithEquipmentRepository(equipRepo),
 		battle.WithTransactionRunner(econSvc),
 		battle.WithTransactionProvider(txProv),
-		battle.WithRandomSource(testDetRNG{gen: randomtest.NewDeterministic(1)}),
+		battle.WithRandomSource(randomtest.NewDeterministic(1)),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -610,7 +604,7 @@ func TestGvG_LeaveRoom_AtomicDeliveryClaimAndRetry_Integration(t *testing.T) {
 		battle.WithEquipmentRepository(equipRepo),
 		battle.WithTransactionRunner(econSvc),
 		battle.WithTransactionProvider(txProv),
-		battle.WithRandomSource(testDetRNG{gen: randomtest.NewDeterministic(1)}),
+		battle.WithRandomSource(randomtest.NewDeterministic(1)),
 	)
 	if err != nil {
 		t.Fatal(err)

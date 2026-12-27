@@ -9,7 +9,6 @@ import (
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/core/progression"
-	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/economy"
 )
@@ -31,24 +30,6 @@ type InventoryManager interface {
 
 type ItemCatalog interface {
 	FindByID(id string) (item.Definition, error)
-}
-
-type homeRNGAdapter struct {
-	gen random.Generator
-}
-
-func (a homeRNGAdapter) Intn(n int) (int, error) {
-	if a.gen == nil || n <= 0 {
-		return 0, nil
-	}
-	return a.gen.Intn(n), nil
-}
-
-func (s *Service) randomSource() random.Source {
-	if s == nil || s.rng == nil {
-		return nil
-	}
-	return homeRNGAdapter{gen: s.rng}
 }
 
 func (s *Service) itemDefinition(id string) (item.Definition, error) {
@@ -108,7 +89,7 @@ func (s *Service) UseHomeItem(ctx context.Context, characterID, instanceID strin
 	if kind == 1 {
 		power, weight := def.Power, def.Weight
 		if power == 0 && weight == 0 {
-			_, weight, power = item.CalculateWeaponStatsAndTable(def.ID, char, s.randomSource(), false)
+			_, weight, power = item.CalculateWeaponStatsAndTable(def.ID, char, s.rng, false)
 		}
 		return &UseHomeItemResult{
 			Action:     "inspect",
@@ -123,7 +104,7 @@ func (s *Service) UseHomeItem(ctx context.Context, characterID, instanceID strin
 	if kind == 2 {
 		defense, weight := def.Power, def.Weight
 		if defense == 0 && weight == 0 {
-			defense, weight = item.CalculateArmorStats(def.ID, char, s.randomSource())
+			defense, weight = item.CalculateArmorStats(def.ID, char, s.rng)
 		}
 		return &UseHomeItemResult{
 			Action:     "inspect",

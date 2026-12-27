@@ -6,6 +6,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/job"
+	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/core/skill"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
@@ -134,7 +135,7 @@ func TestApplyExperienceWithJobAppliesRandomGrowthAndDoesNotRestoreCurrentResour
 	}
 	value.Stats = character.Stats{MaxHP: 30, HP: 12, MaxMP: 8, MP: 3, Attack: 6, Defense: 6, Agility: 6}
 	definition := job.Definition{ID: "vanguard", Name: "Vanguard", HPGrowth: 6, MPGrowth: 1, AttackGrowth: 3, DefenseGrowth: 5, AgilityGrowth: 2, CMPTier: 1, RequiredGender: ""}
-	random := &sequenceRandomSource{values: []int{6, 1, 3, 0, 2}}
+	random := &sequenceRandomSource{values: []float64{draw(6, 7), draw(1, 2), draw(3, 4), draw(0, 6), draw(2, 3)}}
 
 	result, err := ApplyExperienceWithJobFull(&value, 10, definition, random, ApplyExperienceOptions{})
 	if err != nil {
@@ -157,7 +158,7 @@ func TestApplyExperienceWithJobGivesHPMinimumGrowth(t *testing.T) {
 	value.Stats = character.Stats{MaxHP: 30, HP: 30, MaxMP: 6, MP: 6, Attack: 6, Defense: 6, Agility: 6}
 	definition := job.Definition{ID: "novice", Name: "Novice", HPGrowth: 0, MPGrowth: 0, AttackGrowth: 0, DefenseGrowth: 0, AgilityGrowth: 0, CMPTier: 1, RequiredGender: ""}
 
-	result, err := ApplyExperienceWithJobFull(&value, 10, definition, &sequenceRandomSource{values: []int{0, 0, 0, 0, 0}}, ApplyExperienceOptions{})
+	result, err := ApplyExperienceWithJobFull(&value, 10, definition, &sequenceRandomSource{values: []float64{0, 0, 0, 0, 0}}, ApplyExperienceOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,10 +174,10 @@ func TestApplyExperienceWithJobAppliesGrowthForMultipleLevels(t *testing.T) {
 	}
 	value.Stats = character.Stats{MaxHP: 30, HP: 30, MaxMP: 6, MP: 6, Attack: 6, Defense: 6, Agility: 6}
 	definition := job.Definition{ID: "vanguard", Name: "Vanguard", HPGrowth: 1, MPGrowth: 1, AttackGrowth: 1, DefenseGrowth: 1, AgilityGrowth: 1, CMPTier: 1, RequiredGender: ""}
-	random := &sequenceRandomSource{values: []int{
-		1, 1, 1, 1, 1,
+	random := &sequenceRandomSource{values: []float64{
+		.5, .5, .5, .5, .5, // int(.5*2) = 1
 		0, 0, 0, 0, 0,
-		1, 1, 1, 1, 1,
+		.5, .5, .5, .5, .5,
 	}}
 
 	result, err := ApplyExperienceWithJobFull(&value, 100, definition, random, ApplyExperienceOptions{})
@@ -192,7 +193,7 @@ func TestApplyExperienceWithJobAppliesGrowthForMultipleLevels(t *testing.T) {
 	}
 }
 
-func TestApplyExperienceWithJobRejectsInvalidGrowthAndRandomSource(t *testing.T) {
+func TestApplyExperienceWithJobRejectsInvalidGrowthAndNilGenerator(t *testing.T) {
 	value, err := character.NewWithOptions("Alice", "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -215,20 +216,8 @@ func TestExperienceForNextLevelBoundary(t *testing.T) {
 	}
 }
 
-func TestApplyExperienceWithJobRandomError(t *testing.T) {
-	value, err := character.NewWithOptions("Alice", "job-01", "m", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	definition := job.Definition{ID: "vanguard", Name: "Vanguard", HPGrowth: 1, MPGrowth: 1, AttackGrowth: 1, DefenseGrowth: 1, AgilityGrowth: 1, CMPTier: 1, RequiredGender: ""}
-	errRandom := errRandomSource{}
-	if _, err := ApplyExperienceWithJobFull(&value, 10, definition, errRandom, ApplyExperienceOptions{}); err == nil {
-		t.Fatal("ApplyExperienceWithJobFull(errRandom) expected error, got nil")
-	}
-}
-
 func TestApplyExperienceWithJobNegativeGrowthFields(t *testing.T) {
-	random := &sequenceRandomSource{values: []int{0}}
+	random := &sequenceRandomSource{values: []float64{0}}
 
 	definitions := []job.Definition{
 		{ID: "bad1", HPGrowth: -1},
@@ -266,7 +255,7 @@ func TestApplyExperience_OverLevel_GrowthTo150(t *testing.T) {
 		DefenseGrowth: 2,
 		AgilityGrowth: 1,
 	}
-	random := &sequenceRandomSource{values: []int{0, 0, 0, 0, 0, 0, 0, 0, 0, 0}}
+	random := &sequenceRandomSource{values: []float64{0, 0, 0, 0, 0, 0, 0, 0, 0, 0}}
 
 	// Gain experience to reach Lv100
 	needed100, err := ExperienceForNextLevelWithMax(99, OverMaxLevel)
@@ -434,7 +423,7 @@ func TestApplyExperienceSkillOrbGivesExtraSPWithProbability(t *testing.T) {
 	}
 	// Simulate a single level-up; item 157 orb roll = 0 (< 1) → grants extra SP.
 	// Sequence: roll for HasSkillOrb (0 = triggers), then stat growth rolls (5 zeros).
-	random := &sequenceRandomSource{values: []int{0}}
+	random := &sequenceRandomSource{values: []float64{0}}
 
 	result, err := ApplyExperienceWithJobFull(&char, 10, job.Definition{}, random, ApplyExperienceOptions{HasSkillOrb: true})
 	if err != nil {
@@ -455,7 +444,7 @@ func TestApplyExperienceSkillOrbNoExtraSPWhenRollFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Roll = 1 (≥ 1) → no extra SP.
-	random := &sequenceRandomSource{values: []int{1}}
+	random := &sequenceRandomSource{values: []float64{draw(1, 4)}}
 
 	result, err := ApplyExperienceWithJobFull(&char, 10, job.Definition{}, random, ApplyExperienceOptions{HasSkillOrb: true})
 	if err != nil {
@@ -474,24 +463,17 @@ func TestApplyExperienceSkillOrbNoExtraSPWhenRollFails(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestGrowthValueCapsBeyondNineWithReroll(t *testing.T) {
-	// First Intn(max+1) returns 10 (> growthCap=9), then re-roll Intn(9) returns 4 → value = 5.
-	random := &sequenceRandomSource{values: []int{10, 4}}
-	value, err := growthValue(15, func(bound float64) (int, error) { return random.Intn(int(bound)) }, false)
-	if err != nil {
-		t.Fatal(err)
-	}
+	// First rand(16) gives 10 (> growthCap=9), then re-roll rand(9) gives 4 → value = 5.
+	random := &sequenceRandomSource{values: []float64{draw(10, 16), draw(4, 9)}}
+	value := growthValue(15, random, false)
 	if value != 5 {
 		t.Fatalf("growthValue cap re-roll = %d, want 5", value)
 	}
 }
 
 func TestGrowthValueNoCapWhenBelowOrEqualNine(t *testing.T) {
-	random := &sequenceRandomSource{values: []int{9}}
-	value, err := growthValue(9, func(bound float64) (int, error) { return random.Intn(int(bound)) }, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-
+	random := &sequenceRandomSource{values: []float64{draw(9, 10)}}
+	value := growthValue(9, random, false)
 	if value != 9 {
 		t.Fatalf("growthValue(9) = %d, want 9", value)
 	}
@@ -501,7 +483,7 @@ func TestApplyExperienceStatOrbsAddOneToMatchingGrowthRoll(t *testing.T) {
 	char, _ := character.NewWithOptions("OrbBear", "job-01", "m", nil)
 	char.Stats = character.Stats{}
 	def := job.Definition{ID: "orb-job"}
-	random := &sequenceRandomSource{values: []int{1, 0, 0, 0, 0}}
+	random := &sequenceRandomSource{values: []float64{draw(1, 2), 0, 0, 0, 0}}
 
 	_, err := ApplyExperienceWithJobFull(&char, 10, def, random, ApplyExperienceOptions{
 		StatOrbItems: map[string]bool{ItemLifeStatOrb: true},
@@ -559,7 +541,7 @@ func TestApplyExperience_Job49DynamicSPGrowth(t *testing.T) {
 
 	onionDef := job.Definition{ID: "job-49", Name: "若芽剣士"}
 	// Sequence random returns max growth: 6
-	rnd := &sequenceRandomSource{values: []int{6, 6, 6, 6, 6}}
+	rnd := &sequenceRandomSource{values: []float64{draw(6, 7), draw(6, 7), draw(6, 7), draw(6, 7), draw(6, 7)}}
 
 	threshold, _ := ExperienceForNextLevel(20) // 21 * 21 * 10 = 4410
 	needed := threshold - char.Experience
@@ -581,12 +563,9 @@ func TestApplyExperience_Job49DynamicSPGrowth(t *testing.T) {
 }
 
 type sequenceFloatRandomSource struct {
+	random.Generator
 	values []float64
 	index  int
-}
-
-func (s *sequenceFloatRandomSource) Intn(max int) (int, error) {
-	return int(s.Float64() * float64(max)), nil
 }
 
 func (s *sequenceFloatRandomSource) Float64() float64 {
@@ -719,25 +698,22 @@ func TestApplyExperienceJob49PreservesFractionalRequestStartSP(t *testing.T) {
 // helpers
 // ---------------------------------------------------------------------------
 
+// draw is the Float64 result that a legacy int(rand(bound)) truncates to value.
+func draw(value, bound int) float64 { return (float64(value) + .5) / float64(bound) }
+
+// sequenceRandomSource panics when more draws are made than scripted.
 type sequenceRandomSource struct {
-	values []int
+	random.Generator
+	values []float64
 	index  int
 }
 
-func (s *sequenceRandomSource) Intn(max int) (int, error) {
+func (s *sequenceRandomSource) Float64() float64 {
 	value := s.values[s.index]
 	s.index++
-	return value, nil
+	return value
 }
 
-type zeroRandomSource struct{}
+type zeroRandomSource struct{ random.Generator }
 
-func (zeroRandomSource) Intn(int) (int, error) {
-	return 0, nil
-}
-
-type errRandomSource struct{}
-
-func (errRandomSource) Intn(int) (int, error) {
-	return 0, errors.New("random generator failed")
-}
+func (zeroRandomSource) Float64() float64 { return 0 }

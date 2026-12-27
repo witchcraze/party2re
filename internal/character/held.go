@@ -64,7 +64,7 @@ func (s Inspector) StatusHeader(ctx context.Context, char corecharacter.Characte
 }
 
 // NewStatusHeader projects the header from known hands; nil hands are empty.
-func NewStatusHeader(char corecharacter.Character, held HeldItems, rng random.Source) StatusHeader {
+func NewStatusHeader(char corecharacter.Character, held HeldItems, rng random.Generator) StatusHeader {
 	h := StatusHeader{Held: held, Attack: char.Stats.Attack, Defense: char.Stats.Defense, Agility: char.Stats.Agility}
 	if held.Weapon != nil {
 		// The table attack excludes the battle-only _weapon_revision.
