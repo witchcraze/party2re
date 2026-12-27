@@ -204,8 +204,8 @@ func jobActionRejection(err error) (int, ErrorDetail) {
 // The legacy temple and its name are franchise-specific; both use generic
 // names (rule 00 §3). The priest's lines are job_change.cgi @words.
 var jobTempleFacility = facility{
-	title: "転職の神殿", commands: []string{"job_change", "job_recall", "job_restore", "job_future_recall"},
-	read: (*Handler).jobTempleSceneData, placeLog: true,
+	title: "転職の神殿",
+	read:  (*Handler).jobTempleSceneData, placeLog: true,
 	present: func(_ *Handler, _ context.Context, _ playercontext.Result, data any) scenePresentation {
 		d := data.(JobTempleSceneData)
 		var hide []string

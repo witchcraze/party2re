@@ -31,7 +31,7 @@ func (h *Handler) blackMarketSceneData(ctx context.Context, r playercontext.Resu
 }
 
 var blackMarketFacility = facility{
-	title: "闇市場", commands: []string{"blackmarket_sacrifice", "blackmarket_trade"}, read: (*Handler).blackMarketSceneData, placeLog: true,
+	title: "闇市場", read: (*Handler).blackMarketSceneData, placeLog: true,
 	present: func(_ *Handler, _ context.Context, _ playercontext.Result, data any) scenePresentation {
 		return scenePresentation{next: data.(BlackMarketSceneData).Page.Next}
 	},

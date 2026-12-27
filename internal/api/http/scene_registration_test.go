@@ -13,7 +13,7 @@ import (
 func TestEveryLocationBoundGatewayCommandBelongsToAFacility(t *testing.T) {
 	definitions := []playercontext.SceneDefinition{}
 	for _, id := range FacilityIDs() {
-		d := playercontext.SceneDefinition{ID: id, Parent: "town"}
+		d := defaultScene(playercontext.SceneDefinition{ID: id, Parent: "town"})
 		if id == "town" {
 			d.Parent = ""
 		}

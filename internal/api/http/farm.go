@@ -138,8 +138,8 @@ func farmRejection(err error) (int, ErrorDetail) {
 }
 
 var farmFacility = facility{
-	title: "モンスターじいさん", commands: []string{"farm_bring_home", "farm_rename", "farm_deposit", "farm_send", "farm_release"},
-	read: (*Handler).farmSceneData, placeLog: true,
+	title: "モンスターじいさん",
+	read:  (*Handler).farmSceneData, placeLog: true,
 	npc: &npcProfile{name: "@モンジィ", wordsOf: farmWords},
 }
 

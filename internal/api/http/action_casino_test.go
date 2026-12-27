@@ -399,7 +399,7 @@ func newMultiActorKickFixture(t *testing.T) (f *casinoSceneFixture, waits *fault
 		rows, err := f.service.ListRooms(ctx)
 		return slices.ContainsFunc(rows, func(r casino.RoomSummary) bool { return r.ID == id }), err
 	}}
-	pc := playercontext.NewService(gw, gw, waits, playercontext.WithNavigation(f.store, playercontext.SceneDefinition{ID: "town"}, scene), playercontext.WithActivities(f.readActivities), casinoDepartureRecovery(f.reads.RecoverCharacterDeparture), playercontext.WithActionWait(waits, playercontext.DefaultActionWait))
+	pc := playercontext.NewService(gw, gw, waits, testNavigation(f.store, playercontext.SceneDefinition{ID: "town"}, scene), playercontext.WithActivities(f.readActivities), casinoDepartureRecovery(f.reads.RecoverCharacterDeparture), playercontext.WithActionWait(waits, playercontext.DefaultActionWait))
 	rescueCmd := withActionCommand("rescue_request", func(ctx context.Context, id string, p rescueActionParams) (any, error) {
 		return f.execute(ctx, id, 0)
 	}, gatewayRejection)
@@ -814,7 +814,7 @@ func newRaceSafeKickLeaveSetup(t *testing.T, useValkey bool, wrap func(CasinoSer
 	}
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "casino"}}
 	scene := playercontext.SceneDefinition{ID: "casino", Parent: "town"}
-	pc := playercontext.NewService(chars, chars, waits, playercontext.WithNavigation(store, playercontext.SceneDefinition{ID: "town"}, scene), playercontext.WithActivities(readActivities), casinoDepartureRecovery(svc.RecoverCharacterDeparture), playercontext.WithActionWait(waits, playercontext.DefaultActionWait))
+	pc := playercontext.NewService(chars, chars, waits, testNavigation(store, playercontext.SceneDefinition{ID: "town"}, scene), playercontext.WithActivities(readActivities), casinoDepartureRecovery(svc.RecoverCharacterDeparture), playercontext.WithActionWait(waits, playercontext.DefaultActionWait))
 
 	var casinoHandler CasinoService = svc
 	if wrap != nil {
@@ -1029,7 +1029,7 @@ func TestCasinoKickPlaceLog(t *testing.T) {
 			rows, err := f.service.ListRooms(ctx)
 			return slices.ContainsFunc(rows, func(r casino.RoomSummary) bool { return r.ID == id }), err
 		}}
-		pc := playercontext.NewService(gw, gw, waits, playercontext.WithNavigation(f.store, playercontext.SceneDefinition{ID: "town"}, scene), playercontext.WithActivities(f.readActivities), casinoDepartureRecovery(f.service.RecoverCharacterDeparture), playercontext.WithActionWait(waits, playercontext.DefaultActionWait))
+		pc := playercontext.NewService(gw, gw, waits, testNavigation(f.store, playercontext.SceneDefinition{ID: "town"}, scene), playercontext.WithActivities(f.readActivities), casinoDepartureRecovery(f.service.RecoverCharacterDeparture), playercontext.WithActionWait(waits, playercontext.DefaultActionWait))
 		h, err := NewTestHandler(gw, gw, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPlayerContext(pc), WithCasino(f.service), WithPlaceLog(placeLog))
 		if err != nil {
 			t.Fatal(err)

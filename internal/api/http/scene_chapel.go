@@ -22,7 +22,7 @@ func (h *Handler) chapelSceneData(ctx context.Context, r playercontext.Result) (
 }
 
 var chapelFacility = facility{
-	title: "礼拝堂", commands: []string{"chapel_pray"}, read: (*Handler).chapelSceneData, placeLog: true,
+	title: "礼拝堂", read: (*Handler).chapelSceneData, placeLog: true,
 	npc: &npcProfile{name: "@シスター", words: []string{
 		"{name}の行く先を、神様が照らしてくださいますように。",
 		"お祈りのあとに、ひとつだけ。今日できることを探してみませんか。",

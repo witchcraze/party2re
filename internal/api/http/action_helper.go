@@ -163,7 +163,7 @@ func helperActionRejection(err error) (int, ErrorDetail) {
 // 手助けクエスト keeps its legacy title; the clerk uses a clean-room name
 // (docs/design/rescue-and-helper.md).
 var helperFacility = facility{
-	title: "手助けクエスト", commands: []string{"helper_complete"}, read: (*Handler).helperSceneData, placeLog: true,
+	title: "手助けクエスト", read: (*Handler).helperSceneData, placeLog: true,
 	npc: &npcProfile{name: "@ミモザ", words: []string{
 		"困りごとを抱えた人からの頼みごとを引き受けているの。何でも気軽に見ていってね。",
 		"品物や魔物を探している人がいるの。頼まれたものを届けてもらえると助かるわ。",

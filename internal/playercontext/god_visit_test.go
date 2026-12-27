@@ -16,7 +16,8 @@ func godVisitFixture(t *testing.T, visit string, forfeitErr error) (*Service, *n
 	var forfeits []string
 	s := NewService(r, r, r, WithNavigation(store,
 		SceneDefinition{ID: "town", Pageable: true}, SceneDefinition{ID: "home", Parent: "town"},
-		SceneDefinition{ID: "god", Parent: "town"}, SceneDefinition{ID: "u_god", Parent: "town"}),
+		SceneDefinition{ID: "god", Parent: "town", Actions: []string{"god_wish"}},
+		SceneDefinition{ID: "u_god", Parent: "town", Actions: []string{"god_wish"}}),
 		WithGodVisitForfeit(func(_ context.Context, id string) error {
 			forfeits = append(forfeits, id)
 			if forfeitErr == nil {
@@ -24,8 +25,6 @@ func godVisitFixture(t *testing.T, visit string, forfeitErr error) (*Service, *n
 			}
 			return forfeitErr
 		}))
-	s.AdmitSceneActions("god", []string{"god_wish"}, nil, nil)
-	s.AdmitSceneActions("u_god", []string{"god_wish"}, nil, nil)
 	return s, store, r, &forfeits
 }
 

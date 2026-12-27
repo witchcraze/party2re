@@ -22,7 +22,7 @@ func (h *Handler) exileSceneData(ctx context.Context, r playercontext.Result) (a
 
 // exile.cgi @words; it has no shiraberu_npc of its own.
 var exileFacility = facility{
-	title: "荒らし追放騎士団", commands: []string{"exile_petition", "exile_approve", "exile_oppose"}, read: (*Handler).exileSceneData, placeLog: true,
+	title: "荒らし追放騎士団", read: (*Handler).exileSceneData, placeLog: true,
 	npc: &npcProfile{name: "@追放騎士", words: []string{
 		"我ら追放騎士団は、荒らしや不正を見張っている。",
 		"皆が気持ちよく遊べるよう、悪質な者には追放で対処するぞ。",

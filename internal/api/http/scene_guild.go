@@ -212,11 +212,10 @@ func decorationCaption(d guild.Decoration) string {
 }
 
 var (
-	guildAssociationCommands = []string{"guild_create", "guild_mark", "guild_wallpaper", "guild_leave", "guild_disband"}
 	// guildAssociationFacility is join_guild.cgi; ＠さんか applies to the selected guild.
 	guildAssociationFacility = facility{
-		title: "ギルド", commands: guildAssociationCommands, subjectCommands: append(slices.Clone(guildAssociationCommands), "guild_apply"),
-		read: (*Handler).guildAssociationSceneData, placeLog: true,
+		title: "ギルド",
+		read:  (*Handler).guildAssociationSceneData, placeLog: true,
 		present: func(_ *Handler, _ context.Context, _ playercontext.Result, data any) scenePresentation {
 			d := data.(GuildAssociationSceneData)
 			p := scenePresentation{next: d.Page.Next}
@@ -255,8 +254,8 @@ var (
 	}
 	// guildRoomFacility is guild.cgi: the actor's own guild, with a log shared by its members.
 	guildRoomFacility = facility{
-		title: "所属ギルド", commands: []string{"guild_callout", "guild_color", "guild_message", "guild_assign"},
-		read: (*Handler).guildRoomSceneData, placeLog: true, npc: &npcProfile{talk: guildRoomTalk},
+		title: "所属ギルド",
+		read:  (*Handler).guildRoomSceneData, placeLog: true, npc: &npcProfile{talk: guildRoomTalk},
 		place: func(h *Handler, ctx context.Context, r playercontext.Result) (placelog.Place, error) {
 			g, _, err := h.guild.GetByCharacter(ctx, r.Snapshot.Character.ID)
 			if err != nil {

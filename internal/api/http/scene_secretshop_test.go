@@ -59,7 +59,7 @@ func secretShopSceneRouterWith(t *testing.T, handlerOptions []Option, options ..
 	f := newSecretShopGatewayFixture(t)
 	store := &gatewayNavigationStore{}
 	reads := &secretShopSceneService{SecretShopService: f}
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), playercontext.WithNavigation(store,
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), testNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true},
 		playercontext.SceneDefinition{ID: "shop_item", Parent: "town"},
 		playercontext.SceneDefinition{ID: "secretshop", Parent: "shop_item", ParentOnly: true, SubjectKind: "item", Pageable: true, CanEnter: playercontext.ByCharacter(secretshop.CheckEligibility),

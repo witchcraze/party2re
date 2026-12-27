@@ -63,7 +63,7 @@ func (f *lotteryFixture) routerWithLottery(t *testing.T, destination string, ser
 	t.Helper()
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: destination}}
 	timers := timertest.NewMemoryService()
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, playercontext.WithNavigation(store,
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, testNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true}, playercontext.SceneDefinition{ID: "bank", Parent: "town"},
 		playercontext.SceneDefinition{ID: "lottery", Parent: "town"}, playercontext.SceneDefinition{ID: "takarakuji", Parent: "town"}), playercontext.WithActionWait(timers, time.Minute))
 	opts := append([]Option{WithLottery(service), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}, options...)

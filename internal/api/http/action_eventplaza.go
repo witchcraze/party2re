@@ -100,7 +100,7 @@ func eventPlazaRejection(err error) (int, ErrorDetail) {
 // eventPlazaFacility is イベント広場. The merchant comes only while enough
 // visitors are counted, so every command selects it before its own refresh.
 var eventPlazaFacility = facility{
-	title: "イベント広場", commands: []string{"eventplaza_buy"}, placeLog: true,
+	title: "イベント広場", placeLog: true,
 	read: func(h *Handler, ctx context.Context, _ playercontext.Result) (any, error) {
 		plaza, err := h.eventplaza.Observe(ctx)
 		if err != nil {

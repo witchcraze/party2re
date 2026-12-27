@@ -46,7 +46,7 @@ func TestSceneExceptionSupport(t *testing.T) {
 				}
 			}
 			pc := playercontext.NewService(f, f, timers,
-				playercontext.WithNavigation(&gatewayNavigationStore{}, playercontext.SceneDefinition{ID: "town"}),
+				testNavigation(&gatewayNavigationStore{}, playercontext.SceneDefinition{ID: "town"}),
 				playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return facts, nil }))
 			status, observed := navigationGET(t, f.router("rescue_request", timers, WithPlayerContext(pc)))
 			if status != 200 {

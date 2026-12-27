@@ -57,7 +57,7 @@ func TestFacilityScenePresentation(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := facilities[tc.destination]
-			choices := slices.Concat(f.commands, f.subjectCommands, f.ownedSubjectCommands, []string{"scene_page"})
+			choices := append(allDefaultSceneActions(tc.destination), "scene_page")
 			result := playercontext.Result{Snapshot: playercontext.Snapshot{LocationID: tc.destination, SceneActions: choices}, AvailableActions: choices,
 				Navigation: &playercontext.NavigationObservation{Selection: playercontext.Selection{Destination: tc.destination}}}
 			service := playercontext.NewService(nil, nil, nil, playercontext.WithNavigation(&gatewayNavigationStore{}, playercontext.SceneDefinition{ID: "town"}))

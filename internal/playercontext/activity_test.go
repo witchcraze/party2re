@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
@@ -61,11 +62,13 @@ func TestActivityReadFailuresAndOwnership(t *testing.T) {
 }
 
 func TestFacilityAndTerminalWorkEligibility(t *testing.T) {
-	s, store, readers, _ := navigationFixture(t)
+	readers := &queryReaders{character: character.Character{ID: "hero", PlayerID: "owner", Money: 100}, ctx: context.Background()}
 	ctx := readers.ctx
-	readers.character.Money = 100
-	store.selection = Selection{Destination: "bank"}
-	s.AdmitSceneActions("bank", []string{"bank_deposit"}, nil, nil)
+	store := &navigationStore{selection: Selection{Destination: "bank"}}
+	s := NewService(readers, readers, readers, WithNavigation(store,
+		SceneDefinition{ID: "town", Pageable: true},
+		SceneDefinition{ID: "bank", Parent: "town", Actions: []string{"bank_deposit"}},
+	))
 	readers.actions = []scheduling.ScheduledAction{{ID: "completed", State: scheduling.StateCompleted}, {ID: "failed", State: scheduling.StateFailed}}
 	r, err := s.Query(ctx, "hero", "owner")
 	if err != nil || r.Snapshot.LocationID != "bank" || len(r.Snapshot.OngoingActions) != 0 || !slices.Contains(r.AvailableActions, "bank_deposit") || slices.Contains(r.AvailableActions, "home_sleep") || slices.Contains(r.AvailableActions, "adventure_start") {

@@ -91,7 +91,7 @@ func shopSceneRouter(t *testing.T, options ...Option) (*shopSceneRepository, *ga
 			}})
 	}
 	scenes = append(scenes, playercontext.SceneDefinition{ID: "secretshop", Parent: "shop_item", ParentOnly: true, CanEnter: playercontext.ByCharacter(secretshop.CheckEligibility)})
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), playercontext.WithNavigation(store, scenes...))
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), testNavigation(store, scenes...))
 	opts := []Option{WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}
 	opts = append(opts, options...)
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, service, opts...)

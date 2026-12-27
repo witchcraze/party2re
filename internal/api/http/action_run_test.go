@@ -979,7 +979,7 @@ func TestRunGatewayStartCommands(t *testing.T) {
 		f.facts = nil
 		store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "quest"}}
 		pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(),
-			playercontext.WithNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "quest", Parent: "town"}))
+			testNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "quest", Parent: "town"}))
 		h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
 			WithPlayerContext(pc), WithChallenge(challengeRunStub{ChallengeService: questTierStub{}, runs: f.runs}), WithQuestStages(questStageStub{}))
 		if err != nil {
@@ -1536,7 +1536,7 @@ func TestRunGatewaySoloStartCommandIDValidation(t *testing.T) {
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "quest"}}
 	timers := timertest.NewMemoryService()
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers,
-		playercontext.WithNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "quest", Parent: "town"}),
+		testNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "quest", Parent: "town"}),
 		playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 			f.activityCalls++
 			return f.facts, f.activityErr

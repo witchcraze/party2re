@@ -441,7 +441,7 @@ func TestPvPKickPlaceLog(t *testing.T) {
 	nav := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "quest"}}
 	pc := playercontext.NewService(store, store, store, pvpDepartureRecovery(svc),
 		playercontext.WithActionWait(store, playercontext.DefaultActionWait),
-		playercontext.WithNavigation(nav, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "quest", Parent: "town"}),
+		testNavigation(nav, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "quest", Parent: "town"}),
 		playercontext.WithActivities(func(ctx context.Context, _, actor string) ([]playercontext.Activity, error) {
 			detail, err := svc.GetCharacterRoom(ctx, actor)
 			if err != nil || detail.Room.Status == pvp.StatusDisbanded {
@@ -736,7 +736,7 @@ func TestPvPLeaveRecoveryPlaceLog(t *testing.T) {
 			nav := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "quest"}}
 			pc := playercontext.NewService(store, store, store, pvpDepartureRecovery(svc),
 				playercontext.WithActionWait(store, playercontext.DefaultActionWait),
-				playercontext.WithNavigation(nav, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "quest", Parent: "town"}),
+				testNavigation(nav, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "quest", Parent: "town"}),
 				playercontext.WithActivities(func(ctx context.Context, _, actor string) ([]playercontext.Activity, error) {
 					detail, err := svc.GetCharacterRoom(ctx, actor)
 					if err != nil || detail.Room.Status == pvp.StatusDisbanded {
@@ -856,7 +856,7 @@ func TestPvPKickRecoveryPlaceLog(t *testing.T) {
 			nav := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "quest"}}
 			pc := playercontext.NewService(store, store, store, pvpDepartureRecovery(svc),
 				playercontext.WithActionWait(store, playercontext.DefaultActionWait),
-				playercontext.WithNavigation(nav, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "quest", Parent: "town"}),
+				testNavigation(nav, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "quest", Parent: "town"}),
 				playercontext.WithActivities(func(ctx context.Context, _, actor string) ([]playercontext.Activity, error) {
 					detail, err := svc.GetCharacterRoom(ctx, actor)
 					if err != nil || detail.Room.Status == pvp.StatusDisbanded {

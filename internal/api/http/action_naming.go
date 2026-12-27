@@ -188,7 +188,7 @@ func genderChangeRejection(err error) (int, ErrorDetail) {
 
 // namingHallFacility is 命名の館.
 var namingHallFacility = facility{
-	title: "命名の館", commands: []string{"name_change", "password_change", "gender_change"}, placeLog: true,
+	title: "命名の館", placeLog: true,
 	read: func(_ *Handler, _ context.Context, r playercontext.Result) (any, error) {
 		return NamingHallSceneData{Parent: "town", Gender: r.Snapshot.Character.Gender,
 			NameChangeCost: character.NameChangeCost, GenderChangeCost: character.GenderChangeCost}, nil

@@ -287,7 +287,7 @@ func TestShopSynthesizeHTTPUsesCleanRoomNamesOnly(t *testing.T) {
 	svc.SetHelperProvider(f)
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "shop_accessory"}}
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(),
-		playercontext.WithNavigation(store, playercontext.SceneDefinition{ID: "town", Pageable: true}, playercontext.SceneDefinition{
+		testNavigation(store, playercontext.SceneDefinition{ID: "town", Pageable: true}, playercontext.SceneDefinition{
 			ID: "shop_accessory", Parent: "town", SubjectKind: "item", Pageable: true,
 			SubjectAvailable: func(context.Context, string, string) (bool, error) { return true, nil },
 		}))

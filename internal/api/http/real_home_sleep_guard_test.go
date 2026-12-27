@@ -237,13 +237,12 @@ func setupRealHomeGuardTest(
 		&stubShopService{},
 		apihttp.WithHome(homeSvc),
 		apihttp.WithBank(bankSvc),
-		apihttp.WithPlayerContext(playercontext.NewService(readers, readers, timertest.NewMemoryService(), apihttp.StandingIn("town"), apihttp.WithTestSleepStatus(homeSvc))),
+		apihttp.WithPlayerContext(playercontext.NewService(readers, readers, timertest.NewMemoryService(), apihttp.StandingIn("town", "bank_deposit"), apihttp.WithTestSleepStatus(homeSvc))),
 	)
 	if err != nil {
 		t.Fatalf("apihttp.NewHandler failed: %v", err)
 	}
 
-	apihttp.AdmitInTown(h, "bank_deposit")
 	return h.Router(), homeSvc
 }
 

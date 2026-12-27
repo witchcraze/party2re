@@ -186,13 +186,6 @@ func shopWords(kind shop.ShopType) func(*Handler, context.Context, corecharacter
 }
 
 func shopFacility(kind shop.ShopType) facility {
-	commands := []string{"shop_purchase", "shop_batch_purchase", "shop_sell"}
-	if kind == shop.ShopTypeItem {
-		commands = append(commands, "shop_secretshop")
-	}
-	if kind == shop.ShopTypeAccessory {
-		commands = []string{"shop_purchase", "shop_sell", "shop_synthesize"}
-	}
 	title, name := shop.GetShopMeta(kind)
 	npc := &npcProfile{name: name, wordsOf: shopWords(kind)}
 	if inspect := shopInspects[kind]; inspect != "" {
@@ -201,9 +194,7 @@ func shopFacility(kind shop.ShopType) facility {
 	if kind == shop.ShopTypeItem {
 		npc.offer = &npcOffer{action: "shop_secretshop"}
 	}
-	// A batch is chosen from the list, which a selected product replaces.
-	selected := slices.DeleteFunc(slices.Clone(commands), func(id string) bool { return id == "shop_batch_purchase" })
-	return facility{title: title, commands: commands, subjectCommands: selected, read: (*Handler).shopSceneData, placeLog: true, npc: npc,
+	return facility{title: title, read: (*Handler).shopSceneData, placeLog: true, npc: npc,
 		present: func(h *Handler, ctx context.Context, result playercontext.Result, data any) scenePresentation {
 			var presentation scenePresentation
 			switch data := data.(type) {

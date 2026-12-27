@@ -88,7 +88,7 @@ type SceneDefinition struct {
 	SubjectOwned func(ctx context.Context, actorID, targetID string) (bool, error)
 	// Actions are the facility commands the scene admits; non-nil SubjectActions
 	// replace them while a subject is selected, and non-nil OwnedSubjectActions
-	// replace those for a subject the actor owns. Set by AdmitSceneActions.
+	// replace those for a subject the actor owns.
 	Actions, SubjectActions, OwnedSubjectActions []string
 }
 
@@ -139,6 +139,7 @@ func WithNavigation(store NavigationRepository, definitions ...SceneDefinition) 
 			if _, exists := s.scenes[d.ID]; exists {
 				panic("duplicate navigation scene: " + d.ID)
 			}
+			validateSceneActions(d.ID, d.Actions, d.SubjectActions, d.OwnedSubjectActions)
 			s.scenes[d.ID] = d
 		}
 		for id, d := range s.scenes {
@@ -173,20 +174,12 @@ func WithNavigation(store NavigationRepository, definitions ...SceneDefinition) 
 	}
 }
 
-// AdmitSceneActions registers, during composition, the facility commands a
-// scene admits. They must be location-gated entry actions outside navigation.
-func (s *Service) AdmitSceneActions(sceneID string, actions, subjectActions, ownedSubjectActions []string) {
-	d, ok := s.scenes[sceneID]
-	if !ok {
-		panic("scene actions for unregistered scene: " + sceneID)
-	}
+func validateSceneActions(sceneID string, actions, subjectActions, ownedSubjectActions []string) {
 	for _, id := range slices.Concat(actions, subjectActions, ownedSubjectActions) {
 		if def, known := GetAction(id); !known || !def.RequiredGates.Has(GateLocationCheck) || def.ActivityKind != "" || def.Category == "navigation" {
 			panic("scene " + sceneID + " cannot admit action: " + id)
 		}
 	}
-	d.Actions, d.SubjectActions, d.OwnedSubjectActions = actions, subjectActions, ownedSubjectActions
-	s.scenes[sceneID] = d
 }
 
 // sceneActions is the single list of location-bound commands the observed

@@ -179,8 +179,7 @@ func TestQueryReadsAndClaimsActionWait(t *testing.T) {
 		t.Fatalf("disabled wait must not be written: %v %v %v", ok, err, timers.claims)
 	}
 
-	enabled := NewService(waitChars{}, waitActions{}, timers, inTown(), WithActionWait(timers, DefaultActionWait))
-	enabled.AdmitSceneActions(LocationTown, []string{"home_notice_ack", "place_say"}, nil, nil)
+	enabled := NewService(waitChars{}, waitActions{}, timers, WithNavigation(&navigationStore{}, SceneDefinition{ID: LocationTown, Actions: []string{"home_notice_ack", "place_say"}}), WithActionWait(timers, DefaultActionWait))
 	r, err := enabled.Query(ctx, "c", "p")
 	if err != nil || r.Snapshot.ActionWait != 3*time.Second || !slices.Equal(r.AvailableActions, []string{"home_notice_ack", "place_say", "rescue_request", "presence_enter", "presence_refresh"}) {
 		t.Fatalf("enabled read: %v %v %v", r.Snapshot.ActionWait, r.AvailableActions, err)

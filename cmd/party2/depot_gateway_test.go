@@ -50,8 +50,12 @@ func (depotGatewayObservation) FindPendingByActorID(context.Context, string) ([]
 func (f depotEquipmentFixture) gateway(t *testing.T) http.Handler {
 	t.Helper()
 	observation := depotGatewayObservation{}
+	townActions, _, _ := playercontext.DefaultSceneActions("town")
+	depotActions, _, _ := playercontext.DefaultSceneActions("depot")
 	pc := playercontext.NewService(f.core.charRepo, observation, timertest.NewMemoryService(),
-		playercontext.WithNavigation(observation, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "depot", Parent: "town", Pageable: true}))
+		playercontext.WithNavigation(observation,
+			playercontext.SceneDefinition{ID: "town", Actions: townActions},
+			playercontext.SceneDefinition{ID: "depot", Parent: "town", Pageable: true, Actions: depotActions}))
 	chars, err := character.NewService(f.core.charRepo, character.WithTransactionProvider(f.core.txProvider), character.WithTransactionRunner(f.core.economy))
 	if err != nil {
 		t.Fatal(err)

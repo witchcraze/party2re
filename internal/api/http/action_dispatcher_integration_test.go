@@ -60,11 +60,10 @@ func newCommandLoopFixture(t *testing.T) *commandLoopFixture {
 	}
 	h, err := NewTestHandler(f.gatewayFixture, characters, &struct{ AdventureService }{}, &struct{ ShopService }{},
 		WithBank(f.bank), WithHome(homes), WithNormalRuns(f.adventure),
-		WithPlayerContext(playercontext.NewService(homes, f.gatewayFixture, f.timers, StandingIn("town"))))
+		WithPlayerContext(playercontext.NewService(homes, f.gatewayFixture, f.timers, StandingIn("town", slices.Concat(allDefaultSceneActions("bank"), allDefaultSceneActions("home"), allDefaultSceneActions("quest"))...))))
 	if err != nil {
 		t.Fatal(err)
 	}
-	AdmitInTown(h, slices.Concat(bankFacility.commands, homeOwnerCommands, questFacility.commands)...)
 	f.router = h.Router()
 	return f
 }

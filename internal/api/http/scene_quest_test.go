@@ -101,7 +101,7 @@ func (s questGuildStub) GetByCharacter(context.Context, string) (guild.Guild, gu
 
 func questRouter(t *testing.T, f *gatewayFixture, store *gatewayNavigationStore, lobbies PartyService, opts ...Option) (*Handler, playercontext.Selection) {
 	t.Helper()
-	service := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithNavigation(store,
+	service := playercontext.NewService(f, f, timertest.NewMemoryService(), testNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true},
 		playercontext.SceneDefinition{ID: "quest", Parent: "town", SubjectKind: "party", Pageable: true,
 			SubjectAvailable: func(ctx context.Context, _, target string) (bool, error) {
@@ -656,7 +656,7 @@ func TestSealingJoinCommandIDValidation(t *testing.T) {
 	var activityCalls int
 	quest := playercontext.Selection{Destination: "quest"}
 	pc := playercontext.NewService(f, f, timertest.NewMemoryService(),
-		playercontext.WithNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "quest", Parent: "town"}),
+		testNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "quest", Parent: "town"}),
 		playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 			activityCalls++
 			return nil, nil
@@ -784,7 +784,7 @@ func TestSoloQuestStartPlaceLogAnnouncement(t *testing.T) {
 			quest := playercontext.Selection{Destination: "quest"}
 			store.selection = quest
 			pc := playercontext.NewService(f, f, timertest.NewMemoryService(),
-				playercontext.WithNavigation(store,
+				testNavigation(store,
 					playercontext.SceneDefinition{ID: "town", Pageable: true},
 					playercontext.SceneDefinition{ID: "quest", Parent: "town", Pageable: true},
 				),

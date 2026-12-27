@@ -143,13 +143,11 @@ func (r homeGatewayRepository) GetHome(ctx context.Context, id string) (home.Cha
 }
 
 func (f *homeGatewayFixture) router(timers playercontext.TimerReader, options ...Option) http.Handler {
-	options = append([]Option{WithHome(f), WithNormalRuns(&runStub{t: f.t}), WithPlayerContext(playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, StandingIn("town"), WithTestSleepStatus(f)))}, options...)
+	options = append([]Option{WithHome(f), WithNormalRuns(&runStub{t: f.t}), WithPlayerContext(playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, StandingIn("town", append(allDefaultSceneActions("home"), "adventure_start")...), WithTestSleepStatus(f)))}, options...)
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, options...)
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	AdmitInTown(h, homeOwnerCommands...)
-	AdmitInTown(h, "adventure_start")
 	return h.Router()
 }
 

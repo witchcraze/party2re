@@ -137,9 +137,7 @@ func (h *Handler) casinoActivityData(ctx context.Context, result playercontext.R
 }
 
 var casinoFacility = facility{
-	title: "カジノ", commands: []string{"casino_slot", "casino_exchange", "casino_prize_exchange", "casino_room_create"},
-	subjectCommands: []string{"casino_room_join", "casino_room_spectate"},
-	read:            (*Handler).casinoSceneData, placeLog: true,
+	title: "カジノ", read: (*Handler).casinoSceneData, placeLog: true,
 	present: func(_ *Handler, _ context.Context, _ playercontext.Result, data any) scenePresentation {
 		switch data := data.(type) {
 		case CasinoLobbySceneData:

@@ -22,7 +22,7 @@ func (h *Handler) bankSceneData(ctx context.Context, r playercontext.Result) (an
 }
 
 var bankFacility = facility{
-	title: "銀行", commands: []string{"bank_deposit", "bank_withdraw"}, read: (*Handler).bankSceneData, placeLog: true,
+	title: "銀行", read: (*Handler).bankSceneData, placeLog: true,
 	npc: &npcProfile{name: bank.NPCName, words: []string{
 		"大切なゴールドを安全にお預かりしております。",
 		"手数料は無料です。いつでも気兼ねなくご利用ください。",

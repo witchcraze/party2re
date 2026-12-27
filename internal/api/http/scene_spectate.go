@@ -114,12 +114,10 @@ func (h *Handler) spectatedRunView(run *runhost.Spectation) *SpectatedRunView {
 	return view
 }
 
-var spectatorTalk = []string{"place_say", "place_whisper", "place_screenshot"}
-
 // spectateFacility is a spectated quest room; navigation confines the actor
 // to it until にげる (scene_back).
 var spectateFacility = facility{
-	title: "見学", commands: spectatorTalk,
+	title: "見学",
 	// A started run keeps the room's log; until then the waiting room keeps it.
 	place: func(h *Handler, ctx context.Context, r playercontext.Result) (placelog.Place, error) {
 		roomID := r.Navigation.Selection.Subject.ID
