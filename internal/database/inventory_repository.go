@@ -22,6 +22,17 @@ func NewInventoryRepository(db *sql.DB) (*InventoryRepository, error) {
 	return &InventoryRepository{db: db}, nil
 }
 
+// keepOwner makes an upsert of an owned item fail, instead of changing the row, when its ID belongs
+// to another character: character_id cannot be null.
+const keepOwner = "character_id = IF(character_id = VALUES(character_id), character_id, NULL)"
+
+func itemOwnerError(err error) error {
+	if strings.Contains(err.Error(), "character_id") && strings.Contains(err.Error(), "cannot be null") {
+		return fmt.Errorf("an item belongs to another character: %w", err)
+	}
+	return err
+}
+
 func (r *InventoryRepository) Save(ctx context.Context, value coreinventory.Inventory) error {
 	return RunInTx(ctx, r.db, func(txCtx context.Context) error {
 		executor := ExecutorFromContext(txCtx, r.db)
@@ -40,11 +51,12 @@ func (r *InventoryRepository) Save(ctx context.Context, value coreinventory.Inve
 				INSERT INTO inventory_items (id, character_id, definition_id, quantity, enhancement_level)
 				VALUES (?, ?, ?, ?, ?)
 				ON DUPLICATE KEY UPDATE
+					`+keepOwner+`,
 					definition_id = VALUES(definition_id),
 					quantity = VALUES(quantity),
 					enhancement_level = VALUES(enhancement_level)
 			`, instance.ID, value.CharacterID, instance.DefinitionID, instance.Quantity, instance.EnhancementLevel); err != nil {
-				return err
+				return itemOwnerError(err)
 			}
 		}
 
