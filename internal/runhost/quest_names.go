@@ -48,7 +48,7 @@ func (q *QuestNames) Hold(ctx context.Context, name string, create func(context.
 			return q.locks.ReleaseLockWithToken(ctx, timer.CategoryQuestName, name, token)
 		},
 	}
-	return timer.HoldLock(ctx, lock, false, ErrNameTaken, func(ctx context.Context, _ string) error { return create(ctx) })
+	return timer.HoldLock(ctx, lock, timer.HeldLockWait, ErrNameTaken, func(ctx context.Context, _ string) error { return create(ctx) })
 }
 
 // CheckFree returns ErrNameTaken while a live quest has name.

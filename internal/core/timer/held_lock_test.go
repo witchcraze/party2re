@@ -64,7 +64,7 @@ var errBusy = errors.New("busy")
 func TestHoldLock_RenewsUntilDoneThenReleases(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := &fakeLock{}
-		err := HoldLock(t.Context(), f.lock(), false, errBusy, func(ctx context.Context, token string) error {
+		err := HoldLock(t.Context(), f.lock(), HeldLockWait, errBusy, func(ctx context.Context, token string) error {
 			for range 10 {
 				time.Sleep(HeldLockTTL / 2)
 				if holder, live := f.state(); ctx.Err() != nil || holder != token || !live {
@@ -88,7 +88,7 @@ func TestHoldLock_LostLockCancelsTheWork(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				f := &fakeLock{}
 				started := time.Now()
-				err := HoldLock(t.Context(), f.lock(), false, errBusy, func(ctx context.Context, _ string) error {
+				err := HoldLock(t.Context(), f.lock(), HeldLockWait, errBusy, func(ctx context.Context, _ string) error {
 					f.mu.Lock()
 					lose(f)
 					f.mu.Unlock()
@@ -110,17 +110,23 @@ func TestHoldLock_LostLockCancelsTheWork(t *testing.T) {
 }
 
 func TestHoldLock_Waiting(t *testing.T) {
+	untilDeadline := WaitUntilDeadline
+	fixed := func(d time.Duration) func(context.Context) time.Duration {
+		return func(context.Context) time.Duration { return d }
+	}
 	for name, tc := range map[string]struct {
-		try      bool
-		deadline time.Duration
+		wait     func(context.Context) time.Duration
+		deadline time.Duration // of the caller's context; 0 for none
 		freeIn   time.Duration
 		want     error
 		took     time.Duration
 	}{
-		"try does not wait":                 {try: true, freeIn: time.Second, want: errBusy},
-		"without a deadline":                {freeIn: time.Minute, want: errBusy, took: HeldLockWait},
-		"outwaits a crashed holder's lease": {deadline: 15 * time.Second, freeIn: HeldLockTTL, took: HeldLockTTL},
-		"until the caller's deadline":       {deadline: 15 * time.Second, freeIn: time.Minute, want: context.DeadlineExceeded, took: 15 * time.Second},
+		"zero wait tries once":                  {wait: fixed(0), freeIn: time.Second, want: errBusy},
+		"zero wait takes a free lock":           {wait: fixed(0)},
+		"busy after the wait":                   {wait: fixed(5 * time.Second), deadline: 15 * time.Second, freeIn: time.Minute, want: errBusy, took: 5 * time.Second},
+		"the caller's deadline ends it earlier": {wait: fixed(5 * time.Second), deadline: 2 * time.Second, freeIn: time.Minute, want: context.DeadlineExceeded, took: 2 * time.Second},
+		"until the deadline outlasts a crash":   {wait: untilDeadline, deadline: 15 * time.Second, freeIn: HeldLockTTL, took: HeldLockTTL},
+		"until the deadline without one":        {wait: untilDeadline, freeIn: time.Minute, want: errBusy, took: HeldLockWait},
 	} {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
@@ -132,8 +138,8 @@ func TestHoldLock_Waiting(t *testing.T) {
 				}
 				f := &fakeLock{token: "crashed", expires: time.Now().Add(tc.freeIn)}
 				started := time.Now()
-				err := HoldLock(ctx, f.lock(), tc.try, errBusy, func(context.Context, string) error { return nil })
-				if tc.want == nil && err != nil || tc.want != nil && !errors.Is(err, tc.want) && !errors.Is(err, errBusy) {
+				err := HoldLock(ctx, f.lock(), tc.wait(ctx), errBusy, func(context.Context, string) error { return nil })
+				if !errors.Is(err, tc.want) {
 					t.Fatalf("err = %v, want %v", err, tc.want)
 				}
 				if took := time.Since(started); took < tc.took || took > tc.took+2*heldLockRetry {

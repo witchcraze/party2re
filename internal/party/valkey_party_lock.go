@@ -16,7 +16,7 @@ func (r *ValkeyRepository) WithPartyAdventureLock(ctx context.Context, partyID s
 	if partyID == "" || isPartyAdventureLocked(ctx, partyID) {
 		return fn(ctx)
 	}
-	return timer.HoldLock(ctx, timer.KeyLock(r.client, DefaultAdventureLockKeyPrefix+partyID), true, ErrPartyNotRecruiting, func(ctx context.Context, _ string) error {
+	return timer.HoldLock(ctx, timer.KeyLock(r.client, DefaultAdventureLockKeyPrefix+partyID), 0, ErrPartyNotRecruiting, func(ctx context.Context, _ string) error {
 		return fn(withPartyAdventureLockedContext(ctx, partyID))
 	})
 }

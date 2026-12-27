@@ -3,6 +3,7 @@ package pvp_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"strings"
 	"sync/atomic"
@@ -577,6 +578,75 @@ func TestPvPSweepInactiveRooms_SkipsContendedRoomAndSurfacesStorageErrors(t *tes
 			t.Fatalf("SweepInactiveRooms returned %v, want %v", err, storageErr)
 		}
 	})
+}
+
+// lostLockRooms loses the lock of the first room it works on once armed.
+type lostLockRooms struct {
+	*pvp.ValkeyRoomRepository
+	armed bool
+}
+
+func (r *lostLockRooms) WithRoomLock(ctx context.Context, roomID string, fn func(context.Context) error) error {
+	if r.armed {
+		r.armed = false
+		return fmt.Errorf("%w: %w", timer.ErrLockLost, context.Canceled)
+	}
+	return r.ValkeyRoomRepository.WithRoomLock(ctx, roomID, fn)
+}
+
+func TestPvPSweepContinuesAfterALostLock(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Second)
+	valkeyRooms, err := pvp.NewValkeyRoomRepository(newTestValkeyClient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	rooms := &lostLockRooms{ValkeyRoomRepository: valkeyRooms}
+	chars := newMockCharRepo()
+	trans := pvptest.NewRecorder(pvptest.NewMemoryTransitionRepository())
+	svc, err := pvp.NewService(rooms, chars, pvptest.WithStubs(),
+		pvp.WithTransitionRepository(trans),
+		pvp.WithTimerService(timertest.NewMemoryService()),
+		pvp.WithClock(func() time.Time { return now }),
+		pvp.WithTransactionProvider(txtest.Passthrough{}),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, name := range []string{"One", "Two"} {
+		c := createTestCharacter("char-"+name, name, 500)
+		chars.add(c)
+		created, err := svc.CreateRoom(ctx, c.ID, pvp.CreateRoomRequest{Name: name, Bet: 100})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, created.Room.ID)
+	}
+	timedOut := func() (n int) {
+		for _, id := range ids {
+			if tr, err := trans.LastTransition(ctx, id); err == nil && tr.Kind == pvp.TransitionTimeout {
+				n++
+			}
+		}
+		return n
+	}
+
+	now = now.Add(timer.DefaultIdleTimeout + time.Second)
+	rooms.armed = true
+	if err := svc.SweepInactiveRooms(ctx); !errors.Is(err, timer.ErrLockLost) {
+		t.Fatalf("sweep = %v, want the lost lock reported", err)
+	}
+	if got := timedOut(); got != 1 {
+		t.Fatalf("%d rooms timed out beside the one that lost its lock, want 1", got)
+	}
+	if err := svc.SweepInactiveRooms(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := timedOut(); got != 2 {
+		t.Fatalf("%d rooms timed out after the next sweep, want 2", got)
+	}
 }
 
 // Talk renews a waiting room for its members, and for visitors only where

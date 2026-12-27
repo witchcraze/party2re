@@ -56,5 +56,5 @@ func (v *ValkeyRoomRepository) withAdmissionLock(ctx context.Context, roomID, ch
 }
 
 func (v *ValkeyRoomRepository) withLockKey(ctx context.Context, lockKey string, fn func(context.Context) error) error {
-	return timer.HoldLock(ctx, timer.KeyLock(v.client, lockKey), false, errLockBusy, func(ctx context.Context, _ string) error { return fn(ctx) })
+	return timer.HoldLock(ctx, timer.KeyLock(v.client, lockKey), timer.WaitUntilDeadline(ctx), errLockBusy, func(ctx context.Context, _ string) error { return fn(ctx) })
 }

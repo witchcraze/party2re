@@ -15,7 +15,11 @@ func (v *ValkeyRoomRepository) WithRoomLock(ctx context.Context, roomID string, 
 	if roomID == "" || isRoomLocked(ctx, roomID) {
 		return fn(ctx)
 	}
-	return timer.HoldLock(ctx, timer.KeyLock(v.client, DefaultRoomLockKeyPrefix+roomID), isTryRoomLock(ctx), ErrAcquireRoomLockTimeout, func(ctx context.Context, _ string) error {
+	wait := timer.WaitUntilDeadline(ctx)
+	if isTryRoomLock(ctx) {
+		wait = 0
+	}
+	return timer.HoldLock(ctx, timer.KeyLock(v.client, DefaultRoomLockKeyPrefix+roomID), wait, ErrAcquireRoomLockTimeout, func(ctx context.Context, _ string) error {
 		return fn(withRoomLockedContext(ctx, roomID))
 	})
 }

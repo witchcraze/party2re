@@ -13,7 +13,7 @@ import (
 const (
 	// HeldLockTTL is how long a crashed holder's lock remains; a living holder renews it.
 	HeldLockTTL = 10 * time.Second
-	// HeldLockWait bounds the wait for a held lock when the caller's context has no deadline.
+	// HeldLockWait is the usual wait for a lock that another holder should soon release.
 	HeldLockWait  = 5 * time.Second
 	heldLockRetry = 10 * time.Millisecond
 )
@@ -42,17 +42,23 @@ func KeyLock(client valkey.Client, key string) TokenLock {
 	}
 }
 
-// HoldLock runs fn while holding lock and passes it the token. It waits for a held lock until the
-// caller's deadline, or not at all if try is set, and then returns busy. While fn runs it renews the
-// lock; if it cannot, it cancels fn's context, so fn's later writes fail instead of overwriting the
-// next holder's.
-func HoldLock(ctx context.Context, lock TokenLock, try bool, busy error, fn func(ctx context.Context, token string) error) error {
-	return holdLock(ctx, lock, HeldLockTTL, try, busy, fn)
+// WaitUntilDeadline is the wait that outlasts a crashed holder's lease if the caller has the time:
+// until ctx's deadline, or HeldLockWait without one.
+func WaitUntilDeadline(ctx context.Context) time.Duration {
+	if deadline, ok := ctx.Deadline(); ok {
+		return time.Until(deadline)
+	}
+	return HeldLockWait
 }
 
-func holdLock(ctx context.Context, lock TokenLock, ttl time.Duration, try bool, busy error, fn func(ctx context.Context, token string) error) (err error) {
+// HoldLock runs fn while holding lock and passes it the token. It returns busy if another holder
+// keeps the lock for the whole wait; a zero wait tries once. While fn runs it renews the lock; if it
+// cannot, it cancels fn's context, so fn's later writes fail instead of overwriting the next
+// holder's. The returned error then matches context.Canceled although ctx itself is still alive.
+func HoldLock(ctx context.Context, lock TokenLock, wait time.Duration, busy error, fn func(ctx context.Context, token string) error) (err error) {
+	const ttl = HeldLockTTL
 	token := id.New()
-	expires, err := takeLock(ctx, lock, token, ttl, try, busy)
+	expires, err := takeLock(ctx, lock, token, ttl, wait, busy)
 	if err != nil {
 		return err
 	}
@@ -78,11 +84,8 @@ func holdLock(ctx context.Context, lock TokenLock, ttl time.Duration, try bool, 
 }
 
 // takeLock returns when the taken lock expires unless renewed.
-func takeLock(ctx context.Context, lock TokenLock, token string, ttl time.Duration, try bool, busy error) (time.Time, error) {
-	deadline, ok := ctx.Deadline()
-	if !ok {
-		deadline = time.Now().Add(HeldLockWait)
-	}
+func takeLock(ctx context.Context, lock TokenLock, token string, ttl, wait time.Duration, busy error) (time.Time, error) {
+	giveUp := time.Now().Add(wait)
 	for {
 		if err := ctx.Err(); err != nil {
 			return time.Time{}, err
@@ -98,7 +101,7 @@ func takeLock(ctx context.Context, lock TokenLock, token string, ttl time.Durati
 		if taken {
 			return started.Add(ttl), nil
 		}
-		if try || !time.Now().Before(deadline) {
+		if !time.Now().Before(giveUp) {
 			return time.Time{}, busy
 		}
 		select {
