@@ -23,7 +23,6 @@ var (
 	ErrInvalidRequest            = errors.New("battle request is invalid")
 	ErrMonsterTamerNotConfigured = fmt.Errorf("%w: monster tamer is not configured", ErrInvalidRequest)
 	ErrNilRequest                = errors.New("request is nil")
-	ErrInventoryNotFound         = errors.New("inventory not found")
 	ErrEquipmentNotFound         = errors.New("equipment not found")
 	ErrInsufficientResources     = errors.New("insufficient character resources")
 )

@@ -2,6 +2,7 @@ package battle
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"slices"
 	"sort"
@@ -176,7 +177,10 @@ func (s *Service) applyMultiCharacterWithProvider(ctx context.Context, sortedIDs
 		for _, id := range sortedIDs {
 			char, err := s.charRepo.FindByIDForUpdate(txCtx, id)
 			if err != nil {
-				return ErrCharacterNotFound
+				if errors.Is(err, corecharacter.ErrNotFound) {
+					return ErrCharacterNotFound
+				}
+				return err
 			}
 			chars[id] = char
 		}
@@ -190,7 +194,7 @@ func (s *Service) applyMultiCharacterWithProvider(ctx context.Context, sortedIDs
 			if s.invRepo != nil {
 				inv, err := s.invRepo.FindByCharacterIDForUpdate(txCtx, id)
 				if err != nil {
-					return ErrInventoryNotFound
+					return err
 				}
 				invs[id] = inv
 			}
