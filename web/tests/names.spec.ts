@@ -129,3 +129,32 @@ test("the one 更新 also counts as being here where the server takes it", async
   await page.getByRole("button", { name: "Refresh" }).click();
   await expect.poll(() => commands(calls)).toEqual([{ action: "presence_refresh", params: {} }]);
 });
+
+test("opening the rest writes nothing, whichever command stands first in it", async ({ page }) => {
+  const rescue = offer("rescue_request", "緊急救出要請", { reason: text }, ["reason"]);
+  const asleep = town({ character: { is_sleeping: true }, scene: { location_id: "sleep", kind: "activity", title: "休息中", data: { activities: [] } }, available_actions: [rescue] });
+  const waiting = { ...at("bank", { deposit: 0, money: 0 }, [], { action_wait_ms: 60_000 }), available_actions: [rescue, say] };
+  const gone = town({ scene: { location_id: "shop_weapon", kind: "selection_unavailable", title: "", data: { parent: "town" } }, available_actions: [back, looks[1]!, say] });
+  await play(page, asleep, { [contextKey]: [waiting, gone].map((json) => ({ status: 200, json })) });
+  for (const [title, label] of [["Sleeping", "Reason"], ["bank", "Reason"], ["The selected target is not available.", "Player"]] as const) {
+    if (title !== "Sleeping") await page.locator("#play-reload").click();
+    await expect(page.locator("#scene-title")).toHaveText(title);
+    await openName(page, "More");
+    await expect(page.locator("#actions").getByLabel(label)).toBeVisible();
+    await expect(page.locator("#say-text")).toHaveValue("");
+    await expect(page.locator("#say-text")).not.toBeFocused();
+  }
+});
+
+test("a destination keeps the focus while the place around it is refreshed", async ({ page }) => {
+  const bank = (deposit: number) => at("bank", { deposit, money: 0 }, []);
+  await play(page, bank(1), { [contextKey]: { status: 200, json: bank(2) } });
+  await openName(page, "Go to");
+  const depot = page.getByRole("group", { name: "Go to" }).getByRole("button", { name: "Depot" });
+  await depot.focus();
+  const read = page.waitForResponse((r) => r.url().endsWith("/context"));
+  await page.locator("#play-reload").dispatchEvent("click"); // as an automatic refresh, without moving the focus
+  await read;
+  await expect(page.locator("#play-reload")).toBeEnabled();
+  await expect(depot).toBeFocused();
+});

@@ -86,6 +86,7 @@ let pager: HTMLElement[] = []; // turns the pages of the place's own lists
 let open: string | undefined; // the opened name's key; kept while the action wait hides it
 const forms = new Map<string, { from: string; node: HTMLElement | undefined }>(); // drawn controls with what they were drawn from, so that a refresh keeps what was filled in
 let opening = ""; // what pressing a command's name wrote
+let unfocused: HTMLElement | undefined; // the button that lost the focus to a running request
 let drawn: { context: Context; language: Language; offer: Action | undefined } | undefined;
 let offered: string | undefined; // what the drawn controls were built from; unset to rebuild them
 let outcome: Outcome | undefined; // the last command's own result
@@ -297,8 +298,8 @@ function pressTab(tab: Tab): void {
   if (tab.act) return tab.act();
   show(tab.key);
   if (!replaceable()) return;
-  const [action] = tab.actions;
-  const offer = commandsHere.find((o) => sources.get(o) === action && !Object.keys(o.fixed).length && o.slots?.({}).length === 1);
+  const action = tab.key === "more" ? undefined : tab.actions[0]; // the rest is no one command
+  const offer = action && commandsHere.find((o) => sources.get(o) === action && !Object.keys(o.fixed).length && o.slots?.({}).length === 1);
   opening = pressed = offer ? `＠${offer.names[0]}>` : "";
   write(opening, offer && { text: opening, offer, params: {} });
   if (offer && !matchMedia("(pointer: coarse)").matches) box().focus();
@@ -458,6 +459,7 @@ export function closePlay(): void {
   byId("names").replaceChildren();
   forms.clear(); // a left view keeps no typed password
   opening = shownSubject = "";
+  unfocused = undefined;
   lastSent = "";
   commandsHere = [];
   box().value = "";
@@ -1136,7 +1138,8 @@ function drawNames(scene: Context["scene"], view: SceneView, actions: Action[], 
   own.forEach((tab, i) => (tab.text = verbs[i] && verbs.indexOf(verbs[i]!) === verbs.lastIndexOf(verbs[i]!) ? verbs[i]! : actionLabel(tab.actions[0]!)));
 
   const going = moves.flatMap((id) => find(id) ?? []).filter(isMove);
-  const move = drawn(going.map((action) => (action.action === "scene_enter" ? destinations(action, scene.subject ? "" : scene.location_id) : drawnControl(action))));
+  const here = scene.subject ? "" : scene.location_id;
+  const move = drawn(going.map((action) => (action.action === "scene_enter" ? keep("scene_enter move", [basis(action), here], () => destinations(action, here)) : drawnControl(action))));
   const aside = asides.flatMap((id) => find(id) ?? []);
   const picking = actions.filter((a) => a !== extra && isAside(a) && !asides.includes(a.action)).flatMap((action) => {
     const fold = () => {
@@ -1273,6 +1276,15 @@ export function renderPlay(current: Language): void {
     );
   }
   renderBox();
-  for (const node of document.querySelectorAll<HTMLButtonElement>("#names button:not([aria-pressed]), #actions button, #candidates button, #say button")) node.disabled = busy;
+  // Disabling a button takes its focus away; one still there after the reply gets it back, unless the player moved on.
+  const active = document.activeElement;
+  for (const node of document.querySelectorAll<HTMLButtonElement>("#names button:not([aria-pressed]), #actions button, #candidates button, #say button")) {
+    if (busy && node === active) unfocused = node;
+    node.disabled = busy;
+  }
+  if (!busy) {
+    if (document.activeElement === document.body) unfocused?.focus({ preventScroll: true });
+    unfocused = undefined;
+  }
   renderTimers();
 }
