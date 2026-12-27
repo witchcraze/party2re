@@ -13,15 +13,19 @@ const toEnd = (): void => {
   byId("log-view").scrollTop = byId("log-view").scrollHeight;
 };
 
+/** Notes whether the reader still follows the newest line. */
+function readPosition(): void {
+  const view = byId("log-view");
+  if (view.clientHeight === 0) return; // a hidden log has no position to keep
+  // Only scrolling back leaves the end; lines that wrap anew also move it away.
+  atEnd = view.scrollHeight - view.scrollTop - view.clientHeight < 8 || (atEnd && view.scrollTop >= top);
+  top = view.scrollTop;
+  if (atEnd) byId("log-new").hidden = true;
+}
+
 export function initLog(): void {
   const view = byId("log-view");
-  view.addEventListener("scroll", () => {
-    if (view.clientHeight === 0) return; // a hidden log has no position to keep
-    // Only scrolling back leaves the end; lines that wrap anew also move it away.
-    atEnd = view.scrollHeight - view.scrollTop - view.clientHeight < 8 || (atEnd && view.scrollTop >= top);
-    top = view.scrollTop;
-    if (atEnd) byId("log-new").hidden = true;
-  });
+  view.addEventListener("scroll", readPosition);
   byId("log-new").addEventListener("click", () => {
     toEnd();
     view.focus(); // the button hides itself
@@ -53,6 +57,7 @@ function line(entry: Entry, own: string, language: Language): HTMLLIElement {
 /** Draws the published newest-first log oldest first. Lines already drawn stay, so only new ones are announced and the reader keeps their place. */
 export function renderLog(entries: Entry[], own: string, language: Language, moved: boolean): void {
   if (moved) resetLog();
+  else readPosition(); // a scroll is reported a frame late
   const view = byId("log-view");
   const list = byId("place-log");
   const next = [...entries].reverse();
