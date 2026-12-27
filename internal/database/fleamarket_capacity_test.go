@@ -26,8 +26,8 @@ type countRendezvous struct {
 	both    chan struct{}
 }
 
-func (r *countRendezvous) ActiveListingNumbers(ctx context.Context) ([]int, error) {
-	n, err := r.FleaMarketRepository.ActiveListingNumbers(ctx)
+func (r *countRendezvous) CountActiveListings(ctx context.Context) (int, error) {
+	n, err := r.FleaMarketRepository.CountActiveListings(ctx)
 	r.mu.Lock()
 	r.arrived++
 	if r.arrived == 2 {
@@ -278,5 +278,113 @@ func TestFleaMarketListingNumbersStayDistinctUnderConcurrency(t *testing.T) {
 		if dep.Quantity("item-001")+active != stock {
 			t.Fatalf("seller %s lost items: depot=%d listed=%d", seller, dep.Quantity("item-001"), active)
 		}
+	}
+}
+
+// Requires a dedicated DB: tests the market-wide ServerMaxListings ceiling with soft-banned rows present.
+func TestFleaMarketSoftBannedListingsDoNotConsumeServerCap(t *testing.T) {
+	db := database.CreateTestDatabase(t, "players", "characters", "character_depots", "depot_items", "fleamarket_listings", "fleamarket_capacity_lock")
+	ctx := context.Background()
+
+	chars, err := database.NewCharacterRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	depots, err := database.NewDepotRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo, err := database.NewFleaMarketRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc, err := fleamarket.NewService(repo, chars, depots, fleamarket.WithTransactionProvider(database.NewTransactionProvider(db)))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	activeFiller, err := database.CreateTestCharacter(ctx, db, "ActFill")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bannedFiller, err := database.CreateTestCharacter(ctx, db, "BanFill")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	now := time.Now().UTC().Truncate(time.Second)
+	for i := 1; i <= fleamarket.ServerMaxListings-1; i++ {
+		if err := repo.CreateListing(ctx, fleamarket.Listing{
+			ID:                id.New(),
+			Number:            i,
+			SellerCharacterID: activeFiller.ID,
+			SellerName:        activeFiller.Name,
+			ItemID:            "item-001",
+			ItemName:          fmt.Sprint(i),
+			ItemCategory:      "misc",
+			Price:             1,
+			CreatedAt:         now,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := fleamarket.ServerMaxListings; i <= fleamarket.ServerMaxListings+1; i++ {
+		if err := repo.CreateListing(ctx, fleamarket.Listing{
+			ID:                id.New(),
+			Number:            i,
+			SellerCharacterID: bannedFiller.ID,
+			SellerName:        bannedFiller.Name,
+			ItemID:            "item-001",
+			ItemName:          fmt.Sprintf("ban-%d", i),
+			ItemCategory:      "misc",
+			Price:             1,
+			CreatedAt:         now,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := db.ExecContext(ctx, "UPDATE players SET banned_at = ? WHERE id = ?", now, bannedFiller.PlayerID); err != nil {
+		t.Fatalf("soft-ban filler: %v", err)
+	}
+
+	// Seller 1 should succeed because active listings == 119 (< 120), and receive listing_no 122 (avoiding soft-banned 120, 121).
+	seller1, err := database.CreateTestCharacter(ctx, db, "Seller1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	inst1, err := coreitem.NewInstance("item-001", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.CreateTestDepot(ctx, db, seller1.ID, 1, []coreitem.Instance{inst1}); err != nil {
+		t.Fatal(err)
+	}
+
+	created, err := svc.CreateListing(ctx, seller1.ID, "item-001", 10, now)
+	if err != nil {
+		t.Fatalf("CreateListing with 119 active + 2 soft-banned failed: %v", err)
+	}
+	if created.Number != fleamarket.ServerMaxListings+2 {
+		t.Fatalf("created.Number = %d, want %d (must not collide with soft-banned listing_no)", created.Number, fleamarket.ServerMaxListings+2)
+	}
+
+	// Now active == 120; Seller 2 must be rejected with ErrServerMaxListingsReached, matching ListActiveListings total.
+	_, total, err := repo.ListActiveListings(ctx, 1, 0)
+	if err != nil || total != fleamarket.ServerMaxListings {
+		t.Fatalf("ListActiveListings total = (%d, %v), want (%d, nil)", total, err, fleamarket.ServerMaxListings)
+	}
+	seller2, err := database.CreateTestCharacter(ctx, db, "Seller2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	inst2, err := coreitem.NewInstance("item-001", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.CreateTestDepot(ctx, db, seller2.ID, 1, []coreitem.Instance{inst2}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.CreateListing(ctx, seller2.ID, "item-001", 10, now); !errors.Is(err, fleamarket.ErrServerMaxListingsReached) {
+		t.Fatalf("CreateListing at 120 active = %v, want %v", err, fleamarket.ErrServerMaxListingsReached)
 	}
 }

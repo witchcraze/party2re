@@ -63,9 +63,10 @@ type FleaMarketRepository interface {
 	GetListingByIDForUpdate(ctx context.Context, id string) (Listing, error)
 	ListActiveListings(ctx context.Context, limit, offset int) ([]Listing, int, error)
 	GetActiveListingsBySeller(ctx context.Context, sellerCharacterID string) ([]Listing, error)
+	CountActiveListings(ctx context.Context) (int, error)
 	CountActiveListingsBySeller(ctx context.Context, sellerCharacterID string) (int, error)
 	LockListingCapacityForUpdate(ctx context.Context) error
-	// ActiveListingNumbers returns every active listing's number, ascending.
+	// ActiveListingNumbers returns every persisted listing's number, ascending.
 	ActiveListingNumbers(ctx context.Context) ([]int, error)
 	// DeleteListing ends a listing the caller holds locked.
 	DeleteListing(ctx context.Context, id string) error
@@ -224,13 +225,17 @@ func (s *Service) CreateListing(
 			return ErrMaxListingsReached
 		}
 
-		// Check server-wide active listing cap (120) and collect used numbers.
-		numbers, err := s.repo.ActiveListingNumbers(txCtx)
+		// Check server-wide active listing cap (120), excluding soft-banned sellers, then collect persisted numbers.
+		serverActiveCount, err := s.repo.CountActiveListings(txCtx)
 		if err != nil {
 			return err
 		}
-		if len(numbers) >= ServerMaxListings {
+		if serverActiveCount >= ServerMaxListings {
 			return ErrServerMaxListingsReached
+		}
+		numbers, err := s.repo.ActiveListingNumbers(txCtx)
+		if err != nil {
+			return err
 		}
 
 		// 3.5. Lock seller hand inventory (Rank 3) for legacy add_collection on listing

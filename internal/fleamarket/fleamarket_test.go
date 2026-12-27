@@ -77,6 +77,10 @@ func (m *mockFleaMarketRepo) GetActiveListingsBySeller(ctx context.Context, sell
 	return results, nil
 }
 
+func (m *mockFleaMarketRepo) CountActiveListings(ctx context.Context) (int, error) {
+	return len(m.listings), nil
+}
+
 func (m *mockFleaMarketRepo) CountActiveListingsBySeller(ctx context.Context, sellerID string) (int, error) {
 	count := 0
 	for _, l := range m.listings {
