@@ -31,9 +31,8 @@ type DeliveryOutcome struct {
 
 // LeaveResult records the structured outcome of leaving a Party waiting lobby.
 type LeaveResult struct {
-	Delivery  *DeliveryOutcome `json:"delivery,omitempty"`
-	PartyName string           // Set when the lobby keeps members.
-	NewLeader string           // Set when the leave handed the lead over.
+	Delivery *DeliveryOutcome `json:"delivery,omitempty"`
+	RoomKept bool             // The lobby keeps members.
 }
 
 var (

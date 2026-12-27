@@ -48,7 +48,7 @@ type KickLog struct {
 func (l KickLog) Publish(ctx context.Context, k Kick) {
 	notice, row := l.Rows(k)
 	notice.OccurredAt, notice.SpeakerKind, notice.RecipientCharacterID = time.Now().UTC(), SpeakerNPC, k.TargetID
-	l.append(ctx, k.Lobby, notice)
+	appendRows(ctx, l.Log, k.Lobby, notice)
 	if k.Room == (Place{}) {
 		return
 	}
@@ -62,19 +62,24 @@ func (l KickLog) Publish(ctx context.Context, k Kick) {
 	}
 	row.OccurredAt, row.SpeakerKind, row.SpeakerCharacterID = k.OccurredAt.UTC(), SpeakerCharacter, leader.ID
 	row.Name, row.Color = leader.Name, leader.Color
-	l.append(ctx, k.Room, row)
-	if l.Record == nil {
+	appendRows(ctx, l.Log, k.Room, row)
+	recordScene(ctx, l.Log, l.Record, leader, k.Room)
+}
+
+// recordScene stages the Replay scene that follows a room's rows; a nil record stages none.
+func recordScene(ctx context.Context, log LogStore, record LobbySceneRecorder, actor corecharacter.Character, room Place) {
+	if record == nil {
 		return
 	}
-	if err := l.Record(ctx, leader, k.Room.ID, func(ctx context.Context) ([]Entry, error) {
-		return l.Log.Read(ctx, k.Room, "")
+	if err := record(ctx, actor, room.ID, func(ctx context.Context) ([]Entry, error) {
+		return log.Read(ctx, room, "")
 	}); err != nil {
-		slog.WarnContext(ctx, "kick replay scene not recorded", slog.String("room_id", k.Room.ID), slog.String("error", err.Error()))
+		slog.WarnContext(ctx, "lobby replay scene not recorded", slog.String("room_id", room.ID), slog.String("error", err.Error()))
 	}
 }
 
-func (l KickLog) append(ctx context.Context, place Place, row Entry) {
-	if err := l.Log.Append(ctx, place, row); err != nil {
+func appendRows(ctx context.Context, log LogStore, place Place, rows ...Entry) {
+	if err := log.Append(ctx, place, rows...); err != nil {
 		slog.WarnContext(ctx, "place log append failed", slog.String("place", place.Kind+":"+place.ID), slog.String("error", err.Error()))
 	}
 }

@@ -111,8 +111,8 @@ type Service struct {
 	kickWait           time.Duration
 	idle               timer.RoomIdle
 	publishKick        placelog.KickPublisher
+	publishLeave       placelog.LeavePublisher
 	names              *runhost.QuestNames
-	onRecoveredLeave   func(context.Context, RecoveredLeave)
 	sleep              SleepTimer
 	activity           ActivityReader
 	clock              func() time.Time
@@ -150,7 +150,7 @@ func NewService(
 		opt(s)
 	}
 	if s.txProvider == nil || s.settler == nil || s.exitClaims == nil || s.participantBuilder == nil ||
-		s.sleep == nil || s.activity == nil || s.actionWait == nil || s.publishKick == nil || s.names == nil {
+		s.sleep == nil || s.activity == nil || s.actionWait == nil || s.publishKick == nil || s.publishLeave == nil || s.names == nil {
 		return nil, ErrInvalidDependencies
 	}
 	return s, nil

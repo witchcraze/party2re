@@ -116,21 +116,8 @@ type DeliveryOutcome struct {
 
 // LeaveResult records the structured outcome of leaving a room.
 type LeaveResult struct {
-	Delivery  *DeliveryOutcome
-	RoomName  string // Set when this call published the leave and the room keeps members.
-	NewLeader string // Set when that leave handed the lead over.
-}
-
-// RecoveredLeave carries the facts of a waiting-room leave whose Valkey
-// publication was completed by recovery rather than the original call.
-type RecoveredLeave struct {
-	RoomID     string
-	RoomName   string
-	ActorID    string
-	ActorName  string
-	ActorColor string
-	NewLeader  string
-	OccurredAt time.Time
+	Delivery *DeliveryOutcome
+	RoomKept bool // This call published the leave and the room keeps members.
 }
 
 // KickResult carries the display names a kick's rows show.

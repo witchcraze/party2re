@@ -41,6 +41,13 @@ func WithKickLog(publish placelog.KickPublisher) Option {
 	}
 }
 
+// WithLeaveLog configures the publisher of a leave's room rows.
+func WithLeaveLog(publish placelog.LeavePublisher) Option {
+	return func(s *Service) {
+		s.publishLeave = publish
+	}
+}
+
 // WithQuestNames configures the name rule shared by every quest kind.
 func WithQuestNames(names *runhost.QuestNames) Option {
 	return func(s *Service) {

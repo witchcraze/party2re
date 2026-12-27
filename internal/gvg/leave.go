@@ -7,19 +7,14 @@ import (
 
 	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	"github.com/witchcraze/party2re/internal/placelog"
 )
 
-// SetRecoveredLeaveHook registers a callback invoked once when recovery publishes
-// a waiting-room leave that left members in the room.
-func (s *Service) SetRecoveredLeaveHook(hook func(context.Context, RecoveredLeave)) {
-	s.onRecoveredLeave = hook
-}
-
-func (s *Service) notifyRecoveredLeave(ctx context.Context, left *RecoveredLeave) {
-	if s.onRecoveredLeave == nil || left == nil {
-		return
+// WithLeaveLog configures the publisher of a leave's room rows.
+func WithLeaveLog(publish placelog.LeavePublisher) Option {
+	return func(s *Service) {
+		s.publishLeave = publish
 	}
-	s.onRecoveredLeave(ctx, *left)
 }
 
 // LeaveRoom is the round-0 lobby's @にげる (_battle.cgi:1184-1247,1330-1375): it
@@ -105,20 +100,8 @@ func (s *Service) LeaveRoom(ctx context.Context, charID string, roomID string) (
 				// Another write published this exit and the character joined again.
 				return nil
 			}
-			left, err := s.publishDeparture(ctx, &current, member)
-			if err != nil {
-				if left != nil {
-					// SaveRoom already removed the member; emit the rows once because
-					// the retry will only clean up the stale character-room mapping.
-					s.notifyRecoveredLeave(ctx, left)
-				}
-				return err
-			}
-			if left != nil {
-				result.RoomName = left.RoomName
-				result.NewLeader = left.NewLeader
-			}
-			return nil
+			result.RoomKept, err = s.publishDeparture(ctx, &current, member)
+			return err
 		})
 		if errors.Is(err, errHandedOff) {
 			return s.cleanupPendingCharacterRoom(lockedCtx, charID, roomID, nil)
@@ -157,11 +140,7 @@ func (s *Service) recoverCommittedDepartures(ctx context.Context, detail *RoomDe
 		if !claimed {
 			continue
 		}
-		left, err := s.publishDeparture(ctx, detail, member)
-		if left != nil {
-			s.notifyRecoveredLeave(ctx, left)
-		}
-		if err != nil {
+		if _, err := s.publishDeparture(ctx, detail, member); err != nil {
 			return "", err
 		}
 	}
@@ -187,35 +166,38 @@ func (s *Service) dropMovedMembers(ctx context.Context, detail *RoomDetail) erro
 	return nil
 }
 
-func (s *Service) publishDeparture(ctx context.Context, detail *RoomDetail, departing GvGMember) (*RecoveredLeave, error) {
+// publishDeparture removes the member from the published room and reports
+// whether the room keeps members. The save is what a retry no longer repeats, so
+// the leave's rows follow it at once, before the mapping cleanup can fail.
+func (s *Service) publishDeparture(ctx context.Context, detail *RoomDetail, departing GvGMember) (bool, error) {
 	charID, roomID := departing.CharacterID, detail.Room.ID
 	isLeader := departing.IsLeader || detail.Room.LeaderCharacterID == charID
-	var left *RecoveredLeave
-	if removeMemberAndTransferLeader(detail, charID, isLeader) {
+	kept := removeMemberAndTransferLeader(detail, charID, isLeader)
+	if kept {
 		now := s.now()
 		// Legacy _battle.cgi:1238 & system.cgi:1357 deduct 2 GP with no floor.
 		detail.Room.PrizePool -= LeavePrizeGP
 		detail.Room.UpdatedAt = now
 		if err := s.repo.SaveRoom(ctx, detail.Room, detail.Members); err != nil {
-			return nil, err
+			return false, err
 		}
 		newLeader := ""
 		if isLeader {
 			newLeader = detail.Room.LeaderName
 		}
-		left = &RecoveredLeave{
-			RoomID:     roomID,
+		s.publishLeave(ctx, placelog.Leave{
+			Room:       placelog.Place{Kind: placelog.KindQuestRoom, ID: roomID},
 			RoomName:   detail.Room.Name,
 			ActorID:    departing.CharacterID,
 			ActorName:  departing.CharacterName,
 			ActorColor: departing.characterColor,
 			NewLeader:  newLeader,
 			OccurredAt: now,
-		}
+		})
 	} else if err := s.repo.DeleteRoom(ctx, roomID); err != nil {
-		return nil, err
+		return false, err
 	}
-	return left, s.repo.DeleteCharacterRoom(ctx, charID, roomID)
+	return kept, s.repo.DeleteCharacterRoom(ctx, charID, roomID)
 }
 
 func (s *Service) cleanupPendingCharacterRoom(ctx context.Context, charID, roomID string, notPendingErr error) error {

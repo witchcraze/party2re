@@ -13,10 +13,10 @@ import (
 // The result carries the standing Tavern delivery settled by this call; replays carry none.
 func (s *Service) LeaveRoom(ctx context.Context, characterID string, roomID string) (LeaveResult, error) {
 	var result LeaveResult
-	err := s.withRoomLockFor(ctx, roomID, characterID, func(lockedCtx context.Context) error {
+	err := s.withRoomLock(ctx, roomID, func(lockedCtx context.Context) error {
 		last := lastTransitionFromContext(lockedCtx)
 		if recoveredPendingFromContext(lockedCtx) && last.Kind == TransitionLeave && last.ActorID == characterID {
-			result = LeaveResult{RoomName: last.Leave.RoomName, NewLeader: last.Leave.NewLeader}
+			result = LeaveResult{RoomKept: true}
 			return nil
 		}
 		if last.Kind == TransitionDisband && last.ActorID == characterID {
@@ -76,7 +76,7 @@ func (s *Service) LeaveRoom(ctx context.Context, characterID string, roomID stri
 		// A lobby departure refunds the bet (_battle.cgi:1229–1233).
 		refundAmount := detail.Room.Bet
 		kind := TransitionDisband
-		var leave *RecoveredLeave
+		var leave *LeaveFacts
 		if hasRemaining {
 			kind = TransitionLeave
 			detail.Room.PrizePool = max(0, detail.Room.PrizePool-refundAmount)
@@ -84,7 +84,7 @@ func (s *Service) LeaveRoom(ctx context.Context, characterID string, roomID stri
 			if departing.IsLeader {
 				newLeader = detail.Room.LeaderName
 			}
-			leave = &RecoveredLeave{
+			leave = &LeaveFacts{
 				RoomID:     roomID,
 				RoomName:   detail.Room.Name,
 				ActorID:    char.ID,
@@ -111,13 +111,7 @@ func (s *Service) LeaveRoom(ctx context.Context, characterID string, roomID stri
 				return err
 			}
 			delivery, err := s.applyExitSideEffects(txCtx, char.ID, departing)
-			result = LeaveResult{RefundedBet: refundAmount, Delivery: delivery}
-			if hasRemaining {
-				result.RoomName = detail.Room.Name
-				if departing.IsLeader {
-					result.NewLeader = detail.Room.LeaderName
-				}
-			}
+			result = LeaveResult{RefundedBet: refundAmount, Delivery: delivery, RoomKept: hasRemaining}
 			return err
 		})
 	})
@@ -249,13 +243,6 @@ func removeMemberAndTransferLeader(detail *RoomDetail, characterID string, isLea
 	}
 	detail.Members = updated
 	return true
-}
-
-func (s *Service) notifyRecoveredLeave(ctx context.Context, t Transition) {
-	if s.onRecoveredLeave == nil {
-		return
-	}
-	s.onRecoveredLeave(ctx, *t.Leave)
 }
 
 func hasRoomMember(members []RoomMember, characterID string) bool {

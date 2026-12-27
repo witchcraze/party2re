@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -135,5 +136,59 @@ func TestPartyKickProductionWiring(t *testing.T) {
 	scenes, err := replay.NewValkeyLobbySceneStore(client, timer.RoomIdle{}).Read(ctx, created.Party.ID)
 	if err != nil || len(scenes) != 1 {
 		t.Fatalf("staged scenes %+v, %v, want one", scenes, err)
+	}
+}
+
+// A Party leave writes its rows without HTTP, and an Adventure lobby then stages
+// the Replay scene of the members who stay.
+func TestPartyLeaveProductionWiring(t *testing.T) {
+	client := newIsolatedValkeyClient(t)
+	f := newHookWiringFixture(t, client)
+	peer := createAdditionalTestCharacter(t, f)
+	ctx := t.Context()
+	name := questName("LeaveParty")
+	created, err := f.cmbt.party.CreateParty(ctx, f.char.ID, party.CreatePartyRequest{Name: name, StageID: "stage-00", Speed: 18, MaxMembers: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.cmbt.party.JoinParty(ctx, created.Party.ID, peer.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.cmbt.party.LeaveParty(ctx, created.Party.ID, f.char.ID); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := f.soc.placeLog.ReadAll(ctx, placelog.Place{Kind: placelog.KindQuestRoom, ID: created.Party.ID})
+	if err != nil || len(rows) != 2 || rows[0].Name != "＠" || rows[0].Text != name+"のリーダーは"+peer.Name+"に引き継がれました。" ||
+		rows[1].SpeakerCharacterID != f.char.ID || rows[1].Color != f.char.Color || rows[1].Text != "＠にげる" {
+		t.Fatalf("rows %+v, %v", rows, err)
+	}
+	staged, err := replay.NewValkeyLobbySceneStore(client, timer.RoomIdle{}).Read(ctx, created.Party.ID)
+	if err != nil || len(staged) != 1 {
+		t.Fatalf("staged scenes %+v, %v, want one", staged, err)
+	}
+	var scene struct {
+		Members  []struct{ Name string }
+		Comments []struct{ Text string }
+	}
+	if err := json.Unmarshal([]byte(staged[0].SceneJSON), &scene); err != nil {
+		t.Fatal(err)
+	}
+	if len(scene.Members) != 1 || scene.Members[0].Name != peer.Name || len(scene.Comments) != 2 || scene.Comments[1].Text != "＠にげる" {
+		t.Fatalf("scene %s", staged[0].SceneJSON)
+	}
+}
+
+// Challenge and Dungeon lobbies stage no scene.
+func TestPartySceneRecorderSkipsOtherLobbies(t *testing.T) {
+	for _, kind := range []string{party.KindChallenge, party.KindDungeon} {
+		record := partySceneRecorder(func(context.Context, string) (party.PartyDetail, error) {
+			return party.PartyDetail{Party: party.Party{ID: "p", Kind: kind}}, nil
+		}, nil, nil, nil)
+		if err := record(t.Context(), corecharacter.Character{ID: "c"}, "p", func(context.Context) ([]placelog.Entry, error) {
+			t.Errorf("%s lobby read its log", kind)
+			return nil, nil
+		}); err != nil {
+			t.Error(err)
+		}
 	}
 }

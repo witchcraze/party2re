@@ -355,19 +355,17 @@ func newTestSpeechService(h *Handler, names placelog.CharacterNameLookup) *place
 		}
 	}
 	svc, err := placelog.NewSpeechService(placelog.SpeechConfig{
-		Log:                    h.placeLog,
-		Members:                h.placeMembers,
-		Speakers:               testSpeakerLookup{chars: h.characters},
-		Names:                  names,
-		CasinoRenew:            casinoRenew,
-		WaitingRooms:           waiting,
-		RunSpeak:               runSpeak,
-		RecordWaitingRoomScene: h.recordLobbySceneWith,
+		Log:          h.placeLog,
+		Members:      h.placeMembers,
+		Speakers:     testSpeakerLookup{chars: h.characters},
+		Names:        names,
+		CasinoRenew:  casinoRenew,
+		WaitingRooms: waiting,
+		RunSpeak:     runSpeak,
 		Invites: map[placelog.InviteKind]placelog.InviteRoute{
 			placelog.InviteParty: {
-				Lobby:  placelog.QuestLobbyPlace,
-				Admit:  admit("party", party.ErrCharacterNotInParty),
-				Record: h.recordLobbySceneWith,
+				Lobby: placelog.QuestLobbyPlace,
+				Admit: admit("party", party.ErrCharacterNotInParty),
 			},
 			placelog.InvitePvP: {
 				Lobby: placelog.QuestLobbyPlace,
@@ -402,7 +400,3 @@ func (idleStages) FindByID(string) (adventure.Stage, error) {
 }
 
 type idleReplay struct{ ReplayArchive }
-
-func (idleReplay) StageLobbyScene(context.Context, string, runhost.SceneFacts) error {
-	return nil
-}

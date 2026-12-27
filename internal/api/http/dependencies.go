@@ -160,5 +160,4 @@ func (h *Handler) connect() {
 	h.registerSpeech()
 	h.registerPresenceRefresh()
 	h.registerScreenshot()
-	h.wireRecoveredLeaveHooks()
 }

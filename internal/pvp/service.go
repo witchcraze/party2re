@@ -85,6 +85,13 @@ func WithKickLog(publish placelog.KickPublisher) Option {
 	}
 }
 
+// WithLeaveLog configures the publisher of a leave's room rows.
+func WithLeaveLog(publish placelog.LeavePublisher) Option {
+	return func(s *Service) {
+		s.publishLeave = publish
+	}
+}
+
 // WithQuestNames configures the name rule shared by every quest kind.
 func WithQuestNames(names *runhost.QuestNames) Option {
 	return func(s *Service) { s.names = names }
@@ -104,8 +111,8 @@ type Service struct {
 	kickWait           time.Duration
 	idle               timer.RoomIdle
 	publishKick        placelog.KickPublisher
+	publishLeave       placelog.LeavePublisher
 	names              *runhost.QuestNames
-	onRecoveredLeave   func(context.Context, RecoveredLeave)
 	entryCheck         func(context.Context, string) error
 	clock              func() time.Time
 	sweepAfter         atomic.Pointer[OverdueCursor]
@@ -121,12 +128,6 @@ func (s *Service) SetPostExitHook(hook PostExitHook) {
 // The check returns runhost.ErrBusy when it confirms enrollment.
 func (s *Service) SetEntryCheck(check func(context.Context, string) error) {
 	s.entryCheck = check
-}
-
-// SetRecoveredLeaveHook registers a callback invoked once when recovery publishes
-// a waiting-room leave that left members in the room.
-func (s *Service) SetRecoveredLeaveHook(hook func(context.Context, RecoveredLeave)) {
-	s.onRecoveredLeave = hook
 }
 
 func NewService(
@@ -149,7 +150,7 @@ func NewService(
 		opt(svc)
 	}
 	if svc.txProvider == nil || svc.transitions == nil || svc.settler == nil || svc.participantBuilder == nil ||
-		svc.timers == nil || svc.activity == nil || svc.actionWait == nil || svc.publishKick == nil || svc.names == nil {
+		svc.timers == nil || svc.activity == nil || svc.actionWait == nil || svc.publishKick == nil || svc.publishLeave == nil || svc.names == nil {
 		return nil, ErrInvalidDependencies
 	}
 

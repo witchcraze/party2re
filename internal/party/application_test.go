@@ -308,6 +308,7 @@ func TestNewService_RequiresDependencies(t *testing.T) {
 		"dungeon stages":           WithDungeonStages(nil),
 		"action wait writer":       WithActionWait(nil),
 		"kick log publisher":       WithKickLog(nil),
+		"leave log publisher":      WithLeaveLog(nil),
 		"quest names":              WithQuestNames(nil),
 	}
 	for missing, remove := range without {
@@ -480,7 +481,7 @@ func TestPartyService_JoinAndLeave(t *testing.T) {
 	}
 
 	// 5. Member leaves party
-	if left, err := svc.LeaveParty(context.Background(), partyID, m1.ID); err != nil || left != (LeaveResult{PartyName: "AdventureSquad"}) {
+	if left, err := svc.LeaveParty(context.Background(), partyID, m1.ID); err != nil || left != (LeaveResult{RoomKept: true}) {
 		t.Fatalf("LeaveParty = %+v, %v", left, err)
 	}
 	detailAfterLeave, _ := svc.GetParty(context.Background(), partyID)
@@ -523,7 +524,7 @@ func TestPartyService_KickAndLeave(t *testing.T) {
 	}
 
 	// 3. The leader leaving hands leadership to the earliest remaining member.
-	if left, err := svc.LeaveParty(context.Background(), partyID, leader.ID); err != nil || left != (LeaveResult{PartyName: "PartyX", NewLeader: m1.Name}) {
+	if left, err := svc.LeaveParty(context.Background(), partyID, leader.ID); err != nil || left != (LeaveResult{RoomKept: true}) {
 		t.Fatalf("LeaveParty(leader) = %+v, %v", left, err)
 	}
 	after, err := svc.GetParty(context.Background(), partyID)

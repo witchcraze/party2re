@@ -60,6 +60,11 @@ func kicksTo(log *fakePlaceLog, speakers placelog.SpeakerLookup) placelog.KickPu
 	return placelog.KickLog{Log: log, Speakers: speakers, Rows: KickRows}.Publish
 }
 
+// leavesTo is the production leave publisher over log.
+func leavesTo(log *fakePlaceLog) placelog.LeavePublisher {
+	return placelog.LeaveLog{Log: log, Rows: LeaveRows}.Publish
+}
+
 func TestFacilitySceneObservesPlaceLog(t *testing.T) {
 	at := time.Date(2026, 11, 8, 1, 2, 3, 0, time.UTC)
 	log := &fakePlaceLog{rows: []placelog.Entry{

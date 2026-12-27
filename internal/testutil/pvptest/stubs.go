@@ -17,6 +17,7 @@ func WithStubs() pvp.Option {
 		pvp.WithActivityReader(runhosttest.Idle{})(s)
 		pvp.WithActionWait(runhosttest.Idle{})(s)
 		pvp.WithKickLog(runhosttest.Idle{}.PublishKick)(s)
+		pvp.WithLeaveLog(runhosttest.Idle{}.PublishLeave)(s)
 		pvp.WithQuestNames(runhosttest.QuestNames())(s)
 	}
 }

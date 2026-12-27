@@ -2,77 +2,20 @@ package http
 
 import (
 	"context"
-	"errors"
 
 	"github.com/witchcraze/party2re/internal/adventure"
-	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	"github.com/witchcraze/party2re/internal/party"
-	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/replay"
-	"github.com/witchcraze/party2re/internal/runhost"
 )
 
-// ReplayArchive reads a page of the owner's latest personal Replay and stages
-// pre-run scenes for waiting Adventure party lobbies.
+// ReplayArchive reads a page of the owner's latest personal Replay.
 type ReplayArchive interface {
 	GetLatest(ctx context.Context, playerID, characterID string, offset, limit int) (replay.LatestArchive, error)
-	StageLobbyScene(ctx context.Context, partyID string, f runhost.SceneFacts) error
 }
 
-// WithReplay connects the replay scene and waiting-lobby scene staging.
+// WithReplay connects the replay scene.
 func WithReplay(archive ReplayArchive) Option {
 	return func(h *Handler) { h.replay = archive }
-}
-
-// recordLobbyScene stages one Replay scene for a waiting Adventure party lobby
-// (party.cgi:21–26, system.cgi:1499–1521). Non-Adventure lobbies record nothing.
-func (h *Handler) recordLobbyScene(ctx context.Context, current playercontext.Result, partyID string, logPlace placelog.Place) error {
-	return h.recordLobbySceneWith(ctx, current.Snapshot.Character, partyID, func(ctx context.Context) ([]placelog.Entry, error) {
-		return h.placeLog.Read(ctx, logPlace, "")
-	})
-}
-
-func (h *Handler) recordLobbySceneWith(ctx context.Context, char corecharacter.Character, partyID string, readLog func(context.Context) ([]placelog.Entry, error)) error {
-	detail, err := h.parties.GetParty(ctx, partyID)
-	if errors.Is(err, party.ErrNotFound) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	if detail.Party.Kind != "" {
-		return nil
-	}
-	rows, err := readLog(ctx)
-	if err != nil {
-		return err
-	}
-	stageName := ""
-	if st, err := h.questStages.FindByID(detail.Party.StageID); err == nil {
-		stageName = st.Name
-	}
-	members := make([]corebattle.LifetimeActor, 0, len(detail.Members))
-	for _, m := range detail.Members {
-		members = append(members, m.BattleActor)
-	}
-	facts := replay.BuildLobbySceneFacts(ctx, replay.LobbySceneInput{
-		PartyID:    partyID,
-		ActorID:    char.ID,
-		ActorColor: char.Color,
-		LeaderID:   detail.Party.LeaderCharacterID,
-		StageID:    detail.Party.StageID,
-		StageName:  stageName,
-		Season:     detail.Party.Season,
-		Members:    members,
-		Log:        rows,
-		LeaderColor: func(ctx context.Context, leaderID string) (string, error) {
-			leader, err := h.characters.Get(ctx, leaderID)
-			return leader.Color, err
-		},
-	})
-	return h.replay.StageLobbyScene(ctx, partyID, facts)
 }
 
 // ReplaySceneData is a page of the actor's latest personal Replay (replay.cgi).

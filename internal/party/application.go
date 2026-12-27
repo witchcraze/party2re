@@ -30,6 +30,7 @@ type Service struct {
 	kickWait             time.Duration
 	idle                 timer.RoomIdle
 	publishKick          placelog.KickPublisher
+	publishLeave         placelog.LeavePublisher
 	names                *runhost.QuestNames
 	tavernExit           TavernExitSettler
 	challengeStages      ChallengeStages
@@ -111,6 +112,8 @@ func NewService(
 		return nil, errors.New("action wait writer is nil")
 	case s.publishKick == nil:
 		return nil, errors.New("kick log publisher is nil")
+	case s.publishLeave == nil:
+		return nil, errors.New("leave log publisher is nil")
 	case s.names == nil:
 		return nil, errors.New("quest names are nil")
 	}
@@ -309,6 +312,7 @@ func mergeJoinedMember(existing []Member, joined Member) []Member {
 // Transaction: withWaitingLobbyTx (RunInTx); Lock Order: party(0) -> characters(2) -> tavern(8).
 func (s *Service) LeaveParty(ctx context.Context, partyID, characterID string) (LeaveResult, error) {
 	var result LeaveResult
+	var leave placelog.Leave
 	var publishReplay bool
 	err := s.repo.WithPartyAdventureLock(ctx, partyID, func(lockCtx context.Context) error {
 		var stageCopy func(context.Context, string) (string, error)
@@ -389,10 +393,14 @@ func (s *Service) LeaveParty(ctx context.Context, partyID, characterID string) (
 			if err := s.repo.RemoveMember(txCtx, partyID, characterID); err != nil {
 				return err
 			}
-			result.PartyName = p.Name
+			result.RoomKept = true
+			leave = placelog.Leave{
+				Room:     placelog.Place{Kind: placelog.KindQuestRoom, ID: partyID},
+				RoomName: p.Name, ActorID: char.ID, ActorName: char.Name, ActorColor: char.Color, OccurredAt: s.now(),
+			}
 			if p.LeaderCharacterID == characterID {
 				// GetMembers lists the remaining members in join order.
-				result.NewLeader = slices.Delete(members, idx, idx+1)[0].CharacterName
+				leave.NewLeader = slices.Delete(members, idx, idx+1)[0].CharacterName
 			}
 			return nil
 		}); err != nil {
@@ -408,6 +416,9 @@ func (s *Service) LeaveParty(ctx context.Context, partyID, characterID string) (
 	})
 	if err != nil {
 		return LeaveResult{}, err
+	}
+	if result.RoomKept {
+		s.publishLeave(ctx, leave)
 	}
 	if publishReplay {
 		pctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
