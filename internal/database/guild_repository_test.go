@@ -71,6 +71,15 @@ func TestGuildRepositoryLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateGuild failed: %v", err)
 	}
+	t.Cleanup(func() {
+		cleanupCtx := context.Background()
+		if _, err := db.ExecContext(cleanupCtx, "DELETE FROM guild_members WHERE guild_id = ?", createdG.ID); err != nil {
+			t.Errorf("cleanup guild_members %s: %v", createdG.ID, err)
+		}
+		if _, err := db.ExecContext(cleanupCtx, "DELETE FROM guilds WHERE id = ?", createdG.ID); err != nil {
+			t.Errorf("cleanup guild %s: %v", createdG.ID, err)
+		}
+	})
 	if createdG.ID != guildID || createdM.Role != guild.RoleLeader || createdM.Title != guild.DefaultTitleLeader {
 		t.Errorf("unexpected created guild/member: %+v, %+v", createdG, createdM)
 	}
