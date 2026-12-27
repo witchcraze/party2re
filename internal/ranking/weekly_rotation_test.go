@@ -222,8 +222,7 @@ func TestWeeklyRotation_ProgressFailuresRollback(t *testing.T) {
 			case "reset":
 				repo.resetWeeklyJobChangesErr = failure
 			}
-			cache := newMockSnapshotCache()
-			svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return now }), ranking.WithSnapshotCache(cache), ranking.WithTransactionProvider(repo))
+			svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return now }), ranking.WithTransactionProvider(repo))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -235,9 +234,8 @@ func TestWeeklyRotation_ProgressFailuresRollback(t *testing.T) {
 			if !repo.weeklyRotationDue.Equal(now) || repo.activeWeeklyJobChanges["char"] != 1 || len(repo.snapshots) != 0 || scheduler.writes != 0 {
 				t.Fatal("failed transaction changed progress, snapshot, counters or queue")
 			}
-			_, found, err := cache.Get(context.Background(), ranking.RankingTypeWeeklyJobChange)
-			if err != nil || found {
-				t.Fatal("failed SQL transaction published cache")
+			if page, err := svc.GetWeeklyJobChangeRanking(context.Background(), 10, 0); err != nil || page.IsSnapshot {
+				t.Fatalf("failed SQL transaction published a board: %+v, %v", page, err)
 			}
 		})
 	}

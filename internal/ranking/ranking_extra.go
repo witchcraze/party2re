@@ -107,13 +107,11 @@ func (s *Service) RotateWeeklyJobChangeRanking(ctx context.Context) (time.Time, 
 		return nil
 	})
 	if err != nil {
+		s.forgetPublished()
 		return time.Time{}, err
 	}
-
-	// Acceptance criteria: commit前の値をcacheに公開しない
-	// Cache is updated strictly post-commit.
 	if rotated {
-		s.publishSingleSnapshot(ctx, snapshot, entries)
+		s.publish(preparedSnapshot{snapshot: snapshot, data: entries})
 	}
 
 	return nextDue, nil

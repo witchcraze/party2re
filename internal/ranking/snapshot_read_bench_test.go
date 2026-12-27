@@ -13,7 +13,6 @@ import (
 
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/ranking"
-	"github.com/witchcraze/party2re/internal/testutil"
 )
 
 const (
@@ -60,85 +59,69 @@ func syntheticPlayerList(b *testing.B) ranking.RankingSnapshot {
 	}
 }
 
-// BenchmarkPlayerList compares the stores behind the public player list on one dataset.
+// BenchmarkPublishedBoards compares reading a published board from SQL and from memory.
 // A read operation is one burst of simultaneous requests; percentiles are per request.
-// docs/development/testing.md §7.1 owns the procedure and the adoption criteria.
-func BenchmarkPlayerList(b *testing.B) {
+// docs/development/testing.md §7.1 owns the procedure and the cache adoption criteria.
+func BenchmarkPublishedBoards(b *testing.B) {
 	ctx := context.Background()
 	db := database.CreateTestDatabase(b, "ranking_snapshots")
 	sqlRepo, err := database.NewRankingRepository(db)
 	if err != nil {
 		b.Fatal(err)
 	}
-	client := testutil.OpenIsolatedValkey(b, "party2:test:ranking:bench:")
-	live := ranking.NewValkeySnapshotCache(client)
-
-	snapshot := syntheticPlayerList(b)
-	saveSQL := func(b *testing.B) {
+	board, err := json.Marshal(rankedEntries(seqIDs("character-", 10)...))
+	if err != nil {
+		b.Fatal(err)
+	}
+	for _, snapshot := range []ranking.RankingSnapshot{
+		syntheticPlayerList(b),
+		{RankingType: ranking.RankingTypeHelper, SnapshotData: string(board), TotalCount: 10, CalculatedAt: time.Unix(0, 0).UTC(), UpdatedAt: time.Unix(0, 0).UTC()},
+	} {
 		if err := sqlRepo.SaveSnapshot(ctx, snapshot); err != nil {
 			b.Fatal(err)
 		}
 	}
-	saveValkey := func(b *testing.B) {
-		if _, err := live.Set(ctx, snapshot.RankingType, snapshot, ranking.DefaultCacheTTL, ranking.CacheWriteRefresh); err != nil {
-			b.Fatal(err)
+	playerList := func(column string) func(*ranking.Service) (int, error) {
+		return func(svc *ranking.Service) (int, error) {
+			page, err := svc.GetPlayerList(ctx, column, false, benchPage, 0)
+			return len(page.Entries), err
 		}
 	}
-	for _, store := range []struct {
-		name string
-		save func(*testing.B)
-	}{{"sql", saveSQL}, {"valkey", saveValkey}} {
-		store.save(b)
-		b.Run("write/store="+store.name, func(b *testing.B) {
-			for b.Loop() {
-				store.save(b)
-			}
-		})
-	}
-	valkeyBytes, err := client.Do(ctx, client.B().Eval().Script("return redis.call('MEMORY', 'USAGE', KEYS[1])").
-		Numkeys(1).Key("party2:ranking:snapshot:player_list").Build()).AsInt64()
-	if err != nil {
-		b.Fatal(err)
+	helper := func(svc *ranking.Service) (int, error) {
+		page, err := svc.GetHelperRanking(ctx, benchPage, 0)
+		return len(page.Entries), err
 	}
 
 	for _, path := range []struct {
-		name    string
-		cache   ranking.SnapshotCache
-		prepare func(*testing.B, *ranking.Service)
-		bytes   int64
+		name string
+		read func(*ranking.Service) (int, error)
+		want int
+		warm bool
 	}{
-		{name: "sql"},
-		{name: "valkey-hit", cache: live, bytes: valkeyBytes, prepare: func(b *testing.B, _ *ranking.Service) { saveValkey(b) }},
-		{name: "valkey-miss", cache: live, bytes: valkeyBytes, prepare: func(b *testing.B, _ *ranking.Service) {
-			if err := live.Delete(ctx, snapshot.RankingType); err != nil {
-				b.Fatal(err)
-			}
-		}},
-		{name: "memory-hit", prepare: func(b *testing.B, svc *ranking.Service) {
-			if _, err := svc.GetPlayerList(ctx, "", false, benchPage, 0); err != nil {
-				b.Fatal(err)
-			}
-		}},
+		{"players/sql", playerList(""), benchPage, false},
+		{"players/memory", playerList(""), benchPage, true},
+		{"players-sorted/memory", playerList("character_name"), benchPage, true},
+		{"helper/sql", helper, 10, false},
+		{"helper/memory", helper, 10, true},
 	} {
 		for _, clients := range []int{20, 100} {
-			b.Run(fmt.Sprintf("read/path=%s/clients=%d", path.name, clients), func(b *testing.B) {
+			b.Run(fmt.Sprintf("%s/clients=%d", path.name, clients), func(b *testing.B) {
 				repo := &timedSnapshots{Repository: sqlRepo}
-				opts := []ranking.ServiceOption{ranking.WithTransactionProvider(database.NewTransactionProvider(db))}
-				if path.cache != nil {
-					opts = append(opts, ranking.WithSnapshotCache(path.cache))
-				}
+				b.ReportAllocs()
 				var latencies []time.Duration
 				var calls, nanos int64
 				b.ResetTimer()
 				b.StopTimer()
 				for range b.N {
-					// A new service has an empty in-process cache, as after its TTL.
-					svc, err := ranking.NewService(repo, opts...)
+					// A new service holds no board yet, as after a restart.
+					svc, err := ranking.NewService(repo, ranking.WithTransactionProvider(database.NewTransactionProvider(db)))
 					if err != nil {
 						b.Fatal(err)
 					}
-					if path.prepare != nil {
-						path.prepare(b, svc)
+					if path.warm {
+						if _, err := path.read(svc); err != nil {
+							b.Fatal(err)
+						}
 					}
 					repo.calls.Store(0)
 					repo.nanos.Store(0)
@@ -149,10 +132,10 @@ func BenchmarkPlayerList(b *testing.B) {
 						wg.Go(func() {
 							<-start
 							began := time.Now()
-							page, err := svc.GetPlayerList(ctx, "", false, benchPage, 0)
+							got, err := path.read(svc)
 							burst[i] = time.Since(began)
-							if err == nil && len(page.Entries) != benchPage {
-								err = fmt.Errorf("got %d entries", len(page.Entries))
+							if err == nil && got != path.want {
+								err = fmt.Errorf("got %d entries", got)
 							}
 							errs[i] = err
 						})
@@ -173,7 +156,6 @@ func BenchmarkPlayerList(b *testing.B) {
 				b.ReportMetric(float64(latencies[len(latencies)*95/100].Nanoseconds())/1e3, "p95-us")
 				b.ReportMetric(float64(calls)/float64(b.N), "sql/op")
 				b.ReportMetric(float64(nanos)/float64(b.N)/1e3, "sql-us/op")
-				b.ReportMetric(float64(path.bytes), "valkey-bytes")
 			})
 		}
 	}

@@ -10,6 +10,8 @@ Rankings (`internal/ranking`; legacy `ranking.cgi`, `job_ranking.cgi`, `week_ran
 
 **Decision (#2801): daily JST midnight publication.** Legacy `party2/login.cgi:11,112–114` republishes the boards and the player list on login when `player_list.html` is at least one day old (`$update_cycle_day = 1`), and both pages read only those files. Go deliberately departs from the login-driven trigger by publishing once a day at **00:00 JST** via `party2:ranking:refresh` (reconciling missing or pre-boundary snapshots on startup/recovery). Public reads return only published snapshots (empty before initial publication) and never query live counters.
 
+**Decision (#4660): held in process memory.** The server keeps each published snapshot in memory until the next publication and reads MariaDB only when it holds none. This relies on the single server process. A Valkey copy of the player list read slower than MariaDB, because decoding the list outweighs fetching it. Static files were rejected because sorting by any column would need either the whole list in the client or one file per order.
+
 ## Hall of fame
 
 **Decision (#4646): no limit.** Legacy drops inductees beyond the newest `$max_log`. Go keeps all of them: a character enters each category once and leaves when it is deleted, so a list never outgrows the characters.

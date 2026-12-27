@@ -8,10 +8,3 @@ func WithNowFunc(fn func() time.Time) ServiceOption {
 		s.nowFunc = fn
 	}
 }
-
-// WithCacheTTL configures the TTL for cached ranking snapshots in tests.
-func WithCacheTTL(ttl time.Duration) ServiceOption {
-	return func(s *Service) {
-		s.cacheTTL = ttl
-	}
-}

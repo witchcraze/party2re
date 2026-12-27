@@ -4,41 +4,10 @@ import (
 	"context"
 	"errors"
 	"testing"
-	"time"
 
 	"github.com/witchcraze/party2re/internal/ranking"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
-
-func TestService_WithCacheTTL(t *testing.T) {
-	repo := newMockRepo()
-
-	// Default / zero / negative TTL
-	svcDef, err := ranking.NewService(repo, ranking.WithCacheTTL(0), ranking.WithTransactionProvider(txtest.Passthrough{}))
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if svcDef == nil {
-		t.Fatalf("expected non-nil service")
-	}
-
-	svcNeg, err := ranking.NewService(repo, ranking.WithCacheTTL(-5*time.Minute), ranking.WithTransactionProvider(txtest.Passthrough{}))
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if svcNeg == nil {
-		t.Fatalf("expected non-nil service")
-	}
-
-	// Positive TTL
-	svcCustom, err := ranking.NewService(repo, ranking.WithCacheTTL(15*time.Minute), ranking.WithTransactionProvider(txtest.Passthrough{}))
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if svcCustom == nil {
-		t.Fatalf("expected non-nil service")
-	}
-}
 
 func TestService_GetPvPVictoryRanking(t *testing.T) {
 	repo := newMockRepo()

@@ -116,10 +116,9 @@ func newSocServices(
 
 	txProvider := database.NewTransactionProvider(db)
 	limiter := ratelimit.NewValkeyLimiter(valkeyClient)
-	rankingCache := ranking.NewValkeySnapshotCache(valkeyClient)
 	schedRepo := scheduling.NewValkeyRepository(valkeyClient)
 	schedService := scheduling.NewService(schedRepo)
-	rankingService, err := ranking.NewService(rankingRepo, ranking.WithSnapshotCache(rankingCache), ranking.WithTransactionProvider(txProvider))
+	rankingService, err := ranking.NewService(rankingRepo, ranking.WithTransactionProvider(txProvider))
 	if err != nil {
 		return nil, err
 	}

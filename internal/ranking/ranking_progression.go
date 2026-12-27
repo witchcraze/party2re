@@ -10,7 +10,7 @@ import (
 
 // GetJobPopularityRanking returns distribution statistics for all jobs from the published snapshot.
 func (s *Service) GetJobPopularityRanking(ctx context.Context) (RankingPage[JobPopularityEntry], error) {
-	data, total, calcTime, err := s.getOrLoadSnapshot(ctx, RankingTypeJobPopularity)
+	board, err := s.loadPublished(ctx, RankingTypeJobPopularity)
 	if err != nil {
 		if errors.Is(err, ErrSnapshotNotFound) {
 			return RankingPage[JobPopularityEntry]{
@@ -20,9 +20,9 @@ func (s *Service) GetJobPopularityRanking(ctx context.Context) (RankingPage[JobP
 		}
 		return RankingPage[JobPopularityEntry]{}, err
 	}
-	entries, ok := data.([]JobPopularityEntry)
+	entries, ok := board.data.([]JobPopularityEntry)
 	if !ok {
-		return RankingPage[JobPopularityEntry]{}, fmt.Errorf("unexpected snapshot data type %T for %s", data, RankingTypeJobPopularity)
+		return RankingPage[JobPopularityEntry]{}, fmt.Errorf("unexpected snapshot data type %T for %s", board.data, RankingTypeJobPopularity)
 	}
 	if entries == nil {
 		entries = []JobPopularityEntry{}
@@ -30,10 +30,10 @@ func (s *Service) GetJobPopularityRanking(ctx context.Context) (RankingPage[JobP
 	return RankingPage[JobPopularityEntry]{
 		RankingType:  RankingTypeJobPopularity,
 		Entries:      entries,
-		Total:        total,
+		Total:        board.total,
 		Limit:        len(entries),
 		Offset:       0,
-		CalculatedAt: calcTime,
+		CalculatedAt: board.calculatedAt,
 		IsSnapshot:   true,
 	}, nil
 }

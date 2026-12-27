@@ -293,7 +293,11 @@ func TestClient_ReadFailsWhileUnreachableAndRecovers(t *testing.T) {
 		}
 	}
 	start(cfg.Address)
-	if err := read(); err != nil {
-		t.Fatalf("read after the outage: %v", err)
+	// The client spreads reads over several connections, and each one broken by the outage fails once.
+	deadline := time.Now().Add(5 * time.Second)
+	for err := read(); err != nil; err = read() {
+		if time.Now().After(deadline) {
+			t.Fatalf("read after the outage: %v", err)
+		}
 	}
 }

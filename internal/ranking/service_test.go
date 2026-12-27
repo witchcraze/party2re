@@ -665,15 +665,13 @@ func TestService_SnapshotReadDistinguishesAbsenceFromFailures(t *testing.T) {
 		}
 	})
 
-	t.Run("sql error propagates without poisoning caches", func(t *testing.T) {
+	t.Run("sql error propagates without being held", func(t *testing.T) {
 		sqlErr := errors.New("database connection lost")
 		repo := newMockRepo()
 		repo.getSnapshotErr = sqlErr
-		cache := newMockSnapshotCache()
 
 		svc, err := ranking.NewService(
 			repo,
-			ranking.WithSnapshotCache(cache),
 			ranking.WithNowFunc(func() time.Time { return fixedTime }),
 			ranking.WithTransactionProvider(txtest.Passthrough{}),
 		)
@@ -718,10 +716,9 @@ func TestService_SnapshotReadDistinguishesAbsenceFromFailures(t *testing.T) {
 		}
 	})
 
-	t.Run("invalid sql snapshot json propagates without poisoning caches", func(t *testing.T) {
+	t.Run("invalid sql snapshot json propagates without being held", func(t *testing.T) {
 		for _, badJSON := range []string{"", "{invalid", "[123]"} {
 			repo := newMockRepo()
-			cache := newMockSnapshotCache()
 			for _, cg := range characterGetters {
 				repo.snapshots[cg.rankingType] = ranking.RankingSnapshot{
 					RankingType:  cg.rankingType,
@@ -741,7 +738,6 @@ func TestService_SnapshotReadDistinguishesAbsenceFromFailures(t *testing.T) {
 
 			svc, err := ranking.NewService(
 				repo,
-				ranking.WithSnapshotCache(cache),
 				ranking.WithNowFunc(func() time.Time { return fixedTime }),
 				ranking.WithTransactionProvider(txtest.Passthrough{}),
 			)
@@ -758,10 +754,6 @@ func TestService_SnapshotReadDistinguishesAbsenceFromFailures(t *testing.T) {
 			if _, err := svc.GetJobPopularityRanking(ctx); err == nil || errors.Is(err, ranking.ErrSnapshotNotFound) {
 				t.Fatalf("job_popularity (%q): expected decode error, got %v", badJSON, err)
 			}
-			if _, found, _ := cache.Get(ctx, ranking.RankingTypeMonsterKills); found {
-				t.Fatalf("invalid snapshot (%q) populated Valkey cache", badJSON)
-			}
-
 			// Repairing SQL snapshot pair allows subsequent read to succeed.
 			repo.snapshots[ranking.RankingTypePvPVictory] = ranking.RankingSnapshot{
 				RankingType:  ranking.RankingTypePvPVictory,
