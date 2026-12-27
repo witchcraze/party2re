@@ -772,3 +772,75 @@ func TestRetireDisposedRunsRacesClaims(t *testing.T) {
 		t.Fatalf("rows left = %d, want 0", n)
 	}
 }
+
+// Regression test for #4823: on small tables, retiring a batch of disposed runs
+// must not fall back to a full clustered-index scan that locks unrelated runs,
+// receipts, or recipients held by concurrent transactions.
+func TestRetireDisposedRunsDoesNotLockUnrelatedRows(t *testing.T) {
+	db := CreateTestDatabase(t, runRetentionTables...)
+	repo, err := NewRunRepository[retentionRun](db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := retentionFixture{t: t, db: db, repo: repo}
+	for i := 1; i <= 5; i++ {
+		id := fmt.Sprintf("retire-%02d", i)
+		f.seed(id, false, hours(25), nil, 1)
+		f.recipient(id, "ch-1", runhost.Recipient{Disposition: "victory"})
+	}
+	f.seed("unrelated-live", true, nil, nil, 1)
+	f.recipient("unrelated-live", "ch-1", runhost.Recipient{Disposition: "victory"})
+
+	locked := make(chan struct{})
+	release := make(chan struct{})
+	holderDone := make(chan error, 1)
+	go func() {
+		defer close(holderDone)
+		holderDone <- RunInTx(t.Context(), db, func(txCtx context.Context) error {
+			e := ExecutorFromContext(txCtx, db)
+			var id string
+			if err := e.QueryRowContext(txCtx, `SELECT run_id FROM runs WHERE run_id=? FOR UPDATE`, "unrelated-live").Scan(&id); err != nil {
+				return err
+			}
+			if _, err := repo.runIDs(txCtx, `SELECT run_id FROM run_receipts WHERE run_id=? FOR UPDATE`, "unrelated-live"); err != nil {
+				return err
+			}
+			if _, err := repo.runIDs(txCtx, `SELECT run_id FROM run_recipients WHERE run_id=? FOR UPDATE`, "unrelated-live"); err != nil {
+				return err
+			}
+			close(locked)
+			<-release
+			return nil
+		})
+	}()
+	defer func() {
+		select {
+		case <-release:
+		default:
+			close(release)
+		}
+		if err := <-holderDone; err != nil {
+			t.Errorf("holder tx failed: %v", err)
+		}
+	}()
+
+	select {
+	case <-locked:
+	case err := <-holderDone:
+		t.Fatalf("holder tx exited early: %v", err)
+	}
+
+	sweepCtx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	if err := repo.RetireDisposedRuns(sweepCtx, 24*time.Hour, 10); err != nil {
+		t.Fatalf("RetireDisposedRuns blocked or failed against unrelated locked row: %v", err)
+	}
+	close(release)
+
+	if n := f.count(`SELECT COUNT(*) FROM runs WHERE run_id LIKE 'retire-%'`); n != 0 {
+		t.Fatalf("retired runs left = %d, want 0", n)
+	}
+	if n := f.count(`SELECT COUNT(*) FROM runs WHERE run_id = 'unrelated-live'`); n != 1 {
+		t.Fatalf("unrelated-live runs = %d, want 1", n)
+	}
+}

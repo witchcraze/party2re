@@ -46,23 +46,39 @@ func (r *RunRepository[R, P]) retireRunRows(ctx context.Context, retention time.
 		if ids, err = r.runIDs(ctx, `SELECT run_id FROM runs FORCE INDEX (PRIMARY) WHERE run_id IN (`+in+`) AND `+retirable+` ORDER BY run_id FOR UPDATE`, append(ids, retention.Microseconds())...); err != nil || len(ids) == 0 {
 			return err
 		}
-		in = "?" + strings.Repeat(",?", len(ids)-1)
-		res, err := e.ExecContext(ctx, `DELETE FROM run_receipts WHERE run_id IN (`+in+`) LIMIT ?`, append(ids, limit)...)
-		if err != nil {
-			return err
-		}
-		if n, err := res.RowsAffected(); err != nil || n == int64(limit) {
-			return err // more receipts may remain; the next tick continues this batch
+		// Query per sorted run_id so MariaDB uses PRIMARY lookups instead of small-table full scans.
+		remaining := limit
+		for _, id := range ids {
+			res, err := e.ExecContext(ctx, `DELETE FROM run_receipts WHERE run_id = ? LIMIT ?`, id, remaining)
+			if err != nil {
+				return err
+			}
+			n, err := res.RowsAffected()
+			if err != nil {
+				return err
+			}
+			remaining -= int(n)
+			if remaining <= 0 {
+				return nil // more receipts may remain; the next tick continues this batch
+			}
 		}
 		// Holding every recipient row makes a racing claim wait, then see the run gone.
-		if _, err := r.runIDs(ctx, `SELECT run_id FROM run_recipients WHERE run_id IN (`+in+`) FOR UPDATE`, ids...); err != nil {
-			return err
+		for _, id := range ids {
+			if _, err := r.runIDs(ctx, `SELECT run_id FROM run_recipients FORCE INDEX (PRIMARY) WHERE run_id = ? ORDER BY character_id FOR UPDATE`, id); err != nil {
+				return err
+			}
 		}
-		if _, err := e.ExecContext(ctx, `DELETE FROM run_recipients WHERE run_id IN (`+in+`) AND NOT `+claimableEarnings, ids...); err != nil {
-			return err
+		for _, id := range ids {
+			if _, err := e.ExecContext(ctx, `DELETE FROM run_recipients WHERE run_id = ? AND NOT `+claimableEarnings, id); err != nil {
+				return err
+			}
 		}
-		_, err = e.ExecContext(ctx, `DELETE FROM runs WHERE run_id IN (`+in+`)`, ids...)
-		return err
+		for _, id := range ids {
+			if _, err := e.ExecContext(ctx, `DELETE FROM runs WHERE run_id = ?`, id); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 }
 
