@@ -80,7 +80,8 @@ func registerRankingWorker(soc *socServices) error {
 
 func registerLotteryWorker(soc *socServices, lotteryService *lottery.Service) error {
 	draw := lottery.NewDrawHandler(lotteryService, lottery.WithScheduler(soc.sched))
-	if err := draw.Reconcile(context.Background()); err != nil {
+	// Reserve only: drawing here would let one failed draw keep the server from starting.
+	if err := draw.Reserve(context.Background()); err != nil {
 		return err
 	}
 	soc.worker.RegisterHandler(lottery.ActionTypeTakarakujiDraw, draw)
@@ -101,7 +102,8 @@ func registerGuildWorker(soc *socServices) error {
 
 func registerContestWorker(worker *scheduling.Worker, contestService *contest.Service) error {
 	handler := contest.NewContestSettlementHandler(contestService)
-	if err := handler.Reconcile(context.Background()); err != nil {
+	// Reserve only: settling here would let one failed settlement keep the server from starting.
+	if err := contestService.ReconcileSettlementSchedule(context.Background()); err != nil {
 		return err
 	}
 	worker.RegisterHandler(contest.ActionTypeContestSettlement, handler)

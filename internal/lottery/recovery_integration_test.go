@@ -335,3 +335,66 @@ func TestTakarakujiScheduleRecoveryIntegration(t *testing.T) {
 		})
 	}
 }
+
+// A server killed mid-draw leaves its action Processing, which no worker runs again.
+func TestTakarakujiDrawResumesAfterKill(t *testing.T) {
+	t.Parallel()
+	for _, committed := range []bool{false, true} {
+		t.Run(fmt.Sprintf("committed=%t", committed), func(t *testing.T) {
+			db := takarakujiIsolatedDB(t)
+			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+			defer cancel()
+			queue := scheduling.NewValkeyRepository(testutil.OpenIsolatedValkey(t, "party2:test:lottery:"))
+			lotRepo, err := database.NewLotteryRepository(db)
+			if err != nil {
+				t.Fatal(err)
+			}
+			svc, err := lottery.NewService(lotRepo, lottery.WithTransactionProvider(database.NewTransactionProvider(db)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			round, err := lotRepo.CreateTakarakujiRound(ctx, lottery.TakarakujiRound{DrawDate: time.Now().UTC().Add(-time.Hour).Truncate(time.Second), Prize1ItemID: "item-129", Prize1Amount: 1, Prize2ItemID: "item-264", Prize2Amount: 1, Prize3ItemID: "item-126", Prize3Amount: 2})
+			if err != nil {
+				t.Fatal(err)
+			}
+			killed := core.ScheduledAction{ID: "killed", ActorID: "system", ActionType: lottery.ActionTypeTakarakujiDraw, ExecuteAt: round.DrawDate, State: core.StatePending}
+			if err := queue.Schedule(ctx, killed); err != nil {
+				t.Fatal(err)
+			}
+			killed.State = core.StateProcessing
+			if err := queue.Save(ctx, killed); err != nil {
+				t.Fatal(err)
+			}
+			want := round.RoundID + 1
+			if committed {
+				if _, err := svc.DrawTakarakuji(ctx, time.Now().UTC()); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			handler := lottery.NewDrawHandler(svc, lottery.WithScheduler(scheduling.NewService(queue)))
+			for range 3 { // later ticks change nothing more
+				if err := handler.Reconcile(ctx); err != nil {
+					t.Fatal(err)
+				}
+				current, err := lotRepo.GetActiveTakarakujiRound(ctx)
+				if err != nil || current.RoundID != want {
+					t.Fatalf("open round %d, %v; want %d", current.RoundID, err, want)
+				}
+				actions, err := queue.FindPendingByActorID(ctx, "system")
+				if err != nil {
+					t.Fatal(err)
+				}
+				var next int
+				for _, a := range actions {
+					if a.State == core.StatePending && a.ExecuteAt.Equal(current.DrawDate) {
+						next++
+					}
+				}
+				if next != 1 {
+					t.Fatalf("want one reservation of the next draw, got %+v", actions)
+				}
+			}
+		})
+	}
+}

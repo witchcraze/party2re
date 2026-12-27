@@ -1697,7 +1697,7 @@ func TestEnterContest_ContextCanceledAfterCommit_ReturnsEntryWithErrScheduleFail
 }
 
 // A settled round's leftover action can only share the current end time after a forced
-// settlement within the same second. It stands in for the reservation until it is delivered.
+// settlement within the same second. Its delivery leaves the current round to the next tick.
 func TestReconcileSettlementSchedule_SettledRoundActionSharingEndTime(t *testing.T) {
 	ctx := context.Background()
 	end := time.Date(2026, 10, 11, 12, 0, 0, 0, time.UTC)
@@ -1724,11 +1724,14 @@ func TestReconcileSettlementSchedule_SettledRoundActionSharingEndTime(t *testing
 	if got := repo.rounds[2]; got.Status != contest.StatusPreparing || !got.EndTime.Equal(end) || len(sched.scheduledActions) != 0 {
 		t.Fatalf("stale delivery changed round 2 or scheduled: %+v %+v", got, sched.scheduledActions)
 	}
-	sched.pendingActions = nil // The worker finalized the stale action.
 	if err := handler.Reconcile(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if len(sched.scheduledActions) != 1 || !strings.HasPrefix(sched.scheduledActions[0].ID, contest.SettlementActionID(2, end)+":") {
+	extended := repo.rounds[2].EndTime
+	if !extended.After(end) {
+		t.Fatalf("round 2 ended without a settlement: %+v", repo.rounds[2])
+	}
+	if len(sched.scheduledActions) != 1 || !strings.HasPrefix(sched.scheduledActions[0].ID, contest.SettlementActionID(2, extended)+":") {
 		t.Fatalf("round 2 was not reserved: %+v", sched.scheduledActions)
 	}
 }

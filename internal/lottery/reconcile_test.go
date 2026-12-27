@@ -14,7 +14,7 @@ import (
 
 func TestDrawReconcile_ReservationsAndReadErrors(t *testing.T) {
 	ctx := context.Background()
-	date := time.Date(2026, 11, 11, 15, 0, 0, 0, time.UTC)
+	date := time.Date(2099, 11, 11, 15, 0, 0, 0, time.UTC) // not due yet
 	for _, state := range []core.State{core.StatePending, core.StateProcessing, core.StateFailed, core.StateCompleted} {
 		t.Run(string(state), func(t *testing.T) {
 			repo := &mockLotteryRepo{getActiveTakarakujiRoundFn: func(context.Context) (lottery.TakarakujiRound, error) {
@@ -84,7 +84,7 @@ func (s orderedScheduler) FindPendingByActorID(context.Context, string) ([]core.
 }
 
 func TestDrawReconcile_ProcessingPrecedesPending(t *testing.T) {
-	date := time.Date(2026, 11, 11, 15, 0, 0, 0, time.UTC)
+	date := time.Date(2099, 11, 11, 15, 0, 0, 0, time.UTC) // not due yet
 	repo := &mockLotteryRepo{getActiveTakarakujiRoundFn: func(context.Context) (lottery.TakarakujiRound, error) {
 		return lottery.TakarakujiRound{RoundID: 2, DrawDate: date}, nil
 	}}

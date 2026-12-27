@@ -49,10 +49,17 @@ func NewContestSettlementHandler(service *Service) *ContestSettlementHandler {
 	return &ContestSettlementHandler{service: service}
 }
 
-// Reconcile reconciles the recurring contest settlement schedule, reading the round from SQL
-// when none is cached, the cached round has ended, or its reservation is missing.
+// Reconcile runs on every worker tick. It settles a round that has ended, so a reservation that a
+// killed server left Processing cannot stop the contests, and otherwise keeps the current one reserved.
 func (h *ContestSettlementHandler) Reconcile(ctx context.Context) error {
-	return h.service.reconcileSettlementSchedule(ctx, true)
+	ended, err := h.service.reconcileSettlementSchedule(ctx, true)
+	if err != nil || !ended {
+		return err
+	}
+	if _, err := h.service.SettleContest(ctx, false); err != nil && !errors.Is(err, ErrContestNotReadyToSettle) {
+		return err
+	}
+	return nil
 }
 
 // Handle executes the contest settlement logic and schedules the next settlement check.
