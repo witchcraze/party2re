@@ -1,0 +1,116 @@
+// Presentation every page shares (docs/architecture/browser-client.md): nothing widens the page, targets are pressable, focus and text are visible.
+import { expect, test, type Page } from "@playwright/test";
+import { offer, play, presence, stubApi, town, type Context } from "./support";
+
+const goods = Array.from({ length: 7 }, (_, i) => ({ item_definition_id: `weapon-${i}`, name: `長い名前の品物${i}`, retail_price: 100 * i, power: i, weight: i }));
+const people = Array.from({ length: 6 }, (_, i) => ({ kind: "character" as const, name: "W".repeat(8), color: "#ffffff", icon_url: "", aura_effect: i }));
+const product = { type: "string", "x-source": [{ list: "/scene/data/products", value: "item_definition_id", label: ["name"], price: { field: "retail_price", unit: "gold" } }] };
+
+const shop: Context = town({
+  scene: {
+    location_id: "shop_weapon", kind: "facility", title: "武器屋", dialogue: "W".repeat(120), speaker: { name: "店主", icon_url: "" },
+    data: { products: goods }, members: people,
+    place_log: [{ occurred_at: "2026-12-16T00:00:00Z", speaker_kind: "character", name: "W".repeat(8), color: "#ffffff", text: "W".repeat(500), private: true }],
+  },
+  available_actions: [
+    offer("shop_purchase", "かう", { shop_type: { type: "string", const: "weapon" }, item_definition_id: product }, ["shop_type", "item_definition_id"]),
+    offer("shop_batch_purchase", "まとめてかう", { shop_type: { type: "string", const: "weapon" }, items: { type: "array", items: { type: "object", properties: { item_definition_id: product, quantity: { type: "integer", minimum: 1, maximum: 49 } } } } }, ["shop_type", "items"]),
+    offer("place_say", "発言する", { text: { type: "string", maxLength: 500, "x-source": "player" } }, ["text"]),
+    offer("npc_talk", "はなす", {}, []),
+  ],
+});
+
+const screens: Record<string, (page: Page) => Promise<unknown>> = {
+  top: async (page) => {
+    await stubApi(page, { "GET /api/v1/presence": presence(0) });
+    await page.goto("/");
+  },
+  registration: async (page) => {
+    await stubApi(page, { "GET /api/v1/presence": presence(0) });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Register" }).click();
+  },
+  shop: async (page) => {
+    await play(page, shop);
+    await expect(page.locator("#actions button, #actions input")).toHaveCount(7 + 2 * 7 + 4); // products, batch lines, and the submit, speech and talk controls
+  },
+  "player list": async (page) => {
+    await stubApi(page, { "GET /api/v1/presence": presence(0) });
+    await page.route("**/rankings/player-list?*", (route) => route.fulfill({ json: { ranking_type: "x", entries: [], total: 0, limit: 50, offset: 0, calculated_at: "2026-12-18T15:00:00Z", is_snapshot: true } }));
+    await page.goto("/#players");
+    await expect(page.locator("#page-content th")).toHaveCount(24);
+  },
+};
+
+for (const [name, open] of Object.entries(screens)) {
+  test(`${name} fits narrow screens and enlarged text`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await open(page);
+    const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(await overflow()).toBe(0);
+    await page.setViewportSize({ width: 640, height: 640 });
+    await page.evaluate(() => void (document.documentElement.style.fontSize = "200%"));
+    expect(await overflow()).toBe(0);
+  });
+
+  test(`${name} has pressable controls that show focus`, async ({ page }) => {
+    await open(page);
+    const problems = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>("button, input, select, nav a, th a")].filter((node) => node.checkVisibility()).flatMap((node) => {
+        // A check or a choice is pressed through its whole label.
+        const { width, height } = (node.matches("[type=checkbox], [type=radio]") ? node.closest("label")! : node).getBoundingClientRect();
+        node.focus({ focusVisible: true } as FocusOptions);
+        const outline = getComputedStyle(node).outlineStyle;
+        const label = `${node.tagName} ${node.id || node.textContent}`;
+        return [...(width < 44 || height < 44 ? [`${label}: ${width}×${height}`] : []), ...(outline === "none" && !node.matches(":disabled") ? [`${label}: no focus ring`] : [])];
+      }),
+    );
+    expect(problems).toEqual([]);
+  });
+}
+
+test("a pressed button looks different from a hovered one", async ({ page }) => {
+  await screens.top!(page);
+  for (const button of [page.getByRole("button", { name: "Register" }), page.getByRole("button", { name: "@Log in" })]) {
+    const look = () => button.evaluate((node) => getComputedStyle(node).backgroundColor);
+    const rest = await look();
+    await button.hover();
+    const hovered = await look();
+    await page.mouse.down();
+    expect([rest, hovered]).not.toContain(await look());
+    await page.mouse.move(0, 0); // released elsewhere, so nothing is submitted
+    await page.mouse.up();
+  }
+});
+
+test("commands keep their own height beside a taller one", async ({ page }) => {
+  await play(page, shop);
+  expect((await page.getByRole("button", { name: "Talk" }).boundingBox())!.height).toBeLessThan(60);
+});
+
+test("text, borders and gauges contrast with every ground", async ({ page }) => {
+  await screens.top!(page);
+  const low = await page.evaluate(() => {
+    const style = getComputedStyle(document.documentElement);
+    const luminance = (name: string) => {
+      const [r, g, b] = style.getPropertyValue(`--${name}`).match(/[0-9a-f]{2}/gi)!.map((hex) => {
+        const c = parseInt(hex, 16) / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    const ratio = (a: string, b: string) => {
+      const [high, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+      return (high! + 0.05) / (dark! + 0.05);
+    };
+    const grounds = ["ground", "panel", "band", "field", "hover"];
+    const pairs = [
+      ["ground", "line", 4.5] as const, // a pressed button
+      ...["ink", "ink-soft", "accent", "link", "whisper", "bad"].flatMap((text) => grounds.map((ground) => [text, ground, 4.5] as const)),
+      ...grounds.map((ground) => ["line", ground, 3] as const),
+      ...["hp", "mp", "wait"].map((fill) => [fill, "gauge", 3] as const),
+    ];
+    return pairs.filter(([a, b, least]) => ratio(a, b) < least).map(([a, b]) => `${a} on ${b}: ${ratio(a, b).toFixed(2)}`);
+  });
+  expect(low).toEqual([]);
+});

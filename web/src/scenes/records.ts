@@ -47,7 +47,7 @@ function linkConfirmation(language: Language): { dialog: HTMLDialogElement; open
   cancel.type = "button";
   cancel.addEventListener("click", () => dialog.close());
   const actions = element("div");
-  actions.className = "dialog-actions";
+  actions.className = "links row";
   actions.append(go, cancel);
   dialog.append(warning, destination, actions);
   return {

@@ -36,6 +36,7 @@ export function coloredName(name: string, shade: string): HTMLElement {
 /** A list item in the character's colour with its avatar, each only when it matches the contract. */
 export function characterItem(character: { color: string; icon_url: string }): HTMLLIElement {
   const item = document.createElement("li");
+  item.className = "person";
   if (color.test(character.color)) item.style.color = character.color;
   if (avatarURL.test(character.icon_url)) {
     const icon = document.createElement("img");
@@ -64,14 +65,14 @@ export function screenshot(capture: components["schemas"]["ScreenshotCapture"], 
   const title = document.createElement("p");
   title.append(...phraseWith(t(language, "screenshots.title"), capture.title));
   const members = document.createElement("ul");
-  members.className = "screenshot-members";
+  members.className = "plain row";
   members.append(...capture.members.map((member) => {
     const item = characterItem(member);
     item.append(playerText(member.name));
     return item;
   }));
   const logs = document.createElement("ul");
-  logs.className = "screenshot-log";
+  logs.className = "screenshot-log lines";
   logs.append(...capture.logs.map((log) => logLine(log, language)));
   return [title, members, logs];
 }

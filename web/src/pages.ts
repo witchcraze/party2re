@@ -45,7 +45,7 @@ const title = (...parts: (string | HTMLElement)[]) => {
 };
 const list = (items: (string | HTMLElement)[][], language: Language) => {
   const node = element("ul");
-  node.className = "entries";
+  node.className = "lines";
   node.append(
     ...items.map((parts) => {
       const item = element("li");

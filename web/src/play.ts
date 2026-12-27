@@ -242,8 +242,9 @@ function renderTimers(): void {
   byId("timers").replaceChildren(...rows);
 }
 
-function meter(value: number, max: number): HTMLElement {
+function meter(kind: "hp" | "mp", value: number, max: number): HTMLElement {
   const bar = element("meter");
+  bar.className = kind;
   bar.min = 0;
   bar.max = Math.max(max, 1);
   bar.value = value;
@@ -257,8 +258,8 @@ function renderStatus(character: Context["character"], scene: Context["scene"]):
   const c = { ...character, ...viewOf(scene).vitality?.(scene) };
   const rows: [string, HTMLElement][] = [
     [t(language, "field.job"), element("dd", `${c.job_name} Lv${c.level}`)],
-    [t(language, "stat.hp"), meter(c.hp, c.max_hp)],
-    [t(language, "stat.mp"), meter(c.mp, c.max_mp)],
+    [t(language, "stat.hp"), meter("hp", c.hp, c.max_hp)],
+    [t(language, "stat.mp"), meter("mp", c.mp, c.max_mp)],
     [t(language, "stat.gold"), element("dd", `${c.gold}G`)],
     [t(language, "stat.attack"), element("dd", String(c.attack))],
     [t(language, "stat.defense"), element("dd", String(c.defense))],

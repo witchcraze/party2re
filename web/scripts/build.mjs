@@ -5,6 +5,16 @@ import { build } from "esbuild";
 
 const { packages } = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
 
+// Colours are named only in the tokens layer, and IDs never carry style (docs/architecture/browser-client.md).
+const styles = fs.readFileSync("src/style.css", "utf8").replace(/\/\*[^]*?\*\//g, "").replace(/@layer tokens \{[^]*?\n\}/, "");
+const painted = /(?<![\w-])(--[\w-]+|[\w-]*color|background(?:-image)?|border(?:-(?:top|right|bottom|left|block|inline)(?:-(?:start|end))?)?|outline|fill|stroke|(?:box|text)-shadow|text-decoration)\s*:\s*([^;{}]+)/gi;
+for (const [declaration, , value] of styles.matchAll(painted)) {
+  const rest = value.replace(/var\(--[\w-]+\)|\b(?:none|inherit|transparent|currentcolor|solid|dashed|underline)\b|!important|[\d.]+(?:px|rem|%)?/gi, "").trim();
+  if (rest) throw new Error(`src/style.css: "${declaration.trim()}" needs a colour token instead of "${rest}"`);
+}
+const id = styles.match(/#[\w-]+/);
+if (id) throw new Error(`src/style.css: style a class instead of the ID "${id[0]}"`);
+
 fs.rmSync("dist/assets", { recursive: true, force: true });
 const { metafile } = await build({
   metafile: true,
