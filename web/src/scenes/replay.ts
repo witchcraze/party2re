@@ -17,7 +17,7 @@ let timer: ReturnType<typeof setInterval> | undefined;
 function sceneNodes(scene: components["schemas"]["ReplayScene"], language: Language): HTMLElement[] {
   const title = element("h4");
   title.append(playerText(scene.title));
-  const members = element("ul");
+  const members = Object.assign(element("ul"), { className: "plain row" });
   // The party shares one colour; the others keep the default.
   members.append(...scene.members.map((m) => memberItem(m, m.npc ? "" : (scene.color ?? ""), language)));
   const log = Object.assign(element("ul"), { className: "screenshot-log lines" });

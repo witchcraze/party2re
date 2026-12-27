@@ -69,6 +69,20 @@ for (const [name, open] of Object.entries(screens)) {
   });
 }
 
+test("a pressed button looks different from a hovered one", async ({ page }) => {
+  await screens.top!(page);
+  for (const button of [page.getByRole("button", { name: "Register" }), page.getByRole("button", { name: "@Log in" })]) {
+    const look = () => button.evaluate((node) => getComputedStyle(node).backgroundColor);
+    const rest = await look();
+    await button.hover();
+    const hovered = await look();
+    await page.mouse.down();
+    expect([rest, hovered]).not.toContain(await look());
+    await page.mouse.move(0, 0); // released elsewhere, so nothing is submitted
+    await page.mouse.up();
+  }
+});
+
 test("commands keep their own height beside a taller one", async ({ page }) => {
   await play(page, shop);
   expect((await page.getByRole("button", { name: "Talk" }).boundingBox())!.height).toBeLessThan(60);
@@ -91,6 +105,7 @@ test("text, borders and gauges contrast with every ground", async ({ page }) => 
     };
     const grounds = ["ground", "panel", "band", "field", "hover"];
     const pairs = [
+      ["ground", "line", 4.5] as const, // a pressed button
       ...["ink", "ink-soft", "accent", "link", "whisper", "bad"].flatMap((text) => grounds.map((ground) => [text, ground, 4.5] as const)),
       ...grounds.map((ground) => ["line", ground, 3] as const),
       ...["hp", "mp", "wait"].map((fill) => [fill, "gauge", 3] as const),

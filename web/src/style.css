@@ -14,7 +14,6 @@
     --line-soft: #34344e;
     --ink: #f4f4fa;
     --ink-soft: #b9b9d0;
-    --ink-dark: #14140a;
     --accent: #ffe766;
     --link: #9db8ff;
     --whisper: #d0b3ff;
@@ -167,10 +166,6 @@
     cursor: pointer;
   }
 
-  button:active {
-    background: var(--band);
-  }
-
   button[type="submit"] {
     background: var(--band);
     font-weight: bold;
@@ -181,6 +176,11 @@
     button:enabled:hover {
       background: var(--hover);
     }
+  }
+
+  button:enabled:active {
+    background: var(--line);
+    color: var(--ground);
   }
 
   button[aria-pressed="true"] {
@@ -347,7 +347,7 @@
     position: static;
   }
 
-  :is(meter, progress)::-webkit-meter-bar,
+  meter::-webkit-meter-bar,
   progress::-webkit-progress-bar {
     height: 100%;
     border: 0;
