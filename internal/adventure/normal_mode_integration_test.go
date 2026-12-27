@@ -3,6 +3,7 @@ package adventure_test
 import (
 	"context"
 	"errors"
+	"os"
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/adventure"
@@ -41,6 +42,9 @@ func TestNormalRunSoloModeNeedsUnlock(t *testing.T) {
 
 // Each mode runs from its creation through a floor, a reward and the exit.
 func TestNormalRunModesFromCreationToExit(t *testing.T) {
+	if os.Getenv("PARTY2_DB_DSN") == "" {
+		t.Skip("PARTY2_DB_DSN is not configured")
+	}
 	enemyHP := map[string]int{}
 	for _, tc := range []struct {
 		mode              string
