@@ -53,6 +53,11 @@ offers, and sends the same structured request as a form. The server parses no co
 | An offered command after other text | Not sent; the status line asks for the command first |
 | `＠` and anything unresolved | Not sent; the text stays, with matching candidates and a separate way to send it as speech |
 
+So `こんにちは` sends `place_say` with that `text`, `＠いどう>武器屋` sends `scene_enter` with the
+listed row's `destination`, `＠かう>ヒノキの棒` sends `shop_purchase` with that product's
+`item_definition_id`, and `＠こうげき>スライムB` sends `run_operation` with the operation and that
+foe's `target_id`. Inputs the server fixed are added unchanged.
+
 - `＠` and `@`, `>` and `＞`, and both space widths are equal when resolving. A command is
   known by the name its log echo shows and by its label in either language.
 - Text that names an offered command is never published as speech by mistake. The original
