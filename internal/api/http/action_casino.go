@@ -86,7 +86,8 @@ type casinoRoomResult struct {
 // an empty commandEcho would release it, while nigeru's reload sets it even
 // when $mes is private (_casino.cgi:209–228, lib/system.cgi:438–440).
 type casinoUnloggedResult struct {
-	RoomID string `json:"room_id"`
+	RoomID  string `json:"room_id"`
+	Message string `json:"message,omitempty"`
 }
 
 type casinoSlotResult struct {
@@ -162,13 +163,13 @@ func WithCasino(service CasinoService) Option {
 			}
 			return casinoRoomResult{RoomID: room.Room.ID, commandEcho: commandEcho{target: room.Room.Name}}, nil
 		}, casinoActionRejection)(h)
-		// ＠けんがく answers with a private $mes, so it writes no row (casino.cgi:511).
+		// ＠けんがく answers with a private $mes, so it writes no row, and reloads (casino.cgi:511).
 		withActionCommand("casino_room_spectate", func(ctx context.Context, actor string, p casinoRoomEntryParams) (any, error) {
 			room, err := service.SpectateRoom(ctx, p.RoomID, actor, p.Password)
 			if err != nil {
 				return nil, err
 			}
-			return casinoRoomResult{RoomID: room.Room.ID, Message: room.Room.Name + "の見学を始めます。"}, nil
+			return casinoUnloggedResult{RoomID: room.Room.ID, Message: room.Room.Name + "の見学を始めます。"}, nil
 		}, casinoActionRejection)(h)
 		withActionCommand("casino_room_start", func(ctx context.Context, actor string, p CasinoRoomParams) (any, error) {
 			if _, err := service.StartGame(ctx, p.RoomID, actor); err != nil {

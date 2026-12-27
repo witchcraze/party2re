@@ -50,8 +50,9 @@ type ActionDefinition struct {
 	// WaitExempt explains why success does not start the legacy action wait;
 	// empty means it does. WaitRecovery, WaitSpeech and WaitReload are also never blocked.
 	WaitExempt WaitExemption `json:"-"`
-	// LegacyVerb is the ＠ verb the place log shows for the actor's row; every
-	// command that writes the log declares it (lib/system.cgi:660-676).
+	// LegacyVerb is the name a player types after ＠, published as the offer's verb
+	// and shown by the place log for a command that writes the actor's row
+	// (lib/system.cgi:639-676). {param} stands for the value chosen for that input.
 	LegacyVerb string `json:"-"`
 	// LeavesPlace marks a command outside navigation whose success calls legacy
 	// leave_member: it moves the actor into a room or renames its member row.
@@ -81,8 +82,8 @@ const (
 // Granular item or skill selections are handled within individual endpoints/sub-commands.
 var DefaultCatalog = append(append(append([]ActionDefinition{
 	// Moves call auto_reload (lib/system.cgi:233,279,307,430,456-457; lib/home.cgi:149,158,167,176,594,600; lib/goods.cgi:55; lib/item.cgi:66); non-waiting entries release the claim.
-	{ID: "scene_enter", Label: "施設を選ぶ", Category: "navigation", OperationID: "executeCharacterAction", RequiredParams: []string{"destination"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
-	{ID: "scene_home", Label: "ほーむ", Category: "navigation", OperationID: "executeCharacterAction", RequiredParams: []string{"owner_name"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},                                               // ＠ほーむ calls auto_reload (lib/system.cgi:418-432,456-457)
+	{ID: "scene_enter", LegacyVerb: "いどう", Label: "施設を選ぶ", Category: "navigation", OperationID: "executeCharacterAction", RequiredParams: []string{"destination"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "scene_home", LegacyVerb: "ほーむ", Label: "ほーむ", Category: "navigation", OperationID: "executeCharacterAction", RequiredParams: []string{"owner_name"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},                            // ＠ほーむ calls auto_reload (lib/system.cgi:418-432,456-457)
 	{ID: "scene_select", Label: "対象を選ぶ", Category: "navigation", OperationID: "executeCharacterAction", RequiredParams: []string{"target_kind", "target_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, WaitExempt: WaitNavigation}, // list selection or ＠はいる (lib/_town.cgi:158-174)
 	{ID: "scene_page", Label: "ページを選ぶ", Category: "navigation", OperationID: "executeCharacterAction", RequiredParams: []string{"destination"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, WaitExempt: WaitNavigation},               // paging/prompts (lib/system.cgi:288-289,315-316)
 	// Leaving a place/spectate calls auto_reload/reload (lib/system.cgi:279,307,430,438-440,456-457; lib/_battle.cgi:1202-1205); Home child returns, Replay and UI deselects release the claim.
@@ -124,7 +125,7 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 	// ＠さんか into a sealing room's running battle (quest.cgi add_member, type 6).
 	{ID: "sealing_join", Label: "封印戦にさんかする", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"run_id", "command_id"}, RequiredGates: GateDeadCheck | GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck, LegacyVerb: "さんか", LeavesPlace: true},
 	// ＠けんがく (quest.cgi:1109–1156): watch a room without joining it.
-	{ID: "run_spectate", Label: "けんがく", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"room_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "run_spectate", LegacyVerb: "けんがく", Label: "けんがく", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"room_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{
 		ID:             "challenge_start",
 		LegacyVerb:     "チャレンジ",
@@ -178,11 +179,11 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 	{ID: "home_item_use", LegacyVerb: "つかう", Label: "つかう", Category: "home", OperationID: "executeCharacterAction", RequiredParams: []string{"instance_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{ID: "home_phrase_teach", LegacyVerb: "ことばをおしえる", Label: "ことばをおしえる", Category: "home", OperationID: "executeCharacterAction", RequiredParams: []string{"phrase"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{ID: "home_phrase_forget", LegacyVerb: "ことばをわすれさせる", Label: "ことばをわすれさせる", Category: "home", OperationID: "executeCharacterAction", RequiredParams: []string{"phrase_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
-	{ID: "home_image_update", Label: "いめーじを変更する", Category: "home", OperationID: "executeCharacterAction", RequiredParams: []string{"aura_effect"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
-	{ID: "home_profile_update", Label: "ぷろふぃーるを変更する", Category: "home", OperationID: "executeCharacterAction", RequiredParams: []string{"bio_data"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "home_image_update", LegacyVerb: "いめーじ", Label: "いめーじを変更する", Category: "home", OperationID: "executeCharacterAction", RequiredParams: []string{"aura_effect"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "home_profile_update", LegacyVerb: "ぷろふぃーる", Label: "ぷろふぃーるを変更する", Category: "home", OperationID: "executeCharacterAction", RequiredParams: []string{"bio_data"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	// Letters (home.cgi tegamiwokaku/tegamiwoyomu); read and delete act on rows of the owner's mailbox scenes.
-	{ID: "home_letter_send", WaitExempt: WaitPrivate, Label: "てがみをかく", Category: "home", OperationID: "executeCharacterAction", RequiredParams: []string{"recipient_name", "content"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
-	{ID: "home_letter_read", WaitExempt: WaitPrivate, Label: "てがみをよむ", Category: "home", OperationID: "executeCharacterAction", RequiredParams: []string{"letter_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "home_letter_send", LegacyVerb: "てがみをかく", WaitExempt: WaitPrivate, Label: "てがみをかく", Category: "home", OperationID: "executeCharacterAction", RequiredParams: []string{"recipient_name", "content"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "home_letter_read", LegacyVerb: "てがみをよむ", WaitExempt: WaitPrivate, Label: "てがみをよむ", Category: "home", OperationID: "executeCharacterAction", RequiredParams: []string{"letter_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{ID: "home_letter_delete", WaitExempt: WaitPrivate, Label: "てがみをすてる", Category: "home", OperationID: "executeCharacterAction", RequiredParams: []string{"letter_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	// Legacy shows delivery notices while rendering the own home and clears them then (home.cgi:49-68).
 	{ID: "home_notice_ack", Label: "おしらせを確認する", Category: "home", OperationID: "executeCharacterAction", RequiredParams: []string{"notice_ids"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, WaitExempt: WaitReload},
@@ -194,7 +195,7 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 	{ID: "place_say", Label: "発言する", Category: "social", OperationID: "executeCharacterAction", RequiredParams: []string{"text"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, WaitExempt: WaitSpeech},
 	{ID: "place_whisper", Label: "ささやく", Category: "social", OperationID: "executeCharacterAction", RequiredParams: []string{"recipient_name", "text"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, WaitExempt: WaitWhisper, LegacyVerb: "ささやき"},
 	// すくしょ sets $mes without logging or starting the wait (lib/system.cgi:165-192,651).
-	{ID: "place_screenshot", Label: "すくしょ", Category: "social", OperationID: "executeCharacterAction", RequiredParams: []string{}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, WaitExempt: WaitPrivate},
+	{ID: "place_screenshot", LegacyVerb: "すくしょ", Label: "すくしょ", Category: "social", OperationID: "executeCharacterAction", RequiredParams: []string{}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, WaitExempt: WaitPrivate},
 	{
 		ID: "chapel_pray", LegacyVerb: "いのる",
 		Label:          "礼拝堂で祈る（祈願）",
@@ -392,9 +393,10 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 	},
 	{ID: "alchemy_synthesize", Label: "錬金調合", Category: "crafting", OperationID: "executeCharacterAction", RequiredParams: []string{"recipe_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, LegacyVerb: "れんきん"},
 	// ＠れしぴ sets $mes and $act_time = 0 (lib/alchemy.cgi:46-94).
-	{ID: "alchemy_recipes", Label: "錬金レシピを見る", Category: "crafting", OperationID: "executeCharacterAction", RequiredParams: []string{}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, WaitExempt: WaitNavigation},
+	{ID: "alchemy_recipes", LegacyVerb: "れしぴ", Label: "錬金レシピを見る", Category: "crafting", OperationID: "executeCharacterAction", RequiredParams: []string{}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, WaitExempt: WaitNavigation},
 	{
 		ID:             "custom_skill_set",
+		LegacyVerb:     "かすたむすきる",
 		Label:          "カスタムスキル作成",
 		Category:       "crafting",
 		OperationID:    "executeCharacterAction",
@@ -403,8 +405,8 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 	},
 	{ID: "oracle_buy", LegacyVerb: "かう", Label: "衣装を買う", Category: "shop", OperationID: "executeCharacterAction", RequiredParams: []string{"item_no"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{ID: "oracle_wallpaper", LegacyVerb: "かべがみ", Label: "壁紙を張り替える", Category: "shop", OperationID: "executeCharacterAction", RequiredParams: []string{"wallpaper"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
-	{ID: "oracle_blackmarket", Label: "やみいちば", Category: "shop", OperationID: "executeCharacterAction", RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
-	{ID: "shop_secretshop", Label: "ひみつのみせ", Category: "shop", OperationID: "executeCharacterAction", RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "oracle_blackmarket", LegacyVerb: "やみいちば", Label: "やみいちば", Category: "shop", OperationID: "executeCharacterAction", RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "shop_secretshop", LegacyVerb: "ひみつのみせ", Label: "ひみつのみせ", Category: "shop", OperationID: "executeCharacterAction", RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{ID: "plantation_sow", LegacyVerb: "たねをまく", Label: "種をまく", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"seed_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{ID: "plantation_fertilize", LegacyVerb: "ひりょう", Label: "肥料をまく", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"fertilizer_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{ID: "plantation_harvest", LegacyVerb: "しゅうかく", Label: "収穫する", Category: "growth", OperationID: "executeCharacterAction", RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
@@ -420,7 +422,7 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 	// =========================================================================
 	// ＄すろっと answers with $mes and sets $m{wt} to a tenth of $act_time (casino.cgi:552-554), which the next
 	// request truncates to no wait (lib/system.cgi:159); request frequency is the HTTP rate limit (#1106).
-	{ID: "casino_slot", Label: "カジノスロット", Category: "entertainment", OperationID: "executeCharacterAction", RequiredParams: []string{"bet"}, RequiredGates: GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck, WaitExempt: WaitPrivate},
+	{ID: "casino_slot", LegacyVerb: "＄{bet}すろっと", Label: "カジノスロット", Category: "entertainment", OperationID: "executeCharacterAction", RequiredParams: []string{"bet"}, RequiredGates: GateFatigueCheck | GateSleepCheck | GateCooldownCheck | GateLocationCheck, WaitExempt: WaitPrivate},
 	{ID: "lottery_raffle", LegacyVerb: "ふくびき", Label: "福引を引く", Category: "entertainment", OperationID: "executeCharacterAction", RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	// No currency gate: takarakuzi.cgi kau answers sold-out and one-per-person before funds.
 	{ID: "takarakuji_buy", LegacyVerb: "かう", Label: "宝くじ購入", Category: "entertainment", OperationID: "executeCharacterAction", RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
@@ -467,7 +469,7 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 	{ID: "helper_complete", LegacyVerb: "かいけつ", Label: "手助けクエストを解決する", Category: "social", OperationID: "executeCharacterAction", RequiredParams: []string{}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	// Common しらべる on a player (lib/system.cgi shiraberu): usable in every
 	// scene, so it carries no location gate; the private $mes starts no wait.
-	{ID: "player_inspect", Label: "しらべる", Category: "social", OperationID: "executeCharacterAction", RequiredParams: []string{}, RequiredGates: GateSleepCheck | GateCooldownCheck, WaitExempt: WaitPrivate, GlobalSupport: true},
+	{ID: "player_inspect", LegacyVerb: "しらべる", Label: "しらべる", Category: "social", OperationID: "executeCharacterAction", RequiredParams: []string{}, RequiredGates: GateSleepCheck | GateCooldownCheck, WaitExempt: WaitPrivate, GlobalSupport: true},
 	{
 		ID:             "rescue_request",
 		WaitExempt:     WaitRecovery,

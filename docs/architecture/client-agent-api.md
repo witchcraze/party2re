@@ -43,7 +43,7 @@ page of the original links to `delete.cgi`.
 Unless the schema fixes the choices, [declare each input's source](https://github.com/witchcraze/party2re/issues/4030).
 Submit the server's choice value and accept typed input only where declared. The
 [input box](browser-client.md#commands-and-the-input-box) resolves typed commands to those same
-values. [Browser client](browser-client.md) owns the page structure and its conventions.
+values, by the `verb` each offer publishes: the name its log echo shows. [Browser client](browser-client.md) owns the page structure and its conventions.
 [Client contract checks](../development/testing.md#11-layers-and-the-cases-each-owns) verify rendering and choice sources even for commands browser tests
 never reach. Every scene needs a view or an explicit controls-only designation.
 
