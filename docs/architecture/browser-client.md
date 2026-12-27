@@ -1,0 +1,140 @@
+# Browser client
+
+This document owns the browser's page structure, its HTML and CSS conventions, and
+how the input box turns text into commands. The [browser contract](client-agent-api.md#browser-contract)
+owns what the browser may send and when it reads.
+
+The client does not reproduce the original's pages. It keeps what made them a place to
+play in: one box that takes both talk and `＠` commands, names that can be pressed to
+write a command, and one screen with the people present, the log and the wait for the
+next action (`party2/lib/system.cgi` `html`, `member_html`; `html/party.js` `text_set`).
+Everything else follows readability and ease of use.
+
+## Play screen
+
+Every scene, battles included, uses the same five regions, in this document order:
+
+| Region | Holds |
+| --- | --- |
+| Band | Name, job, HP, MP and gold always; other status where it fits, otherwise in the menu |
+| Place | The scene's name, its background and everyone present; in battle also HP and states |
+| Log | Talk, command echoes and results, newest at the bottom |
+| Commands | The offered command names, and the choices of the current one |
+| Box | The input, the send button, the wait gauge and one status line |
+
+- Below 48rem the regions stack and the box stays at the bottom. From 48rem the commands
+  stand in a column beside the place and log. From 64rem that column and the figures grow.
+- The screen fills the visible height; the log and the choices scroll inside it. Where the
+  height is short (an open keyboard, a phone on its side, enlarged text), the log, the
+  command names and the box stay, and the place gives way while a command is written.
+- The menu in the band holds what is not play: the public pages, language, automatic
+  refresh, access tokens, rescue and logout. Logout also remains a command.
+- The original prints its newest line first, directly under its box. Here the box is at the
+  bottom, so the newest line is last: in both, the newest line is the one next to the box.
+
+## Commands and the input box
+
+The command names, their choices and the box are one control. Pressing a name writes
+`＠name>` and lists its choices; typing narrows the same list. A place opens on the
+command it exists for, so a shop shows its goods and the Plaza its destinations. Each
+list therefore appears once, and no separate completion menu is needed.
+
+Text is resolved in the browser, only against the commands and choices the current context
+offers, and sends the same structured request as a form. The server parses no command text:
+[names become IDs](client-agent-api.md#input-and-execution-boundary) only where a feature already accepts names.
+
+| Text | Effect |
+| --- | --- |
+| No offered command | Speech, sent verbatim |
+| `＠name` | Runs a command without inputs; otherwise lists its choices |
+| `＠name>value` | Runs a command with one input |
+| `＠name>value rest` | Runs a command with two inputs, such as a whisper; the first is listed or a character name, which cannot contain a space |
+| `text＠ささやき>name` | The original's order, accepted where the command takes a text |
+| An offered command after other text | Not sent; the status line asks for the command first |
+| `＠` and anything unresolved | Not sent; the text stays, with matching candidates and a separate way to send it as speech |
+
+- `＠` and `@`, `>` and `＞`, and both space widths are equal when resolving. A command is
+  known by the name its log echo shows and by its label in either language.
+- Text that names an offered command is never published as speech by mistake. The original
+  publishes a mistyped command, and a prototype sent a whisper to everyone this way.
+- The original runs a command found inside a sentence and logs the whole sentence. One
+  request cannot do both, so the sentence is held instead of being split into two.
+- Choosing a listed row remembers its value until the text is edited. Typed text that fits
+  several rows, such as two items of one name, runs nothing and asks to choose a row.
+- Commands with more inputs, batches and settings open their form among the choices.
+  Secrets are only typed into a form: text after such a command is neither sent nor kept.
+- During the action wait speech is sent and a command stays in the box.
+
+**Pressing.** A press writes the text and the send button runs it. Commands that only move
+or look, such as `＠いどう` and `＠はなす`, run at once. So buying, selling and irreversible
+commands always take a second press, and no confirmation dialog is added. Pressing a figure
+fills the current command's target; without one it attacks a foe or whispers to a player.
+On touch screens a press does not open the keyboard unless text must follow.
+
+**One name, one meaning.** `＠しらべる` examines the place's character or a player depending on
+its target, as in the original, and `＠ほーむ` likewise means one's own home without a target.
+One 更新 replaces the separate reload and refresh. Entering play is part of signing in and is
+not offered while playing.
+
+## HTML
+
+- One `h1` names the site, one `h2` the page or place, `h3` the parts inside it. Regions are
+  landmarks or labelled `section`s.
+- Whatever acts is a `button`, whatever navigates is an `a`. Facts are `dl`, comparable rows
+  `table`, other repeated things lists. Related inputs share a `fieldset` with a `legend`.
+- Classes carry appearance. IDs serve labels, scripts and tests, never styles.
+- The log is the only `role="log"`. The box's status line is the only `role="status"` of the
+  play screen. Neither is rebuilt on refresh, so unchanged text is not announced again.
+- No `style` attributes: the page's resource policy refuses them.
+
+## CSS
+
+Plain CSS in cascade layers: `tokens`, `base`, `parts`, `screen`. Colours, spacing, type sizes
+and borders are named once as custom properties in `tokens`; the other layers use only those
+names. A `screen` rule places parts and does not restyle them. Sizes are in `rem`, so enlarged
+text also moves the breakpoints. No CSS framework or web font: the parts are few, and both
+would add downloads and licenses.
+
+The look keeps the original's black ground, navy band and thin light borders, with square
+corners. Yellow marks what is focused, chosen, ready to send or needs notice. There is one dark
+scheme.
+
+## Images
+
+An image box keeps its size whether its art has loaded, is missing or is a placeholder.
+Names, HP and states are always text beside the art. Sizes are CSS pixels.
+
+| Kind | Below 64rem | From 64rem | Shape |
+| --- | --- | --- | --- |
+| Characters, jobs, small monsters | 40 | 48 | Square, feet on the lower edge |
+| Medium monsters | 60 | 72 | Square, feet on the lower edge |
+| Large monsters and bosses | 80 | 96 | Square, feet on the lower edge |
+| Items, houses | 32 | 32 | Square, centred |
+| Marks, medals, states | 16 | 16 | Square, centred, drawn as SVG |
+| Backgrounds | Fills the place | Fills the place | 3:1, cropped at the top and sides, ground in the lower 40% |
+
+The original's sizes are doubled for its 20 and 30 pixel art and capped at 80, because four
+foes must stand side by side on a phone. Raster art is prepared at four times the smaller
+size, and backgrounds at 1536×512.
+
+## Devices and accessibility
+
+- The client works from 320px wide and at 200% zoom without scrolling the page sideways.
+  A wide table scrolls inside its own frame.
+- Pressable things are at least 44px in both directions, except links inside text.
+- WCAG 2.2 AA is the target. Colour never carries a meaning alone.
+- Input text is at least 16px, so phones do not zoom into it. The screen follows the visible
+  viewport where a keyboard covers the page instead of resizing it.
+- Motion is limited to the gauge and stops under `prefers-reduced-motion`.
+- Enter that confirms a Japanese conversion does not send.
+
+Browser tests check sideways overflow and target sizes on representative scenes, and a source
+check keeps colours inside `tokens`. Image comparison tests are not used, because font
+rendering differs between machines.
+
+## Alternatives rejected
+
+- **The original's page as it was**: its wide rows and single log need a mouse and a wide window.
+- **Buttons and forms only**: simplest to build, but it drops the chat that the game is played through.
+- **Parsing text on the server**: it would spread name lookup beyond the features that own it.
+- **Tabs for log and commands on phones**: the result of a command would be out of sight when it arrives.
