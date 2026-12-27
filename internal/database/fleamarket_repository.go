@@ -85,9 +85,7 @@ func (r *FleaMarketRepository) GetListingByIDForUpdate(ctx context.Context, list
 	return r.scanListing(row)
 }
 
-// ListActiveListings orders by legacy kind, item number, price and listing number
-// (free.cgi list_sort); id keeps pages stable.
-func (r *FleaMarketRepository) ListActiveListings(ctx context.Context, limit, offset int) ([]fleamarket.Listing, int, error) {
+func (r *FleaMarketRepository) CountActiveListings(ctx context.Context) (int, error) {
 	var total int
 	err := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `
 		SELECT COUNT(*)
@@ -95,6 +93,16 @@ func (r *FleaMarketRepository) ListActiveListings(ctx context.Context, limit, of
 		JOIN characters c ON c.id = f.seller_character_id
 		JOIN players p ON p.id = c.player_id AND p.banned_at IS NULL
 	`).Scan(&total)
+	if err != nil {
+		return 0, err
+	}
+	return total, nil
+}
+
+// ListActiveListings orders by legacy kind, item number, price and listing number
+// (free.cgi list_sort); id keeps pages stable.
+func (r *FleaMarketRepository) ListActiveListings(ctx context.Context, limit, offset int) ([]fleamarket.Listing, int, error) {
+	total, err := r.CountActiveListings(ctx)
 	if err != nil {
 		return nil, 0, err
 	}
