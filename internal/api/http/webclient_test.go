@@ -8,6 +8,7 @@ import (
 	"testing/fstest"
 
 	apihttp "github.com/witchcraze/party2re/internal/api/http"
+	"github.com/witchcraze/party2re/internal/maintenance"
 )
 
 func TestWebClient(t *testing.T) {
@@ -15,7 +16,7 @@ func TestWebClient(t *testing.T) {
 		"index.html":    {Data: []byte("<!doctype html><title>Party2</title>")},
 		"assets/app.js": {Data: []byte("export {};")},
 	}
-	maint := &stubMaintenanceService{isEnable: true}
+	maint := &stubMaintenanceService{status: maintenance.Status{Enabled: true}}
 	serve := func(t *testing.T, h *apihttp.Handler, path string) *httptest.ResponseRecorder {
 		t.Helper()
 		rec := httptest.NewRecorder()

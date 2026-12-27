@@ -4,23 +4,28 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/fstest"
 	"time"
 
+	"github.com/valkey-io/valkey-go"
 	apihttp "github.com/witchcraze/party2re/internal/api/http"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/maintenance"
+	"github.com/witchcraze/party2re/internal/ratelimit"
+	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
 
 type stubMaintenanceService struct {
-	status   maintenance.Status
-	getErr   error
-	setErr   error
-	isEnable bool
+	status maintenance.Status
+	getErr error
+	setErr error
 }
 
 func (s *stubMaintenanceService) GetStatus(ctx context.Context) (maintenance.Status, error) {
@@ -40,12 +45,7 @@ func (s *stubMaintenanceService) SetMaintenance(ctx context.Context, enabled boo
 		EstimatedEndTime: estimatedEndTime,
 		UpdatedAt:        time.Now().UTC(),
 	}
-	s.isEnable = enabled
 	return s.status, nil
-}
-
-func (s *stubMaintenanceService) IsEnabled(ctx context.Context) bool {
-	return s.isEnable
 }
 
 func TestMaintenanceEndpoints(t *testing.T) {
@@ -55,7 +55,6 @@ func TestMaintenanceEndpoints(t *testing.T) {
 			Message:   "Normal operation",
 			UpdatedAt: time.Now().UTC(),
 		},
-		isEnable: false,
 	}
 
 	h, err := apihttp.NewTestHandler(
@@ -139,7 +138,7 @@ func TestMaintenanceEndpoints(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200 OK, got %d: %s", rec.Code, rec.Body.String())
 		}
-		if !maintSvc.isEnable {
+		if !maintSvc.status.Enabled {
 			t.Errorf("expected maintenance to be enabled in service")
 		}
 	})
@@ -248,7 +247,7 @@ func TestMaintenanceEndpoints(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200 OK for admin request, got %d: %s", rec.Code, rec.Body.String())
 		}
-		if maintSvc.isEnable {
+		if maintSvc.status.Enabled {
 			t.Errorf("expected maintenance disabled after update")
 		}
 	})
@@ -278,9 +277,10 @@ func TestMaintenanceMiddleware_WithValkeyRepository_EliminatesRepeatedDBQueries(
 		},
 	}
 
-	valkeyRepo := maintenance.NewValkeyRepository(nil,
-		maintenance.WithFallback(dbRepo),
-	)
+	emptyCache := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(context.Context, valkey.Completed) valkey.ValkeyResult {
+		return valkeytest.MakeNilResult()
+	}))
+	valkeyRepo := maintenance.NewValkeyRepository(emptyCache, dbRepo)
 
 	maintService, err := maintenance.NewService(valkeyRepo)
 	if err != nil {
@@ -322,5 +322,62 @@ func TestMaintenanceMiddleware_WithValkeyRepository_EliminatesRepeatedDBQueries(
 	calls := atomic.LoadInt64(&dbRepo.getCalls)
 	if calls > 1 {
 		t.Errorf("expected at most 1 database query across 50 requests, got %d", calls)
+	}
+}
+
+func TestStoreOutage_RejectsRequestsUntilRecovery(t *testing.T) {
+	outage := errors.New("dial tcp 10.0.0.5:6379: connection refused")
+	var limiterErr error
+	limiter := &stubRateLimiter{allowFn: func(_ context.Context, _ string, limit int64, window time.Duration) (ratelimit.Result, error) {
+		return ratelimit.Result{Allowed: limiterErr == nil, Limit: limit, Remaining: limit, ResetAfter: window}, limiterErr
+	}}
+	maint := &stubMaintenanceService{}
+	registered := 0
+	router := newTestHandler(t, &stubPlayerService{
+		registerFn: func(context.Context, string, string, corecharacter.CreationOptions) (coreplayer.Player, error) {
+			registered++
+			return coreplayer.Player{ID: "p1"}, nil
+		},
+		authenticateFn: func(context.Context, string) (coreplayer.Player, error) {
+			return coreplayer.Player{ID: "player-1"}, nil
+		},
+	}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{},
+		apihttp.WithRateLimiter(limiter), apihttp.WithMaintenance(maint), apihttp.WithAdminAPIKey("admin"),
+		apihttp.WithWebClient(fstest.MapFS{"index.html": {}, "assets/app.js": {}})).Router()
+	serve := func(method, path string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, strings.NewReader(`{"username":"testuser","password":"password123"}`))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer token")
+		req.Header.Set("X-Admin-Key", "admin")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		return rec
+	}
+	for name, setOutage := range map[string]func(error){
+		"rate limiter": func(err error) { limiterErr = err },
+		"maintenance":  func(err error) { maint.getErr = err },
+	} {
+		t.Run(name, func(t *testing.T) {
+			registered = 0
+			setOutage(outage)
+			for _, request := range [][2]string{{http.MethodPost, "/players"}, {http.MethodPost, "/sessions"}, {http.MethodGet, "/characters/c1"}} {
+				rec := serve(request[0], request[1])
+				if rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), "INTERNAL_SERVER_ERROR") || strings.Contains(rec.Body.String(), "10.0.0.5") {
+					t.Errorf("%v: got %d %s", request, rec.Code, rec.Body)
+				}
+			}
+			if registered != 0 {
+				t.Errorf("registration ran %d times during the outage", registered)
+			}
+			for _, path := range []string{"/health", "/openapi.json", "/", "/assets/app.js"} {
+				if rec := serve(http.MethodGet, path); rec.Code != http.StatusOK {
+					t.Errorf("%s: got %d", path, rec.Code)
+				}
+			}
+			setOutage(nil)
+			if rec := serve(http.MethodPost, "/players"); rec.Code != http.StatusCreated || registered != 1 {
+				t.Errorf("after recovery: got %d %s", rec.Code, rec.Body)
+			}
+		})
 	}
 }

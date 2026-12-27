@@ -29,7 +29,16 @@ func (h *Handler) writeRateLimitExceeded(w http.ResponseWriter, res ratelimit.Re
 	writeAppError(w, http.StatusTooManyRequests, "RATE_LIMIT_EXCEEDED", "Rate limit exceeded.")
 }
 
-// rateLimitMiddleware applies distributed / in-memory rate limiting to incoming HTTP requests.
+// rejectUnlimited fails a request whose quota could not be checked, except for system paths.
+func (h *Handler) rejectUnlimited(w http.ResponseWriter, r *http.Request, next http.Handler, err error) {
+	if isSystemPath(r.URL.Path) {
+		next.ServeHTTP(w, r)
+		return
+	}
+	writeServerError(w, http.StatusInternalServerError, err)
+}
+
+// rateLimitMiddleware applies rate limiting to incoming HTTP requests. A limiter error fails the request.
 func (h *Handler) rateLimitMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 
@@ -47,8 +56,7 @@ func (h *Handler) rateLimitMiddleware(next http.Handler) http.Handler {
 			key := "http:public:" + ip + ":" + r.URL.Path
 			res, err := h.limiter.Allow(r.Context(), key, limit, window)
 			if err != nil {
-				// Fail-open gracefully on limiter error
-				next.ServeHTTP(w, r)
+				h.rejectUnlimited(w, r, next, err)
 				return
 			}
 
@@ -77,15 +85,17 @@ func (h *Handler) rateLimitMiddleware(next http.Handler) http.Handler {
 		var hasIPRes bool
 		if ipLimit > 0 && ipWindow > 0 {
 			res, ipErr := h.limiter.Allow(r.Context(), "http:ip:"+ip, ipLimit, ipWindow)
-			if ipErr == nil {
-				if !res.Allowed {
-					h.setRateLimitHeaders(w, res)
-					h.writeRateLimitExceeded(w, res)
-					return
-				}
-				ipRes = res
-				hasIPRes = true
+			if ipErr != nil {
+				h.rejectUnlimited(w, r, next, ipErr)
+				return
 			}
+			if !res.Allowed {
+				h.setRateLimitHeaders(w, res)
+				h.writeRateLimitExceeded(w, res)
+				return
+			}
+			ipRes = res
+			hasIPRes = true
 		}
 
 		// 2. Check token-based limit if Bearer token present, or general IP limit if unauthenticated
@@ -107,10 +117,7 @@ func (h *Handler) rateLimitMiddleware(next http.Handler) http.Handler {
 
 		targetRes, targetErr := h.limiter.Allow(r.Context(), targetKey, tokenLimit, tokenWindow)
 		if targetErr != nil {
-			if hasIPRes {
-				h.setRateLimitHeaders(w, ipRes)
-			}
-			next.ServeHTTP(w, r)
+			h.rejectUnlimited(w, r, next, targetErr)
 			return
 		}
 

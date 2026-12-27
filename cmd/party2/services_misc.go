@@ -311,7 +311,7 @@ func newMiscServices(
 		return nil, err
 	}
 
-	valkeyMaintRepo := maintenance.NewValkeyRepository(valkeyClient, maintenance.WithFallback(core.dbMaintRepo))
+	valkeyMaintRepo := maintenance.NewValkeyRepository(valkeyClient, core.dbMaintRepo)
 	maintService, err := maintenance.NewService(valkeyMaintRepo)
 	if err != nil {
 		return nil, err

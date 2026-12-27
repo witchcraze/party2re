@@ -64,6 +64,7 @@ type fakeValkeyStore struct {
 	mu      sync.Mutex
 	now     time.Time
 	entries map[string]fakeValkeyEntry
+	failGet error
 	failSet error
 	failDel error
 }
@@ -90,6 +91,9 @@ func (s *fakeValkeyStore) client() *valkeytest.MockClient {
 
 		switch args[0] {
 		case "GET":
+			if s.failGet != nil {
+				return valkeytest.MakeErrorResult(s.failGet)
+			}
 			entry, ok := s.entries[args[1]]
 			if !ok || (entry.hasTTL && !s.now.Before(entry.expires)) {
 				delete(s.entries, args[1])
@@ -165,6 +169,7 @@ func (s *fakeValkeyStore) advance(d time.Duration) {
 
 func TestValkeyRepository_MemoryCache_AvoidsFallbackQueries(t *testing.T) {
 	ctx := context.Background()
+	store := newFakeValkeyStore(time.Unix(1_700_000_000, 0))
 	fallback := &countingFallbackRepo{
 		status: maintenance.Status{
 			Enabled:   true,
@@ -173,8 +178,7 @@ func TestValkeyRepository_MemoryCache_AvoidsFallbackQueries(t *testing.T) {
 		},
 	}
 
-	repo := maintenance.NewValkeyRepository(nil,
-		maintenance.WithFallback(fallback),
+	repo := maintenance.NewValkeyRepository(store.client(), fallback,
 		maintenance.WithMemoryCacheTTL(500*time.Millisecond),
 	)
 
@@ -205,8 +209,9 @@ func TestValkeyRepository_MemoryCache_AvoidsFallbackQueries(t *testing.T) {
 		t.Errorf("expected still exactly 1 call to fallback, got %d", calls)
 	}
 
-	// Invalidate cache and verify fallback is queried again
+	// Once memory and Valkey hold no entry, the fallback is queried again
 	repo.InvalidateMemoryCache()
+	store.advance(maintenance.DefaultValkeyCacheTTL)
 	_, _ = repo.GetStatus(ctx)
 	if calls := atomic.LoadInt64(&fallback.getCalls); calls != 2 {
 		t.Errorf("expected 2 calls to fallback after cache invalidation, got %d", calls)
@@ -215,6 +220,7 @@ func TestValkeyRepository_MemoryCache_AvoidsFallbackQueries(t *testing.T) {
 
 func TestValkeyRepository_SetStatus_UpdatesImmediately(t *testing.T) {
 	ctx := context.Background()
+	store := newFakeValkeyStore(time.Unix(1_700_000_000, 0))
 	fallback := &countingFallbackRepo{
 		status: maintenance.Status{
 			Enabled:   false,
@@ -223,8 +229,7 @@ func TestValkeyRepository_SetStatus_UpdatesImmediately(t *testing.T) {
 		},
 	}
 
-	repo := maintenance.NewValkeyRepository(nil,
-		maintenance.WithFallback(fallback),
+	repo := maintenance.NewValkeyRepository(store.client(), fallback,
 		maintenance.WithMemoryCacheTTL(10*time.Second),
 	)
 
@@ -259,26 +264,69 @@ func TestValkeyRepository_SetStatus_UpdatesImmediately(t *testing.T) {
 	}
 }
 
-func TestValkeyRepository_FailOpen_WhenFallbackErrors(t *testing.T) {
+func TestValkeyRepository_GetStatus_FailsWhileEitherStoreIsDown(t *testing.T) {
 	ctx := context.Background()
-	fallback := &countingFallbackRepo{
-		failGetCalls: true,
+	store := newFakeValkeyStore(time.Unix(1_700_000_000, 0))
+	fallback := &countingFallbackRepo{status: maintenance.Status{Enabled: true, Message: "Maintenance"}}
+	repo := maintenance.NewValkeyRepository(store.client(), fallback, maintenance.WithMemoryCacheTTL(0))
+	setDown := func(valkeyErr error, dbDown bool) {
+		store.mu.Lock()
+		store.failGet = valkeyErr
+		store.mu.Unlock()
+		fallback.mu.Lock()
+		fallback.failGetCalls = dbDown
+		fallback.mu.Unlock()
+		store.advance(maintenance.DefaultValkeyCacheTTL)
 	}
+	valkeyDown := errors.New("valkey connection refused")
+	for _, tc := range []struct {
+		name      string
+		valkeyErr error
+		dbDown    bool
+	}{{"valkey", valkeyDown, false}, {"mariadb", nil, true}} {
+		setDown(nil, false)
+		if st, err := repo.GetStatus(ctx); err != nil || !st.Enabled {
+			t.Fatalf("%s: before the outage: %+v, %v", tc.name, st, err)
+		}
+		setDown(tc.valkeyErr, tc.dbDown)
+		calls := atomic.LoadInt64(&fallback.getCalls)
+		if st, err := repo.GetStatus(ctx); err == nil {
+			t.Fatalf("%s: outage reported a status: %+v", tc.name, st)
+		} else if tc.valkeyErr != nil && (!errors.Is(err, valkeyDown) || atomic.LoadInt64(&fallback.getCalls) != calls) {
+			t.Fatalf("%s: outage read the other store: %v", tc.name, err)
+		}
+		setDown(nil, false)
+		if st, err := repo.GetStatus(ctx); err != nil || !st.Enabled {
+			t.Fatalf("%s: after recovery: %+v, %v", tc.name, st, err)
+		}
+	}
+}
 
-	repo := maintenance.NewValkeyRepository(nil,
-		maintenance.WithFallback(fallback),
-		maintenance.WithMemoryCacheTTL(0), // disable memory cache
-	)
+func TestValkeyRepository_GetStatus_FailsWhenBackfillFails(t *testing.T) {
+	store := newFakeValkeyStore(time.Unix(1_700_000_000, 0))
+	store.failSet = errors.New("valkey SET failed")
+	repo := maintenance.NewValkeyRepository(store.client(), &countingFallbackRepo{status: maintenance.Status{Enabled: true}})
+	for range 2 { // the unsaved status must not be remembered either
+		if st, err := repo.GetStatus(context.Background()); !errors.Is(err, store.failSet) || st.Enabled {
+			t.Fatalf("got %+v, %v", st, err)
+		}
+	}
+}
 
-	st, err := repo.GetStatus(ctx)
-	if err != nil {
-		t.Fatalf("expected fail-open without error, got: %v", err)
-	}
-	if st.Enabled {
-		t.Errorf("expected fail-open enabled=false, got true")
-	}
-	if st.Message != "System is operating normally." {
-		t.Errorf("unexpected message: %s", st.Message)
+func TestNewValkeyRepository_RequiresBothStores(t *testing.T) {
+	client := newFakeValkeyStore(time.Unix(0, 0)).client()
+	for name, construct := range map[string]func(){
+		"client": func() { maintenance.NewValkeyRepository(nil, &countingFallbackRepo{}) },
+		"store":  func() { maintenance.NewValkeyRepository(client, nil) },
+	} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("expected nil %s to be rejected", name)
+				}
+			}()
+			construct()
+		}()
 	}
 }
 
@@ -293,12 +341,10 @@ func TestValkeyRepository_SetStatus_ValkeyFailureEvictsAndPropagatesError(t *tes
 		},
 	}
 
-	writer := maintenance.NewValkeyRepository(store.client(),
-		maintenance.WithFallback(fallback),
+	writer := maintenance.NewValkeyRepository(store.client(), fallback,
 		maintenance.WithMemoryCacheTTL(10*time.Second),
 	)
-	peer := maintenance.NewValkeyRepository(store.client(),
-		maintenance.WithFallback(fallback),
+	peer := maintenance.NewValkeyRepository(store.client(), fallback,
 		maintenance.WithMemoryCacheTTL(0),
 	)
 
@@ -348,8 +394,7 @@ func TestValkeyRepository_SetStatus_CancelledContextStillEvictsStaleValkeyEntry(
 		},
 	}
 
-	repo := maintenance.NewValkeyRepository(store.client(),
-		maintenance.WithFallback(fallback),
+	repo := maintenance.NewValkeyRepository(store.client(), fallback,
 		maintenance.WithMemoryCacheTTL(10*time.Second),
 	)
 
@@ -393,8 +438,7 @@ func TestValkeyRepository_SetStatus_ValkeySetAndDelFail_BoundedTTLConverges(t *t
 	}
 
 	valkeyTTL := 5 * time.Second
-	repo := maintenance.NewValkeyRepository(store.client(),
-		maintenance.WithFallback(fallback),
+	repo := maintenance.NewValkeyRepository(store.client(), fallback,
 		maintenance.WithMemoryCacheTTL(0),
 		maintenance.WithValkeyCacheTTL(valkeyTTL),
 	)
@@ -457,12 +501,10 @@ func TestValkeyRepository_GetStatus_BackfillRaceDoesNotOverwriteNewerSetStatus(t
 		},
 	}
 
-	reader := maintenance.NewValkeyRepository(store.client(),
-		maintenance.WithFallback(fallback),
+	reader := maintenance.NewValkeyRepository(store.client(), fallback,
 		maintenance.WithMemoryCacheTTL(0),
 	)
-	writer := maintenance.NewValkeyRepository(store.client(),
-		maintenance.WithFallback(fallback),
+	writer := maintenance.NewValkeyRepository(store.client(), fallback,
 		maintenance.WithMemoryCacheTTL(0),
 	)
 
@@ -521,8 +563,7 @@ func TestValkeyRepository_RealValkeyIntegration(t *testing.T) {
 		},
 	}
 
-	repo := maintenance.NewValkeyRepository(client,
-		maintenance.WithFallback(fallback),
+	repo := maintenance.NewValkeyRepository(client, fallback,
 		maintenance.WithKey(testKey),
 		maintenance.WithMemoryCacheTTL(0), // test direct Valkey reads
 	)
@@ -604,8 +645,7 @@ func TestValkeyRepository_RealValkeyIntegration(t *testing.T) {
 	t.Cleanup(func() {
 		_ = client.Do(ctx, client.B().Del().Key(shortKey).Build()).Error()
 	})
-	shortRepo := maintenance.NewValkeyRepository(client,
-		maintenance.WithFallback(fallback),
+	shortRepo := maintenance.NewValkeyRepository(client, fallback,
 		maintenance.WithKey(shortKey),
 		maintenance.WithMemoryCacheTTL(0),
 		maintenance.WithValkeyCacheTTL(150*time.Millisecond),

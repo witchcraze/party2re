@@ -118,36 +118,6 @@ func TestRateLimitMiddleware_PublicEndpointAllowedAndBlocked(t *testing.T) {
 	}
 }
 
-func TestRateLimitMiddleware_FailOpenOnError(t *testing.T) {
-	errLimiter := &stubRateLimiter{
-		allowFn: func(ctx context.Context, key string, limit int64, window time.Duration) (ratelimit.Result, error) {
-			return ratelimit.Result{}, errors.New("valkey connection failure")
-		},
-	}
-
-	playerSvc := &stubPlayerService{
-		registerFn: func(ctx context.Context, username, password string, _ corecharacter.CreationOptions) (coreplayer.Player, error) {
-			return coreplayer.Player{ID: "p1", Username: username}, nil
-		},
-	}
-	charSvc := &stubCharacterService{}
-	advSvc := &stubAdventureService{}
-	shopSvc := &stubShopService{}
-
-	handler := newTestHandler(t, playerSvc, charSvc, advSvc, shopSvc, apihttp.WithRateLimiter(errLimiter))
-	router := handler.Router()
-
-	body := `{"username":"testuser","password":"password123"}`
-	req := httptest.NewRequest(http.MethodPost, "/players", bytes.NewBufferString(body))
-	req.Header.Set("Content-Type", "application/json")
-	rec := httptest.NewRecorder()
-	router.ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusCreated {
-		t.Fatalf("expected fail-open to allow request (201 Created), got %d (body: %s)", rec.Code, rec.Body.String())
-	}
-}
-
 func TestRateLimitMiddleware_DirectConnectionCannotSpoofRateLimitIdentity(t *testing.T) {
 	memLimiter := ratelimittest.NewMemoryLimiter()
 	cfg := apihttp.RateLimitConfig{
@@ -717,7 +687,7 @@ func TestRateLimitMiddleware_UnauthenticatedGeneralEndpointHonorsHeadersAndLimit
 	}
 }
 
-func TestRateLimitMiddleware_GeneralEndpointFailOpenOnError(t *testing.T) {
+func TestRateLimitMiddleware_GeneralEndpointRejectsOnEitherLimiterError(t *testing.T) {
 	playerSvc := &stubPlayerService{
 		authenticateFn: func(ctx context.Context, sessionID string) (coreplayer.Player, error) {
 			return coreplayer.Player{ID: "player-1"}, nil
@@ -733,74 +703,29 @@ func TestRateLimitMiddleware_GeneralEndpointFailOpenOnError(t *testing.T) {
 		IPWindow:      45 * time.Second,
 	}
 
-	// 1. IP limiter returns error, target limiter succeeds -> request allowed, headers reflect token limit
-	ipErrLimiter := &stubRateLimiter{
-		allowFn: func(ctx context.Context, key string, limit int64, window time.Duration) (ratelimit.Result, error) {
-			if strings.HasPrefix(key, "http:ip:") {
-				return ratelimit.Result{}, errors.New("valkey IP limiter error")
-			}
-			return ratelimit.Result{Allowed: true, Limit: limit, Remaining: limit - 1, ResetAfter: window}, nil
-		},
-	}
-
-	handler1 := newTestHandler(t, playerSvc, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{},
-		apihttp.WithRateLimiter(ipErrLimiter, cfg),
-	)
-	router1 := handler1.Router()
-
-	req1 := httptest.NewRequest(http.MethodGet, "/characters/c1", nil)
-	req1.Header.Set("Authorization", "Bearer valid-token")
-	req1.RemoteAddr = "192.168.1.100:12345"
-	rec1 := httptest.NewRecorder()
-	router1.ServeHTTP(rec1, req1)
-
-	if rec1.Code != http.StatusOK {
-		t.Fatalf("expected 200 OK on IP limiter error (fail-open), got %d", rec1.Code)
-	}
-	if rec1.Header().Get("X-RateLimit-Limit") != "5" {
-		t.Errorf("expected token limit 5 in header, got %s", rec1.Header().Get("X-RateLimit-Limit"))
-	}
-
-	// 2. Target limiter returns error -> request allowed with aggregate IP quota headers
-	var targetErrorReturned bool
-	targetErrLimiter := &stubRateLimiter{
-		allowFn: func(ctx context.Context, key string, limit int64, window time.Duration) (ratelimit.Result, error) {
-			if strings.HasPrefix(key, "http:auth:") || strings.HasPrefix(key, "http:general:") {
-				targetErrorReturned = true
-				return ratelimit.Result{}, errors.New("valkey target limiter error")
-			}
-			return ratelimit.Result{Allowed: true, Limit: limit, Remaining: limit - 1, ResetAfter: window}, nil
-		},
-	}
-
-	handler2 := newTestHandler(t, playerSvc, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{},
-		apihttp.WithRateLimiter(targetErrLimiter, cfg),
-	)
-	router2 := handler2.Router()
-
-	req2 := httptest.NewRequest(http.MethodGet, "/characters/c1", nil)
-	req2.Header.Set("Authorization", "Bearer valid-token")
-	req2.RemoteAddr = "192.168.1.100:12345"
-	rec2 := httptest.NewRecorder()
-	router2.ServeHTTP(rec2, req2)
-
-	if !targetErrorReturned {
-		t.Error("expected caller quota check to return the injected error")
-	}
-	if rec2.Code != http.StatusOK {
-		t.Fatalf("expected 200 OK on target limiter error (fail-open), got %d", rec2.Code)
-	}
-	for name, want := range map[string]string{
-		"X-RateLimit-Limit":     "10",
-		"X-RateLimit-Remaining": "9",
-		"X-RateLimit-Reset":     "45",
-	} {
-		if got := rec2.Result().Header.Get(name); got != want {
-			t.Errorf("%s = %q, want %q on target limiter failure", name, got, want)
+	// 1. An error from either check rejects the request.
+	for _, failing := range []string{"http:ip:", "http:auth:"} {
+		limiter := &stubRateLimiter{
+			allowFn: func(ctx context.Context, key string, limit int64, window time.Duration) (ratelimit.Result, error) {
+				if strings.HasPrefix(key, failing) {
+					return ratelimit.Result{}, errors.New("valkey limiter error")
+				}
+				return ratelimit.Result{Allowed: true, Limit: limit, Remaining: limit - 1, ResetAfter: window}, nil
+			},
+		}
+		router := newTestHandler(t, playerSvc, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{},
+			apihttp.WithRateLimiter(limiter, cfg),
+		).Router()
+		req := httptest.NewRequest(http.MethodGet, "/characters/c1", nil)
+		req.Header.Set("Authorization", "Bearer valid-token")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		if rec.Code != http.StatusInternalServerError {
+			t.Errorf("%s error: got %d, want 500", failing, rec.Code)
 		}
 	}
 
-	// 3. Whitespace-only Bearer uses the general IP quota
+	// 2. Whitespace-only Bearer uses the general IP quota
 	var seenKeys []string
 	keyCaptureLimiter := &stubRateLimiter{
 		allowFn: func(ctx context.Context, key string, limit int64, window time.Duration) (ratelimit.Result, error) {

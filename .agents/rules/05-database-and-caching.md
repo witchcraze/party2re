@@ -55,5 +55,6 @@ Changes to shared-resource mutations, P2P transfers, purchases or contended clai
 
 ## 7. Startup and teardown
 - Production bootstrap MUST ping MariaDB and Valkey with timeouts before serving, and MUST abort with a non-zero exit on failure. MUST NOT fall back to in-memory stores.
+- Both stores are required while serving too: a connection error MUST fail the operation. MUST NOT skip the check it serves or read the other store instead; only an absent cache key reads MariaDB.
 - On aborted startup, release every allocated pool, socket, worker and listener.
 - In-memory adapters are for explicitly injected test dependencies only.

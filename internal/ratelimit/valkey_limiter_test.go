@@ -45,51 +45,21 @@ func TestValkeyLimiter_ValkeyExecError(t *testing.T) {
 		return valkeytest.MakeErrorResult(errValkeyDown)
 	}))
 
-	// Failure is allowed by default, even when repeated for the same key.
-	limFailOpen := NewValkeyLimiter(client)
-	for range 4 {
-		res, err := limFailOpen.Allow(ctx, "user-err-2", 3, time.Second)
-		if err != nil || !res.Allowed || res.Remaining != 3 || res.ResetAfter != 0 {
-			t.Fatalf("expected fail-open result, got %+v, %v", res, err)
-		}
-	}
-
-	// Disabling fail-open returns the Valkey error.
-	limFailClosed := NewValkeyLimiter(client, WithFailOpen(false))
-	if _, err := limFailClosed.Allow(ctx, "user-err-3", 3, time.Second); !errors.Is(err, errValkeyDown) {
-		t.Fatalf("expected wrapped errValkeyDown, got %v", err)
+	if res, err := NewValkeyLimiter(client).Allow(ctx, "user-err", 3, time.Second); !errors.Is(err, errValkeyDown) || res.Allowed {
+		t.Fatalf("expected a denied result with errValkeyDown, got %+v, %v", res, err)
 	}
 }
 
 func TestValkeyLimiter_MalformedLuaResult(t *testing.T) {
 	ctx := context.Background()
 
-	// 1. Too few elements (len < 2)
-	clientShort := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
-		return valkeytest.MakeIntSliceResult([]int64{1})
-	}))
-
-	// Fail-open: allows
-	limFailOpen := NewValkeyLimiter(clientShort, WithFailOpen(true))
-	res, err := limFailOpen.Allow(ctx, "k", 5, time.Second)
-	if err != nil || !res.Allowed {
-		t.Fatalf("expected allowed when failOpen=true, got res=%+v err=%v", res, err)
-	}
-
-	// Fail-closed: returns error
-	limFailClosed := NewValkeyLimiter(clientShort, WithFailOpen(false))
-	_, err = limFailClosed.Allow(ctx, "k", 5, time.Second)
-	if err == nil {
-		t.Fatal("expected error on malformed result when failOpen=false")
-	}
-
-	// 2. Empty result (len == 0)
-	clientEmpty := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
-		return valkeytest.MakeIntSliceResult([]int64{})
-	}))
-	limEmptyClosed := NewValkeyLimiter(clientEmpty, WithFailOpen(false))
-	if _, err := limEmptyClosed.Allow(ctx, "k", 5, time.Second); err == nil {
-		t.Fatal("expected error on empty result when failOpen=false")
+	for _, reply := range [][]int64{{}, {1}} {
+		client := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
+			return valkeytest.MakeIntSliceResult(reply)
+		}))
+		if res, err := NewValkeyLimiter(client).Allow(ctx, "k", 5, time.Second); err == nil || res.Allowed {
+			t.Fatalf("reply %v: expected a denied result with an error, got %+v, %v", reply, res, err)
+		}
 	}
 }
 

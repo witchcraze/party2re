@@ -14,6 +14,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/item"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
+	"github.com/witchcraze/party2re/internal/maintenance"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/ratelimit"
@@ -183,4 +184,6 @@ type idleHomes struct{ apihttp.HomeService }
 
 type idleMaintenance struct{ apihttp.MaintenanceService }
 
-func (idleMaintenance) IsEnabled(context.Context) bool { return false }
+func (idleMaintenance) GetStatus(context.Context) (maintenance.Status, error) {
+	return maintenance.Status{}, nil
+}

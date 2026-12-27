@@ -3,6 +3,7 @@ package maintenance
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"sync"
 	"time"
 
@@ -16,7 +17,7 @@ const (
 	// DefaultMemoryCacheTTL is the duration for in-memory caching to eliminate socket round-trips.
 	DefaultMemoryCacheTTL = 1 * time.Second
 
-	// DefaultValkeyCacheTTL bounds how long a cached Valkey entry lives before re-reading the fallback store.
+	// DefaultValkeyCacheTTL bounds how long a cached Valkey entry lives before re-reading the store.
 	DefaultValkeyCacheTTL = 30 * time.Second
 
 	defaultValkeyCleanupTimeout = 2 * time.Second
@@ -25,18 +26,11 @@ const (
 // ValkeyOption defines configuration options for ValkeyRepository.
 type ValkeyOption func(*ValkeyRepository)
 
-// WithFallback sets an underlying persistent fallback repository (e.g. MariaDB).
-func WithFallback(fallback Repository) ValkeyOption {
-	return func(r *ValkeyRepository) {
-		r.fallback = fallback
-	}
-}
-
-// ValkeyRepository implements Repository by caching the maintenance status in Valkey with a bounded TTL,
-// backed by an authoritative fallback repository (e.g. MariaDB) and optional short in-memory caching.
+// ValkeyRepository caches the status of an authoritative store (MariaDB) in Valkey with a bounded TTL
+// and briefly in memory. Both stores are required: an error from either is returned.
 type ValkeyRepository struct {
 	client    valkey.Client
-	fallback  Repository
+	store     Repository
 	key       string
 	ttl       time.Duration
 	valkeyTTL time.Duration
@@ -47,10 +41,14 @@ type ValkeyRepository struct {
 	hasCached bool
 }
 
-// NewValkeyRepository constructs a new ValkeyRepository.
-func NewValkeyRepository(client valkey.Client, opts ...ValkeyOption) *ValkeyRepository {
+// NewValkeyRepository constructs a new ValkeyRepository in front of store. It panics if either is nil.
+func NewValkeyRepository(client valkey.Client, store Repository, opts ...ValkeyOption) *ValkeyRepository {
+	if client == nil || store == nil {
+		panic("maintenance: Valkey client and store are required")
+	}
 	r := &ValkeyRepository{
 		client:    client,
+		store:     store,
 		key:       DefaultMaintenanceKey,
 		ttl:       DefaultMemoryCacheTTL,
 		valkeyTTL: DefaultValkeyCacheTTL,
@@ -61,95 +59,61 @@ func NewValkeyRepository(client valkey.Client, opts ...ValkeyOption) *ValkeyRepo
 	return r
 }
 
-// GetStatus returns the maintenance status from in-memory cache, Valkey, or fallback repository.
+// GetStatus returns the maintenance status from memory, Valkey, or the store when Valkey holds no usable entry.
 func (r *ValkeyRepository) GetStatus(ctx context.Context) (Status, error) {
-	// 1. Check in-memory cache
-	if r.ttl > 0 {
-		r.mu.RLock()
-		if r.hasCached && time.Since(r.cachedAt) < r.ttl {
-			st := r.cached
-			r.mu.RUnlock()
-			return st, nil
-		}
-		r.mu.RUnlock()
-	}
-
-	// 2. Query Valkey if client is available
-	if r.client != nil {
-		cmd := r.client.B().Get().Key(r.key).Build()
-		val, err := r.client.Do(ctx, cmd).ToString()
-		if err == nil {
-			var st Status
-			if jsonErr := json.Unmarshal([]byte(val), &st); jsonErr == nil {
-				r.setMemoryCache(st)
-				return st, nil
-			}
-		}
-	}
-
-	// 3. Query fallback repository (MariaDB) if available
-	if r.fallback != nil {
-		st, err := r.fallback.GetStatus(ctx)
-		if err == nil {
-			// Backfill Valkey only when absent so a slow reader cannot overwrite a concurrent SetStatus.
-			if r.client != nil {
-				if data, jsonErr := json.Marshal(st); jsonErr == nil {
-					setCmd := r.client.B().Set().Key(r.key).Value(string(data)).Nx().Px(r.valkeyTTL).Build()
-					_ = r.client.Do(ctx, setCmd).Error() //lint:ignore error-swallow best-effort cache backfill from authoritative fallback
-				}
-			}
-			r.setMemoryCache(st)
-			return st, nil
-		}
-	}
-
-	// 4. If everything failed, check if we have a stale in-memory cached value
 	r.mu.RLock()
-	if r.hasCached {
-		st := r.cached
-		r.mu.RUnlock()
+	st, fresh := r.cached, r.hasCached && time.Since(r.cachedAt) < r.ttl
+	r.mu.RUnlock()
+	if fresh {
 		return st, nil
 	}
-	r.mu.RUnlock()
 
-	// 5. Fail-open default: system is operating normally
-	defaultStatus := Status{
-		Enabled:   false,
-		Message:   "System is operating normally.",
-		UpdatedAt: time.Now().UTC(),
+	val, err := r.client.Do(ctx, r.client.B().Get().Key(r.key).Build()).ToString()
+	if err != nil && !valkey.IsValkeyNil(err) {
+		return Status{}, fmt.Errorf("read cached maintenance status: %w", err)
 	}
-	return defaultStatus, nil
+	if err == nil {
+		var cached Status
+		if json.Unmarshal([]byte(val), &cached) == nil {
+			r.setMemoryCache(cached)
+			return cached, nil
+		}
+	}
+
+	st, err = r.store.GetStatus(ctx)
+	if err != nil {
+		return Status{}, fmt.Errorf("read maintenance status: %w", err)
+	}
+	data, err := json.Marshal(st)
+	if err != nil {
+		return Status{}, err
+	}
+	// Backfill only when absent so a slow reader cannot overwrite a concurrent SetStatus.
+	setCmd := r.client.B().Set().Key(r.key).Value(string(data)).Nx().Px(r.valkeyTTL).Build()
+	if err := r.client.Do(ctx, setCmd).Error(); err != nil && !valkey.IsValkeyNil(err) {
+		return Status{}, fmt.Errorf("cache maintenance status: %w", err)
+	}
+	r.setMemoryCache(st)
+	return st, nil
 }
 
-// SetStatus updates the maintenance status in MariaDB (fallback), Valkey, and in-memory cache.
+// SetStatus updates the maintenance status in the store, Valkey, and memory.
 func (r *ValkeyRepository) SetStatus(ctx context.Context, status Status) error {
-	// 1. Persist to fallback repository (MariaDB) if present
-	if r.fallback != nil {
-		if err := r.fallback.SetStatus(ctx, status); err != nil {
-			return err
-		}
+	if err := r.store.SetStatus(ctx, status); err != nil {
+		return err
 	}
-
-	// 2. Persist to Valkey with a bounded cache TTL
-	if r.client != nil {
-		data, err := json.Marshal(status)
-		if err != nil {
-			return err
-		}
-		cmd := r.client.B().Set().Key(r.key).Value(string(data)).Px(r.valkeyTTL).Build()
-		if err := r.client.Do(ctx, cmd).Error(); err != nil {
-			if r.fallback != nil {
-				delCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), defaultValkeyCleanupTimeout)
-				delCmd := r.client.B().Del().Key(r.key).Build()
-				_ = r.client.Do(delCtx, delCmd).Error() //lint:ignore error-swallow best-effort stale cache eviction before returning the SET error
-				cancel()
-			}
-			r.invalidateMemoryCache()
-			return err
-		}
+	data, err := json.Marshal(status)
+	if err != nil {
+		return err
 	}
-
-	// 3. Immediately update local in-memory cache
+	cmd := r.client.B().Set().Key(r.key).Value(string(data)).Px(r.valkeyTTL).Build()
+	if err := r.client.Do(ctx, cmd).Error(); err != nil {
+		delCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), defaultValkeyCleanupTimeout)
+		defer cancel()
+		_ = r.client.Do(delCtx, r.client.B().Del().Key(r.key).Build()).Error() //lint:ignore error-swallow best-effort stale cache eviction before returning the SET error
+		r.invalidateMemoryCache()
+		return err
+	}
 	r.setMemoryCache(status)
 	return nil
 }

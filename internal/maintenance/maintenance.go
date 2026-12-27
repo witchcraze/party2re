@@ -75,12 +75,3 @@ func (s *Service) SetMaintenance(ctx context.Context, enabled bool, message stri
 	}
 	return status, nil
 }
-
-// IsEnabled returns whether maintenance mode is currently active.
-func (s *Service) IsEnabled(ctx context.Context) bool {
-	st, err := s.repo.GetStatus(ctx)
-	if err != nil {
-		return false
-	}
-	return st.Enabled
-}
