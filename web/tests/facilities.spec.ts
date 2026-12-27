@@ -110,7 +110,12 @@ test.describe("Town facilities", () => {
     test(`${name} shows what the original lists before the choice`, async ({ page }) => {
       await play(page, context);
       await expect(page.locator("#actions p")).toHaveText(facts === undefined ? [] : [facts]);
-      await expect(page.locator("#actions button")).toHaveText(buttons);
+      const shown: string[] = [];
+      for (const name of await page.locator("#names button[aria-pressed]:not([data-tab=more])").all()) {
+        await name.click();
+        shown.push(...(await page.locator("#actions button").allTextContents()));
+      }
+      expect(shown).toEqual(buttons);
       expect(await page.locator("#scene-details tr").evaluateAll((lines) => lines.map((line) => [...line.children].map((cell) => cell.textContent)))).toEqual(tables);
       await expect(page.locator("#scene-details img, #actions img")).toHaveCount(0);
     });
@@ -119,13 +124,11 @@ test.describe("Town facilities", () => {
   test("a listed amount moves that much gold", async ({ page }) => {
     const there = facility("bank", bankData, offer("bank_deposit", "銀行に預金する", { amount: integer }, ["amount"]), offer("bank_withdraw", "銀行から引き出す", { amount: integer }, ["amount"]));
     const calls = await play(page, there, { [actionKey]: { status: 200, json: { success: true, action: "bank_deposit", result: {}, context: there } } });
-    await expect(page.getByRole("button", { name: "Deposit" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Withdraw" })).toBeVisible();
+    await expect(page.locator("#names button")).toHaveText(["Deposit", "Withdraw", "More"]);
     await page.getByRole("button", { name: "120G" }).click();
     await expect.poll(() => commands(calls)).toEqual([{ action: "bank_deposit", params: { amount: 120 } }]);
     await speakIn(page, "日本語");
-    await expect(page.getByRole("button", { name: "銀行に預金する" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "銀行から引き出す" })).toBeVisible();
+    await expect(page.locator("#names button")).toHaveText(["銀行に預金する", "銀行から引き出す", "そのほか"]);
   });
 
   test("nothing is stated for facts the character does not have", async ({ page }) => {
@@ -208,7 +211,7 @@ test.describe("Town facilities", () => {
       return { status: 200, json: { success: true, action: "lottery_raffle", result, context: draw } };
     };
     await play(page, draw, { [actionKey]: [drawn("MISS", "はずれです"), drawn("1ST_PRIZE", "一等です")] });
-    const spin = page.locator("#actions button").first();
+    const spin = page.locator("#names button").first();
     await spin.click();
     await expect(page.locator("#play-result li")).toHaveText(["はずれです"]);
     await spin.click();

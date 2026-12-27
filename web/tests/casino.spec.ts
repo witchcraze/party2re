@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { components } from "../src/api/schema.gen";
-import { actionKey, back, commands, markup, offerAll, play, town, type Action, type Context, type Reply } from "./support";
+import { actionKey, back, commands, markup, offerAll, play, town, type Action, type Context, type Reply, inForm, openName } from "./support";
 
 type Schemas = components["schemas"];
 type Game = Schemas["CasinoRoomSummary"]["game_type"];
@@ -48,17 +48,23 @@ test.describe("Casino", () => {
 
     await expect(page.locator("#actions > p")).toHaveText("60 coins / 1 coin for 20G");
     await expect(group(page, "Play slots").getByRole("button")).toHaveText(["1 coins", "10 coins", "50 coins", "100 coins"]);
+    await openName(page, "Exchange prize");
     await expect(form(page, "Exchange prize").locator("option")).toHaveText(["賢者の石 100 coins", "祈りの指輪 300 coins"]);
+    await openName(page, "Choose");
     await expect(group(page, "Choose").getByRole("button")).toHaveText([`${markup} Indian Relaxed Rate 10 [1/4] ゆうしゃ`, "まる Doppel Brisk Wager 30 [2/2] In play (no visitors) あるじ / あいて"]);
 
+    await openName(page, "Play slots");
     await group(page, "Play slots").getByRole("button", { name: "50 coins" }).click();
     await expect(page.locator("#play-result")).toHaveText("はずれ");
+    await openName(page, "Exchange coins");
     await form(page, "Exchange coins").getByLabel("Coins").fill("5");
-    await page.getByRole("button", { name: "Exchange coins" }).click();
+    await inForm(page, "Exchange coins").click();
     await settle(page);
+    await openName(page, "Exchange prize");
     await form(page, "Exchange prize").locator("select").selectOption({ label: "祈りの指輪 300 coins" });
-    await page.getByRole("button", { name: "Exchange prize" }).click();
+    await inForm(page, "Exchange prize").click();
     await settle(page);
+    await openName(page, "Choose");
     await group(page, "Choose").getByRole("button").first().click();
     await expect(page.locator("#scene-title")).toHaveText(markup);
     expect(commands(calls)).toEqual([
@@ -78,6 +84,7 @@ test.describe("Casino", () => {
     await group(page, "Join a room").getByLabel("Password for ひみつ").fill("door");
     await group(page, "Join a room").getByRole("button").click();
     await settle(page);
+    await openName(page, "Watch a room");
     await group(page, "Watch a room").getByLabel("Password for ひみつ").fill("gate");
     await group(page, "Watch a room").getByRole("button").click();
 
@@ -191,13 +198,14 @@ test.describe("Casino", () => {
         await expect(create.locator(`${stake.field} option`)).toHaveText(["1", "5", "10", "20", "50", "100", "500", "1000", "5000"]);
         await create.locator(stake.field).selectOption("10");
       }
-      await page.getByRole("button", { name: "Open a room" }).click();
+      await inForm(page, "Open a room").click();
 
       await expect(page.locator("#scene-title")).toHaveText("たく レート10枚");
       await expect(page.locator("#status-list dt", { hasText: "Coins" }).locator("+ dd")).toHaveText("90");
       await expect(page.locator("#scene-details caption")).toHaveText("Before the game");
       await rows(page, [["ゆうしゃ", "★", "Waiting", ""], ["あいて", "", "Waiting", ""]]);
-      await page.getByRole("button", { name: "Invite" }).click();
+      await openName(page, "Invite");
+      await inForm(page, "Invite").click();
       await expect(page.locator("#play-result")).toContainText("ともだち");
       await page.getByRole("button", { name: "Start the game" }).click();
 
@@ -209,6 +217,7 @@ test.describe("Casino", () => {
 
       await rows(page, result);
       await expect(page.locator("#scene-details > p").last()).toHaveText("Winners of the last game: あいて");
+      await openName(page, "Remove a member");
       await group(page, "Remove a member").getByRole("button", { name: "あいて" }).click();
       await settle(page);
       await page.getByRole("button", { name: "Leave the room" }).click();
@@ -227,9 +236,10 @@ test.describe("Casino", () => {
       const open = lobby();
       const seat = table(watching, { role: "spectator", can_start: false }, 2, []);
       const calls = await play(page, chosen(summary("r-1", "たく", { game_type: game })), { [actionKey]: [ok("casino_room_spectate", seat), ok("casino_room_leave", open)] });
+      await openName(page, "Watch a room");
       await group(page, "Watch a room").getByRole("button").click();
       await rows(page, watched);
-      await expect(page.locator("#actions button")).toHaveText(["Leave the room"]);
+      await expect(page.locator("#names button")).toHaveText(["Leave the room"]);
       await page.getByRole("button", { name: "Leave the room" }).click();
       await expect(page.locator("#scene-title")).toHaveText("Casino");
       expect(commands(calls).map((c) => c.action)).toEqual(["casino_room_spectate", "casino_room_leave"]);

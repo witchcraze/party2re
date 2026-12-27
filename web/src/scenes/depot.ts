@@ -4,6 +4,8 @@ import { t } from "../i18n";
 import type { Entry, SceneView } from "./index";
 
 export const depot: SceneView<SceneAt<"facility", "depot">> = {
+  first: ["depot_withdraw", "depot_deposit", "depot_sell", "depot_send_item", "depot_send_money"],
+  goods: { one: "depot_sell", many: "depot_sell_batch" },
   bound: ["depot_withdraw"],
   controls({ data }, { language, choices }) {
     const stored: Entry[] = data.items.map((item) => [named(item.name, item.quantity), { item_id: item.id }]);

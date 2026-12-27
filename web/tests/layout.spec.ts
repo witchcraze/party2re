@@ -1,6 +1,6 @@
 // Presentation every page shares (docs/architecture/browser-client.md): nothing widens the page, targets are pressable, focus and text are visible.
 import { expect, test, type Page } from "@playwright/test";
-import { offer, play, presence, stubApi, town, type Context } from "./support";
+import { offer, play, presence, stubApi, town, type Context, openName } from "./support";
 
 const goods = Array.from({ length: 7 }, (_, i) => ({ item_definition_id: `weapon-${i}`, name: `長い名前の品物${i}`, retail_price: 100 * i, power: i, weight: i }));
 const people = Array.from({ length: 6 }, (_, i) => ({ kind: "character" as const, name: "W".repeat(8), color: "#ffffff", icon_url: "", aura_effect: i }));
@@ -32,7 +32,7 @@ const screens: Record<string, (page: Page) => Promise<unknown>> = {
   },
   shop: async (page) => {
     await play(page, shop);
-    await expect(page.locator("#actions button, #actions input")).toHaveCount(7 + 2 * 7 + 2); // products, batch lines, and the submit and talk controls
+    await expect(page.locator("#actions button, #actions input")).toHaveCount(7 + 7 + 1); // products, their quantities and the submit button
   },
   "player list": async (page) => {
     await stubApi(page, { "GET /api/v1/presence": presence(0) });
@@ -85,6 +85,7 @@ test("a pressed button looks different from a hovered one", async ({ page }) => 
 
 test("commands keep their own height beside a taller one", async ({ page }) => {
   await play(page, shop);
+  await openName(page, "More");
   expect((await page.getByRole("button", { name: "Talk" }).boundingBox())!.height).toBeLessThan(60);
 });
 

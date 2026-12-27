@@ -215,7 +215,7 @@
   "param.login_message": "Message",
   "action.scene_page": "Next page",
   "action.npc_talk": "Talk",
-  "action.npc_inspect": "Examine",
+  "action.npc_inspect": "Examine the keeper",
   "action.player_inspect": "Inspect player",
   "action.place_whisper": "Whisper",
   "action.place_screenshot": "Screenshot",
@@ -1244,5 +1244,16 @@
   "error.WISHINGWELL_INVALID_SP": "SP must be at least 1.",
   "error.WISHINGWELL_INVALID_STAT": "Choose Max HP, Max MP, Attack, Defense, or Agility.",
   "error.WISHINGWELL_JOB_MEMORY": "You cannot spend SP from a remembered job.",
-  "error.WISHINGWELL_OVER_LEVEL": "Characters with special strength cannot raise stats with SP."
+  "error.WISHINGWELL_OVER_LEVEL": "Characters with special strength cannot raise stats with SP.",
+  "play.more": "More",
+  "play.reload": "Refresh",
+  "play.several": "Several",
+  "play.move.shop": "Shopping",
+  "play.move.money": "Money and belongings",
+  "play.move.quest": "Adventure",
+  "play.move.grow": "Training and workshops",
+  "play.move.play": "Games",
+  "play.move.town": "Towns and guilds",
+  "play.move.home": "Home",
+  "play.move.other": "Other"
 }

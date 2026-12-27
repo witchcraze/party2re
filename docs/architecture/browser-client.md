@@ -26,7 +26,7 @@ Every scene, battles included, uses the same five regions, in this document orde
   stand in a column beside the place and log. From 64rem that column and the figures grow.
 - The screen fills the visible height; the log and the choices scroll inside it. Where the
   height is short (an open keyboard, a phone on its side, enlarged text), the log, the
-  command names and the box stay, and the place gives way while a command is written.
+  command names and the box stay, and the place gives way to its title and 更新.
 - The menu in the band holds what is not play: the public pages, language, automatic
   refresh and access tokens. Logout and rescue stay among the commands, as in the original.
 - The original prints its newest line first, directly under its box. Here the box is at the
@@ -38,6 +38,13 @@ The command names, their choices and the box are one control. Pressing a name wr
 `＠name>` and lists its choices; typing narrows the same list. A place opens on the
 command it exists for, so a shop shows its goods and the Plaza its destinations. Each
 list therefore appears once, and no separate completion menu is needed.
+
+The place's own commands are named first, and one this client does not know counts among them,
+so a new command is never lost. After them two names are always in reach: the destinations, all
+in one list, and what can be done anywhere, which includes logging out. A command that takes
+nothing acts by its name alone. Things sold one by one and in numbers are one table to compare.
+What was filled in outlives refreshes and the action wait, until its command succeeds, its
+choices change or the player leaves the place.
 
 Text is resolved in the browser, only against the commands and choices the current context
 offers, and sends the same structured request as a form. The server parses no command text:
@@ -88,7 +95,8 @@ its label. A keeper's special offer, such as the god's hidden wish, goes by its 
 ordinary command. `＠しらべる` examines the place's character or a player depending on
 its target, and `＠ほーむ` likewise means one's own home without a target.
 
-One 更新 replaces the separate reload and refresh. Entering play is part of signing in and is
+One 更新 replaces the separate reload and refresh; it sends `presence_refresh` where that is
+offered and only reads otherwise. Entering play is part of signing in and is
 not offered while playing.
 
 ## HTML

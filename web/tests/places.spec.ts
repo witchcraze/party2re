@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { components } from "../src/api/schema.gen";
-import { actionKey, commands, contextKey, markup, offer, play, town, type Action, type Context, type Reply, speakIn } from "./support";
+import { actionKey, commands, contextKey, markup, offer, play, town, type Action, type Context, type Reply, speakIn, openName } from "./support";
 
 test.describe("Town district", () => {
   test.use({ locale: "en-US" });
@@ -22,7 +22,9 @@ test.describe("Town district", () => {
     const calls = await play(page, district, { [actionKey]: { status: 200, json: { success: true, action: "house_build", result: {}, context: district } } });
     await expect(page.locator("#actions input")).toHaveCount(0);
     await expect(page.getByRole("group", { name: "Build house" }).getByRole("button")).toHaveText(["001", "002"]);
+    await openName(page, "Build store");
     await expect(page.getByRole("group", { name: "Build store" }).getByRole("button")).toHaveText(["003"]);
+    await openName(page, "Build house");
     await page.getByRole("group", { name: "Build house" }).getByRole("button", { name: "002" }).click();
     await expect.poll(() => commands(calls)).toEqual([{ action: "house_build", params: { house_style: "002", town_id: "town1" } }]);
   });
@@ -173,8 +175,10 @@ test.describe("Guilds, contest and stores", () => {
     await expect(page.locator("#scene-details .screenshots li p")).toHaveText(["[海]", "[交流広場]", "[交流広場]"]);
     await expect(page.locator("#scene-details img")).toHaveCount(3); // only the avatars the contract allows
     await expect(page.locator("#scene-details .screenshot-log").first()).toContainText(markup);
+    await openName(page, "Submit entry");
     await expect(page.locator("#actions select[name=photo_id] option")).toHaveText(["交流広場 no. 1", "交流広場 no. 2"]);
 
+    await openName(page, "Vote");
     await page.locator("#actions select[name=entry_id]").selectOption({ label: "ゆうやけ" });
     await page.locator("#actions form button").first().click();
     await expect.poll(() => commands(calls)).toEqual([{ action: "contest_vote", params: { entry_id: "e1" } }]);
@@ -211,6 +215,7 @@ test.describe("Guilds, contest and stores", () => {
     expect(await rows(page, 1)).toEqual([["No.", "Offered", "Wanted", "Listed"], ["2", "こんぼう", "せいすい", "12/16/2026"]]);
     await page.getByRole("button", { name: "やくそう 15G No.1" }).click();
     await expect(page.locator("#play-reload")).toBeEnabled();
+    await openName(page, "Exchange");
     await page.getByRole("button", { name: "こんぼう for せいすい No.2" }).click();
     await expect.poll(() => commands(calls)).toEqual([
       { action: "store_buy", params: { store_id: "s1", sale_id: "sale-1" } },

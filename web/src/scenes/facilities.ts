@@ -112,6 +112,7 @@ export const blackMarket: SceneView<Facility<"blackmarket">> = {
 };
 
 export const fleaMarket: SceneView<Facility<"fleamarket">> = {
+  first: ["fleamarket_purchase"],
   rowDetail(row, _price, language) {
     const { number, seller_name, created_at } = row as Partial<Schemas["FleaMarketListing"]>;
     return created_at && seller_name !== undefined ? `No.${number} ${seller_name} ${day(created_at, language)}` : undefined;
@@ -119,6 +120,7 @@ export const fleaMarket: SceneView<Facility<"fleamarket">> = {
 };
 
 export const gemStore: SceneView<Facility<"gemstore">> = {
+  first: ["gemstore_buy", "gemstore_sell"],
   controls: ({ data }, { language }) => facts(t(language, "fact.gemBox", { count: data.gem_box.items.length, capacity: data.gem_box.capacity })),
   rowDetail(row, _price, language) {
     const { material_1_name: one, material_2_name: two } = row as Partial<Schemas["GemStoreRecipe"]>;

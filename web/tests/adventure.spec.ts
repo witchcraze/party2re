@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Request } from "@playwright/test";
-import { actionKey, back, commands, contextKey, count, entered, login, offer, play, questList, signedIn, stubApi, town, type Context, type Reply, speakIn } from "./support";
+import { actionKey, back, commands, contextKey, count, entered, login, offer, play, questList, signedIn, stubApi, town, type Context, type Reply, speakIn, inForm, openName } from "./support";
 
 test.describe("Adventure", () => {
   test.use({ locale: "en-US" });
@@ -97,7 +97,7 @@ test.describe("Adventure", () => {
     await page.getByLabel("Destination").selectOption({ label: "ゆうれいの城" });
     await page.getByLabel("Pace").selectOption({ label: "Relaxed" });
     await page.getByLabel("Mode").selectOption({ label: "Try" });
-    await page.getByRole("button", { name: "Set out" }).click();
+    await inForm(page, "Set out").click();
 
     await expect(page.locator("#scene-title")).toHaveText("はじまりの森 1階");
     await expect(page.locator("#members li")).toHaveText(["ゆうしゃ HP 11/11"]);
@@ -140,10 +140,11 @@ test.describe("Adventure", () => {
 
     await page.locator("#actions select[name=operation]").selectOption({ label: "こうげき" });
     await page.locator("#actions select[name=target_id]").selectOption({ label: "@スライム" });
-    await page.getByRole("button", { name: "Act" }).click();
+    await inForm(page, "Act").click();
     await expect(page.locator("#foes li")).toHaveText(["@普通の宝箱A"]);
     await expect(page.locator("#play-result li")).toHaveCount(0);
 
+    await openName(page, "Search a chest");
     await page.getByRole("group", { name: "Search a chest" }).getByRole("button", { name: "@普通の宝箱A" }).click();
     await expect(page.locator("#play-result li")).toHaveText(["@普通の宝箱A: obtained やくそう."]);
     await expect(page.locator("#foes li")).toHaveText(["@普通の宝箱A: やくそう"]);
@@ -206,11 +207,11 @@ test.describe("Adventure", () => {
     await play(page, run(3, advance), {
       [actionKey]: [ok("run_operation", receipt(4, { blocked_by_status: "paralyze" }), run(4, advance)), ok("run_operation", receipt(5, { blocked_by_status: "petrify" }), run(5, advance))],
     });
-    await page.getByRole("button", { name: "Act" }).click();
+    await inForm(page, "Act").click();
     await expect(page.locator("#play-result li")).toHaveText(["Could not act because of paralysis."]);
     await speakIn(page, "日本語");
     await expect(page.locator("#play-result li")).toHaveText(["麻痺のため行動できなかった"]);
-    await page.getByRole("button", { name: "行動する" }).click();
+    await inForm(page, "行動する").click();
     await expect(page.locator("#play-result li")).toHaveText(["petrifyのため行動できなかった"]); // an unlisted status keeps its id
   });
 
@@ -225,7 +226,7 @@ test.describe("Adventure", () => {
       [contextKey]: { status: 200, json: run(5, advance) },
     });
     const send = async () => {
-      await page.getByRole("button", { name: "Act" }).click();
+      await inForm(page, "Act").click();
       await settled(page);
     };
     await send();
@@ -334,20 +335,23 @@ test.describe("Party", () => {
     await expect(first.getByLabel("Join condition").locator("option")).toHaveText(["", "Beginners", "HP 100 or more"]);
     await first.getByLabel("Party name").fill("たんけん");
     await first.getByLabel("Pace").selectOption({ label: "Brisk" });
-    await first.getByRole("button", { name: "Form a party" }).click();
+    await inForm(first, "Form a party").click();
     await expect(first.locator("#scene-title")).toHaveText("たんけん");
     await expect(first.locator("#members li")).toHaveText(["ゆうしゃ HP 7/11"]);
     await expect(first.getByRole("group", { name: "Remove a member" })).toHaveCount(0); // nobody else to remove
 
     const memberCalls = await enter(second, ally, quest(ally, [row]), [ok("scene_select", {}, selected), ok("party_join", {}, lobby(ally, [leader, ally]))], [{ status: 200, json: run(ally) }]);
+    await openName(second, "Choose");
     await second.getByRole("group", { name: "Choose" }).getByRole("button", { name: "たんけん Hard はじまりの森 [1/4] Beginners ゆうしゃ" }).click();
-    await second.getByRole("button", { name: "Join" }).click();
+    await openName(second, "Join");
+    await inForm(second, "Join").click();
     await expect(second.locator("#members li")).toHaveText(["ゆうしゃ HP 7/11", "なかま HP 9/9"]);
     await expect(second.getByRole("button", { name: "Start the adventure" })).toHaveCount(0);
     await expect(second.getByRole("group", { name: "Remove a member" })).toHaveCount(0);
 
     // The leader sees the new member by GET, may remove only them, and starts.
     await first.locator("#play-reload").click();
+    await openName(first, "Remove a member");
     await expect(first.getByRole("group", { name: "Remove a member" }).getByRole("button")).toHaveText(["なかま"]);
     await first.getByRole("button", { name: "Start the adventure" }).click();
     await expect(first.locator("#scene-title")).toHaveText("はじまりの森 1階");
@@ -372,9 +376,11 @@ test.describe("Party", () => {
   test("a stale lobby keeps the rejection with the refreshed room, and invitations list their candidates", async ({ page }) => {
     const candidates = { message: "招待する相手を選んでください。", candidates: [{ kind: "character", name: "たびびと", color: "#fff", icon_url: "", aura_effect: 0 }] };
     await enter(page, leader, lobby(leader, [leader, ally]), [ok("party_invite", candidates, lobby(leader, [leader, ally])), rejected("PARTY_NOT_MEMBER", lobby(leader, [leader]))]);
-    await page.getByRole("button", { name: "Invite" }).click();
+    await openName(page, "Invite");
+    await inForm(page, "Invite").click();
     await expect(page.locator("#play-result li")).toHaveText(["招待する相手を選んでください。", "たびびと"]);
     await expect(page.locator("#play-result li bdi")).toHaveText(["たびびと"]); // a player name stays isolated
+    await openName(page, "Remove a member");
     await page.getByRole("group", { name: "Remove a member" }).getByRole("button", { name: "なかま" }).click();
     await expect(page.locator("#play-status")).not.toBeEmpty();
     await expect(page.locator("#members li")).toHaveText(["ゆうしゃ HP 7/11"]);

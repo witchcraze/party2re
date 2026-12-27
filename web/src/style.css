@@ -509,6 +509,47 @@
     margin: 0;
   }
 
+  .commands > .goods {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .goods :is(th, td) {
+    padding: 0 var(--s2) 0 0;
+  }
+
+  .goods :is(thead th, .number) {
+    white-space: nowrap;
+  }
+
+  .goods input[type="number"] {
+    width: calc(0.75 * var(--number-width));
+  }
+
+  .goods th > button {
+    width: 100%;
+    text-align: start;
+  }
+
+  .commands fieldset > fieldset {
+    flex-basis: 100%;
+  }
+
+  .commands summary {
+    min-height: var(--tap);
+    align-content: center;
+  }
+
+  /* The place where one already is. */
+  [aria-current="location"] {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  [aria-current="location"]::before {
+    content: "▶ " / "";
+  }
+
   /* Two short forms fit side by side on a phone. */
   .commands > form {
     flex: 1 1 var(--command-width);
@@ -641,6 +682,21 @@
     overflow-y: auto;
   }
 
+  /* Beside the title, whatever else the place shows. */
+  .place {
+    position: relative;
+    min-height: calc(var(--tap) + 2 * var(--s1));
+  }
+
+  .place > h3 {
+    padding-inline-end: calc(2 * var(--tap));
+  }
+
+  .place > button {
+    position: absolute;
+    inset: var(--s1) var(--s2) auto auto;
+  }
+
   .place .row {
     gap: 0 var(--s3);
   }
@@ -722,6 +778,32 @@
     background: var(--band);
   }
 
+  /* The place's own names scroll sideways on a phone; where to go and the rest stay in reach beside them. */
+  .names {
+    display: flex;
+    gap: var(--s2);
+    margin-bottom: var(--s2);
+    padding-bottom: var(--s2);
+    border-bottom: var(--edge-soft);
+  }
+
+  .names > div {
+    display: flex;
+    flex: none;
+    gap: var(--s1);
+  }
+
+  .names > :first-child {
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+  }
+
+  .names button {
+    flex: none;
+    padding: var(--s1) var(--s2);
+  }
+
   /* What fits the text in the box takes the other commands' place. */
   .choices {
     display: none;
@@ -737,9 +819,8 @@
     display: grid;
   }
 
-  .picking > :not(.choices),
-  .asking > :not(.commands),
-  .asking > .commands > :not(.asked) {
+  .picking > :not(.choices, .names, h3),
+  .panel:not(.more) > .aside {
     display: none;
   }
 
@@ -783,6 +864,19 @@
       border-inline-start: var(--edge);
     }
 
+    /* Beside the log every name is in sight. */
+    .names {
+      flex-wrap: wrap;
+    }
+
+    .names > div {
+      flex-wrap: wrap;
+    }
+
+    .names > :first-child {
+      flex: 0 1 auto;
+    }
+
     .menu-open > :is(.place, .talk) {
       display: revert-layer;
     }
@@ -807,7 +901,7 @@
       grid-template-rows: auto auto minmax(var(--log-least), 1fr) minmax(0, var(--low)) auto;
     }
 
-    .place > :not(h3) {
+    .place > :not(h3, button) {
       display: none;
     }
 

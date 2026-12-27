@@ -1057,5 +1057,19 @@
   "error.WISHINGWELL_INVALID_SP": "SPは1以上を指定してください。",
   "error.WISHINGWELL_INVALID_STAT": "上げる能力は最大HP、最大MP、攻撃力、守備力、素早さから選んでください。",
   "error.WISHINGWELL_JOB_MEMORY": "記憶から呼び戻した職業のSPは使えません。",
-  "error.WISHINGWELL_OVER_LEVEL": "特別な強さを持つキャラクターはSPで能力を上げられません。"
+  "error.WISHINGWELL_OVER_LEVEL": "特別な強さを持つキャラクターはSPで能力を上げられません。",
+  "play.more": "そのほか",
+  "play.reload": "更新",
+  "play.several": "まとめて",
+  "play.move.shop": "買い物",
+  "play.move.money": "お金と持ち物",
+  "play.move.quest": "冒険",
+  "play.move.grow": "育成と工房",
+  "play.move.play": "遊び",
+  "play.move.town": "町とギルド",
+  "play.move.home": "自宅",
+  "play.move.other": "そのほか",
+  "action.npc_inspect": "この場の主をしらべる",
+  "action.player_inspect": "プレイヤーをしらべる",
+  "action.scene_home": "家をたずねる"
 }

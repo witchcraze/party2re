@@ -210,6 +210,16 @@ export async function play(page: Page, context: Context, handlers: Handlers = {}
   return calls;
 }
 
+/** Opens a command by its name, which puts its choices or its form in sight. */
+export const openName = (page: Page, name: string) => page.locator("#names").getByRole("button", { name, exact: true }).click();
+/** The opened command's own button; its name in the row above may read the same. */
+export const inForm = (page: Page, name: string) => page.locator("#actions").getByRole("button", { name });
+
+export async function logOut(page: Page): Promise<void> {
+  await openName(page, "More");
+  await page.getByRole("button", { name: "Log out" }).click();
+}
+
 /** Presses a control of the play screen's menu, opening the menu first where the play screen holds it. */
 export async function inMenu(page: Page, act: () => Promise<unknown>): Promise<void> {
   const toggle = page.locator("#menu-toggle");

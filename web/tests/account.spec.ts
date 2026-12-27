@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { count, enterBodies, hero, login, presence, signedIn, stubApi, token, town, type Handlers, type Reply, inMenu, speakIn } from "./support";
+import { count, enterBodies, hero, login, presence, signedIn, stubApi, token, town, type Handlers, type Reply, inMenu, speakIn, logOut, inForm, openName } from "./support";
 
 const context = town();
 
@@ -35,7 +35,7 @@ test("login resolves the sole character and enters it explicitly, keeping the se
   expect(logs.join("\n")).not.toContain(token);
   expect(await page.evaluate(() => (window as { pwned?: unknown }).pwned)).toBeUndefined();
 
-  await page.getByRole("button", { name: "Log out" }).click();
+  await logOut(page);
   await expect(page.getByRole("button", { name: "@Log in" })).toBeVisible();
   expect(calls.find((r) => r.method() === "DELETE")!.headers()["authorization"]).toBe(`Bearer ${token}`);
   expect(count(calls, "GET /api/v1/presence")).toBe(2); // the list returns with the form
@@ -148,7 +148,7 @@ test("a session that ends during a pending logout stays signed out when the logo
   });
   await page.locator("#play-reload").click(); // a read already in flight
   const logout = page.waitForRequest((r) => r.method() === "DELETE");
-  await page.getByRole("button", { name: "Log out" }).click();
+  await logOut(page);
   await logout;
   const ending = page.waitForResponse((r) => r.url().endsWith("/context"));
   endSession();
@@ -181,7 +181,7 @@ test("a deadline read that came due during a failed logout runs once the play vi
     await route.fulfill({ status: 500, json: { error: { code: "INTERNAL_SERVER_ERROR", message: "x" } } });
   });
   const logout = page.waitForRequest((r) => r.method() === "DELETE");
-  await page.getByRole("button", { name: "Log out" }).click();
+  await logOut(page);
   await logout;
   await page.clock.fastForward(15_000); // the action wait and the refresh interval end while the logout is pending
   await expect(page.locator("#timers")).toContainText("Refresh in 0s."); // due, and not restarted by a read
@@ -216,7 +216,7 @@ test("a play read ended by the pending logout itself does not report an expired 
     if (r.url().endsWith("/context")) answered();
   });
   await page.locator("#play-reload").click(); // a read already in flight
-  await page.getByRole("button", { name: "Log out" }).click();
+  await logOut(page);
   await expect(page.getByRole("button", { name: "@Log in" })).toBeVisible();
   await expect(page.locator("#account-status")).toBeEmpty();
 });
@@ -253,7 +253,7 @@ test("a deadline read missed during a failed logout runs once a still-pending pl
   });
   await page.locator("#play-reload").click(); // a read already in flight
   const logout = page.waitForRequest((r) => r.method() === "DELETE");
-  await page.getByRole("button", { name: "Log out" }).click();
+  await logOut(page);
   await logout;
   await page.clock.fastForward(5_000); // the action wait ends while the logout is pending
   failLogout();
@@ -409,7 +409,7 @@ const enterPlay: Reply = { status: 200, json: { success: true, action: "presence
 const issued: Reply = { status: 200, json: { success: true, action: "home_token_issue", result: { secret, created_at: held.created_at }, context: home } };
 /** Opens or closes the play screen's menu, where the token is managed. */
 const menu = (page: Page) => page.locator("#menu-toggle").click();
-const issue = (page: Page) => page.getByRole("button", { name: "Issue API token" }).click();
+const issue = (page: Page) => inForm(page, "Issue API token").click();
 
 test("a token issued at home is revealed once, copied only on request, and cleared on leaving", async ({ page, context: browser }) => {
   await browser.grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -418,7 +418,7 @@ test("a token issued at home is revealed once, copied only on request, and clear
   const calls = await stubApi(page, { ...atHome, "GET /player/token": [metadata(null), metadata(held)], [actions]: [enterPlay, issued, issued, enterPlay] });
   await page.goto("/");
   await login(page, "ゆうしゃ", "");
-  await expect(page.getByRole("button", { name: "Issue API token" })).toBeVisible();
+  await expect(inForm(page, "Issue API token")).toBeVisible();
   await expect(page.locator("#tokens")).toBeHidden(); // nothing to manage until a token is held
 
   await page.getByLabel("Expires (blank for never)").fill("2099-01-02T03:04");
@@ -446,7 +446,7 @@ test("a token issued at home is revealed once, copied only on request, and clear
   await issue(page);
   await expect(page.locator("#token-secret")).toHaveValue(secret);
   await menu(page);
-  await page.getByRole("button", { name: "Log out" }).click();
+  await logOut(page);
   await expect(page.locator("#token-secret")).toHaveValue(""); // leaving drops the secret
   await login(page, "ゆうしゃ", "");
   await menu(page);
@@ -591,11 +591,14 @@ test("logging out is offered beside the scene's commands, asleep or waiting too,
   await page.goto("/");
   await login(page, "ゆうしゃ", "");
   const logout = page.getByRole("region", { name: "Commands" }).getByRole("button", { name: "Log out" });
+  await openName(page, "More");
   await expect(logout).toBeVisible();
   for (const [offered] of observed) {
     const read = page.waitForResponse((r) => r.url().endsWith("/context"));
     await page.locator("#play-reload").click();
     await read;
+    await expect(page.locator("#names").getByRole("button", { name: "More" })).toBeVisible({ visible: offered });
+    if (offered) await openName(page, "More");
     await expect(logout).toBeVisible({ visible: offered });
   }
 });
