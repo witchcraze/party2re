@@ -330,8 +330,8 @@ var narrationRows = map[string]string{
 	"magic_wall":  "tool-15 book-174 gem_counter_magic_1 gem_counter_magic_2",
 	"damage": `tool-41 tool-42 book-222 book-223 book-224 book-225 book-226 book-227 extension-165
 		extension-248 gem_all_atk_1 gem_all_atk_2 gem_all_atk_sky gem_all_breath_1 gem_all_magic_1
-		gem_all_magic_sky gem_atk_1 gem_atk_2 gem_burst_sky gem_cmp_burst gem_crisis_strike
-		gem_magic_atk_1 gem_magic_atk_2 gem_magic_atk_sky gem_mp_burst gem_sky_atk_2`,
+		gem_all_magic_sky gem_atk_1 gem_atk_2 gem_burst_sky gem_crisis_strike
+		gem_magic_atk_1 gem_magic_atk_2 gem_magic_atk_sky gem_sky_atk_2`,
 	"helper_vanish": "tool-72 tool-73 tool-74 tool-216",
 	"calmed":        "tool-75",
 	"stat_up": `tool-76 book-175 book-177 book-179 gem_buff_atk_1 gem_buff_atk_2 gem_buff_def_1 gem_buff_def_2
@@ -355,8 +355,7 @@ var narrationRows = map[string]string{
 	"stat_up stat_up stat_up":  "book-176 book-178",
 	"transformed":              "book-211-copy",
 	"status": `book-228 book-229 book-230 gem_inflict_confusion gem_inflict_paralysis gem_inflict_poison
-		gem_inflict_seal_act gem_inflict_seal_atk gem_inflict_seal_magic gem_inflict_sleep
-		gem_status_cmp_10 gem_status_cmp_3`,
+		gem_inflict_seal_act gem_inflict_seal_atk gem_inflict_seal_magic gem_inflict_sleep`,
 	"healed gentle_light":               "extension-146",
 	"mirror_share healed healed healed": "extension-163",
 	"war_god":                           "extension-200",
@@ -395,7 +394,6 @@ var narrationRows = map[string]string{
 	"light":                     "gem_nullify_phys",
 	"life_offered back_to_life full_recovery": "gem_sacrifice_soul",
 	"damage recoil": "gem_sky_atk_1",
-	"monster_form":  "gem-100-appearance",
 }
 
 // A name that recalls no job rejects the tool's use, which keeps the tool.

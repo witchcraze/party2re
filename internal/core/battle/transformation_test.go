@@ -193,23 +193,6 @@ func TestJobMemoryAndCosmeticReload(t *testing.T) {
 	if !reflect.DeepEqual(s.actor("self").JobHistory, before.actor("self").JobHistory) {
 		t.Fatal("memory changed history")
 	}
-	before = reloadLifetime(t, s)
-	c.MonsterForms[107] = "monster-108"
-	rng := &targetRNG{t: t, draws: []float64{.999}}
-	r, err = s.ApplyTransformation(&c, "gem-100-appearance", "", rng)
-	if err != nil || !r.Applied || s.actor("self").Icon != "mon_108" {
-		t.Fatal(r, err, s)
-	}
-	before.actor("self").Icon, before.actor("self").SpeciesID = "mon_108", "monster-108"
-	if !samePersisted(s, before) {
-		t.Fatal("cosmetic changed combat state", s)
-	}
-	rng.done()
-	s = reloadLifetime(t, s)
-	r, err = s.ApplyTransformation(&c, "gem-100-appearance", "", &targetRNG{t: t, draws: []float64{0}})
-	if err != nil || !r.Applied || s.actor("self").Icon != "assets/images/placeholders/battle/monster-default.svg" {
-		t.Fatal(r, err)
-	}
 }
 
 func TestHatchNPC101UpdatesSpeciesID(t *testing.T) {
@@ -242,28 +225,5 @@ func TestCopyTransformationSyncsSpeciesID(t *testing.T) {
 	}
 	if a.Icon != "mon_712" || a.SpeciesID != "monster-712" {
 		t.Fatalf("after copy: Icon=%q SpeciesID=%q, want mon_712 and monster-712", a.Icon, a.SpeciesID)
-	}
-}
-
-func TestTakeMonsterFormSyncsSpeciesID(t *testing.T) {
-	s, c := transformationFixture()
-	a := s.actor("self")
-	a.SpeciesID = "monster-001"
-	c.MonsterForms[41] = "monster-042"
-
-	r, err := s.ApplyTransformation(&c, "gem-100-appearance", "", &targetRNG{t: t, draws: []float64{41.5 / 108.0}})
-	if err != nil || !r.Applied {
-		t.Fatalf("ApplyTransformation = (%+v, %v), want applied", r, err)
-	}
-	if a.Icon != "mon_042" || a.SpeciesID != "monster-042" {
-		t.Fatalf("after monster form: Icon=%q SpeciesID=%q, want mon_042 and monster-042", a.Icon, a.SpeciesID)
-	}
-
-	r, err = s.ApplyTransformation(&c, "gem-100-appearance", "", &targetRNG{t: t, draws: []float64{0}})
-	if err != nil || !r.Applied {
-		t.Fatalf("ApplyTransformation fallback = (%+v, %v), want applied", r, err)
-	}
-	if a.Icon != "assets/images/placeholders/battle/monster-default.svg" || a.SpeciesID != "" {
-		t.Fatalf("after placeholder fallback: Icon=%q SpeciesID=%q, want placeholder and empty SpeciesID", a.Icon, a.SpeciesID)
 	}
 }

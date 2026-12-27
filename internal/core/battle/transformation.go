@@ -14,11 +14,9 @@ type BattleJobs struct {
 
 // TransformationContext retains the requesting player's appearance, even when
 // a delegated/NPC actor differs. A nil damage hook leaves its callbacks unsupported.
-// MonsterForms holds the species of the 108 equally likely positions; an empty one falls back.
 type TransformationContext struct {
 	EffectContext
 	RequesterIcon, RequesterGender string
-	MonsterForms                   [108]string
 	AreaDamage                     func(TargetContext, float64, CallbackCategory, bool, random.Generator) error
 }
 
@@ -39,7 +37,7 @@ func (s *LifetimeState) ValidateTransformation(c *TransformationContext, id, tar
 	}
 	a := s.actor(c.ActorID)
 	switch id {
-	case "job-36-copy", "book-211-copy", "tool-214-copy", "gem-100-appearance", "job-300-form", "job-300-tune":
+	case "job-36-copy", "book-211-copy", "tool-214-copy", "job-300-form", "job-300-tune":
 		return nil
 	case "tool-168-memory":
 		if targetID != a.Jobs.JobID && targetID != a.Jobs.OldJobID {
@@ -71,7 +69,7 @@ func (s *LifetimeState) ValidateTransformation(c *TransformationContext, id, tar
 
 // ApplyTransformation reconstructs the concrete copy/form/memory callbacks at
 // _skill.cgi:173–217,700–724,2944–2964,6278–6292,6593–6610,7465–7532;
-// _data.cgi:1716–1748,1888–1912,2188–2193. Costs belong to the invoking owner:
+// _data.cgi:1716–1748,1888–1912. Costs belong to the invoking owner:
 // ordinary, random/delegated and custom invocations have different debit rules.
 func (s *LifetimeState) ApplyTransformation(c *TransformationContext, id, targetID string, rng random.Generator) (TransformationResult, error) {
 	r := TransformationResult{}
@@ -84,9 +82,6 @@ func (s *LifetimeState) ApplyTransformation(c *TransformationContext, id, target
 		return s.copyParticipant(c, id, targetID, rng)
 	case "tool-168-memory":
 		r.Applied = s.recallJob(a, targetID)
-	case "gem-100-appearance":
-		s.takeMonsterForm(a, c.MonsterForms[int(rng.Float64()*108)])
-		r.Applied = true
 	case "job-82-form", "job-300-form":
 		from, to := "job-82", "job-300"
 		if id == "job-300-form" {
@@ -144,11 +139,6 @@ func (s *LifetimeState) recallJob(a *LifetimeActor, jobID string) bool {
 	a.Jobs.OldJobID, a.Jobs.OldSP = jobID, *sp
 	s.Narrate(Narration{Kind: NarrateJobMemory, Actor: a.ID, Job: jobID})
 	return true
-}
-
-func (s *LifetimeState) takeMonsterForm(a *LifetimeActor, speciesID string) {
-	a.Icon, a.SpeciesID = MonsterAppearance(speciesID), speciesID
-	s.Narrate(Narration{Kind: NarrateMonsterForm, Actor: a.ID})
 }
 
 // MonsterAppearance names a species' image by asset ID, mon_<number>

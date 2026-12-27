@@ -104,8 +104,6 @@ func (s *LifetimeState) record(id string) *LifetimeActor {
 
 // EndProcessing is operation-local typed work, never part of LifetimeState.
 // Only the valid tagged darkness debit is supported at the referenced revision.
-// Bare CODE gems101/102 and enclosing closures must fail whole-entry admission;
-// there is no supported queued _risk callback to repair or execute here.
 type EndProcessing struct {
 	DarknessDebit      *int
 	ImmediateRiskCalls int

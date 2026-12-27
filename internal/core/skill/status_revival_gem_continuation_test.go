@@ -101,7 +101,7 @@ func TestStatusGemChanceBoundaries(t *testing.T) {
 	}
 }
 
-func TestCureGemStatusCMP(t *testing.T) {
+func TestCureGemClearsStatusBeforeFollowingSlot(t *testing.T) {
 	for _, tc := range []struct{ id, status string }{
 		{"gem_cure_poison", corebattle.StatusPoison}, {"gem_cure_poison", corebattle.StatusVirulentPoison},
 		{"gem_cure_paralysis", corebattle.StatusParalyze}, {"gem_cure_sleep", corebattle.StatusSleep},
@@ -111,12 +111,12 @@ func TestCureGemStatusCMP(t *testing.T) {
 	} {
 		t.Run(tc.id+tc.status, func(t *testing.T) {
 			s, revival, d := revivalRegistryFixture()
-			s.Actors[0].Status, s.Actors[0].CMP = corebattle.StatusEffect(tc.status), 10
+			s.Actors[0].Status = corebattle.StatusEffect(tc.status)
 			c := corebattle.StatusContext{EffectContext: corebattle.EffectContext{TargetContext: revival.TargetContext}}
 			d.RegisterStatuses(&c, nil)
-			d.RegisterResources(&corebattle.DamageContext{})
+			d.RegisterDefenseGems()
 			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"self", "tail"}}
-			ops, err := d.InvocationAction(&s, &f, []string{tc.id, "gem_status_cmp_3"}, noArithmeticDraws{t})
+			ops, err := d.InvocationAction(&s, &f, []string{tc.id, "gem_guard_1"}, noArithmeticDraws{t})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -124,7 +124,7 @@ func TestCureGemStatusCMP(t *testing.T) {
 			if tc.status == corebattle.StatusConfusion {
 				draws = append(draws, 0)
 			}
-			if err = s.ApplyInvocations(&f, d.Invocations, ops, &damageGemDraws{t: t, draws: draws}); err != nil || s.Actors[0].CMP != 10 || s.Actors[0].Status != "" {
+			if err = s.ApplyInvocations(&f, d.Invocations, ops, &damageGemDraws{t: t, draws: draws}); err != nil || s.Actors[0].Status != "" || s.Actors[0].Temporary != corebattle.TemporaryDefense {
 				t.Fatal(err, s)
 			}
 		})
@@ -146,7 +146,7 @@ func TestStatusRevivalGemFrozenReloadAndRebuiltPorts(t *testing.T) {
 			Arguments []string
 			Ops       []corebattle.CallbackInvocation
 			Draws     []float64
-		}{s, rc.TargetContext, []string{"fallen", "tail"}, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "gem_sacrifice_soul"}, {Kind: "entry", EntryID: "gem_inflict_poison"}, {Kind: "entry", EntryID: "gem_status_cmp_3"}}, []float64{0, .8, 0, .59999}}
+		}{s, rc.TargetContext, []string{"fallen", "tail"}, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "gem_sacrifice_soul"}, {Kind: "entry", EntryID: "gem_inflict_poison"}, {Kind: "entry", EntryID: "gem_debuff_mp"}}, []float64{0, .8, 0, .59999}}
 		data, err := json.Marshal(input)
 		if err != nil {
 			t.Fatal(err)

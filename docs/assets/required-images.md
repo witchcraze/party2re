@@ -112,9 +112,7 @@ overrides. Missing art uses an available placeholder rather than a broken URL.
   existing references, or provide resolver
   aliases when replacing the art. Changing an illustration must not change
   job79's appearance-dependent callback or invalidate saved runs.
-- Follow-up: The asset manifest (#654, #729) will replace this art and say which
-  of gem100's 108 candidates, `mon_001`–`mon_108`, exist. Missing ones use the
-  fallback without changing the uniform draw or rerolling persisted outcomes.
+- Follow-up: The asset manifest (#654, #729) will replace this art.
 
 ### IMG-006: Job — Temporary Gender-Specific Appearances
 

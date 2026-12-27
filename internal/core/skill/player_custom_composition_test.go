@@ -103,12 +103,3 @@ func TestPlayerCustomSacrificeRevivalAndLateCost(t *testing.T) {
 		}
 	}
 }
-
-func TestPlayerCustomCMPBurstChargesAfterInternalWrite(t *testing.T) {
-	s, c, d := playerCustomFixture([3]string{"gem_cmp_burst", "", ""}, 7)
-	d.RegisterResources(c)
-	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-	if err := d.ApplyPlayerCustomAction(&s, &f, nil, &damageGemDraws{t: t, draws: []float64{0}}); err != nil || s.Actors[0].CMP != 0 || s.Actors[1].HP != 717 {
-		t.Fatal(err, s)
-	}
-}

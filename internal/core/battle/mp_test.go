@@ -101,8 +101,6 @@ func TestResourceBodiesAndReload(t *testing.T) {
 		{"gem_mp_heal_sky_2", "enemy", 94, 90, 90, 91, []float64{0}},
 		{"gem_drain_mp_sky", "enemy", 20, 90, 72, 18, []float64{0}},
 		{"gem_debuff_mp", "enemy", 3, 90, 72, 18, nil},
-		{"gem_mp_burst", "enemy", 0, 90, 90, 4, []float64{0}},
-		{"gem_cmp_burst", "enemy", 3, 1, 90, 283, []float64{0}},
 		{"job-50-entry-5", "ally", 3, 90, 90, 46, []float64{0}},
 	} {
 		t.Run(tc.id, func(t *testing.T) {
@@ -123,11 +121,7 @@ func TestResourceBodiesAndReload(t *testing.T) {
 					t.Fatal(s)
 				}
 			}
-			if tc.id == "gem_mp_burst" || tc.id == "gem_cmp_burst" {
-				if s.actor("enemy").HP != 1000-tc.amount {
-					t.Fatal(s)
-				}
-			} else if s.actor("enemy").HP != 1000 {
+			if s.actor("enemy").HP != 1000 {
 				t.Fatal("MP operation changed HP")
 			}
 			rng.done()
@@ -142,34 +136,6 @@ func TestResourceBodiesAndReload(t *testing.T) {
 				t.Fatal(err, loaded)
 			}
 		})
-	}
-}
-
-func TestResourceStatusCMPBoundaries(t *testing.T) {
-	for _, id := range []string{"gem_status_cmp_3", "gem_status_cmp_10"} {
-		for _, status := range []string{"", StatusPoison} {
-			for _, cmp := range []int{0, 2, 3, 9, 10} {
-				s, c := damageFixture()
-				a := s.actor("self")
-				a.Status, a.CMP = StatusEffect(status), cmp
-				debit := 3
-				if id == "gem_status_cmp_10" {
-					debit = 10
-				}
-				want := cmp
-				for range 2 {
-					if status != "" {
-						want = max(0, want-debit)
-					}
-					if _, err := s.ApplyResource(&c, id, "", &targetRNG{t: t}); err != nil {
-						t.Fatal(err)
-					}
-					if a.CMP != want || string(a.Status) != status {
-						t.Fatal(id, cmp, status, *a)
-					}
-				}
-			}
-		}
 	}
 }
 
@@ -247,30 +213,6 @@ func TestResourceTargetResourcesAndNoEffectTails(t *testing.T) {
 			t.Fatal(tmp, err, *target)
 		}
 		rng.done()
-	}
-	for _, id := range []string{"gem_mp_burst", "gem_cmp_burst"} {
-		s, c := damageFixture()
-		c.EnemyIDs = nil
-		// The empty roster must still cover all opposing actors for this context.
-		s.Actors = s.Actors[:3]
-		s.actor("self").MP, s.actor("self").CMP = 20, 20
-		_, err := s.ApplyResource(&c, id, "", &targetRNG{t: t})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if id == "gem_mp_burst" && s.actor("self").MP != 0 {
-			t.Fatal(s)
-		}
-		if id == "gem_cmp_burst" {
-			if s.actor("self").CMP != 1 {
-				t.Fatal(s)
-			}
-			s.actor("self").CMP-- // Late enclosing cost, after the intrinsic assignment.
-			loaded := reloadLifetime(t, s)
-			if loaded.actor("self").CMP != 0 {
-				t.Fatal(loaded)
-			}
-		}
 	}
 }
 

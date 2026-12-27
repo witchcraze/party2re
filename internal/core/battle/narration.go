@@ -110,7 +110,6 @@ const (
 	NarrateHelperFailed  NarrationKind = "helper_failed"
 	NarrateEnemyAppeared NarrationKind = "enemy_appeared"
 	NarrateNothing       NarrationKind = "nothing"
-	NarrateMonsterForm   NarrationKind = "monster_form"
 	NarrateScrollImage   NarrationKind = "scroll_image"
 	NarrateFormFailed    NarrationKind = "form_failed"
 	NarrateTransformed   NarrationKind = "transformed" // Actor becomes Target.

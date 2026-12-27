@@ -88,7 +88,7 @@ func (d *BattleDefinitions) RegisterGemCallbacks(shared PlayerCallbackContexts, 
 	d.RegisterDamageGems(damage)
 	d.RegisterRecoveryStatGems(&damage.EffectContext)
 	d.RegisterDefenseGems()
-	d.RegisterSummonAppearanceGems(shared.Roster, shared.Transformations)
+	d.RegisterSummonAppearanceGems(shared.Roster)
 	d.RegisterNonJobInvocations()
 }
 

@@ -121,7 +121,6 @@ var runNarrationTemplates = map[corebattle.NarrationKind]string{
 	corebattle.NarrateHelperFailed:   "{target}を呼び出せなかった…",
 	corebattle.NarrateEnemyAppeared:  "{target}が姿を現した！",
 	corebattle.NarrateNothing:        "何も起こらなかった。",
-	corebattle.NarrateMonsterForm:    "{actor}は魔物の姿に変わった！",
 	corebattle.NarrateScrollImage:    "{item}の表面に{target}の姿が浮かび上がった！ ",
 	corebattle.NarrateFormFailed:     "姿を変えることはできなかった。",
 	corebattle.NarrateTransformed:    "{actor}は{target}の姿に変わった！",
