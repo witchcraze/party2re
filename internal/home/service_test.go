@@ -1348,3 +1348,46 @@ func TestService_SendLetterExcludesSoftBannedRecipient(t *testing.T) {
 		t.Fatalf("storage failure SendLetter err = %v, want %v", err, storageErr)
 	}
 }
+
+func TestService_TalkToCompanionExcludesSoftBannedOwner(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	bannedAt := time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC)
+	chars := &mockCharReader{chars: map[string]corecharacter.Character{
+		"active": {ID: "active", PlayerID: "p-active", Name: "Active"},
+		"banned": {ID: "banned", PlayerID: "p-banned", Name: "Banned"},
+		"orphan": {ID: "orphan", PlayerID: "p-orphan", Name: "Orphan"},
+	}}
+	players := &stubHomePlayerReader{players: map[string]coreplayer.Player{
+		"p-active": {ID: "p-active"},
+		"p-banned": {ID: "p-banned", BannedAt: &bannedAt},
+	}}
+	repo := newMockHomeRepo(chars.chars)
+	repo.phrases["active"] = []CompanionPhrase{{ID: "ph-1", CharacterID: "active", Phrase: "hi"}}
+	svc, err := newHomeTestService(repo, chars, WithPlayerReader(players))
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc.SetHomePetReader(&mockPetReader{pets: map[string][]HomePet{
+		"active": {{ID: "pet-1", CustomName: "Slime"}},
+		"banned": {{ID: "pet-2", CustomName: "Goblin"}},
+		"orphan": {{ID: "pet-3", CustomName: "Bat"}},
+	}})
+
+	res, err := svc.TalkToCompanion(ctx, "active", 1)
+	if err != nil || res.PetName != "Slime" || res.Phrase != "hi" {
+		t.Fatalf("active TalkToCompanion = (%+v, %v), want (Slime/hi, nil)", res, err)
+	}
+
+	for _, id := range []string{"banned", "orphan"} {
+		if _, err := svc.TalkToCompanion(ctx, id, 1); !errors.Is(err, ErrCharacterNotFound) {
+			t.Fatalf("%s TalkToCompanion err = %v, want ErrCharacterNotFound", id, err)
+		}
+	}
+
+	storageErr := errors.New("player db unavailable")
+	players.err = storageErr
+	if _, err := svc.TalkToCompanion(ctx, "active", 1); !errors.Is(err, storageErr) {
+		t.Fatalf("storage failure TalkToCompanion err = %v, want %v", err, storageErr)
+	}
+}
