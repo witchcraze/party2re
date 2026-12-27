@@ -4,12 +4,11 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
-DB_NAME="${PARTY2_DB_NAME:-party2}"
-
-# The container expands its own credentials, so COMPOSE_FILE can select any stack.
+# The container expands its own credentials and database name, so COMPOSE_FILE can select any stack.
 run_mariadb() {
     docker compose exec -T mariadb sh -c \
-        'exec mariadb -h 127.0.0.1 -u "$MARIADB_USER" -p"$MARIADB_PASSWORD" "$@"' sh "$DB_NAME" "$@"
+        'db=${1:-${MARIADB_DATABASE:-party2}}; shift; exec mariadb -h 127.0.0.1 -u "$MARIADB_USER" -p"$MARIADB_PASSWORD" "$db" "$@"' \
+        sh "${PARTY2_DB_NAME:-}" "$@"
 }
 
 echo "==> Ensuring services are healthy..."
