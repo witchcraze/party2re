@@ -2406,3 +2406,56 @@ func TestContest_SettlementVoteAndEntryStress_DatabaseIntegration(t *testing.T) 
 		}
 	}
 }
+
+// A server killed mid-settlement leaves its action Processing, which no worker runs again.
+func TestContestSettlementResumesAfterKill(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	_, contestRepo, charRepo, txProvider := contestIntegrationDB(t)
+	queue := scheduling.NewValkeyRepository(testutil.OpenIsolatedValkey(t, "party2:test:contest:"))
+	now := time.Now().UTC().Truncate(time.Second)
+	ended := contest.ContestRound{Round: 1, Status: contest.StatusPreparing, StartTime: now.Add(-48 * time.Hour), EndTime: now.Add(-time.Hour), CreatedAt: now, UpdatedAt: now}
+	if err := contestRepo.SaveRound(ctx, ended); err != nil {
+		t.Fatal(err)
+	}
+	killed := core_scheduling.ScheduledAction{ID: contest.SettlementActionID(1, ended.EndTime) + ":killed", ActorID: contest.ContestSettlementActorID, ActionType: contest.ActionTypeContestSettlement, ExecuteAt: ended.EndTime, State: core_scheduling.StatePending}
+	if err := queue.Schedule(ctx, killed); err != nil {
+		t.Fatal(err)
+	}
+	killed.State = core_scheduling.StateProcessing
+	if err := queue.Save(ctx, killed); err != nil {
+		t.Fatal(err)
+	}
+	svc, err := contest.NewService(charRepo, contestRepo, contest.WithTransactionProvider(txProvider), contest.WithServiceScheduler(scheduling.NewService(queue)), contest.WithNowFunc(func() time.Time { return now }))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Startup reserves only, so it must not fail or settle.
+	if err := svc.ReconcileSettlementSchedule(ctx); err != nil {
+		t.Fatal(err)
+	}
+	handler := contest.NewContestSettlementHandler(svc)
+	want := now.Add(contest.ContestCycleDays * 24 * time.Hour) // no entries: postponed once
+	for range 3 {
+		if err := handler.Reconcile(ctx); err != nil {
+			t.Fatal(err)
+		}
+		round, err := contestRepo.GetRoundByNumber(ctx, 1)
+		if err != nil || !round.EndTime.Equal(want) {
+			t.Fatalf("round ends %v, %v; want %v", round.EndTime, err, want)
+		}
+		actions, err := queue.FindPendingByActorID(ctx, contest.ContestSettlementActorID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var next int
+		for _, a := range actions {
+			if a.State == core_scheduling.StatePending && a.ExecuteAt.Equal(want) {
+				next++
+			}
+		}
+		if next != 1 {
+			t.Fatalf("want one reservation of the next settlement, got %+v", actions)
+		}
+	}
+}

@@ -2,7 +2,6 @@ package lottery
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"sync"
 	"time"
@@ -49,35 +48,45 @@ func NewDrawHandler(service *Service, opts ...DrawOption) *DrawHandler {
 	return h
 }
 
-// Handle executes the takarakuji drawing logic and schedules the next round.
+// Handle treats the action only as a wake-up: the round in SQL decides whether a draw is due.
 func (h *DrawHandler) Handle(ctx context.Context, action core_scheduling.ScheduledAction) error {
 	now := h.service.now()
 	if action.ExecuteAt.After(now) {
 		now = action.ExecuteAt
 	}
-	result, err := h.service.DrawTakarakuji(ctx, now)
-	if errors.Is(err, ErrNotReadyToDraw) || errors.Is(err, ErrAlreadyDrawn) {
-		return h.Reconcile(ctx)
-	}
-	if err != nil {
-		return err
-	}
-
-	h.reconcileMu.Lock()
-	defer h.reconcileMu.Unlock()
-	return h.scheduleRound(ctx, result.NextRound)
+	return h.reconcile(ctx, now)
 }
 
-// Reconcile restores the current SQL round's reservation without executing a draw.
+// Reconcile draws an overdue round and restores the current one's reservation on every worker tick,
+// so a reservation that a killed server left Processing cannot stop the draws.
 func (h *DrawHandler) Reconcile(ctx context.Context) error {
-	if h.scheduler == nil {
-		return nil
-	}
+	return h.reconcile(ctx, h.service.now())
+}
+
+// Reserve only restores the current round's reservation, so startup never depends on a draw.
+func (h *DrawHandler) Reserve(ctx context.Context) error {
 	h.reconcileMu.Lock()
 	defer h.reconcileMu.Unlock()
 	round, err := h.service.getOrCreateActiveRound(ctx, h.service.now())
 	if err != nil {
 		return err
+	}
+	return h.scheduleRound(ctx, round)
+}
+
+func (h *DrawHandler) reconcile(ctx context.Context, now time.Time) error {
+	h.reconcileMu.Lock()
+	defer h.reconcileMu.Unlock()
+	round, err := h.service.getOrCreateActiveRound(ctx, now)
+	if err != nil {
+		return err
+	}
+	if !now.Before(round.DrawDate) {
+		result, err := h.service.DrawTakarakuji(ctx, now)
+		if err != nil {
+			return err
+		}
+		round = result.NextRound
 	}
 	return h.scheduleRound(ctx, round)
 }

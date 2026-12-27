@@ -57,7 +57,9 @@ A new Cache row must meet the [adoption criteria](../development/testing.md#71-v
   invalid payloads and storage errors. The separate worker lock coordinates dispatch.
 - **Processing.** An unfinished payload stays discoverable by actor even when
   separated from the execution queue. Lock expiry leaves the feature outcome
-  uncertain, so Processing requires owner reconciliation.
+  uncertain, so Processing requires owner reconciliation: the owner decides
+  from SQL whether the work is still due, never from the reservation. A killed
+  server's record stays, but blocks no later run.
 - **Terminal recovery.** Persist the outcome and restore queue discovery before
   destructive cleanup. Keep the original retention deadline across retries.
   The worker finalizes queued terminal records without redispatching the feature
