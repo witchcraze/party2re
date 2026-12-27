@@ -3,6 +3,7 @@ package battle_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"testing"
 
@@ -16,12 +17,29 @@ import (
 	"github.com/witchcraze/party2re/internal/economy"
 )
 
+type failingCharacterRead struct {
+	battle.CharacterRepository
+	err error
+}
+
+func (r failingCharacterRead) FindByID(context.Context, string) (corecharacter.Character, error) {
+	return corecharacter.Character{}, r.err
+}
+
+func (r failingCharacterRead) FindByIDForUpdate(context.Context, string) (corecharacter.Character, error) {
+	return corecharacter.Character{}, r.err
+}
+
 type failingInventoryRead struct {
 	battle.InventoryRepository
 	err error
 }
 
 func (r failingInventoryRead) FindByCharacterID(context.Context, string) (coreinventory.Inventory, error) {
+	return coreinventory.Inventory{}, r.err
+}
+
+func (r failingInventoryRead) FindByCharacterIDForUpdate(context.Context, string) (coreinventory.Inventory, error) {
 	return coreinventory.Inventory{}, r.err
 }
 
@@ -96,6 +114,124 @@ func TestParticipantRepositoryReads(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestBuildParticipantCharacterReadErrors(t *testing.T) {
+	storageErr := errors.New("connection refused")
+	cases := []struct {
+		name         string
+		repoErr      error
+		wantErr      error
+		wantNotFound bool
+	}{
+		{"not found", corecharacter.ErrNotFound, battle.ErrCharacterNotFound, true},
+		{"wrapped not found", fmt.Errorf("load character: %w", corecharacter.ErrNotFound), battle.ErrCharacterNotFound, true},
+		{"storage error", storageErr, storageErr, false},
+		{"canceled", context.Canceled, context.Canceled, false},
+	}
+
+	for _, entry := range []string{"participant", "current HP"} {
+		for _, tc := range cases {
+			t.Run(entry+"/"+tc.name, func(t *testing.T) {
+				svc := newService(t, battle.WithCharacterRepository(failingCharacterRead{newMockCharRepo(), tc.repoErr}))
+				ctx := context.Background()
+				var p corebattle.Participant
+				var err error
+				if entry == "participant" {
+					p, err = svc.BuildParticipant(ctx, "hero")
+				} else {
+					p, err = svc.BuildParticipantWithCurrentHP(ctx, "hero", 10)
+				}
+				if !errors.Is(err, tc.wantErr) {
+					t.Fatalf("error=%v, want %v", err, tc.wantErr)
+				}
+				if errors.Is(err, battle.ErrCharacterNotFound) != tc.wantNotFound {
+					t.Fatalf("errors.Is(err, ErrCharacterNotFound)=%v, want %v (err=%v)", errors.Is(err, battle.ErrCharacterNotFound), tc.wantNotFound, err)
+				}
+				if !reflect.DeepEqual(p, corebattle.Participant{}) {
+					t.Fatalf("failed read returned a participant: %+v", p)
+				}
+			})
+		}
+	}
+}
+
+func TestPostBattleCharacterReadErrors(t *testing.T) {
+	storageErr := errors.New("connection refused")
+	cases := []struct {
+		name         string
+		repoErr      error
+		wantErr      error
+		wantNotFound bool
+	}{
+		{"not found", corecharacter.ErrNotFound, battle.ErrCharacterNotFound, true},
+		{"wrapped not found", fmt.Errorf("lock character: %w", corecharacter.ErrNotFound), battle.ErrCharacterNotFound, true},
+		{"storage error", storageErr, storageErr, false},
+		{"canceled", context.Canceled, context.Canceled, false},
+	}
+
+	for _, ids := range [][]string{{"hero"}, {"hero", "member"}} {
+		route := "single provider"
+		if len(ids) > 1 {
+			route = "multi provider"
+		}
+		for _, tc := range cases {
+			t.Run(route+"/"+tc.name, func(t *testing.T) {
+				chars := newMockCharRepo()
+				chars.characters["hero"] = corecharacter.Character{ID: "hero", Stats: corecharacter.Stats{HP: 100, MaxHP: 100}}
+				svc := newService(t,
+					battle.WithCharacterRepository(failingCharacterRead{chars, tc.repoErr}),
+					battle.WithInventoryRepository(newMockInvRepo()),
+					battle.WithTransactionProvider(&mockTxProvider{}),
+				)
+				_, err := svc.ApplyPostBattleResult(context.Background(), battle.ApplyPostBattleRequest{
+					CharacterIDs: ids,
+					BattleResult: corebattle.PartyBattleResult{RemainingHP: map[string]int{"hero": 5, "member": 10}},
+				})
+				if !errors.Is(err, tc.wantErr) {
+					t.Fatalf("error=%v, want %v", err, tc.wantErr)
+				}
+				if errors.Is(err, battle.ErrCharacterNotFound) != tc.wantNotFound {
+					t.Fatalf("errors.Is(err, ErrCharacterNotFound)=%v, want %v (err=%v)", errors.Is(err, battle.ErrCharacterNotFound), tc.wantNotFound, err)
+				}
+				if chars.characters["hero"].Stats.HP != 100 {
+					t.Fatalf("HP=%d, want 100", chars.characters["hero"].Stats.HP)
+				}
+			})
+		}
+	}
+}
+
+func TestPostBattleInventoryReadErrors(t *testing.T) {
+	storageErr := errors.New("lock wait timeout")
+	for _, tc := range []struct {
+		name string
+		err  error
+	}{
+		{"storage error", storageErr},
+		{"canceled", context.Canceled},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			chars, invs := newMockCharRepo(), newMockInvRepo()
+			chars.characters["hero"] = corecharacter.Character{ID: "hero", Stats: corecharacter.Stats{HP: 100, MaxHP: 100}}
+			chars.characters["member"] = corecharacter.Character{ID: "member", Stats: corecharacter.Stats{HP: 80, MaxHP: 80}}
+			svc := newService(t,
+				battle.WithCharacterRepository(chars),
+				battle.WithInventoryRepository(failingInventoryRead{invs, tc.err}),
+				battle.WithTransactionProvider(&mockTxProvider{}),
+			)
+			_, err := svc.ApplyPostBattleResult(context.Background(), battle.ApplyPostBattleRequest{
+				CharacterIDs: []string{"hero", "member"},
+				BattleResult: corebattle.PartyBattleResult{RemainingHP: map[string]int{"hero": 5, "member": 10}},
+			})
+			if !errors.Is(err, tc.err) {
+				t.Fatalf("error=%v, want %v", err, tc.err)
+			}
+			if chars.characters["hero"].Stats.HP != 100 {
+				t.Fatalf("HP=%d, want 100", chars.characters["hero"].Stats.HP)
+			}
+		})
 	}
 }
 

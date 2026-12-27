@@ -2,6 +2,7 @@ package battle
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
@@ -43,7 +44,10 @@ func (s *Service) BuildParticipant(ctx context.Context, characterID string) (cor
 
 	char, err := s.charRepo.FindByID(ctx, charID)
 	if err != nil {
-		return corebattle.Participant{}, ErrCharacterNotFound
+		if errors.Is(err, corecharacter.ErrNotFound) {
+			return corebattle.Participant{}, ErrCharacterNotFound
+		}
+		return corebattle.Participant{}, err
 	}
 	p, _, err := s.buildParticipantFromCharacter(ctx, char)
 	return p, err
