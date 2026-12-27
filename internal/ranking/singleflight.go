@@ -1,13 +1,17 @@
 package ranking
 
 import (
+	"context"
 	"sync"
+	"time"
 )
 
+const singleflightLoadTimeout = 10 * time.Second
+
 type call struct {
-	wg  sync.WaitGroup
-	val any
-	err error
+	done chan struct{}
+	val  any
+	err  error
 }
 
 type group struct {
@@ -15,27 +19,38 @@ type group struct {
 	m  map[string]*call
 }
 
-func (g *group) Do(key string, fn func() (any, error)) (any, error) {
+func (g *group) Do(ctx context.Context, key string, fn func(context.Context) (any, error)) (any, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
 	g.mu.Lock()
 	if g.m == nil {
 		g.m = make(map[string]*call)
 	}
-	if c, ok := g.m[key]; ok {
-		g.mu.Unlock()
-		c.wg.Wait()
-		return c.val, c.err
+	c, ok := g.m[key]
+	if !ok {
+		c = &call{done: make(chan struct{})}
+		g.m[key] = c
+		// Detach from the leader's cancellation so one client disconnecting cannot fail concurrent followers.
+		loadCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), singleflightLoadTimeout)
+		go func() {
+			defer func() {
+				cancel()
+				g.mu.Lock()
+				delete(g.m, key)
+				g.mu.Unlock()
+				close(c.done)
+			}()
+			c.val, c.err = fn(loadCtx)
+		}()
 	}
-	c := new(call)
-	c.wg.Add(1)
-	g.m[key] = c
 	g.mu.Unlock()
 
-	c.val, c.err = fn()
-	c.wg.Done()
-
-	g.mu.Lock()
-	delete(g.m, key)
-	g.mu.Unlock()
-
-	return c.val, c.err
+	select {
+	case <-c.done:
+		return c.val, c.err
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }
