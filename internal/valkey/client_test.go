@@ -61,6 +61,9 @@ func TestConfig_ToClientOption(t *testing.T) {
 	if opts.Dialer.Timeout != 10*time.Second {
 		t.Errorf("expected Dialer.Timeout 10s, got %v", opts.Dialer.Timeout)
 	}
+	if !opts.DisableRetry {
+		t.Error("expected DisableRetry, got unbounded read retries")
+	}
 }
 
 func TestConfigFromEnvironment(t *testing.T) {
