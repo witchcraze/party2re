@@ -16,6 +16,7 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/player"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type crossedMailboxRepo struct {
@@ -73,7 +74,7 @@ func TestAccountDeletionCrossedMailboxLocks(t *testing.T) {
 				deletedB: make(chan struct{}), release: make(chan struct{})}
 			threadB := make(chan int64, 1)
 			tx := database.NewTransactionProvider(f.db)
-			chars, err := character.NewService(r, character.WithTransactionProvider(tx),
+			chars, err := character.NewService(r, character.WithTransactionProvider(tx), character.WithTransactionRunner(txtest.UnusedRunner{}),
 				character.WithCleanupHook(character.CleanupHookFunc(func(ctx context.Context, ids ...string) error {
 					if err := f.guilds.RemoveFromGuilds(ctx, ids...); err != nil {
 						return err

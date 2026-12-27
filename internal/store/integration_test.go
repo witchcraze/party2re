@@ -134,7 +134,7 @@ func newStoreDBFixture(t *testing.T) *storeDBFixture {
 
 func (f *storeDBFixture) service() *store.Service {
 	tx := database.NewTransactionProvider(f.db)
-	return store.NewService(
+	svc, err := store.NewService(
 		f.repo,
 		f.chars,
 		f.depots,
@@ -147,6 +147,10 @@ func (f *storeDBFixture) service() *store.Service {
 		store.WithGuildPoints(f.guildPoints),
 		store.WithDeliveryService(f.delivery),
 	)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return svc
 }
 
 func TestStoreBuildBuyAndTrade_Integration(t *testing.T) {
@@ -646,11 +650,14 @@ func TestStoreSingleCharWalletRollback_Integration(t *testing.T) {
 			t.Fatal(err)
 		}
 		failingCol := &mockCollectionRecorder{catalog: f.catalog, err: sentinel}
-		svc := store.NewService(f.repo, f.chars, f.depots, f.catalog, tx,
+		svc, err := store.NewService(f.repo, f.chars, f.depots, f.catalog, tx,
 			store.WithInventoryRepository(f.invs),
 			store.WithTransactionRunner(runner),
 			store.WithCollectionRecorder(failingCol),
 		)
+		if err != nil {
+			t.Fatal(err)
+		}
 		if _, err := svc.BuyCostumeItem(ctx, char.ID, 44); !errors.Is(err, sentinel) {
 			t.Fatalf("BuyCostumeItem err = %v, want %v", err, sentinel)
 		}
@@ -690,10 +697,13 @@ func TestStoreSingleCharWalletRollback_Integration(t *testing.T) {
 		if err := f.invs.Save(ctx, inv); err != nil {
 			t.Fatal(err)
 		}
-		svc := store.NewService(f.repo, f.chars, failingDepotSaveRepo{f.depots, sentinel}, f.catalog, tx,
+		svc, err := store.NewService(f.repo, f.chars, failingDepotSaveRepo{f.depots, sentinel}, f.catalog, tx,
 			store.WithInventoryRepository(f.invs),
 			store.WithTransactionRunner(runner),
 		)
+		if err != nil {
+			t.Fatal(err)
+		}
 		if _, err := svc.BuyCostumeItem(ctx, char.ID, 44); !errors.Is(err, sentinel) {
 			t.Fatalf("BuyCostumeItem depot failure err = %v, want %v", err, sentinel)
 		}
@@ -711,10 +721,13 @@ func TestStoreSingleCharWalletRollback_Integration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		svc := store.NewService(f.repo, f.chars, f.depots, f.catalog, tx,
+		svc, err := store.NewService(f.repo, f.chars, f.depots, f.catalog, tx,
 			store.WithTransactionRunner(runner),
 			store.WithHomeWallpaperRepository(failingHomeWallpaperRepo{err: sentinel}),
 		)
+		if err != nil {
+			t.Fatal(err)
+		}
 		if _, err := svc.BuyHomeWallpaper(ctx, char.ID, "goods"); !errors.Is(err, sentinel) {
 			t.Fatalf("BuyHomeWallpaper err = %v, want %v", err, sentinel)
 		}
@@ -735,9 +748,12 @@ func TestStoreSingleCharWalletRollback_Integration(t *testing.T) {
 		if _, err := f.service().BuildStore(ctx, char.ID, "town1", "001"); err != nil {
 			t.Fatal(err)
 		}
-		svc := store.NewService(failingStoreSaveRepo{f.repo, sentinel}, f.chars, f.depots, f.catalog, tx,
+		svc, err := store.NewService(failingStoreSaveRepo{f.repo, sentinel}, f.chars, f.depots, f.catalog, tx,
 			store.WithTransactionRunner(runner),
 		)
+		if err != nil {
+			t.Fatal(err)
+		}
 		if err := svc.ChangeWallpaper(ctx, char.ID, "casino"); !errors.Is(err, sentinel) {
 			t.Fatalf("ChangeWallpaper err = %v, want %v", err, sentinel)
 		}

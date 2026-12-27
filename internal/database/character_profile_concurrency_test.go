@@ -10,6 +10,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type interceptingProfileRepo struct {
@@ -84,6 +85,7 @@ func TestCharacterService_ConcurrentProfilePatch_DisjointFields(t *testing.T) {
 	svc1, err := character.NewService(charRepo,
 		character.WithProfileRepository(interceptingRepo),
 		character.WithTransactionProvider(txProvider),
+		character.WithTransactionRunner(txtest.UnusedRunner{}),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -91,6 +93,7 @@ func TestCharacterService_ConcurrentProfilePatch_DisjointFields(t *testing.T) {
 
 	svc2, err := character.NewService(charRepo,
 		character.WithTransactionProvider(txProvider),
+		character.WithTransactionRunner(txtest.UnusedRunner{}),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -209,6 +212,7 @@ func TestCharacterService_ConcurrentFirstProfileCreation(t *testing.T) {
 	svc1, err := character.NewService(charRepo,
 		character.WithProfileRepository(interceptingRepo),
 		character.WithTransactionProvider(txProvider),
+		character.WithTransactionRunner(txtest.UnusedRunner{}),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -216,6 +220,7 @@ func TestCharacterService_ConcurrentFirstProfileCreation(t *testing.T) {
 
 	svc2, err := character.NewService(charRepo,
 		character.WithTransactionProvider(txProvider),
+		character.WithTransactionRunner(txtest.UnusedRunner{}),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -294,7 +299,7 @@ func TestCharacterService_ProfileUpdate_StorageErrorAndCorruptJSON(t *testing.T)
 	}
 	txProvider := NewTransactionProvider(db)
 
-	svc, err := character.NewService(charRepo, character.WithTransactionProvider(txProvider))
+	svc, err := character.NewService(charRepo, character.WithTransactionProvider(txProvider), character.WithTransactionRunner(txtest.UnusedRunner{}))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -122,7 +122,10 @@ func NewService(
 	itemCatalog ItemCatalog,
 	txProvider TransactionProvider,
 	opts ...Option,
-) *Service {
+) (*Service, error) {
+	if txProvider == nil {
+		return nil, errors.New("transaction provider is nil")
+	}
 	s := &Service{
 		repo:        repo,
 		charRepo:    charRepo,
@@ -132,10 +135,15 @@ func NewService(
 		nowFunc:     time.Now,
 	}
 	for _, opt := range opts {
-		opt(s)
+		if opt != nil {
+			opt(s)
+		}
+	}
+	if s.txRunner == nil {
+		return nil, errors.New("transaction runner is nil")
 	}
 	s.wireCostumeClaimChecker()
-	return s
+	return s, nil
 }
 
 func (s *Service) wireCostumeClaimChecker() {

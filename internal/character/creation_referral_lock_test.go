@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 // guardedRecipientRepository models the actor-mutation guard on the primary repository.
@@ -31,6 +32,7 @@ func TestService_CreateWithOptionsLocksPassiveReferrerWithoutActorGuard(t *testi
 	delivered := 0
 	service, err := NewService(guardedRecipientRepository{mockRepository: raw, err: guardErr},
 		WithTransactionProvider(&mockTransactionProvider{}),
+		WithTransactionRunner(txtest.UnusedRunner{}),
 		WithReferralDelivery(func(context.Context, string, corecharacter.Character) error {
 			delivered++
 			return nil

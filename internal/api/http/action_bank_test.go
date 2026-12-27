@@ -519,7 +519,7 @@ func TestBankGatewayRealCharacterServiceProfileReadFailure(t *testing.T) {
 		},
 	}
 
-	realCharService, err := character.NewService(charRepo, character.WithProfileRepository(profileRepo), character.WithTransactionProvider(txtest.Passthrough{}))
+	realCharService, err := character.NewService(charRepo, character.WithProfileRepository(profileRepo), character.WithTransactionProvider(txtest.Passthrough{}), character.WithTransactionRunner(txtest.UnusedRunner{}))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -14,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/player"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type nopSessionRepo struct{}
@@ -54,7 +55,7 @@ func TestPlayerRegistration_ConcurrentStress_MariaDB(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	chars, err := character.NewService(repo, character.WithTransactionProvider(txProvider))
+	chars, err := character.NewService(repo, character.WithTransactionProvider(txProvider), character.WithTransactionRunner(txtest.UnusedRunner{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +134,7 @@ func TestPlayerRegistration_SystemPrincipalExcludedFromLimit_MariaDB(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	chars, err := character.NewService(charRepo, character.WithTransactionProvider(txProvider))
+	chars, err := character.NewService(charRepo, character.WithTransactionProvider(txProvider), character.WithTransactionRunner(txtest.UnusedRunner{}))
 	if err != nil {
 		t.Fatal(err)
 	}

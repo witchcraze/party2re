@@ -12,6 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/store"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 // townCountRendezvous holds each builder after its count so that, without the town
@@ -77,7 +78,10 @@ func TestStoreTownCapacitySerializesBuilders(t *testing.T) {
 	}
 	rendezvous := &townCountRendezvous{StoreRepository: repo, both: make(chan struct{})}
 	gp := &guildPointLog{awarded: map[string]int{}}
-	svc := store.NewService(rendezvous, chars, depots, items, database.NewTransactionProvider(db), store.WithGuildPoints(gp))
+	svc, err := store.NewService(rendezvous, chars, depots, items, database.NewTransactionProvider(db), store.WithTransactionRunner(txtest.UnusedRunner{}), store.WithGuildPoints(gp))
+	if err != nil {
+		t.Fatal(err)
+	}
 	now := time.Now().UTC()
 	// Nine active stores plus an expired one, which must not count.
 	for i := range store.MaxTownStores {

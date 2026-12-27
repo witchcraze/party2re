@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/store"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type storeNameFixture struct {
@@ -44,7 +45,10 @@ func newStoreNameFixture(t *testing.T) *storeNameFixture {
 		t.Fatal(err)
 	}
 	now := time.Now().UTC().Truncate(time.Second)
-	svc := store.NewService(repo, chars, nil, nil, database.NewTransactionProvider(db), store.WithGuildPoints(gp))
+	svc, err := store.NewService(repo, chars, nil, nil, database.NewTransactionProvider(db), store.WithTransactionRunner(txtest.UnusedRunner{}), store.WithGuildPoints(gp))
+	if err != nil {
+		t.Fatal(err)
+	}
 	return &storeNameFixture{ctx: ctx, db: db, repo: repo, chars: chars, svc: svc, now: now}
 }
 
@@ -164,7 +168,10 @@ func TestStoreNameConcurrentClaims(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			f.svc = store.NewService(rendezvous, f.chars, nil, nil, database.NewTransactionProvider(f.db), store.WithGuildPoints(gp))
+			f.svc, err = store.NewService(rendezvous, f.chars, nil, nil, database.NewTransactionProvider(f.db), store.WithTransactionRunner(txtest.UnusedRunner{}), store.WithGuildPoints(gp))
+			if err != nil {
+				t.Fatal(err)
+			}
 			var actors [2]store.Store
 			var ops [2]func() error
 			for i, op := range pair {
@@ -279,7 +286,10 @@ func TestStoreNameFailuresRollBack(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				svc := store.NewService(repo, f.chars, nil, nil, database.NewTransactionProvider(f.db), store.WithGuildPoints(gp))
+				svc, err := store.NewService(repo, f.chars, nil, nil, database.NewTransactionProvider(f.db), store.WithTransactionRunner(txtest.UnusedRunner{}), store.WithGuildPoints(gp))
+				if err != nil {
+					t.Fatal(err)
+				}
 				if op == "rebuild" {
 					_, err = svc.BuildStore(f.ctx, actor.CharacterID, "town2", "005")
 				} else {

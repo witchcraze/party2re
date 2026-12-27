@@ -25,6 +25,7 @@ import (
 	"github.com/witchcraze/party2re/internal/notification"
 	"github.com/witchcraze/party2re/internal/store"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 const bookDefinition = "item-058"
@@ -172,7 +173,7 @@ func newBookFixture(t *testing.T, fail bookFailures) *bookFixture {
 	f := &bookFixture{
 		db: db,
 		costume: &bookCostume{
-			store: store.NewService(nil, nil, nil, nil, nil, store.WithCostumeRepository(repo)),
+			store: mustNewHomeTestStore(t, repo),
 			repo:  repo,
 			fail:  fail.appearance,
 		},
@@ -204,6 +205,7 @@ func newBookFixture(t *testing.T, fail bookFailures) *bookFixture {
 	tx := database.NewTransactionProvider(db)
 	chars, err := character.NewService(failingProfiles{f.charRepo, fail.profileSave},
 		character.WithTransactionProvider(tx),
+		character.WithTransactionRunner(txtest.UnusedRunner{}),
 		character.WithNewsPublisher(news.PublishLine))
 	if err != nil {
 		t.Fatal(err)
@@ -973,4 +975,13 @@ func TestItemAppearance_CommitErrorSkipsRollbackAndPropagatesError(t *testing.T)
 		t.Fatalf("committed SQL state unexpected: message=%q held=%v news=%d err=%v",
 			st.LoginMessage, f.held(t, c, "depot", bookID), f.newsCount(t, c), err)
 	}
+}
+
+func mustNewHomeTestStore(t *testing.T, repo costume.Repository) *store.Service {
+	t.Helper()
+	svc, err := store.NewService(nil, nil, nil, nil, txtest.Passthrough{}, store.WithTransactionRunner(txtest.UnusedRunner{}), store.WithCostumeRepository(repo))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return svc
 }

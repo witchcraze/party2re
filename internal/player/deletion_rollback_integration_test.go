@@ -20,6 +20,7 @@ import (
 	"github.com/witchcraze/party2re/internal/notification"
 	"github.com/witchcraze/party2re/internal/player"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 var errInjected = errors.New("injected deletion failure")
@@ -139,7 +140,7 @@ func newDeletionFixtureWithDB(t *testing.T, db *sql.DB) *deletionFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.charSvc, err = character.NewService(f.chars, character.WithTransactionProvider(tx),
+	f.charSvc, err = character.NewService(f.chars, character.WithTransactionProvider(tx), character.WithTransactionRunner(txtest.UnusedRunner{}),
 		character.WithCleanupHook(character.CleanupHookFunc(f.guilds.RemoveFromGuilds)))
 	if err != nil {
 		t.Fatal(err)

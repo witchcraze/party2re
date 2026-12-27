@@ -21,6 +21,7 @@ import (
 	"github.com/witchcraze/party2re/internal/store"
 	"github.com/witchcraze/party2re/internal/tavern"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type noPresence struct{}
@@ -1078,16 +1079,24 @@ func TestSleepWake_CycleConsistency(t *testing.T) {
 
 		skippedTimer := &failingRenewTimer{Service: timers}
 
-		storeSvc1 := store.NewService(
-			nil, nil, nil, nil, nil,
+		storeSvc1, err := store.NewService(
+			nil, nil, nil, nil, txtest.Passthrough{},
+			store.WithTransactionRunner(txtest.UnusedRunner{}),
 			store.WithTimer(skippedTimer),
 			store.WithCostumeRepository(costumeRepo),
 		)
-		storeSvc2 := store.NewService(
-			nil, nil, nil, nil, nil,
+		if err != nil {
+			t.Fatal(err)
+		}
+		storeSvc2, err := store.NewService(
+			nil, nil, nil, nil, txtest.Passthrough{},
+			store.WithTransactionRunner(txtest.UnusedRunner{}),
 			store.WithTimer(timers),
 			store.WithCostumeRepository(costumeRepo),
 		)
+		if err != nil {
+			t.Fatal(err)
+		}
 
 		svc1, err := home.NewService(
 			homeRepo,

@@ -56,6 +56,7 @@ func TestService_SoftBannedExcludedFromProfileTrajectoryAndReferral(t *testing.T
 	svc, err := character.NewService(
 		&bannedCharRepo{chars: repo.chars},
 		character.WithTransactionProvider(txtest.Passthrough{}),
+		character.WithTransactionRunner(txtest.UnusedRunner{}),
 		character.WithMemoryRepository(memories),
 		character.WithPlayerReader(players),
 		character.WithReferralDelivery(func(_ context.Context, referrerID string, _ corecharacter.Character) error {
@@ -117,6 +118,7 @@ func TestService_SoftBannedExcludedFromProfileTrajectoryAndReferral(t *testing.T
 	failingSvc, err := character.NewService(
 		&bannedCharRepo{chars: repo.chars},
 		character.WithTransactionProvider(txtest.Passthrough{}),
+		character.WithTransactionRunner(txtest.UnusedRunner{}),
 		character.WithMemoryRepository(memories),
 		character.WithPlayerReader(stubPlayerReader{err: storageErr}),
 		character.WithReferralDelivery(func(context.Context, string, corecharacter.Character) error {

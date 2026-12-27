@@ -74,7 +74,9 @@ func wireApp(
 	}
 	player.WithPlaceLeave(soc.placeMembers.Leave)(core.playerService)
 	player.WithCharacterStateCleaner(characterStateCleaner(core.navigation, soc.timer, costume.NewValkeyCostumeRepository(valkeyClient)))(core.playerService)
-	econ.initStore(core, soc.guildRepo, soc.timer, valkeyClient, storeDelivery{soc.delivery})
+	if err := econ.initStore(core, soc.guildRepo, soc.timer, valkeyClient, storeDelivery{soc.delivery}); err != nil {
+		return nil, err
+	}
 	misc, err := newMiscServices(db, core, soc, econ, valkeyClient)
 	if err != nil {
 		return nil, err
