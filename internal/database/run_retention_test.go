@@ -795,6 +795,7 @@ func TestRetireDisposedRunsDoesNotLockUnrelatedRows(t *testing.T) {
 	release := make(chan struct{})
 	holderDone := make(chan error, 1)
 	go func() {
+		defer close(holderDone)
 		holderDone <- RunInTx(t.Context(), db, func(txCtx context.Context) error {
 			e := ExecutorFromContext(txCtx, db)
 			var id string
