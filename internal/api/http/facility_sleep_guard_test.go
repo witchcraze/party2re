@@ -70,7 +70,13 @@ func setupFacilitySleepGuardTestWithError(t *testing.T, sleepStatus home.SleepSt
 		&stubShopService{},
 		apihttp.WithHome(mockHome),
 		apihttp.WithBank(&stubBankService{}),
-		apihttp.WithPlayerContext(playercontext.NewService(readers, readers, timertest.NewMemoryService(), apihttp.StandingIn("town"), apihttp.WithTestSleepStatus(mockHome))),
+		apihttp.WithPlayerContext(playercontext.NewService(readers, readers, timertest.NewMemoryService(), apihttp.StandingIn("town", func() []string {
+			ids := make([]string, len(facilitySleepGuardCases))
+			for i, tc := range facilitySleepGuardCases {
+				ids[i] = tc.name
+			}
+			return ids
+		}()...), apihttp.WithTestSleepStatus(mockHome))),
 		apihttp.WithJob(&stubJobService{}),
 		apihttp.WithDepot(&stubDepotService{}),
 		apihttp.WithContest(&stubContestService{}),
@@ -85,9 +91,6 @@ func setupFacilitySleepGuardTestWithError(t *testing.T, sleepStatus home.SleepSt
 		t.Fatalf("failed to create handler: %v", err)
 	}
 
-	for _, tc := range facilitySleepGuardCases {
-		apihttp.AdmitInTown(h, tc.name)
-	}
 	return h.Router()
 }
 

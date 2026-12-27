@@ -131,3 +131,169 @@ func TestDefaultScenesPanicsOnMissingProvider(t *testing.T) {
 		})
 	}
 }
+
+func TestDefaultScenesAdmitCommandsViaQueryAndAdmitCommandWithoutHTTP(t *testing.T) {
+	ctx := context.Background()
+	p := testSceneProviders()
+	p.ShopTypes = []string{"weapon", "item", "accessory"}
+	p.HomeOwned = func(_ context.Context, actorID, ownerID string) (bool, error) {
+		return actorID == ownerID, nil
+	}
+	p.StoreOwned = func(_ context.Context, actorID, storeID string) (bool, error) {
+		return storeID == "mine", nil
+	}
+
+	r := &queryReaders{
+		character: character.Character{ID: "hero", PlayerID: "owner", Money: 1000, Stats: character.Stats{HP: 10}},
+		ctx:       ctx,
+	}
+	store := &navigationStore{}
+	svc := NewService(r, r, r,
+		WithNavigation(store, DefaultScenes(p)...),
+		WithGodVisitForfeit(func(context.Context, string) error { return nil }),
+		WithEntryEffects(EntryEffects{
+			ClaimAlchemy:  func(context.Context, string) (any, error) { return nil, nil },
+			OpenOwnRecord: func(context.Context, string, string) (any, error) { return nil, nil },
+			Log:           &entryLog{},
+		}),
+	)
+
+	cases := []struct {
+		name      string
+		selection Selection
+		admit     []string
+		reject    []string
+	}{
+		{
+			name:      "bank facility with place log and npc",
+			selection: Selection{Destination: "bank"},
+			admit:     []string{"bank_deposit", "bank_withdraw", "place_say", "npc_talk"},
+			reject:    []string{"alchemy_synthesize", "home_color"},
+		},
+		{
+			name:      "home visitor subject",
+			selection: Selection{Destination: "home", Subject: Subject{Kind: "home", ID: "other"}},
+			admit:     []string{"home_sleep", "place_say", "npc_talk"},
+			reject:    []string{"home_color", "home_letter_send"},
+		},
+		{
+			name:      "home owner subject",
+			selection: Selection{Destination: "home", Subject: Subject{Kind: "home", ID: "hero"}},
+			admit:     []string{"home_sleep", "home_color", "place_say", "npc_talk"},
+			reject:    []string{"bank_deposit"},
+		},
+		{
+			name:      "home_profile visitor does not fall back to owner actions",
+			selection: Selection{Destination: "home_profile", Subject: Subject{Kind: "home", ID: "other"}},
+			reject:    []string{"home_profile_update", "place_say"},
+		},
+		{
+			name:      "home_profile owner",
+			selection: Selection{Destination: "home_profile", Subject: Subject{Kind: "home", ID: "hero"}},
+			admit:     []string{"home_profile_update"},
+			reject:    []string{"place_say"},
+		},
+		{
+			name:      "town district without npc",
+			selection: Selection{Destination: "town1"},
+			admit:     []string{"house_build", "store_build", "place_say"},
+			reject:    []string{"npc_talk", "store_buy", "store_rename"},
+		},
+		{
+			name:      "store visitor subject",
+			selection: Selection{Destination: "town1", Subject: Subject{Kind: "store", ID: "peer"}},
+			admit:     []string{"store_buy", "store_trade", "place_say"},
+			reject:    []string{"store_rename", "house_build", "npc_talk"},
+		},
+		{
+			name:      "store owner subject",
+			selection: Selection{Destination: "town1", Subject: Subject{Kind: "store", ID: "mine"}},
+			admit:     []string{"store_rename", "store_list_gold", "place_say"},
+			reject:    []string{"store_buy", "house_build", "npc_talk"},
+		},
+		{
+			name:      "item shop facility vs selected subject",
+			selection: Selection{Destination: "shop_item", Subject: Subject{Kind: "item", ID: "item-001"}},
+			admit:     []string{"shop_purchase", "shop_secretshop", "npc_talk"},
+			reject:    []string{"shop_batch_purchase", "shop_synthesize"},
+		},
+		{
+			name:      "accessory shop",
+			selection: Selection{Destination: "shop_accessory"},
+			admit:     []string{"shop_purchase", "shop_sell", "shop_synthesize", "npc_talk"},
+			reject:    []string{"shop_batch_purchase", "shop_secretshop"},
+		},
+		{
+			name:      "quest without npc",
+			selection: Selection{Destination: "quest"},
+			admit:     []string{"adventure_start", "place_say"},
+			reject:    []string{"npc_talk", "party_join"},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			store.selection = tc.selection
+			got, err := svc.Query(ctx, "hero", "owner")
+			if err != nil {
+				t.Fatalf("Query: %v", err)
+			}
+			for _, id := range tc.admit {
+				if !slices.Contains(got.AvailableActions, id) {
+					t.Errorf("Query missing %s in %v", id, got.AvailableActions)
+				}
+				if _, err := svc.AdmitCommand(ctx, CommandAdmissionRequest{Action: id, Current: got}); err != nil {
+					t.Errorf("AdmitCommand(%s) rejected: %v", id, err)
+				}
+			}
+			for _, id := range tc.reject {
+				if slices.Contains(got.AvailableActions, id) {
+					t.Errorf("Query unexpectedly admitted %s", id)
+				}
+				if _, err := svc.AdmitCommand(ctx, CommandAdmissionRequest{Action: id, Current: got}); err == nil {
+					t.Errorf("AdmitCommand(%s) unexpectedly succeeded", id)
+				}
+			}
+		})
+	}
+}
+
+func TestDefaultScenesCoversAllLocationBoundGatewayCommands(t *testing.T) {
+	p := testSceneProviders()
+	p.ShopTypes = []string{"weapon", "armor", "accessory", "item"}
+	admitted := []string{}
+	for _, d := range DefaultScenes(p) {
+		admitted = append(admitted, d.Actions...)
+		admitted = append(admitted, d.SubjectActions...)
+		admitted = append(admitted, d.OwnedSubjectActions...)
+	}
+	for _, def := range DefaultCatalog {
+		if def.OperationID != "executeCharacterAction" || !def.RequiredGates.Has(GateLocationCheck) || def.ActivityKind != "" || def.Category == "navigation" || def.ID == "home_wake" {
+			continue
+		}
+		if !slices.Contains(admitted, def.ID) {
+			t.Errorf("%s is admitted by no DefaultScenes entry", def.ID)
+		}
+	}
+}
+
+func TestWithNavigationPanicsOnInvalidSceneAction(t *testing.T) {
+	cases := map[string]SceneDefinition{
+		"unknown":     {ID: LocationTown, Actions: []string{"no_such_action"}},
+		"non-gated":   {ID: LocationTown, Actions: []string{"rescue_request"}},
+		"activity":    {ID: LocationTown, Actions: []string{"party_leave"}},
+		"navigation":  {ID: LocationTown, Actions: []string{"scene_enter"}},
+		"bad subject": {ID: LocationTown, SubjectActions: []string{"scene_enter"}},
+		"bad owned":   {ID: LocationTown, OwnedSubjectActions: []string{"no_such_action"}},
+	}
+	for name, def := range cases {
+		t.Run(name, func(t *testing.T) {
+			defer func() {
+				if recover() == nil {
+					t.Fatalf("expected panic for %s", name)
+				}
+			}()
+			NewService(nil, nil, nil, WithNavigation(&navigationStore{}, def))
+		})
+	}
+}

@@ -257,7 +257,7 @@ func TestPartyKickSetsActionWaitAndQuestPlaceLog(t *testing.T) {
 	nav := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "quest"}}
 	pc := playercontext.NewService(f, f, waits,
 		playercontext.WithActionWait(waits, playercontext.DefaultActionWait),
-		playercontext.WithNavigation(nav,
+		testNavigation(nav,
 			playercontext.SceneDefinition{ID: "town", Pageable: true},
 			playercontext.SceneDefinition{ID: "quest", Parent: "town", SubjectKind: "party", Pageable: true,
 				SubjectAvailable: func(ctx context.Context, _, target string) (bool, error) {
@@ -482,7 +482,7 @@ func TestPartyJoinPreservesAppliedMembershipWhenRosterRefreshFails(t *testing.T)
 	}
 	pc := playercontext.NewService(f, f, waits,
 		playercontext.WithActionWait(waits, playercontext.DefaultActionWait),
-		playercontext.WithNavigation(nav,
+		testNavigation(nav,
 			playercontext.SceneDefinition{ID: "town", Pageable: true},
 			playercontext.SceneDefinition{ID: "quest", Parent: "town", SubjectKind: "party", Pageable: true,
 				SubjectAvailable: func(ctx context.Context, _, target string) (bool, error) {
@@ -873,7 +873,7 @@ func TestPartyCreateAndJoinBusyActorVsHandedOffLobby(t *testing.T) {
 
 	nav := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "quest"}}
 	pc := playercontext.NewService(f, f, waits,
-		playercontext.WithNavigation(nav,
+		testNavigation(nav,
 			playercontext.SceneDefinition{ID: "town", Pageable: true},
 			playercontext.SceneDefinition{ID: "quest", Parent: "town", SubjectKind: "party", Pageable: true,
 				SubjectAvailable: func(ctx context.Context, _, target string) (bool, error) {

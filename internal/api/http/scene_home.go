@@ -113,7 +113,7 @@ func (h *Handler) homeMailboxSceneData(ctx context.Context, r playercontext.Resu
 var (
 	// Legacy ＠ねる rests in the home being visited ($m{home}); only one's own
 	// home registers the living actions (home.cgi:26-42,73-105).
-	homeFacility = facility{title: "自宅", commands: homeOwnerCommands, subjectCommands: []string{"home_sleep"}, ownedSubjectCommands: homeOwnerCommands,
+	homeFacility = facility{title: "自宅",
 		read: (*Handler).homeSceneData, npc: &npcProfile{talk: homeTalk}, placeLog: true,
 		present: func(_ *Handler, _ context.Context, _ playercontext.Result, data any) scenePresentation {
 			view := data.(HomeSceneData).View
@@ -124,9 +124,8 @@ var (
 			}
 			return p
 		}}
-	homeOwnerCommands  = []string{"home_sleep", "home_color", "home_item_use", "home_phrase_teach", "home_phrase_forget", "home_notice_ack", "home_letter_send", "home_token_issue"}
-	homeInboxFacility  = facility{title: "受信箱", commands: []string{"home_letter_read", "home_letter_delete"}, read: (*Handler).homeMailboxSceneData, present: homeMailboxPresentation}
-	homeOutboxFacility = facility{title: "送信箱", commands: []string{"home_letter_delete"}, read: (*Handler).homeMailboxSceneData, present: homeMailboxPresentation}
+	homeInboxFacility  = facility{title: "受信箱", read: (*Handler).homeMailboxSceneData, present: homeMailboxPresentation}
+	homeOutboxFacility = facility{title: "送信箱", read: (*Handler).homeMailboxSceneData, present: homeMailboxPresentation}
 )
 
 func homeMailboxPresentation(_ *Handler, _ context.Context, _ playercontext.Result, data any) scenePresentation {

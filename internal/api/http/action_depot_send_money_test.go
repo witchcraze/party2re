@@ -48,7 +48,7 @@ func depotSendMoneyRouterWith(t *testing.T, pcOpts []func(*playercontext.Service
 	f := &depotSendMoneyFixture{depotSaleFixture: &depotSaleFixture{depotExpansionFixture: &depotExpansionFixture{gatewayFixture: newGatewayFixture(t), dep: depot.Depot{CharacterID: "hero", Capacity: 10}}}}
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "depot"}}
 	timers := timertest.NewMemoryService()
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, append([]func(*playercontext.Service){playercontext.WithNavigation(store,
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, append([]func(*playercontext.Service){testNavigation(store,
 		playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "depot", Parent: "town", Pageable: true}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}, playercontext.SceneDefinition{ID: "auction", Parent: "town"})}, pcOpts...)...)
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, append([]Option{WithDepot(f), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}, opts...)...)
 	if err != nil {

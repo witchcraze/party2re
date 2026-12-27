@@ -16,7 +16,7 @@ type HomeImageService interface {
 
 // ＠いめーじ is registered only in one's own home after the image unlock
 // (home.cgi:87,104-106); the scene's CanEnter applies that unlock.
-var homeImageFacility = facility{title: "イメージ", commands: []string{"home_image_update"}, read: (*Handler).homeImageSceneData}
+var homeImageFacility = facility{title: "イメージ", read: (*Handler).homeImageSceneData}
 
 type HomeImageEffect struct {
 	ID   int    `json:"id"`

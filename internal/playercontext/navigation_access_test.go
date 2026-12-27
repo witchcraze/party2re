@@ -159,9 +159,10 @@ func TestOwnedSubjectAdmitsOwnerActionsAndPropagatesReadFailure(t *testing.T) {
 	var ownerErr error
 	s := NewService(r, r, r, WithNavigation(store, SceneDefinition{ID: "town"},
 		SceneDefinition{ID: "district", Parent: "town", SubjectKind: "store",
-			SubjectAvailable: func(context.Context, string, string) (bool, error) { return true, nil },
-			SubjectOwned:     func(_ context.Context, _, target string) (bool, error) { return target == "mine", ownerErr }}))
-	s.AdmitSceneActions("district", nil, []string{"store_buy"}, []string{"store_rename"})
+			SubjectAvailable:    func(context.Context, string, string) (bool, error) { return true, nil },
+			SubjectOwned:        func(_ context.Context, _, target string) (bool, error) { return target == "mine", ownerErr },
+			SubjectActions:      []string{"store_buy"},
+			OwnedSubjectActions: []string{"store_rename"}}))
 	for subject, want := range map[string]string{"mine": "store_rename", "peer": "store_buy"} {
 		store.selection.Subject.ID = subject
 		got, err := s.Query(r.ctx, "hero", "owner")

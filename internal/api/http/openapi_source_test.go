@@ -23,7 +23,7 @@ type offer struct {
 func commandOffers(spec map[string]any) map[string][]offer {
 	offers := map[string][]offer{}
 	for _, id := range FacilityIDs() {
-		f := facilities[id]
+		actions, subjectActions, ownedSubjectActions := playercontext.DefaultSceneActions(id)
 		add := func(commands []string, kind string, subject playercontext.Subject) {
 			bound := playercontext.SelectionBoundParams(playercontext.Selection{Destination: id, Subject: subject}, "actor")
 			for _, command := range commands {
@@ -31,11 +31,11 @@ func commandOffers(spec map[string]any) map[string][]offer {
 			}
 		}
 		selected := playercontext.Subject{Kind: "subject", ID: "selected"}
-		add(f.commands, "facility", playercontext.Subject{})
-		add(f.subjectCommands, "subject", selected)
-		add(f.ownedSubjectCommands, "subject", selected)
-		if f.subjectCommands == nil && openapitest.HasScene(spec, "subject", id) {
-			add(f.commands, "subject", selected)
+		add(actions, "facility", playercontext.Subject{})
+		add(subjectActions, "subject", selected)
+		add(ownedSubjectActions, "subject", selected)
+		if subjectActions == nil && openapitest.HasScene(spec, "subject", id) {
+			add(actions, "subject", selected)
 		}
 	}
 	for _, def := range playercontext.DefaultCatalog {

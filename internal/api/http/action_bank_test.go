@@ -110,14 +110,13 @@ func (r bankGatewayRepository) Withdraw(ctx context.Context, actorID string, amo
 
 func (f *bankGatewayFixture) router(timers playercontext.TimerReader) http.Handler {
 	opts := []Option{
-		WithPlayerContext(playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, StandingIn("town"), WithTestSleepStatus(f.gatewayFixture))),
+		WithPlayerContext(playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, StandingIn("town", allDefaultSceneActions("bank")...), WithTestSleepStatus(f.gatewayFixture))),
 		WithBank(f), func(h *Handler) { h.homes = f.gatewayFixture },
 	}
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, opts...)
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	AdmitInTown(h, bankFacility.commands...)
 	return h.Router()
 }
 

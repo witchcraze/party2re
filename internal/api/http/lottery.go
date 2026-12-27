@@ -238,9 +238,9 @@ func lotteryRejection(err error) (int, ErrorDetail) {
 }
 
 var (
-	lotteryFacility = facility{title: "福引所", commands: []string{"lottery_raffle"}, read: (*Handler).lotterySceneData, placeLog: true,
+	lotteryFacility = facility{title: "福引所", read: (*Handler).lotterySceneData, placeLog: true,
 		npc: &npcProfile{name: "@フクスケ", wordsOf: lotteryWords, inspect: "{name}は福引券の束に目を留めた。\n@フクスケ「あっ、それは数えてる途中！ 触らないでね」"}}
-	takarakujiFacility = facility{title: "宝くじ屋", commands: []string{"takarakuji_buy"}, read: (*Handler).takarakujiSceneData, placeLog: true,
+	takarakujiFacility = facility{title: "宝くじ屋", read: (*Handler).takarakujiSceneData, placeLog: true,
 		npc: &npcProfile{name: lottery.TakarakujiNPCName, wordsOf: takarakujiWords}}
 )
 

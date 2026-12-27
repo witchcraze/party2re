@@ -46,7 +46,7 @@ func TestActiveScenesOverrideSelectionAndNeverMutate(t *testing.T) {
 				}
 				return facts, readErr
 			}
-			pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}), playercontext.WithActivities(read))
+			pc := playercontext.NewService(f, f, timertest.NewMemoryService(), testNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}), playercontext.WithActivities(read))
 			opts := []Option{WithPlayerContext(pc)}
 			if kind == "casino" {
 				opts = append(opts, WithCasino(&casinoActivityProjection{view: &casino.RoomView{
@@ -246,13 +246,12 @@ func TestConfirmedRoomEntrySurvivesSelectionFailure(t *testing.T) {
 	f := newGatewayFixture(t)
 	store := &gatewayNavigationStore{}
 	facts := []playercontext.Activity{}
-	pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithNavigation(store, playercontext.SceneDefinition{ID: "town"}), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return facts, nil }))
+	pc := playercontext.NewService(f, f, timertest.NewMemoryService(), testNavigation(store, playercontext.SceneDefinition{ID: "town", Actions: []string{"pvp_create"}}), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return facts, nil }))
 	f.afterExecute = func() {
 		facts = []playercontext.Activity{{Kind: "pvp", ID: "room", Role: "leader", Phase: "recruiting", Actions: []string{"pvp_team", "pvp_leave"}}}
 		store.loadErr = errors.New("selector failed")
 	}
 	router := f.router("pvp_create", timertest.NewMemoryService(), WithPlayerContext(pc))
-	pc.AdmitSceneActions("town", []string{"pvp_create"}, nil, nil)
 	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"pvp_create","params":{"name":"Test","bet":10}}`, nil)
 	var observed PlayerContextResponse
 	if err := json.Unmarshal(raw["context"], &observed); err != nil {

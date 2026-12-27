@@ -19,12 +19,8 @@ var errSceneUnregistered = errors.New("scene is not registered")
 // perform a gameplay mutation or return a partial observation after a required
 // read fails. A nil read offers the controls-only selection view.
 type facility struct {
-	title    string
-	commands []string
-	// subjectCommands replace commands while a subject is selected, and
-	// ownedSubjectCommands replace those for a subject the actor owns.
-	subjectCommands, ownedSubjectCommands []string
-	read                                  func(*Handler, context.Context, playercontext.Result) (any, error)
+	title string
+	read  func(*Handler, context.Context, playercontext.Result) (any, error)
 	// present only adjusts display facts; it cannot admit commands.
 	present      func(*Handler, context.Context, playercontext.Result, any) scenePresentation
 	controlsOnly bool
@@ -145,22 +141,6 @@ func (h *Handler) registerScenes(service *playercontext.Service) {
 			continue // observing it fails with errSceneUnregistered
 		}
 		adapter := sceneAdapter{definition: definition, facility: f}
-		var shared []string
-		if f.placeLog {
-			shared = append(shared, "place_say", "place_whisper", "place_screenshot")
-		}
-		if f.npc != nil {
-			shared = append(shared, "npc_talk", "npc_inspect")
-		}
-		var subject, owned []string
-		// Clone keeps an empty non-nil list from falling back to commands.
-		if f.subjectCommands != nil {
-			subject = append(slices.Clone(f.subjectCommands), shared...)
-		}
-		if f.ownedSubjectCommands != nil {
-			owned = append(slices.Clone(f.ownedSubjectCommands), shared...)
-		}
-		service.AdmitSceneActions(definition.ID, slices.Concat(f.commands, shared), subject, owned)
 		adapter.read = func(_ context.Context, _ playercontext.Result) (any, error) {
 			return SelectionSceneData{Parent: definition.Parent}, nil
 		}

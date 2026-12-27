@@ -90,7 +90,7 @@ func storeSceneRouter(t *testing.T, service *storeSceneService, selection player
 				return service.stores[target].CharacterID == actor, nil
 			}})
 	}
-	pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithNavigation(nav, scenes...))
+	pc := playercontext.NewService(f, f, timertest.NewMemoryService(), testNavigation(nav, scenes...))
 	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, append([]Option{WithPlayerContext(pc), WithStore(service), WithDepot(storedDepot{items: storedRows()}), WithHome(districtHomes{f, service})}, options...)...)
 	if err != nil {
 		t.Fatal(err)
@@ -170,13 +170,15 @@ func TestTownDistrictObservesHousesStoresAndBuildTerms(t *testing.T) {
 }
 
 func TestStoreSceneOwnerAndVisitorCommands(t *testing.T) {
+	ownerCommands := []string{"store_list_gold", "store_list_barter", "store_withdraw", "store_rename", "store_wallpaper", "store_interior_add", "store_interior_rename", "store_interior_clean"}
+	visitorCommands := []string{"store_buy", "store_trade"}
 	for _, tc := range []struct {
 		store string
 		want  []string
 		deny  []string
 	}{
-		{"mine", storeOwnerCommands, storeVisitorCommands},
-		{"peer", storeVisitorCommands, storeOwnerCommands},
+		{"mine", ownerCommands, visitorCommands},
+		{"peer", visitorCommands, ownerCommands},
 	} {
 		t.Run(tc.store, func(t *testing.T) {
 			service := newStoreSceneService()

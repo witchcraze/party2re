@@ -59,11 +59,6 @@ var (
 	}()
 )
 
-var (
-	storeOwnerCommands   = []string{"store_list_gold", "store_list_barter", "store_withdraw", "store_rename", "store_wallpaper", "store_interior_add", "store_interior_rename", "store_interior_clean"}
-	storeVisitorCommands = []string{"store_buy", "store_trade"}
-)
-
 func (h *Handler) townDistrictSceneData(ctx context.Context, r playercontext.Result) (any, error) {
 	n := r.Navigation.Selection
 	if n.Subject != (playercontext.Subject{}) {
@@ -102,7 +97,7 @@ func (h *Handler) townDistrictSceneData(ctx context.Context, r playercontext.Res
 }
 
 func townDistrictFacility(name string) facility {
-	return facility{title: name, commands: []string{"house_build", "store_build"}, subjectCommands: storeVisitorCommands, ownedSubjectCommands: storeOwnerCommands,
+	return facility{title: name,
 		present: func(_ *Handler, _ context.Context, _ playercontext.Result, data any) scenePresentation {
 			d, ok := data.(StoreSceneData)
 			if !ok {

@@ -22,7 +22,7 @@ var (
 	homeCollectionFacility  = facility{title: "アイテム図鑑", read: (*Handler).homeCollectionSceneData}
 	homeMonsterBookFacility = facility{title: "モンスターブック", read: (*Handler).homeMonsterBookSceneData}
 	homeJobMasterFacility   = facility{title: "ジョブマスター", read: (*Handler).homeJobMasterSceneData}
-	homeCustomSkillFacility = facility{title: "カスタムスキル", commands: []string{"custom_skill_set"}, read: (*Handler).homeCustomSkillSceneData}
+	homeCustomSkillFacility = facility{title: "カスタムスキル", read: (*Handler).homeCustomSkillSceneData}
 )
 
 // CollectionSection is one completion-tracked list of the item collection.

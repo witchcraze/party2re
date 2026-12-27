@@ -349,8 +349,8 @@ func contestRejection(err error) (int, ErrorDetail) {
 
 // photo.cgi @words; {name} is the actor ($m).
 var contestFacility = facility{
-	title: "フォトコン会場", commands: []string{"contest_enter", "contest_vote", "contest_photo_delete"},
-	read: (*Handler).contestSceneData, placeLog: true,
+	title: "フォトコン会場",
+	read:  (*Handler).contestSceneData, placeLog: true,
 	npc: &npcProfile{name: "@ワコール", words: []string{
 		"主催のワコールですわ。今日はどんな一枚を見せてくださる？",
 		"{name}さん、応募する一枚をアルバムから選んでくださる？　いらない写真はここで消せますわ。",

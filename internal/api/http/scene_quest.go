@@ -310,9 +310,7 @@ func (h *Handler) questOtherRooms(ctx context.Context, data *QuestSceneData) err
 // kind is created here, waiting rooms are joined from its list, and rooms
 // allowing visitors are spectated.
 var questFacility = facility{
-	title: "冒険中のパーティー", commands: []string{"adventure_start", "party_create", "challenge_create", "challenge_start", "dungeon_create", "dungeon_start", "pvp_create", "gvg_create", "pvp_join", "gvg_join", "run_spectate", "sealing_join"},
-	subjectCommands: []string{"party_join"},
-	read:            (*Handler).questSceneData, placeLog: true,
+	title: "冒険中のパーティー", read: (*Handler).questSceneData, placeLog: true,
 	present: func(_ *Handler, _ context.Context, _ playercontext.Result, data any) scenePresentation {
 		switch data := data.(type) {
 		case QuestSceneData:

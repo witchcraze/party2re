@@ -122,7 +122,7 @@ func medalActionRejection(err error) (int, ErrorDetail) {
 // The medal castle and its keeper use clean-room names (docs/design/medal.md);
 // medal.cgi @words.
 var medalFacility = facility{
-	title: "メダル伯爵の城", commands: []string{"medal_claim"}, read: (*Handler).medalSceneData, placeLog: true,
+	title: "メダル伯爵の城", read: (*Handler).medalSceneData, placeLog: true,
 	npc: &npcProfile{name: "@メダル伯爵", words: []string{
 		"小さなメダルのことなら、このメダル伯爵に任せい！",
 		"小さなメダルをくれるなら、わしの宝と取り替えてやるぞ。",

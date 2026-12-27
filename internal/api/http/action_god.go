@@ -102,9 +102,9 @@ func godActionRejection(err error) (int, ErrorDetail) {
 // god.cgi/u_god.cgi @words and shiraberu_npc.
 var (
 	godWords    = []string{"{name}よ、長い道のりであったな。願いを一つ聞こう。{name}よ、何を望む？"}
-	godFacility = facility{title: "天界", commands: []string{"god_wish"}, read: (*Handler).godSceneData, placeLog: true,
+	godFacility = facility{title: "天界", read: (*Handler).godSceneData, placeLog: true,
 		npc: &npcProfile{name: "@神", words: godWords, inspect: "@神「私に頼む前に、己の手でどこまで届くか試してみよ。」",
 			offer: &npcOffer{action: "god_wish", label: god.SecretMaidWish().Name, params: map[string]any{"wish_id": god.WishSecretMaid}}}}
-	underworldGodFacility = facility{title: "天界?", commands: []string{"god_wish"}, read: (*Handler).godSceneData, placeLog: true,
+	underworldGodFacility = facility{title: "天界?", read: (*Handler).godSceneData, placeLog: true,
 		npc: &npcProfile{name: "@神?", words: godWords, silent: true}}
 )

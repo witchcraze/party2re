@@ -121,26 +121,40 @@ func WithTestSleepStatus(homes interface {
 	})
 }
 
-// StandingIn is a navigation option for an actor standing in scene.
-func StandingIn(scene string) func(*playercontext.Service) {
-	definitions := []playercontext.SceneDefinition{{ID: "town"}}
-	if scene != "town" {
-		definitions = append(definitions, playercontext.SceneDefinition{ID: scene, Parent: "town"})
+func defaultScene(d playercontext.SceneDefinition) playercontext.SceneDefinition {
+	if d.Actions == nil && d.SubjectActions == nil && d.OwnedSubjectActions == nil {
+		d.Actions, d.SubjectActions, d.OwnedSubjectActions = playercontext.DefaultSceneActions(d.ID)
 	}
-	return playercontext.WithNavigation(&gatewayNavigationStore{selection: playercontext.Selection{Destination: scene}}, definitions...)
+	return d
 }
 
-// AdmitInTown makes the town scene also offer commands of facilities, so a
-// command test need not serve their scenes. Commands without a place are skipped.
-func AdmitInTown(h *Handler, actions ...string) {
-	i := slices.IndexFunc(h.playerContext.SceneDefinitions(), func(d playercontext.SceneDefinition) bool { return d.ID == "town" })
-	admitted := slices.Clone(h.playerContext.SceneDefinitions()[i].Actions)
-	for _, id := range actions {
-		if def, _ := playercontext.GetAction(id); def.RequiredGates.Has(playercontext.GateLocationCheck) {
-			admitted = append(admitted, id)
+func testNavigation(store playercontext.NavigationRepository, definitions ...playercontext.SceneDefinition) func(*playercontext.Service) {
+	filled := make([]playercontext.SceneDefinition, len(definitions))
+	for i, d := range definitions {
+		filled[i] = defaultScene(d)
+	}
+	return playercontext.WithNavigation(store, filled...)
+}
+
+func allDefaultSceneActions(sceneID string) []string {
+	a, s, o := playercontext.DefaultSceneActions(sceneID)
+	return slices.Concat(a, s, o)
+}
+
+// StandingIn is a navigation option for an actor standing in scene, optionally
+// admitting extra location-gated commands in that scene for command-focused tests.
+func StandingIn(scene string, extra ...string) func(*playercontext.Service) {
+	definitions := []playercontext.SceneDefinition{defaultScene(playercontext.SceneDefinition{ID: "town"})}
+	if scene != "town" {
+		definitions = append(definitions, defaultScene(playercontext.SceneDefinition{ID: scene, Parent: "town"}))
+	}
+	target := &definitions[len(definitions)-1]
+	for _, id := range extra {
+		if def, ok := playercontext.GetAction(id); ok && def.RequiredGates.Has(playercontext.GateLocationCheck) && def.ActivityKind == "" && def.Category != "navigation" && !slices.Contains(target.Actions, id) {
+			target.Actions = append(target.Actions, id)
 		}
 	}
-	h.playerContext.AdmitSceneActions("town", admitted, nil, nil)
+	return playercontext.WithNavigation(&gatewayNavigationStore{selection: playercontext.Selection{Destination: scene}}, definitions...)
 }
 
 func setDefault[T comparable](service *T, idle T) {

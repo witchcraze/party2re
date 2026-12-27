@@ -84,8 +84,8 @@ func (h *Handler) gemStoreSceneData(ctx context.Context, r playercontext.Result)
 }
 
 var gemStoreFacility = facility{
-	title: "宝石店", commands: []string{"gemstore_buy", "gemstore_sell", "gemstore_send", "gemstore_synthesize", "gemstore_appraise", "gemstore_sort"},
-	read: (*Handler).gemStoreSceneData, placeLog: true,
+	title: "宝石店",
+	read:  (*Handler).gemStoreSceneData, placeLog: true,
 	npc: &npcProfile{name: "@ジェマ", wordsOf: gemStoreWords},
 }
 

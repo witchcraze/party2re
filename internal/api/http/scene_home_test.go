@@ -195,7 +195,7 @@ func homeSceneRouterWith(t *testing.T, wait bool, options ...Option) (*homeScene
 	}
 	f.viewService.SetHomePetReader(f)
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "home"}}
-	contextOptions := []func(*playercontext.Service){playercontext.WithNavigation(store,
+	contextOptions := []func(*playercontext.Service){testNavigation(store,
 		playercontext.SceneDefinition{ID: "town"},
 		playercontext.SceneDefinition{ID: "home", Parent: "town", SubjectKind: "home", SubjectAvailable: func(ctx context.Context, _, target string) (bool, error) {
 			_, err := f.homeGatewayFixture.FindByID(ctx, target)

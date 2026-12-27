@@ -71,14 +71,13 @@ func (f *blacksmithGatewayFixture) WithdrawWeapon(ctx context.Context, actor str
 
 func (f *blacksmithGatewayFixture) router(t *testing.T, timers timer.Service, options ...Option) http.Handler {
 	t.Helper()
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, StandingIn("town"), WithTestSleepStatus(f.gatewayFixture),
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, StandingIn("town", allDefaultSceneActions("blacksmith")...), WithTestSleepStatus(f.gatewayFixture),
 		playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return f.activities, nil }))
 	opts := []Option{WithBlacksmith(f), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, append(opts, options...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
-	AdmitInTown(h, blacksmithFacility.commands...)
 	return h.Router()
 }
 
@@ -282,7 +281,7 @@ func TestBlacksmithGatewayGuardsAndDiscovery(t *testing.T) {
 					f.sleepErr, want = errors.New("read"), 500
 				case "location":
 					store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "bank"}}
-					options = append(options, WithPlayerContext(playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, playercontext.WithNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}))))
+					options = append(options, WithPlayerContext(playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, testNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}))))
 				}
 				status, got := gatewayRequest(t, f.router(t, timers, options...), path, token, "application/json", saleGatewayBody(input.action, input.params), nil)
 				if status != want || f.executions != 0 {

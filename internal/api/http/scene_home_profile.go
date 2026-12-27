@@ -19,8 +19,7 @@ type AdventureService interface {
 // observed owner (home.cgi:26-39,164-178); only the owner edits the profile
 // (profile.cgi:40-47), so visitors are offered no command.
 var (
-	homeProfileFacility = facility{title: "プロフィール", commands: []string{"home_profile_update"}, subjectCommands: []string{},
-		ownedSubjectCommands: []string{"home_profile_update"}, read: (*Handler).homeProfileSceneData}
+	homeProfileFacility         = facility{title: "プロフィール", read: (*Handler).homeProfileSceneData}
 	homeAdventureRecordFacility = facility{title: "冒険の記録", read: (*Handler).homeAdventureRecordSceneData}
 )
 

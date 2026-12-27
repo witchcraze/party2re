@@ -260,7 +260,7 @@ func (f *casinoSceneFixture) router(options ...Option) http.Handler {
 	if f.waits != nil {
 		timers, wait = *f.waits, playercontext.WithActionWait(*f.waits, playercontext.DefaultActionWait)
 	}
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, playercontext.WithNavigation(f.store, playercontext.SceneDefinition{ID: "town"}, scene), playercontext.WithActivities(f.readActivities), wait,
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, testNavigation(f.store, playercontext.SceneDefinition{ID: "town"}, scene), playercontext.WithActivities(f.readActivities), wait,
 		casinoDepartureRecovery(f.reads.RecoverCharacterDeparture))
 	opts := []Option{WithPlayerContext(pc), WithCasino(f.reads)}
 	opts = append(opts, options...)

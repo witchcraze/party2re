@@ -623,7 +623,7 @@ func buildOfferedValueRows(t *testing.T) []offeredValueRow {
 				f := newSecretShopGatewayFixture(t)
 				navStore := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "secretshop"}}
 				pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(),
-					playercontext.WithNavigation(navStore, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "secretshop", Parent: "town"}))
+					testNavigation(navStore, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "secretshop", Parent: "town"}))
 				router := f.router(timertest.NewMemoryService(), WithPlayerContext(pc))
 				return navigationGETMap(t, router)
 			},
@@ -975,7 +975,7 @@ func observeTownFacility(t *testing.T, dest string, opts ...Option) map[string]a
 	f := newGatewayFixture(t)
 	navStore := &gatewayNavigationStore{selection: playercontext.Selection{Destination: dest}}
 	pc := playercontext.NewService(f, f, timertest.NewMemoryService(),
-		playercontext.WithNavigation(navStore, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: dest, Parent: "town"}))
+		testNavigation(navStore, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: dest, Parent: "town"}))
 	all := append([]Option{WithPlayerContext(pc), func(h *Handler) { h.homes = f }}, opts...)
 	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, all...)
 	if err != nil {

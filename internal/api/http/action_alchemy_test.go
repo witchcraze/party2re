@@ -44,13 +44,12 @@ func (f *alchemyGatewayFixture) ViewRecipes(ctx context.Context, actor string) (
 
 func (f *alchemyGatewayFixture) router(t *testing.T, timers timer.Service, options ...Option) nethttp.Handler {
 	t.Helper()
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, StandingIn("town"), WithTestSleepStatus(f.gatewayFixture))
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, StandingIn("town", allDefaultSceneActions("alchemy")...), WithTestSleepStatus(f.gatewayFixture))
 	opts := []Option{WithAlchemy(f), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, append(opts, options...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
-	AdmitInTown(h, alchemyFacility.commands...)
 	return h.Router()
 }
 
@@ -165,7 +164,7 @@ func TestAlchemyGatewayGuardsAndDiscovery(t *testing.T) {
 			case "sleep read":
 				f.sleepErr, want = errors.New("read"), 500
 			case "location":
-				options = append(options, WithPlayerContext(playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, playercontext.WithNavigation(&gatewayNavigationStore{selection: playercontext.Selection{Destination: "bank"}}, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}))))
+				options = append(options, WithPlayerContext(playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, testNavigation(&gatewayNavigationStore{selection: playercontext.Selection{Destination: "bank"}}, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}))))
 			}
 			status, got := gatewayRequest(t, f.router(t, timers, options...), path, token, "application/json", saleGatewayBody("alchemy_synthesize", alchemySynthesizeParams), nil)
 			if status != want || f.executions != 0 {

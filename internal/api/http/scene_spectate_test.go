@@ -94,7 +94,7 @@ func TestSpectateEntersConfinedRoomScene(t *testing.T) {
 	runs, lobbies := &spectatedRunStub{pwHash: pwHash, run: &run}, &spectatedLobbyStub{}
 	rooms := runhost.SpectatedRooms{runs, runhost.WaitingRooms(lobbies.find)}
 	parties, placeLog := &partyLobbyStub{}, &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
-	service := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithNavigation(store,
+	service := playercontext.NewService(f, f, timertest.NewMemoryService(), testNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true},
 		playercontext.SceneDefinition{ID: "quest", Parent: "town", SubjectKind: "party", Pageable: true,
 			SubjectAvailable: func(context.Context, string, string) (bool, error) { return false, nil }},

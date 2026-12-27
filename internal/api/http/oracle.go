@@ -154,8 +154,8 @@ func oracleRejection(err error) (int, ErrorDetail) {
 
 // goods.cgi @words and shiraberu_npc.
 var oracleFacility = facility{
-	title: "オラクル屋", commands: []string{"oracle_buy", "oracle_wallpaper", "oracle_blackmarket"},
-	read: (*Handler).oracleSceneData, placeLog: true,
+	title: "オラクル屋",
+	read:  (*Handler).oracleSceneData, placeLog: true,
 	// ＠やみいちば is offered only by the inspection (goods.cgi shiraberu_npc).
 	present: func(*Handler, context.Context, playercontext.Result, any) scenePresentation {
 		return scenePresentation{hide: []string{"oracle_blackmarket"}}

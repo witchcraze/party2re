@@ -383,7 +383,7 @@ func TestGvGLeaveRecoveryPlaceLog(t *testing.T) {
 			}
 			nav := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "quest"}}
 			pc := playercontext.NewService(store, store, timertest.NewMemoryService(),
-				playercontext.WithNavigation(nav, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "quest", Parent: "town"}),
+				testNavigation(nav, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "quest", Parent: "town"}),
 				playercontext.WithActivities(func(ctx context.Context, _, actor string) ([]playercontext.Activity, error) {
 					detail, err := svc.GetCharacterRoom(ctx, actor)
 					if err != nil {

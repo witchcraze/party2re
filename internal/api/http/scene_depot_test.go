@@ -91,7 +91,7 @@ func depotSceneRouter(t *testing.T, options ...func(*playercontext.Service)) (*d
 	}
 	f.DepotService = service
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "depot"}}
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, f.timers, playercontext.WithNavigation(store,
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, f.timers, testNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true}, playercontext.SceneDefinition{ID: "depot", Parent: "town", Pageable: true}))
 	for _, option := range options {
 		option(pc)

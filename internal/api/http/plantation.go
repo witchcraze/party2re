@@ -124,8 +124,8 @@ func plantationRejection(err error) (int, ErrorDetail) {
 }
 
 var plantationFacility = facility{
-	title: "種菜園", commands: []string{"plantation_sow", "plantation_fertilize", "plantation_harvest"},
-	read: (*Handler).plantationSceneData, placeLog: true,
+	title: "種菜園",
+	read:  (*Handler).plantationSceneData, placeLog: true,
 	npc: &npcProfile{name: "@ロータス", wordsOf: plantationWords},
 }
 

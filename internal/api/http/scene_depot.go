@@ -88,8 +88,8 @@ func (h *Handler) storedItems(ctx context.Context, characterID string) ([]DepotS
 }
 
 var depotFacility = facility{
-	title: "預かり所", commands: []string{"depot_deposit", "depot_send_item", "depot_send_money", "depot_withdraw", "depot_expand", "depot_sell", "depot_sell_batch", "depot_sort"},
-	read: (*Handler).depotSceneData, placeLog: true,
+	title: "預かり所",
+	read:  (*Handler).depotSceneData, placeLog: true,
 	present: func(_ *Handler, _ context.Context, _ playercontext.Result, data any) scenePresentation {
 		return scenePresentation{next: data.(DepotSceneData).Page.Next}
 	},

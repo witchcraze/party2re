@@ -33,7 +33,7 @@ func actionWaitRouterWith(t *testing.T, destination string, timers timer.Service
 	f := newBankGatewayFixture(t)
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: destination}}
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers,
-		playercontext.WithNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}),
+		testNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}),
 		playercontext.WithActionWait(timers, wait))
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
 		append([]Option{WithBank(&bankSceneService{BankService: f, service: f.service}), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}, opts...)...)
@@ -155,7 +155,7 @@ func TestNavigationActionWaitMatrix(t *testing.T) {
 		{ID: "home_notices", Parent: "home", OwnedParentOnly: true, Pageable: true, CursorPageable: true},
 	}
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers,
-		playercontext.WithNavigation(store, scenes...),
+		testNavigation(store, scenes...),
 		playercontext.WithEntryEffects(playercontext.EntryEffects{OpenOwnRecord: func(context.Context, string, string) (any, error) {
 			return adventure.RecordEntryResult{NewlyUnlocked: []string{}}, nil
 		}}),
@@ -463,7 +463,7 @@ func TestGatewayActionWaitUnknownOutcomeFailedClaimTokenOwnershipAndConcurrency(
 		f := &concurrentWaitFixture{char: corecharacter.Character{ID: "hero", PlayerID: "owner", Name: "Hero", Money: 100, Stats: corecharacter.Stats{HP: 50}}}
 		timers := timertest.NewMemoryService()
 		pc := playercontext.NewService(f, f, timers,
-			playercontext.WithNavigation(f, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}),
+			testNavigation(f, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}),
 			playercontext.WithActionWait(timers, playercontext.DefaultActionWait))
 		h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithBank(f), WithPlayerContext(pc))
 		if err != nil {
