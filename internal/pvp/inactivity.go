@@ -292,7 +292,8 @@ func (s *Service) SweepInactiveRooms(ctx context.Context) error {
 			break
 		}
 		_, err := s.recoverRoom(sweepCtx, c.RoomID, "")
-		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		// Only the sweep's own end stops it: a room whose lock was lost also reports a cancellation.
+		if err != nil && ctx.Err() != nil {
 			if errors.Is(err, context.DeadlineExceeded) {
 				lastCursor = c
 			}

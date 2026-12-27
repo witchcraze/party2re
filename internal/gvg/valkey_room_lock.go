@@ -2,81 +2,20 @@ package gvg
 
 import (
 	"context"
-	"time"
 
-	"github.com/valkey-io/valkey-go"
-	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/core/timer"
 )
 
-const (
-	// DefaultRoomLockKeyPrefix is the Valkey key prefix for room-level distributed locks.
-	DefaultRoomLockKeyPrefix = "party2:gvg:lock:room:"
-	// DefaultRoomLockTTL is the distributed lock expiration safety TTL.
-	DefaultRoomLockTTL = 10 * time.Second
-	// DefaultRoomLockRetryWait is the backoff sleep between failed lock attempts.
-	DefaultRoomLockRetryWait = 10 * time.Millisecond
-	// DefaultRoomLockTimeout is the fallback wait to acquire a room lock when the caller context has no deadline.
-	DefaultRoomLockTimeout = 5 * time.Second
-)
+// DefaultRoomLockKeyPrefix is the Valkey key prefix for room-level distributed locks.
+const DefaultRoomLockKeyPrefix = "party2:gvg:lock:room:"
 
 // WithRoomLock executes fn inside an exclusive distributed room lock in Valkey Master.
 // It supports reentrant calls within the same context.
 func (v *ValkeyRoomRepository) WithRoomLock(ctx context.Context, roomID string, fn func(ctx context.Context) error) error {
-	if roomID == "" {
+	if roomID == "" || isRoomLocked(ctx, roomID) {
 		return fn(ctx)
 	}
-
-	if isRoomLocked(ctx, roomID) {
-		return fn(ctx)
-	}
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-
-	token := id.New()
-	lockKey := DefaultRoomLockKeyPrefix + roomID
-	lockTTL := int64(DefaultRoomLockTTL.Seconds())
-	if lockTTL < 1 {
-		lockTTL = 1
-	}
-
-	deadline, ok := ctx.Deadline()
-	if !ok {
-		deadline = time.Now().Add(DefaultRoomLockTimeout)
-	}
-
-	acquired := false
-	for time.Now().Before(deadline) {
-		cmd := v.client.B().Set().Key(lockKey).Value(token).Nx().ExSeconds(lockTTL).Build()
-		err := v.client.Do(ctx, cmd).Error()
-		if err == nil {
-			acquired = true
-			break
-		}
-		if !valkey.IsValkeyNil(err) {
-			if ctxErr := ctx.Err(); ctxErr != nil {
-				return ctxErr
-			}
-			return err
-		}
-
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(DefaultRoomLockRetryWait):
-		}
-	}
-
-	if !acquired {
-		return ErrAcquireRoomLockTimeout
-	}
-
-	defer func() {
-		relCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer cancel()
-		_ = v.client.Do(relCtx, v.client.B().Delifeq().Key(lockKey).Value(token).Build())
-	}()
-
-	lockedCtx := withRoomLockedContext(ctx, roomID, token)
-	return fn(lockedCtx)
+	return timer.HoldLock(ctx, timer.KeyLock(v.client, DefaultRoomLockKeyPrefix+roomID), timer.WaitUntilDeadline(ctx), ErrAcquireRoomLockTimeout, func(ctx context.Context, token string) error {
+		return fn(withRoomLockedContext(ctx, roomID, token))
+	})
 }

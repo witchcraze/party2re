@@ -13,7 +13,9 @@ import (
 
 	"github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/pvp"
+	"github.com/witchcraze/party2re/internal/testutil"
 	"github.com/witchcraze/party2re/internal/testutil/pvptest"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
@@ -317,37 +319,14 @@ func TestPVP_ConcurrentJoinRoom_Valkey(t *testing.T) {
 	testConcurrentJoinRoomStress(t, repo)
 }
 
-func TestPVP_WithRoomLock_HonorsCallerDeadlineBeyondDefault(t *testing.T) {
+func TestPVP_WithRoomLock_KeptWhileHeld(t *testing.T) {
 	t.Parallel()
-	repo, err := pvp.NewValkeyRoomRepository(newTestValkeyClient())
+	client := testutil.OpenIsolatedValkey(t, "party2:test:pvp:")
+	repo, err := pvp.NewValkeyRoomRepository(client)
 	if err != nil {
 		t.Fatal(err)
 	}
-	roomID := "room-long-deadline-" + t.Name()
-
-	held := make(chan struct{})
-	holderErr := make(chan error, 1)
-	go func() {
-		holderErr <- repo.WithRoomLock(context.Background(), roomID, func(context.Context) error {
-			close(held)
-			time.Sleep(pvp.DefaultRoomLockTimeout + 300*time.Millisecond)
-			return nil
-		})
-	}()
-	select {
-	case <-held:
-	case err := <-holderErr:
-		t.Fatalf("holder returned before running its callback: %v", err)
-	case <-time.After(10 * time.Second):
-		t.Fatal("holder did not acquire the lock")
-	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	if err := repo.WithRoomLock(ctx, roomID, func(context.Context) error { return nil }); err != nil {
-		t.Fatalf("waiter with 30s deadline must outwait the default timeout, got: %v", err)
-	}
-	if err := <-holderErr; err != nil {
-		t.Fatalf("holder: %v", err)
-	}
+	timertest.CheckLockKeptWhileHeld(t, client, pvp.DefaultRoomLockKeyPrefix+"slow", func(ctx context.Context, fn func(context.Context) error) error {
+		return repo.WithRoomLock(ctx, "slow", fn)
+	})
 }

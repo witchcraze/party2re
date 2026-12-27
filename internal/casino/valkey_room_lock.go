@@ -6,8 +6,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/valkey-io/valkey-go"
-	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/core/timer"
 )
 
 const (
@@ -15,13 +14,9 @@ const (
 	DefaultRoomLockKeyPrefix = "party2:casino:lock:room:"
 	// DefaultCharacterLockKeyPrefix serializes admission across independently locked rooms.
 	DefaultCharacterLockKeyPrefix = "party2:casino:lock:character:"
-	// DefaultRoomLockTTL is the distributed lock expiration safety TTL.
-	DefaultRoomLockTTL = 10 * time.Second
-	// DefaultRoomLockRetryWait is the backoff sleep between failed lock attempts.
-	DefaultRoomLockRetryWait = 10 * time.Millisecond
-	// DefaultRoomLockTimeout is the fallback wait to acquire a room lock when the caller context has no deadline.
-	DefaultRoomLockTimeout = 5 * time.Second
 )
+
+var errLockBusy = errors.New("failed to acquire casino lock: timeout")
 
 // roomLockObserver is an optional test hook to measure wait and hold timings.
 var roomLockObserver atomic.Pointer[func(waitDur, holdDur time.Duration, acquired bool, err error)]
@@ -61,49 +56,5 @@ func (v *ValkeyRoomRepository) withAdmissionLock(ctx context.Context, roomID, ch
 }
 
 func (v *ValkeyRoomRepository) withLockKey(ctx context.Context, lockKey string, fn func(context.Context) error) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-
-	token := id.New()
-	lockTTL := int64(DefaultRoomLockTTL.Seconds())
-	if lockTTL < 1 {
-		lockTTL = 1
-	}
-
-	deadline, ok := ctx.Deadline()
-	if !ok {
-		deadline = time.Now().Add(DefaultRoomLockTimeout)
-	}
-
-	acquired := false
-	for time.Now().Before(deadline) {
-		cmd := v.client.B().Set().Key(lockKey).Value(token).Nx().ExSeconds(lockTTL).Build()
-		res := v.client.Do(ctx, cmd)
-		if res.Error() == nil {
-			acquired = true
-			break
-		}
-		if !valkey.IsValkeyNil(res.Error()) {
-			return res.Error()
-		}
-
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(DefaultRoomLockRetryWait):
-		}
-	}
-
-	if !acquired {
-		return errors.New("failed to acquire casino lock: timeout")
-	}
-
-	defer func() {
-		relCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer cancel()
-		_ = v.client.Do(relCtx, v.client.B().Delifeq().Key(lockKey).Value(token).Build())
-	}()
-
-	return fn(ctx)
+	return timer.HoldLock(ctx, timer.KeyLock(v.client, lockKey), timer.WaitUntilDeadline(ctx), errLockBusy, func(ctx context.Context, _ string) error { return fn(ctx) })
 }

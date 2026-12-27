@@ -133,24 +133,7 @@ func (s *service) TryLockWithToken(ctx context.Context, category, targetID, toke
 	if err != nil {
 		return false, err
 	}
-	var cmd valkey.Completed
-	if duration <= 0 {
-		cmd = s.client.B().Set().Key(k).Value(token).Nx().Build()
-	} else {
-		secs := int64(duration.Seconds())
-		if secs < 1 {
-			secs = 1
-		}
-		cmd = s.client.B().Set().Key(k).Value(token).Nx().ExSeconds(secs).Build()
-	}
-	err = s.client.Do(ctx, cmd).Error()
-	if valkey.IsValkeyNil(err) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	return true, nil
+	return takeKey(ctx, s.client, k, token, duration)
 }
 
 func (s *service) RenewLock(ctx context.Context, category, targetID, token string, duration time.Duration) (bool, error) {
@@ -158,25 +141,43 @@ func (s *service) RenewLock(ctx context.Context, category, targetID, token strin
 	if err != nil {
 		return false, err
 	}
-	var cmd valkey.Completed
+	return renewKey(ctx, s.client, k, token, duration)
+}
+
+func takeKey(ctx context.Context, client valkey.Client, key, token string, duration time.Duration) (bool, error) {
+	cmd := client.B().Set().Key(key).Value(token).Nx()
 	if duration <= 0 {
-		cmd = s.client.B().Set().Key(k).Value(token).Ifeq(token).Build()
-	} else {
-		secs := int64(duration.Seconds())
-		if secs < 1 {
-			secs = 1
-		}
-		cmd = s.client.B().Set().Key(k).Value(token).Ifeq(token).ExSeconds(secs).Build()
+		return applied(client.Do(ctx, cmd.Build()))
 	}
-	err = s.client.Do(ctx, cmd).Error()
+	return applied(client.Do(ctx, cmd.ExSeconds(wholeSeconds(duration)).Build()))
+}
+
+func renewKey(ctx context.Context, client valkey.Client, key, token string, duration time.Duration) (bool, error) {
+	cmd := client.B().Set().Key(key).Value(token).Ifeq(token)
+	if duration <= 0 {
+		return applied(client.Do(ctx, cmd.Build()))
+	}
+	return applied(client.Do(ctx, cmd.ExSeconds(wholeSeconds(duration)).Build()))
+}
+
+func releaseKey(ctx context.Context, client valkey.Client, key, token string) (bool, error) {
+	n, err := client.Do(ctx, client.B().Delifeq().Key(key).Value(token).Build()).AsInt64()
 	if valkey.IsValkeyNil(err) {
 		return false, nil
 	}
-	if err != nil {
-		return false, err
-	}
-	return true, nil
+	return n == 1, err
 }
+
+// applied reports whether a conditional SET took effect.
+func applied(res valkey.ValkeyResult) (bool, error) {
+	err := res.Error()
+	if valkey.IsValkeyNil(err) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+func wholeSeconds(d time.Duration) int64 { return max(1, int64(d.Seconds())) }
 
 func (s *service) IsLocked(ctx context.Context, category, targetID string) (bool, error) {
 	k, err := timerKey(category, targetID)
@@ -231,16 +232,5 @@ func (s *service) ReleaseLockWithToken(ctx context.Context, category, targetID, 
 	if err != nil {
 		return false, err
 	}
-	res := s.client.Do(ctx, s.client.B().Delifeq().Key(k).Value(token).Build())
-	if err := res.Error(); err != nil {
-		if valkey.IsValkeyNil(err) {
-			return false, nil
-		}
-		return false, err
-	}
-	n, err := res.AsInt64()
-	if err != nil {
-		return false, err
-	}
-	return n == 1, nil
+	return releaseKey(ctx, s.client, k, token)
 }

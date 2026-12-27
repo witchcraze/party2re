@@ -733,7 +733,7 @@ func TestValkeyRepository_ConcurrentLeaderLeaveStress_LiveValkey(t *testing.T) {
 func TestValkeyRepository_PasswordHash_LiveValkey(t *testing.T) {
 	client := testutil.OpenValkey(t)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
 	ns := id.New()

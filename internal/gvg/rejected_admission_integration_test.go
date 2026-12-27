@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/valkey-io/valkey-go"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
 )
@@ -45,7 +46,7 @@ func TestRejectedJoinPublicationFencesStaleRoomWrites(t *testing.T) {
 			if err := repo.SaveRoom(ctx, room, members); err != nil {
 				t.Fatal(err)
 			}
-			if err := base.Do(ctx, base.B().Set().Key(lockKey).Value(token).Ex(DefaultRoomLockTTL).Build()).Error(); err != nil {
+			if err := base.Do(ctx, base.B().Set().Key(lockKey).Value(token).Ex(timer.HeldLockTTL).Build()).Error(); err != nil {
 				t.Fatal(err)
 			}
 			stale, err := repo.GetRoom(ctx, roomID)
@@ -62,7 +63,7 @@ func TestRejectedJoinPublicationFencesStaleRoomWrites(t *testing.T) {
 				if tc.removeLock {
 					err = base.Do(ctx, base.B().Del().Key(lockKey).Build()).Error()
 				} else if !tc.afterWatch || !tc.changeRoom {
-					err = base.Do(ctx, base.B().Set().Key(lockKey).Value(id.New()).Ex(DefaultRoomLockTTL).Build()).Error()
+					err = base.Do(ctx, base.B().Set().Key(lockKey).Value(id.New()).Ex(timer.HeldLockTTL).Build()).Error()
 				}
 				if err != nil {
 					t.Fatal(err)
