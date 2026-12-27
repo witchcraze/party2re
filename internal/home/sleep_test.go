@@ -9,6 +9,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
+	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/job"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
@@ -1864,4 +1865,58 @@ func TestSleep_TemporaryJobMemoryResetsCostume(t *testing.T) {
 			t.Fatalf("expected costume reset skipped when job memory revert fails, got claim=%d plain=%d", costume.claimCalls, costume.plainCalls)
 		}
 	})
+}
+
+func TestService_SleepExcludesSoftBannedTargetHome(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	bannedAt := time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC)
+	charRepo := &mockCharRepo{chars: map[string]corecharacter.Character{
+		"visitor": {ID: "visitor", PlayerID: "p-visitor", Name: "Visitor"},
+		"active":  {ID: "active", PlayerID: "p-active", Name: "Active"},
+		"banned":  {ID: "banned", PlayerID: "p-banned", Name: "Banned"},
+		"orphan":  {ID: "orphan", PlayerID: "p-orphan", Name: "Orphan"},
+	}}
+	players := &stubHomePlayerReader{players: map[string]coreplayer.Player{
+		"p-visitor": {ID: "p-visitor"},
+		"p-active":  {ID: "p-active"},
+		"p-banned":  {ID: "p-banned", BannedAt: &bannedAt},
+	}}
+	timerSvc := timertest.NewMemoryService()
+	svc, err := newHomeTestService(
+		newMockHomeRepo(),
+		charRepo,
+		WithPlayerReader(players),
+		WithOnlineCounter(&mockOnlineCounter{}),
+		WithTimer(timerSvc),
+		WithCharacterUpdater(charRepo),
+		WithBaseSleepDuration(10*time.Millisecond),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, id := range []string{"banned", "orphan"} {
+		if _, err := svc.Sleep(ctx, "visitor", id); !errors.Is(err, ErrCharacterNotFound) {
+			t.Fatalf("%s Sleep err = %v, want ErrCharacterNotFound", id, err)
+		}
+		if locked, err := timerSvc.IsLocked(ctx, timer.CategorySleep, "visitor"); err != nil || locked {
+			t.Fatalf("after %s reject: IsLocked = (%t, %v), want (false, nil)", id, locked, err)
+		}
+	}
+
+	storageErr := errors.New("player db unavailable")
+	players.err = storageErr
+	if _, err := svc.Sleep(ctx, "visitor", "active"); !errors.Is(err, storageErr) {
+		t.Fatalf("storage failure Sleep err = %v, want %v", err, storageErr)
+	}
+
+	players.err = nil
+	res, err := svc.Sleep(ctx, "visitor", "active")
+	if err != nil {
+		t.Fatalf("active Sleep err = %v, want nil", err)
+	}
+	if !res.Sleeping || res.HomeCharacterID != "active" {
+		t.Fatalf("active Sleep result = %+v, want Sleeping=true HomeCharacterID=active", res)
+	}
 }

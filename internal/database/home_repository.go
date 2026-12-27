@@ -88,8 +88,10 @@ func (r *HomeRepository) CountActiveTownHouses(ctx context.Context, townID strin
 	var count int
 	err := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `
 		SELECT COUNT(*)
-		FROM character_homes
-		WHERE town_id = ? AND expires_at > ?
+		FROM character_homes h
+		JOIN characters c ON c.id = h.character_id
+		JOIN players p ON p.id = c.player_id AND p.banned_at IS NULL
+		WHERE h.town_id = ? AND h.expires_at > ?
 	`, townID, now.UTC()).Scan(&count)
 	return count, err
 }
@@ -100,6 +102,7 @@ func (r *HomeRepository) ListActiveTownHouses(ctx context.Context, townID string
 		SELECT h.character_id, c.name, h.town_id, h.house_style, h.expires_at
 		FROM character_homes h
 		JOIN characters c ON c.id = h.character_id
+		JOIN players p ON p.id = c.player_id AND p.banned_at IS NULL
 		WHERE h.town_id = ? AND h.expires_at > ?
 		ORDER BY h.expires_at ASC, h.character_id ASC
 	`, townID, now.UTC())

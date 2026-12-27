@@ -3,14 +3,17 @@ package http
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/random"
+	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 )
@@ -81,7 +84,7 @@ func (h *Handler) registerNPC() {
 	}
 	for id, act := range acts {
 		def, _ := playercontext.GetAction(id)
-		h.actionCommands[id] = actionCommand{
+		cmd := actionCommand{
 			prepare: func(raw json.RawMessage) (func(context.Context, string, string, playercontext.Result) (any, error), error) {
 				var none struct{}
 				if err := decodeActionParams(raw, def.RequiredParams, &none); err != nil {
@@ -92,7 +95,18 @@ func (h *Handler) registerNPC() {
 				}, nil
 			},
 		}
+		if id == "npc_talk" {
+			cmd.reject = npcTalkRejection
+		}
+		h.actionCommands[id] = cmd
 	}
+}
+
+func npcTalkRejection(err error) (int, ErrorDetail) {
+	if errors.Is(err, home.ErrCharacterNotFound) {
+		return http.StatusNotFound, ErrorDetail{Code: "CHARACTER_NOT_FOUND", Message: "Character not found."}
+	}
+	return 0, ErrorDetail{}
 }
 
 // currentNPC uses the scene already admitted by the dispatcher.

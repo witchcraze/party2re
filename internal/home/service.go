@@ -227,6 +227,9 @@ func (s *Service) SendLetter(ctx context.Context, senderID, recipientID, content
 		}
 		return Letter{}, err
 	}
+	if err := s.requireActiveOwner(ctx, recipient.PlayerID); err != nil {
+		return Letter{}, err
+	}
 
 	now := s.nowFunc().UTC()
 	letter := Letter{
@@ -461,7 +464,10 @@ func (s *Service) pickResident(pets []HomePet, presentCharacters int) HomePet {
 
 // TalkToCompanion returns a greeting phrase spoken by the companion.
 func (s *Service) TalkToCompanion(ctx context.Context, characterID string, presentCharacters int) (CompanionTalkResult, error) {
-	_, err := s.charReader.FindByID(ctx, characterID)
+	owner, err := s.charReader.FindByID(ctx, characterID)
+	if err == nil {
+		err = s.requireActiveOwner(ctx, owner.PlayerID)
+	}
 	if err != nil {
 		if errors.Is(err, corecharacter.ErrNotFound) {
 			return CompanionTalkResult{}, ErrCharacterNotFound
