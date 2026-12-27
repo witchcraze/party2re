@@ -2,7 +2,8 @@ import { api, call, outcomeUnknown, type Failure } from "./api/client";
 import type { components } from "./api/schema.gen";
 import { byId, element, named } from "./dom";
 import { t, translate, type EnglishKey, type Language, type MessageKey } from "./i18n";
-import { characterItem, logLine, playerText } from "./presence";
+import { followLog, initLog, renderLog } from "./log";
+import { characterItem, playerText } from "./presence";
 import { viewOf, type Entry } from "./scenes";
 import { offeredActionOf, resultLines, type Outcome } from "./scenes/run";
 import { tokenIssued } from "./tokens";
@@ -77,6 +78,9 @@ let tick: ReturnType<typeof setInterval> | undefined;
 let drawn: { context: Context; language: Language; offer: Action | undefined } | undefined;
 let offered: string | undefined; // what the drawn controls were built from; unset to rebuild them
 let outcome: Outcome | undefined; // the last command's own result
+let shownPlace: string | undefined; // the place whose commands are drawn; another one starts at the top
+let told: { outcome: Outcome | undefined; language: Language } | undefined; // the result last drawn
+let waitFull = 0; // the action wait when context arrived, which the gauge fills over
 let language: Language = "en";
 let render = (): void => {};
 let sessionEnded = (): void => {};
@@ -84,6 +88,7 @@ let sessionEnded = (): void => {};
 function accept(next: Context): void {
   context = next;
   receivedAt = Date.now();
+  waitFull = waitOf(next);
   refreshAt = receivedAt + refreshEvery * 1000;
   schedule();
 }
@@ -141,7 +146,8 @@ async function reload(keep: Notice[] = [], keepOutcome = false): Promise<void> {
   render();
 }
 
-async function execute(action: string, params: Record<string, unknown>): Promise<void> {
+/** Sends one command; false unless it is known to have taken effect. */
+async function execute(action: string, params: Record<string, unknown>): Promise<boolean> {
   const id = characterId!;
   const result = await run(() =>
     api.POST("/api/v1/characters/{id}/actions", {
@@ -149,27 +155,56 @@ async function execute(action: string, params: Record<string, unknown>): Promise
       body: { action: action as Schemas["CharacterActionRequest"]["action"], params: params as Schemas["CharacterActionRequest"]["params"] },
     }),
   );
-  if (!result) return;
+  if (!result) return false;
   const issue = action === "home_token_issue";
-  if (issue && (result.ok || outcomeUnknown(result))) tokenIssued(result.ok ? (result.data.result as Schemas["HomeTokenIssueResult"]).secret : undefined);
+  if (issue && (result.ok || outcomeUnknown(result))) {
+    tokenIssued(result.ok ? (result.data.result as Schemas["HomeTokenIssueResult"]).secret : undefined);
+    openMenu(true); // the token is shown once, in the menu
+  }
   outcome = result.ok && !issue ? ({ action: result.data.action || action, result: result.data.result } as Outcome) : undefined;
   if (result.ok) {
     offered = undefined; // the command took effect, so its form starts over
     if (result.data.context) {
       accept(result.data.context);
       notice = [];
-      return render();
-    }
-    return reload([], true); // the command succeeded; only the refresh is repeated
+      render();
+    } else await reload([], true); // the command succeeded; only the refresh is repeated
+    return true;
   }
   // An unknown outcome is never resent: GET shows whether the command took effect.
-  if (outcomeUnknown(result)) return reload([{ key: "play.unknown" }, { key: result.key }]);
+  if (outcomeUnknown(result)) {
+    await reload([{ key: "play.unknown" }, { key: result.key }]);
+    return false;
+  }
   const body = (result.body ?? {}) as { error?: { message?: unknown }; context?: Context | null };
   const rejection = { key: result.key, fallback: typeof body.error?.message === "string" ? body.error.message : undefined };
-  if (!body.context) return reload([rejection]);
+  if (!body.context) {
+    await reload([rejection]);
+    return false;
+  }
   accept(body.context);
   notice = [rejection];
   render();
+  return false;
+}
+
+const offerOf = (id: string) => context?.available_actions.find((a) => a.action === id);
+
+/** Says what the box holds; words that may not have been heard stay in it. */
+async function speak(): Promise<void> {
+  const box = byId<HTMLInputElement>("say-text");
+  const action = offerOf("place_say");
+  if (!action || busy) return;
+  const text = box.value;
+  followLog();
+  if ((await execute("place_say", { ...action.params_template, text })) && box.value === text) byId<HTMLFormElement>("say").reset(); // unlike an emptied box, not marked as missing
+}
+
+/** The menu takes the commands' place, and on a phone the whole middle of the screen. */
+export function openMenu(open: boolean): void {
+  byId("play-menu").hidden = !open;
+  byId("playing").classList.toggle("menu-open", open);
+  byId("menu-toggle").setAttribute("aria-expanded", String(open));
 }
 
 export function openPlay(id: string, initial: Context): void {
@@ -209,13 +244,31 @@ export function closePlay(): void {
   overdueAttempt = 0;
   refreshEvery = 0;
   byId<HTMLSelectElement>("play-refresh").value = "0";
+  told = shownPlace = undefined;
+  openMenu(false);
   byId("actions").replaceChildren(); // a left view keeps no typed password
+  byId<HTMLFormElement>("say").reset();
 }
 
 export function initPlay(onRender: () => void, onSessionEnded: () => void): void {
   render = onRender;
   sessionEnded = onSessionEnded;
+  initLog();
   byId("play-reload").addEventListener("click", () => void reload());
+  byId("menu-toggle").addEventListener("click", () => openMenu(byId("play-menu").hidden));
+  // Its link back to play only closes the menu.
+  byId("menu-top").addEventListener("click", () => openMenu(false));
+  byId("play-menu").addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    openMenu(false);
+    byId("menu-toggle").focus();
+  });
+  byId("say").addEventListener("submit", (event) => {
+    event.preventDefault();
+    void speak();
+  });
+  // Phones that lay the keyboard over the page report it only here.
+  visualViewport?.addEventListener("resize", () => document.documentElement.style.setProperty("--view", `${visualViewport!.height}px`));
   const refresh = byId<HTMLSelectElement>("play-refresh");
   refresh.append(...refreshChoices.map((seconds) => Object.assign(element("option"), { value: String(seconds) })));
   refresh.addEventListener("change", () => {
@@ -228,9 +281,14 @@ export function initPlay(onRender: () => void, onSessionEnded: () => void): void
 /** Seconds left on a countdown observed at receivedAt. */
 const left = (seconds: number) => Math.max(0, Math.ceil(seconds - (Date.now() - receivedAt) / 1000));
 
+const waitOf = (observed: Context) => Math.max(observed.character.action_wait_ms / 1000, viewOf(observed.scene).wait?.(observed.scene) ?? 0);
+
 function renderTimers(): void {
   if (!context) return;
-  const wait = left(Math.max(context.character.action_wait_ms / 1000, viewOf(context.scene).wait?.(context.scene) ?? 0));
+  const wait = left(waitOf(context));
+  const gauge = byId<HTMLProgressElement>("wait-gauge");
+  gauge.max = Math.max(waitFull, 1);
+  gauge.value = gauge.max - Math.min(wait, gauge.max);
   const rows = [element("li", wait > 0 ? t(language, "play.waitFor", { seconds: wait }) : t(language, "play.ready"))];
   for (const work of context.ongoing_actions) {
     const fallback = work.label === translate("ja", "ongoing.pending", "") ? t(language, "ongoing.pending") : work.label;
@@ -276,18 +334,19 @@ function renderStatus(character: Context["character"], scene: Context["scene"]):
     cell.append(playerText(value));
     rows.push([term, cell]);
   }
-  byId("status-list").replaceChildren(...rows.flatMap(([term, value]) => [element("dt", term), value]));
+  byId("status-list").replaceChildren(
+    ...rows.map(([term, value], i) => {
+      const row = element("div");
+      row.className = ["bare", "vital", "vital", "bare"][i] ?? "extra"; // the band always shows the job, HP, MP and gold
+      row.append(element("dt", term), value);
+      return row;
+    }),
+  );
 }
 
 function memberItem(member: Context["scene"]["members"][number]): HTMLLIElement {
   const item = characterItem(member);
   item.append(playerText(member.name));
-  return item;
-}
-
-function logEntry(entry: Context["scene"]["place_log"][number]): HTMLLIElement {
-  const item = logLine(entry, language);
-  if (entry.private) item.className = "whisper";
   return item;
 }
 
@@ -618,20 +677,32 @@ function renderScene(scene: Context["scene"]): void {
     offered = offers;
     const own = view.controls?.(scene, { language, choices }) ?? [];
     const controls = [
-      ...context!.available_actions.filter((a) => !view.bound?.includes(a.action)),
+      ...context!.available_actions.filter((a) => a.action !== "place_say" && !view.bound?.includes(a.action)),
       ...(extra ? [extra] : []),
     ].map(control);
     byId("actions").replaceChildren(...[...own, previousPage(scene), ...controls].filter((node) => node !== undefined));
   }
-  byId("scene-details").replaceChildren(...(view.details?.(scene, language, readPage) ?? []));
+  const place = `${scene.kind}/${scene.location_id}`;
+  if (place !== shownPlace) byId("commands").scrollTop = 0;
+  shownPlace = place;
+  const details = view.details?.(scene, language, readPage) ?? [];
+  byId("scene-details").replaceChildren(...details);
+  byId("playing").classList.toggle("detailed", details.length > 0); // more to read than to say
   const roster = view.roster?.(scene, language);
   byId("members").replaceChildren(...(roster?.members ?? scene.members.map(memberItem)));
   const foes = byId("foes");
   foes.setAttribute("aria-label", t(language, "play.foes"));
   foes.replaceChildren(...(roster?.foes ?? []));
   foes.hidden = foes.childElementCount === 0;
-  byId("place-log").replaceChildren(...scene.place_log.map(logEntry));
-  byId("place-log-section").hidden = scene.place_log.length === 0;
+  renderLog(scene.place_log, context!.character.name, language);
+  const say = offerOf("place_say");
+  byId("say").hidden = !say;
+  if (!say) return;
+  const { maxLength } = (say.params_schema.properties as Record<string, Property>).text ?? {};
+  const box = byId<HTMLInputElement>("say-text");
+  if (maxLength) box.maxLength = maxLength;
+  else box.removeAttribute("maxlength");
+  byId("say").querySelector("button")!.textContent = translate(language, "action.place_say", say.label);
 }
 
 export function renderPlay(current: Language): void {
@@ -652,13 +723,16 @@ export function renderPlay(current: Language): void {
     renderStatus(context.character, context.scene);
     renderScene(context.scene);
   }
-  byId("play-result").replaceChildren(
-    ...resultLines(outcome, language).map((line) => {
-      const item = element("li");
-      item.append(line);
-      return item;
-    }),
-  );
-  for (const node of byId("actions").querySelectorAll("button")) node.disabled = busy;
+  if (told?.outcome !== outcome || told?.language !== language) {
+    told = { outcome, language };
+    byId("play-result").replaceChildren(
+      ...resultLines(outcome, language).map((line) => {
+        const item = element("li");
+        item.append(line);
+        return item;
+      }),
+    );
+  }
+  for (const node of document.querySelectorAll<HTMLButtonElement>("#actions button, #say button")) node.disabled = busy;
   renderTimers();
 }

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { components } from "../src/api/schema.gen";
-import { actionKey, back, contextKey, markup, offer, plaza, play, questList, town, type Context, type Handlers } from "./support";
+import { actionKey, back, contextKey, markup, offer, plaza, play, questList, town, type Context, type Handlers, speakIn } from "./support";
 
 test.describe("Home records", () => {
   type Schemas = components["schemas"];
@@ -229,7 +229,7 @@ test.describe("Home records", () => {
   test.describe("Japanese", () => {
     const playInJapanese = async (page: Page, context: Context, handlers?: Handlers) => {
       await play(page, context, handlers);
-      await page.getByRole("button", { name: "日本語" }).click();
+      await speakIn(page, "日本語");
     };
 
     test("an empty record says so", async ({ page }) => {

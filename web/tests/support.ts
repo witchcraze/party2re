@@ -207,3 +207,14 @@ export async function play(page: Page, context: Context, handlers: Handlers = {}
   await expect(page.getByRole("heading", { name: "Playing" })).toBeVisible();
   return calls;
 }
+
+/** Presses a control of the play screen's menu, opening the menu first where the play screen holds it. */
+export async function inMenu(page: Page, act: () => Promise<unknown>): Promise<void> {
+  const toggle = page.locator("#menu-toggle");
+  const inside = await toggle.isVisible();
+  if (inside) await toggle.click();
+  await act();
+  if (inside && (await toggle.isVisible()) && (await toggle.getAttribute("aria-expanded")) === "true") await toggle.click();
+}
+
+export const speakIn = (page: Page, name: "日本語" | "English") => inMenu(page, () => page.getByRole("button", { name }).click());

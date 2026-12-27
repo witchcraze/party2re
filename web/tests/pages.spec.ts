@@ -1,7 +1,7 @@
 // The original's public side-menu pages (party2/_side_menu.cgi).
 import { expect, test, type Page } from "@playwright/test";
 import type { components } from "../src/api/schema.gen";
-import { contextKey, count, markup, play, presence, stubApi, town } from "./support";
+import { contextKey, count, inMenu, markup, play, presence, stubApi, town } from "./support";
 
 type Schemas = components["schemas"];
 type Answer = unknown | ((url: URL) => unknown);
@@ -334,7 +334,7 @@ test("a page opens during play and returns to the same play without a new entry"
   const calls = await play(page, town(), { [contextKey]: { status: 200, json: town() } });
   await serve(page, { "/guilds": { generated_at: null, guilds: [] } });
   const before = calls.length;
-  await openPage(page, "Guild power");
+  await inMenu(page, () => openPage(page, "Guild power"));
   await expect(page.locator("#playing")).toBeHidden();
   await page.getByRole("link", { name: "Back to play" }).click();
   await expect(page.getByRole("heading", { name: "Playing" })).toBeVisible();

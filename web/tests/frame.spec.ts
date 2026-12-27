@@ -1,0 +1,133 @@
+// The play screen's frame (docs/architecture/browser-client.md#play-screen): what stays in sight, and what a refresh must not disturb.
+import { expect, test, type Page } from "@playwright/test";
+import { actionKey, commands, contextKey, enter, play, say, town, type Context } from "./support";
+
+test.use({ locale: "en-US" });
+
+type Line = Context["scene"]["place_log"][number];
+const line = (n: number, extra: Partial<Line> = {}): Line => ({ occurred_at: new Date(Date.UTC(2026, 11, 16, 0, n)).toISOString(), speaker_kind: "character", name: "まほこ", color: "#ffffff", text: `line ${n}`, private: false, ...extra });
+/** A place whose log runs from one line to another, published newest first. */
+const place = (last: number, first = 1, extra: Partial<Line> = {}, overrides: NonNullable<Parameters<typeof town>[0]> = {}): Context =>
+  town({
+    ...overrides,
+    scene: {
+      members: Array.from({ length: 12 }, (_, i) => ({ kind: "character" as const, name: `なかま${i}`, color: "#ffffff", icon_url: "", aura_effect: 0 })),
+      dialogue: "ようこそ。".repeat(20),
+      place_log: Array.from({ length: last - first + 1 }, (_, i) => line(last - i, i === 0 ? extra : {})),
+      ...overrides.scene,
+    },
+    available_actions: [enter, say],
+  });
+const observed = (context: Context) => ({ status: 200, json: context });
+const box = (page: Page) => page.getByRole("textbox", { name: "Text" });
+const refresh = async (page: Page) => {
+  const read = page.waitForResponse((r) => r.url().endsWith("/context"));
+  await page.locator("#play-reload").dispatchEvent("click"); // as an automatic refresh, without moving the focus
+  await read;
+  await expect(page.locator("#play-reload")).toBeEnabled();
+};
+
+for (const [width, height] of [[360, 800], [768, 1024], [1280, 800], [360, 420], [640, 400]] as const) {
+  test(`status, place, newest line and box are in sight at ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await play(page, place(30, 1, { name: "W".repeat(8), text: `${"W".repeat(480)} end` }));
+    for (const part of [page.locator("#playing-name"), page.locator("#status-list .vital").first(), page.locator("#scene-title"), box(page), page.getByRole("button", { name: "Say" }), page.getByRole("button", { name: "Bank" })]) {
+      await expect(part).toBeInViewport({ ratio: 0.5 });
+    }
+    expect((await page.locator(".band").boundingBox())!.height).toBeLessThan(height < 800 || width < 768 ? 70 : 110); // the band stays a band
+    await expect(page.locator("#place-log li").last()).toBeInViewport();
+    expect(await page.locator("#log-view").evaluate((view) => Math.round(view.scrollHeight - view.scrollTop - view.clientHeight))).toBe(0);
+    expect(await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight])).toEqual([0, 0]);
+  });
+}
+
+test("a refresh keeps the words being typed, the focus, and the lines already read out", async ({ page }) => {
+  await play(page, place(5), { [contextKey]: [observed(place(7, 3)), observed(place(7, 3))] });
+  await box(page).fill("とちゅう");
+  const lines = page.locator("#place-log li");
+  await lines.nth(2).evaluate((node) => (node.dataset.drawn = "before"));
+  await refresh(page);
+  await expect(lines).toHaveText([3, 4, 5, 6, 7].map((n) => new RegExp(`line ${n} `)));
+  await expect(lines.first()).toHaveAttribute("data-drawn", "before"); // kept, not drawn again
+  await expect(page.locator("#log-view")).toHaveAttribute("aria-live", "polite");
+  await expect(box(page)).toHaveValue("とちゅう");
+  await expect(box(page)).toBeFocused();
+});
+
+test("an older line being read stays in place, and new lines are announced by a button", async ({ page }) => {
+  await play(page, place(40, 11), { [contextKey]: [observed(place(45, 16)), observed(place(45, 16))] });
+  const view = page.locator("#log-view");
+  await view.evaluate((node) => (node.scrollTop = 200));
+  await expect.poll(() => view.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+  const read = page.locator("#place-log li", { hasText: "line 30 " });
+  const before = (await read.boundingBox())!.y;
+  await refresh(page);
+  await expect(page.locator("#place-log li").last()).toContainText("line 45");
+  expect(Math.abs((await read.boundingBox())!.y - before)).toBeLessThan(2);
+  const fresh = page.getByRole("button", { name: "New lines" });
+  await expect(fresh).toBeVisible();
+  await fresh.click();
+  await expect(page.locator("#place-log li").last()).toBeInViewport();
+  await expect(fresh).toBeHidden();
+  await expect(view).toBeFocused();
+});
+
+test("one's own words are followed, and words that failed stay in the box", async ({ page }) => {
+  const calls = await play(page, place(30), {
+    [actionKey]: ["abort", { status: 200, json: { success: true, action: "place_say", result: {}, context: place(31, 2, { name: "ゆうしゃ", text: "やあ" }) } }],
+    [contextKey]: observed(place(30)),
+  });
+  await page.locator("#log-view").evaluate((node) => (node.scrollTop = 0));
+  await box(page).fill("やあ");
+  await box(page).press("Enter");
+  await expect(page.locator("#play-status")).toHaveText(/Could not confirm/);
+  await expect(box(page)).toHaveValue("やあ");
+  await expect(page.locator("#play-reload")).toBeEnabled();
+  await box(page).press("Enter");
+  await expect(box(page)).toHaveValue("");
+  expect(await box(page).evaluate((input) => input.matches(":user-invalid"))).toBe(false);
+  const own = page.locator("#place-log li").last();
+  await expect(own).toHaveClass("own");
+  await expect(own).toBeInViewport();
+  expect(commands(calls)).toEqual(Array(2).fill({ action: "place_say", params: { text: "やあ" } }));
+});
+
+test("one press shows the rest of the status and the site's tools", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await play(page, place(3));
+  const toggle = page.getByRole("button", { name: "Menu" });
+  const facts = page.locator("#status-list dd");
+  await expect(facts.last()).toBeHidden();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  for (const fact of await facts.all()) await expect(fact).toBeVisible();
+  await expect(page.getByLabel("Auto refresh")).toBeVisible();
+  await expect(page.getByRole("link", { name: "News" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "日本語" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Bank" })).toBeHidden(); // nothing behind the menu is reachable
+  await page.getByLabel("Auto refresh").press("Escape");
+  await expect(toggle).toBeFocused();
+  await toggle.click();
+  await page.getByRole("link", { name: "Back to play" }).click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("button", { name: "Bank" })).toBeVisible();
+});
+
+test("another place starts at the top of its commands, and a refresh of the same one does not", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 420 });
+  await play(page, place(3), { [contextKey]: [observed(place(4)), observed(place(4, 1, {}, { scene: { location_id: "bank", kind: "facility" } }))] });
+  const panel = page.locator("#commands");
+  await panel.evaluate((node) => (node.scrollTop = 40));
+  await refresh(page);
+  expect(await panel.evaluate((node) => node.scrollTop)).toBe(40);
+  await refresh(page);
+  expect(await panel.evaluate((node) => node.scrollTop)).toBe(0);
+});
+
+test("the gauge fills while the next action is awaited", async ({ page }) => {
+  await play(page, place(3, 1, {}, { character: { action_wait_ms: 60_000 } }));
+  const share = () => page.locator("#wait-gauge").evaluate((gauge: HTMLProgressElement) => gauge.value / gauge.max);
+  expect(await share()).toBeLessThan(0.2);
+  await play(page, place(3));
+  expect(await share()).toBe(1);
+});

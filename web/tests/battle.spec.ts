@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { actionKey, back, commands, contextKey, offer, play, questList, town, type Action, type Context, type Reply } from "./support";
+import { actionKey, back, commands, contextKey, offer, play, questList, town, type Action, type Context, type Reply, speakIn } from "./support";
 
 test.describe("Battle screen", () => {
   test.use({ locale: "en-US" });
@@ -308,7 +308,7 @@ test.describe("Battle screen", () => {
     });
     await number.fill("22");
     await number.press("Enter");
-    await page.getByRole("button", { name: "日本語" }).click();
+    await speakIn(page, "日本語");
     await expect(number).toHaveValue("5");
     await expect(title).toHaveText("平原 5階");
     answer();

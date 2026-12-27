@@ -28,7 +28,7 @@ Every scene, battles included, uses the same five regions, in this document orde
   height is short (an open keyboard, a phone on its side, enlarged text), the log, the
   command names and the box stay, and the place gives way while a command is written.
 - The menu in the band holds what is not play: the public pages, language, automatic
-  refresh, access tokens, rescue and logout. Logout also remains a command.
+  refresh and access tokens. Logout and rescue stay among the commands, as in the original.
 - The original prints its newest line first, directly under its box. Here the box is at the
   bottom, so the newest line is last: in both, the newest line is the one next to the box.
 
@@ -88,8 +88,9 @@ not offered while playing.
 - Whatever acts is a `button`, whatever navigates is an `a`. Facts are `dl`, comparable rows
   `table`, other repeated things lists. Related inputs share a `fieldset` with a `legend`.
 - Classes carry appearance. IDs serve labels, scripts and tests, never styles.
-- The log is the only `role="log"`. The box's status line is the only `role="status"` of the
-  play screen. Neither is rebuilt on refresh, so unchanged text is not announced again.
+- The log is the only `role="log"`, and errors of play go to the box's status line. Neither is
+  rebuilt on refresh, so unchanged text is not announced again. Another place's log is not
+  read out from its start.
 - No `style` attributes: the page's resource policy refuses them.
 
 ## CSS

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { actionKey, back, bank, commands, contextKey, count, entered, login, markup, offer, plaza, play, say, signedIn, stubApi, town, type Reply } from "./support";
+import { actionKey, back, bank, commands, contextKey, count, entered, login, markup, offer, plaza, play, say, signedIn, stubApi, town, type Reply, inMenu, speakIn } from "./support";
 
 const wake = offer("home_wake", "起きる");
 const rescue = offer("rescue_request", "救助", { reason: { type: "string" } }, ["reason"]);
@@ -18,9 +18,10 @@ test.describe("English", () => {
     await expect(page.locator("#timers li").first()).toHaveText(/^Next action in [1-3]s\.$/);
 
     const log = page.locator("#place-log li");
-    await expect(log.nth(0).locator("bdi")).toHaveText([markup, markup]);
-    await expect(log.nth(0).locator("bdi").first()).not.toHaveAttribute("style");
-    await expect(log.nth(1)).toHaveClass("whisper");
+    await expect(log.nth(1).locator("bdi")).toHaveText([markup, markup]); // the newest line is last
+    await expect(log.nth(1).locator("bdi").first()).not.toHaveAttribute("style");
+    await expect(log.nth(0)).toHaveClass("whisper");
+    await expect(log.nth(0)).toContainText("Whisper ないしょ: こんにちは"); // told apart by words, not only by colour
     await expect(page.locator("#place-log img")).toHaveCount(0);
     expect(await page.evaluate(() => (window as { pwned?: unknown }).pwned)).toBeUndefined();
 
@@ -36,7 +37,7 @@ test.describe("English", () => {
     await page.keyboard.press("Enter");
     await expect(page.locator("#scene-title")).toHaveText("Bank");
     await expect(page.locator("#scene-dialogue")).toHaveText("銀行員: いらっしゃい");
-    await expect(page.locator("#place-log-section")).toBeHidden();
+    await expect(page.locator("#place-log li")).toHaveCount(0);
     expect(commands(calls)).toEqual([{ action: "scene_enter", params: { destination: "bank" } }]);
     expect(count(calls, contextKey)).toBe(0);
   });
@@ -158,22 +159,22 @@ test.describe("English", () => {
 
     await page.getByRole("button", { name: "Bank" }).click();
     await expect(page.locator("#play-status")).toHaveText("The recipient's monster box is full.");
-    await page.getByRole("button", { name: "日本語" }).click();
+    await speakIn(page, "日本語");
     await expect(page.locator("#play-status")).toHaveText("相手のモンスター預かり所に空きがないため、送れません。");
 
     await page.getByRole("button", { name: "銀行" }).click();
     await expect(page.locator("#play-status")).toHaveText("小さなメダルが足りません。");
-    await page.getByRole("button", { name: "English" }).click();
+    await speakIn(page, "English");
     await expect(page.locator("#play-status")).toHaveText("You do not have enough small medals.");
 
     await page.getByRole("button", { name: "Bank" }).click();
     await expect(page.locator("#play-status")).toHaveText("Sign in to do this. An API token cannot be used for this action.");
-    await page.getByRole("button", { name: "日本語" }).click();
+    await speakIn(page, "日本語");
     await expect(page.locator("#play-status")).toHaveText("ログインしてから操作してください。APIトークンでは実行できません。");
 
     await page.getByRole("button", { name: "銀行" }).click();
     await expect(page.locator("#play-status")).toHaveText("ゲームの状態を読み込めませんでした。 しばらくしてから再読み込みしてください。");
-    await page.getByRole("button", { name: "English" }).click();
+    await speakIn(page, "English");
     await expect(page.locator("#play-status")).toHaveText("Could not load the game state. Please reload in a moment.");
     await page.locator("#play-reload").click();
     await expect(page.locator("#scene-title")).toHaveText("Bank");
@@ -233,10 +234,10 @@ test.describe("English", () => {
     await play(page, waiting, { [contextKey]: [{ status: 200, json: conflict }, { status: 200, json: customParty }] });
     await expect(page.locator("#scene-title")).toHaveText("Waiting");
     await expect(page.locator("#timers li").nth(1)).toHaveText("Waiting: time is up.");
-    await page.getByRole("button", { name: "日本語" }).click();
+    await speakIn(page, "日本語");
     await expect(page.locator("#scene-title")).toHaveText("実行待ち");
     await expect(page.locator("#timers li").nth(1)).toHaveText("実行待ち：時間になりました");
-    await page.getByRole("button", { name: "English" }).click();
+    await speakIn(page, "English");
     await page.locator("#play-reload").click();
     await expect(page.locator("#scene-title")).toHaveText("Check activity status");
     await page.locator("#play-reload").click();
@@ -301,7 +302,7 @@ test.describe("English", () => {
     await expect(refresh.locator("option")).toHaveText(["Off", "10s", "15s", "20s", "30s", "60s", "90s"]);
     await page.clock.fastForward(120_000);
     expect(count(calls, contextKey)).toBe(0); // Off is the original's default
-    await refresh.selectOption("10");
+    await inMenu(page, () => refresh.selectOption("10"));
     await expect(page.locator("#timers li").last()).toHaveText("Refresh in 10s.");
     await page.clock.fastForward(11_000);
     await expect.poll(() => count(calls, contextKey)).toBe(1);
@@ -326,7 +327,7 @@ test.describe("English", () => {
     await page.clock.install();
     const calm = town();
     const calls = await play(page, calm, { [contextKey]: [{ status: 500, json: {} }, "abort", { status: 200, json: calm }] });
-    await page.getByLabel("Auto refresh").selectOption("10");
+    await inMenu(page, () => page.getByLabel("Auto refresh").selectOption("10"));
     await page.clock.fastForward(11_000);
     await expect.poll(() => count(calls, contextKey)).toBe(1);
     await expect(page.locator("#play-reload")).toBeEnabled();
@@ -455,7 +456,7 @@ test.describe("Private results and offered actions", () => {
       "Gems: 炎の宝石",
       `「${markup}」`,
     ]);
-    await page.getByRole("button", { name: "日本語" }).click();
+    await speakIn(page, "日本語");
     await expect(lines.first()).toHaveText(`${markup}さんの現在地は${markup}の家です。`);
     await expect(page.locator("#play-result img")).toHaveCount(0);
     expect(await page.evaluate(() => (window as { pwned?: unknown }).pwned)).toBeUndefined();
@@ -653,9 +654,9 @@ test.describe("Private results and offered actions", () => {
     // Next context via Reload removes offered_action and stale result (and Japanese keeps the server label)
     await page.getByRole("button", { name: "Examine" }).click();
     await expect(page.getByRole("button", { name: "Hire a maid" })).toBeVisible();
-    await page.getByRole("button", { name: "日本語" }).click();
+    await speakIn(page, "日本語");
     await expect(page.getByRole("button", { name: "家にメイドを迎えたい" })).toBeVisible();
-    await page.getByRole("button", { name: "English" }).click();
+    await speakIn(page, "English");
     await page.locator("#play-reload").click();
     await expect(page.getByRole("button", { name: "Hire a maid" })).toHaveCount(0);
     await expect(page.locator("#play-result li")).toHaveCount(0);
