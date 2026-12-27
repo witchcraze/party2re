@@ -107,10 +107,14 @@ func (s *Service) Sleep(ctx context.Context, characterID, targetHomeID string) (
 		// Legacy parity: lib/home.cgi:1-7 checks user directory existence (created at registration),
 		// not a paid town lease. lib/system.cgi:418-435 checks for the private home.cgi file,
 		// which is created when the character is registered.
-		if _, err := s.charReader.FindByID(ctx, targetHomeID); err != nil {
+		targetHome, err := s.charReader.FindByID(ctx, targetHomeID)
+		if err != nil {
 			if errors.Is(err, corecharacter.ErrNotFound) || errors.Is(err, ErrCharacterNotFound) {
 				return SleepResult{}, ErrCharacterNotFound
 			}
+			return SleepResult{}, err
+		}
+		if err := s.requireActiveOwner(ctx, targetHome.PlayerID); err != nil {
 			return SleepResult{}, err
 		}
 	}

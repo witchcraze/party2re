@@ -227,6 +227,9 @@ func (s *Service) SendLetter(ctx context.Context, senderID, recipientID, content
 		}
 		return Letter{}, err
 	}
+	if err := s.requireActiveOwner(ctx, recipient.PlayerID); err != nil {
+		return Letter{}, err
+	}
 
 	now := s.nowFunc().UTC()
 	letter := Letter{

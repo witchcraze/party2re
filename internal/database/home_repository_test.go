@@ -323,3 +323,77 @@ func TestHomeRepository_Database(t *testing.T) {
 		}
 	})
 }
+
+func TestHomeRepository_ActiveTownHousesExcludeSoftBannedOwners(t *testing.T) {
+	db := database.OpenTestDB(t)
+	ctx := context.Background()
+
+	activeChar, err := database.CreateTestCharacter(ctx, db, id.New()[:corecharacter.MaxNameLength])
+	if err != nil {
+		t.Fatal(err)
+	}
+	bannedChar, err := database.CreateTestCharacter(ctx, db, id.New()[:corecharacter.MaxNameLength])
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		cleanupCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		for _, cid := range []string{activeChar.ID, bannedChar.ID} {
+			if _, err := db.ExecContext(cleanupCtx, "DELETE FROM character_homes WHERE character_id = ?", cid); err != nil {
+				t.Errorf("cleanup character_homes for %s failed: %v", cid, err)
+			}
+			if _, err := db.ExecContext(cleanupCtx, "DELETE FROM character_depots WHERE character_id = ?", cid); err != nil {
+				t.Errorf("cleanup character_depots for %s failed: %v", cid, err)
+			}
+			if _, err := db.ExecContext(cleanupCtx, "DELETE FROM characters WHERE id = ?", cid); err != nil {
+				t.Errorf("cleanup characters for %s failed: %v", cid, err)
+			}
+		}
+		for _, pid := range []string{activeChar.PlayerID, bannedChar.PlayerID} {
+			if pid != "" {
+				if _, err := db.ExecContext(cleanupCtx, "DELETE FROM players WHERE id = ?", pid); err != nil {
+					t.Errorf("cleanup players for %s failed: %v", pid, err)
+				}
+			}
+		}
+	})
+
+	repo, err := database.NewHomeRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	expires := now.Add(5 * 24 * time.Hour)
+	testTown := fmt.Sprintf("town_ban_%d", time.Now().UnixNano())
+
+	for _, cid := range []string{activeChar.ID, bannedChar.ID} {
+		if err := repo.SaveHome(ctx, home.CharacterHome{
+			CharacterID: cid,
+			TownID:      testTown,
+			HouseStyle:  "001",
+			ExpiresAt:   &expires,
+			UpdatedAt:   now,
+		}); err != nil {
+			t.Fatalf("SaveHome(%s): %v", cid, err)
+		}
+	}
+
+	if _, err := db.ExecContext(ctx, "UPDATE players SET banned_at = ? WHERE id = ?", now, bannedChar.PlayerID); err != nil {
+		t.Fatalf("soft-ban player: %v", err)
+	}
+
+	count, err := repo.CountActiveTownHouses(ctx, testTown, now)
+	if err != nil || count != 1 {
+		t.Fatalf("CountActiveTownHouses = (%d, %v), want (1, nil)", count, err)
+	}
+
+	list, err := repo.ListActiveTownHouses(ctx, testTown, now)
+	if err != nil {
+		t.Fatalf("ListActiveTownHouses: %v", err)
+	}
+	if len(list) != 1 || list[0].CharacterID != activeChar.ID || list[0].OwnerName != activeChar.Name {
+		t.Fatalf("ListActiveTownHouses = %+v, want only active character %s (%s)", list, activeChar.ID, activeChar.Name)
+	}
+}
