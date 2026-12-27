@@ -32,6 +32,15 @@ export function initLog(): void {
   resized.observe(byId("place-log"));
 }
 
+/** Forgets the drawn log, so the next one starts at its newest line. */
+export function resetLog(): void {
+  keys = [];
+  atEnd = true;
+  top = 0;
+  byId("place-log").replaceChildren();
+  byId("log-new").hidden = true;
+}
+
 function line(entry: Entry, own: string, language: Language): HTMLLIElement {
   const item = logLine(entry, language);
   if (entry.private) {
@@ -42,7 +51,8 @@ function line(entry: Entry, own: string, language: Language): HTMLLIElement {
 }
 
 /** Draws the published newest-first log oldest first. Lines already drawn stay, so only new ones are announced and the reader keeps their place. */
-export function renderLog(entries: Entry[], own: string, language: Language): void {
+export function renderLog(entries: Entry[], own: string, language: Language, moved: boolean): void {
+  if (moved) resetLog();
   const view = byId("log-view");
   const list = byId("place-log");
   const next = [...entries].reverse();
@@ -50,9 +60,9 @@ export function renderLog(entries: Entry[], own: string, language: Language): vo
   let gone = 0;
   while (gone < keys.length && !keys.slice(gone).every((key, i) => key === nextKeys[i])) gone++;
   const kept = keys.length - gone;
+  // New lines are read out, the first in a silent place too; a log that is new as a whole, as in another home or language, is not.
+  view.setAttribute("aria-live", !moved && (kept || keys.length === 0) ? "polite" : "off");
   keys = nextKeys;
-  // Another place's log, or its first, is not read out from the start.
-  view.setAttribute("aria-live", kept ? "polite" : "off");
   if (!kept) atEnd = true;
   const before = list.offsetHeight;
   for (const old of [...list.children].slice(0, gone)) old.remove();

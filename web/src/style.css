@@ -657,7 +657,7 @@
   }
 
   .own {
-    padding-inline-start: var(--s2) !important;
+    padding-inline-start: var(--s2);
     border-inline-start: var(--s1) solid var(--line);
   }
 

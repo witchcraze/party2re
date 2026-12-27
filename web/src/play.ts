@@ -2,7 +2,7 @@ import { api, call, outcomeUnknown, type Failure } from "./api/client";
 import type { components } from "./api/schema.gen";
 import { byId, element, named } from "./dom";
 import { t, translate, type EnglishKey, type Language, type MessageKey } from "./i18n";
-import { followLog, initLog, renderLog } from "./log";
+import { followLog, initLog, renderLog, resetLog } from "./log";
 import { characterItem, playerText } from "./presence";
 import { viewOf, type Entry } from "./scenes";
 import { offeredActionOf, resultLines, type Outcome } from "./scenes/run";
@@ -86,9 +86,10 @@ let render = (): void => {};
 let sessionEnded = (): void => {};
 
 function accept(next: Context): void {
+  const unfinished = context ? left(waitOf(context)) : 0;
   context = next;
   receivedAt = Date.now();
-  waitFull = waitOf(next);
+  if (!unfinished || waitOf(next) > unfinished + 1) waitFull = waitOf(next); // a refresh during a wait keeps its gauge
   refreshAt = receivedAt + refreshEvery * 1000;
   schedule();
 }
@@ -245,6 +246,7 @@ export function closePlay(): void {
   refreshEvery = 0;
   byId<HTMLSelectElement>("play-refresh").value = "0";
   told = shownPlace = undefined;
+  resetLog(); // a left view keeps no whispers
   openMenu(false);
   byId("actions").replaceChildren(); // a left view keeps no typed password
   byId<HTMLFormElement>("say").reset();
@@ -683,7 +685,8 @@ function renderScene(scene: Context["scene"]): void {
     byId("actions").replaceChildren(...[...own, previousPage(scene), ...controls].filter((node) => node !== undefined));
   }
   const place = `${scene.kind}/${scene.location_id}`;
-  if (place !== shownPlace) byId("commands").scrollTop = 0;
+  const moved = place !== shownPlace;
+  if (moved) byId("commands").scrollTop = 0;
   shownPlace = place;
   const details = view.details?.(scene, language, readPage) ?? [];
   byId("scene-details").replaceChildren(...details);
@@ -694,7 +697,7 @@ function renderScene(scene: Context["scene"]): void {
   foes.setAttribute("aria-label", t(language, "play.foes"));
   foes.replaceChildren(...(roster?.foes ?? []));
   foes.hidden = foes.childElementCount === 0;
-  renderLog(scene.place_log, context!.character.name, language);
+  renderLog(scene.place_log, context!.character.name, language, moved);
   const say = offerOf("place_say");
   byId("say").hidden = !say;
   if (!say) return;

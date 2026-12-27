@@ -1,6 +1,6 @@
 // The play screen's frame (docs/architecture/browser-client.md#play-screen): what stays in sight, and what a refresh must not disturb.
 import { expect, test, type Page } from "@playwright/test";
-import { actionKey, commands, contextKey, enter, play, say, town, type Context } from "./support";
+import { actionKey, commands, contextKey, enter, login, play, say, town, type Context } from "./support";
 
 test.use({ locale: "en-US" });
 
@@ -130,4 +130,51 @@ test("the gauge fills while the next action is awaited", async ({ page }) => {
   expect(await share()).toBeLessThan(0.2);
   await play(page, place(3));
   expect(await share()).toBe(1);
+});
+
+test("a refresh during a wait keeps the gauge's progress, and a new wait starts it over", async ({ page }) => {
+  await page.clock.install();
+  const waiting = (ms: number) => place(3, 1, {}, { character: { action_wait_ms: ms } });
+  await play(page, waiting(20_000), { [contextKey]: [observed(waiting(10_000)), observed(waiting(20_000)), observed(waiting(1_000))] });
+  const share = () => page.locator("#wait-gauge").evaluate((gauge: HTMLProgressElement) => gauge.value / gauge.max);
+  await page.clock.runFor(10_000);
+  const half = await share();
+  expect(half).toBeGreaterThan(0.4);
+  await refresh(page);
+  expect(await share()).toBeGreaterThanOrEqual(half - 0.05); // the countdown shows whole seconds
+  await page.clock.runFor(5_000);
+  expect(await share()).toBeGreaterThan(half + 0.15);
+  await refresh(page);
+  expect(await share()).toBeLessThan(0.1);
+  await page.clock.runFor(30_000);
+  await refresh(page);
+  expect(await share()).toBeLessThan(0.1); // even a wait shorter than the last one
+});
+
+test("the first words in a silent place are read out, and another place's log is not", async ({ page }) => {
+  const silent = town({ scene: { place_log: [] }, available_actions: [say] });
+  const elsewhere = place(9, 5, {}, { scene: { location_id: "bank", kind: "facility" } });
+  await play(page, silent, { [contextKey]: [observed(place(1)), observed(elsewhere)] });
+  const view = page.locator("#log-view");
+  await expect(view).toHaveAttribute("aria-live", "off");
+  await refresh(page);
+  await expect(page.locator("#place-log li")).toHaveCount(1);
+  await expect(view).toHaveAttribute("aria-live", "polite");
+  await refresh(page);
+  await expect(page.locator("#place-log li")).toHaveCount(5);
+  await expect(view).toHaveAttribute("aria-live", "off");
+});
+
+test("signing out leaves no log behind, and signing in again starts at the newest line", async ({ page }) => {
+  await play(page, place(40, 11), { [contextKey]: observed(place(45, 16)), [actionKey]: { status: 200, json: { success: true, action: "presence_enter", result: {}, context: place(45, 16) } } });
+  const view = page.locator("#log-view");
+  await view.evaluate((node) => (node.scrollTop = 200));
+  await refresh(page);
+  await expect(page.locator("#log-new")).toBeVisible();
+  await page.getByRole("button", { name: "Log out" }).click();
+  await expect(page.locator("#login-form")).toBeVisible();
+  await expect(page.locator("#place-log li")).toHaveCount(0);
+  await login(page, "ゆうしゃ", "");
+  await expect(page.locator("#place-log li").last()).toBeInViewport();
+  await expect(page.locator("#log-new")).toBeHidden();
 });
