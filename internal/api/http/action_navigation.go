@@ -143,6 +143,8 @@ func navigationRejection(err error) (int, ErrorDetail) {
 		return http.StatusForbidden, ErrorDetail{Code: "SCENE_ACCESS_DENIED", Message: "Character does not qualify for the selected scene."}
 	case errors.Is(err, playercontext.ErrNavigationForbidden), errors.Is(err, adventure.ErrRecordForbidden), errors.Is(err, runhost.ErrForbidden):
 		return http.StatusForbidden, ErrorDetail{Code: "NAVIGATION_FORBIDDEN", Message: "Character is not owned."}
+	case errors.Is(err, runhost.ErrCooldown):
+		return http.StatusConflict, ErrorDetail{Code: "RUN_COOLDOWN", Message: "Wait before performing another action."}
 	case errors.Is(err, playercontext.ErrNavigationUnavailable), errors.Is(err, runhost.ErrBusy), errors.Is(err, runhost.ErrConflict):
 		return http.StatusConflict, ErrorDetail{Code: "ACTION_UNAVAILABLE", Message: "Navigation is unavailable during recovery or unfinished work."}
 	default:
