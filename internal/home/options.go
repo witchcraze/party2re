@@ -5,6 +5,7 @@ import (
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/economy"
 )
 
@@ -71,6 +72,11 @@ type HomePetReader interface {
 	ListHomePets(ctx context.Context, characterID string) ([]HomePet, error)
 }
 
+// PlayerReader reads the owning player to check account status (for example soft-ban).
+type PlayerReader interface {
+	FindByID(ctx context.Context, id string) (coreplayer.Player, error)
+}
+
 type ServiceOption func(*Service)
 
 func WithTimer(t TimerService) ServiceOption {
@@ -112,6 +118,13 @@ func WithItemCatalog(c ItemCatalog) ServiceOption {
 func WithOnlineCounter(c OnlineCounter) ServiceOption {
 	return func(s *Service) {
 		s.onlineCounter = c
+	}
+}
+
+// WithPlayerReader configures the owning-player lookup used to hide soft-banned accounts.
+func WithPlayerReader(p PlayerReader) ServiceOption {
+	return func(s *Service) {
+		s.players = p
 	}
 }
 

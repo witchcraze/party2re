@@ -9,6 +9,7 @@ import (
 	valkeygo "github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/character"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/costume"
 	"github.com/witchcraze/party2re/internal/database"
@@ -60,6 +61,15 @@ type socServices struct {
 	casinoSpeeds map[casino.RoomSpeed]time.Duration
 	exile        *exile.Service
 	exileRepo    *database.ExileRepository
+}
+
+type exileCharacters struct {
+	*database.CharacterRepository
+	names activeCharacterNames
+}
+
+func (e exileCharacters) FindByName(ctx context.Context, name string) (corecharacter.Character, error) {
+	return e.names.FindByName(ctx, name)
 }
 
 // presenceCounter feeds Home's sleep scaling from the public presence observation.
@@ -133,6 +143,7 @@ func newSocServices(
 		home.WithTransactionProvider(core.txProvider),
 		home.WithGuildPoints(guildRepo),
 		home.WithOnlineCounter(presenceCounter{core.presence}),
+		home.WithPlayerReader(core.playerRepo),
 	)
 	if err != nil {
 		return nil, err
@@ -160,7 +171,11 @@ func newSocServices(
 	if err != nil {
 		return nil, err
 	}
-	exileService := exile.NewService(exileRepo, core.charRepo, timerService, database.NewTransactionProvider(db),
+	exileChars := exileCharacters{
+		CharacterRepository: core.charRepo,
+		names:               activeCharacterNames{characters: core.charRepo, players: core.playerRepo},
+	}
+	exileService := exile.NewService(exileRepo, exileChars, timerService, database.NewTransactionProvider(db),
 		notificationService.PublishLine)
 
 	return &socServices{

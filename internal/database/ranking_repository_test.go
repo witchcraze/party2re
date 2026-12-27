@@ -223,3 +223,103 @@ func TestRankingRepository_Integration(t *testing.T) {
 		t.Fatalf("expected ErrSnapshotNotFound, got %v", err)
 	}
 }
+
+func TestRankingRepository_GetActiveWeeklyJobChangeRanking_ExcludesBannedAndSystem_Integration(t *testing.T) {
+	db := CreateTestDatabase(t, "players", "characters", "character_depots", "weekly_job_changes", "ranking_snapshots", "guilds", "guild_members")
+
+	rankingRepo, err := NewRankingRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	charRepo, err := NewCharacterRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	playerRepo, err := NewPlayerRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	prefix := fmt.Sprintf("wjcban_%d_", time.Now().UnixNano()%1000000)
+
+	// Active player + character
+	activePlayer, err := coreplayer.New(prefix+"active", "password123", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := playerRepo.Save(ctx, activePlayer); err != nil {
+		t.Fatal(err)
+	}
+	activeChar, err := corecharacter.NewWithOptions("ac1", "job-01", "m", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	activeChar.PlayerID = activePlayer.ID
+	if err := charRepo.Save(ctx, activeChar); err != nil {
+		t.Fatal(err)
+	}
+
+	// Soft-banned player + character with higher count
+	bannedPlayer, err := coreplayer.New(prefix+"banned", "password123", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := playerRepo.Save(ctx, bannedPlayer); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE players SET banned_at = UTC_TIMESTAMP() WHERE id = ?`, bannedPlayer.ID); err != nil {
+		t.Fatal(err)
+	}
+	bannedChar, err := corecharacter.NewWithOptions("bc1", "job-01", "m", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bannedChar.PlayerID = bannedPlayer.ID
+	if err := charRepo.Save(ctx, bannedChar); err != nil {
+		t.Fatal(err)
+	}
+
+	// System player + character with highest count
+	sysPlayer, err := coreplayer.New(prefix+"sys", "password123", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sysPlayer.ID = coreplayer.SystemPlayerID
+	if err := playerRepo.Save(ctx, sysPlayer); err != nil {
+		t.Fatal(err)
+	}
+	sysChar, err := corecharacter.NewWithOptions("sc1", "job-01", "m", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sysChar.PlayerID = coreplayer.SystemPlayerID
+	if err := charRepo.Save(ctx, sysChar); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, row := range []struct {
+		charID string
+		count  int
+	}{
+		{activeChar.ID, 3},
+		{bannedChar.ID, 10},
+		{sysChar.ID, 20},
+	} {
+		if _, err := db.ExecContext(ctx, `INSERT INTO weekly_job_changes (character_id, change_count) VALUES (?, ?)`, row.charID, row.count); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	entries, total, err := rankingRepo.GetActiveWeeklyJobChangeRanking(ctx, 10, 0)
+	if err != nil {
+		t.Fatalf("GetActiveWeeklyJobChangeRanking failed: %v", err)
+	}
+	if total != 1 || len(entries) != 1 {
+		t.Fatalf("got total=%d entries=%+v, want total=1 with only active character", total, entries)
+	}
+	if entries[0].CharacterID != activeChar.ID || entries[0].Rank != 1 || entries[0].Score != 3 {
+		t.Fatalf("entry[0] = %+v, want active character %s rank 1 score 3", entries[0], activeChar.ID)
+	}
+}

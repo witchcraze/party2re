@@ -11,6 +11,7 @@ import (
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 	"github.com/witchcraze/party2re/internal/validation"
 )
@@ -1209,5 +1210,71 @@ func TestSendLetterLimits(t *testing.T) {
 	}
 	if err := send(11); !errors.Is(err, ErrContentTooLong) {
 		t.Fatalf("expected ErrContentTooLong, got %v", err)
+	}
+}
+
+type stubHomePlayerReader struct {
+	players map[string]coreplayer.Player
+	err     error
+}
+
+func (s *stubHomePlayerReader) FindByID(_ context.Context, id string) (coreplayer.Player, error) {
+	if s.err != nil {
+		return coreplayer.Player{}, s.err
+	}
+	p, ok := s.players[id]
+	if !ok {
+		return coreplayer.Player{}, coreplayer.ErrPlayerNotFound
+	}
+	return p, nil
+}
+
+func TestService_SoftBannedOwnerExcludedFromViewAndHasHome(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	bannedAt := time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC)
+	chars := &mockCharReader{chars: map[string]corecharacter.Character{
+		"active":  {ID: "active", PlayerID: "p-active", Name: "Active", Color: "#ffffff"},
+		"banned":  {ID: "banned", PlayerID: "p-banned", Name: "Banned", Color: "#ff0000"},
+		"orphan":  {ID: "orphan", PlayerID: "p-orphan", Name: "Orphan", Color: "#00ff00"},
+		"visitor": {ID: "visitor", PlayerID: "p-visitor", Name: "Visitor", Color: "#0000ff"},
+	}}
+	players := &stubHomePlayerReader{players: map[string]coreplayer.Player{
+		"p-active":  {ID: "p-active"},
+		"p-banned":  {ID: "p-banned", BannedAt: &bannedAt},
+		"p-visitor": {ID: "p-visitor"},
+	}}
+	svc, err := newHomeTestService(newMockHomeRepo(chars.chars), chars, WithPlayerReader(players))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	view, err := svc.GetHomeView(ctx, "active", "", "")
+	if err != nil || view.Owner.ID != "active" {
+		t.Fatalf("active GetHomeView = %+v, %v", view, err)
+	}
+	if ok, err := svc.HasHome(ctx, "visitor", "active"); err != nil || !ok {
+		t.Fatalf("active HasHome = (%t, %v), want (true, nil)", ok, err)
+	}
+
+	for _, id := range []string{"banned", "orphan"} {
+		if _, err := svc.GetHomeView(ctx, id, "", ""); !errors.Is(err, ErrCharacterNotFound) {
+			t.Fatalf("%s anonymous GetHomeView err = %v, want ErrCharacterNotFound", id, err)
+		}
+		if _, err := svc.GetHomeView(ctx, id, "visitor", "p-visitor"); !errors.Is(err, ErrCharacterNotFound) {
+			t.Fatalf("%s visitor GetHomeView err = %v, want ErrCharacterNotFound", id, err)
+		}
+		if ok, err := svc.HasHome(ctx, "visitor", id); err != nil || ok {
+			t.Fatalf("%s HasHome = (%t, %v), want (false, nil)", id, ok, err)
+		}
+	}
+
+	storageErr := errors.New("player db unavailable")
+	players.err = storageErr
+	if _, err := svc.GetHomeView(ctx, "active", "", ""); !errors.Is(err, storageErr) {
+		t.Fatalf("storage failure GetHomeView err = %v, want %v", err, storageErr)
+	}
+	if ok, err := svc.HasHome(ctx, "visitor", "active"); ok || !errors.Is(err, storageErr) {
+		t.Fatalf("storage failure HasHome = (%t, %v), want (false, %v)", ok, err, storageErr)
 	}
 }
