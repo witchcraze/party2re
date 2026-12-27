@@ -72,8 +72,6 @@ func BenchmarkPlayerList(b *testing.B) {
 	}
 	client := testutil.OpenIsolatedValkey(b, "party2:test:ranking:bench:")
 	live := ranking.NewValkeySnapshotCache(client)
-	stopped := testutil.OpenValkey(b)
-	stopped.Close()
 
 	snapshot := syntheticPlayerList(b)
 	saveSQL := func(b *testing.B) {
@@ -116,7 +114,6 @@ func BenchmarkPlayerList(b *testing.B) {
 				b.Fatal(err)
 			}
 		}},
-		{name: "valkey-down", cache: ranking.NewValkeySnapshotCache(stopped)},
 		{name: "memory-hit", prepare: func(b *testing.B, svc *ranking.Service) {
 			if _, err := svc.GetPlayerList(ctx, "", false, benchPage, 0); err != nil {
 				b.Fatal(err)
@@ -132,8 +129,9 @@ func BenchmarkPlayerList(b *testing.B) {
 				}
 				var latencies []time.Duration
 				var calls, nanos int64
+				b.ResetTimer()
+				b.StopTimer()
 				for range b.N {
-					b.StopTimer()
 					// A new service has an empty in-process cache, as after its TTL.
 					svc, err := ranking.NewService(repo, opts...)
 					if err != nil {
@@ -169,7 +167,6 @@ func BenchmarkPlayerList(b *testing.B) {
 					latencies = append(latencies, burst...)
 					calls += repo.calls.Load()
 					nanos += repo.nanos.Load()
-					b.StartTimer()
 				}
 				slices.Sort(latencies)
 				b.ReportMetric(float64(latencies[len(latencies)/2].Nanoseconds())/1e3, "p50-us")

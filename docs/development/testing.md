@@ -275,8 +275,8 @@ go test -run='^$' -bench=PlayerList -benchtime=200x -count=5 ./internal/ranking
 | Simultaneous requests | 20 for normal load, 100 for a peak |
 | Trials | 5 per path, 200 bursts each, on an otherwise idle machine |
 | Error | The range of the 5 trials. Paths whose ranges overlap do not differ |
-| Paths | SQL, cache hit, cache absent or expired, first read after an update, Valkey refused and Valkey stalled (`docker pause`) |
-| Results | SQL calls and time per request (pool wait included), p50, p95, key count, `MEMORY USAGE` per key, and the time of one cache write beside the SQL write |
+| Paths | SQL, cache hit, cache absent or expired, and first read after an update |
+| Results | SQL calls and time per burst, pool wait included (per request where simultaneous reads do not share one query), p50 and p95 per request, key count, `MEMORY USAGE` per key, and the time of one cache write beside the SQL write |
 
 A benchmark loop fixes its own hit rate. Estimate the real one from the expected requests per key and TTL, and
 weigh the SQL time it saves against the cost and frequency of cache writes. Include the time Valkey spends in a
@@ -284,7 +284,7 @@ script (`INFO commandstats`), because it blocks every other key.
 
 **Decline** the cache when any of these holds:
 
-- SQL is not the bottleneck: at 100 simultaneous requests, the p95 without the cache is under 100 ms, or SQL takes less than half of the request time.
+- SQL is not the bottleneck: at 100 simultaneous requests, the p95 without the cache is under 100 ms, or the measured SQL time is less than half of the p50.
 - The gain is within the error, or the p95 improves by less than 30%.
 - The key limit times the largest entry exceeds 4 MiB, so that all public caches together stay near a tenth of a 256 MiB Valkey.
 - Readers could see data that an update has replaced for longer than the feature allows, or data they may not view.
@@ -296,7 +296,7 @@ script (`INFO commandstats`), because it blocks every other key.
 - Every entry has a TTL. An update replaces or removes the entry only after its transaction commits; a rollback leaves it unchanged.
 - A reader that loaded old rows before an update cannot store them after it.
 - The number of keys has a fixed limit that no request parameter can raise.
-- Refused and stalled Valkey connections both fall back to SQL within a stated time, and caching resumes without a restart. The client's own limit on a stalled connection is about 10 seconds.
+- A Valkey error fails the read. The application requires both stores, so a cache never falls back to SQL on a connection failure; only an absent key reads SQL.
 - Removing the cache from the wiring returns the same results without a migration, and leftover keys expire.
 
 Keep the results and the decision in the PR. An adopted key joins the [key inventory](../architecture/valkey-keyspace.md#current-key-inventory).
