@@ -2410,52 +2410,121 @@ func TestContest_SettlementVoteAndEntryStress_DatabaseIntegration(t *testing.T) 
 // A server killed mid-settlement leaves its action Processing, which no worker runs again.
 func TestContestSettlementResumesAfterKill(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-	_, contestRepo, charRepo, txProvider := contestIntegrationDB(t)
-	queue := scheduling.NewValkeyRepository(testutil.OpenIsolatedValkey(t, "party2:test:contest:"))
-	now := time.Now().UTC().Truncate(time.Second)
-	ended := contest.ContestRound{Round: 1, Status: contest.StatusPreparing, StartTime: now.Add(-48 * time.Hour), EndTime: now.Add(-time.Hour), CreatedAt: now, UpdatedAt: now}
-	if err := contestRepo.SaveRound(ctx, ended); err != nil {
-		t.Fatal(err)
-	}
-	killed := core_scheduling.ScheduledAction{ID: contest.SettlementActionID(1, ended.EndTime) + ":killed", ActorID: contest.ContestSettlementActorID, ActionType: contest.ActionTypeContestSettlement, ExecuteAt: ended.EndTime, State: core_scheduling.StatePending}
-	if err := queue.Schedule(ctx, killed); err != nil {
-		t.Fatal(err)
-	}
-	killed.State = core_scheduling.StateProcessing
-	if err := queue.Save(ctx, killed); err != nil {
-		t.Fatal(err)
-	}
-	svc, err := contest.NewService(charRepo, contestRepo, contest.WithTransactionProvider(txProvider), contest.WithServiceScheduler(scheduling.NewService(queue)), contest.WithNowFunc(func() time.Time { return now }))
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Startup reserves only, so it must not fail or settle.
-	if err := svc.ReconcileSettlementSchedule(ctx); err != nil {
-		t.Fatal(err)
-	}
-	handler := contest.NewContestSettlementHandler(svc)
-	want := now.Add(contest.ContestCycleDays * 24 * time.Hour) // no entries: postponed once
-	for range 3 {
-		if err := handler.Reconcile(ctx); err != nil {
-			t.Fatal(err)
-		}
-		round, err := contestRepo.GetRoundByNumber(ctx, 1)
-		if err != nil || !round.EndTime.Equal(want) {
-			t.Fatalf("round ends %v, %v; want %v", round.EndTime, err, want)
-		}
-		actions, err := queue.FindPendingByActorID(ctx, contest.ContestSettlementActorID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var next int
-		for _, a := range actions {
-			if a.State == core_scheduling.StatePending && a.ExecuteAt.Equal(want) {
-				next++
+	for _, tc := range []struct {
+		name               string
+		winners, committed bool
+	}{
+		{name: "postponed without entries"},
+		{name: "winners, killed before commit", winners: true},
+		{name: "winners, killed after commit", winners: true, committed: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			db, contestRepo, charRepo, txProvider := contestIntegrationDB(t)
+			queue := scheduling.NewValkeyRepository(testutil.OpenIsolatedValkey(t, "party2:test:contest:"))
+			now := time.Now().UTC().Truncate(time.Second)
+			next := now.Add(contest.ContestCycleDays * 24 * time.Hour)
+			ended := contest.ContestRound{Round: 1, Status: contest.StatusPreparing, StartTime: now.Add(-48 * time.Hour), EndTime: now.Add(-time.Hour), CreatedAt: now, UpdatedAt: now}
+			current := ended.Round // the round whose settlement comes next
+			var wantGold []string
+			if tc.winners {
+				ended.Status = contest.StatusActive
+				current = 2
+				if err := contestRepo.SaveRound(ctx, contest.ContestRound{Round: 2, Status: contest.StatusPreparing, StartTime: ended.EndTime, EndTime: next.Add(-time.Hour), CreatedAt: now, UpdatedAt: now}); err != nil {
+					t.Fatal(err)
+				}
 			}
-		}
-		if next != 1 {
-			t.Fatalf("want one reservation of the next settlement, got %+v", actions)
-		}
+			if err := contestRepo.SaveRound(ctx, ended); err != nil {
+				t.Fatal(err)
+			}
+			if tc.winners {
+				gold := []int{contest.PrizeFirst.Gold, contest.PrizeSecond.Gold, contest.PrizeThird.Gold}
+				for i := range contest.MinEntriesForContest {
+					c, err := database.CreateTestCharacter(ctx, db, fmt.Sprintf("Kill%d_%s", i, id.New()[:6]))
+					if err != nil {
+						t.Fatal(err)
+					}
+					if err := contestRepo.SaveEntry(ctx, contest.ContestEntry{ID: id.New(), Round: 1, CharacterID: c.ID, CharacterName: c.Name, Title: fmt.Sprintf("Entry %d", i), Votes: 10 - i, CreatedAt: now, UpdatedAt: now}); err != nil {
+						t.Fatal(err)
+					}
+					if i < len(gold) {
+						wantGold = append(wantGold, fmt.Sprintf("gold|%s|%d|1|%d", c.ID, gold[i], i+1))
+					}
+				}
+				slices.Sort(wantGold)
+			}
+			killed := core_scheduling.ScheduledAction{ID: contest.SettlementActionID(1, ended.EndTime) + ":killed", ActorID: contest.ContestSettlementActorID, ActionType: contest.ActionTypeContestSettlement, ExecuteAt: ended.EndTime, State: core_scheduling.StatePending}
+			if err := queue.Schedule(ctx, killed); err != nil {
+				t.Fatal(err)
+			}
+			killed.State = core_scheduling.StateProcessing
+			if err := queue.Save(ctx, killed); err != nil {
+				t.Fatal(err)
+			}
+			prizes := &mockPrizes{}
+			newService := func(opts ...contest.Option) *contest.Service {
+				t.Helper()
+				svc, err := contest.NewService(charRepo, contestRepo, append(opts, contest.WithTransactionProvider(txProvider), contest.WithPrizeDelivery(prizes), contest.WithNowFunc(func() time.Time { return now }))...)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return svc
+			}
+			if tc.committed { // without a scheduler: killed before it reserved the next settlement
+				if _, err := newService().SettleContest(ctx, false); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			svc := newService(contest.WithServiceScheduler(scheduling.NewService(queue)))
+			// Startup reserves only, so it must not fail or settle.
+			if err := svc.ReconcileSettlementSchedule(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if round, err := contestRepo.GetRoundByNumber(ctx, 1); err != nil || !tc.committed && round.Status != ended.Status {
+				t.Fatalf("startup settled the round: %+v, %v", round, err)
+			}
+			handler := contest.NewContestSettlementHandler(svc)
+			for range 3 { // later ticks change nothing more
+				if err := handler.Reconcile(ctx); err != nil {
+					t.Fatal(err)
+				}
+				round, err := contestRepo.GetRoundByNumber(ctx, current)
+				if err != nil || !round.EndTime.Equal(next) {
+					t.Fatalf("round %d ends %v, %v; want %v", current, round.EndTime, err, next)
+				}
+				var gold []string
+				for _, call := range prizes.snapshot() {
+					if strings.HasPrefix(call, "gold|") {
+						gold = append(gold, call)
+					}
+				}
+				slices.Sort(gold)
+				if !slices.Equal(gold, wantGold) {
+					t.Fatalf("prizes = %q, want each once: %q", gold, wantGold)
+				}
+				actions, err := queue.FindPendingByActorID(ctx, contest.ContestSettlementActorID)
+				if err != nil {
+					t.Fatal(err)
+				}
+				var reserved int
+				for _, a := range actions {
+					if a.State == core_scheduling.StatePending && a.ExecuteAt.Equal(next) {
+						reserved++
+					}
+				}
+				if reserved != 1 {
+					t.Fatalf("want one reservation of the next settlement, got %+v", actions)
+				}
+			}
+			if tc.winners {
+				if round, err := contestRepo.GetRoundByNumber(ctx, 1); err != nil || round.Status != contest.StatusSettled {
+					t.Fatalf("ended round = %+v, %v; want settled", round, err)
+				}
+				if _, total, err := contestRepo.ListLegends(ctx, 10, 0); err != nil || total != 1 {
+					t.Fatalf("hall of fame holds %d winners, %v; want 1", total, err)
+				}
+			}
+		})
 	}
 }
