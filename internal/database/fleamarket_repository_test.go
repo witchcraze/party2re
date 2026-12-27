@@ -205,7 +205,7 @@ func TestFleaMarketRepository_ExcludeSoftBannedSellers(t *testing.T) {
 		t.Fatalf("ActiveListingNumbers = %v, want [1 2]", numbers)
 	}
 
-	// GetListingByIDForUpdate locks only fleamarket_listings, not characters (preserving Rank 2 ascending lock order).
+	// GetListingByIDForUpdate locks only fleamarket_listings, not players (Rank 1) or characters (Rank 2).
 	err = database.RunInTx(ctx, db, func(txCtx context.Context) error {
 		if _, err := repo.GetListingByIDForUpdate(txCtx, activeListing.ID); err != nil {
 			return err
@@ -213,8 +213,16 @@ func TestFleaMarketRepository_ExcludeSoftBannedSellers(t *testing.T) {
 		lockCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
 		return database.RunInTx(lockCtx, db, func(otherTx context.Context) error {
-			var charID string
-			return database.ExecutorFromContext(otherTx, db).QueryRowContext(
+			exec := database.ExecutorFromContext(otherTx, db)
+			var playerID, charID string
+			if err := exec.QueryRowContext(
+				otherTx,
+				"SELECT id FROM players WHERE id = ? FOR UPDATE",
+				activeSeller.PlayerID,
+			).Scan(&playerID); err != nil {
+				return err
+			}
+			return exec.QueryRowContext(
 				otherTx,
 				"SELECT id FROM characters WHERE id = ? FOR UPDATE",
 				activeSeller.ID,
@@ -222,6 +230,6 @@ func TestFleaMarketRepository_ExcludeSoftBannedSellers(t *testing.T) {
 		})
 	})
 	if err != nil {
-		t.Fatalf("characters row was locked by GetListingByIDForUpdate: %v", err)
+		t.Fatalf("players or characters row was locked by GetListingByIDForUpdate: %v", err)
 	}
 }
