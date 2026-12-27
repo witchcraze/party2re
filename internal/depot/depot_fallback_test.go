@@ -966,3 +966,85 @@ func TestTransactionPaths_WithdrawItem(t *testing.T) {
 		t.Fatalf("expected 1 remaining item with Quantity=1 in depot, got %#v", res.Items)
 	}
 }
+
+func TestExpand_PersistsCharacterOnceAndSkipsOnSaveError(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("success persists character once via ExecuteTransaction", func(t *testing.T) {
+		char, _ := corecharacter.NewWithOptions("Hero", "job-01", "m", nil)
+		char.Money = 500000
+		depotVal, _ := NewDepotWithCapacity(char.ID, 0, 0, 0)
+
+		var updateCalls int
+		var persistedMoney int
+		charRepo := &stubCharRepo{
+			findFn: func(ctx context.Context, id string) (corecharacter.Character, error) {
+				return char, nil
+			},
+			updateFn: func(ctx context.Context, updated corecharacter.Character) error {
+				updateCalls++
+				persistedMoney = updated.Money
+				return nil
+			},
+		}
+		depotRepo := &stubDepotRepo{
+			findFn: func(ctx context.Context, characterID string) (Depot, error) {
+				return depotVal, nil
+			},
+		}
+
+		svc, err := newDepotTestService(depotRepo, charRepo, &stubInvRepo{}, &memoryTxProvider{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := svc.Expand(ctx, char.ID); err != nil {
+			t.Fatalf("Expand error: %v", err)
+		}
+		if updateCalls != 1 {
+			t.Errorf("charRepo.Update calls = %d, want 1", updateCalls)
+		}
+		if persistedMoney != 300000 {
+			t.Errorf("persisted Money = %d, want 300000", persistedMoney)
+		}
+	})
+
+	t.Run("saveDepot error skips charRepo.Update and leaves character gold unchanged", func(t *testing.T) {
+		char, _ := corecharacter.NewWithOptions("Hero", "job-01", "m", nil)
+		char.Money = 500000
+		depotVal, _ := NewDepotWithCapacity(char.ID, 0, 0, 0)
+
+		var updateCalls int
+		charRepo := &stubCharRepo{
+			findFn: func(ctx context.Context, id string) (corecharacter.Character, error) {
+				return char, nil
+			},
+			updateFn: func(ctx context.Context, updated corecharacter.Character) error {
+				updateCalls++
+				char = updated
+				return nil
+			},
+		}
+		depotRepo := &stubDepotRepo{
+			findFn: func(ctx context.Context, characterID string) (Depot, error) {
+				return depotVal, nil
+			},
+			saveFn: func(ctx context.Context, value Depot) error {
+				return errTestBoom
+			},
+		}
+
+		svc, err := newDepotTestService(depotRepo, charRepo, &stubInvRepo{}, &memoryTxProvider{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := svc.Expand(ctx, char.ID); !errors.Is(err, errTestBoom) {
+			t.Fatalf("Expand error = %v, want %v", err, errTestBoom)
+		}
+		if updateCalls != 0 {
+			t.Errorf("charRepo.Update calls = %d, want 0", updateCalls)
+		}
+		if char.Money != 500000 {
+			t.Errorf("character Money = %d, want 500000", char.Money)
+		}
+	})
+}

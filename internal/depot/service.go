@@ -482,9 +482,6 @@ func (s *Service) Expand(ctx context.Context, characterID string) (Depot, error)
 		if err := tc.Character.DeductMoney(cost); err != nil {
 			return ErrInsufficientFunds
 		}
-		if err := s.charRepo.Update(tc.Context, tc.Character); err != nil {
-			return err
-		}
 		dep.ExDepot++
 		dep.RefreshCapacity(tc.Character.JobLevel, tc.Character.OverDepot)
 		if err := s.saveDepot(tc.Context, dep); err != nil {
