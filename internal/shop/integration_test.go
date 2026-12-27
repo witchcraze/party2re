@@ -12,6 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/shop"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func TestShopIntegrationPurchaseAndSell(t *testing.T) {
@@ -27,7 +28,7 @@ func TestShopIntegrationPurchaseAndSell(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	charService, err := character.NewService(charRepo, character.WithTransactionProvider(database.NewTransactionProvider(db)))
+	charService, err := character.NewService(charRepo, character.WithTransactionProvider(database.NewTransactionProvider(db)), character.WithTransactionRunner(txtest.UnusedRunner{}))
 	if err != nil {
 		t.Fatal(err)
 	}

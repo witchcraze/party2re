@@ -9,6 +9,7 @@ import (
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/store"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type strictUninitDepotRepo struct {
@@ -65,15 +66,19 @@ func setupSalesDepotFixture(t *testing.T) *salesDepotTestFixture {
 	_ = c2.AddMoney(100000)
 	charRepo.chars["c_buyer"] = c2
 
-	svc := store.NewService(
+	svc, err := store.NewService(
 		storeRepo,
 		charRepo,
 		depotRepo,
 		catalog,
 		&mockTxProvider{},
+		store.WithTransactionRunner(txtest.UnusedRunner{}),
 		store.WithDeliveryService(stubStoreDelivery{}),
 		store.WithNowFunc(func() time.Time { return time.Date(2026, 9, 11, 12, 0, 0, 0, time.UTC) }),
 	)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	return &salesDepotTestFixture{
 		svc:       svc,
@@ -218,14 +223,18 @@ func TestTradeItem_NilDeliveryRejectsBeforeSavingDepots(t *testing.T) {
 	f := setupSalesDepotFixture(t)
 	ctx := context.Background()
 
-	svcNoDelivery := store.NewService(
+	svcNoDelivery, err := store.NewService(
 		f.storeRepo,
 		f.charRepo,
 		f.depotRepo,
 		f.catalog,
 		&mockTxProvider{},
+		store.WithTransactionRunner(txtest.UnusedRunner{}),
 		store.WithNowFunc(func() time.Time { return time.Date(2026, 9, 11, 12, 0, 0, 0, time.UTC) }),
 	)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	if _, err := svcNoDelivery.BuildStore(ctx, "c_seller", "town1", "001"); err != nil {
 		t.Fatalf("BuildStore failed: %v", err)

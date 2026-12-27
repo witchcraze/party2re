@@ -12,6 +12,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/depot"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func characterIsolatedDB(t *testing.T) *sql.DB {
@@ -60,6 +61,7 @@ func TestCharacterCreationRollbackOnDepotFailure_Integration(t *testing.T) {
 	service, err := character.NewService(
 		charRepo,
 		character.WithTransactionProvider(txProvider),
+		character.WithTransactionRunner(txtest.UnusedRunner{}),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -142,6 +144,7 @@ func TestCharacterCreationRollbackOnFirstInsertFailure_Integration(t *testing.T)
 	service, err := character.NewService(
 		charRepo,
 		character.WithTransactionProvider(txProvider),
+		character.WithTransactionRunner(txtest.UnusedRunner{}),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -197,6 +200,7 @@ func TestCharacterCreationRollbackOnAmbientTransaction_Integration(t *testing.T)
 	service, err := character.NewService(
 		charRepo,
 		character.WithTransactionProvider(txProvider),
+		character.WithTransactionRunner(txtest.UnusedRunner{}),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -276,6 +280,7 @@ func TestCharacterCreationNormalSuccess_Integration(t *testing.T) {
 	service, err := character.NewService(
 		charRepo,
 		character.WithTransactionProvider(txProvider),
+		character.WithTransactionRunner(txtest.UnusedRunner{}),
 	)
 	if err != nil {
 		t.Fatal(err)

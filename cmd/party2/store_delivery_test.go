@@ -36,7 +36,9 @@ func newStoreDeliveryFixture(t *testing.T, barter bool) storeDeliveryFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.econ.initStore(f.core, soc.guildRepo, soc.timer, valkeyClient, storeDelivery{soc.delivery})
+	if err := f.econ.initStore(f.core, soc.guildRepo, soc.timer, valkeyClient, storeDelivery{soc.delivery}); err != nil {
+		t.Fatal(err)
+	}
 	if err := f.sender.AddMoney(corecharacter.MaxMoney); err != nil {
 		t.Fatal(err)
 	}
@@ -217,7 +219,9 @@ func TestStoreDeliveryRollbackAndRetry_Integration(t *testing.T) {
 			case "second barter notice":
 				bad.Notifier = &failStoreItemNotice{DeliveryNotifier: good.Notifier, failAt: 2}
 			}
-			f.econ.initStore(f.core, f.soc.guildRepo, f.soc.timer, f.valkeyClient, bad)
+			if err := f.econ.initStore(f.core, f.soc.guildRepo, f.soc.timer, f.valkeyClient, bad); err != nil {
+				t.Fatal(err)
+			}
 			before := f.snapshot(t)
 			if err := f.claim(context.Background()); !errors.Is(err, errNoticeAfterWrite) {
 				t.Fatalf("injected failure = %v", err)
@@ -225,7 +229,9 @@ func TestStoreDeliveryRollbackAndRetry_Integration(t *testing.T) {
 			if after := f.snapshot(t); !reflect.DeepEqual(before, after) {
 				t.Fatalf("rollback changed SQL state: before=%+v after=%+v", before, after)
 			}
-			f.econ.initStore(f.core, f.soc.guildRepo, f.soc.timer, f.valkeyClient, good)
+			if err := f.econ.initStore(f.core, f.soc.guildRepo, f.soc.timer, f.valkeyClient, good); err != nil {
+				t.Fatal(err)
+			}
 			if err := f.claim(context.Background()); err != nil {
 				t.Fatal(err)
 			}
@@ -310,7 +316,9 @@ func TestStorePaymentCollection_Integration(t *testing.T) {
 func TestStoreWithdrawalSendsNoNotice_Integration(t *testing.T) {
 	f := newStoreDeliveryFixture(t, false)
 	// Withdrawal works without the payment/notice port.
-	f.econ.initStore(f.core, f.soc.guildRepo, f.soc.timer, f.valkeyClient, nil)
+	if err := f.econ.initStore(f.core, f.soc.guildRepo, f.soc.timer, f.valkeyClient, nil); err != nil {
+		t.Fatal(err)
+	}
 	before := f.snapshot(t)
 	if _, err := f.econ.store.WithdrawListing(context.Background(), f.sender.ID, f.sale.ID); err != nil {
 		t.Fatal(err)
@@ -330,7 +338,7 @@ func TestInitStore_PanicsOnNilValkeyClient(t *testing.T) {
 			t.Fatal("expected panic on nil Valkey client")
 		}
 	}()
-	(&econServices{}).initStore(&coreServices{}, nil, nil, nil, nil)
+	_ = (&econServices{}).initStore(&coreServices{}, nil, nil, nil, nil)
 }
 
 // errOnly keeps the error of a store command whose result the test ignores.

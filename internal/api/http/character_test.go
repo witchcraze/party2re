@@ -60,7 +60,7 @@ func TestGetMyCharacter(t *testing.T) {
 		{"failure", "session", nil, errors.New("private-storage"), 500},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			chars, err := character.NewService(ownedCharacterRepository{char: tc.char, err: tc.err}, character.WithTransactionProvider(txtest.Passthrough{}))
+			chars, err := character.NewService(ownedCharacterRepository{char: tc.char, err: tc.err}, character.WithTransactionProvider(txtest.Passthrough{}), character.WithTransactionRunner(txtest.UnusedRunner{}))
 			if err != nil {
 				t.Fatal(err)
 			}

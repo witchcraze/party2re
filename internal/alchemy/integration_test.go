@@ -15,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func TestAlchemyIntegrationOvernightDepotSynthesis(t *testing.T) {
@@ -35,7 +36,7 @@ func TestAlchemyIntegrationOvernightDepotSynthesis(t *testing.T) {
 	}
 	txProvider := database.NewTransactionProvider(db)
 
-	charService, err := character.NewService(charRepo, character.WithTransactionProvider(txProvider))
+	charService, err := character.NewService(charRepo, character.WithTransactionProvider(txProvider), character.WithTransactionRunner(txtest.UnusedRunner{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,7 +185,7 @@ func TestAlchemyIntegrationGearConsumptionAndRollback(t *testing.T) {
 		t.Fatal(err)
 	}
 	txProvider := database.NewTransactionProvider(db)
-	charService, err := character.NewService(charRepo, character.WithTransactionProvider(txProvider))
+	charService, err := character.NewService(charRepo, character.WithTransactionProvider(txProvider), character.WithTransactionRunner(txtest.UnusedRunner{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -327,7 +328,7 @@ func TestAlchemyIntegrationConcurrentSynthesize(t *testing.T) {
 	}
 	txProvider := database.NewTransactionProvider(db)
 
-	charService, err := character.NewService(charRepo, character.WithTransactionProvider(txProvider))
+	charService, err := character.NewService(charRepo, character.WithTransactionProvider(txProvider), character.WithTransactionRunner(txtest.UnusedRunner{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -423,7 +424,7 @@ func TestAlchemyIntegrationViewRecipes_LegendRollbackAndRetry(t *testing.T) {
 	}
 	txProvider := database.NewTransactionProvider(db)
 
-	charService, err := character.NewService(charRepo, character.WithTransactionProvider(txProvider))
+	charService, err := character.NewService(charRepo, character.WithTransactionProvider(txProvider), character.WithTransactionRunner(txtest.UnusedRunner{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -667,7 +668,7 @@ func TestAlchemyIntegrationConcurrentClaimsDeliverOnce(t *testing.T) {
 	}
 	txProvider := database.NewTransactionProvider(db)
 
-	charService, err := character.NewService(charRepo, character.WithTransactionProvider(txProvider))
+	charService, err := character.NewService(charRepo, character.WithTransactionProvider(txProvider), character.WithTransactionRunner(txtest.UnusedRunner{}))
 	if err != nil {
 		t.Fatal(err)
 	}

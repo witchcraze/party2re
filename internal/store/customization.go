@@ -64,9 +64,6 @@ func (s *Service) ChangeStoreName(ctx context.Context, characterID, cleanName st
 // Transaction: ExecuteTransaction
 // Lock Order: characters(2) -> character_stores(8)
 func (s *Service) ChangeWallpaper(ctx context.Context, characterID, name string) error {
-	if s.txRunner == nil {
-		return economy.ErrNilDependency
-	}
 	cost, ok := wallpaper.Prices[name]
 	if !ok {
 		return ErrInvalidWallpaper

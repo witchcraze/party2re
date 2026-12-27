@@ -3,6 +3,7 @@ package character
 import (
 	"context"
 	"errors"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 	"strings"
 	"testing"
 )
@@ -15,7 +16,7 @@ func TestService_CreatePublishesJoiningNews(t *testing.T) {
 	txProvider := &mockTransactionProvider{fn: func(ctx context.Context, fn func(context.Context) error) error {
 		return fn(context.WithValue(ctx, txKey{}, true))
 	}}
-	service, err := NewService(repo, WithTransactionProvider(txProvider), WithNewsPublisher(func(ctx context.Context, cat, text string) error {
+	service, err := NewService(repo, WithTransactionProvider(txProvider), WithTransactionRunner(txtest.UnusedRunner{}), WithNewsPublisher(func(ctx context.Context, cat, text string) error {
 		if ctx.Value(txKey{}) != true || len(repo.characters) != 1 {
 			t.Fatal("news must follow saving and use the same transaction")
 		}
@@ -66,7 +67,7 @@ func TestService_CreateNewsFailures(t *testing.T) {
 				return nil
 			}}
 			calls := 0
-			service, err := NewService(repo, WithTransactionProvider(txProvider), WithNewsPublisher(func(context.Context, string, string) error {
+			service, err := NewService(repo, WithTransactionProvider(txProvider), WithTransactionRunner(txtest.UnusedRunner{}), WithNewsPublisher(func(context.Context, string, string) error {
 				calls++
 				if stage == "publisher" {
 					return failure

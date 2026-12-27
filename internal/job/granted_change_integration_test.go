@@ -24,6 +24,7 @@ import (
 	"github.com/witchcraze/party2re/internal/job"
 	"github.com/witchcraze/party2re/internal/store"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type countingGuildAwarder struct{ calls int }
@@ -281,7 +282,10 @@ func TestChangeJob_CostumeResetContract(t *testing.T) {
 	db := database.OpenTestDB(t)
 
 	costumeRepo := testCostumeRepoFromEnv(t)
-	storeSvc := store.NewService(nil, nil, nil, nil, nil, store.WithCostumeRepository(costumeRepo))
+	storeSvc, err := store.NewService(nil, nil, nil, nil, txtest.Passthrough{}, store.WithTransactionRunner(txtest.UnusedRunner{}), store.WithCostumeRepository(costumeRepo))
+	if err != nil {
+		t.Fatal(err)
+	}
 	ctx := context.Background()
 
 	chars, err := database.NewCharacterRepository(db)
@@ -567,7 +571,10 @@ func TestCelestialWish_CostumeResetContract(t *testing.T) {
 	db := database.OpenTestDB(t)
 
 	costumeRepo := testCostumeRepoFromEnv(t)
-	storeSvc := store.NewService(nil, nil, nil, nil, nil, store.WithCostumeRepository(costumeRepo))
+	storeSvc, err := store.NewService(nil, nil, nil, nil, txtest.Passthrough{}, store.WithTransactionRunner(txtest.UnusedRunner{}), store.WithCostumeRepository(costumeRepo))
+	if err != nil {
+		t.Fatal(err)
+	}
 	ctx := context.Background()
 
 	chars, err := database.NewCharacterRepository(db)
@@ -731,7 +738,10 @@ func TestNewWorldWish_Appearance(t *testing.T) {
 	db := database.OpenTestDB(t)
 	ctx := context.Background()
 	costumeRepo := testCostumeRepoFromEnv(t)
-	storeSvc := store.NewService(nil, nil, nil, nil, nil, store.WithCostumeRepository(costumeRepo))
+	storeSvc, err := store.NewService(nil, nil, nil, nil, txtest.Passthrough{}, store.WithTransactionRunner(txtest.UnusedRunner{}), store.WithCostumeRepository(costumeRepo))
+	if err != nil {
+		t.Fatal(err)
+	}
 	chars, err := database.NewCharacterRepository(db)
 	if err != nil {
 		t.Fatal(err)
@@ -802,7 +812,10 @@ func TestJobMemoryAndFutureRecall_CostumeResetContract(t *testing.T) {
 	db := database.OpenTestDB(t)
 
 	costumeRepo := testCostumeRepoFromEnv(t)
-	storeSvc := store.NewService(nil, nil, nil, nil, nil, store.WithCostumeRepository(costumeRepo))
+	storeSvc, err := store.NewService(nil, nil, nil, nil, txtest.Passthrough{}, store.WithTransactionRunner(txtest.UnusedRunner{}), store.WithCostumeRepository(costumeRepo))
+	if err != nil {
+		t.Fatal(err)
+	}
 	ctx := context.Background()
 
 	chars, err := database.NewCharacterRepository(db)

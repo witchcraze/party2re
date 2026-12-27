@@ -269,7 +269,7 @@ func setupTestService(t *testing.T) (*store.Service, *mockStoreRepo, *mockCharRe
 	charRepo.chars["c2"] = c2
 
 	tx := &mockTxProvider{}
-	svc := store.NewService(
+	svc, err := store.NewService(
 		storeRepo,
 		charRepo,
 		depotRepo,
@@ -279,6 +279,9 @@ func setupTestService(t *testing.T) (*store.Service, *mockStoreRepo, *mockCharRe
 		store.WithDeliveryService(stubStoreDelivery{}),
 		store.WithNowFunc(func() time.Time { return time.Date(2026, 9, 11, 12, 0, 0, 0, time.UTC) }),
 	)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	return svc, storeRepo, charRepo, depotRepo, catalog
 }
@@ -457,7 +460,10 @@ func TestStore_ReadErrorsPropagate(t *testing.T) {
 
 	t.Run("owner lookup in mutations", func(t *testing.T) {
 		_, repo, charRepo, depotRepo, catalog := setupTestService(t)
-		svc := store.NewService(erroringStoreRepo{repo, dbErr}, charRepo, depotRepo, catalog, &mockTxProvider{})
+		svc, err := store.NewService(erroringStoreRepo{repo, dbErr}, charRepo, depotRepo, catalog, &mockTxProvider{}, store.WithTransactionRunner(txtest.UnusedRunner{}))
+		if err != nil {
+			t.Fatal(err)
+		}
 		for name, err := range map[string]error{
 			"build":  func() error { _, err := svc.BuildStore(ctx, "c1", "town1", "001"); return err }(),
 			"rename": svc.ChangeStoreName(ctx, "c1", "店"),
@@ -1105,16 +1111,20 @@ func TestStoreService_ListingCollectionDiscovery(t *testing.T) {
 	_ = c1.AddMoney(100000)
 	charRepo.chars["c1"] = c1
 
-	svc := store.NewService(
+	svc, err := store.NewService(
 		storeRepo,
 		charRepo,
 		depotRepo,
 		catalog,
 		&mockTxProvider{},
+		store.WithTransactionRunner(txtest.UnusedRunner{}),
 		store.WithInventoryRepository(invRepo),
 		store.WithCollectionRecorder(collector),
 		store.WithNowFunc(func() time.Time { return time.Date(2026, 9, 11, 12, 0, 0, 0, time.UTC) }),
 	)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := svc.BuildStore(ctx, "c1", "town1", "001"); err != nil {
 		t.Fatalf("BuildStore failed: %v", err)
 	}

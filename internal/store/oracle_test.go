@@ -17,7 +17,6 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/costume"
 	"github.com/witchcraze/party2re/internal/depot"
-	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/store"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
@@ -258,15 +257,19 @@ func TestOracleService_GetOracleStatus(t *testing.T) {
 	costumeRepo := costume.NewMemoryCostumeRepository()
 	wallpaperRepo := &mockHomeWallpaperRepo{}
 
-	svc := store.NewService(
+	svc, err := store.NewService(
 		newMockStoreRepo(),
 		charRepo,
 		&mockDepotRepo{depots: make(map[string]depot.Depot)},
 		oracleCatalog(t),
 		&mockTxProvider{},
+		store.WithTransactionRunner(txtest.UnusedRunner{}),
 		store.WithCostumeRepository(costumeRepo),
 		store.WithHomeWallpaperRepository(wallpaperRepo),
 	)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	status, err := svc.GetOracleStatus(ctx, "char-1")
 	if err != nil {
@@ -316,9 +319,13 @@ func TestOracleService_GetOracleStatusPropagatesCostumeReadErrors(t *testing.T) 
 	ctx := context.Background()
 	charRepo := &mockCharRepo{chars: make(map[string]corecharacter.Character)}
 	_ = charRepo.Save(ctx, corecharacter.Character{ID: "char-1", JobLevel: 16})
-	svc := store.NewService(newMockStoreRepo(), charRepo, &mockDepotRepo{depots: make(map[string]depot.Depot)},
+	svc, err := store.NewService(newMockStoreRepo(), charRepo, &mockDepotRepo{depots: make(map[string]depot.Depot)},
 		oracleCatalog(t), &mockTxProvider{},
+		store.WithTransactionRunner(txtest.UnusedRunner{}),
 		store.WithCostumeRepository(failingCostumeRepo{costume.NewMemoryCostumeRepository()}))
+	if err != nil {
+		t.Fatal(err)
+	}
 	if status, err := svc.GetOracleStatus(ctx, "char-1"); err == nil || status != nil {
 		t.Fatalf("costume read failure hidden: %+v %v", status, err)
 	}
@@ -336,14 +343,18 @@ func TestOracleService_GetOracleStatus_HelperScenarios(t *testing.T) {
 	_ = charRepo.Save(ctx, char)
 
 	helper := &mockHelperProvider{}
-	svc := store.NewService(
+	svc, err := store.NewService(
 		newMockStoreRepo(),
 		charRepo,
 		&mockDepotRepo{depots: make(map[string]depot.Depot)},
 		oracleCatalog(t),
 		&mockTxProvider{},
+		store.WithTransactionRunner(txtest.UnusedRunner{}),
 		store.WithHelperProvider(helper),
 	)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	// 1. Helper read error fails catalog retrieval
 	helperErr := errors.New("helper storage read failed")
@@ -412,7 +423,7 @@ func TestOracleService_BuyCostumeItem(t *testing.T) {
 	helper := &mockHelperProvider{activeItemIDs: []string{"item-045"}}
 
 	tx := &mockTxProvider{}
-	svc := store.NewService(
+	svc, err := store.NewService(
 		newMockStoreRepo(),
 		charRepo,
 		depotRepo,
@@ -423,11 +434,14 @@ func TestOracleService_BuyCostumeItem(t *testing.T) {
 		store.WithCollectionRecorder(collector),
 		store.WithHelperProvider(helper),
 	)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	// 0. Helper read error fails purchase and preserves wallet/inventory/depot/collection state
 	helperErr := errors.New("helper quest storage read failure")
 	helper.err = helperErr
-	_, err := svc.BuyCostumeItem(ctx, "char-1", 44)
+	_, err = svc.BuyCostumeItem(ctx, "char-1", 44)
 	if !errors.Is(err, helperErr) {
 		t.Fatalf("expected helper error %v, got: %v", helperErr, err)
 	}
@@ -592,7 +606,7 @@ func TestOracleService_BuyCostumeItem_CollectionAddSemantics(t *testing.T) {
 	depotRepo := &mockDepotRepo{depots: make(map[string]depot.Depot)}
 	collector := &mockCollectionRecorder{catalog: catalog}
 	tx := &mockTxProvider{}
-	svc := store.NewService(
+	svc, err := store.NewService(
 		newMockStoreRepo(),
 		charRepo,
 		depotRepo,
@@ -602,6 +616,9 @@ func TestOracleService_BuyCostumeItem_CollectionAddSemantics(t *testing.T) {
 		store.WithTransactionRunner(txtest.NewEconomy(t, charRepo, invRepo, tx)),
 		store.WithCollectionRecorder(collector),
 	)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	// Hand delivery runs add_collection for all held hand items (weapon, armor, and bought costume).
 	resHand, err := svc.BuyCostumeItem(ctx, "char-held", 44)
@@ -655,7 +672,7 @@ func TestOracleService_BuyHomeWallpaper(t *testing.T) {
 
 	wallpaperRepo := &mockHomeWallpaperRepo{}
 	tx := &mockTxProvider{}
-	svc := store.NewService(
+	svc, err := store.NewService(
 		newMockStoreRepo(),
 		charRepo,
 		&mockDepotRepo{depots: make(map[string]depot.Depot)},
@@ -664,9 +681,12 @@ func TestOracleService_BuyHomeWallpaper(t *testing.T) {
 		store.WithTransactionRunner(txtest.NewEconomy(t, charRepo, &mockInvRepo{}, tx)),
 		store.WithHomeWallpaperRepository(wallpaperRepo),
 	)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	// Invalid wallpaper
-	_, err := svc.BuyHomeWallpaper(ctx, "char-1", "invalid_wallpaper")
+	_, err = svc.BuyHomeWallpaper(ctx, "char-1", "invalid_wallpaper")
 	if !errors.Is(err, store.ErrInvalidWallpaper) {
 		t.Fatalf("expected ErrInvalidWallpaper, got: %v", err)
 	}
@@ -703,7 +723,10 @@ func TestOracleService_ApplyAndResetCostume(t *testing.T) {
 	ctx := context.Background()
 
 	// 1. Without costumeRepo (nil safe)
-	svcNoRepo := store.NewService(nil, nil, nil, nil, nil)
+	svcNoRepo, err := store.NewService(nil, nil, nil, nil, &mockTxProvider{}, store.WithTransactionRunner(txtest.UnusedRunner{}))
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := svcNoRepo.ApplyCostume(ctx, "char-1", "chr_012"); err != nil {
 		t.Errorf("expected nil error on nil costumeRepo apply, got %v", err)
 	}
@@ -717,17 +740,21 @@ func TestOracleService_ApplyAndResetCostume(t *testing.T) {
 	}}
 	costumeRepo := costume.NewMemoryCostumeRepository()
 	now := time.Date(2026, 11, 28, 14, 59, 0, 0, time.UTC) // 23:59 JST
-	svcWithRepo := store.NewService(
+	svcWithRepo, err := store.NewService(
 		newMockStoreRepo(),
 		charRepo,
 		&mockDepotRepo{depots: make(map[string]depot.Depot)},
 		oracleCatalog(t),
 		&mockTxProvider{},
+		store.WithTransactionRunner(txtest.UnusedRunner{}),
 		store.WithCostumeRepository(costumeRepo),
 		store.WithNowFunc(func() time.Time { return now }),
 	)
+	if err != nil {
+		t.Fatal(err)
+	}
 
-	_, err := svcWithRepo.ApplyCostume(ctx, "char-1", "chr_012")
+	_, err = svcWithRepo.ApplyCostume(ctx, "char-1", "chr_012")
 	if err != nil {
 		t.Fatalf("ApplyCostume failed: %v", err)
 	}
@@ -757,7 +784,10 @@ func TestOracleService_ResetCostumeWithClaim(t *testing.T) {
 
 	// 1. Without timer: refuses unsafe deletion
 	costumeRepo := costume.NewMemoryCostumeRepository()
-	svcNoTimer := store.NewService(nil, nil, nil, nil, nil, store.WithCostumeRepository(costumeRepo))
+	svcNoTimer, err := store.NewService(nil, nil, nil, nil, &mockTxProvider{}, store.WithTransactionRunner(txtest.UnusedRunner{}), store.WithCostumeRepository(costumeRepo))
+	if err != nil {
+		t.Fatal(err)
+	}
 	_, _ = svcNoTimer.ApplyCostume(ctx, "char-1", "icon")
 	reset, err := svcNoTimer.ResetCostumeWithClaim(ctx, "char-1", "waking", "any-token")
 	if err != nil {
@@ -773,7 +803,10 @@ func TestOracleService_ResetCostumeWithClaim(t *testing.T) {
 
 	// 2. With timer: token mismatch preserves costume in MemoryCostumeRepository
 	tm := timertest.NewMemoryService()
-	svcWithTimer := store.NewService(nil, nil, nil, nil, nil, store.WithCostumeRepository(costumeRepo), store.WithTimer(tm))
+	svcWithTimer, err := store.NewService(nil, nil, nil, nil, &mockTxProvider{}, store.WithTransactionRunner(txtest.UnusedRunner{}), store.WithCostumeRepository(costumeRepo), store.WithTimer(tm))
+	if err != nil {
+		t.Fatal(err)
+	}
 	claimed, err := tm.TryLockWithToken(ctx, "waking", "char-1", "valid-token", time.Hour)
 	if err != nil || !claimed {
 		t.Fatalf("failed to setup claim: %v", err)
@@ -805,7 +838,10 @@ func TestOracleService_ResetCostumeWithClaim(t *testing.T) {
 	}
 
 	// 4. Without costumeRepo, with timer: verifies claim via ExecuteWithClaim
-	svcNoCostumeRepo := store.NewService(nil, nil, nil, nil, nil, store.WithTimer(tm))
+	svcNoCostumeRepo, err := store.NewService(nil, nil, nil, nil, &mockTxProvider{}, store.WithTransactionRunner(txtest.UnusedRunner{}), store.WithTimer(tm))
+	if err != nil {
+		t.Fatal(err)
+	}
 	reset, err = svcNoCostumeRepo.ResetCostumeWithClaim(ctx, "char-1", "waking", "wrong-token")
 	if err != nil || reset {
 		t.Fatalf("expected (false, nil) on token mismatch without costumeRepo, got (%v, %v)", reset, err)
@@ -822,7 +858,10 @@ func TestOracleService_ResetCostumeWithClaim_PauseAfterOwnershipVerification(t *
 	t.Run("memory", func(t *testing.T) {
 		tm := timertest.NewMemoryService()
 		costumeRepo := costume.NewMemoryCostumeRepository()
-		svc := store.NewService(nil, nil, nil, nil, nil, store.WithCostumeRepository(costumeRepo), store.WithTimer(tm))
+		svc, err := store.NewService(nil, nil, nil, nil, &mockTxProvider{}, store.WithTransactionRunner(txtest.UnusedRunner{}), store.WithCostumeRepository(costumeRepo), store.WithTimer(tm))
+		if err != nil {
+			t.Fatal(err)
+		}
 
 		// 1. Initial costume
 		_, _ = svc.ApplyCostume(ctx, "c1", "icon")
@@ -913,7 +952,10 @@ func TestOracleService_ResetCostumeWithClaim_PauseAfterOwnershipVerification(t *
 
 		valkeyRepo := costume.NewValkeyCostumeRepository(mock)
 		tm := timer.NewService(mock)
-		svc := store.NewService(nil, nil, nil, nil, nil, store.WithCostumeRepository(valkeyRepo), store.WithTimer(tm))
+		svc, err := store.NewService(nil, nil, nil, nil, &mockTxProvider{}, store.WithTransactionRunner(txtest.UnusedRunner{}), store.WithCostumeRepository(valkeyRepo), store.WithTimer(tm))
+		if err != nil {
+			t.Fatal(err)
+		}
 
 		reset, err := svc.ResetCostumeWithClaim(ctx, "c1", "waking", "token-valkey")
 		if err != nil || !reset {
@@ -956,7 +998,7 @@ func TestOracleService_BuyHomeWallpaper_RestoredChoices(t *testing.T) {
 
 			wallpaperRepo := &mockHomeWallpaperRepo{}
 			tx := &mockTxProvider{}
-			svc := store.NewService(
+			svc, err := store.NewService(
 				newMockStoreRepo(),
 				charRepo,
 				&mockDepotRepo{depots: make(map[string]depot.Depot)},
@@ -965,6 +1007,9 @@ func TestOracleService_BuyHomeWallpaper_RestoredChoices(t *testing.T) {
 				store.WithTransactionRunner(txtest.NewEconomy(t, charRepo, &mockInvRepo{}, tx)),
 				store.WithHomeWallpaperRepository(wallpaperRepo),
 			)
+			if err != nil {
+				t.Fatal(err)
+			}
 
 			// 1. Successful purchase
 			res, err := svc.BuyHomeWallpaper(ctx, "char-1", tc.key)
@@ -1012,7 +1057,7 @@ func TestOracleService_BuyHomeWallpaper_RestoredChoices(t *testing.T) {
 
 		wallpaperRepo := &mockHomeWallpaperRepo{}
 		tx := &mockTxProvider{}
-		svc := store.NewService(
+		svc, err := store.NewService(
 			newMockStoreRepo(),
 			charRepo,
 			&mockDepotRepo{depots: make(map[string]depot.Depot)},
@@ -1021,6 +1066,9 @@ func TestOracleService_BuyHomeWallpaper_RestoredChoices(t *testing.T) {
 			store.WithTransactionRunner(txtest.NewEconomy(t, charRepo, &mockInvRepo{}, tx)),
 			store.WithHomeWallpaperRepository(wallpaperRepo),
 		)
+		if err != nil {
+			t.Fatal(err)
+		}
 
 		for _, name := range []string{"invalid_key", "farm.gif", " farm "} {
 			if _, err := svc.BuyHomeWallpaper(ctx, "char-1", name); !errors.Is(err, store.ErrInvalidWallpaper) {
@@ -1060,16 +1108,12 @@ func TestOracleService_RequiresTransactionRunnerAndExactBalance(t *testing.T) {
 	ctx := context.Background()
 	catalog := oracleCatalog(t)
 
-	// Nil runner fails cleanly instead of panicking.
-	svcNoRunner := store.NewService(newMockStoreRepo(), &mockCharRepo{}, &mockDepotRepo{}, catalog, &mockTxProvider{})
-	if _, err := svcNoRunner.BuyCostumeItem(ctx, "char-1", 44); !errors.Is(err, economy.ErrNilDependency) {
-		t.Fatalf("BuyCostumeItem without runner = %v, want ErrNilDependency", err)
+	// Nil txProvider or nil txRunner fails fast at construction.
+	if _, err := store.NewService(newMockStoreRepo(), &mockCharRepo{}, &mockDepotRepo{}, catalog, nil, store.WithTransactionRunner(txtest.UnusedRunner{})); err == nil {
+		t.Fatal("NewService without txProvider succeeded, want error")
 	}
-	if _, err := svcNoRunner.BuyHomeWallpaper(ctx, "char-1", "goods"); !errors.Is(err, economy.ErrNilDependency) {
-		t.Fatalf("BuyHomeWallpaper without runner = %v, want ErrNilDependency", err)
-	}
-	if err := svcNoRunner.ChangeWallpaper(ctx, "char-1", "goods"); !errors.Is(err, economy.ErrNilDependency) {
-		t.Fatalf("ChangeWallpaper without runner = %v, want ErrNilDependency", err)
+	if _, err := store.NewService(newMockStoreRepo(), &mockCharRepo{}, &mockDepotRepo{}, catalog, &mockTxProvider{}); err == nil {
+		t.Fatal("NewService without txRunner succeeded, want error")
 	}
 
 	// Exact balance vs overdraft for BuyCostumeItem (item-044 = 300 G) and BuyHomeWallpaper (goods = 2500 G).
@@ -1080,12 +1124,15 @@ func TestOracleService_RequiresTransactionRunnerAndExactBalance(t *testing.T) {
 	depotRepo := &mockDepotRepo{depots: map[string]depot.Depot{}}
 	wpRepo := &mockHomeWallpaperRepo{}
 	tx := &mockTxProvider{}
-	svc := store.NewService(
+	svc, err := store.NewService(
 		newMockStoreRepo(), charRepo, depotRepo, catalog, tx,
 		store.WithInventoryRepository(invRepo),
 		store.WithTransactionRunner(txtest.NewEconomy(t, charRepo, invRepo, tx)),
 		store.WithHomeWallpaperRepository(wpRepo),
 	)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	if _, err := svc.BuyCostumeItem(ctx, "hero", 44); !errors.Is(err, store.ErrInsufficientFunds) {
 		t.Fatalf("overdraft BuyCostumeItem = %v, want ErrInsufficientFunds", err)

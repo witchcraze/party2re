@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 // Deleting an identity removes only that identity's mailbox copies (#1094).
@@ -164,7 +165,7 @@ func TestCharacterDeletionRacingLetterDelivery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	chars, err := character.NewService(charRepo, character.WithTransactionProvider(database.NewTransactionProvider(db)))
+	chars, err := character.NewService(charRepo, character.WithTransactionProvider(database.NewTransactionProvider(db)), character.WithTransactionRunner(txtest.UnusedRunner{}))
 	if err != nil {
 		t.Fatal(err)
 	}

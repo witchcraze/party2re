@@ -166,9 +166,6 @@ func (s *Service) GetOracleStatus(ctx context.Context, characterID string) (*Ora
 // Transaction: ExecuteTransaction
 // Lock Order: characters(2) -> inventory_items(3) -> [character_depots/depot_items(5)] -> [character_item_collection(8)]
 func (s *Service) BuyCostumeItem(ctx context.Context, characterID string, itemNo int) (*CostumeBuyResult, error) {
-	if s.txRunner == nil {
-		return nil, economy.ErrNilDependency
-	}
 	now := s.nowFunc().UTC()
 
 	var result *CostumeBuyResult
@@ -328,9 +325,6 @@ func (s *Service) ResetCostumeWithClaim(ctx context.Context, characterID, claimC
 // Transaction: ExecuteTransaction
 // Lock Order: characters(2) -> character_homes(8)
 func (s *Service) BuyHomeWallpaper(ctx context.Context, characterID string, name string) (*HomeWallpaperResult, error) {
-	if s.txRunner == nil {
-		return nil, economy.ErrNilDependency
-	}
 	price, ok := wallpaper.Prices[name]
 	if !ok {
 		return nil, ErrInvalidWallpaper

@@ -54,7 +54,7 @@ func newCommandLoopFixture(t *testing.T) *commandLoopFixture {
 	}
 	f.bank.gatewayFixture = homes.gatewayFixture
 	characters, err := character.NewService(commandLoopCharacterRepository{homes: homes},
-		character.WithProfileRepository(f.profiles), character.WithTransactionProvider(txtest.Passthrough{}))
+		character.WithProfileRepository(f.profiles), character.WithTransactionProvider(txtest.Passthrough{}), character.WithTransactionRunner(txtest.UnusedRunner{}))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -11,6 +11,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/notification"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func TestCharacterJoiningNews_Integration(t *testing.T) {
@@ -36,6 +37,7 @@ func TestCharacterJoiningNews_Integration(t *testing.T) {
 			}
 			service, err := character.NewService(chars,
 				character.WithTransactionProvider(database.NewTransactionProvider(db)),
+				character.WithTransactionRunner(txtest.UnusedRunner{}),
 				character.WithNewsPublisher(news.PublishLine),
 			)
 			if err != nil {

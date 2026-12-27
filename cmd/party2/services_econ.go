@@ -204,8 +204,8 @@ func newEconServices(db *sql.DB, core *coreServices) (*econServices, error) {
 	}, nil
 }
 
-func (e *econServices) initStore(core *coreServices, gp store.GuildPointsRegistrar, t store.TimerService, valkeyClient valkeygo.Client, delivery store.DeliveryService) {
-	e.store = store.NewService(
+func (e *econServices) initStore(core *coreServices, gp store.GuildPointsRegistrar, t store.TimerService, valkeyClient valkeygo.Client, delivery store.DeliveryService) error {
+	svc, err := store.NewService(
 		e.storeRepo,
 		core.charRepo,
 		e.depotRepo,
@@ -219,5 +219,10 @@ func (e *econServices) initStore(core *coreServices, gp store.GuildPointsRegistr
 		store.WithInventoryRepository(core.invRepo),
 		store.WithCostumeRepository(costume.NewValkeyCostumeRepository(valkeyClient)),
 	)
-	e.store.SetMutationCheck(normalWriter(core).check)
+	if err != nil {
+		return err
+	}
+	svc.SetMutationCheck(normalWriter(core).check)
+	e.store = svc
+	return nil
 }

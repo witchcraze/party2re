@@ -18,6 +18,7 @@ import (
 	"github.com/witchcraze/party2re/internal/player"
 	"github.com/witchcraze/party2re/internal/store"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func waitMarketDeletion(ctx context.Context, ready <-chan struct{}) error {
@@ -192,13 +193,17 @@ func TestMarketCreatedAfterDeletionDiscovery(t *testing.T) {
 						CreatedAt: time.Now(), UpdatedAt: time.Now()}); err != nil {
 						t.Fatal(err)
 					}
-					shop := store.NewService(storeRepo, f.chars, depots, catalog, tx,
+					shop, err := store.NewService(storeRepo, f.chars, depots, catalog, tx,
+						store.WithTransactionRunner(txtest.UnusedRunner{}),
 						store.WithDeliveryService(deletionStoreDelivery{depots}))
+					if err != nil {
+						t.Fatal(err)
+					}
 					r := &marketDeletionRepo{failingCharacterRepo: f.chars, sellerID: seller.ID,
 						discovered: make(chan struct{}), purchaseLocked: make(chan struct{}), purchaseVerified: make(chan struct{})}
 					locked := make(chan struct{})
 					hookPasses := 0
-					chars, err := character.NewService(r, character.WithTransactionProvider(tx),
+					chars, err := character.NewService(r, character.WithTransactionProvider(tx), character.WithTransactionRunner(txtest.UnusedRunner{}),
 						character.WithCleanupHook(character.CleanupHookFunc(func(ctx context.Context, ids ...string) error {
 							if err := f.guilds.RemoveFromGuilds(ctx, ids...); err != nil {
 								return err

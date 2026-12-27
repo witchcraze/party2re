@@ -191,6 +191,9 @@ func NewService(repository Repository, opts ...Option) (*Service, error) {
 	if s.txProvider == nil {
 		return nil, errors.New("transaction provider is nil")
 	}
+	if s.txRunner == nil {
+		return nil, errors.New("transaction runner is nil")
+	}
 	if s.jobProvider == nil {
 		if cat, err := corejob.InitialCatalog(); err == nil {
 			s.jobProvider = cat
@@ -320,9 +323,6 @@ func mapEconomyError(err error) error {
 // Transaction: ExecuteTransaction
 // Lock Order: characters(2) -> character_memories(8) -> news(8)
 func (s *Service) ChangeName(ctx context.Context, characterID, newName string) (corecharacter.Character, error) {
-	if s.txRunner == nil {
-		return corecharacter.Character{}, economy.ErrNilDependency
-	}
 	validName, err := validation.ValidateCharacterRename(newName)
 	if err != nil {
 		return corecharacter.Character{}, ErrInvalidName
@@ -412,9 +412,6 @@ func (s *Service) ChangeName(ctx context.Context, characterID, newName string) (
 func (s *Service) ChangeGender(ctx context.Context, characterID string, newGender corecharacter.Gender) (corecharacter.Character, error) {
 	if !newGender.Valid() {
 		return corecharacter.Character{}, ErrInvalidGender
-	}
-	if s.txRunner == nil {
-		return corecharacter.Character{}, economy.ErrNilDependency
 	}
 
 	txRes, err := s.txRunner.ExecuteTransaction(ctx, economy.TransactionRequest{
