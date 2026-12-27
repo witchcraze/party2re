@@ -121,3 +121,107 @@ func TestFleaMarketRepository_Database(t *testing.T) {
 		t.Errorf("second DeleteListing = %v, want ErrListingNotFound", err)
 	}
 }
+
+// Requires a dedicated DB: ListActiveListings and ActiveListingNumbers are market-wide.
+func TestFleaMarketRepository_ExcludeSoftBannedSellers(t *testing.T) {
+	db := database.CreateTestDatabase(t, "players", "characters", "character_depots", "fleamarket_listings")
+	ctx := context.Background()
+
+	activeSeller, err := database.CreateTestCharacter(ctx, db, "ActiveFlea")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bannedSeller, err := database.CreateTestCharacter(ctx, db, "BannedFlea")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	repo, err := database.NewFleaMarketRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	now := time.Now().UTC().Truncate(time.Second)
+	activeListing := fleamarket.Listing{
+		ID:                id.New(),
+		Number:            1,
+		SellerCharacterID: activeSeller.ID,
+		SellerName:        activeSeller.Name,
+		ItemID:            "weapon-01",
+		ItemName:          "銅の剣",
+		ItemCategory:      "main-hand",
+		Price:             250,
+		CreatedAt:         now,
+	}
+	bannedListing := fleamarket.Listing{
+		ID:                id.New(),
+		Number:            2,
+		SellerCharacterID: bannedSeller.ID,
+		SellerName:        bannedSeller.Name,
+		ItemID:            "armor-01",
+		ItemName:          "布の服",
+		ItemCategory:      "body",
+		Price:             300,
+		CreatedAt:         now.Add(time.Second),
+	}
+
+	for _, l := range []fleamarket.Listing{activeListing, bannedListing} {
+		if err := repo.CreateListing(ctx, l); err != nil {
+			t.Fatalf("CreateListing(%s): %v", l.ID, err)
+		}
+	}
+
+	if _, err := db.ExecContext(ctx, "UPDATE players SET banned_at = ? WHERE id = ?", now, bannedSeller.PlayerID); err != nil {
+		t.Fatalf("soft-ban seller: %v", err)
+	}
+
+	// ListActiveListings excludes soft-banned seller from both rows and total.
+	got, total, err := repo.ListActiveListings(ctx, 10, 0)
+	if err != nil {
+		t.Fatalf("ListActiveListings: %v", err)
+	}
+	if total != 1 || len(got) != 1 || got[0].ID != activeListing.ID {
+		t.Fatalf("ListActiveListings = (total=%d, %+v), want total=1 with %s", total, got, activeListing.ID)
+	}
+
+	// GetListingByIDForUpdate returns active seller's listing and rejects soft-banned seller's listing.
+	fetched, err := repo.GetListingByIDForUpdate(ctx, activeListing.ID)
+	if err != nil {
+		t.Fatalf("GetListingByIDForUpdate(active): %v", err)
+	}
+	if fetched.ID != activeListing.ID || fetched.SellerCharacterID != activeSeller.ID {
+		t.Fatalf("GetListingByIDForUpdate(active) = %+v, want %s", fetched, activeListing.ID)
+	}
+	if _, err := repo.GetListingByIDForUpdate(ctx, bannedListing.ID); !errors.Is(err, fleamarket.ErrListingNotFound) {
+		t.Fatalf("GetListingByIDForUpdate(banned) = %v, want %v", err, fleamarket.ErrListingNotFound)
+	}
+
+	// ActiveListingNumbers retains all persisted listing_no values.
+	numbers, err := repo.ActiveListingNumbers(ctx)
+	if err != nil {
+		t.Fatalf("ActiveListingNumbers: %v", err)
+	}
+	if len(numbers) != 2 || numbers[0] != 1 || numbers[1] != 2 {
+		t.Fatalf("ActiveListingNumbers = %v, want [1 2]", numbers)
+	}
+
+	// GetListingByIDForUpdate locks only fleamarket_listings, not characters (preserving Rank 2 ascending lock order).
+	err = database.RunInTx(ctx, db, func(txCtx context.Context) error {
+		if _, err := repo.GetListingByIDForUpdate(txCtx, activeListing.ID); err != nil {
+			return err
+		}
+		lockCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		return database.RunInTx(lockCtx, db, func(otherTx context.Context) error {
+			var charID string
+			return database.ExecutorFromContext(otherTx, db).QueryRowContext(
+				otherTx,
+				"SELECT id FROM characters WHERE id = ? FOR UPDATE",
+				activeSeller.ID,
+			).Scan(&charID)
+		})
+	})
+	if err != nil {
+		t.Fatalf("characters row was locked by GetListingByIDForUpdate: %v", err)
+	}
+}
