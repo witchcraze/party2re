@@ -74,11 +74,12 @@
         {"step": 1, "target": "fleamarket_capacity_lock", "lock_order": 0, "method": "FleaMarketRepository.LockListingCapacityForUpdate", "mode": "INSERT ... ON DUPLICATE KEY UPDATE"},
         {"step": 2, "target": "characters", "lock_order": 2, "method": "CharacterRepository.FindByIDForUpdate", "mode": "SELECT ... FOR UPDATE"},
         {"step": 3, "target": "fleamarket_listings", "method": "FleaMarketRepository.CountActiveListingsBySeller", "mode": "SELECT"},
-        {"step": 4, "target": "fleamarket_listings", "method": "FleaMarketRepository.ActiveListingNumbers", "mode": "SELECT"},
-        {"step": 5, "target": "inventory_items", "lock_order": 3, "method": "InventoryRepository.FindByCharacterIDForUpdate", "mode": "SELECT ... FOR UPDATE"},
-        {"step": 6, "target": "character_depots / depot_items", "lock_order": 5, "method": "DepotRepository.FindByCharacterIDForUpdate", "mode": "SELECT ... FOR UPDATE"},
-        {"step": 7, "target": "character_depots / depot_items", "method": "DepotRepository.Save", "mode": "UPDATE"},
-        {"step": 8, "target": "fleamarket_listings", "method": "FleaMarketRepository.CreateListing", "mode": "INSERT"}
+        {"step": 4, "target": "fleamarket_listings", "method": "FleaMarketRepository.CountActiveListings", "mode": "SELECT"},
+        {"step": 5, "target": "fleamarket_listings", "method": "FleaMarketRepository.ActiveListingNumbers", "mode": "SELECT"},
+        {"step": 6, "target": "inventory_items", "lock_order": 3, "method": "InventoryRepository.FindByCharacterIDForUpdate", "mode": "SELECT ... FOR UPDATE"},
+        {"step": 7, "target": "character_depots / depot_items", "lock_order": 5, "method": "DepotRepository.FindByCharacterIDForUpdate", "mode": "SELECT ... FOR UPDATE"},
+        {"step": 8, "target": "character_depots / depot_items", "method": "DepotRepository.Save", "mode": "UPDATE"},
+        {"step": 9, "target": "fleamarket_listings", "method": "FleaMarketRepository.CreateListing", "mode": "INSERT"}
       ]
     },
     {
