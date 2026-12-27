@@ -2,6 +2,8 @@ package valkey
 
 import (
 	"context"
+	"io"
+	"net"
 	"os"
 	"testing"
 	"time"
@@ -58,6 +60,9 @@ func TestConfig_ToClientOption(t *testing.T) {
 	}
 	if opts.Dialer.Timeout != 10*time.Second {
 		t.Errorf("expected Dialer.Timeout 10s, got %v", opts.Dialer.Timeout)
+	}
+	if !opts.DisableRetry {
+		t.Error("expected DisableRetry, got unbounded read retries")
 	}
 }
 
@@ -214,5 +219,81 @@ func TestPing_LiveClientOrSkip(t *testing.T) {
 
 	if err := Ping(canceledCtx, client); err == nil {
 		t.Fatal("expected error with canceled context, got nil")
+	}
+}
+
+// Requests carry no deadline, so a read must fail by itself while Valkey is unreachable.
+func TestClient_ReadFailsWhileUnreachableAndRecovers(t *testing.T) {
+	if os.Getenv("PARTY2_VALKEY_ADDR") == "" {
+		t.Skip("PARTY2_VALKEY_ADDR is not configured")
+	}
+	cfg := ConfigFromEnvironment()
+	backend := cfg.Address
+	stop := func() {}
+	start := func(addr string) string {
+		ln, err := net.Listen("tcp", addr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		conns := make(chan net.Conn, 64)
+		go func() {
+			for {
+				in, err := ln.Accept()
+				if err != nil {
+					close(conns)
+					return
+				}
+				out, err := net.Dial("tcp", backend)
+				if err != nil {
+					in.Close()
+					continue
+				}
+				conns <- in
+				go func() { io.Copy(out, in); out.Close() }()
+				go func() { io.Copy(in, out); in.Close() }()
+			}
+		}()
+		stop = func() {
+			ln.Close()
+			for c := range conns {
+				c.Close()
+			}
+		}
+		return ln.Addr().String()
+	}
+	cfg.Address = start("127.0.0.1:0")
+	defer func() { stop() }()
+
+	client, err := NewClientWithConfig(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	read := func() error {
+		done := make(chan error, 1)
+		go func() {
+			done <- client.Do(context.Background(), client.B().Exists().Key("party2:test:unreachable").Build()).Error()
+		}()
+		select {
+		case err := <-done:
+			return err
+		case <-time.After(5 * time.Second):
+			t.Fatal("read did not return")
+			return nil
+		}
+	}
+	if err := read(); err != nil {
+		t.Fatalf("read before the outage: %v", err)
+	}
+	stop()
+	stop = func() {}
+	for range 2 { // the broken connection, then a refused dial
+		if err := read(); err == nil {
+			t.Fatal("read succeeded while Valkey was unreachable")
+		}
+	}
+	start(cfg.Address)
+	if err := read(); err != nil {
+		t.Fatalf("read after the outage: %v", err)
 	}
 }

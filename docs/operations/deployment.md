@@ -94,9 +94,8 @@ docker compose up -d
 curl -i http://127.0.0.1:8080/health
 ```
 
-`200` means that the server is running. It connects to both stores before it
-listens, but `/health` does not check them again. Logs are JSON lines:
-`docker compose logs -f app`.
+`200` means only that the server is running. It connects to both stores before it
+listens, but `/health` does not check them again.
 
 ## Upgrade
 
@@ -118,6 +117,55 @@ docker compose up -d
 ```
 
 Do not start the new image if `migrate.sh` reports an error.
+
+## Troubleshooting
+
+These commands only read and are safe on a running stack. Do not publish the log:
+it can contain account names. Start with the errors of the server and the state of Valkey:
+
+```sh
+docker compose logs --no-log-prefix --since 10m app | grep '"level":"ERROR"'
+docker compose exec valkey valkey-cli info persistence
+docker compose exec valkey valkey-cli info memory
+```
+
+| `cause` in the log | Meaning | Action |
+| :--- | :--- | :--- |
+| Any, with `application.startup` | The server exited, and Compose keeps restarting it. | Fix the named setting or store. |
+| `dial tcp`, `connection refused` | A store is unreachable. | Start the store. The server reconnects by itself. |
+| `OOM`, `MISCONF` | Valkey refuses writes: login and scheduled work fail, but `/health` returns `200`. | Do not restart `app`: it cannot start until writes work. For `OOM`, raise `maxmemory` within the free memory. For `MISCONF`, `docker compose logs valkey` tells why saving failed, often a full disk. The next successful save ends it. |
+
+Never delete Valkey keys or files in the volumes to free space. They hold sessions and
+unfinished settlements. If the stores no longer match, [restore both](backup-and-restore.md#restore).
+After an error during play, reload and check the result before repeating the action:
+it may have been saved.
+
+**Slow requests without errors.** Count what the database connections are doing:
+
+```sh
+docker compose exec mariadb sh -c 'mariadb -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" -e "
+  SELECT command, state, COUNT(*), MAX(time) FROM information_schema.processlist GROUP BY command, state"'
+```
+
+Normally almost all are `Sleep`. If as many as
+[`PARTY2_DB_MAX_OPEN_CONNS`](../development/environment-variables.md) are not, requests
+wait for a connection. If their `time` keeps growing, statements are blocked or
+slow, and more connections do not help.
+
+**Scheduled work and cleanup.** Count the scheduled work that is over a minute late, and
+the finished runs that are past their 24 hours of retention:
+
+```sh
+docker compose exec valkey valkey-cli zcount party2:scheduled:pending -inf "$(($(date +%s) - 60))"
+docker compose exec mariadb sh -c 'mariadb -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" "$MARIADB_DATABASE" -e "
+  SELECT COUNT(*), MIN(disposed_at) FROM runs
+  WHERE state_json IS NULL AND disposed_at < UTC_TIMESTAMP() - INTERVAL 25 HOUR"'
+```
+
+Both are normally `0`; runs whose penalties have not ended stay longer. After downtime
+they fall by themselves within minutes. If they do not, look for
+`Failed to reconcile scheduled actions` in the log. Do not delete rows by hand:
+`run_recipients` rows without a run are earnings that are still unpaid.
 
 ## Storage growth
 

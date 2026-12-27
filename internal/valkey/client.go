@@ -88,6 +88,8 @@ func (c Config) ToClientOption() valkeygo.ClientOption {
 		Dialer: net.Dialer{
 			Timeout: dialTimeout,
 		},
+		// The client would otherwise retry reads until ctx ends, and requests have no deadline.
+		DisableRetry: true,
 	}
 }
 
