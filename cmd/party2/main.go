@@ -2,14 +2,11 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"net"
-	nethttp "net/http"
 	"os"
 	"os/signal"
-	"sync"
 	"syscall"
 	"time"
 
@@ -38,25 +35,6 @@ func run(ctx context.Context, logger logging.Logger) error {
 }
 
 const startupCheckTimeout = 5 * time.Second
-
-// requestTimeout bounds a request, including its wait for a database connection. A commit begun just
-// before it can add the database's 10-second read limit, and both must fit WriteTimeout.
-const requestTimeout = 15 * time.Second
-
-func newServer(addr string, handler nethttp.Handler) *nethttp.Server {
-	return &nethttp.Server{
-		Addr: addr,
-		Handler: nethttp.HandlerFunc(func(w nethttp.ResponseWriter, r *nethttp.Request) {
-			ctx, cancel := context.WithTimeout(r.Context(), requestTimeout)
-			defer cancel()
-			handler.ServeHTTP(w, r.WithContext(ctx))
-		}),
-		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       15 * time.Second,
-		WriteTimeout:      30 * time.Second,
-		IdleTimeout:       60 * time.Second,
-	}
-}
 
 func runWithConfig(ctx context.Context, cfg Config, logger logging.Logger) error {
 	if logger == nil {
@@ -102,49 +80,9 @@ func runWithConfig(ctx context.Context, cfg Config, logger logging.Logger) error
 	}
 	defer ln.Close()
 
-	server := newServer(ln.Addr().String(), app.handler.Router())
-
-	serverErr := make(chan error, 1)
-	go func() {
-		if err := server.Serve(ln); err != nil && !errors.Is(err, nethttp.ErrServerClosed) {
-			serverErr <- err
-		}
-		close(serverErr)
-	}()
-
-	workerCtx, cancelWorker := context.WithCancel(context.Background())
-	defer cancelWorker()
-	var workerWg sync.WaitGroup
+	var work func(context.Context)
 	if app.worker != nil {
-		workerWg.Add(1)
-		go func() {
-			defer workerWg.Done()
-			app.worker.Run(workerCtx)
-		}()
+		work = app.worker.Run
 	}
-
-	logger.Info(ctx, "server.ready", slog.String("addr", ln.Addr().String()))
-
-	select {
-	case <-ctx.Done():
-		logger.Info(context.Background(), "server.shutdown.started", slog.String("reason", "signal"))
-	case err := <-serverErr:
-		if err != nil {
-			cancelWorker()
-			workerWg.Wait()
-			return fmt.Errorf("server error: %w", err)
-		}
-	}
-
-	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer shutdownCancel()
-
-	if err := server.Shutdown(shutdownCtx); err != nil {
-		logger.Error(context.Background(), "server.shutdown.error", err)
-	}
-	cancelWorker()
-	workerWg.Wait()
-	logger.Info(context.Background(), "server.shutdown.completed")
-
-	return nil
+	return serve(ctx, ln, app.handler.Router(), work, logger)
 }

@@ -841,3 +841,39 @@ type handlerFunc func(context.Context, core_scheduling.ScheduledAction) error
 func (f handlerFunc) Handle(ctx context.Context, a core_scheduling.ScheduledAction) error {
 	return f(ctx, a)
 }
+
+type actionHandlerFunc func(context.Context) error
+
+func (f actionHandlerFunc) Handle(ctx context.Context, _ core_scheduling.ScheduledAction) error {
+	return f(ctx)
+}
+
+func TestWorker_Run_StopLetsStartedActionFinish(t *testing.T) {
+	repo := newMockRepository()
+	action := core_scheduling.ScheduledAction{ID: "started", ActionType: "draw", ActorID: "system", ExecuteAt: time.Now().Add(-time.Second), State: core_scheduling.StatePending}
+	repo.actions = []core_scheduling.ScheduledAction{action}
+	worker := NewWorker(repo, 10*time.Millisecond, &mockLogger{})
+	started, release := make(chan struct{}), make(chan struct{})
+	var handlerErr error
+	worker.RegisterHandler("draw", actionHandlerFunc(func(ctx context.Context) error {
+		close(started)
+		<-release
+		handlerErr = ctx.Err()
+		return handlerErr
+	}))
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan struct{})
+	go func() { defer close(done); worker.Run(ctx) }()
+
+	waitSignal(t, started, "handler start")
+	cancel()
+	close(release)
+	waitSignal(t, done, "worker shutdown")
+	if handlerErr != nil {
+		t.Fatalf("started action was cancelled: %v", handlerErr)
+	}
+	if got := repo.saved["started"].State; got != core_scheduling.StateCompleted {
+		t.Fatalf("recorded state = %q, want completed", got)
+	}
+}
