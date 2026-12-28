@@ -256,8 +256,7 @@ func TestGetJobMastery(t *testing.T) {
 		CharacterID:   "char-3",
 		CurrentJobID:  "job-01",
 		MasteredJobs:  []string{"job-01"},
-		MasteredJobSP: map[string]int{"job-01": 80},
-		RecordedJobSP: map[string]int{"job-03": 0, "job-02": 15},
+		RecordedJobSP: map[string]int{"job-01": 80, "job-03": 0, "job-02": 15},
 	}
 	mastery, err = svc.GetJobMastery(ctx, "char-3")
 	if err != nil {

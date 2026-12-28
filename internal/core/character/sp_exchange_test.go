@@ -110,7 +110,7 @@ func TestCharacter_ApplySPExchange_Errors(t *testing.T) {
 
 	// 5. JobMemory persistent cannot exchange SP
 	charMemory := char
-	charMemory.JobMemory = &corecharacter.JobMemory{JobID: "job-01", SP: 10}
+	charMemory.JobMemory = &corecharacter.JobMemory{Kind: corecharacter.JobMemoryKindPersistent, JobID: "job-01", SP: 10}
 	if _, err := charMemory.ApplySPExchange(corecharacter.SPExchangeMaxHP, 1); err != corecharacter.ErrJobMemoryActive {
 		t.Errorf("expected ErrJobMemoryActive, got %v", err)
 	}

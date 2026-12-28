@@ -238,7 +238,7 @@ func TestFutureMemory_Integration_ConcurrentSaveAndJobMemoryConflict(t *testing.
 			if err != nil {
 				return err
 			}
-			c.JobMemory = &corecharacter.JobMemory{JobID: "job-02", SP: 50, OldJobID: "job-01", OldSP: 20}
+			c.JobMemory = &corecharacter.JobMemory{Kind: corecharacter.JobMemoryKindPersistent, JobID: "job-02", SP: 50, OldJobID: "job-01", OldSP: 20}
 			return charRepo.Update(txCtx, c)
 		})
 		if err != nil {

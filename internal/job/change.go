@@ -222,7 +222,7 @@ func (s *Service) resetCostume(ctx context.Context, characterID string) error {
 // recordDeparture stores the leaving job's latest SP and first-time mastery.
 func (s *Service) recordDeparture(ctx context.Context, state *corejob.CharacterJob, sp int) error {
 	jobID := state.CurrentJobID
-	if def, err := s.GetDefinition(jobID); err == nil && state.RecordMastery(jobID, sp, s.masterySP(def)) {
+	if def, err := s.GetDefinition(jobID); err == nil && state.RecordMastery(jobID, sp, def.MasterySP) {
 		if err := s.memories.Record(ctx, state.CharacterID, corecharacter.MemoryJobMaster, "★ "+def.Name+" Job Master! ★"); err != nil {
 			return err
 		}

@@ -25113,15 +25113,6 @@
               "type": "string"
             }
           },
-          "mastered_job_sp": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "additionalProperties": {
-              "type": "integer"
-            }
-          },
           "recorded_job_sp": {
             "type": "object",
             "additionalProperties": {
@@ -25136,7 +25127,6 @@
           "character_id",
           "current_job_id",
           "mastered_jobs",
-          "mastered_job_sp",
           "all_jobs_mastered"
         ]
       },

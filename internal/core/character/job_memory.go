@@ -35,9 +35,8 @@ func (m *JobMemory) IsTemporary() bool {
 }
 
 // IsPersistent reports whether this JobMemory persists across sleep (item-168).
-// Empty or unspecified Kind defaults to persistent for backward compatibility.
 func (m *JobMemory) IsPersistent() bool {
-	return m != nil && m.Kind != JobMemoryKindTemporary
+	return m != nil && m.Kind == JobMemoryKindPersistent
 }
 
 // HoldsPersistent reports whether a persistent memory is active, on its own or

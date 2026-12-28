@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"sync/atomic"
 	"testing"
@@ -426,6 +427,10 @@ func TestChangeJob_Integration_RevalidatePrerequisitesUnderLock(t *testing.T) {
 			charRepo, invRepo, _, jobRepo, memRepo, ecoSvc, char := setupFixture(
 				t, "PrereqItemLoss", tc.startJobID, tc.startOldJob, tc.masteredJob, []coreitem.Instance{inst}, false,
 			)
+			startJob, err := jobRepo.FindByCharacterID(ctx, char.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
 
 			preflightDone := make(chan struct{})
 			mutationDone := make(chan struct{})
@@ -516,7 +521,7 @@ func TestChangeJob_Integration_RevalidatePrerequisitesUnderLock(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if finalJob.CurrentJobID != tc.startJobID || len(finalJob.RecordedJobSP) != 0 {
+			if finalJob.CurrentJobID != tc.startJobID || !maps.Equal(finalJob.RecordedJobSP, startJob.RecordedJobSP) {
 				t.Fatalf("expected job state untouched, got %+v", finalJob)
 			}
 			mems, err := memRepo.ListMemories(ctx, char.ID, 10)

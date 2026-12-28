@@ -453,7 +453,7 @@ func TestFutureMemorySnapshotAndRestoration(t *testing.T) {
 	}
 
 	// If JobMemory is set (during recall), cannot save
-	c.JobMemory = &JobMemory{JobID: "job-08"}
+	c.JobMemory = &JobMemory{Kind: JobMemoryKindPersistent, JobID: "job-08"}
 	if c.CanSaveFutureMemory(0) {
 		t.Fatal("expected CanSaveFutureMemory to be false when JobMemory is active")
 	}

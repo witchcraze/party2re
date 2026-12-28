@@ -18,7 +18,7 @@ func TestRecordJobSPIndependentOfMastery(t *testing.T) {
 		if err := c.RecordJobSP("job-01", sp); err != nil {
 			t.Fatal(err)
 		}
-		if c.RecordedJobSP["job-01"] != sp || c.MasteredJobSP["job-01"] != sp || !c.IsMastered("job-01") {
+		if c.RecordedJobSP["job-01"] != sp || !c.IsMastered("job-01") {
 			t.Fatal(c)
 		}
 	}

@@ -589,7 +589,7 @@ func TestMasteredJobDepartureAndFutureSaveRefreshRetainedSPDatabaseRoundTrip(t *
 		t.Fatal(err)
 	}
 	loaded, err := jobs.FindByCharacterID(ctx, char.ID)
-	if err != nil || !loaded.IsMastered("job-01") || loaded.RecordedJobSP["job-01"] != 80 || loaded.MasteredJobSP["job-01"] != 80 {
+	if err != nil || !loaded.IsMastered("job-01") || loaded.RecordedJobSP["job-01"] != 80 {
 		t.Fatalf("after 80 departure: %#v (err=%v)", loaded, err)
 	}
 
@@ -617,7 +617,7 @@ func TestMasteredJobDepartureAndFutureSaveRefreshRetainedSPDatabaseRoundTrip(t *
 		t.Fatal(err)
 	}
 	loaded, err = jobs.FindByCharacterID(ctx, char.ID)
-	if err != nil || !loaded.IsMastered("job-01") || loaded.RecordedJobSP["job-01"] != 120 || loaded.MasteredJobSP["job-01"] != 120 {
+	if err != nil || !loaded.IsMastered("job-01") || loaded.RecordedJobSP["job-01"] != 120 {
 		t.Fatalf("after 120 departure: %#v (err=%v)", loaded, err)
 	}
 
@@ -659,7 +659,7 @@ func TestMasteredJobDepartureAndFutureSaveRefreshRetainedSPDatabaseRoundTrip(t *
 		t.Fatal(err)
 	}
 	loaded, err = jobs.FindByCharacterID(ctx, char.ID)
-	if err != nil || !loaded.IsMastered("job-01") || loaded.RecordedJobSP["job-01"] != 20 || loaded.MasteredJobSP["job-01"] != 20 {
+	if err != nil || !loaded.IsMastered("job-01") || loaded.RecordedJobSP["job-01"] != 20 {
 		t.Fatalf("after 20 departure: %#v (err=%v)", loaded, err)
 	}
 	char, err = chars.FindByID(ctx, char.ID)

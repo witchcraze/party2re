@@ -172,7 +172,7 @@ func TestChangeJob_ValidationAndPrerequisites(t *testing.T) {
 
 	// Character has JobMemory (cannot change job while in temporary memory)
 	charWithMemory := char
-	charWithMemory.JobMemory = &corecharacter.JobMemory{JobID: "job-03", SP: 50}
+	charWithMemory.JobMemory = &corecharacter.JobMemory{Kind: corecharacter.JobMemoryKindPersistent, JobID: "job-03", SP: 50}
 	charRepoMem := &charRepoStub{char: charWithMemory}
 	svcMem, _ := NewService(repo, WithCharacterRepository(charRepoMem), WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t))
 	_, _, err = svcMem.ChangeJob(ctx, "char-1", "job-02")
@@ -541,6 +541,7 @@ func TestExchangeJob_Comprehensive(t *testing.T) {
 	// 3. Restore from JobMemory when JobMemory != nil
 	charWithMemory := char
 	charWithMemory.JobMemory = &corecharacter.JobMemory{
+		Kind:     corecharacter.JobMemoryKindPersistent,
 		JobID:    "job-10",
 		SP:       70,
 		OldJobID: "job-11",
@@ -722,6 +723,7 @@ func TestExchangeJob_OverLevel_Rejected(t *testing.T) {
 	// 3. OverLevel character cannot restore previous job memory
 	charWithMemory := char
 	charWithMemory.JobMemory = &corecharacter.JobMemory{
+		Kind:     corecharacter.JobMemoryKindPersistent,
 		JobID:    "job-01",
 		SP:       50,
 		OldJobID: "job-02",

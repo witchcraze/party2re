@@ -47,7 +47,6 @@ type CharacterJob struct {
 	CharacterID     string         `json:"character_id"`
 	CurrentJobID    string         `json:"current_job_id"`
 	MasteredJobs    []string       `json:"mastered_jobs"`
-	MasteredJobSP   map[string]int `json:"mastered_job_sp"`
 	RecordedJobSP   map[string]int `json:"recorded_job_sp,omitempty"`
 	AllJobsMastered bool           `json:"all_jobs_mastered"`
 }
@@ -63,23 +62,12 @@ func (c *CharacterJob) RecordJobSP(jobID string, sp int) error {
 		c.RecordedJobSP = make(map[string]int)
 	}
 	c.RecordedJobSP[jobID] = sp
-	if c.IsMastered(jobID) {
-		if c.MasteredJobSP == nil {
-			c.MasteredJobSP = make(map[string]int)
-		}
-		c.MasteredJobSP[jobID] = sp
-	}
 	return nil
 }
 
-// SavedSP prefers the latest recorded value, retaining compatibility with
-// mastery-only snapshots created before independent learned-job storage.
+// SavedSP returns the job's latest recorded SP.
 func (c CharacterJob) SavedSP(jobID string) (int, bool) {
-	jobID = strings.TrimSpace(jobID)
-	if sp, ok := c.RecordedJobSP[jobID]; ok {
-		return sp, true
-	}
-	sp, ok := c.MasteredJobSP[jobID]
+	sp, ok := c.RecordedJobSP[strings.TrimSpace(jobID)]
 	return sp, ok
 }
 
@@ -94,7 +82,7 @@ func NewCharacterJob(characterID, currentJobID string) (CharacterJob, error) {
 	if strings.TrimSpace(characterID) == "" || strings.TrimSpace(currentJobID) == "" {
 		return CharacterJob{}, ErrInvalidCharacter
 	}
-	return CharacterJob{CharacterID: characterID, CurrentJobID: currentJobID, MasteredJobSP: make(map[string]int)}, nil
+	return CharacterJob{CharacterID: characterID, CurrentJobID: currentJobID}, nil
 }
 
 func (c *CharacterJob) ChangeTo(target Definition, level int, gender corecharacter.Gender) error {
@@ -140,22 +128,14 @@ func (c *CharacterJob) Master(jobID string) {
 		return
 	}
 	c.MasteredJobs = append(c.MasteredJobs, jobID)
-	if c.MasteredJobSP == nil {
-		c.MasteredJobSP = make(map[string]int)
-	}
 }
 
-// RecordMastery records the first mastery and reports whether to notify.
-// RecordJobSP separately refreshes retained SP on departure or future save.
+// RecordMastery records the first mastery with its SP and reports whether to notify.
 func (c *CharacterJob) RecordMastery(jobID string, sp, masterySP int) bool {
-	if c == nil || strings.TrimSpace(jobID) == "" || sp < 0 || masterySP <= 0 || sp < masterySP {
-		return false
-	}
-	if c.IsMastered(jobID) {
+	if masterySP <= 0 || sp < masterySP || c.IsMastered(jobID) || c.RecordJobSP(jobID, sp) != nil {
 		return false
 	}
 	c.Master(jobID)
-	c.MasteredJobSP[jobID] = sp
 	return true
 }
 

@@ -299,7 +299,7 @@ func TestBuildLifetimeActorHistoryIsReadOnly(t *testing.T) {
 	chars := newMockCharRepo()
 	char := corecharacter.Character{ID: "self", JobID: "job-82", SP: 111, OldJobID: "job-36", OldSP: 100, Stats: corecharacter.Stats{HP: 100, MaxHP: 100, Attack: 10, Defense: 10, Agility: 10}}
 	chars.characters[char.ID] = char
-	history := &historyReadStub{state: corejob.CharacterJob{CharacterID: char.ID, CurrentJobID: char.JobID, MasteredJobs: []string{"job-03"}, MasteredJobSP: map[string]int{"job-03": 80}, RecordedJobSP: map[string]int{"job-01": 17, "job-03": 20}}}
+	history := &historyReadStub{state: corejob.CharacterJob{CharacterID: char.ID, CurrentJobID: char.JobID, MasteredJobs: []string{"job-03"}, RecordedJobSP: map[string]int{"job-01": 17, "job-03": 20}}}
 	svc := newService(t, battle.WithCharacterRepository(chars), battle.WithJobHistoryRepository(history))
 	a, err := svc.BuildLifetimeActor(context.Background(), char.ID, "native.svg")
 	if err != nil || a.Jobs.JobID != "job-82" || a.Jobs.SP != 111 || a.Jobs.OldSP != 100 || a.OriginalJobs != a.Jobs || a.Icon != "native.svg" || a.NPC || a.Hit != 95 || a.Tension != 1 || a.JobHistory["job-02"] != nil || *a.JobHistory["job-01"] != 17 || *a.JobHistory["job-03"] != 20 {

@@ -239,7 +239,7 @@ func TestTempleStatusOfferFlags(t *testing.T) {
 
 func TestTempleStatusOffersNoChangeOrRecallDuringMemoryOrBelowLevel(t *testing.T) {
 	for _, char := range []corecharacter.Character{
-		{ID: "c1", JobID: "job-05", OldJobID: "job-01", Level: 25, JobMemory: &corecharacter.JobMemory{JobID: "job-02"}},
+		{ID: "c1", JobID: "job-05", OldJobID: "job-01", Level: 25, JobMemory: &corecharacter.JobMemory{Kind: corecharacter.JobMemoryKindPersistent, JobID: "job-02"}},
 		{ID: "c1", JobID: "job-05", OldJobID: "job-01", Level: 25, OverLevel: true},
 	} {
 		svc, _ := templeService(t, char, "item-168")
