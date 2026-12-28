@@ -48,14 +48,12 @@ type CharacterJob struct {
 	CurrentJobID    string         `json:"current_job_id"`
 	MasteredJobs    []string       `json:"mastered_jobs"`
 	MasteredJobSP   map[string]int `json:"mastered_job_sp"`
-	RecordedJobSP   map[string]int `json:"recorded_job_sp,omitempty"` // Known SP does not prove a job record exists.
-	RecordedJobIDs  []string       `json:"recorded_job_ids,omitempty"`
+	RecordedJobSP   map[string]int `json:"recorded_job_sp,omitempty"`
 	AllJobsMastered bool           `json:"all_jobs_mastered"`
 }
 
 // RecordJobSP retains the latest departure/save value, including decreases and
 // unmastered jobs. Mastery notifications remain RecordMastery's responsibility.
-// Call only when writing an actual job record, not when preserving imported SP.
 func (c *CharacterJob) RecordJobSP(jobID string, sp int) error {
 	if c == nil || c.CharacterID == "" || strings.TrimSpace(jobID) == "" || sp < 0 {
 		return ErrInvalidCharacter
@@ -65,9 +63,6 @@ func (c *CharacterJob) RecordJobSP(jobID string, sp int) error {
 		c.RecordedJobSP = make(map[string]int)
 	}
 	c.RecordedJobSP[jobID] = sp
-	if !slices.Contains(c.RecordedJobIDs, jobID) {
-		c.RecordedJobIDs = append(c.RecordedJobIDs, jobID)
-	}
 	if c.IsMastered(jobID) {
 		if c.MasteredJobSP == nil {
 			c.MasteredJobSP = make(map[string]int)
@@ -88,13 +83,11 @@ func (c CharacterJob) SavedSP(jobID string) (int, bool) {
 	return sp, ok
 }
 
-// HasRecordedJob requires an actual record, independently of preserved SP.
+// HasRecordedJob reports whether the job has a saved SP or a mastery.
 func (c CharacterJob) HasRecordedJob(jobID string) bool {
 	jobID = strings.TrimSpace(jobID)
-	if jobID == "" {
-		return false
-	}
-	return slices.Contains(c.RecordedJobIDs, jobID) || c.IsMastered(jobID)
+	_, ok := c.RecordedJobSP[jobID]
+	return ok || c.IsMastered(jobID)
 }
 
 func NewCharacterJob(characterID, currentJobID string) (CharacterJob, error) {

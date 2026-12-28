@@ -25128,12 +25128,6 @@
               "type": "integer"
             }
           },
-          "recorded_job_ids": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
           "all_jobs_mastered": {
             "type": "boolean"
           }

@@ -119,8 +119,9 @@ func (s *Service) ExchangeJob(ctx context.Context, characterID, targetJobID, tar
 	if err != nil {
 		return corecharacter.Character{}, corejob.CharacterJob{}, err
 	}
-	if targetJobID == "" || targetOldJobID == "" || targetJobID == targetOldJobID ||
-		!state.HasRecordedJob(targetJobID) || !state.HasRecordedJob(targetOldJobID) {
+	_, hasSP := state.SavedSP(targetJobID)
+	_, hasOldSP := state.SavedSP(targetOldJobID)
+	if targetJobID == "" || targetOldJobID == "" || targetJobID == targetOldJobID || !hasSP || !hasOldSP {
 		return corecharacter.Character{}, corejob.CharacterJob{}, corejob.ErrJobUnavailable
 	}
 	targetDef, err := s.GetDefinition(targetJobID)
@@ -133,12 +134,6 @@ func (s *Service) ExchangeJob(ctx context.Context, characterID, targetJobID, tar
 	targetOldDef, err := s.GetDefinition(targetOldJobID)
 	if err != nil {
 		return corecharacter.Character{}, corejob.CharacterJob{}, err
-	}
-	if _, ok := state.SavedSP(targetJobID); !ok {
-		return corecharacter.Character{}, corejob.CharacterJob{}, corejob.ErrJobUnavailable
-	}
-	if _, ok := state.SavedSP(targetOldJobID); !ok {
-		return corecharacter.Character{}, corejob.CharacterJob{}, corejob.ErrJobUnavailable
 	}
 
 	reqItem, err := s.heldRecallItem(ctx, characterID)
@@ -168,9 +163,6 @@ func (s *Service) ExchangeJob(ctx context.Context, characterID, targetJobID, tar
 		st, err := s.loadState(tc.Context, tc.Character)
 		if err != nil {
 			return err
-		}
-		if !st.HasRecordedJob(targetJobID) || !st.HasRecordedJob(targetOldJobID) {
-			return corejob.ErrJobUnavailable
 		}
 		spVal, ok := st.SavedSP(targetJobID)
 		if !ok {

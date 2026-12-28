@@ -13814,12 +13814,6 @@
               "null"
             ]
           },
-          "recorded_job_ids": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
           "recorded_job_sp": {
             "additionalProperties": {
               "type": "integer"

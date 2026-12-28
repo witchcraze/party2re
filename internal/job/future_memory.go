@@ -155,10 +155,10 @@ func refreshFutureMemoryPoints(state *corejob.CharacterJob, char corecharacter.C
 // (job_change.cgi:648–663); it does not fabricate a zero or a snapshot value.
 func futureMemoryPoints(state corejob.CharacterJob, char corecharacter.Character, memory corecharacter.FutureMemory) (int, int) {
 	sp, oldSP := char.SP, char.OldSP
-	if saved, ok := state.SavedSP(memory.JobID); ok && state.HasRecordedJob(memory.JobID) {
+	if saved, ok := state.SavedSP(memory.JobID); ok {
 		sp = saved
 	}
-	if saved, ok := state.SavedSP(memory.OldJobID); ok && state.HasRecordedJob(memory.OldJobID) {
+	if saved, ok := state.SavedSP(memory.OldJobID); ok {
 		oldSP = saved
 	}
 	return sp, oldSP

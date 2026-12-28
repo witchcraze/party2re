@@ -3,7 +3,6 @@ package job_test
 import (
 	"context"
 	"errors"
-	"slices"
 	"testing"
 	"time"
 
@@ -152,7 +151,7 @@ func TestChangeJob_RealDatabase_GuildPointsRollbackAndCommit(t *testing.T) {
 				if storedChar.JobID != "job-01" || storedChar.OldJobID != "" || storedChar.SP != 90 || storedChar.OldSP != 0 {
 					t.Fatalf("character state persisted after GP failure: %+v", storedChar)
 				}
-				if loadedJob.CurrentJobID != "job-01" || len(loadedJob.RecordedJobIDs) != 0 || loadedJob.HasRecordedJob("job-01") || loadedJob.IsMastered("job-01") {
+				if loadedJob.CurrentJobID != "job-01" || len(loadedJob.RecordedJobSP) != 0 || loadedJob.HasRecordedJob("job-01") || loadedJob.IsMastered("job-01") {
 					t.Fatalf("job state persisted after GP failure: %+v", loadedJob)
 				}
 				if _, ok := loadedJob.SavedSP("job-01"); ok {
@@ -176,7 +175,7 @@ func TestChangeJob_RealDatabase_GuildPointsRollbackAndCommit(t *testing.T) {
 			if storedChar.JobID != "job-33" || storedChar.OldJobID != "job-01" || storedChar.SP != 0 || storedChar.OldSP != 90 {
 				t.Fatalf("unexpected persisted character state: %+v", storedChar)
 			}
-			if loadedJob.CurrentJobID != "job-33" || !slices.Equal(loadedJob.RecordedJobIDs, []string{"job-01"}) {
+			if loadedJob.CurrentJobID != "job-33" || len(loadedJob.RecordedJobSP) != 1 {
 				t.Fatalf("unexpected persisted job state/history: %+v", loadedJob)
 			}
 			if sp, ok := loadedJob.SavedSP("job-01"); !ok || sp != 90 || !loadedJob.HasRecordedJob("job-01") {
