@@ -3,6 +3,8 @@ package battle
 import (
 	"context"
 	"errors"
+	"maps"
+	"slices"
 	"strings"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
@@ -146,7 +148,7 @@ func (s *Service) BuildLifetimeActorFromCharacter(ctx context.Context, char core
 		a.HeldToolID = inv.HeldToolID()
 	}
 	a.JobHistory = make(map[string]*int)
-	for _, ids := range [][]string{history.MasteredJobs, history.RecordedJobIDs} {
+	for _, ids := range [][]string{history.MasteredJobs, slices.Collect(maps.Keys(history.RecordedJobSP))} {
 		for _, id := range ids {
 			if id != "" {
 				a.JobHistory[id] = nil

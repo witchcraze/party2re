@@ -27,26 +27,25 @@ func TestRecordJobSPIndependentOfMastery(t *testing.T) {
 	}
 }
 
-func TestRecordedJobPresenceDoesNotFollowSavedPoints(t *testing.T) {
-	c := CharacterJob{CharacterID: "character", CurrentJobID: "current", RecordedJobSP: map[string]int{"current": 111, "previous": 0}, MasteredJobSP: map[string]int{"points-only": 80}}
-	for _, id := range []string{"current", "previous", "points-only", "unknown", ""} {
+func TestHasRecordedJobNeedsSavedSPOrMastery(t *testing.T) {
+	c, err := NewCharacterJob("character", "current")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Entering a job alone creates no record.
+	if err := c.ChangeTo(Definition{ID: "next"}, MinimumChangeLevel, ""); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"current", "next", "unknown", ""} {
 		if c.HasRecordedJob(id) {
-			t.Fatalf("SP/identity created a job record: %s", id)
+			t.Fatalf("job %q recorded without SP or mastery", id)
 		}
 	}
-	c.RecordedJobIDs = []string{"previous", "missing-sp"}
-	if !c.HasRecordedJob("previous") || !c.HasRecordedJob("missing-sp") || c.HasRecordedJob("current") {
-		t.Fatal(c)
-	}
-	c.MasteredJobs = []string{"points-only", "master-without-sp"}
-	if !c.HasRecordedJob("points-only") || !c.HasRecordedJob("master-without-sp") {
-		t.Fatal(c)
-	}
-	// Same-job reselection records SP without a cross-job transition.
 	if err := c.RecordJobSP("current", 0); err != nil {
 		t.Fatal(err)
 	}
-	if !c.HasRecordedJob("current") {
-		t.Fatal("explicit job record lost", c)
+	c.Master("master-without-sp")
+	if !c.HasRecordedJob("current") || !c.HasRecordedJob("master-without-sp") || c.HasRecordedJob("next") {
+		t.Fatal(c)
 	}
 }

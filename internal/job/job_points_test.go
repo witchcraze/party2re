@@ -129,12 +129,11 @@ func TestChangeJobRestoresLatestMasteredSPAndNotStaleOrUnmastered(t *testing.T) 
 	// 2. Simulate FutureMemory save refreshing RecordedJobSP on a database reload where MasteredJobSP still holds stale 80:
 	// targetSP must prefer SavedSP (RecordedJobSP) over stale MasteredJobSP.
 	repo.value = corejob.CharacterJob{
-		CharacterID:    char.ID,
-		CurrentJobID:   "job-02",
-		MasteredJobs:   []string{"job-01"},
-		MasteredJobSP:  map[string]int{"job-01": 80},
-		RecordedJobSP:  map[string]int{"job-01": 20},
-		RecordedJobIDs: []string{"job-01"},
+		CharacterID:   char.ID,
+		CurrentJobID:  "job-02",
+		MasteredJobs:  []string{"job-01"},
+		MasteredJobSP: map[string]int{"job-01": 80},
+		RecordedJobSP: map[string]int{"job-01": 20},
 	}
 	chars.char.JobID = "job-02"
 	chars.char.OldJobID = "job-03"
@@ -149,8 +148,7 @@ func TestFutureMemoryDoesNotCreateUnknownRecords(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	state.RecordedJobIDs = []string{"job-01"}
-	state.RecordedJobSP = map[string]int{"job-02": 9}
+	state.RecordedJobSP = map[string]int{"job-01": 0}
 	char := corecharacter.Character{JobID: "job-02", SP: 50, OldJobID: "job-01", OldSP: 17}
 	if err := refreshFutureMemoryPoints(&state, char); err != nil {
 		t.Fatal(err)
@@ -158,8 +156,8 @@ func TestFutureMemoryDoesNotCreateUnknownRecords(t *testing.T) {
 	if state.RecordedJobSP["job-01"] != 17 {
 		t.Fatal(state)
 	}
-	if state.RecordedJobSP["job-02"] != 9 || state.HasRecordedJob("job-02") {
-		t.Fatal("migration-only SP was updated or became a departure record", state)
+	if state.HasRecordedJob("job-02") {
+		t.Fatal("saving created a record for a job never left", state)
 	}
 	sp, oldSP := futureMemoryPoints(state, char, corecharacter.FutureMemory{JobID: "unknown", OldJobID: "job-01"})
 	if sp != 50 || oldSP != 17 {
@@ -167,7 +165,7 @@ func TestFutureMemoryDoesNotCreateUnknownRecords(t *testing.T) {
 	}
 	sp, oldSP = futureMemoryPoints(state, char, corecharacter.FutureMemory{JobID: "job-02", OldJobID: "job-01"})
 	if sp != 50 || oldSP != 17 {
-		t.Fatal("recall used preservation-only SP", sp, oldSP)
+		t.Fatal("recall changed the SP of an unrecorded job", sp, oldSP)
 	}
 }
 
@@ -242,7 +240,7 @@ func TestExchangeJobUnmasteredRecordedJobs(t *testing.T) {
 	}
 }
 
-func TestExchangeJobRejectsUnrecordedAndUnknownSP(t *testing.T) {
+func TestExchangeJobRejectsUnrecordedJobs(t *testing.T) {
 	char := corecharacter.Character{
 		ID: "character-1", JobID: "job-03", SP: 9, OldJobID: "job-04", OldSP: 11, Gender: "m",
 	}
@@ -253,11 +251,6 @@ func TestExchangeJobRejectsUnrecordedAndUnknownSP(t *testing.T) {
 	if err := state.RecordJobSP("job-01", 17); err != nil {
 		t.Fatal(err)
 	}
-	if state.RecordedJobSP == nil {
-		state.RecordedJobSP = make(map[string]int)
-	}
-	state.RecordedJobSP["job-05"] = 30
-	state.RecordedJobIDs = append(state.RecordedJobIDs, "job-06")
 
 	repo := &repositoryStub{value: state}
 	charRepo := &charRepoStub{char: char}
@@ -281,9 +274,6 @@ func TestExchangeJobRejectsUnrecordedAndUnknownSP(t *testing.T) {
 	}{
 		{"unrecorded target", "job-99", "job-01"},
 		{"unrecorded targetOld", "job-01", "job-99"},
-		{"migration-only unrecorded target", "job-05", "job-01"},
-		{"history only unknown SP target", "job-06", "job-01"},
-		{"history only unknown SP targetOld", "job-01", "job-06"},
 		{"same target and targetOld", "job-01", "job-01"},
 		{"empty target", "", "job-01"},
 		{"empty targetOld", "job-01", ""},

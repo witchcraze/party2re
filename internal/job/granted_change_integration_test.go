@@ -142,7 +142,7 @@ func TestCelestialWishSynchronizesJobStateAcrossDatabaseReload(t *testing.T) {
 				t.Fatalf("departure record: sp=%d ok=%v state=%+v", sp, ok, loaded)
 			}
 			if !loaded.HasRecordedJob("job-01") || guild.calls != 0 {
-				t.Fatalf("recorded=%v guildCalls=%d", loaded.RecordedJobIDs, guild.calls)
+				t.Fatalf("recorded=%v guildCalls=%d", loaded.RecordedJobSP, guild.calls)
 			}
 
 			// A following normal change departs job-70, not the stale job-01.

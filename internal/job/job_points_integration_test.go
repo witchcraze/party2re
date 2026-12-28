@@ -55,9 +55,8 @@ func TestFutureMemoryUnmasteredSPDatabaseRoundTripAndRollback(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		state.RecordedJobSP = map[string]int{"job-01": 1, "job-02": 2}
 		if tc.recorded {
-			state.RecordedJobIDs = []string{"job-01", "job-02"}
+			state.RecordedJobSP = map[string]int{"job-01": 1, "job-02": 2}
 		}
 		if err := jobs.Save(ctx, state); err != nil {
 			t.Fatal(err)
@@ -113,12 +112,12 @@ func TestFutureMemoryUnmasteredSPDatabaseRoundTripAndRollback(t *testing.T) {
 			}
 			continue
 		}
-		zero, known := loaded.SavedSP("job-02")
-		wantSP, wantOldSP := 1, 2
+		oldSP, known := loaded.SavedSP("job-02")
+		wantSP, wantOldSP := 0, 0
 		if tc.recorded {
-			wantSP, wantOldSP = 17, 0
+			wantSP = 17
 		}
-		if saveErr != nil || loaded.RecordedJobSP["job-01"] != wantSP || !known || zero != wantOldSP || loaded.IsMastered("job-01") || loaded.IsMastered("job-02") || loaded.HasRecordedJob("job-01") != tc.recorded || loaded.HasRecordedJob("job-02") != tc.recorded || inv.Quantity("item-207") != 0 {
+		if saveErr != nil || loaded.RecordedJobSP["job-01"] != wantSP || known != tc.recorded || oldSP != wantOldSP || loaded.IsMastered("job-01") || loaded.IsMastered("job-02") || loaded.HasRecordedJob("job-01") != tc.recorded || loaded.HasRecordedJob("job-02") != tc.recorded || inv.Quantity("item-207") != 0 {
 			t.Fatal(saveErr, loaded, inv)
 		}
 		char.JobID, char.OldJobID, char.SP, char.OldSP = "job-03", "job-04", 7, 9
@@ -176,7 +175,6 @@ func TestChangeJobRecordsPresenceAcrossDatabaseReload(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		state.RecordedJobSP = map[string]int{"job-01": 0} // Migration-style preservation, not a record.
 		if err := jobs.Save(ctx, state); err != nil {
 			t.Fatal(err)
 		}
@@ -197,8 +195,8 @@ func TestChangeJobRecordsPresenceAcrossDatabaseReload(t *testing.T) {
 			t.Fatal(state, err)
 		}
 		if sameJob {
-			// A preservation-only partial save cannot erase a confirmed record.
-			if err := jobs.Save(ctx, corejob.CharacterJob{CharacterID: char.ID, CurrentJobID: char.JobID, RecordedJobSP: map[string]int{"job-01": 0}}); err != nil {
+			// A save without SP cannot erase a record.
+			if err := jobs.Save(ctx, corejob.CharacterJob{CharacterID: char.ID, CurrentJobID: char.JobID}); err != nil {
 				t.Fatal(err)
 			}
 		} else {
@@ -239,7 +237,6 @@ func TestJobMasteryDatabaseProjectionRegression(t *testing.T) {
 	// 2. CharacterJob setup:
 	// - RecordMastery("job-01", 80, 80) -> RecordJobSP("job-01", 0)
 	// - RecordJobSP("job-02", 17)
-	// - job-05: migration-only preservation (is_recorded=false directly in character_job_points)
 	// - job-07: mastered without saved SP (in character_job_masteries)
 	// - job-08: untouched control
 	jobs, err := database.NewCharacterJobRepository(db)
@@ -263,15 +260,6 @@ func TestJobMasteryDatabaseProjectionRegression(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Insert migration-style unrecorded SP for job-05 (is_recorded = 0)
-	if _, err := db.ExecContext(ctx, `
-		INSERT INTO character_job_points (character_id, job_id, earned_sp, is_recorded)
-		VALUES (?, 'job-05', 50, FALSE)
-		ON DUPLICATE KEY UPDATE earned_sp = 50, is_recorded = FALSE
-	`, char.ID); err != nil {
-		t.Fatal(err)
-	}
-
 	// 3. Reload from DB repository and verify model contract facts
 	loaded, err := jobs.FindByCharacterID(ctx, char.ID)
 	if err != nil {
@@ -282,9 +270,6 @@ func TestJobMasteryDatabaseProjectionRegression(t *testing.T) {
 	}
 	if !loaded.HasRecordedJob("job-02") {
 		t.Fatalf("job-02 HasRecordedJob expected true")
-	}
-	if loaded.HasRecordedJob("job-05") {
-		t.Fatalf("job-05 HasRecordedJob expected false for migration-only row")
 	}
 
 	// 4. Construct service and verify GetJobMastery projection
@@ -329,11 +314,6 @@ func TestJobMasteryDatabaseProjectionRegression(t *testing.T) {
 	j04 := findProgress("job-04")
 	if j04.Status != job.JobStatusUnlearned || j04.CurrentSP != 0 {
 		t.Errorf("job-04: expected unlearned / SP 0, got %s / SP %d", j04.Status, j04.CurrentSP)
-	}
-	// job-05: migration-only, unlearned, SP 0
-	j05 := findProgress("job-05")
-	if j05.Status != job.JobStatusUnlearned || j05.CurrentSP != 0 {
-		t.Errorf("job-05: expected unlearned / SP 0, got %s / SP %d", j05.Status, j05.CurrentSP)
 	}
 	// job-07: mastered without saved SP, fallback to masterSP
 	j07 := findProgress("job-07")

@@ -299,7 +299,7 @@ func TestBuildLifetimeActorHistoryIsReadOnly(t *testing.T) {
 	chars := newMockCharRepo()
 	char := corecharacter.Character{ID: "self", JobID: "job-82", SP: 111, OldJobID: "job-36", OldSP: 100, Stats: corecharacter.Stats{HP: 100, MaxHP: 100, Attack: 10, Defense: 10, Agility: 10}}
 	chars.characters[char.ID] = char
-	history := &historyReadStub{state: corejob.CharacterJob{CharacterID: char.ID, CurrentJobID: char.JobID, RecordedJobIDs: []string{"job-01"}, MasteredJobs: []string{"job-03"}, MasteredJobSP: map[string]int{"job-03": 80}, RecordedJobSP: map[string]int{"job-01": 17, "job-03": 20}}}
+	history := &historyReadStub{state: corejob.CharacterJob{CharacterID: char.ID, CurrentJobID: char.JobID, MasteredJobs: []string{"job-03"}, MasteredJobSP: map[string]int{"job-03": 80}, RecordedJobSP: map[string]int{"job-01": 17, "job-03": 20}}}
 	svc := newService(t, battle.WithCharacterRepository(chars), battle.WithJobHistoryRepository(history))
 	a, err := svc.BuildLifetimeActor(context.Background(), char.ID, "native.svg")
 	if err != nil || a.Jobs.JobID != "job-82" || a.Jobs.SP != 111 || a.Jobs.OldSP != 100 || a.OriginalJobs != a.Jobs || a.Icon != "native.svg" || a.NPC || a.Hit != 95 || a.Tension != 1 || a.JobHistory["job-02"] != nil || *a.JobHistory["job-01"] != 17 || *a.JobHistory["job-03"] != 20 {
@@ -313,7 +313,7 @@ func TestBuildLifetimeActorHistoryIsReadOnly(t *testing.T) {
 	if _, err := s.ApplyTransformation(&c, "job-82-form", "", random.Default()); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(chars.characters[char.ID], char) || history.state.RecordedJobSP["job-01"] != 17 || history.state.CurrentJobID != "job-82" || len(history.state.RecordedJobIDs) != 1 {
+	if !reflect.DeepEqual(chars.characters[char.ID], char) || history.state.RecordedJobSP["job-01"] != 17 || history.state.CurrentJobID != "job-82" || len(history.state.RecordedJobSP) != 2 {
 		t.Fatal("temporary identity escaped to permanent state", history.state, chars.characters[char.ID])
 	}
 	// Snapshot pointers never alias a repository-owned map value.
@@ -335,11 +335,11 @@ func TestBuildLifetimeActorHistoryIsReadOnly(t *testing.T) {
 	}
 }
 
-func TestLifetimeHistoryIgnoresMigratedPointsWithoutRecords(t *testing.T) {
+func TestLifetimeHistoryHoldsOnlyRecordedJobs(t *testing.T) {
 	chars := newMockCharRepo()
 	char := corecharacter.Character{ID: "self", JobID: "job-82", SP: 111, OldJobID: "job-36", OldSP: 100, Stats: corecharacter.Stats{HP: 100, MaxHP: 100, Attack: 10, Defense: 10, Agility: 10}}
 	chars.characters[char.ID] = char
-	history := &historyReadStub{state: corejob.CharacterJob{CharacterID: char.ID, CurrentJobID: char.JobID, RecordedJobSP: map[string]int{"job-82": 111, "job-36": 100, "job-01": 0}, RecordedJobIDs: []string{"job-01", "job-02"}, MasteredJobs: []string{"job-03"}}}
+	history := &historyReadStub{state: corejob.CharacterJob{CharacterID: char.ID, CurrentJobID: char.JobID, RecordedJobSP: map[string]int{"job-01": 0}, MasteredJobs: []string{"job-03"}}}
 	svc := newService(t, battle.WithCharacterRepository(chars), battle.WithJobHistoryRepository(history))
 	a, err := svc.BuildLifetimeActor(context.Background(), char.ID, "")
 	if err != nil {
@@ -347,16 +347,14 @@ func TestLifetimeHistoryIgnoresMigratedPointsWithoutRecords(t *testing.T) {
 	}
 	for _, id := range []string{"job-82", "job-36"} {
 		if _, recorded := a.JobHistory[id]; recorded {
-			t.Fatal("migrated points became history", id, a)
+			t.Fatal("current or previous job became history", id, a)
 		}
 	}
 	if sp, recorded := a.JobHistory["job-01"]; !recorded || sp == nil || *sp != 0 {
 		t.Fatal("recorded zero lost", a)
 	}
-	for _, id := range []string{"job-02", "job-03"} {
-		if sp, recorded := a.JobHistory[id]; !recorded || sp != nil {
-			t.Fatal("unknown recorded SP lost", id, a)
-		}
+	if sp, recorded := a.JobHistory["job-03"]; !recorded || sp != nil {
+		t.Fatal("mastery without SP lost", a)
 	}
 }
 

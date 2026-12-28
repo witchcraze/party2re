@@ -62,7 +62,7 @@ func (s *Service) TempleStatus(ctx context.Context, characterID string) (TempleS
 	for _, def := range s.ListDefinitions() {
 		genderOK := def.RequiredGender == "" || def.RequiredGender == char.Gender
 		// Legacy checks gender only for the recalled current job (job_change.cgi:388-395,411-438).
-		if _, ok := state.SavedSP(def.ID); ok && state.HasRecordedJob(def.ID) && def.ID != "starter" && canStart {
+		if _, ok := state.SavedSP(def.ID); ok && def.ID != "starter" && canStart {
 			status.RecallOld = append(status.RecallOld, def)
 			if genderOK {
 				status.Recallable = append(status.Recallable, def)

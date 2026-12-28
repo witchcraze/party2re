@@ -253,11 +253,11 @@ func TestGetJobMastery(t *testing.T) {
 		OldSP:    15, // job-02 threshold is 100 -> learning
 	}
 	jobRepo.data["char-3"] = corejob.CharacterJob{
-		CharacterID:    "char-3",
-		CurrentJobID:   "job-01",
-		MasteredJobs:   []string{"job-01"},
-		MasteredJobSP:  map[string]int{"job-01": 80},
-		RecordedJobIDs: []string{"job-03", "job-02"},
+		CharacterID:   "char-3",
+		CurrentJobID:  "job-01",
+		MasteredJobs:  []string{"job-01"},
+		MasteredJobSP: map[string]int{"job-01": 80},
+		RecordedJobSP: map[string]int{"job-03": 0, "job-02": 15},
 	}
 	mastery, err = svc.GetJobMastery(ctx, "char-3")
 	if err != nil {
@@ -401,10 +401,10 @@ func TestChangeJob_AllJobsMastered_LegendInduction(t *testing.T) {
 		Gender: corecharacter.GenderMale,
 	}
 	jobRepo.data["char-legend"] = corejob.CharacterJob{
-		CharacterID:    "char-legend",
-		CurrentJobID:   "job-72",
-		MasteredJobs:   mastered71,
-		RecordedJobIDs: []string{"job-72"},
+		CharacterID:   "char-legend",
+		CurrentJobID:  "job-72",
+		MasteredJobs:  mastered71,
+		RecordedJobSP: map[string]int{"job-72": 0},
 	}
 
 	legend.err = errors.New("induction unavailable")
@@ -489,11 +489,7 @@ func TestGetJobMastery_PersistedJobRecordsAndZeroSP(t *testing.T) {
 	if err := jobState.RecordJobSP("job-02", 17); err != nil {
 		t.Fatal(err)
 	}
-	// 3. job-05: migration-only preserved SP (is_recorded = false, not in RecordedJobIDs)
-	jobState.RecordedJobSP["job-05"] = 50
-	// 4. job-06: history-only transition, unknown SP
-	jobState.RecordedJobIDs = append(jobState.RecordedJobIDs, "job-06")
-	// 5. job-07: mastered without saved SP (legacy fallback)
+	// 3. job-07: mastered without saved SP (legacy fallback)
 	jobState.MasteredJobs = append(jobState.MasteredJobs, "job-07")
 
 	jobRepo.data[charID] = jobState
@@ -537,30 +533,18 @@ func TestGetJobMastery_PersistedJobRecordsAndZeroSP(t *testing.T) {
 		t.Errorf("job-04: expected unlearned / SP 0, got %s / SP %d", j04.Status, j04.CurrentSP)
 	}
 
-	// job-05: migration-only preserved SP without record presence must remain unlearned
-	j05 := findProgress("job-05")
-	if j05.Status != job.JobStatusUnlearned || j05.CurrentSP != 0 {
-		t.Errorf("job-05: expected unlearned / SP 0, got %s / SP %d", j05.Status, j05.CurrentSP)
-	}
-
-	// job-06: history-only job without saved SP must be learning with SP 0
-	j06 := findProgress("job-06")
-	if j06.Status != job.JobStatusLearning || j06.CurrentSP != 0 {
-		t.Errorf("job-06: expected learning / SP 0, got %s / SP %d", j06.Status, j06.CurrentSP)
-	}
-
 	// job-07: mastered without saved SP falls back to masterSP
 	j07 := findProgress("job-07")
 	if j07.Status != job.JobStatusMastered || j07.CurrentSP != j07.MasterSP {
 		t.Errorf("job-07: expected mastered / SP %d, got %s / SP %d", j07.MasterSP, j07.Status, j07.CurrentSP)
 	}
 
-	// Check counts: mastered = 2 (job-01, job-07), learning = 2 (job-02, job-06)
+	// Check counts: mastered = 2 (job-01, job-07), learning = 1 (job-02)
 	if mastery.MasteredCount != 2 {
 		t.Errorf("expected MasteredCount=2, got %d", mastery.MasteredCount)
 	}
-	if mastery.LearningCount != 2 {
-		t.Errorf("expected LearningCount=2, got %d", mastery.LearningCount)
+	if mastery.LearningCount != 1 {
+		t.Errorf("expected LearningCount=1, got %d", mastery.LearningCount)
 	}
 }
 
