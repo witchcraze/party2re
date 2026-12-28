@@ -158,3 +158,32 @@ test("a destination keeps the focus while the place around it is refreshed", asy
   await expect(page.locator("#play-reload")).toBeEnabled();
   await expect(depot).toBeFocused();
 });
+
+test("switching tabs over speech or moving places does not hide later typed candidates", async ({ page }) => {
+  const armorShop = at("shop_armor", { items: products.slice(0, 3), batch_items: products.slice(0, 3) }, [verb("かう", offerAll("shop_purchase", "店でアイテム購入", { shop_type: "armor" }))]);
+  await play(page, places.shop!.context, { [contextKey]: { status: 200, json: armorShop } });
+  const box = page.locator("#say-text");
+
+  // Pressing Buy suppresses duplicate candidates while Buy's list is open.
+  await openName(page, "Buy");
+  await expect(box).toHaveValue("＠かう>");
+  await expect(page.locator("#candidates button")).toHaveCount(0);
+
+  // Typing speech makes the box non-replaceable, then switching to Go to clears the old opening scope.
+  await box.fill("こんにちは");
+  await openName(page, "Go to");
+  await expect(box).toHaveValue("こんにちは");
+  await expect(page.getByRole("group", { name: "Go to" })).toBeVisible();
+
+  // Manually typing the previous tab's prefix now shows its candidates.
+  await box.fill("＠かう>");
+  await expect(page.locator("#candidates button")).toHaveCount(products.length);
+
+  // Moving to another place also clears the tab-opened prefix.
+  await openName(page, "Buy");
+  await expect(page.locator("#candidates button")).toHaveCount(0);
+  await page.locator("#play-reload").click();
+  await expect(page.locator("#scene-title")).toHaveText("shop_armor");
+  await expect(box).toHaveValue("＠かう>");
+  await expect(page.locator("#candidates button")).toHaveCount(3);
+});
