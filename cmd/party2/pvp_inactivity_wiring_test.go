@@ -11,7 +11,6 @@ import (
 	valkeygo "github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/home"
-	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/pvp"
 )
 
@@ -26,29 +25,7 @@ func TestPvPInactivityProductionWiring(t *testing.T) {
 	}
 	t.Cleanup(client.Close)
 
-	db, char := newHomePetCharacter(t)
-	core, err := newCoreServices(db, client)
-	if err != nil {
-		t.Fatal(err)
-	}
-	econ, err := newEconServices(db, core)
-	if err != nil {
-		t.Fatal(err)
-	}
-	soc, err := newSocServices(db, core, econ, client, logging.Nop())
-	if err != nil {
-		t.Fatal(err)
-	}
-	misc, err := newTestMiscServices(db, core, soc, econ, client)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmbt, err := newCmbtServices(db, core, soc, econ, misc, client)
-	if err != nil {
-		t.Fatal(err)
-	}
-	wireHooks(core, cmbt, econ, misc, soc)
-	f := hookWiringFixture{db, char, core, econ, soc, misc, cmbt}
+	f := newHookWiringFixture(t, client)
 	ctx := context.Background()
 
 	// Ensure sufficient gold for bet and damaged vitality to observe Wake recovery.

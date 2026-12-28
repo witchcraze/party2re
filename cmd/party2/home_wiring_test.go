@@ -77,9 +77,8 @@ func newTestMiscServices(db *sql.DB, core *coreServices, soc *socServices, econ 
 	return newMiscServices(db, core, soc, econ, client)
 }
 
-func newHookWiringFixture(t *testing.T, client valkeygo.Client, configure ...func(*socServices)) hookWiringFixture {
+func newHookWiringServices(t *testing.T, db *sql.DB, client valkeygo.Client, configure ...func(*socServices)) hookWiringFixture {
 	t.Helper()
-	db, char := newHomePetCharacter(t)
 	core, err := newCoreServices(db, client)
 	if err != nil {
 		t.Fatal(err)
@@ -111,7 +110,15 @@ func newHookWiringFixture(t *testing.T, client valkeygo.Client, configure ...fun
 		t.Fatal(err)
 	}
 	wireHooks(core, cmbt, econ, misc, soc)
-	return hookWiringFixture{db, char, core, econ, soc, misc, cmbt}
+	return hookWiringFixture{db: db, core: core, econ: econ, soc: soc, misc: misc, cmbt: cmbt}
+}
+
+func newHookWiringFixture(t *testing.T, client valkeygo.Client, configure ...func(*socServices)) hookWiringFixture {
+	t.Helper()
+	db, char := newHomePetCharacter(t)
+	f := newHookWiringServices(t, db, client, configure...)
+	f.char = char
+	return f
 }
 
 func TestHomePetProductionWiring(t *testing.T) {
