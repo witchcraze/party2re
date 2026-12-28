@@ -45,17 +45,12 @@ func WithPrizeDelivery(d PrizeDelivery) Option {
 	}
 }
 
-var errPrizeDeliveryUnconfigured = errors.New("contest prize delivery is not configured")
-
 // awardPrizes delivers the placements of ranked entries and the champion-voter
 // medals, returning how many voters were rewarded. Recipients are locked in ID
 // order before any Depot (Rank 2 → 5), and guilds last in ID order (Rank 7).
 func (s *Service) awardPrizes(ctx context.Context, round int, entries []ContestEntry, now time.Time) (int, error) {
 	if len(entries) == 0 {
 		return 0, nil
-	}
-	if s.prizes == nil {
-		return 0, errPrizeDeliveryUnconfigured
 	}
 	prizes := []Prize{PrizeFirst, PrizeSecond, PrizeThird}
 	placed := entries[:min(len(entries), len(prizes))]
@@ -125,11 +120,9 @@ func (s *Service) awardPrizes(ctx context.Context, round int, entries []ContestE
 		guildIDs = append(guildIDs, guildID)
 	}
 	slices.Sort(guildIDs)
-	if s.guilds != nil {
-		for _, guildID := range guildIDs {
-			if err := s.guilds.AddPoints(ctx, guildID, guildPoints[guildID]); err != nil {
-				return 0, err
-			}
+	for _, guildID := range guildIDs {
+		if err := s.guilds.AddPoints(ctx, guildID, guildPoints[guildID]); err != nil {
+			return 0, err
 		}
 	}
 

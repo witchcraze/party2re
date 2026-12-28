@@ -112,12 +112,6 @@ func (s *Service) ExchangePrize(ctx context.Context, characterID string, costCoi
 	if err != nil {
 		return PrizeExchangeResult{}, err
 	}
-	if s.depotRepo == nil {
-		return PrizeExchangeResult{}, errors.New("depot repository is required for prize exchange")
-	}
-	if s.charRepo == nil {
-		return PrizeExchangeResult{}, errors.New("character repository is required")
-	}
 
 	totalCostInt, err := economy.SafeMultiply(int(prize.CostCoins), count)
 	if err != nil {

@@ -13,6 +13,7 @@ import (
 )
 
 var (
+	ErrMissingDependency          = errors.New("contest dependency is missing")
 	ErrPhotoNotFound              = errors.New("photo not found")
 	ErrMaxPhotosReached           = errors.New("photo capacity reached (maximum 20 photos allowed)")
 	ErrInvalidTitle               = errors.New("invalid photo or contest title")

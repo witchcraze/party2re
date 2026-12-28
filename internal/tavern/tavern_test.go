@@ -10,6 +10,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/tavern"
+	"github.com/witchcraze/party2re/internal/testutil/taverntest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -190,7 +191,7 @@ func setupTestService(t *testing.T) (*tavern.Service, *mockCharRepo, *mockTavern
 		catalog,
 		tavernRepo,
 		charRepo,
-		txProvider,
+		txProvider, taverntest.WithStubs(),
 		tavern.WithTransactionRunner(txtest.NewEconomy(t, charRepo, noopInvRepo{}, txProvider)),
 		tavern.WithLotteryRepository(lotteryRepo),
 	)
@@ -584,7 +585,7 @@ func TestTavern_OrderMeal_AwardsGuildPoints(t *testing.T) {
 		catalog,
 		tavernRepo,
 		charRepo,
-		txProvider,
+		txProvider, taverntest.WithStubs(),
 		tavern.WithTransactionRunner(txtest.NewEconomy(t, charRepo, noopInvRepo{}, txProvider)),
 		tavern.WithGuildPointAwarder(guildAwarder),
 	)
@@ -1128,14 +1129,20 @@ func TestTavern_SettleExit(t *testing.T) {
 	})
 }
 
-func TestTavern_NewService_RequiresTransactionRunner(t *testing.T) {
+func TestTavern_NewService_RequiresDependencies(t *testing.T) {
 	catalog, err := tavern.LoadDefaultCatalog()
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = tavern.NewService(catalog, newMockTavernRepo(), &mockCharRepo{chars: map[string]corecharacter.Character{}}, &mockTxProvider{})
-	if !errors.Is(err, tavern.ErrNilTxRunner) {
-		t.Fatalf("NewService without runner = %v, want %v", err, tavern.ErrNilTxRunner)
+	for want, drop := range map[error]tavern.Option{
+		tavern.ErrNilTxRunner:          tavern.WithTransactionRunner(nil),
+		tavern.ErrNilLotteryRepository: tavern.WithLotteryRepository(nil),
+		tavern.ErrNilGuildPointAwarder: tavern.WithGuildPointAwarder(nil),
+	} {
+		_, err = tavern.NewService(catalog, newMockTavernRepo(), &mockCharRepo{chars: map[string]corecharacter.Character{}}, &mockTxProvider{}, taverntest.WithStubs(), drop)
+		if !errors.Is(err, want) {
+			t.Errorf("NewService = %v, want %v", err, want)
+		}
 	}
 }
 
@@ -1212,7 +1219,7 @@ func TestTavern_DeliveryMutations_LockAndGuard(t *testing.T) {
 		tavernRepo := newMockTavernRepo()
 		txProvider := &mockTxProvider{}
 		svc, err := tavern.NewService(
-			catalog, tavernRepo, charRepo, txProvider,
+			catalog, tavernRepo, charRepo, txProvider, taverntest.WithStubs(),
 			tavern.WithTransactionRunner(txtest.NewEconomy(t, charRepo, noopInvRepo{}, txProvider)),
 		)
 		if err != nil {
@@ -1246,7 +1253,7 @@ func TestTavern_DeliveryMutations_LockAndGuard(t *testing.T) {
 		tavernRepo.deliveries["hero"] = tavern.DeliveryReservation{CharacterID: "hero", ItemID: "tavern_water"}
 		txProvider := &mockTxProvider{}
 		svc, err := tavern.NewService(
-			catalog, tavernRepo, charRepo, txProvider,
+			catalog, tavernRepo, charRepo, txProvider, taverntest.WithStubs(),
 			tavern.WithTransactionRunner(txtest.NewEconomy(t, charRepo, noopInvRepo{}, txProvider)),
 		)
 		if err != nil {

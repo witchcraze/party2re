@@ -51,7 +51,7 @@ func TestActionPublication_TransactionOutcome(t *testing.T) {
 				accounts.accounts["b"] = casino.Account{CharacterID: "b", Coins: 500}
 				rooms := &publicationErrorRooms{RoomRepository: casinotest.NewMemoryRoomRepository()}
 				tx := &trackingTxProvider{}
-				svc, err := casino.NewService(accounts, casino.WithRoomRepository(rooms), casino.WithCharacterRepository(newInMemoryCharRepo("a", "b")), casino.WithTransactionProvider(tx))
+				svc, err := casino.NewService(accounts, casinotest.WithStubs(), casino.WithRoomRepository(rooms), casino.WithCharacterRepository(newInMemoryCharRepo("a", "b")), casino.WithTransactionProvider(tx))
 				if err != nil {
 					t.Fatal(err)
 				}

@@ -11,6 +11,7 @@ import (
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/lottery"
 	"github.com/witchcraze/party2re/internal/scheduling"
+	"github.com/witchcraze/party2re/internal/testutil/lotterytest"
 	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
@@ -105,7 +106,7 @@ func TestDrawHandler_OverdueAndSameIDCollision(t *testing.T) {
 		},
 	}
 
-	svc, err := lottery.NewService(repo, lottery.WithRandomSource(&randomtest.Sequence{}), lottery.WithClock(fixedClock{now: now}), lottery.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := lottery.NewService(repo, lotterytest.WithStubs(), lottery.WithRandomSource(&randomtest.Sequence{}), lottery.WithClock(fixedClock{now: now}), lottery.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +126,7 @@ func TestDrawHandler_OverdueAndSameIDCollision(t *testing.T) {
 	}
 
 	worker := scheduling.NewWorker(schedRepo, time.Second, logging.Nop())
-	worker.RegisterHandler(lottery.ActionTypeTakarakujiDraw, lottery.NewDrawHandler(svc, lottery.WithScheduler(schedSvc)))
+	worker.RegisterHandler(lottery.ActionTypeTakarakujiDraw, lottery.NewDrawHandler(svc, schedSvc))
 	worker.ProcessAction(context.Background(), overdueAction)
 
 	if !createdRound.DrawDate.Equal(expectedNext) {
@@ -169,14 +170,14 @@ func TestDrawHandler_FutureExecuteAt(t *testing.T) {
 		},
 	}
 
-	svc, err := lottery.NewService(repo, lottery.WithRandomSource(&randomtest.Sequence{}), lottery.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := lottery.NewService(repo, lotterytest.WithStubs(), lottery.WithRandomSource(&randomtest.Sequence{}), lottery.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	schedRepo := newMemScheduledRepo()
 	schedSvc := scheduling.NewService(schedRepo)
-	h := lottery.NewDrawHandler(svc, lottery.WithScheduler(schedSvc))
+	h := lottery.NewDrawHandler(svc, schedSvc)
 
 	action := core_scheduling.ScheduledAction{
 		ID:         lottery.DrawActionID(futureDraw),
@@ -214,12 +215,12 @@ func TestDrawHandler_PropagatesScheduleError(t *testing.T) {
 			}, nil
 		},
 	}
-	svc, err := lottery.NewService(repo, lottery.WithRandomSource(&randomtest.Sequence{}), lottery.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := lottery.NewService(repo, lotterytest.WithStubs(), lottery.WithRandomSource(&randomtest.Sequence{}), lottery.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	h := lottery.NewDrawHandler(svc, lottery.WithScheduler(failingScheduler{err: schedErr}))
+	h := lottery.NewDrawHandler(svc, failingScheduler{err: schedErr})
 	err = h.Handle(context.Background(), core_scheduling.ScheduledAction{
 		ID:        lottery.DrawActionID(drawTime),
 		ExecuteAt: drawTime,

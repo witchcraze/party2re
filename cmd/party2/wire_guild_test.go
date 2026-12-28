@@ -16,6 +16,8 @@ import (
 	"github.com/witchcraze/party2re/internal/lottery"
 	"github.com/witchcraze/party2re/internal/ranking"
 	"github.com/witchcraze/party2re/internal/scheduling"
+	"github.com/witchcraze/party2re/internal/testutil/contesttest"
+	"github.com/witchcraze/party2re/internal/testutil/lotterytest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -181,7 +183,7 @@ func TestWireGuildSchedules_PropagatesStartupErrors(t *testing.T) {
 	}
 	sched := scheduling.NewService(queue)
 	lotterySvc, err := lottery.NewService(
-		wiringLotteryRepo{round: lottery.TakarakujiRound{RoundID: 1, DrawDate: rankingNow.Add(time.Hour)}},
+		wiringLotteryRepo{round: lottery.TakarakujiRound{RoundID: 1, DrawDate: rankingNow.Add(time.Hour)}}, lotterytest.WithStubs(),
 		lottery.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
@@ -189,7 +191,7 @@ func TestWireGuildSchedules_PropagatesStartupErrors(t *testing.T) {
 	}
 	contestSvc, err := contest.NewService(
 		&stubCharRepo{},
-		&stubContestRepo{activeRound: contest.ContestRound{Round: 1, Status: contest.StatusActive, StartTime: rankingNow, EndTime: rankingNow.Add(time.Hour)}},
+		&stubContestRepo{activeRound: contest.ContestRound{Round: 1, Status: contest.StatusActive, StartTime: rankingNow, EndTime: rankingNow.Add(time.Hour)}}, contesttest.WithStubs(),
 		contest.WithServiceScheduler(sched),
 		contest.WithTransactionProvider(txtest.Passthrough{}),
 	)

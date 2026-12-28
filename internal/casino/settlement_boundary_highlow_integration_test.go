@@ -14,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/casinotest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -73,7 +74,7 @@ func TestSettlementBoundary_HighLow_PostPayloadSecondarySyncFailure(t *testing.T
 	ctx := context.Background()
 
 	faultClient := &hlFaultValkeyClient{Client: rawValkey}
-	roomRepo, err := casino.NewValkeyRoomRepository(faultClient)
+	roomRepo, err := casino.NewValkeyRoomRepository(faultClient, casinotest.Nameless{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +89,7 @@ func TestSettlementBoundary_HighLow_PostPayloadSecondarySyncFailure(t *testing.T
 	txProvider := database.NewTransactionProvider(db)
 
 	svc, err := casino.NewService(
-		casinoRepo,
+		casinoRepo, casinotest.WithStubs(),
 		casino.WithEconomy(txtest.NewEconomy(t, charRepo, &inMemoryInvRepo{}, txProvider)),
 		casino.WithTransactionProvider(txProvider),
 		casino.WithCharacterRepository(charRepo),
@@ -203,7 +204,7 @@ func TestSettlementBoundary_HighLow_PrePayloadFailureRollback(t *testing.T) {
 	ctx := context.Background()
 
 	faultClient := &hlFaultValkeyClient{Client: rawValkey}
-	roomRepo, err := casino.NewValkeyRoomRepository(faultClient)
+	roomRepo, err := casino.NewValkeyRoomRepository(faultClient, casinotest.Nameless{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,7 +219,7 @@ func TestSettlementBoundary_HighLow_PrePayloadFailureRollback(t *testing.T) {
 	txProvider := database.NewTransactionProvider(db)
 
 	svc, err := casino.NewService(
-		casinoRepo,
+		casinoRepo, casinotest.WithStubs(),
 		casino.WithEconomy(txtest.NewEconomy(t, charRepo, &inMemoryInvRepo{}, txProvider)),
 		casino.WithTransactionProvider(txProvider),
 		casino.WithCharacterRepository(charRepo),

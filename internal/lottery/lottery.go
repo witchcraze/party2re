@@ -15,11 +15,10 @@ import (
 )
 
 var (
-	ErrInvalidAmount          = errors.New("invalid amount or quantity")
-	ErrInsufficientGold       = errors.New("insufficient gold")
-	ErrInsufficientTickets    = errors.New("insufficient raffle tickets")
-	ErrDepotNotConfigured     = errors.New("depot repository not configured")
-	ErrInventoryNotConfigured = errors.New("inventory repository not configured")
+	ErrInvalidAmount       = errors.New("invalid amount or quantity")
+	ErrInsufficientGold    = errors.New("insufficient gold")
+	ErrInsufficientTickets = errors.New("insufficient raffle tickets")
+	ErrMissingDependency   = errors.New("lottery dependency is missing")
 )
 
 // RaffleRepository defines data access for character raffle tickets (Fukubiki).
@@ -119,7 +118,7 @@ func WithItemDefinitionProvider(p ItemDefinitionProvider) Option {
 	return func(s *Service) { s.itemDefProvider = p }
 }
 
-// WithDeliveryNotifier enables Home delivery notices for delivered takarakuji prizes.
+// WithDeliveryNotifier records Home delivery notices for delivered takarakuji prizes.
 func WithDeliveryNotifier(n DeliveryNotifier) Option {
 	return func(s *Service) { s.deliveryNotifier = n }
 }
@@ -129,9 +128,6 @@ func WithTransactionProvider(tp TransactionProvider) Option {
 }
 
 func NewService(repo Repository, opts ...Option) (*Service, error) {
-	if repo == nil {
-		return nil, errors.New("repository is required")
-	}
 	s := &Service{
 		repo:  repo,
 		clock: realClock{},
@@ -140,8 +136,9 @@ func NewService(repo Repository, opts ...Option) (*Service, error) {
 	for _, opt := range opts {
 		opt(s)
 	}
-	if s.txProvider == nil {
-		return nil, errors.New("transaction provider is required")
+	if s.repo == nil || s.inventoryRepo == nil || s.depotRepo == nil || s.charRepo == nil || s.itemDefProvider == nil ||
+		s.deliveryNotifier == nil || s.txProvider == nil {
+		return nil, ErrMissingDependency
 	}
 	return s, nil
 }
@@ -182,18 +179,16 @@ func (s *Service) PlayRaffle(ctx context.Context, characterID string) (RaffleRes
 		roll               int
 		prize              RafflePrize
 		remainingTickets   int
-		updatedChar        = corecharacter.Character{ID: characterID}
+		updatedChar        corecharacter.Character
 		transferredToDepot bool
 	)
 
 	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		// 1. Lock Character (Rank 2)
-		if s.charRepo != nil {
-			var charErr error
-			updatedChar, charErr = s.charRepo.FindByIDForUpdate(txCtx, characterID)
-			if charErr != nil {
-				return charErr
-			}
+		var charErr error
+		updatedChar, charErr = s.charRepo.FindByIDForUpdate(txCtx, characterID)
+		if charErr != nil {
+			return charErr
 		}
 
 		// 2. Determine raffle mode from locked ticket balance (Rank 8 record read)
@@ -228,9 +223,6 @@ func (s *Service) PlayRaffle(ctx context.Context, characterID string) (RaffleRes
 		var inv coreinventory.Inventory
 		occupied := false
 		if prize.ItemDefinitionID != "" {
-			if s.inventoryRepo == nil {
-				return ErrInventoryNotConfigured
-			}
 			var invErr error
 			inv, invErr = s.inventoryRepo.FindByCharacterIDForUpdate(txCtx, characterID)
 			if invErr != nil {
@@ -243,9 +235,6 @@ func (s *Service) PlayRaffle(ctx context.Context, characterID string) (RaffleRes
 		// 5. Lock Depot (Rank 5) if item must go to depot
 		var dep depot.Depot
 		if prize.ItemDefinitionID != "" && occupied {
-			if s.depotRepo == nil {
-				return ErrDepotNotConfigured
-			}
 			var depErr error
 			dep, depErr = depot.FindOrCreate(txCtx, s.depotRepo, updatedChar)
 			if depErr != nil {

@@ -20,16 +20,6 @@ func DrawActionID(targetTime time.Time) string {
 	return "takarakuji_draw:" + targetTime.In(timer.JST).Format("2006-01-02")
 }
 
-// DrawOption configures a DrawHandler.
-type DrawOption func(*DrawHandler)
-
-// WithScheduler configures the scheduler used to re-enqueue recurring takarakuji drawings.
-func WithScheduler(scheduler core_scheduling.Scheduler) DrawOption {
-	return func(h *DrawHandler) {
-		h.scheduler = scheduler
-	}
-}
-
 // DrawHandler implements scheduling.ActionHandler to execute periodic takarakuji drawings.
 type DrawHandler struct {
 	reconcileMu sync.Mutex
@@ -37,15 +27,9 @@ type DrawHandler struct {
 	scheduler   core_scheduling.Scheduler
 }
 
-// NewDrawHandler creates a new DrawHandler.
-func NewDrawHandler(service *Service, opts ...DrawOption) *DrawHandler {
-	h := &DrawHandler{
-		service: service,
-	}
-	for _, opt := range opts {
-		opt(h)
-	}
-	return h
+// NewDrawHandler creates a DrawHandler that reserves the next drawing with scheduler.
+func NewDrawHandler(service *Service, scheduler core_scheduling.Scheduler) *DrawHandler {
+	return &DrawHandler{service: service, scheduler: scheduler}
 }
 
 // Handle treats the action only as a wake-up: the round in SQL decides whether a draw is due.
@@ -92,9 +76,6 @@ func (h *DrawHandler) reconcile(ctx context.Context, now time.Time) error {
 }
 
 func (h *DrawHandler) scheduleRound(ctx context.Context, round TakarakujiRound) error {
-	if h.scheduler == nil {
-		return nil
-	}
 	return core_scheduling.Reserve(ctx, h.scheduler, h.service.now(), core_scheduling.Reservation{
 		ActionType: ActionTypeTakarakujiDraw,
 		ActorID:    "system",

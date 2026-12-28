@@ -9,13 +9,6 @@ import (
 
 var PurgeIdleRoomsAtForTest = (*Service).purgeIdleRooms
 
-// WithTransactionRunner injects a test TransactionRunner into Service.
-func WithTransactionRunner(runner TransactionRunner) Option {
-	return func(s *Service) {
-		s.runner = runner
-	}
-}
-
 // WithRandomSource injects deterministic draws.
 func WithRandomSource(rng random.Source) Option {
 	return func(s *Service) { s.rng = rng }

@@ -45,10 +45,8 @@ func (s *Service) executeHeavenWish(
 		}
 
 	case WishCasinoCoins:
-		if s.casino != nil {
-			if _, err := s.casino.AdjustCoins(ctx, char.ID, int64(amount)); err != nil {
-				return err
-			}
+		if _, err := s.casino.AdjustCoins(ctx, char.ID, int64(amount)); err != nil {
+			return err
 		}
 
 	case WishSmallMedals:
@@ -57,16 +55,11 @@ func (s *Service) executeHeavenWish(
 		}
 
 	case WishLotteryTickets:
-		if s.lottery != nil {
-			if _, err := s.lottery.AddRaffleTickets(ctx, char.ID, amount); err != nil {
-				return err
-			}
+		if _, err := s.lottery.AddRaffleTickets(ctx, char.ID, amount); err != nil {
+			return err
 		}
 
 	case WishGuildRank:
-		if s.guilds == nil {
-			return ErrWishRequirement
-		}
 		// Outside a guild the wish is granted with no effect (god.cgi:38).
 		g, _, err := s.guilds.GetByCharacter(ctx, char.ID)
 		if err == nil {
@@ -77,9 +70,6 @@ func (s *Service) executeHeavenWish(
 		}
 
 	case WishGuildGorgeous:
-		if s.guilds == nil {
-			return ErrWishRequirement
-		}
 		if err := s.guilds.MakeGorgeous(ctx, char.ID); err != nil && !errors.Is(err, guild.ErrCharacterNotInGuild) {
 			return err // outside a guild: granted with no effect (god.cgi:46)
 		}
@@ -95,9 +85,6 @@ func (s *Service) executeHeavenWish(
 			refuse(char, wish, res)
 			return nil
 		}
-		if s.jobs == nil {
-			return ErrNilDependency
-		}
 		wasOverLevel := char.OverLevel
 		if err := s.jobs.ApplyGrantedJobChange(ctx, char, "job-70"); err != nil {
 			return err
@@ -105,43 +92,35 @@ func (s *Service) executeHeavenWish(
 		char.OverLevel = wasOverLevel
 
 	case WishGodOfNewWorld:
-		if s.appearance != nil {
-			undo, err := s.appearance.ApplyCostume(ctx, char.ID, "chr_052")
-			if err != nil {
-				return err
-			}
-			economy.OnRollback(ctx, undo)
+		undo, err := s.appearance.ApplyCostume(ctx, char.ID, "chr_052")
+		if err != nil {
+			return err
 		}
-		if s.homes != nil {
-			if err := s.homes.UpdateHomeWallpaper(ctx, char.ID, "god.gif"); err != nil {
-				return err
-			}
+		economy.OnRollback(ctx, undo)
+		if err := s.homes.UpdateHomeWallpaper(ctx, char.ID, "god.gif"); err != nil {
+			return err
 		}
 
 	case WishOrtega:
-		if s.homeMembers != nil {
-			err := s.homeMembers.AddMember(ctx, HomeMember{
-				CharacterID: char.ID,
-				IsNPC:       true,
-				Name:        "オルテガ",
-				Icon:        "chr_029",
-			})
-			if err != nil {
-				return err
-			}
+		err := s.homeMembers.AddMember(ctx, HomeMember{
+			CharacterID: char.ID,
+			IsNPC:       true,
+			Name:        "オルテガ",
+			Icon:        "chr_029",
+		})
+		if err != nil {
+			return err
 		}
 
 	case WishSecretMaid:
-		if s.homeMembers != nil {
-			err := s.homeMembers.AddMember(ctx, HomeMember{
-				CharacterID: char.ID,
-				IsNPC:       true,
-				Name:        "メイド",
-				Icon:        "chr_026",
-			})
-			if err != nil {
-				return err
-			}
+		err := s.homeMembers.AddMember(ctx, HomeMember{
+			CharacterID: char.ID,
+			IsNPC:       true,
+			Name:        "メイド",
+			Icon:        "chr_026",
+		})
+		if err != nil {
+			return err
 		}
 
 	case WishCat:
@@ -151,22 +130,17 @@ func (s *Service) executeHeavenWish(
 			catName = "黒猫"
 			catIcon = "chr_031"
 		}
-		if s.homeMembers != nil {
-			err := s.homeMembers.AddMember(ctx, HomeMember{
-				CharacterID: char.ID,
-				IsNPC:       true,
-				Name:        catName,
-				Icon:        catIcon,
-			})
-			if err != nil {
-				return err
-			}
+		err := s.homeMembers.AddMember(ctx, HomeMember{
+			CharacterID: char.ID,
+			IsNPC:       true,
+			Name:        catName,
+			Icon:        catIcon,
+		})
+		if err != nil {
+			return err
 		}
 
 	case WishEroticBook:
-		if s.depots == nil {
-			return ErrNilDependency
-		}
 		dep, err := depot.FindOrCreate(ctx, s.depots, *char)
 		if err != nil {
 			return err
@@ -181,9 +155,6 @@ func (s *Service) executeHeavenWish(
 		}
 
 	case WishAlchemyRecipe:
-		if s.depots == nil {
-			return ErrNilDependency
-		}
 		recipeID := "item-128"
 		if s.randFloat() >= 0.5 {
 			recipeID = "item-129"

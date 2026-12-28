@@ -107,9 +107,6 @@ func summarizeRoom(detail RoomDetail, names map[string]string) RoomSummary {
 }
 
 func (s *Service) activeRoomDetails(ctx context.Context) ([]RoomDetail, error) {
-	if s.roomRepo == nil {
-		return nil, errors.New("room repository is required")
-	}
 	rooms, err := s.roomRepo.ListActiveRooms(ctx)
 	if err != nil {
 		return nil, err
@@ -126,7 +123,7 @@ func (s *Service) activeRoomDetails(ctx context.Context) ([]RoomDetail, error) {
 }
 
 func (s *Service) resolveParticipantNames(ctx context.Context, rooms []RoomDetail) (map[string]string, error) {
-	if s.charRepo == nil || len(rooms) == 0 {
+	if len(rooms) == 0 {
 		return nil, nil
 	}
 	seen := make(map[string]struct{})
@@ -241,9 +238,6 @@ func (s *Service) GetRoomView(ctx context.Context, roomID, playerID, characterID
 	if playerID == "" || characterID == "" {
 		return nil, ErrRoomViewForbidden
 	}
-	if s.charRepo == nil {
-		return nil, errors.New("character repository is required")
-	}
 	char, err := s.charRepo.FindByID(ctx, characterID)
 	if err != nil {
 		return nil, err
@@ -296,9 +290,6 @@ func (s *Service) getRoomDetail(ctx context.Context, roomID string, viewingCharI
 }
 
 func (s *Service) readRoomDetail(ctx context.Context, roomID, viewingCharID string) (*RoomDetail, error) {
-	if s.roomRepo == nil {
-		return nil, errors.New("room repository is required")
-	}
 	room, err := s.roomRepo.GetRoom(ctx, roomID)
 	if err != nil {
 		return nil, err

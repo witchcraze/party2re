@@ -236,7 +236,7 @@ func newCasinoSceneFixture(t *testing.T, extraOpts ...casino.Option) *casinoScen
 	opts := append([]casino.Option{casino.WithTransactionProvider(txtest.Passthrough{}),
 		casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(f.rooms), casino.WithCharacterRepository(f.characters),
 	}, extraOpts...)
-	f.service, err = casino.NewService(f.accounts, opts...)
+	f.service, err = casino.NewService(f.accounts, append([]casino.Option{casinotest.WithStubs()}, opts...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -524,11 +524,11 @@ func TestCasinoGatewayPreservesAdmissionAndEntryGatesAcrossRenewal(t *testing.T)
 
 	ctx := context.Background()
 	f := newCasinoSceneFixture(t)
-	roomRepo, err := casino.NewValkeyRoomRepository(client, casino.WithValkeyCharacterRepository(f.characters))
+	roomRepo, err := casino.NewValkeyRoomRepository(client, f.characters)
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.service, err = casino.NewService(f.accounts, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(f.characters))
+	f.service, err = casino.NewService(f.accounts, casinotest.WithStubs(), casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(f.characters))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -659,7 +659,7 @@ func TestCasinoContextSharesSingleRoomObservation(t *testing.T) {
 	countingRooms := &countingCasinoRoomRepo{MemoryRoomRepository: f.rooms}
 	var err error
 	f.service, err = casino.NewService(
-		f.accounts,
+		f.accounts, casinotest.WithStubs(),
 		casino.WithTransactionProvider(txtest.Passthrough{}),
 		casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()),
 		casino.WithRoomRepository(countingRooms),

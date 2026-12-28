@@ -12,6 +12,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/testutil/casinotest"
 )
 
 func TestConcurrencyStressCasinoExchanges(t *testing.T) {
@@ -35,7 +36,7 @@ func TestConcurrencyStressCasinoExchanges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	casinoSvc, err := casino.NewService(casinoRepo, casino.WithTransactionProvider(txProvider), casino.WithEconomy(eco))
+	casinoSvc, err := casino.NewService(casinoRepo, casinotest.WithStubs(), casino.WithTransactionProvider(txProvider), casino.WithEconomy(eco))
 	if err != nil {
 		t.Fatal(err)
 	}

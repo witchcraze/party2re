@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/lottery"
+	"github.com/witchcraze/party2re/internal/testutil/lotterytest"
 	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
@@ -36,7 +37,7 @@ func TestDrawTakarakuji_AllPoolSlots(t *testing.T) {
 				}
 				// Cover every initial slot, then the upper boundary of each shrinking pool.
 				rng := &randomtest.Sequence{Draws: []int{first, 18, 17, 16, 15, 14, 13}}
-				svc, err := lottery.NewService(repo, lottery.WithRandomSource(rng), lottery.WithTransactionProvider(txtest.Passthrough{}))
+				svc, err := lottery.NewService(repo, lotterytest.WithStubs(), lottery.WithRandomSource(rng), lottery.WithTransactionProvider(txtest.Passthrough{}))
 				if err != nil {
 					t.Fatal(err)
 				}

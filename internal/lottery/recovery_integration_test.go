@@ -19,6 +19,7 @@ import (
 	"github.com/witchcraze/party2re/internal/lottery"
 	"github.com/witchcraze/party2re/internal/scheduling"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/lotterytest"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
 
@@ -144,7 +145,7 @@ func TestTakarakujiScheduleRecoveryIntegration(t *testing.T) {
 				t.Fatal(err)
 			}
 			notifier := &recoveryNotifier{DeliveryNotifier: homeSvc, fail: tc.rollback}
-			svc, err := lottery.NewService(lotRepo, lottery.WithTransactionProvider(database.NewTransactionProvider(db)), lottery.WithCharacterRepository(charRepo), lottery.WithDepotRepository(depRepo), lottery.WithDeliveryNotifier(notifier))
+			svc, err := lottery.NewService(lotRepo, lotterytest.WithStubs(), lottery.WithTransactionProvider(database.NewTransactionProvider(db)), lottery.WithCharacterRepository(charRepo), lottery.WithDepotRepository(depRepo), lottery.WithDeliveryNotifier(notifier))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -170,7 +171,7 @@ func TestTakarakujiScheduleRecoveryIntegration(t *testing.T) {
 			}
 			queue.fail, queue.committed = tc.scheduleFail, tc.committed
 			faults.fail, faults.originalID = tc.partial, action.ID
-			handler := lottery.NewDrawHandler(svc, lottery.WithScheduler(scheduling.NewService(queue)))
+			handler := lottery.NewDrawHandler(svc, scheduling.NewService(queue))
 			// Each tick gives the reconciler one interval for SQL and Valkey I/O.
 			worker := scheduling.NewWorker(queue, time.Second, logging.Nop())
 			worker.RegisterHandler(lottery.ActionTypeTakarakujiDraw, handler)
@@ -350,7 +351,7 @@ func TestTakarakujiDrawResumesAfterKill(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			svc, err := lottery.NewService(lotRepo, lottery.WithTransactionProvider(database.NewTransactionProvider(db)))
+			svc, err := lottery.NewService(lotRepo, lotterytest.WithStubs(), lottery.WithTransactionProvider(database.NewTransactionProvider(db)))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -373,7 +374,7 @@ func TestTakarakujiDrawResumesAfterKill(t *testing.T) {
 				}
 			}
 
-			handler := lottery.NewDrawHandler(svc, lottery.WithScheduler(scheduling.NewService(queue)))
+			handler := lottery.NewDrawHandler(svc, scheduling.NewService(queue))
 			for range 3 { // later ticks change nothing more
 				if err := handler.Reconcile(ctx); err != nil {
 					t.Fatal(err)

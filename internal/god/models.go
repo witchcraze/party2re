@@ -7,7 +7,6 @@ import (
 
 	"github.com/witchcraze/party2re/internal/casino"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/guild"
 )
@@ -106,12 +105,6 @@ type CharacterRepository interface {
 type DepotRepository interface {
 	FindByCharacterIDForUpdate(ctx context.Context, characterID string) (depot.Depot, error)
 	Save(ctx context.Context, dep depot.Depot) error
-}
-
-// InventoryRepository defines inventory persistence methods.
-type InventoryRepository interface {
-	FindByCharacterIDForUpdate(ctx context.Context, characterID string) (coreinventory.Inventory, error)
-	Save(ctx context.Context, inv coreinventory.Inventory) error
 }
 
 // JobChanger applies an awarded job change and its job-state records inside

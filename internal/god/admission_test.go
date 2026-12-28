@@ -12,6 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/god"
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/godtest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -57,7 +58,7 @@ func TestGod_GrantWish_Admission(t *testing.T) {
 			if tc.casino != nil {
 				opts = append(opts, god.WithCasinoRepository(tc.casino))
 			}
-			svc, err := god.NewService(repo, opts...)
+			svc, err := god.NewService(repo, append([]god.Option{godtest.WithStubs()}, opts...)...)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -101,7 +102,7 @@ func TestGod_GrantWish_Integration_ConcurrentDoubleSubmit(t *testing.T) {
 	if err := repo.Update(ctx, c); err != nil {
 		t.Fatal(err)
 	}
-	svc, err := god.NewService(repo, god.WithTransactionProvider(database.NewTransactionProvider(db)))
+	svc, err := god.NewService(repo, godtest.WithStubs(), god.WithTransactionProvider(database.NewTransactionProvider(db)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,16 +130,31 @@ func TestGod_GrantWish_Integration_ConcurrentDoubleSubmit(t *testing.T) {
 	}
 }
 
-func TestNewService_RequiresTransactionProvider(t *testing.T) {
-	if _, err := god.NewService(newMockCharacterRepo()); !errors.Is(err, god.ErrNilDependency) {
-		t.Fatalf("err = %v, want ErrNilDependency", err)
+func TestNewService_RequiresDependencies(t *testing.T) {
+	if _, err := god.NewService(newMockCharacterRepo(), godtest.WithStubs()); err != nil {
+		t.Fatal(err)
+	}
+	for name, drop := range map[string]god.Option{
+		"transactions": god.WithTransactionProvider(nil),
+		"depot":        god.WithDepotRepository(nil),
+		"casino":       god.WithCasinoRepository(nil),
+		"lottery":      god.WithLotteryRepository(nil),
+		"guild":        god.WithGuildRepository(nil),
+		"home members": god.WithHomeMemberRepository(nil),
+		"home":         god.WithHomeRepository(nil),
+		"costume":      god.WithCostumeApplier(nil),
+		"jobs":         god.WithJobChanger(nil),
+	} {
+		if _, err := god.NewService(newMockCharacterRepo(), godtest.WithStubs(), drop); !errors.Is(err, god.ErrNilDependency) {
+			t.Errorf("without %s: err = %v, want %v", name, err, god.ErrNilDependency)
+		}
 	}
 }
 
 func TestGod_ForfeitVisit(t *testing.T) {
 	repo := newMockCharacterRepo()
 	repo.characters["c"] = corecharacter.Character{ID: "c", GodVisit: corecharacter.GodVisitUnderworld, Money: 7}
-	svc, err := god.NewService(repo, god.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := god.NewService(repo, godtest.WithStubs(), god.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +188,7 @@ func TestGod_GuildReadFailureIsNotNoGuild(t *testing.T) {
 	ctx := context.Background()
 	repo := newMockCharacterRepo()
 	repo.characters["c"] = corecharacter.Character{ID: "c", Level: 99, GodVisit: corecharacter.GodVisitHeaven}
-	svc, err := god.NewService(repo, god.WithTransactionProvider(txtest.Passthrough{}), god.WithGuildRepository(&failingGuilds{}))
+	svc, err := god.NewService(repo, godtest.WithStubs(), god.WithTransactionProvider(txtest.Passthrough{}), god.WithGuildRepository(&failingGuilds{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -237,7 +253,7 @@ func TestGod_CharacterReadErrors(t *testing.T) {
 
 	for _, tc := range calls {
 		t.Run(tc.name+"/missing", func(t *testing.T) {
-			svc, err := god.NewService(newMockCharacterRepo(), god.WithTransactionProvider(txtest.Passthrough{}))
+			svc, err := god.NewService(newMockCharacterRepo(), godtest.WithStubs(), god.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -247,7 +263,7 @@ func TestGod_CharacterReadErrors(t *testing.T) {
 		})
 		t.Run(tc.name+"/failure", func(t *testing.T) {
 			repo := failingCharacters{mockCharacterRepo: newMockCharacterRepo(), readErr: cause}
-			svc, err := god.NewService(repo, god.WithTransactionProvider(txtest.Passthrough{}))
+			svc, err := god.NewService(repo, godtest.WithStubs(), god.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}

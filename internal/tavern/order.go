@@ -73,7 +73,7 @@ func (s *Service) OrderMeal(ctx context.Context, characterID string, itemID stri
 		}
 
 		ticketsAwarded, totalTickets := 0, 0
-		if s.lotteryRepo != nil && item.Tickets > 0 {
+		if item.Tickets > 0 {
 			totalTickets, err = s.lotteryRepo.AddRaffleTickets(tc, charID, item.Tickets)
 			if err != nil {
 				return fmt.Errorf("failed to award raffle tickets: %w", err)
@@ -82,10 +82,8 @@ func (s *Service) OrderMeal(ctx context.Context, characterID string, itemID stri
 		}
 
 		// +2 GP for the affiliated guild (bar.cgi:118).
-		if s.guildPoints != nil {
-			if err := s.guildPoints.AddGuildPoints(tc, charID, 2); err != nil {
-				return fmt.Errorf("failed to award guild points: %w", err)
-			}
+		if err := s.guildPoints.AddGuildPoints(tc, charID, 2); err != nil {
+			return fmt.Errorf("failed to award guild points: %w", err)
 		}
 
 		// Update tavern status

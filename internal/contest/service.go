@@ -78,12 +78,6 @@ func NewService(
 	contests ContestRepository,
 	opts ...Option,
 ) (*Service, error) {
-	if characters == nil {
-		return nil, errors.New("characters repository is nil")
-	}
-	if contests == nil {
-		return nil, errors.New("contests repository is nil")
-	}
 
 	s := &Service{
 		characters: characters,
@@ -93,8 +87,8 @@ func NewService(
 	for _, opt := range opts {
 		opt(s)
 	}
-	if s.txProvider == nil {
-		return nil, errors.New("transaction provider is nil")
+	if s.characters == nil || s.contests == nil || s.txProvider == nil || s.guilds == nil || s.prizes == nil || s.scheduler == nil {
+		return nil, ErrMissingDependency
 	}
 	return s, nil
 }
@@ -230,14 +224,12 @@ func (s *Service) EnterContest(
 		}
 
 		var guildRef GuildRef
-		if s.guilds != nil {
-			ref, ok, err := s.guilds.GuildOf(txCtx, characterID)
-			if err != nil {
-				return err
-			}
-			if ok {
-				guildRef = ref
-			}
+		ref, ok, err := s.guilds.GuildOf(txCtx, characterID)
+		if err != nil {
+			return err
+		}
+		if ok {
+			guildRef = ref
 		}
 
 		now := s.nowFunc()
@@ -263,7 +255,7 @@ func (s *Service) EnterContest(
 		return ContestEntry{}, err
 	}
 
-	if s.scheduler != nil && !prepRoundEndTime.IsZero() {
+	if !prepRoundEndTime.IsZero() {
 		if err := s.ReconcileSettlementSchedule(ctx); err != nil {
 			return entry, fmt.Errorf("%w: %v", ErrScheduleFailed, err)
 		}

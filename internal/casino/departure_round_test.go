@@ -23,7 +23,7 @@ func setupThreePlayerDepartureRoom(t *testing.T, game casino.GameType, coins map
 		casinoRepo.accounts[id] = casino.Account{CharacterID: id, Coins: 500}
 	}
 	svc, err := casino.NewService(
-		casinoRepo,
+		casinoRepo, casinotest.WithStubs(),
 		casino.WithTransactionProvider(txtest.Passthrough{}),
 		casino.WithRoomRepository(roomRepo),
 		casino.WithCharacterRepository(charRepo),

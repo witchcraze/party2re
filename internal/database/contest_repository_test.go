@@ -14,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/contest"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/testutil/contesttest"
 )
 
 func TestContestRepository_Database(t *testing.T) {
@@ -468,7 +469,7 @@ func TestContestVoteComment500Chars(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc, err := contest.NewService(charRepo, repo, contest.WithTransactionProvider(database.NewTransactionProvider(db)))
+	svc, err := contest.NewService(charRepo, repo, contesttest.WithStubs(), contest.WithTransactionProvider(database.NewTransactionProvider(db)))
 	if err != nil {
 		t.Fatal(err)
 	}

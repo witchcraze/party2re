@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 )
@@ -138,17 +137,9 @@ func (s *Service) DrawTakarakuji(ctx context.Context, now time.Time) (Takarakuji
 }
 
 func (s *Service) deliverPrizeToDepot(ctx context.Context, characterID, itemID string) error {
-	if s.depotRepo == nil {
-		return nil
-	}
-
-	char := corecharacter.Character{ID: characterID}
-	if s.charRepo != nil {
-		c, err := s.charRepo.FindByID(ctx, characterID)
-		if err != nil {
-			return err
-		}
-		char = c
+	char, err := s.charRepo.FindByID(ctx, characterID)
+	if err != nil {
+		return err
 	}
 
 	dep, err := depot.FindOrCreate(ctx, s.depotRepo, char)
@@ -160,9 +151,6 @@ func (s *Service) deliverPrizeToDepot(ctx context.Context, characterID, itemID s
 		return err
 	}
 	return depot.DeliverItems(ctx, s.depotRepo, func() error {
-		if s.deliveryNotifier == nil {
-			return nil
-		}
 		msg := depot.ItemNotice(TakarakujiNPCName, resolveItemName(s.itemDefProvider, itemID))
 		return s.deliveryNotifier.AddDeliveryNotice(ctx, characterID, depot.NoticeItemTransfer, msg)
 	}, depot.ItemDelivery{Recipient: dep, Item: inst})

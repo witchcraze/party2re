@@ -22,6 +22,7 @@ import (
 	"github.com/witchcraze/party2re/internal/store"
 	"github.com/witchcraze/party2re/internal/tavern"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/taverntest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -321,7 +322,7 @@ func TestWake_RealTavernFullnessReset(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tavernSvc, err := tavern.NewService(catalog, failingRepo, charRepo, txProvider, tavern.WithTransactionRunner(eco))
+	tavernSvc, err := tavern.NewService(catalog, failingRepo, charRepo, txProvider, taverntest.WithStubs(), tavern.WithTransactionRunner(eco))
 	if err != nil {
 		t.Fatal(err)
 	}

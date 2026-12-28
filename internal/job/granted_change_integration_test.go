@@ -25,6 +25,7 @@ import (
 	"github.com/witchcraze/party2re/internal/job"
 	"github.com/witchcraze/party2re/internal/store"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/godtest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -88,7 +89,7 @@ func TestCelestialWishSynchronizesJobStateAcrossDatabaseReload(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			godSvc, err := god.NewService(chars, god.WithTransactionProvider(txProvider), god.WithJobChanger(jobSvc))
+			godSvc, err := god.NewService(chars, godtest.WithStubs(), god.WithTransactionProvider(txProvider), god.WithJobChanger(jobSvc))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -634,7 +635,7 @@ func TestCelestialWish_CostumeResetContract(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		godSvc, err := god.NewService(chars, god.WithTransactionProvider(txProvider), god.WithJobChanger(jobSvc))
+		godSvc, err := god.NewService(chars, godtest.WithStubs(), god.WithTransactionProvider(txProvider), god.WithJobChanger(jobSvc))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -670,7 +671,7 @@ func TestCelestialWish_CostumeResetContract(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		godSvc, err := god.NewService(chars, god.WithTransactionProvider(txProvider), god.WithJobChanger(jobSvc))
+		godSvc, err := god.NewService(chars, godtest.WithStubs(), god.WithTransactionProvider(txProvider), god.WithJobChanger(jobSvc))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -704,7 +705,7 @@ func TestCelestialWish_CostumeResetContract(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				godSvc, err := god.NewService(chars, god.WithTransactionProvider(txProvider), god.WithJobChanger(jobSvc))
+				godSvc, err := god.NewService(chars, godtest.WithStubs(), god.WithTransactionProvider(txProvider), god.WithJobChanger(jobSvc))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -758,7 +759,7 @@ func TestNewWorldWish_Appearance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	godSvc, err := god.NewService(chars, god.WithTransactionProvider(database.NewTransactionProvider(db)),
+	godSvc, err := god.NewService(chars, godtest.WithStubs(), god.WithTransactionProvider(database.NewTransactionProvider(db)),
 		god.WithCostumeApplier(storeSvc), god.WithHomeRepository(walls))
 	if err != nil {
 		t.Fatal(err)

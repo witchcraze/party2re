@@ -33,7 +33,7 @@ func TestPurgeIdleRoomsDefersDeadlineExhaustedRoom(t *testing.T) {
 			name: "valkey",
 			newRepo: func(t *testing.T) casino.RoomRepository {
 				t.Helper()
-				repo, err := casino.NewValkeyRoomRepository(newInMemoryValkeyClient())
+				repo, err := casino.NewValkeyRoomRepository(newInMemoryValkeyClient(), casinotest.Nameless{})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -65,7 +65,7 @@ func TestPurgeIdleRoomsDefersDeadlineExhaustedRoom(t *testing.T) {
 			var attempted []string
 			swept := map[string]bool{}
 			svc, err := casino.NewService(
-				newMockPrizeCasinoRepo(),
+				newMockPrizeCasinoRepo(), casinotest.WithStubs(),
 				casino.WithRoomRepository(repo),
 				casino.WithCharacterRepository(charRepo),
 				casino.WithTransactionProvider(txProvider),
@@ -155,7 +155,7 @@ func TestPurgeIdleRoomsSkipsDeferralOnParentCancel(t *testing.T) {
 	defer cancelParent()
 
 	svc, err := casino.NewService(
-		newMockPrizeCasinoRepo(),
+		newMockPrizeCasinoRepo(), casinotest.WithStubs(),
 		casino.WithRoomRepository(spy),
 		casino.WithCharacterRepository(charRepo),
 		casino.WithTransactionProvider(txProvider),
@@ -193,7 +193,7 @@ func TestPurgeIdleRoomsBoundsBatchSize(t *testing.T) {
 			name: "valkey",
 			newRepo: func(t *testing.T) casino.RoomRepository {
 				t.Helper()
-				repo, err := casino.NewValkeyRoomRepository(newInMemoryValkeyClient())
+				repo, err := casino.NewValkeyRoomRepository(newInMemoryValkeyClient(), casinotest.Nameless{})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -224,7 +224,7 @@ func TestPurgeIdleRoomsBoundsBatchSize(t *testing.T) {
 			txProvider := &rollbackCharTxProvider{repo: charRepo}
 			swept := 0
 			svc, err := casino.NewService(
-				newMockPrizeCasinoRepo(),
+				newMockPrizeCasinoRepo(), casinotest.WithStubs(),
 				casino.WithRoomRepository(repo),
 				casino.WithCharacterRepository(charRepo),
 				casino.WithTransactionProvider(txProvider),
@@ -255,7 +255,7 @@ func TestPurgeIdleRoomsBoundsBatchSize(t *testing.T) {
 func TestPurgeIdleRoomsUsesConfiguredIdle(t *testing.T) {
 	t.Parallel()
 	idle := timer.RoomIdle{Timeout: 3 * time.Hour, Sleep: 5 * time.Hour}
-	repo, err := casino.NewValkeyRoomRepository(newInMemoryValkeyClient(), casino.WithValkeyRoomIdle(idle))
+	repo, err := casino.NewValkeyRoomRepository(newInMemoryValkeyClient(), casinotest.Nameless{}, casino.WithValkeyRoomIdle(idle))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -266,7 +266,7 @@ func TestPurgeIdleRoomsUsesConfiguredIdle(t *testing.T) {
 	}
 	chars := &inMemoryCharRepo{chars: map[string]corecharacter.Character{"c1": {ID: "c1"}}}
 	var slept []time.Time
-	svc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithRoomRepository(repo), casino.WithCharacterRepository(chars),
+	svc, err := casino.NewService(newMockPrizeCasinoRepo(), casinotest.WithStubs(), casino.WithRoomRepository(repo), casino.WithCharacterRepository(chars),
 		casino.WithTransactionProvider(&rollbackCharTxProvider{repo: chars}), casino.WithRoomIdle(idle),
 		casino.WithIdleRoomSleep(sleepTimerFunc(func(_ context.Context, _, _ string, until time.Time) error {
 			slept = append(slept, until)

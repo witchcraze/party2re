@@ -11,6 +11,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/testutil/casinotest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -212,14 +213,14 @@ func TestActionPublication_MultipleWinnersReadFailure(t *testing.T) {
 						t.Fatal(err)
 					}
 					client := &publicationValkey{Client: raw, fault: fault}
-					rooms, err := casino.NewValkeyRoomRepository(client, casino.WithValkeyCharacterRepository(characters))
+					rooms, err := casino.NewValkeyRoomRepository(client, characters)
 					if err != nil {
 						t.Fatal(err)
 					}
 					txProvider := database.NewTransactionProvider(db)
 					faultChars := publicationCharacters{CharacterRepository: characters, fault: fault}
 					svc, err := casino.NewService(
-						publicationAccounts{Repository: accounts, fault: fault},
+						publicationAccounts{Repository: accounts, fault: fault}, casinotest.WithStubs(),
 						casino.WithEconomy(txtest.NewEconomy(t, faultChars, &inMemoryInvRepo{}, txProvider)),
 						casino.WithCharacterRepository(faultChars),
 						casino.WithTransactionProvider(txProvider),

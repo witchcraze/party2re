@@ -251,7 +251,7 @@ func newMiscServices(
 	if err != nil {
 		return nil, err
 	}
-	casinoRoomRepo, err := casino.NewValkeyRoomRepository(valkeyClient, casino.WithValkeyCharacterRepository(core.charRepo), casino.WithValkeyRoomIdle(soc.roomIdle))
+	casinoRoomRepo, err := casino.NewValkeyRoomRepository(valkeyClient, core.charRepo, casino.WithValkeyRoomIdle(soc.roomIdle))
 	if err != nil {
 		return nil, err
 	}
@@ -280,7 +280,6 @@ func newMiscServices(
 	godService, err := god.NewService(
 		normalWriter(core),
 		god.WithDepotRepository(econ.depotRepo),
-		god.WithInventoryRepository(core.invRepo),
 		god.WithTransactionProvider(core.txProvider),
 		god.WithCasinoRepository(casinoRepo),
 		god.WithLotteryRepository(lotteryRepo),

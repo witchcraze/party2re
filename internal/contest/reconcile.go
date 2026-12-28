@@ -19,10 +19,6 @@ func (s *Service) ReconcileSettlementSchedule(ctx context.Context) error {
 // reconcileSettlementSchedule on a worker tick skips SQL while a verified reservation holds, and reports
 // a round that has ended instead of reserving it.
 func (s *Service) reconcileSettlementSchedule(ctx context.Context, onTick bool) (ended bool, err error) {
-	if s.scheduler == nil {
-		return false, nil
-	}
-
 	s.reconcileMu.Lock()
 	defer s.reconcileMu.Unlock()
 

@@ -41,24 +41,21 @@ type ValkeyRoomRepository struct {
 // ValkeyRoomRepositoryOption configures a ValkeyRoomRepository.
 type ValkeyRoomRepositoryOption func(*ValkeyRoomRepository)
 
-// WithValkeyCharacterRepository sets an optional character repository for name resolution.
-func WithValkeyCharacterRepository(charRepo CharacterRepository) ValkeyRoomRepositoryOption {
-	return func(v *ValkeyRoomRepository) {
-		v.charRepo = charRepo
-	}
-}
-
 // WithValkeyRoomIdle overrides the idle timeout that bounds room and mapping lifetimes.
 func WithValkeyRoomIdle(idle timer.RoomIdle) ValkeyRoomRepositoryOption {
 	return func(v *ValkeyRoomRepository) { v.idle = idle.OrDefault() }
 }
 
 // NewValkeyRoomRepository creates a new Valkey-backed casino room repository.
-func NewValkeyRoomRepository(client valkey.Client, opts ...ValkeyRoomRepositoryOption) (*ValkeyRoomRepository, error) {
+// charRepo names the members it stores.
+func NewValkeyRoomRepository(client valkey.Client, charRepo CharacterRepository, opts ...ValkeyRoomRepositoryOption) (*ValkeyRoomRepository, error) {
 	if client == nil {
 		return nil, ErrNilValkeyClient
 	}
-	repo := &ValkeyRoomRepository{client: client, idle: timer.RoomIdle{}.OrDefault()}
+	if charRepo == nil {
+		return nil, ErrMissingDependency
+	}
+	repo := &ValkeyRoomRepository{client: client, charRepo: charRepo, idle: timer.RoomIdle{}.OrDefault()}
 	for _, opt := range opts {
 		opt(repo)
 	}

@@ -32,6 +32,7 @@ import (
 	"github.com/witchcraze/party2re/internal/stagedata"
 	"github.com/witchcraze/party2re/internal/tavern"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/contesttest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -381,7 +382,7 @@ func TestRegisterWorkerHandlers_ContestSettlement(t *testing.T) {
 			return nil
 		},
 	}
-	contestSvc, err := contest.NewService(&stubCharRepo{}, contestRepo, contest.WithServiceScheduler(sched), contest.WithTransactionProvider(txtest.Passthrough{}))
+	contestSvc, err := contest.NewService(&stubCharRepo{}, contestRepo, contesttest.WithStubs(), contest.WithServiceScheduler(sched), contest.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
@@ -426,7 +427,7 @@ func TestWireContestSettlement(t *testing.T) {
 			EndTime:   endTime,
 		},
 	}
-	contestSvc, err := contest.NewService(&stubCharRepo{}, contestRepo, contest.WithServiceScheduler(sched), contest.WithTransactionProvider(txtest.Passthrough{}))
+	contestSvc, err := contest.NewService(&stubCharRepo{}, contestRepo, contesttest.WithStubs(), contest.WithServiceScheduler(sched), contest.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
@@ -469,7 +470,7 @@ func TestWireContestSettlement_NoActiveRound_SchedulesPreparingRound(t *testing.
 			EndTime:   endTime,
 		},
 	}
-	contestSvc, err := contest.NewService(&stubCharRepo{}, contestRepo, contest.WithServiceScheduler(sched), contest.WithTransactionProvider(txtest.Passthrough{}))
+	contestSvc, err := contest.NewService(&stubCharRepo{}, contestRepo, contesttest.WithStubs(), contest.WithServiceScheduler(sched), contest.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
@@ -509,7 +510,7 @@ func TestWireContestSettlement_FreshRepository_InitializesAndSchedules(t *testin
 			return nil
 		},
 	}
-	contestSvc, err := contest.NewService(&stubCharRepo{}, contestRepo, contest.WithServiceScheduler(sched), contest.WithTransactionProvider(txtest.Passthrough{}))
+	contestSvc, err := contest.NewService(&stubCharRepo{}, contestRepo, contesttest.WithStubs(), contest.WithServiceScheduler(sched), contest.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
@@ -534,7 +535,7 @@ func TestWireContestSettlement_ActiveRoundStorageError_PropagatesError(t *testin
 	contestRepo := &stubContestRepo{
 		activeErr: dbErr,
 	}
-	contestSvc, err := contest.NewService(&stubCharRepo{}, contestRepo, contest.WithServiceScheduler(sched), contest.WithTransactionProvider(txtest.Passthrough{}))
+	contestSvc, err := contest.NewService(&stubCharRepo{}, contestRepo, contesttest.WithStubs(), contest.WithServiceScheduler(sched), contest.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
@@ -560,7 +561,7 @@ func TestWireContestSettlement_PreparingRoundStorageError_PropagatesError(t *tes
 		activeErr: contest.ErrContestNotFound,
 		prepErr:   dbErr,
 	}
-	contestSvc, err := contest.NewService(&stubCharRepo{}, contestRepo, contest.WithServiceScheduler(sched), contest.WithTransactionProvider(txtest.Passthrough{}))
+	contestSvc, err := contest.NewService(&stubCharRepo{}, contestRepo, contesttest.WithStubs(), contest.WithServiceScheduler(sched), contest.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
@@ -593,7 +594,7 @@ func TestWireContestSettlement_ScheduleError_PropagatesError(t *testing.T) {
 			EndTime:   endTime,
 		},
 	}
-	contestSvc, err := contest.NewService(&stubCharRepo{}, contestRepo, contest.WithServiceScheduler(sched), contest.WithTransactionProvider(txtest.Passthrough{}))
+	contestSvc, err := contest.NewService(&stubCharRepo{}, contestRepo, contesttest.WithStubs(), contest.WithServiceScheduler(sched), contest.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
@@ -699,7 +700,7 @@ func TestContestPeriodicReconciliationWired(t *testing.T) {
 	onCheck := make(chan struct{}, 16)
 	queue := &threadSafeContestSchedRepo{onSched: onSched, onCheck: onCheck}
 	sched := scheduling.NewService(queue)
-	contestSvc, err := contest.NewService(&stubCharRepo{}, repo, contest.WithServiceScheduler(sched), contest.WithTransactionProvider(txtest.Passthrough{}))
+	contestSvc, err := contest.NewService(&stubCharRepo{}, repo, contesttest.WithStubs(), contest.WithServiceScheduler(sched), contest.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}

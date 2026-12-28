@@ -17,6 +17,7 @@ import (
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/lottery"
+	"github.com/witchcraze/party2re/internal/testutil/lotterytest"
 	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
@@ -62,7 +63,7 @@ func TestTakarakujiDatabaseIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	svc, err := lottery.NewService(lotteryRepo,
+	svc, err := lottery.NewService(lotteryRepo, lotterytest.WithStubs(),
 		lottery.WithCharacterRepository(charRepo),
 		lottery.WithDepotRepository(depotRepo),
 		lottery.WithItemDefinitionProvider(itemCatalog),
@@ -322,7 +323,7 @@ func TestTakarakujiDatabaseIsolation_SharedDataPreserved(t *testing.T) {
 	}
 	isoTxProvider := database.NewTransactionProvider(isolatedDB)
 
-	isoSvc, err := lottery.NewService(isoLotteryRepo,
+	isoSvc, err := lottery.NewService(isoLotteryRepo, lotterytest.WithStubs(),
 		lottery.WithCharacterRepository(isoCharRepo),
 		lottery.WithDepotRepository(isoDepotRepo),
 		lottery.WithItemDefinitionProvider(isoItemCatalog),
@@ -385,7 +386,7 @@ func TestRaffleDatabaseIntegration(t *testing.T) {
 
 	txProvider := database.NewTransactionProvider(db)
 
-	svc, err := lottery.NewService(lotteryRepo,
+	svc, err := lottery.NewService(lotteryRepo, lotterytest.WithStubs(),
 		lottery.WithCharacterRepository(charRepo),
 		lottery.WithInventoryRepository(invRepo),
 		lottery.WithDepotRepository(depotRepo),
@@ -627,7 +628,7 @@ func TestRaffleDatabaseIntegration(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		testSvc, err := lottery.NewService(lotteryRepo,
+		testSvc, err := lottery.NewService(lotteryRepo, lotterytest.WithStubs(),
 			lottery.WithRandomSource(&randomtest.Sequence{}),
 			lottery.WithCharacterRepository(charRepo),
 			lottery.WithInventoryRepository(invRepo),
@@ -775,7 +776,7 @@ func TestTakarakujiDraw_SettlementConflictRollsBack_DatabaseIntegration(t *testi
 	}
 
 	svc, err := lottery.NewService(
-		&conflictOnSettleLotteryRepo{LotteryRepository: baseRepo},
+		&conflictOnSettleLotteryRepo{LotteryRepository: baseRepo}, lotterytest.WithStubs(),
 		lottery.WithCharacterRepository(charRepo),
 		lottery.WithDepotRepository(depotRepo),
 		lottery.WithDeliveryNotifier(homeSvc),

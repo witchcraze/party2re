@@ -31,7 +31,7 @@ func TestCasinoRoomMultiplayerDatabaseIntegration(t *testing.T) {
 	}
 	txProvider := database.NewTransactionProvider(db)
 	svc, err := casino.NewService(
-		casinoRepo,
+		casinoRepo, casinotest.WithStubs(),
 		casino.WithEconomy(txtest.NewEconomy(t, charRepo, &inMemoryInvRepo{}, txProvider)),
 		casino.WithTransactionProvider(txProvider),
 		casino.WithCharacterRepository(charRepo),
@@ -143,7 +143,7 @@ func TestCasinoPrizeDepotDatabaseIntegration(t *testing.T) {
 	txProvider := database.NewTransactionProvider(db)
 
 	svc, err := casino.NewService(
-		casinoRepo,
+		casinoRepo, casinotest.WithStubs(),
 		casino.WithEconomy(txtest.NewEconomy(t, charRepo, &inMemoryInvRepo{}, txProvider)),
 		casino.WithTransactionProvider(txProvider),
 		casino.WithDepotRepository(depotRepo),
@@ -227,7 +227,7 @@ func TestCardGameOverdraftIsNotPersisted(t *testing.T) {
 	}
 	rooms := casinotest.NewMemoryRoomRepository()
 	txProvider := database.NewTransactionProvider(db)
-	svc, err := casino.NewService(accounts, casino.WithEconomy(txtest.NewEconomy(t, characters, &inMemoryInvRepo{}, txProvider)), casino.WithCharacterRepository(characters), casino.WithTransactionProvider(txProvider), casino.WithRoomRepository(rooms))
+	svc, err := casino.NewService(accounts, casinotest.WithStubs(), casino.WithEconomy(txtest.NewEconomy(t, characters, &inMemoryInvRepo{}, txProvider)), casino.WithCharacterRepository(characters), casino.WithTransactionProvider(txProvider), casino.WithRoomRepository(rooms))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -276,7 +276,7 @@ func TestCasinoSlotMachineDatabaseIntegration(t *testing.T) {
 	}
 	txProvider := database.NewTransactionProvider(db)
 	svc, err := casino.NewService(
-		casinoRepo,
+		casinoRepo, casinotest.WithStubs(),
 		casino.WithEconomy(txtest.NewEconomy(t, charRepo, &inMemoryInvRepo{}, txProvider)),
 		casino.WithCharacterRepository(charRepo),
 		casino.WithTransactionProvider(txProvider),
@@ -340,7 +340,7 @@ func TestCasinoSlotMachine_ConcurrencyExploitPrevented(t *testing.T) {
 	}
 	txProvider := database.NewTransactionProvider(db)
 	svc, err := casino.NewService(
-		casinoRepo,
+		casinoRepo, casinotest.WithStubs(),
 		casino.WithEconomy(txtest.NewEconomy(t, charRepo, &inMemoryInvRepo{}, txProvider)),
 		casino.WithCharacterRepository(charRepo),
 		casino.WithTransactionProvider(txProvider),
@@ -438,7 +438,7 @@ func TestCasinoIndianPoker_ConcurrencyExploitPrevented(t *testing.T) {
 	}
 	txProvider := database.NewTransactionProvider(db)
 	svc, err := casino.NewService(
-		casinoRepo,
+		casinoRepo, casinotest.WithStubs(),
 		casino.WithEconomy(txtest.NewEconomy(t, charRepo, &inMemoryInvRepo{}, txProvider)),
 		casino.WithTransactionProvider(txProvider),
 		casino.WithCharacterRepository(charRepo),
@@ -559,7 +559,7 @@ func TestCasinoBulkEquipmentPrizeDepotDatabaseIntegration(t *testing.T) {
 	txProvider := database.NewTransactionProvider(db)
 
 	svc, err := casino.NewService(
-		casinoRepo,
+		casinoRepo, casinotest.WithStubs(),
 		casino.WithEconomy(txtest.NewEconomy(t, charRepo, &inMemoryInvRepo{}, txProvider)),
 		casino.WithTransactionProvider(txProvider),
 		casino.WithDepotRepository(depotRepo),
@@ -672,7 +672,7 @@ func TestExchangeGoldToCoins_RealDB_OverflowAndBoundary(t *testing.T) {
 	}
 	txProvider := database.NewTransactionProvider(db)
 	svc, err := casino.NewService(
-		casinoRepo,
+		casinoRepo, casinotest.WithStubs(),
 		casino.WithEconomy(txtest.NewEconomy(t, charRepo, &inMemoryInvRepo{}, txProvider)),
 		casino.WithTransactionProvider(txProvider),
 		casino.WithCharacterRepository(charRepo),

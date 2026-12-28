@@ -49,9 +49,6 @@ func (s *Service) PurgeIdleRooms(ctx context.Context) error {
 }
 
 func (s *Service) purgeIdleRooms(ctx context.Context, now time.Time) error {
-	if s.roomRepo == nil {
-		return errors.New("room repository is required")
-	}
 	cutoff := now.Add(-s.idle.Timeout)
 	ids, err := s.roomRepo.ListIdleRoomIDs(ctx, cutoff, idleRoomBatchSize)
 	if err != nil {
@@ -87,7 +84,7 @@ func (s *Service) purgeIdleRooms(ctx context.Context, now time.Time) error {
 			errs = append(errs, fmt.Errorf("purge casino room %s: %w", roomID, err), s.deferIdleRoom(ctx, roomID, cutoff))
 		}
 	}
-	if s.departures != nil && ctx.Err() == nil {
+	if ctx.Err() == nil {
 		if err := s.departures.RetireDepartures(ctx, s.idle.Retention(), retireBatchSize); err != nil {
 			errs = append(errs, fmt.Errorf("retire casino departures: %w", err))
 		}
@@ -124,14 +121,12 @@ func (s *Service) sleepIdleParticipants(ctx context.Context, members []RoomMembe
 			lastAction = member.JoinedAt
 		}
 		until := lastAction.Add(s.idle.Sleep)
-		if s.activity != nil {
-			lastSave, err := s.activity.LastSave(ctx, member.CharacterID)
-			if err != nil {
-				return err
-			}
-			if !lastSave.IsZero() {
-				until = lastSave.UTC().Add(s.idle.Sleep)
-			}
+		lastSave, err := s.activity.LastSave(ctx, member.CharacterID)
+		if err != nil {
+			return err
+		}
+		if !lastSave.IsZero() {
+			until = lastSave.UTC().Add(s.idle.Sleep)
 		}
 		if existing, ok := deadlines[member.CharacterID]; !ok || until.After(existing) {
 			deadlines[member.CharacterID] = until
@@ -140,12 +135,6 @@ func (s *Service) sleepIdleParticipants(ctx context.Context, members []RoomMembe
 	}
 	if len(ids) == 0 {
 		return nil
-	}
-	if s.charRepo == nil {
-		return errors.New("character repository is required")
-	}
-	if s.idleRoomSleep == nil {
-		return errors.New("idle room sleep writer is required")
 	}
 	return s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		return economy.LockInOrder(txCtx, ids, func(txCtx context.Context, id string) error {

@@ -38,11 +38,11 @@ func TestCharacterAdmission_StaleMappingRejoin(t *testing.T) {
 				accounts.accounts[actor] = casino.Account{CharacterID: actor, Coins: 500}
 			}
 			fault := &faultValkeyClient{Client: raw}
-			repo, err := casino.NewValkeyRoomRepository(fault, casino.WithValkeyCharacterRepository(chars))
+			repo, err := casino.NewValkeyRoomRepository(fault, chars)
 			if err != nil {
 				t.Fatal(err)
 			}
-			svc, err := casino.NewService(accounts, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(repo), casino.WithCharacterRepository(chars))
+			svc, err := casino.NewService(accounts, casinotest.WithStubs(), casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(repo), casino.WithCharacterRepository(chars))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -120,11 +120,11 @@ func TestCharacterAdmission_StaleMappingRejoin(t *testing.T) {
 				},
 			}
 			service := func(client *hookValkeyClient) *casino.Service {
-				r, err := casino.NewValkeyRoomRepository(client, casino.WithValkeyCharacterRepository(chars))
+				r, err := casino.NewValkeyRoomRepository(client, chars)
 				if err != nil {
 					t.Fatal(err)
 				}
-				s, err := casino.NewService(accounts, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(r), casino.WithCharacterRepository(chars))
+				s, err := casino.NewService(accounts, casinotest.WithStubs(), casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(r), casino.WithCharacterRepository(chars))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -202,12 +202,12 @@ func TestCharacterAdmission_ConcurrentCreateAndCancellation(t *testing.T) {
 	mover := prefix + "-m"
 	accounts := newMockPrizeCasinoRepo()
 	accounts.accounts[mover] = casino.Account{CharacterID: mover, Coins: 500}
-	repo, err := casino.NewValkeyRoomRepository(raw)
+	repo, err := casino.NewValkeyRoomRepository(raw, casinotest.Nameless{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	chars := &inMemoryCharRepo{chars: map[string]corecharacter.Character{mover: {ID: mover}}}
-	svc, err := casino.NewService(accounts, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(repo), casino.WithCharacterRepository(chars))
+	svc, err := casino.NewService(accounts, casinotest.WithStubs(), casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(repo), casino.WithCharacterRepository(chars))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -261,7 +261,7 @@ func TestCharacterAdmission_ConcurrentCreateAndCancellation(t *testing.T) {
 		}
 		return nil
 	}}
-	waitRepo, err := casino.NewValkeyRoomRepository(client)
+	waitRepo, err := casino.NewValkeyRoomRepository(client, casinotest.Nameless{})
 	if err != nil {
 		t.Fatal(err)
 	}

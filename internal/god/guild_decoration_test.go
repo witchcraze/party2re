@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/god"
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/godtest"
 )
 
 func TestGodGuildDecoration_MatchPromotion(t *testing.T) {
@@ -137,7 +138,7 @@ func newDecorationFixture(t *testing.T) decorationFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.wishes, err = god.NewService(f.chars, god.WithGuildRepository(f.guilds),
+	f.wishes, err = god.NewService(f.chars, godtest.WithStubs(), god.WithGuildRepository(f.guilds),
 		god.WithTransactionProvider(database.NewTransactionProvider(f.db)))
 	if err != nil {
 		t.Fatal(err)
@@ -275,7 +276,7 @@ func TestGodGuildDecoration_Rollback(t *testing.T) {
 			if stage != "decoration save" {
 				opts = append(opts, god.WithMemoryRecorder(func(context.Context, string, corecharacter.MemoryKind, string) error { return sentinel }))
 			}
-			wishes, err := god.NewService(f.chars, opts...)
+			wishes, err := god.NewService(f.chars, append([]god.Option{godtest.WithStubs()}, opts...)...)
 			if err != nil {
 				t.Fatal(err)
 			}
