@@ -22,7 +22,7 @@ func realPresenceTracker(t *testing.T) (*ValkeyPresenceTracker, valkey.Client) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tracker := NewValkeyPresenceTracker(client)
+	tracker := newTestTracker(t, client)
 	tracker.key += ":test:" + id.New()
 	t.Cleanup(func() {
 		if err := client.Do(context.Background(), client.B().Del().Key(tracker.key).Build()).Error(); err != nil {

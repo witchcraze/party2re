@@ -13,7 +13,6 @@ import (
 	"github.com/witchcraze/party2re/internal/alchemy"
 	"github.com/witchcraze/party2re/internal/battle"
 	"github.com/witchcraze/party2re/internal/boss"
-	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/contest"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
@@ -56,8 +55,8 @@ func TestRoomWiringRequiresValkey(t *testing.T) {
 	if combat, err := newCmbtServices(db, core, soc, econ, nil, nil); combat != nil || !errors.Is(err, pvp.ErrInvalidDependencies) {
 		t.Errorf("combat wiring error = %v, want missing PvP Valkey dependency", err)
 	}
-	if misc, err := newMiscServices(db, core, soc, econ, nil); misc != nil || !errors.Is(err, casino.ErrNilValkeyClient) {
-		t.Errorf("misc wiring error = %v, want missing Casino Valkey client", err)
+	if misc, err := newMiscServices(db, core, soc, econ, nil); misc != nil || !errors.Is(err, eventplaza.ErrNilDependency) {
+		t.Errorf("misc wiring error = %v, want missing Event Plaza Valkey client", err)
 	}
 }
 

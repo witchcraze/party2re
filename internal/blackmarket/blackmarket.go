@@ -262,17 +262,15 @@ func (s *Service) SacrificeItem(ctx context.Context, characterID string, itemIns
 			return err
 		}
 
-		var eq coreequipment.Equipment
-		if eq, err = s.equipRepo.FindByCharacterIDForUpdate(txCtx, characterID); err != nil {
+		eq, err := s.equipRepo.FindByCharacterIDForUpdate(txCtx, characterID)
+		if err != nil {
 			return err
 		}
 
 		// 3. Lock depot (Tier 5)
-		var dep depot.Depot
-		var depErr error
-		dep, depErr = depot.FindOrCreate(txCtx, s.depotRepo, char)
-		if depErr != nil {
-			return depErr
+		dep, err := depot.FindOrCreate(txCtx, s.depotRepo, char)
+		if err != nil {
+			return err
 		}
 
 		resolved, err := depot.ResolveItem(&inv, &dep, depot.QueryByInstanceID(itemInstanceID), depot.PriorityInventoryFirst)

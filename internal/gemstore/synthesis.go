@@ -42,13 +42,9 @@ func (s *Service) SynthesizeGem(ctx context.Context, characterID, recipeID strin
 			return err
 		}
 
-		var dep depot.Depot
-		d, err := s.depots.FindByCharacterIDForUpdate(txCtx, characterID)
+		dep, err := s.depots.FindByCharacterIDForUpdate(txCtx, characterID)
 		if err != nil && !errors.Is(err, depot.ErrNotFound) {
 			return err
-		}
-		if err == nil {
-			dep = d
 		}
 
 		box, err := s.getOrCreateGemBoxForUpdate(txCtx, char)
@@ -119,13 +115,9 @@ func (s *Service) AppraiseItem(ctx context.Context, characterID, itemInstanceOrD
 		}
 
 		// Legacy kantei reads only depot.cgi; hand slots are never appraised.
-		var dep depot.Depot
-		d, err := s.depots.FindByCharacterIDForUpdate(txCtx, characterID)
+		dep, err := s.depots.FindByCharacterIDForUpdate(txCtx, characterID)
 		if err != nil && !errors.Is(err, depot.ErrNotFound) {
 			return err
-		}
-		if err == nil {
-			dep = d
 		}
 
 		box, err := s.getOrCreateGemBoxForUpdate(txCtx, char)

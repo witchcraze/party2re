@@ -26,8 +26,11 @@ type ValkeyPresenceTracker struct {
 	retryLimit int
 }
 
-func NewValkeyPresenceTracker(client valkey.Client) *ValkeyPresenceTracker {
-	return &ValkeyPresenceTracker{client: client, key: ValkeyPresenceKey, retryLimit: defaultPresenceRetryLimit}
+func NewValkeyPresenceTracker(client valkey.Client) (*ValkeyPresenceTracker, error) {
+	if client == nil {
+		return nil, ErrNilDependency
+	}
+	return &ValkeyPresenceTracker{client: client, key: ValkeyPresenceKey, retryLimit: defaultPresenceRetryLimit}, nil
 }
 
 // Visit selects the merchant from the stored rows plus visitors, then cleans up.

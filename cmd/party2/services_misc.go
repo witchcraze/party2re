@@ -68,8 +68,12 @@ func newMiscServices(
 		return nil, err
 	}
 
+	plazaPresence, err := eventplaza.NewValkeyPresenceTracker(valkeyClient)
+	if err != nil {
+		return nil, err
+	}
 	eventplazaService, err := eventplaza.NewService(
-		eventplaza.NewValkeyPresenceTracker(valkeyClient),
+		plazaPresence,
 		func(ctx context.Context) (int, error) {
 			return soc.placeMembers.Count(ctx, placelog.Place{Kind: placelog.KindFacility, ID: "eventplaza"})
 		},

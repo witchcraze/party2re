@@ -25,7 +25,7 @@ func (m *mockClock) Now() time.Time {
 }
 
 func TestNewServiceRequiresDependencies(t *testing.T) {
-	tracker := NewValkeyPresenceTracker(newMockSortedSetStore().Client())
+	tracker := newTestTracker(t, newMockSortedSetStore().Client())
 	chars, invs, tx := newMemoryCharacterRepo(), newMemoryInventoryRepo(), WithTransactionProvider(noopTxProvider{})
 	if _, err := NewService(tracker, noVisitors, chars, invs, withStubs, tx); err != nil {
 		t.Fatal(err)
@@ -42,6 +42,9 @@ func TestNewServiceRequiresDependencies(t *testing.T) {
 		if _, err := build(); !errors.Is(err, ErrNilDependency) {
 			t.Errorf("without %s: err = %v, want %v", name, err, ErrNilDependency)
 		}
+	}
+	if _, err := NewValkeyPresenceTracker(nil); !errors.Is(err, ErrNilDependency) {
+		t.Errorf("tracker without client: err = %v, want %v", err, ErrNilDependency)
 	}
 }
 
@@ -257,7 +260,7 @@ func TestCatalogLoading_ParityWithLegacyCGI(t *testing.T) {
 func TestGoodsExcludeHelperQuestItems(t *testing.T) {
 	ctx := context.Background()
 	helper := &mockHelperProvider{activeIDs: []string{"item-081"}}
-	svc, err := NewService(NewValkeyPresenceTracker(newMockSortedSetStore().Client()),
+	svc, err := NewService(newTestTracker(t, newMockSortedSetStore().Client()),
 		func(context.Context) (int, error) { return Tier1Threshold, nil },
 		newMemoryCharacterRepo(), newMemoryInventoryRepo(), withStubs, WithHelperProvider(helper), WithTransactionProvider(noopTxProvider{}))
 	if err != nil {
@@ -279,7 +282,7 @@ func TestPurchaseBazaarItem_InventoryAndDepotRouting(t *testing.T) {
 	now := time.Date(2026, 9, 13, 12, 0, 0, 0, time.UTC)
 	clock := &mockClock{now: now}
 
-	tracker := NewValkeyPresenceTracker(newMockSortedSetStore().Client())
+	tracker := newTestTracker(t, newMockSortedSetStore().Client())
 
 	charRepo := newMemoryCharacterRepo()
 	invRepo := newMemoryInventoryRepo()
@@ -440,7 +443,7 @@ func TestPurchaseBazaarItem_RecordsAccessoryID(t *testing.T) {
 	now := time.Date(2026, 9, 13, 12, 0, 0, 0, time.UTC)
 	clock := &mockClock{now: now}
 
-	tracker := NewValkeyPresenceTracker(newMockSortedSetStore().Client())
+	tracker := newTestTracker(t, newMockSortedSetStore().Client())
 
 	charRepo := newMemoryCharacterRepo()
 	invRepo := newMemoryInventoryRepo()
@@ -521,7 +524,7 @@ func TestPurchaseBazaarItem_SingleReadAndLockOrder(t *testing.T) {
 
 	var locks []string
 	svc, err := NewService(
-		NewValkeyPresenceTracker(newMockSortedSetStore().Client()),
+		newTestTracker(t, newMockSortedSetStore().Client()),
 		func(context.Context) (int, error) { return Tier1Threshold, nil },
 		&lockTrackingCharRepo{memoryCharacterRepo: chars, locks: &locks},
 		&lockTrackingInvRepo{memoryInventoryRepo: invs, locks: &locks}, withStubs,
@@ -582,7 +585,7 @@ func TestPurchaseBazaarItem_RefusesWrongTierGoods(t *testing.T) {
 			charRepo := newMemoryCharacterRepo()
 			invRepo := newMemoryInventoryRepo()
 			charRepo.characters["hero"] = corecharacter.Character{ID: "hero", Name: "Hero", Money: 50000}
-			tracker := NewValkeyPresenceTracker(newMockSortedSetStore().Client())
+			tracker := newTestTracker(t, newMockSortedSetStore().Client())
 			svc, err := NewService(tracker, func(context.Context) (int, error) { return tc.visitors, nil }, charRepo, invRepo, withStubs, WithClock(&mockClock{now: now}), WithTransactionProvider(noopTxProvider{}))
 			if err != nil {
 				t.Fatal(err)
@@ -607,7 +610,7 @@ func TestPurchaseBazaarItem_RefusesWrongTierGoods(t *testing.T) {
 		charRepo := newMemoryCharacterRepo()
 		invRepo := newMemoryInventoryRepo()
 		charRepo.characters["hero"] = corecharacter.Character{ID: "hero", Name: "Hero", Money: 50000}
-		tracker := NewValkeyPresenceTracker(newMockSortedSetStore().Client())
+		tracker := newTestTracker(t, newMockSortedSetStore().Client())
 		for i := 0; i < Tier1Threshold; i++ {
 			if err := tracker.AppendCrowd(ctx, []Presence{{fmt.Sprint(i), now.Add(-PresenceWindow - time.Second)}}); err != nil {
 				t.Fatal(err)
@@ -636,7 +639,7 @@ func TestPurchaseBazaarItem_RegistersAllHeldItemsAndSkipsDepotDelivery(t *testin
 	ctx := context.Background()
 	now := time.Date(2026, 9, 13, 12, 0, 0, 0, time.UTC)
 	clock := &mockClock{now: now}
-	tracker := NewValkeyPresenceTracker(newMockSortedSetStore().Client())
+	tracker := newTestTracker(t, newMockSortedSetStore().Client())
 
 	charRepo := newMemoryCharacterRepo()
 	invRepo := newMemoryInventoryRepo()
