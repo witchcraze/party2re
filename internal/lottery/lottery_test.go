@@ -1359,6 +1359,9 @@ func TestNewService_RequiresDependencies(t *testing.T) {
 			t.Errorf("without %s: err = %v, want %v", name, err, lottery.ErrMissingDependency)
 		}
 	}
+	if _, err := lottery.NewService(nil, lotterytest.WithStubs()); !errors.Is(err, lottery.ErrMissingDependency) {
+		t.Errorf("without repository: err = %v, want %v", err, lottery.ErrMissingDependency)
+	}
 }
 
 func TestRaffleUsesInjectedItemDefinitionProvider(t *testing.T) {

@@ -251,7 +251,7 @@ func (s *Service) SettleContest(ctx context.Context, force bool) (SettlementResu
 		return nil
 	})
 	if err != nil {
-		if errors.Is(err, ErrContestNotReadyToSettle) && s.scheduler != nil {
+		if errors.Is(err, ErrContestNotReadyToSettle) {
 			if recErr := s.ReconcileSettlementSchedule(ctx); recErr != nil {
 				return SettlementResult{}, fmt.Errorf("reconcile settlement schedule: %w", recErr)
 			}

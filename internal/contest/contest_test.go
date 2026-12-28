@@ -1639,4 +1639,10 @@ func TestNewService_RequiresDependencies(t *testing.T) {
 			t.Errorf("without %s: err = %v, want %v", name, err, contest.ErrMissingDependency)
 		}
 	}
+	if _, err := contest.NewService(nil, newMockContestRepo(), contesttest.WithStubs()); !errors.Is(err, contest.ErrMissingDependency) {
+		t.Errorf("without characters: err = %v, want %v", err, contest.ErrMissingDependency)
+	}
+	if _, err := contest.NewService(newMockCharRepo(), nil, contesttest.WithStubs()); !errors.Is(err, contest.ErrMissingDependency) {
+		t.Errorf("without contests: err = %v, want %v", err, contest.ErrMissingDependency)
+	}
 }

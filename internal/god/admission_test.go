@@ -149,6 +149,9 @@ func TestNewService_RequiresDependencies(t *testing.T) {
 			t.Errorf("without %s: err = %v, want %v", name, err, god.ErrNilDependency)
 		}
 	}
+	if _, err := god.NewService(nil, godtest.WithStubs()); !errors.Is(err, god.ErrNilDependency) {
+		t.Errorf("without characters: err = %v, want %v", err, god.ErrNilDependency)
+	}
 }
 
 func TestGod_ForfeitVisit(t *testing.T) {

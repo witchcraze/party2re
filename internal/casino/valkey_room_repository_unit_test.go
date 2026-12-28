@@ -22,6 +22,9 @@ func TestValkeyRoomRepository_New(t *testing.T) {
 	}
 
 	client := valkeytest.NewMockClient()
+	if repo, err = casino.NewValkeyRoomRepository(client, nil); !errors.Is(err, casino.ErrMissingDependency) || repo != nil {
+		t.Fatalf("expected ErrMissingDependency without characters, got repo=%v, err=%v", repo, err)
+	}
 	repo, err = casino.NewValkeyRoomRepository(client, casinotest.Nameless{})
 	if err != nil || repo == nil {
 		t.Fatalf("expected valid repo, got repo=%v, err=%v", repo, err)

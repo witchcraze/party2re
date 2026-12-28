@@ -1144,6 +1144,25 @@ func TestTavern_NewService_RequiresDependencies(t *testing.T) {
 			t.Errorf("NewService = %v, want %v", err, want)
 		}
 	}
+	repo, chars, tx := newMockTavernRepo(), &mockCharRepo{}, &mockTxProvider{}
+	for want, build := range map[error]func() (*tavern.Service, error){
+		tavern.ErrNilCatalog: func() (*tavern.Service, error) {
+			return tavern.NewService(nil, repo, chars, tx, taverntest.WithStubs())
+		},
+		tavern.ErrNilRepository: func() (*tavern.Service, error) {
+			return tavern.NewService(catalog, nil, chars, tx, taverntest.WithStubs())
+		},
+		tavern.ErrNilCharacterRepository: func() (*tavern.Service, error) {
+			return tavern.NewService(catalog, repo, nil, tx, taverntest.WithStubs())
+		},
+		tavern.ErrNilTxProvider: func() (*tavern.Service, error) {
+			return tavern.NewService(catalog, repo, chars, nil, taverntest.WithStubs())
+		},
+	} {
+		if _, err := build(); !errors.Is(err, want) {
+			t.Errorf("NewService = %v, want %v", err, want)
+		}
+	}
 }
 
 func TestTavern_ExactBalanceAndOverdraft(t *testing.T) {

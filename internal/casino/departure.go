@@ -92,7 +92,7 @@ func (s *Service) publishDeparture(ctx context.Context, d Departure) error {
 	if err := s.roomRepo.PublishDeparture(ctx, d); err != nil {
 		return errors.Join(ErrDepartureRecovery, err)
 	}
-	if d.Kicked && !d.WaitUntil.IsZero() && s.actionWait != nil {
+	if d.Kicked && !d.WaitUntil.IsZero() {
 		if err := s.actionWait.ImposeActionWaitUntil(ctx, d.Member.CharacterID, d.WaitUntil); err != nil {
 			return errors.Join(ErrDepartureRecovery, err)
 		}
@@ -102,7 +102,7 @@ func (s *Service) publishDeparture(ctx context.Context, d Departure) error {
 		return errors.Join(ErrDepartureRecovery, err)
 	}
 	// Only the settling call writes the rows, even when the room lock lapsed.
-	if settled && d.Kicked && s.publishKick != nil {
+	if settled && d.Kicked {
 		s.publishKick(ctx, placelog.Kick{
 			Lobby:      placelog.CasinoLobbyPlace,
 			Room:       placelog.Place{Kind: placelog.KindCasinoRoom, ID: d.Detail.Room.ID},
@@ -341,7 +341,7 @@ func (s *Service) commitDeparture(ctx context.Context, d *Departure, addFatigue 
 					return err
 				}
 			}
-			if addFatigue && s.fullness != nil {
+			if addFatigue {
 				if err := s.fullness.ResetFullness(txCtx, characterID); err != nil {
 					return err
 				}

@@ -23,7 +23,7 @@ func (s *Service) executeUnderworldWish(
 	}
 	*tier++
 
-	if wishID == WishExpandDepot && s.depots != nil {
+	if wishID == WishExpandDepot {
 		dep, err := depot.FindOrCreate(ctx, s.depots, *char)
 		if err != nil {
 			return err

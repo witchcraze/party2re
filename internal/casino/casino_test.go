@@ -794,4 +794,7 @@ func TestNewService_RequiresDependencies(t *testing.T) {
 			t.Errorf("without %s: err = %v, want %v", name, err, casino.ErrMissingDependency)
 		}
 	}
+	if _, err := casino.NewService(nil, casinotest.WithStubs()); !errors.Is(err, casino.ErrMissingDependency) {
+		t.Errorf("without accounts: err = %v, want %v", err, casino.ErrMissingDependency)
+	}
 }
