@@ -394,8 +394,6 @@ func TestChangeJob_StalePreflight_ActiveJobMemoryUnderLock(t *testing.T) {
 			jobState.MasteredJobs = slices.DeleteFunc(jobState.MasteredJobs, func(id string) bool {
 				return id == "job-33" || id == "job-08"
 			})
-			delete(jobState.MasteredJobSP, "job-33")
-			delete(jobState.MasteredJobSP, "job-08")
 			jobRepo.state = jobState
 
 			// ChangeJob should evaluate preflight as clean (no JobMemory),

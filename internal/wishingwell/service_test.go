@@ -53,7 +53,7 @@ func TestWishingWell_StatusOf(t *testing.T) {
 		t.Errorf("expected CanExchange to be true")
 	}
 
-	char.JobMemory = &corecharacter.JobMemory{JobID: "job-02", SP: 5}
+	char.JobMemory = &corecharacter.JobMemory{Kind: corecharacter.JobMemoryKindPersistent, JobID: "job-02", SP: 5}
 	if s := wishingwell.StatusOf(char); s.CanExchange || !s.JobMemoryActive {
 		t.Errorf("expected exchange blocked by persistent JobMemory, got %+v", s)
 	}
@@ -173,7 +173,7 @@ func TestWishingWell_Exchange_Errors(t *testing.T) {
 	// 3. JobMemory persistent active
 	charMemory := char
 	charMemory.ID = "char-mem"
-	charMemory.JobMemory = &corecharacter.JobMemory{JobID: "job-01", SP: 10}
+	charMemory.JobMemory = &corecharacter.JobMemory{Kind: corecharacter.JobMemoryKindPersistent, JobID: "job-01", SP: 10}
 	repo.chars[charMemory.ID] = charMemory
 	_, err = svc.Exchange(context.Background(), wishingwell.ExchangeRequest{
 		CharacterID: charMemory.ID,

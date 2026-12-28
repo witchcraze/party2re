@@ -292,17 +292,17 @@ func TestOpenAPIGatewayResultConditions(t *testing.T) {
 			t.Fatal("accepted undocumented property on ContestResult")
 		}
 
-		jobNull := decodeGatewayFixture(t, `{"success":true,"action":"job_change","result":{"character":{"id":"hero","player_id":"p1","name":"Hero","job_id":"job-05","gender":"m","level":1,"experience":0,"money":0,"sp":0,"stats":{"max_hp":100,"max_mp":50,"hp":100,"mp":50,"attack":20,"defense":15,"agility":10}},"job":{"character_id":"hero","current_job_id":"job-05","mastered_jobs":null,"mastered_job_sp":null,"all_jobs_mastered":false},"message":"Heroよ、今日からお主は僧侶じゃ。腕を振るってこい！"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		jobNull := decodeGatewayFixture(t, `{"success":true,"action":"job_change","result":{"character":{"id":"hero","player_id":"p1","name":"Hero","job_id":"job-05","gender":"m","level":1,"experience":0,"money":0,"sp":0,"stats":{"max_hp":100,"max_mp":50,"hp":100,"mp":50,"attack":20,"defense":15,"agility":10}},"job":{"character_id":"hero","current_job_id":"job-05","mastered_jobs":null,"all_jobs_mastered":false},"message":"Heroよ、今日からお主は僧侶じゃ。腕を振るってこい！"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
 		if err := checkOpenAPIPayload(schemas, schema, jobNull); err != nil {
 			t.Fatalf("valid job_change result with null slices/maps: %v", err)
 		}
-		jobPopulated := decodeGatewayFixture(t, `{"success":true,"action":"job_change","result":{"character":{"id":"hero","player_id":"p1","name":"Hero","job_id":"job-05","gender":"m","level":1,"experience":0,"money":0,"sp":0,"stats":{"max_hp":100,"max_mp":50,"hp":100,"mp":50,"attack":20,"defense":15,"agility":10}},"job":{"character_id":"hero","current_job_id":"job-05","mastered_jobs":["job-01"],"mastered_job_sp":{"job-01":10},"recorded_job_sp":{"job-01":10},"all_jobs_mastered":false},"message":"Heroよ、今日からお主は僧侶じゃ。腕を振るってこい！"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		jobPopulated := decodeGatewayFixture(t, `{"success":true,"action":"job_change","result":{"character":{"id":"hero","player_id":"p1","name":"Hero","job_id":"job-05","gender":"m","level":1,"experience":0,"money":0,"sp":0,"stats":{"max_hp":100,"max_mp":50,"hp":100,"mp":50,"attack":20,"defense":15,"agility":10}},"job":{"character_id":"hero","current_job_id":"job-05","mastered_jobs":["job-01"],"recorded_job_sp":{"job-01":10},"all_jobs_mastered":false},"message":"Heroよ、今日からお主は僧侶じゃ。腕を振るってこい！"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
 		if err := checkOpenAPIPayload(schemas, schema, jobPopulated); err != nil {
 			t.Fatalf("valid job_change result with populated maps: %v", err)
 		}
-		jobPopulated["result"].(map[string]any)["job"].(map[string]any)["mastered_job_sp"] = map[string]any{"job-01": "bad"}
+		jobPopulated["result"].(map[string]any)["job"].(map[string]any)["recorded_job_sp"] = map[string]any{"job-01": "bad"}
 		if err := checkOpenAPIPayload(schemas, schema, jobPopulated); err == nil {
-			t.Fatal("accepted non-integer value in mastered_job_sp")
+			t.Fatal("accepted non-integer value in recorded_job_sp")
 		}
 	})
 

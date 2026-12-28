@@ -21,12 +21,6 @@ func WithJobPopularityTracker(tracker JobPopularityTracker) Option {
 	}
 }
 
-func WithSkillProvider(provider SkillProvider) Option {
-	return func(s *Service) {
-		s.skills = provider
-	}
-}
-
 // WithCostumeResetter sets the optional costume rental resetter on job change (goods.cgi:28).
 func WithCostumeResetter(c CostumeResetter) Option {
 	return func(s *Service) {

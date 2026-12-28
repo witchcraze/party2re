@@ -39,9 +39,6 @@ func TestChangeJobRecordsUnmasteredAndLatestMasteredPoints(t *testing.T) {
 		if err != nil || got.RecordedJobSP["job-01"] != sp || got.IsMastered("job-01") != (sp != 17) {
 			t.Fatal(got, err)
 		}
-		if sp != 17 && got.MasteredJobSP["job-01"] != sp {
-			t.Fatal(got)
-		}
 	}
 }
 
@@ -56,7 +53,7 @@ func TestChangeJobRestoresLatestMasteredSPAndNotStaleOrUnmastered(t *testing.T) 
 		t.Fatal(err)
 	}
 
-	// 1. Sequence: leave job-01 at 80 (masters it) -> job-02 -> job-01 -> leave at 120 -> job-02 -> job-03 -> re-enter job-01 (gets 120) -> leave at 20 -> job-02 -> job-03 -> re-enter job-01 (gets 20, still mastered).
+	// Sequence: leave job-01 at 80 (masters it) -> job-02 -> job-01 -> leave at 120 -> job-02 -> job-03 -> re-enter job-01 (gets 120) -> leave at 20 -> job-02 -> job-03 -> re-enter job-01 (gets 20, still mastered).
 	char := corecharacter.Character{
 		ID: "character-1", JobID: "job-01", Gender: "m", Level: 20, SP: 80,
 		Stats: corecharacter.Stats{MaxHP: 40, MaxMP: 20, HP: 40, MP: 20, Attack: 20, Defense: 20, Agility: 20},
@@ -99,7 +96,7 @@ func TestChangeJobRestoresLatestMasteredSPAndNotStaleOrUnmastered(t *testing.T) 
 		t.Fatalf("expected SP 80 when returning from old_job, got %d", c.SP)
 	}
 	_, st = stepChange(20, 120, "job-02")
-	if !st.IsMastered("job-01") || st.RecordedJobSP["job-01"] != 120 || st.MasteredJobSP["job-01"] != 120 {
+	if !st.IsMastered("job-01") || st.RecordedJobSP["job-01"] != 120 {
 		t.Fatalf("expected job-01 SP refreshed to 120, got %#v", st)
 	}
 
@@ -112,7 +109,7 @@ func TestChangeJobRestoresLatestMasteredSPAndNotStaleOrUnmastered(t *testing.T) 
 
 	// Spend SP down to 20 (below mastery threshold 80), leave to job-02 -> job-03 -> re-enter job-01 -> must restore 20 and keep mastery
 	_, st = stepChange(20, 20, "job-02")
-	if !st.IsMastered("job-01") || st.RecordedJobSP["job-01"] != 20 || st.MasteredJobSP["job-01"] != 20 {
+	if !st.IsMastered("job-01") || st.RecordedJobSP["job-01"] != 20 {
 		t.Fatalf("expected job-01 SP refreshed to 20 while retaining mastery, got %#v", st)
 	}
 	stepChange(20, 5, "job-03")
@@ -124,22 +121,6 @@ func TestChangeJobRestoresLatestMasteredSPAndNotStaleOrUnmastered(t *testing.T) 
 	c, _ = stepChange(20, 20, "job-02")
 	if c.SP != 0 {
 		t.Fatalf("expected unmastered job-02 (not OldJobID) to start at SP 0 on normal ChangeJob, got %d", c.SP)
-	}
-
-	// 2. Simulate FutureMemory save refreshing RecordedJobSP on a database reload where MasteredJobSP still holds stale 80:
-	// targetSP must prefer SavedSP (RecordedJobSP) over stale MasteredJobSP.
-	repo.value = corejob.CharacterJob{
-		CharacterID:   char.ID,
-		CurrentJobID:  "job-02",
-		MasteredJobs:  []string{"job-01"},
-		MasteredJobSP: map[string]int{"job-01": 80},
-		RecordedJobSP: map[string]int{"job-01": 20},
-	}
-	chars.char.JobID = "job-02"
-	chars.char.OldJobID = "job-03"
-	c, _ = stepChange(20, 10, "job-01")
-	if c.SP != 20 {
-		t.Fatalf("expected targetSP to use SavedSP (20) over stale MasteredJobSP (80), got %d", c.SP)
 	}
 }
 

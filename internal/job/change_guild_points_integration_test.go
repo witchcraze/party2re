@@ -181,8 +181,8 @@ func TestChangeJob_RealDatabase_GuildPointsRollbackAndCommit(t *testing.T) {
 			if sp, ok := loadedJob.SavedSP("job-01"); !ok || sp != 90 || !loadedJob.HasRecordedJob("job-01") {
 				t.Fatalf("expected recorded job-01 SP 90, got sp=%d ok=%v state=%+v", sp, ok, loadedJob)
 			}
-			if !loadedJob.IsMastered("job-01") || loadedJob.MasteredJobSP["job-01"] != 90 {
-				t.Fatalf("expected job-01 mastery with SP 90, got %+v", loadedJob)
+			if !loadedJob.IsMastered("job-01") {
+				t.Fatalf("expected job-01 mastery, got %+v", loadedJob)
 			}
 			if loadedInv.Quantity("item-027") != 0 {
 				t.Fatalf("expected item-027 consumed, got quantity %d", loadedInv.Quantity("item-027"))

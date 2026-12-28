@@ -248,7 +248,7 @@ func TestFutureMemory_ValidationAndErrors(t *testing.T) {
 
 	// Save & recall when character has JobMemory
 	charWithMemory := char
-	charWithMemory.JobMemory = &corecharacter.JobMemory{JobID: "job-02", SP: 10}
+	charWithMemory.JobMemory = &corecharacter.JobMemory{Kind: corecharacter.JobMemoryKindPersistent, JobID: "job-02", SP: 10}
 	charRepoMem := &testCharRepo{char: charWithMemory}
 	svcWithMem, _ := job.NewService(jobRepo, job.WithCharacterRepository(charRepoMem), job.WithFutureMemoryRepository(futureRepo),
 		job.WithEconomy(txtest.NewEconomy(t, charRepoMem, &testInventoryRepo{}, txtest.Passthrough{})))

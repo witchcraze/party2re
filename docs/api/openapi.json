@@ -13796,15 +13796,6 @@
           "current_job_id": {
             "type": "string"
           },
-          "mastered_job_sp": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "type": [
-              "object",
-              "null"
-            ]
-          },
           "mastered_jobs": {
             "items": {
               "type": "string"
@@ -13825,7 +13816,6 @@
           "character_id",
           "current_job_id",
           "mastered_jobs",
-          "mastered_job_sp",
           "all_jobs_mastered"
         ],
         "type": "object"

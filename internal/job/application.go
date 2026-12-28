@@ -11,7 +11,6 @@ import (
 	coreequipment "github.com/witchcraze/party2re/internal/core/equipment"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
-	"github.com/witchcraze/party2re/internal/core/skill"
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/notification"
 )
@@ -37,10 +36,6 @@ type EquipmentRepository interface {
 	FindByCharacterID(ctx context.Context, characterID string) (coreequipment.Equipment, error)
 	FindByCharacterIDForUpdate(ctx context.Context, characterID string) (coreequipment.Equipment, error)
 	Save(ctx context.Context, value coreequipment.Equipment) error
-}
-
-type SkillProvider interface {
-	SkillsForJob(jobID string) []skill.Definition
 }
 
 // GuildPointAwarder defines optional guild point award operations (job_change.cgi:195).
@@ -74,7 +69,6 @@ type Service struct {
 	characters     CharacterRepository
 	inventories    InventoryRepository
 	economy        *economy.Service
-	skills         SkillProvider
 	news           notification.Publisher
 	futureMemories FutureMemoryRepository
 	guildPoints    GuildPointAwarder
@@ -248,14 +242,4 @@ func targetSP(state corejob.CharacterJob, char corecharacter.Character, targetID
 		}
 	}
 	return 0
-}
-
-func (s *Service) masterySP(def corejob.Definition) int {
-	if s.skills != nil {
-		skills := s.skills.SkillsForJob(def.ID)
-		if len(skills) > 0 {
-			return skills[len(skills)-1].RequiredSP
-		}
-	}
-	return def.MasterySP
 }

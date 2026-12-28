@@ -7,13 +7,11 @@ import (
 	"slices"
 	"testing"
 
-	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreequipment "github.com/witchcraze/party2re/internal/core/equipment"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
-	"github.com/witchcraze/party2re/internal/core/skill"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -153,12 +151,6 @@ func (c *charRepoStub) Update(_ context.Context, char corecharacter.Character) e
 
 type inventoryRepoStub struct {
 	inventory coreinventory.Inventory
-}
-
-type skillProviderStub map[string][]skill.Definition
-
-func (s skillProviderStub) SkillsForJob(jobID string) []skill.Definition {
-	return s[jobID]
 }
 
 func (r *inventoryRepoStub) FindByCharacterID(_ context.Context, _ string) (coreinventory.Inventory, error) {
@@ -405,8 +397,7 @@ func TestServiceExchangeJobRestoresRememberedPair(t *testing.T) {
 	state, _ := corejob.NewCharacterJob(char.ID, char.JobID)
 	state.Master("job-03")
 	state.Master("job-04")
-	state.MasteredJobSP["job-03"] = 20
-	state.MasteredJobSP["job-04"] = 30
+	state.RecordedJobSP = map[string]int{"job-03": 20, "job-04": 30}
 	repo := &repositoryStub{value: state}
 	charRepo := &charRepoStub{char: char}
 	inventory, _ := coreinventory.New(char.ID)
@@ -549,39 +540,6 @@ func TestServiceRestoreActiveJob(t *testing.T) {
 	err = svcSaveErr.RestoreActiveJob(ctx, "character-1", "job-05")
 	if !errors.Is(err, saveErr) {
 		t.Fatalf("expected saveErr, got %v", err)
-	}
-}
-
-func TestServiceMasteryUsesFinalSkillSPInsteadOfLevel(t *testing.T) {
-	ctx := context.Background()
-	char := corecharacter.Character{ID: "character-1", JobID: "mage", Level: 20, SP: 6, Gender: corecharacter.GenderMale}
-	state, _ := corejob.NewCharacterJob(char.ID, char.JobID)
-	repo := &repositoryStub{value: state}
-	charRepo := &charRepoStub{char: char}
-	catalog, _ := corejob.NewCatalog([]corejob.Definition{
-		{ID: "mage", Name: "Mage", CMPTier: 1, MasterySP: 80},
-		{ID: "warrior", Name: "Warrior", CMPTier: 1, MasterySP: 80},
-	})
-	skills := skillProviderStub{"mage": {
-		{ID: "first", RequiredSP: 2, Effect: corebattle.Effect{Kind: "damage"}},
-		{ID: "final", RequiredSP: 7, Effect: corebattle.Effect{Kind: "damage"}},
-	}}
-	svc, _ := NewService(repo, WithCatalog(catalog), WithCharacterRepository(charRepo), WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t), WithSkillProvider(skills))
-
-	// Level 20 >= 7, but SP 6 < final skill RequiredSP 7 -> must not master mage.
-	if _, got, err := svc.ChangeJob(ctx, char.ID, "warrior"); err != nil || got.IsMastered("mage") {
-		t.Fatalf("SP 6 should not master mage: err=%v, state=%#v", err, got)
-	}
-
-	// Return to mage and depart with SP 7 (< MasterySP 80, == final skill RequiredSP 7) -> masters mage.
-	charRepo.char.Level = 20
-	if _, _, err := svc.ChangeJob(ctx, char.ID, "mage"); err != nil {
-		t.Fatal(err)
-	}
-	charRepo.char.Level = 20
-	charRepo.char.SP = 7
-	if _, got, err := svc.ChangeJob(ctx, char.ID, "warrior"); err != nil || !got.IsMastered("mage") {
-		t.Fatalf("SP 7 should master mage via final skill SP: err=%v, state=%#v", err, got)
 	}
 }
 

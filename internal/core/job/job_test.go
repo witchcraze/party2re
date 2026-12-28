@@ -185,9 +185,6 @@ func TestCharacterJob_Master(t *testing.T) {
 		if len(c.MasteredJobs) != 1 || c.MasteredJobs[0] != "job-02" {
 			t.Fatalf("expected [job-02], got %v", c.MasteredJobs)
 		}
-		if c.MasteredJobSP == nil {
-			t.Fatal("expected MasteredJobSP map to be initialized")
-		}
 	})
 
 	t.Run("prevents duplicate job mastery", func(t *testing.T) {

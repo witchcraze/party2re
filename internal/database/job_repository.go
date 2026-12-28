@@ -36,14 +36,10 @@ func (r *CharacterJobRepository) Save(ctx context.Context, value corejob.Charact
 			return err
 		}
 		for _, jobID := range value.MasteredJobs {
-			masteredSP := 0
-			if value.MasteredJobSP != nil {
-				masteredSP = value.MasteredJobSP[jobID]
-			}
 			if _, err := executor.ExecContext(txCtx, `
-				INSERT INTO character_job_masteries (character_id, job_id, mastered_sp)
-				VALUES (?, ?, ?)
-			`, value.CharacterID, jobID, masteredSP); err != nil {
+				INSERT INTO character_job_masteries (character_id, job_id)
+				VALUES (?, ?)
+			`, value.CharacterID, jobID); err != nil {
 				return err
 			}
 		}
@@ -66,7 +62,7 @@ func (r *CharacterJobRepository) FindByCharacterID(ctx context.Context, characte
 		return corejob.CharacterJob{}, err
 	}
 	masteryRows, err := executor.QueryContext(ctx, `
-		SELECT job_id, mastered_sp
+		SELECT job_id
 		FROM character_job_masteries
 		WHERE character_id = ?
 		ORDER BY job_id
@@ -77,15 +73,10 @@ func (r *CharacterJobRepository) FindByCharacterID(ctx context.Context, characte
 	defer masteryRows.Close()
 	for masteryRows.Next() {
 		var jobID string
-		var masteredSP int
-		if err := masteryRows.Scan(&jobID, &masteredSP); err != nil {
+		if err := masteryRows.Scan(&jobID); err != nil {
 			return corejob.CharacterJob{}, err
 		}
 		value.MasteredJobs = append(value.MasteredJobs, jobID)
-		if value.MasteredJobSP == nil {
-			value.MasteredJobSP = make(map[string]int)
-		}
-		value.MasteredJobSP[jobID] = masteredSP
 	}
 	if err := masteryRows.Err(); err != nil {
 		return corejob.CharacterJob{}, err

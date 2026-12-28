@@ -86,12 +86,8 @@ func scanCharacterRow(scanner rowScanner) (corecharacter.Character, error) {
 		value.Color = corecharacter.DefaultColor
 	}
 	if memoryJobID != "" {
-		kind := corecharacter.JobMemoryKindPersistent
-		if memoryKind == string(corecharacter.JobMemoryKindTemporary) {
-			kind = corecharacter.JobMemoryKindTemporary
-		}
 		value.JobMemory = &corecharacter.JobMemory{
-			Kind:     kind,
+			Kind:     corecharacter.JobMemoryKind(memoryKind),
 			JobID:    memoryJobID,
 			SP:       memorySP,
 			OldJobID: memoryOldJobID,
@@ -108,14 +104,10 @@ func scanCharacterRow(scanner rowScanner) (corecharacter.Character, error) {
 // storedJobMemory gives the column values for memory; none is stored as an
 // empty job ID.
 func storedJobMemory(memory *corecharacter.JobMemory) corecharacter.JobMemory {
-	var stored corecharacter.JobMemory
-	if memory != nil {
-		stored = *memory
+	if memory == nil {
+		return corecharacter.JobMemory{Kind: corecharacter.JobMemoryKindPersistent}
 	}
-	if stored.Kind == "" {
-		stored.Kind = corecharacter.JobMemoryKindPersistent
-	}
-	return stored
+	return *memory
 }
 
 // executeCharacterUpdate runs the standard UPDATE characters query with full state persistence.

@@ -84,22 +84,14 @@ func (s *Service) GetJobMastery(ctx context.Context, characterID string) (Charac
 			continue
 		}
 
-		masterSP := s.masterySP(def)
-
 		var status JobStatus
-		var currentSP int
+		currentSP, saved := jobState.SavedSP(def.ID)
 
 		if jobState.IsMastered(def.ID) {
 			status = JobStatusMastered
-			if sp, ok := jobState.SavedSP(def.ID); ok {
-				currentSP = sp
-			} else {
-				currentSP = masterSP
-			}
 			masteredCount++
-		} else if sp, ok := jobState.SavedSP(def.ID); ok {
+		} else if saved {
 			status = JobStatusLearning
-			currentSP = sp
 			learningCount++
 		} else {
 			status = JobStatusUnlearned
@@ -111,7 +103,7 @@ func (s *Service) GetJobMastery(ctx context.Context, characterID string) (Charac
 			JobName:   def.Name,
 			Status:    status,
 			CurrentSP: currentSP,
-			MasterSP:  masterSP,
+			MasterSP:  def.MasterySP,
 		})
 	}
 

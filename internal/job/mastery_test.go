@@ -256,8 +256,7 @@ func TestGetJobMastery(t *testing.T) {
 		CharacterID:   "char-3",
 		CurrentJobID:  "job-01",
 		MasteredJobs:  []string{"job-01"},
-		MasteredJobSP: map[string]int{"job-01": 80},
-		RecordedJobSP: map[string]int{"job-03": 0, "job-02": 15},
+		RecordedJobSP: map[string]int{"job-01": 80, "job-03": 0, "job-02": 15},
 	}
 	mastery, err = svc.GetJobMastery(ctx, "char-3")
 	if err != nil {
@@ -489,8 +488,8 @@ func TestGetJobMastery_PersistedJobRecordsAndZeroSP(t *testing.T) {
 	if err := jobState.RecordJobSP("job-02", 17); err != nil {
 		t.Fatal(err)
 	}
-	// 3. job-07: mastered without saved SP (legacy fallback)
-	jobState.MasteredJobs = append(jobState.MasteredJobs, "job-07")
+	// 3. job-07: mastery alone, which saves its SP
+	jobState.RecordMastery("job-07", 95, 80)
 
 	jobRepo.data[charID] = jobState
 
@@ -533,10 +532,10 @@ func TestGetJobMastery_PersistedJobRecordsAndZeroSP(t *testing.T) {
 		t.Errorf("job-04: expected unlearned / SP 0, got %s / SP %d", j04.Status, j04.CurrentSP)
 	}
 
-	// job-07: mastered without saved SP falls back to masterSP
+	// job-07: mastered, SP of the mastery itself
 	j07 := findProgress("job-07")
-	if j07.Status != job.JobStatusMastered || j07.CurrentSP != j07.MasterSP {
-		t.Errorf("job-07: expected mastered / SP %d, got %s / SP %d", j07.MasterSP, j07.Status, j07.CurrentSP)
+	if j07.Status != job.JobStatusMastered || j07.CurrentSP != 95 {
+		t.Errorf("job-07: expected mastered / SP 95, got %s / SP %d", j07.Status, j07.CurrentSP)
 	}
 
 	// Check counts: mastered = 2 (job-01, job-07), learning = 1 (job-02)

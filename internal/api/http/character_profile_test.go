@@ -32,7 +32,7 @@ func TestCharacterProfilePublicProjection(t *testing.T) {
 					Money: 81234567, Deposit: 92345678901, Crystal: 734567,
 					SmallMedals: 62345, PendingWake: true,
 					Stats:    corecharacter.Stats{HP: 512, Attack: 234},
-					OldJobID: "private-old-job", JobMemory: &corecharacter.JobMemory{JobID: "private-memory-job"},
+					OldJobID: "private-old-job", JobMemory: &corecharacter.JobMemory{Kind: corecharacter.JobMemoryKindPersistent, JobID: "private-memory-job"},
 				},
 				Profile: character.Profile{
 					CharacterID: "private-character-id", UpdatedAt: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
