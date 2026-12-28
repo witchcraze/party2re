@@ -9,12 +9,6 @@ const (
 	TargetScopeSelf        = "self"
 )
 
-// Action kinds supported by the battle engine.
-const (
-	ActionKindAttack = "attack"
-	ActionKindHeal   = "heal"
-)
-
 // StatusEffect represents a status ailment affliction during combat resolution.
 type StatusEffect string
 

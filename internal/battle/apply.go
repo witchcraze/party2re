@@ -13,7 +13,6 @@ import (
 	coreequipment "github.com/witchcraze/party2re/internal/core/equipment"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
-	"github.com/witchcraze/party2re/internal/core/progression"
 	"github.com/witchcraze/party2re/internal/economy"
 )
 
@@ -39,7 +38,6 @@ type ApplyPostBattleResponse struct {
 	GainedExperience  map[string]int
 	GainedGold        map[string]int
 	GainedCrystals    map[string]int
-	LevelUpResults    map[string]progression.LevelUpResult
 	InventoryDrops    map[string][]coreitem.Instance
 	DepotDeliveries   map[string][]coreitem.Instance
 	LostDrops         map[string][]coreitem.Instance
@@ -121,7 +119,7 @@ func (s *Service) applySingleCharacterWithRunner(ctx context.Context, charID str
 			if req.BattleResult.Outcome == corebattle.OutcomeWin {
 				charDrops = req.RecipientDrops[charID]
 			}
-			gainedGold, gainedEXP, gainedCrystals, lvlRes, invDrops, depotDrops, err := s.applyRewardsForCharacter(
+			gainedGold, gainedEXP, gainedCrystals, invDrops, depotDrops, err := s.applyRewardsForCharacter(
 				tc.Context,
 				&tc.Character,
 				&tc.Inventory,
@@ -137,7 +135,6 @@ func (s *Service) applySingleCharacterWithRunner(ctx context.Context, charID str
 			resp.GainedGold[charID] = gainedGold
 			resp.GainedExperience[charID] = gainedEXP
 			resp.GainedCrystals[charID] = gainedCrystals
-			resp.LevelUpResults[charID] = lvlRes
 			resp.InventoryDrops[charID] = invDrops
 
 			// Deliver overflow drops to Depot (Rank 5)
@@ -242,7 +239,7 @@ func (s *Service) applyMultiCharacterWithProvider(ctx context.Context, sortedIDs
 				if req.BattleResult.Outcome == corebattle.OutcomeWin {
 					charDrops = req.RecipientDrops[id]
 				}
-				gainedGold, gainedEXP, gainedCrystals, lvlRes, invDrops, depotDrops, err := s.applyRewardsForCharacter(
+				gainedGold, gainedEXP, gainedCrystals, invDrops, depotDrops, err := s.applyRewardsForCharacter(
 					txCtx,
 					&char,
 					&inv,
@@ -258,7 +255,6 @@ func (s *Service) applyMultiCharacterWithProvider(ctx context.Context, sortedIDs
 				resp.GainedGold[id] = gainedGold
 				resp.GainedExperience[id] = gainedEXP
 				resp.GainedCrystals[id] = gainedCrystals
-				resp.LevelUpResults[id] = lvlRes
 				resp.InventoryDrops[id] = invDrops
 				if len(depotDrops) > 0 {
 					pendingDepotDeliveries[id] = append(pendingDepotDeliveries[id], depotDrops...)
@@ -357,7 +353,6 @@ func newApplyPostBattleResponse() ApplyPostBattleResponse {
 		GainedExperience:  make(map[string]int),
 		GainedGold:        make(map[string]int),
 		GainedCrystals:    make(map[string]int),
-		LevelUpResults:    make(map[string]progression.LevelUpResult),
 		InventoryDrops:    make(map[string][]coreitem.Instance),
 		DepotDeliveries:   make(map[string][]coreitem.Instance),
 		LostDrops:         make(map[string][]coreitem.Instance),

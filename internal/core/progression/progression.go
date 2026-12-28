@@ -7,7 +7,6 @@ import (
 	"github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/core/random"
-	"github.com/witchcraze/party2re/internal/core/skill"
 )
 
 const (
@@ -77,31 +76,19 @@ func ApplyHappySeed(value *character.Character) error {
 	return nil
 }
 
-// LevelUpResult holds the outcome of a level-up event.
-type LevelUpResult struct {
-	// LevelsGained is the number of levels gained.
-	LevelsGained int
-	// NewlyLearnedSkillIDs contains the IDs of skills learned by SP threshold
-	// during this experience application (SP == skill.RequiredSP).
-	NewlyLearnedSkillIDs []string
-}
-
 // ApplyExperienceOptions configures optional level-up behaviour.
 type ApplyExperienceOptions struct {
 	// HasSkillOrb indicates the character carries item 157 (スキルの宝珠),
 	// which grants a 25% chance of an additional SP on each level-up.
 	HasSkillOrb bool
-	// JobSkills is the ordered list of skill definitions for the character's
-	// current job, used to detect SP-threshold skill learning.
-	JobSkills []skill.Definition
 	// StatOrbItems contains the stat orb item IDs currently carried by the character.
 	StatOrbItems map[string]bool
 }
 
 // ApplyExperienceWithJobFull is the canonical implementation: awards experience,
-// increments SP on each level-up (with 25% bonus for item 157), detects
-// SP-threshold skill learning, and applies job stat growth.
-func ApplyExperienceWithJobFull(value *character.Character, amount int, definition job.Definition, rng random.Generator, opts ApplyExperienceOptions) (LevelUpResult, error) {
+// increments SP on each level-up (with 25% bonus for item 157) and applies job
+// stat growth.
+func ApplyExperienceWithJobFull(value *character.Character, amount int, definition job.Definition, rng random.Generator, opts ApplyExperienceOptions) error {
 	return applyExperience(value, amount, definition, rng, opts, nil)
 }
 
@@ -125,7 +112,7 @@ func ApplyStockLevels(value *character.Character, definition job.Definition, rng
 	next := *value
 	stock := stockLevels{single: single}
 	opts := ApplyExperienceOptions{HasSkillOrb: held == "item-157", StatOrbItems: map[string]bool{held: true}}
-	if _, err := applyExperience(&next, 0, definition, rng, opts, &stock); err != nil {
+	if err := applyExperience(&next, 0, definition, rng, opts, &stock); err != nil {
 		return LevelGrowth{}, err
 	}
 	if len(stock.Levels) > 0 {
@@ -175,28 +162,27 @@ type stockLevels struct {
 	single bool
 }
 
-func applyExperience(value *character.Character, amount int, definition job.Definition, rng random.Generator, opts ApplyExperienceOptions, stock *stockLevels) (LevelUpResult, error) {
+func applyExperience(value *character.Character, amount int, definition job.Definition, rng random.Generator, opts ApplyExperienceOptions, stock *stockLevels) error {
 	if value == nil {
-		return LevelUpResult{}, ErrNilCharacter
+		return ErrNilCharacter
 	}
 	if amount < 0 {
-		return LevelUpResult{}, ErrInvalidExperience
+		return ErrInvalidExperience
 	}
 	maxLvl := MaxLevelForCharacter(value)
 	if value.Level < character.InitialLevel || value.Level > maxLvl {
-		return LevelUpResult{}, ErrInvalidCharacterLevel
+		return ErrInvalidCharacterLevel
 	}
 	if definition.ID != "" && rng == nil {
-		return LevelUpResult{}, ErrInvalidGrowth
+		return ErrInvalidGrowth
 	}
 
 	value.Experience += amount
 	startingSP := value.SP
-	var result LevelUpResult
 	for value.Level < maxLvl {
 		threshold, err := ExperienceForNextLevelWithMax(value.Level, maxLvl)
 		if err != nil {
-			return result, err
+			return err
 		}
 		if value.Experience < threshold {
 			break
@@ -214,19 +200,12 @@ func applyExperience(value *character.Character, amount int, definition job.Defi
 			}
 		}
 
-		// SP-based skill learning: trigger when SP == skill.RequiredSP (旧CGI: $skills[$i][0] eq $m{sp})
-		for _, sk := range opts.JobSkills {
-			if value.SP == sk.RequiredSP {
-				result.NewlyLearnedSkillIDs = append(result.NewlyLearnedSkillIDs, sk.ID)
-			}
-		}
-
 		if definition.ID != "" {
 			// The fractional job-49 growth is read at CGI data load (party.cgi:12–13).
 			spGrowth := float64(startingSP) * .02
 			growth, err := rollGrowth(definition, spGrowth, rng, opts.StatOrbItems)
 			if err != nil {
-				return result, err
+				return err
 			}
 			value.Stats.MaxHP += growth.MaxHP
 			value.Stats.MaxMP += growth.MaxMP
@@ -239,12 +218,11 @@ func applyExperience(value *character.Character, amount int, definition job.Defi
 				stock.Levels = append(stock.Levels, growth)
 			}
 		}
-		result.LevelsGained++
 		if stock != nil && stock.single {
 			break
 		}
 	}
-	return result, nil
+	return nil
 }
 
 func rollGrowth(definition job.Definition, spGrowth float64, rng random.Generator, statOrbItems map[string]bool) (character.Stats, error) {

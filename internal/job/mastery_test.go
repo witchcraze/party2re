@@ -674,13 +674,13 @@ func TestJobMasteryThresholds_PriestAndMagePreserveLegacyRequirements(t *testing
 	}
 
 	// 1. Priest (job-05) requires SP 100 (jobs.json mastery_sp).
-	// Representative skill heal-30 has RequiredSP: 6; mastery must NOT regress to SP 6.
+	// Skill heal-30 has RequiredSP: 6; mastery must NOT regress to SP 6.
 	charRepo.data["priest-test"] = corecharacter.Character{
 		ID:     "priest-test",
 		Name:   "PriestTest",
 		JobID:  "job-05",
 		Level:  20,
-		SP:     6, // equal to representative skill heal-30 RequiredSP
+		SP:     6, // equal to skill heal-30 RequiredSP
 		Gender: corecharacter.GenderMale,
 	}
 	mastery, err := svc.GetJobMastery(ctx, "priest-test")
@@ -715,13 +715,13 @@ func TestJobMasteryThresholds_PriestAndMagePreserveLegacyRequirements(t *testing
 	}
 
 	// 2. Mage (job-06) requires SP 90 (jobs.json mastery_sp).
-	// Representative skill magic-wave-25 has RequiredSP: 8; mastery must NOT regress to SP 8.
+	// Skill magic-wave-25 has RequiredSP: 8; mastery must NOT regress to SP 8.
 	charRepo.data["mage-test"] = corecharacter.Character{
 		ID:     "mage-test",
 		Name:   "MageTest",
 		JobID:  "job-06",
 		Level:  20,
-		SP:     8, // equal to representative skill magic-wave-25 RequiredSP
+		SP:     8, // equal to skill magic-wave-25 RequiredSP
 		Gender: corecharacter.GenderMale,
 	}
 	mastery, err = svc.GetJobMastery(ctx, "mage-test")

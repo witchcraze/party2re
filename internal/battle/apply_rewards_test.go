@@ -595,7 +595,7 @@ func TestApplyPostBattleResult_ActiveItemOrbModifiers(t *testing.T) {
 			equip.Slots[coreitem.SlotAccessory] = lifeOrb.ID
 			_ = equipRepo.Save(ctx, equip)
 
-			resp, err := svc.ApplyPostBattleResult(ctx, battle.ApplyPostBattleRequest{
+			_, err := svc.ApplyPostBattleResult(ctx, battle.ApplyPostBattleRequest{
 				CharacterIDs: []string{char.ID},
 				BattleResult: corebattle.PartyBattleResult{
 					Outcome:     corebattle.OutcomeWin,
@@ -606,12 +606,9 @@ func TestApplyPostBattleResult_ActiveItemOrbModifiers(t *testing.T) {
 			if err != nil {
 				t.Fatalf("ApplyPostBattleResult failed: %v", err)
 			}
-			if resp.LevelUpResults[char.ID].LevelsGained != 1 {
-				t.Fatalf("LevelsGained = %d, want 1", resp.LevelUpResults[char.ID].LevelsGained)
-			}
 			updated, _ := charRepo.FindByID(ctx, char.ID)
-			if updated.SP != 1 {
-				t.Fatalf("SP = %d, want 1", updated.SP)
+			if updated.Level != 2 || updated.SP != 1 {
+				t.Fatalf("level = %d, SP = %d, want 2, 1", updated.Level, updated.SP)
 			}
 			// MaxHP: 30 + (4 + 1) = 35; Attack: 6 + 2 = 8.
 			want := corecharacter.Stats{MaxHP: 35, HP: 30, MaxMP: 8, MP: 6, Attack: 8, Defense: 8, Agility: 8}

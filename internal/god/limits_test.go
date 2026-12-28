@@ -76,9 +76,9 @@ func TestGod_RestoreLevelLimitNormalizesBeforeSaving(t *testing.T) {
 			if stored != want || res.Character != want {
 				t.Fatalf("stored=%+v result=%+v, want %+v", stored, res.Character, want)
 			}
-			gained, err := progression.ApplyExperienceWithJobFull(&stored, 1, job.Definition{}, zeroGrowthRandom{}, progression.ApplyExperienceOptions{})
-			if err != nil || gained.LevelsGained != 99-want.Level || stored.Level != 99 || stored.Experience != c.Experience+1 {
-				t.Fatalf("experience after restore: character=%+v gained=%+v err=%v", stored, gained, err)
+			err = progression.ApplyExperienceWithJobFull(&stored, 1, job.Definition{}, zeroGrowthRandom{}, progression.ApplyExperienceOptions{})
+			if err != nil || stored.Level != 99 || stored.Experience != c.Experience+1 {
+				t.Fatalf("experience after restore: character=%+v err=%v", stored, err)
 			}
 		})
 	}
@@ -142,8 +142,8 @@ func TestGod_LimitBreakGrowsBeyondNormalStatCapAtLevel100(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := progression.ApplyExperienceWithJobFull(&stored, 10, job.Definition{ID: "job-01"}, zeroGrowthRandom{}, progression.ApplyExperienceOptions{})
-	if err != nil || result.LevelsGained != 1 || stored.Level != 100 || stored.Stats.MaxHP != 1000 || stored.Stats.HP != 100 || stored.Stats.MP != 50 {
-		t.Fatalf("growth after limit break: character=%+v result=%+v err=%v", stored, result, err)
+	err = progression.ApplyExperienceWithJobFull(&stored, 10, job.Definition{ID: "job-01"}, zeroGrowthRandom{}, progression.ApplyExperienceOptions{})
+	if err != nil || stored.Level != 100 || stored.Stats.MaxHP != 1000 || stored.Stats.HP != 100 || stored.Stats.MP != 50 {
+		t.Fatalf("growth after limit break: character=%+v err=%v", stored, err)
 	}
 }
