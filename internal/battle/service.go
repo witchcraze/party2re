@@ -12,7 +12,6 @@ import (
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/core/random"
-	"github.com/witchcraze/party2re/internal/core/skill"
 	"github.com/witchcraze/party2re/internal/customskill"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/economy"
@@ -59,11 +58,6 @@ type CustomSkillRepository interface {
 	FindCustomSkill(ctx context.Context, characterID string) (*customskill.CustomSkill, error)
 }
 
-// SkillProvider defines access to job skills.
-type SkillProvider interface {
-	SkillsForJob(jobID string) []skill.Definition
-}
-
 // TransactionProvider executes a callback within an ambient or new transaction.
 type TransactionProvider interface {
 	RunInTx(ctx context.Context, fn func(ctx context.Context) error) error
@@ -82,7 +76,6 @@ type Service struct {
 	equipRepo          EquipmentRepository
 	depotRepo          DepotRepository
 	jobProvider        job.DefinitionProvider
-	skillProvider      SkillProvider
 	customSkills       CustomSkillRepository
 	jobHistory         JobHistoryRepository
 	appearances        AppearanceProvider
@@ -132,13 +125,6 @@ func WithDepotRepository(repo DepotRepository) Option {
 func WithJobDefinitionProvider(provider job.DefinitionProvider) Option {
 	return func(s *Service) {
 		s.jobProvider = provider
-	}
-}
-
-// WithSkillProvider sets the job skill provider.
-func WithSkillProvider(provider SkillProvider) Option {
-	return func(s *Service) {
-		s.skillProvider = provider
 	}
 }
 

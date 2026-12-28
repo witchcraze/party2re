@@ -9,7 +9,7 @@ import (
 
 func TestBasicMagicEveryPositionSealGuard(t *testing.T) {
 	_, _, catalog := basicMagicFixture()
-	if len(catalog.Invocations.Entries) != 16 {
+	if len(catalog.Invocations.Entries) != 19 {
 		t.Fatal(len(catalog.Invocations.Entries))
 	}
 	for id := range catalog.Invocations.Entries {

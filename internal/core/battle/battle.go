@@ -61,11 +61,6 @@ type Reward struct {
 	Crystals   int
 }
 
-type Effect struct {
-	Kind  string
-	Power int
-}
-
 // ConsumedItem records an item consumed during combat.
 type ConsumedItem struct {
 	ID         string `json:"id"`

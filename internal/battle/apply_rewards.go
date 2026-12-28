@@ -21,13 +21,13 @@ func (s *Service) applyRewardsForCharacter(
 	drops []string,
 	finalized bool,
 	deferGrowth bool,
-) (int, int, int, progression.LevelUpResult, []coreitem.Instance, []coreitem.Instance, error) {
+) (int, int, int, []coreitem.Instance, []coreitem.Instance, error) {
 	var blessing Blessing
 	if !finalized {
 		var err error
 		blessing, err = ActiveBlessing(ctx, s.blessingProvider, char.ID)
 		if err != nil {
-			return 0, 0, 0, progression.LevelUpResult{}, nil, nil, err
+			return 0, 0, 0, nil, nil, err
 		}
 	}
 
@@ -37,15 +37,14 @@ func (s *Service) applyRewardsForCharacter(
 			gainedGold = int(float64(gainedGold) * 1.5)
 		}
 		if err := char.AddMoney(gainedGold); err != nil {
-			return 0, 0, 0, progression.LevelUpResult{}, nil, nil, err
+			return 0, 0, 0, nil, nil, err
 		}
 	}
 
 	gainedEXP := reward.Experience
-	var lvlRes progression.LevelUpResult
 	if gainedEXP > 0 && deferGrowth {
 		if err := progression.AccrueExperience(char, gainedEXP); err != nil {
-			return 0, 0, 0, progression.LevelUpResult{}, nil, nil, err
+			return 0, 0, 0, nil, nil, err
 		}
 	} else if gainedEXP > 0 {
 		if blessing == BlessingExp && s.rollIntn(4) == 0 {
@@ -55,27 +54,22 @@ func (s *Service) applyRewardsForCharacter(
 			HasSkillOrb:  held == ItemSkillOrb,
 			StatOrbItems: map[string]bool{held: true},
 		}
-		if s.skillProvider != nil && char.JobID != "" {
-			opts.JobSkills = s.skillProvider.SkillsForJob(char.JobID)
-		}
 		var jobDef job.Definition
 		if s.jobProvider != nil && char.JobID != "" {
 			if def, err := s.jobProvider.FindByID(char.JobID); err == nil {
 				jobDef = def
 			}
 		}
-		res, err := progression.ApplyExperienceWithJobFull(char, gainedEXP, jobDef, s.rng, opts)
-		if err != nil {
-			return 0, 0, 0, progression.LevelUpResult{}, nil, nil, err
+		if err := progression.ApplyExperienceWithJobFull(char, gainedEXP, jobDef, s.rng, opts); err != nil {
+			return 0, 0, 0, nil, nil, err
 		}
-		lvlRes = res
 	}
 
 	// Crystal rewards (_battle.cgi:145-150, 178-228)
 	gainedCrystals := reward.Crystals
 	if gainedCrystals > 0 {
 		if err := char.AddCrystal(gainedCrystals); err != nil {
-			return 0, 0, 0, progression.LevelUpResult{}, nil, nil, err
+			return 0, 0, 0, nil, nil, err
 		}
 	}
 
@@ -99,7 +93,7 @@ func (s *Service) applyRewardsForCharacter(
 		depotDrops = append(depotDrops, inst)
 	}
 
-	return gainedGold, gainedEXP, gainedCrystals, lvlRes, invDrops, depotDrops, nil
+	return gainedGold, gainedEXP, gainedCrystals, invDrops, depotDrops, nil
 }
 
 // recordHeldCollection is add_collection after a treasure tool entered the

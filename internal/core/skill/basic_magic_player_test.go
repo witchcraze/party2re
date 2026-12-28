@@ -7,9 +7,8 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 )
 
-// ff97fc5:_skill.cgi:1239,1266,1268. Reuse the fixed representative
-// heal30/magic20/area25 definitions with explicit target and modifier owners.
-func TestPlayerRegisteredRepresentativeCallbacks(t *testing.T) {
+// ff97fc5:_skill.cgi:1239,1266,1268: heal30/magic20/area25 with explicit target and modifier owners.
+func TestPlayerRegisteredBasicMagicCallbacks(t *testing.T) {
 	for _, row := range []struct {
 		id     string
 		target string

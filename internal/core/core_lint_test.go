@@ -463,7 +463,7 @@ func TestCoreDomainInvariantsAST_Detection(t *testing.T) {
 			code: `package feature
 import "github.com/witchcraze/party2re/internal/core/progression"
 func Reward(c *Character, exp int) error {
-	_, err := progression.ApplyExperienceWithJobFull(c, exp, def, rng, opts)
+	err := progression.ApplyExperienceWithJobFull(c, exp, def, rng, opts)
 	return err
 }`,
 			expectError: false,

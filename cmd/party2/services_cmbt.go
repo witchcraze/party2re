@@ -106,7 +106,6 @@ func newCmbtServices(
 		battle.WithTransactionProvider(core.txProvider),
 		battle.WithTransactionRunner(core.economy),
 		battle.WithRandomSource(random.Default()),
-		battle.WithSkillProvider(core.skillCatalog),
 		battle.WithUnsealClockWriter(bossRepo),
 	)
 	if err != nil {

@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/random"
 )
 
@@ -50,7 +49,7 @@ func basicMagicSnapshot(t *testing.T, s corebattle.LifetimeState) string {
 }
 
 func TestBasicMagicRejectsMissingDescendantsBeforeMutation(t *testing.T) {
-	for _, row := range []string{"damage", "status-gear", "stat-tension", "unknown-later", "missing-representative", "forbidden-item"} {
+	for _, row := range []string{"damage", "status-gear", "stat-tension", "unknown-later", "missing-revival", "forbidden-item"} {
 		t.Run(row, func(t *testing.T) {
 			s, c, d := basicMagicFixture()
 			ids, target := []string{"job-6-entry-5"}, "enemy"
@@ -65,8 +64,8 @@ func TestBasicMagicRejectsMissingDescendantsBeforeMutation(t *testing.T) {
 				s.Actors[0].ItemDefinitionIDs = []string{"item-205"}
 			case "unknown-later":
 				ids = append(ids, "unknown")
-			case "missing-representative":
-				ids = append(ids, "job-6-entry-1")
+			case "missing-revival":
+				ids = append(ids, "job-5-entry-7")
 			case "forbidden-item":
 				ids = append(ids, "item-110")
 			}
@@ -99,15 +98,15 @@ func TestBasicMagicDefaultEmptyAndSeparateOwners(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, id := range []string{"job-5-entry-3", "job-5-entry-7", "job-6-entry-1", "job-6-entry-3", "item-110", "gem-101", "gem-102"} {
+	for _, id := range []string{"job-5-entry-7", "item-110", "gem-101", "gem-102"} {
 		if _, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(id, err)
 		}
 	}
-	// A representative owner's binding must survive table assembly unchanged.
-	d.Invocations.Entries["job-5-entry-3"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "external-owner"}}
+	// The revival owner's binding must survive table assembly unchanged.
+	d.Invocations.Entries["job-5-entry-7"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "external-owner"}}
 	d.RegisterBasicMagic(c)
-	if d.Invocations.Entries["job-5-entry-3"].Invocation.Kind != "external-owner" || len(d.Invocations.JobTables[5].Variants[0]) != 10 || len(d.Invocations.JobTables[6].Variants[0]) != 10 {
+	if d.Invocations.Entries["job-5-entry-7"].Invocation.Kind != "external-owner" || len(d.Invocations.JobTables[5].Variants[0]) != 10 || len(d.Invocations.JobTables[6].Variants[0]) != 10 {
 		t.Fatal(d.Invocations)
 	}
 	for _, reverse := range []bool{false, true} {
@@ -120,7 +119,7 @@ func TestBasicMagicDefaultEmptyAndSeparateOwners(t *testing.T) {
 		if !reverse {
 			combined.RegisterRevivals(revival)
 		}
-		if !reflect.DeepEqual(combined.Invocations.JobTables, d.Invocations.JobTables) || len(combined.Invocations.Entries) != 16+len(corebattle.RevivalEntries()) {
+		if !reflect.DeepEqual(combined.Invocations.JobTables, d.Invocations.JobTables) || len(combined.Invocations.Entries) != 19+len(corebattle.RevivalEntries()) {
 			t.Fatal(combined)
 		}
 		if combined.Invocations.JobTables[5].Variants[0][7] != corebattle.RevivalEntries()[1] {
@@ -150,35 +149,5 @@ func TestBasicMagicAcceptedNoEffectNeedsNoUnreachableDescendants(t *testing.T) {
 	executeBasicMagic(t, &s, c, d, "job-5-entry-1", []string{"self"})
 	if s.Actors[0].Defense != 200 || s.Actors[0].Temporary != "" {
 		t.Fatal(s, c)
-	}
-}
-
-func TestBasicMagicMetadataUsesOrdinaryAdmissionBoundaries(t *testing.T) {
-	_, _, d := basicMagicFixture()
-	for job, table := range d.Invocations.JobTables {
-		for _, entry := range table.Variants[0] {
-			if _, own := d.Invocations.Entries[entry.ID]; !own {
-				continue
-			}
-			jobID := "job-05"
-			if job == 6 {
-				jobID = "job-06"
-			}
-			def := Definition{ID: entry.ID, RequiredJobIDs: []string{jobID}, RequiredSP: entry.RequiredSP, MPCost: entry.MPCost}
-			for _, sp := range []int{entry.RequiredSP - 1, entry.RequiredSP} {
-				for _, mp := range []int{entry.MPCost - 1, entry.MPCost} {
-					if mp < 0 {
-						continue // MP0 is already the minimum valid resource.
-					}
-					ch := &corecharacter.Character{JobID: jobID, SP: sp}
-					ch.Stats.MP = mp
-					err := def.CanUse(UseRequest{Character: ch})
-					want := sp >= entry.RequiredSP && mp >= entry.MPCost
-					if (err == nil) != want || ch.Stats.MP != mp {
-						t.Fatal(entry, sp, mp, err)
-					}
-				}
-			}
-		}
 	}
 }

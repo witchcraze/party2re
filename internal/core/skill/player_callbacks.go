@@ -51,15 +51,11 @@ type PlayerCallbackContexts struct {
 
 // RegisterPlayerCallbacks assembles all 608 source positions, retaining missing
 // asset descendants as gates, plus ordinary gear and non-job entries.
-// partySize is a frozen table-construction fact for76.5. This does not wire a
-// service or replace the representative scalar SkillProvider.
+// partySize is a frozen table-construction fact for76.5.
 func (d *BattleDefinitions) RegisterPlayerCallbacks(c PlayerCallbackContexts, partySize int) {
 	d.RegisterBaseGuard(c.BaseGuard)
 	d.RegisterMartial(c.Martial)
 	d.RegisterBasicMagic(c.BasicMagic)
-	for _, entry := range RepresentativeDefinitions() {
-		d.Invocations.Entries[entry.ID] = frameInvocation(c.BasicMagic, entry.ID, nil, (*corebattle.LifetimeState).ApplyBasicMagic)
-	}
 	d.RegisterIncidentalJobs(c.Incidental)
 	d.RegisterBeastClone(c.BeastClone)
 	d.RegisterRanged(c.Ranged)
