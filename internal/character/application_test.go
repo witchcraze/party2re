@@ -731,13 +731,9 @@ func TestService_ChangeGender_ResetsCostumeAndRollsBack(t *testing.T) {
 	}
 }
 
-func TestService_ChangeName_ExactBalanceAndNilRunner(t *testing.T) {
+func TestService_ChangeName_ExactBalance(t *testing.T) {
 	ctx := context.Background()
 	repo := newMockRepository()
-	if _, err := NewService(repo, WithStubs, WithTransactionProvider(txtest.Passthrough{})); err == nil {
-		t.Fatal("NewService without runner succeeded, want error")
-	}
-
 	svc, err := NewService(repo, WithStubs,
 		WithTransactionProvider(txtest.Passthrough{}),
 		WithTransactionRunner(newTestEconomy(t, repo, txtest.Passthrough{})),

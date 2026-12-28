@@ -17,8 +17,8 @@ func WithCharacterStateCleaner(clear func(context.Context, string) error) Option
 	return func(s *Service) { s.clearState = clear }
 }
 
-// Valkey failures cannot undo the committed deletion or ban. clearState may be nil.
-func (s *Service) cleanupAfterCommit(ctx context.Context, operation, playerID, characterID string, clearState func(context.Context, string) error) {
+// Valkey failures cannot undo the committed deletion or ban.
+func (s *Service) cleanupAfterCommit(ctx context.Context, operation, playerID, characterID string, clearState bool) {
 	// No later request retries this, so a caller that disconnects must not stop it.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
@@ -30,8 +30,8 @@ func (s *Service) cleanupAfterCommit(ctx context.Context, operation, playerID, c
 			s.logger.Warn(ctx, operation+".leave", slog.String("character_id", characterID), slog.String("error", err.Error()))
 		}
 	}
-	if characterID != "" && clearState != nil {
-		if err := clearState(ctx, characterID); err != nil {
+	if characterID != "" && clearState {
+		if err := s.clearState(ctx, characterID); err != nil {
 			s.logger.Error(ctx, operation+".state", err, slog.String("character_id", characterID))
 		}
 	}

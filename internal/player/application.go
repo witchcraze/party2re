@@ -413,7 +413,7 @@ func (s *Service) deleteAccount(ctx context.Context, playerID string, confirm fu
 		return err
 	}
 
-	s.cleanupAfterCommit(ctx, "player.delete", playerID, characterID, s.clearState)
+	s.cleanupAfterCommit(ctx, "player.delete", playerID, characterID, true)
 	return nil
 }
 
@@ -464,6 +464,6 @@ func (s *Service) BanPlayer(ctx context.Context, playerID string) error {
 		return err
 	}
 
-	s.cleanupAfterCommit(ctx, "player.ban", playerID, characterID, nil)
+	s.cleanupAfterCommit(ctx, "player.ban", playerID, characterID, false)
 	return nil
 }

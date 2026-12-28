@@ -946,7 +946,7 @@ func TestAuthenticateErrorBranches(t *testing.T) {
 		}
 	})
 
-	t.Run("api token prefix with nil apiTokens repo returns ErrAuthentication", func(t *testing.T) {
+	t.Run("unknown api token returns ErrAuthentication", func(t *testing.T) {
 		svc, _ := NewService(&playerRepositoryStub{}, &sessionRepositoryStub{}, WithStubs, WithTransactionProvider(txtest.Passthrough{}))
 		_, err := svc.Authenticate(ctx, coreplayer.APITokenPrefix+"somekey")
 		if !errors.Is(err, coreplayer.ErrAuthentication) {
