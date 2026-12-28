@@ -12,6 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 )
 
 type activeAffiliationFixture struct {
@@ -28,7 +29,7 @@ func newActiveAffiliationFixture(t *testing.T) *activeAffiliationFixture {
 		t.Fatal(err)
 	}
 	txProvider := database.NewTransactionProvider(db)
-	svc, err := guild.NewService(repo, guild.WithTransactionProvider(txProvider))
+	svc, err := guild.NewService(repo, socialtest.Guild(), guild.WithTransactionProvider(txProvider))
 	if err != nil {
 		t.Fatal(err)
 	}

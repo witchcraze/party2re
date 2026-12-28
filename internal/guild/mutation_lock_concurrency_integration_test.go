@@ -14,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 )
 
 type mutationLockFixture struct {
@@ -75,7 +76,7 @@ func newMutationLockFixture(t *testing.T, mode string) *mutationLockFixture {
 func (f *mutationLockFixture) newService(t *testing.T, repo guild.Repository) *guild.Service {
 	t.Helper()
 	txProvider := database.NewTransactionProvider(f.db)
-	svc, err := guild.NewService(repo, guild.WithTransactionProvider(txProvider))
+	svc, err := guild.NewService(repo, socialtest.Guild(), guild.WithTransactionProvider(txProvider))
 	if err != nil {
 		t.Fatal(err)
 	}

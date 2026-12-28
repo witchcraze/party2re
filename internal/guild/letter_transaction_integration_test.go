@@ -15,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 )
 
 var errRosterStorage = errors.New("storage unavailable")
@@ -44,7 +45,7 @@ func rosterLetterService(t *testing.T, f *approvalRoleFixture, repo guild.Reposi
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := guild.NewService(repo, guild.WithTransactionProvider(database.NewTransactionProvider(f.db)),
+	s, err := guild.NewService(repo, socialtest.Guild(), guild.WithTransactionProvider(database.NewTransactionProvider(f.db)),
 		guild.WithCharacterReader(chars), guild.WithLetterSender(wrap(removalLetterAdapter{letters})))
 	if err != nil {
 		t.Fatal(err)

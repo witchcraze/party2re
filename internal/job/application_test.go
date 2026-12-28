@@ -83,7 +83,7 @@ func TestServiceChangeJobMasteryThresholdAndIdempotency(t *testing.T) {
 	}}
 	var masteryMemories int
 	svc, err := NewService(
-		repo,
+		repo, WithStubs,
 		WithCatalog(catalog),
 		WithCharacterRepository(charRepo),
 		WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t),
@@ -190,7 +190,7 @@ func TestServiceListAndChangeJob(t *testing.T) {
 		OverLevel: true,
 	}
 	charRepo := &charRepoStub{char: char}
-	svc, err := NewService(repo, WithCharacterRepository(charRepo), WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t))
+	svc, err := NewService(repo, WithStubs, WithCharacterRepository(charRepo), WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -230,7 +230,7 @@ func TestServiceChangeJob_SameJobPreservesOverLevel(t *testing.T) {
 			Stats:     corecharacter.Stats{MaxHP: 200, MaxMP: 100, HP: 50, MP: 50, Attack: 60, Defense: 40, Agility: 40},
 		}
 		charRepo := &charRepoStub{char: char}
-		svc, err := NewService(repo, WithCharacterRepository(charRepo), WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t))
+		svc, err := NewService(repo, WithStubs, WithCharacterRepository(charRepo), WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -267,7 +267,7 @@ func TestServiceChangeJob_SameJobPreservesOverLevel(t *testing.T) {
 			OverLevel: false,
 		}
 		charRepo := &charRepoStub{char: char}
-		svc, err := NewService(repo, WithCharacterRepository(charRepo), WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t))
+		svc, err := NewService(repo, WithStubs, WithCharacterRepository(charRepo), WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -296,7 +296,7 @@ func TestServiceChangeJobAwardsGuildPoints(t *testing.T) {
 	guildAwarder := &guildAwarderStub{points: make(map[string]int)}
 
 	svc, err := NewService(
-		repo,
+		repo, WithStubs,
 		WithCharacterRepository(charRepo),
 		WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t),
 		WithGuildPointAwarder(guildAwarder),
@@ -318,7 +318,7 @@ func TestServiceChangeJobAwardsGuildPoints(t *testing.T) {
 	// A GP failure fails the job change inside its transaction (#2087).
 	failing := &guildAwarderStub{err: errors.New("guild points unavailable")}
 	svc, err = NewService(
-		&repositoryStub{value: state},
+		&repositoryStub{value: state}, WithStubs,
 		WithCharacterRepository(&charRepoStub{char: char}),
 		WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t),
 		WithGuildPointAwarder(failing),
@@ -347,7 +347,7 @@ func TestServiceChangeJobUsesSPMasteryAndConsumesRequiredItem(t *testing.T) {
 		{ID: "job-old", Name: "Old", CMPTier: 1, MasterySP: 10},
 		{ID: "job-new", Name: "New", CMPTier: 1, RequiredItemID: "job-token"},
 	})
-	svc, err := NewService(repo, WithCatalog(catalog), WithCharacterRepository(charRepo), WithInventoryRepository(invRepo), withTestEconomy(t))
+	svc, err := NewService(repo, WithStubs, WithCatalog(catalog), WithCharacterRepository(charRepo), WithInventoryRepository(invRepo), withTestEconomy(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -378,7 +378,7 @@ func TestServiceChangeJobRejectsLowLevelAndMissingItem(t *testing.T) {
 		{ID: "job-old", Name: "Old", CMPTier: 1},
 		{ID: "job-new", Name: "New", CMPTier: 1, RequiredItemID: "token"},
 	})
-	svc, _ := NewService(repo, WithCatalog(catalog), WithCharacterRepository(charRepo), WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t))
+	svc, _ := NewService(repo, WithStubs, WithCatalog(catalog), WithCharacterRepository(charRepo), WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t))
 	if _, _, err := svc.ChangeJob(context.Background(), char.ID, "job-new"); !errors.Is(err, corejob.ErrJobUnavailable) {
 		t.Fatalf("low-level error = %v", err)
 	}
@@ -404,7 +404,7 @@ func TestServiceExchangeJobRestoresRememberedPair(t *testing.T) {
 	token, _ := item.NewInstance("item-168", 1)
 	_ = inventory.Add(token)
 	invRepo := &inventoryRepoStub{inventory: inventory}
-	svc, _ := NewService(repo, WithCharacterRepository(charRepo), WithInventoryRepository(invRepo), withTestEconomy(t))
+	svc, _ := NewService(repo, WithStubs, WithCharacterRepository(charRepo), WithInventoryRepository(invRepo), withTestEconomy(t))
 
 	updated, updatedState, err := svc.ExchangeJob(context.Background(), char.ID, "job-03", "job-04")
 	if err != nil {
@@ -453,7 +453,7 @@ func TestExchangeJobAndRestore_ResetsCostume(t *testing.T) {
 		_ = inv.Add(token)
 		invRepo := &inventoryRepoStub{inventory: inv}
 		resetter := &failingCostumeResetter{}
-		svc, err := NewService(repo, WithCatalog(catalog), WithCharacterRepository(charRepo), WithInventoryRepository(invRepo), withTestEconomy(t), WithCostumeResetter(resetter))
+		svc, err := NewService(repo, WithStubs, WithCatalog(catalog), WithCharacterRepository(charRepo), WithInventoryRepository(invRepo), withTestEconomy(t), WithCostumeResetter(resetter))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -513,7 +513,7 @@ func TestServiceRestoreActiveJob(t *testing.T) {
 	ctx := context.Background()
 	state, _ := corejob.NewCharacterJob("character-1", "job-01")
 	repo := &repositoryStub{value: state}
-	svc, _ := NewService(repo)
+	svc, _ := NewService(repo, WithStubs)
 
 	// 1. Success case
 	err := svc.RestoreActiveJob(ctx, "character-1", "job-05")
@@ -527,7 +527,7 @@ func TestServiceRestoreActiveJob(t *testing.T) {
 	// 2. Repository FindByCharacterID unexpected error is NOT swallowed as NotFound
 	dbErr := errors.New("db connection failure")
 	errRepo := &errRepoStub{findErr: dbErr}
-	svcErr, _ := NewService(errRepo)
+	svcErr, _ := NewService(errRepo, WithStubs)
 	err = svcErr.RestoreActiveJob(ctx, "character-1", "job-05")
 	if !errors.Is(err, dbErr) {
 		t.Fatalf("expected dbErr, got %v", err)
@@ -536,7 +536,7 @@ func TestServiceRestoreActiveJob(t *testing.T) {
 	// 3. Repository Save error is propagated
 	saveErr := errors.New("save failure")
 	errSaveRepo := &errRepoStub{value: state, saveErr: saveErr}
-	svcSaveErr, _ := NewService(errSaveRepo)
+	svcSaveErr, _ := NewService(errSaveRepo, WithStubs)
 	err = svcSaveErr.RestoreActiveJob(ctx, "character-1", "job-05")
 	if !errors.Is(err, saveErr) {
 		t.Fatalf("expected saveErr, got %v", err)
@@ -565,7 +565,7 @@ func TestServiceAllJobsCompletionNotification(t *testing.T) {
 	var completionMemories int
 
 	svc, err := NewService(
-		repo,
+		repo, WithStubs,
 		WithCharacterRepository(charRepo),
 		WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t),
 		WithNewsPublisher(newsPub.PublishNews),
@@ -629,7 +629,7 @@ func TestServiceAllJobsCompletionWaitsAfterFirstDeparture(t *testing.T) {
 	repo := &repositoryStub{value: state}
 	charRepo := &charRepoStub{char: char}
 	news := &mockNewsPublisher{}
-	svc, err := NewService(repo, WithCharacterRepository(charRepo), WithInventoryRepository(&inventoryRepoStub{}),
+	svc, err := NewService(repo, WithStubs, WithCharacterRepository(charRepo), WithInventoryRepository(&inventoryRepoStub{}),
 		withTestEconomy(t), WithNewsPublisher(news.PublishNews))
 	if err != nil {
 		t.Fatal(err)
@@ -701,7 +701,7 @@ func TestServiceFutureMemorySaveAndRecall(t *testing.T) {
 	invRepo := &inventoryRepoStub{inventory: inventory}
 
 	svc, err := NewService(
-		repo,
+		repo, WithStubs,
 		WithCharacterRepository(charRepo),
 		WithInventoryRepository(invRepo), withTestEconomy(t),
 		WithFutureMemoryRepository(futureRepo),
@@ -794,7 +794,7 @@ func TestChangeJob_ResetsCostume(t *testing.T) {
 	})
 
 	svc, err := NewService(
-		repo,
+		repo, WithStubs,
 		WithCatalog(catalog),
 		WithCharacterRepository(charRepo),
 		WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t),
@@ -833,7 +833,7 @@ func TestChangeJob_SameJobPreservesCostume(t *testing.T) {
 	})
 
 	svc, err := NewService(
-		repo,
+		repo, WithStubs,
 		WithCatalog(catalog),
 		WithCharacterRepository(charRepo),
 		WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t),
@@ -879,7 +879,7 @@ func TestServiceChangeJobRecordsWeeklyJobChange(t *testing.T) {
 	tracker := &jobTrackerStub{}
 
 	svc, err := NewService(
-		repo,
+		repo, WithStubs,
 		WithCharacterRepository(charRepo),
 		WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t),
 		WithJobChangeTracker(tracker),
@@ -912,7 +912,7 @@ func TestServiceChangeJob_JobTrackerErrorPropagates(t *testing.T) {
 	tracker := &jobTrackerStub{err: errors.New("tracking failed")}
 
 	svc, err := NewService(
-		repo,
+		repo, WithStubs,
 		WithCharacterRepository(charRepo),
 		WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t),
 		WithJobChangeTracker(tracker),
@@ -964,7 +964,7 @@ func TestServiceChangeJobRecordsJobPopularityPoints(t *testing.T) {
 	tracker := &jobPopularityStub{}
 
 	svc, err := NewService(
-		repo,
+		repo, WithStubs,
 		WithCharacterRepository(charRepo),
 		WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t),
 		WithJobPopularityTracker(tracker),
@@ -1017,7 +1017,7 @@ func TestServiceChangeJob_JobPopularityOddLevelFloorHalving(t *testing.T) {
 		tracker := &jobPopularityStub{}
 
 		svc, err := NewService(
-			repo,
+			repo, WithStubs,
 			WithCharacterRepository(charRepo),
 			WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t),
 			WithJobPopularityTracker(tracker),
@@ -1054,7 +1054,7 @@ func TestServiceChangeJob_JobPopularityErrorPropagates(t *testing.T) {
 	tracker := &jobPopularityStub{err: errors.New("popularity tracking failed")}
 
 	svc, err := NewService(
-		repo,
+		repo, WithStubs,
 		WithCharacterRepository(charRepo),
 		WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t),
 		WithJobPopularityTracker(tracker),
@@ -1083,7 +1083,7 @@ func TestServiceChangeJob_SameJobRecordsPoints(t *testing.T) {
 	tracker := &jobPopularityStub{}
 
 	svc, err := NewService(
-		repo,
+		repo, WithStubs,
 		WithCharacterRepository(charRepo),
 		WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t),
 		WithJobPopularityTracker(tracker),
@@ -1125,7 +1125,7 @@ func TestChangeJob_FireFighter_RequiresEquippedArmor_PreValidation(t *testing.T)
 	equipRepo := &equipmentRepoStub{equipment: equip}
 
 	svc, err := NewService(
-		repo,
+		repo, WithStubs,
 		WithCharacterRepository(charRepo),
 		WithInventoryRepository(invRepo), withTestEconomy(t),
 		WithEquipmentRepository(equipRepo),
@@ -1164,7 +1164,7 @@ func TestChangeJob_Gambler_FromPlayboy_RequiresItemOwnership_PreValidation(t *te
 	invRepo := &inventoryRepoStub{inventory: inv}
 
 	svc, err := NewService(
-		repo,
+		repo, WithStubs,
 		WithCharacterRepository(charRepo),
 		WithInventoryRepository(invRepo), withTestEconomy(t),
 	)

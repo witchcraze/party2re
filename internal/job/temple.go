@@ -34,17 +34,13 @@ func (s *Service) TempleStatus(ctx context.Context, characterID string) (TempleS
 	if err != nil {
 		return TempleStatus{}, err
 	}
-	var inv coreinventory.Inventory
-	if s.inventories != nil {
-		if inv, err = s.inventories.FindByCharacterID(ctx, characterID); err != nil {
-			return TempleStatus{}, err
-		}
+	inv, err := s.inventories.FindByCharacterID(ctx, characterID)
+	if err != nil {
+		return TempleStatus{}, err
 	}
-	var equip coreequipment.Equipment
-	if s.equipment != nil {
-		if equip, err = s.equipment.FindByCharacterID(ctx, characterID); err != nil {
-			return TempleStatus{}, err
-		}
+	equip, err := s.equipment.FindByCharacterID(ctx, characterID)
+	if err != nil {
+		return TempleStatus{}, err
 	}
 	memories, err := s.ListFutureMemories(ctx, characterID)
 	if err != nil {

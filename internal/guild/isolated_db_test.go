@@ -9,6 +9,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 )
 
 func guildIsolatedDB(t *testing.T) *sql.DB {
@@ -46,7 +47,7 @@ func TestGuildIsolatedDB_DisbandPreservesSharedGuild(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc, err := guild.NewService(repo, guild.WithTransactionProvider(database.NewTransactionProvider(db)))
+	svc, err := guild.NewService(repo, socialtest.Guild(), guild.WithTransactionProvider(database.NewTransactionProvider(db)))
 	if err != nil {
 		t.Fatal(err)
 	}

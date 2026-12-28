@@ -17,12 +17,17 @@ import (
 var (
 	ErrNotFound      = corecharacter.ErrNotFound
 	ErrInvalidPlayer = errors.New("player ID is required")
+	// ErrMissingDependency rejects a service built without one of its dependencies.
+	ErrMissingDependency = errors.New("character dependency is missing")
 )
 
 type Repository interface {
+	ProfileRepository
 	Save(ctx context.Context, value corecharacter.Character) error
 	RecordFirstSave(ctx context.Context, characterID string) error
 	FindByID(ctx context.Context, id string) (corecharacter.Character, error)
+	FindByIDForUpdate(ctx context.Context, id string) (corecharacter.Character, error)
+	FindByName(ctx context.Context, name string) (corecharacter.Character, error)
 	FindByPlayerID(ctx context.Context, playerID string) (corecharacter.Character, error)
 	Update(ctx context.Context, value corecharacter.Character) error
 	DeleteIf(ctx context.Context, id string, confirm func(context.Context) error) error
@@ -106,20 +111,10 @@ func WithExileChecker(checker ExileChecker) Option {
 	}
 }
 
-// WithProfileRepository sets the profile repository.
-func WithProfileRepository(repo ProfileRepository) Option { //lint:ignore production-deadcode profile repository injection seam for cross-package tests (internal/api/http, internal/database)
-	return func(s *Service) {
-		s.profileRepo = repo
-		s.customProfileRepo = true
-	}
-}
-
-// WithCleanupHook registers a cleanup hook run within character deletion.
+// WithCleanupHook sets the cleanup hook run within character deletion.
 func WithCleanupHook(hook CleanupHook) Option {
 	return func(s *Service) {
-		if hook != nil {
-			s.cleanupHooks = append(s.cleanupHooks, hook)
-		}
+		s.cleanup = hook
 	}
 }
 
@@ -143,9 +138,6 @@ func WithPlayerReader(players PlayerReader) Option {
 }
 
 func requireActivePlayer(ctx context.Context, players PlayerReader, playerID string) error {
-	if players == nil {
-		return nil
-	}
 	player, err := players.FindByID(ctx, playerID)
 	if errors.Is(err, coreplayer.ErrPlayerNotFound) || (err == nil && player.IsBanned()) {
 		return corecharacter.ErrNotFound
@@ -154,50 +146,32 @@ func requireActivePlayer(ctx context.Context, players PlayerReader, playerID str
 }
 
 type Service struct {
-	repository        Repository
-	txProvider        TransactionProvider
-	txRunner          economy.TransactionRunner
-	costume           CostumeResetter
-	news              notification.Publisher
-	guildChecker      GuildMembershipChecker
-	fleaChecker       FleaMarketChecker
-	exileChecker      ExileChecker
-	profileRepo       ProfileRepository
-	customProfileRepo bool
-	cleanupHooks      []CleanupHook
-	jobProvider       corejob.DefinitionProvider
-	referralDelivery  ReferralDelivery
-	memories          MemoryRepository
-	imageUnlocks      ImageUnlockReader
-	players           PlayerReader
+	repository       Repository
+	txProvider       TransactionProvider
+	txRunner         economy.TransactionRunner
+	costume          CostumeResetter
+	news             notification.Publisher
+	guildChecker     GuildMembershipChecker
+	fleaChecker      FleaMarketChecker
+	exileChecker     ExileChecker
+	cleanup          CleanupHook
+	jobProvider      corejob.DefinitionProvider
+	referralDelivery ReferralDelivery
+	memories         MemoryRepository
+	imageUnlocks     ImageUnlockReader
+	players          PlayerReader
 }
 
 type CreationOptions = corecharacter.CreationOptions
 
 func NewService(repository Repository, opts ...Option) (*Service, error) {
-	if repository == nil {
-		return nil, errors.New("character repository is nil")
-	}
 	s := &Service{repository: repository}
-	// Default profile repo if repository implements ProfileRepository
-	if pRepo, ok := repository.(ProfileRepository); ok {
-		s.profileRepo = pRepo
-	}
 	for _, opt := range opts {
-		if opt != nil {
-			opt(s)
-		}
+		opt(s)
 	}
-	if s.txProvider == nil {
-		return nil, errors.New("transaction provider is nil")
-	}
-	if s.txRunner == nil {
-		return nil, errors.New("transaction runner is nil")
-	}
-	if s.jobProvider == nil {
-		if cat, err := corejob.InitialCatalog(); err == nil {
-			s.jobProvider = cat
-		}
+	if s.repository == nil || s.txProvider == nil || s.txRunner == nil || s.guildChecker == nil || s.fleaChecker == nil || s.exileChecker == nil ||
+		s.cleanup == nil || s.jobProvider == nil || s.referralDelivery == nil || s.memories == nil || s.imageUnlocks == nil || s.players == nil {
+		return nil, ErrMissingDependency
 	}
 	return s, nil
 }
@@ -227,9 +201,6 @@ func (s *Service) CreateWithOptions(ctx context.Context, playerID, name string, 
 	}
 	value.PlayerID = playerID
 	referrerID := strings.TrimSpace(options.ReferrerCharacterID)
-	if referrerID != "" && s.referralDelivery == nil {
-		return corecharacter.Character{}, errors.New("transactional referral delivery is not configured")
-	}
 	if err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		if referrerID != "" {
 			// Lock the existing recipient before creating any dependent records.
@@ -291,7 +262,7 @@ func (s *Service) lockReferrer(ctx context.Context, id string) (corecharacter.Ch
 	if locker, ok := s.repository.(passiveRecipientLocker); ok {
 		char, err = locker.LockCharacterRecipientByIDForUpdate(ctx, id)
 	} else {
-		char, err = s.findForUpdate(ctx, id)
+		char, err = s.repository.FindByIDForUpdate(ctx, id)
 	}
 	if err != nil {
 		return corecharacter.Character{}, err
@@ -300,13 +271,6 @@ func (s *Service) lockReferrer(ctx context.Context, id string) (corecharacter.Ch
 		return corecharacter.Character{}, err
 	}
 	return char, nil
-}
-
-func (s *Service) findForUpdate(ctx context.Context, id string) (corecharacter.Character, error) {
-	if ext, ok := s.repository.(ExtendedRepository); ok {
-		return ext.FindByIDForUpdate(ctx, id)
-	}
-	return s.repository.FindByID(ctx, id)
 }
 
 func mapEconomyError(err error) error {
@@ -342,47 +306,39 @@ func (s *Service) ChangeName(ctx context.Context, characterID, newName string) (
 		}
 
 		// 2. Check guild membership
-		if s.guildChecker != nil {
-			inGuild, err := s.guildChecker.IsInGuild(tc, characterID)
-			if err != nil {
-				return fmt.Errorf("check guild membership: %w", err)
-			}
-			if inGuild {
-				return ErrInGuildDisallowed
-			}
+		inGuild, err := s.guildChecker.IsInGuild(tc, characterID)
+		if err != nil {
+			return fmt.Errorf("check guild membership: %w", err)
+		}
+		if inGuild {
+			return ErrInGuildDisallowed
 		}
 
 		// Legacy lib/name_change.cgi checks exile involvement between guild and flea market.
-		if s.exileChecker != nil {
-			involved, err := s.exileChecker.IsInvolved(tc, characterID)
-			if err != nil {
-				return fmt.Errorf("check exile involvement: %w", err)
-			}
-			if involved {
-				return ErrExileInvolvedDisallowed
-			}
+		involved, err := s.exileChecker.IsInvolved(tc, characterID)
+		if err != nil {
+			return fmt.Errorf("check exile involvement: %w", err)
+		}
+		if involved {
+			return ErrExileInvolvedDisallowed
 		}
 
 		// 3. Check active flea market listings
-		if s.fleaChecker != nil {
-			hasListings, err := s.fleaChecker.HasActiveListings(tc, characterID)
-			if err != nil {
-				return fmt.Errorf("check flea market listings: %w", err)
-			}
-			if hasListings {
-				return ErrActiveMarketDisallowed
-			}
+		hasListings, err := s.fleaChecker.HasActiveListings(tc, characterID)
+		if err != nil {
+			return fmt.Errorf("check flea market listings: %w", err)
+		}
+		if hasListings {
+			return ErrActiveMarketDisallowed
 		}
 
 		// 4. Check if new name is taken
-		if ext, ok := s.repository.(ExtendedRepository); ok {
-			existing, err := ext.FindByName(tc, newName)
-			if err != nil && !errors.Is(err, ErrNotFound) {
-				return err
-			}
-			if err == nil && existing.ID != "" && existing.ID != characterID {
-				return ErrNameAlreadyTaken
-			}
+		existing, err := s.repository.FindByName(tc, newName)
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return err
+		}
+		if err == nil && existing.ID != "" && existing.ID != characterID {
+			return ErrNameAlreadyTaken
 		}
 
 		// 5. Deduct fee and update name
@@ -425,7 +381,7 @@ func (s *Service) ChangeGender(ctx context.Context, characterID string, newGende
 			return ErrInsufficientGold
 		}
 
-		if s.jobProvider != nil && tc.Character.JobID != "" {
+		if tc.Character.JobID != "" {
 			jobDef, err := s.jobProvider.FindByID(tc.Character.JobID)
 			if err != nil && !errors.Is(err, corejob.ErrDefinitionNotFound) {
 				return err
@@ -440,10 +396,8 @@ func (s *Service) ChangeGender(ctx context.Context, characterID string, newGende
 		}
 		tc.Character.Gender = newGender
 
-		if s.costume != nil {
-			if err := s.costume.ResetCostume(tc, characterID); err != nil {
-				return err
-			}
+		if err := s.costume.ResetCostume(tc, characterID); err != nil {
+			return err
 		}
 
 		content := "性別を男から女に変えた。"

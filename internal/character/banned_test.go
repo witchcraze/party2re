@@ -53,7 +53,7 @@ func TestService_SoftBannedExcludedFromProfileTrajectoryAndReferral(t *testing.T
 	memories := &stubMemoryRepo{}
 	var deliveries []string
 	svc, err := character.NewService(
-		&bannedCharRepo{chars: repo.chars},
+		&bannedCharRepo{chars: repo.chars}, character.WithStubs,
 		character.WithTransactionProvider(txtest.Passthrough{}),
 		character.WithTransactionRunner(txtest.UnusedRunner{}),
 		character.WithMemoryRepository(memories),
@@ -115,7 +115,7 @@ func TestService_SoftBannedExcludedFromProfileTrajectoryAndReferral(t *testing.T
 	// Player lookup storage errors propagate rather than masquerading as absent.
 	storageErr := errors.New("player store down")
 	failingSvc, err := character.NewService(
-		&bannedCharRepo{chars: repo.chars},
+		&bannedCharRepo{chars: repo.chars}, character.WithStubs,
 		character.WithTransactionProvider(txtest.Passthrough{}),
 		character.WithTransactionRunner(txtest.UnusedRunner{}),
 		character.WithMemoryRepository(memories),
@@ -174,6 +174,7 @@ func TestInspect_SoftBannedTargetTreatedAsAbsent(t *testing.T) {
 }
 
 type bannedCharRepo struct {
+	character.Repository
 	chars map[string]corecharacter.Character
 }
 
@@ -184,6 +185,12 @@ func (r *bannedCharRepo) Save(_ context.Context, value corecharacter.Character) 
 
 func (r *bannedCharRepo) RecordFirstSave(context.Context, string) error { return nil }
 
+func (r *bannedCharRepo) FindByIDForUpdate(ctx context.Context, id string) (corecharacter.Character, error) {
+	return r.FindByID(ctx, id)
+}
+func (*bannedCharRepo) GetProfile(context.Context, string) (character.Profile, error) {
+	return character.Profile{}, character.ErrNotFound
+}
 func (r *bannedCharRepo) FindByID(_ context.Context, id string) (corecharacter.Character, error) {
 	c, ok := r.chars[id]
 	if !ok {

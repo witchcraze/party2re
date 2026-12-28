@@ -10,6 +10,7 @@ import (
 	core_scheduling "github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/ranking"
+	"github.com/witchcraze/party2re/internal/testutil"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -48,7 +49,7 @@ func TestRefreshHandler_HandleAll(t *testing.T) {
 	}
 
 	sched := &weeklyScheduler{}
-	handler := ranking.NewRefreshHandler(svc, ranking.WithRefreshScheduler(sched))
+	handler := testutil.Must(ranking.NewRefreshHandler(svc, sched))
 
 	action := core_scheduling.ScheduledAction{
 		ID:         ranking.DailyRefreshActionID(now) + ":1",
@@ -108,7 +109,7 @@ func TestRefreshHandler_ReconcileThenDueHandleDoesNotDoubleRefresh(t *testing.T)
 			},
 		},
 	}
-	handler := ranking.NewRefreshHandler(svc, ranking.WithRefreshScheduler(sched))
+	handler := testutil.Must(ranking.NewRefreshHandler(svc, sched))
 	if err := svc.RefreshAllSnapshots(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +140,7 @@ func TestRefreshHandler_ReconcileThenDueHandleDoesNotDoubleRefresh(t *testing.T)
 	}
 
 	// Cross-instance Handle (fresh handler with unverified boundary) also skips once DB snapshots are fresh for today.
-	freshHandler := ranking.NewRefreshHandler(svc, ranking.WithRefreshScheduler(sched))
+	freshHandler := testutil.Must(ranking.NewRefreshHandler(svc, sched))
 	if err := freshHandler.Handle(ctx, sched.actions[0]); err != nil {
 		t.Fatalf("freshHandler.Handle: %v", err)
 	}
@@ -177,7 +178,7 @@ func TestRefreshHandler_HandleSingleType(t *testing.T) {
 		t.Fatalf("NewService: %v", err)
 	}
 
-	handler := ranking.NewRefreshHandler(svc)
+	handler := testutil.Must(ranking.NewRefreshHandler(svc, &weeklyScheduler{}))
 
 	action := core_scheduling.ScheduledAction{
 		ID:         "act-2",
@@ -202,7 +203,7 @@ func TestRefreshHandler_HandleInvalidType(t *testing.T) {
 	ctx := context.Background()
 	repo := newMockRepo()
 	svc, _ := ranking.NewService(repo, ranking.WithTransactionProvider(txtest.Passthrough{}))
-	handler := ranking.NewRefreshHandler(svc)
+	handler := testutil.Must(ranking.NewRefreshHandler(svc, &weeklyScheduler{}))
 
 	action := core_scheduling.ScheduledAction{
 		ID:         "act-3",
@@ -226,7 +227,7 @@ func TestRefreshHandler_ReconcileLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	sched := &weeklyScheduler{}
-	handler := ranking.NewRefreshHandler(svc, ranking.WithRefreshScheduler(sched))
+	handler := testutil.Must(ranking.NewRefreshHandler(svc, sched))
 
 	// 1. Cold start: publishes every daily snapshot and schedules next JST midnight.
 	if err := handler.Reconcile(ctx); err != nil {
@@ -299,7 +300,7 @@ func TestRefreshHandler_ReconcilePreservesUncertainProcessingAndPropagatesErrors
 		State:      core_scheduling.StateProcessing,
 	}
 	sched := &weeklyScheduler{actions: []core_scheduling.ScheduledAction{uncertain}}
-	handler := ranking.NewRefreshHandler(svc, ranking.WithRefreshScheduler(sched))
+	handler := testutil.Must(ranking.NewRefreshHandler(svc, sched))
 
 	for range 2 {
 		if err := handler.Reconcile(ctx); err != nil {
@@ -326,7 +327,7 @@ func TestRefreshHandler_ReconcilePreservesUncertainProcessingAndPropagatesErrors
 		{uncertain, pendingSameBoundary},
 	} {
 		mixedSched := &weeklyScheduler{actions: actions}
-		mixedHandler := ranking.NewRefreshHandler(svc, ranking.WithRefreshScheduler(mixedSched))
+		mixedHandler := testutil.Must(ranking.NewRefreshHandler(svc, mixedSched))
 		if err := mixedHandler.Reconcile(ctx); err != nil {
 			t.Fatal(err)
 		}
@@ -342,7 +343,7 @@ func TestRefreshHandler_ReconcilePreservesUncertainProcessingAndPropagatesErrors
 		t.Fatal(err)
 	}
 	steadySched := &weeklyScheduler{}
-	steadyHandler := ranking.NewRefreshHandler(countingSvc, ranking.WithRefreshScheduler(steadySched))
+	steadyHandler := testutil.Must(ranking.NewRefreshHandler(countingSvc, steadySched))
 	if err := steadyHandler.Reconcile(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -357,7 +358,7 @@ func TestRefreshHandler_ReconcilePreservesUncertainProcessingAndPropagatesErrors
 
 	// Scheduler read failure propagates.
 	schedFail := &weeklyScheduler{readErr: errors.New("valkey down")}
-	if err := ranking.NewRefreshHandler(svc, ranking.WithRefreshScheduler(schedFail)).Reconcile(ctx); !errors.Is(err, schedFail.readErr) {
+	if err := testutil.Must(ranking.NewRefreshHandler(svc, schedFail)).Reconcile(ctx); !errors.Is(err, schedFail.readErr) {
 		t.Fatalf("expected scheduler read error, got %v", err)
 	}
 }

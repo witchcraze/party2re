@@ -10,6 +10,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/collection"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 )
 
 var errInjectedLegendFailure = errors.New("simulated legend induction failure")
@@ -33,7 +34,7 @@ func TestCompletionInduction_LegendFailureNotTreatedAsSuccess(t *testing.T) {
 		{
 			name: "monster_book",
 			setupSvc: func(repo collection.Repository, pub *mockNewsPublisher, legend collection.LegendInductor) (*collection.Service, error) {
-				return collection.NewService(repo, 1, 10,
+				return collection.NewService(repo, 1, 10, socialtest.Collection(),
 					collection.WithNewsPublisher(pub.PublishNews),
 					collection.WithCharacterRepository(namedCharacters),
 					collection.WithLegendInductor(legend),
@@ -53,7 +54,7 @@ func TestCompletionInduction_LegendFailureNotTreatedAsSuccess(t *testing.T) {
 		{
 			name: "weapon",
 			setupSvc: func(repo collection.Repository, pub *mockNewsPublisher, legend collection.LegendInductor) (*collection.Service, error) {
-				return collection.NewService(repo, 10, 10,
+				return collection.NewService(repo, 10, 10, socialtest.Collection(),
 					collection.WithTotalWeapons(1),
 					collection.WithNewsPublisher(pub.PublishNews),
 					collection.WithCharacterRepository(namedCharacters),
@@ -69,7 +70,7 @@ func TestCompletionInduction_LegendFailureNotTreatedAsSuccess(t *testing.T) {
 		{
 			name: "armor",
 			setupSvc: func(repo collection.Repository, pub *mockNewsPublisher, legend collection.LegendInductor) (*collection.Service, error) {
-				return collection.NewService(repo, 10, 10,
+				return collection.NewService(repo, 10, 10, socialtest.Collection(),
 					collection.WithTotalArmors(1),
 					collection.WithNewsPublisher(pub.PublishNews),
 					collection.WithCharacterRepository(namedCharacters),
@@ -85,7 +86,7 @@ func TestCompletionInduction_LegendFailureNotTreatedAsSuccess(t *testing.T) {
 		{
 			name: "item",
 			setupSvc: func(repo collection.Repository, pub *mockNewsPublisher, legend collection.LegendInductor) (*collection.Service, error) {
-				return collection.NewService(repo, 10, 1,
+				return collection.NewService(repo, 10, 1, socialtest.Collection(),
 					collection.WithNewsPublisher(pub.PublishNews),
 					collection.WithCharacterRepository(namedCharacters),
 					collection.WithLegendInductor(legend),
@@ -165,7 +166,7 @@ func TestCompletionInduction_ReprocessingRecoversMissingLegendOnce(t *testing.T)
 		{
 			name: "monster_book",
 			setupSvc: func(repo collection.Repository, pub *mockNewsPublisher, legend collection.LegendInductor) (*collection.Service, error) {
-				return collection.NewService(repo, 1, 10,
+				return collection.NewService(repo, 1, 10, socialtest.Collection(),
 					collection.WithNewsPublisher(pub.PublishNews),
 					collection.WithCharacterRepository(namedCharacters),
 					collection.WithLegendInductor(legend),
@@ -185,7 +186,7 @@ func TestCompletionInduction_ReprocessingRecoversMissingLegendOnce(t *testing.T)
 		{
 			name: "weapon",
 			setupSvc: func(repo collection.Repository, pub *mockNewsPublisher, legend collection.LegendInductor) (*collection.Service, error) {
-				return collection.NewService(repo, 10, 10,
+				return collection.NewService(repo, 10, 10, socialtest.Collection(),
 					collection.WithTotalWeapons(1),
 					collection.WithNewsPublisher(pub.PublishNews),
 					collection.WithCharacterRepository(namedCharacters),
@@ -201,7 +202,7 @@ func TestCompletionInduction_ReprocessingRecoversMissingLegendOnce(t *testing.T)
 		{
 			name: "armor",
 			setupSvc: func(repo collection.Repository, pub *mockNewsPublisher, legend collection.LegendInductor) (*collection.Service, error) {
-				return collection.NewService(repo, 10, 10,
+				return collection.NewService(repo, 10, 10, socialtest.Collection(),
 					collection.WithTotalArmors(1),
 					collection.WithNewsPublisher(pub.PublishNews),
 					collection.WithCharacterRepository(namedCharacters),
@@ -217,7 +218,7 @@ func TestCompletionInduction_ReprocessingRecoversMissingLegendOnce(t *testing.T)
 		{
 			name: "item",
 			setupSvc: func(repo collection.Repository, pub *mockNewsPublisher, legend collection.LegendInductor) (*collection.Service, error) {
-				return collection.NewService(repo, 10, 1,
+				return collection.NewService(repo, 10, 1, socialtest.Collection(),
 					collection.WithNewsPublisher(pub.PublishNews),
 					collection.WithCharacterRepository(namedCharacters),
 					collection.WithLegendInductor(legend),
@@ -318,7 +319,7 @@ func TestCompletionInduction_RepositoryFailures(t *testing.T) {
 		repo := &mockCollectionRepo{
 			getMonsterCountErr: errInjectedRepoFailure,
 		}
-		svc, _ := collection.NewService(repo, 10, 10)
+		svc, _ := collection.NewService(repo, 10, 10, socialtest.Collection())
 		_, _, err := svc.RecordMonsterDefeat(ctx, "char-1", collection.DefeatedMonsterRecord{
 			MonsterID:   "m1",
 			MonsterName: "M",
@@ -332,7 +333,7 @@ func TestCompletionInduction_RepositoryFailures(t *testing.T) {
 		repo := &mockCollectionRepo{
 			getItemCollectionErr: errInjectedRepoFailure,
 		}
-		svc, _ := collection.NewService(repo, 10, 10)
+		svc, _ := collection.NewService(repo, 10, 10, socialtest.Collection())
 		err := recordDiscoveredItem(ctx, svc, "char-1", "weapon-01")
 		if !errors.Is(err, errInjectedRepoFailure) {
 			t.Errorf("expected errInjectedRepoFailure, got %v", err)
@@ -343,7 +344,7 @@ func TestCompletionInduction_RepositoryFailures(t *testing.T) {
 		repo := &mockCollectionRepo{
 			getItemCollectionErr: errInjectedRepoFailure,
 		}
-		svc, _ := collection.NewService(repo, 10, 10)
+		svc, _ := collection.NewService(repo, 10, 10, socialtest.Collection())
 		err := recordDiscoveredItem(ctx, svc, "char-1", "armor-01")
 		if !errors.Is(err, errInjectedRepoFailure) {
 			t.Errorf("expected errInjectedRepoFailure, got %v", err)
@@ -355,7 +356,7 @@ func TestCompletionInduction_RepositoryFailures(t *testing.T) {
 			markCompletedErr: errInjectedRepoFailure,
 		}
 		legend := &mockLegendInductor{}
-		svc, _ := collection.NewService(repo, 1, 10, collection.WithLegendInductor(legend))
+		svc, _ := collection.NewService(repo, 1, 10, socialtest.Collection(), collection.WithLegendInductor(legend))
 		_, _, err := svc.RecordMonsterDefeat(ctx, "char-1", collection.DefeatedMonsterRecord{
 			MonsterID:   "m1",
 			MonsterName: "M",
@@ -369,7 +370,7 @@ func TestCompletionInduction_RepositoryFailures(t *testing.T) {
 		repo := &mockCollectionRepo{
 			isCompletedErr: errInjectedRepoFailure,
 		}
-		svc, _ := collection.NewService(repo, 1, 10)
+		svc, _ := collection.NewService(repo, 1, 10, socialtest.Collection())
 		_, _, err := svc.RecordMonsterDefeat(ctx, "char-1", collection.DefeatedMonsterRecord{
 			MonsterID:   "m1",
 			MonsterName: "M",
@@ -392,7 +393,7 @@ func TestCompletionInduction_ConcurrentCompletion(t *testing.T) {
 		pub := &mockNewsPublisher{}
 		legend := &mockLegendInductor{}
 
-		svc, err := collection.NewService(repo, 1, 10,
+		svc, err := collection.NewService(repo, 1, 10, socialtest.Collection(),
 			collection.WithNewsPublisher(pub.PublishNews),
 			collection.WithCharacterRepository(namedCharacters),
 			collection.WithLegendInductor(legend),
@@ -448,7 +449,7 @@ func TestCompletionInduction_ConcurrentCompletion(t *testing.T) {
 		pub := &mockNewsPublisher{}
 		legend := &mockLegendInductor{}
 
-		svc, err := collection.NewService(repo, 10, 10,
+		svc, err := collection.NewService(repo, 10, 10, socialtest.Collection(),
 			collection.WithTotalWeapons(1),
 			collection.WithNewsPublisher(pub.PublishNews),
 			collection.WithCharacterRepository(namedCharacters),
@@ -505,7 +506,7 @@ func TestCompletionInduction_NormalSuccessAllFourKinds(t *testing.T) {
 	}
 
 	var memories []string
-	svc, err := collection.NewService(repo, 1, 1,
+	svc, err := collection.NewService(repo, 1, 1, socialtest.Collection(),
 		collection.WithTotalWeapons(1),
 		collection.WithTotalArmors(1),
 		collection.WithNewsPublisher(pub.PublishNews),

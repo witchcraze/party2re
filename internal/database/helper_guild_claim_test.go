@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/helperquest"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 )
 
 type helperGuildStore struct{ repo *database.GuildRepository }
@@ -85,7 +86,7 @@ func TestHelperGuildQuest_RejectionAndConcurrentClaim_Integration(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc := helperquest.NewService(quests, chars, helperGuildStore{guilds}, database.NewTransactionProvider(db), helperquest.WithDepotRepository(depots), helperquest.WithMonsterLookup(testutil.MonsterNameLookup(t)))
+	svc := socialtest.NewHelperQuest(t, quests, chars, helperGuildStore{guilds}, database.NewTransactionProvider(db), helperquest.WithDepotRepository(depots), helperquest.WithMonsterLookup(testutil.MonsterNameLookup(t)))
 	if _, err := svc.CompleteQuest(ctx, solo.ID, q.ID, now); !errors.Is(err, helperquest.ErrGuildRequired) {
 		t.Fatalf("unaffiliated claim: %v", err)
 	}

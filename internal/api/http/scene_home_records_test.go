@@ -15,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/gemstore"
 	jobapp "github.com/witchcraze/party2re/internal/job"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -193,7 +194,7 @@ func (homeCollectionRepo) GetItemCollection(_ context.Context, id, category stri
 }
 
 func TestHomeCollectionShowsCatalogColumnsInNumberOrder(t *testing.T) {
-	service, err := collection.NewService(homeCollectionRepo{}, collection.DefaultTotalMonsters, collection.DefaultTotalItems)
+	service, err := collection.NewService(homeCollectionRepo{}, collection.DefaultTotalMonsters, collection.DefaultTotalItems, socialtest.Collection())
 	if err != nil {
 		t.Fatal(err)
 	}

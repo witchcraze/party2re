@@ -19,6 +19,7 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
 
@@ -365,7 +366,7 @@ func TestSoftBannedAccounts_ProductionWiring_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	charSvc, err := character.NewService(core.charRepo,
+	charSvc, err := character.NewService(core.charRepo, socialtest.Character(),
 		character.WithTransactionProvider(core.txProvider),
 		character.WithTransactionRunner(core.economy),
 		character.WithPlayerReader(core.playerRepo),

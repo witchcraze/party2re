@@ -17,6 +17,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
@@ -395,7 +396,25 @@ func (r *injectableProfileRepo) SaveProfile(_ context.Context, p character.Profi
 }
 
 type realCharRepoForBankTest struct {
-	chars map[string]corecharacter.Character
+	character.Repository
+	profiles *injectableProfileRepo
+	chars    map[string]corecharacter.Character
+}
+
+func (r *realCharRepoForBankTest) GetProfile(ctx context.Context, characterID string) (character.Profile, error) {
+	return r.profiles.GetProfile(ctx, characterID)
+}
+
+func (r *realCharRepoForBankTest) FindPresentationsByIDs(ctx context.Context, ids []string) (map[string]character.Presentation, error) {
+	rows := make(map[string]character.Presentation, len(ids))
+	for _, id := range ids {
+		p, err := r.profiles.GetProfile(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		rows[id] = character.Presentation{CharacterID: id, Color: r.chars[id].Color, AvatarURL: p.AvatarURL, AuraEffect: p.AuraEffect}
+	}
+	return rows, nil
 }
 
 func (*realCharRepoForBankTest) RecordFirstSave(context.Context, string) error { return nil }
@@ -512,8 +531,9 @@ func TestBankGatewayRealCharacterServiceProfileReadFailure(t *testing.T) {
 			},
 		},
 	}
+	charRepo.profiles = profileRepo
 
-	realCharService, err := character.NewService(charRepo, character.WithProfileRepository(profileRepo), character.WithTransactionProvider(txtest.Passthrough{}), character.WithTransactionRunner(txtest.UnusedRunner{}))
+	realCharService, err := character.NewService(charRepo, socialtest.Character(), character.WithTransactionProvider(txtest.Passthrough{}), character.WithTransactionRunner(txtest.UnusedRunner{}))
 	if err != nil {
 		t.Fatal(err)
 	}

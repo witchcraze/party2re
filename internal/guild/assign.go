@@ -154,9 +154,6 @@ func (s *Service) sendAssignLetter(ctx context.Context, outcome AssignOutcome, g
 // sendRosterLetter saves a letter about a roster change in that change's transaction.
 // A letter refused by the consecutive-letter wait is skipped (lib/system.cgi:send_letter only sets $mes).
 func (s *Service) sendRosterLetter(ctx context.Context, senderID, recipientID string, content func(senderName string) string) error {
-	if s.letterSender == nil || s.charReader == nil {
-		return nil
-	}
 	sender, err := s.charReader.FindByID(ctx, senderID)
 	if err != nil {
 		return err

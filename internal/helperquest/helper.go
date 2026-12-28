@@ -216,9 +216,6 @@ func GenerateQuest(rng random.Source, now time.Time, lookupMonster func(string) 
 	}
 	target := targetList[tIdx]
 	if kind == KindMonster {
-		if lookupMonster == nil {
-			return Quest{}, fmt.Errorf("monster catalog lookup is required: %w", ErrInvalidParameters)
-		}
 		var ok bool
 		target.Name, ok = lookupMonster(target.ID)
 		if !ok {

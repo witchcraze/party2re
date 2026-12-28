@@ -18,6 +18,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -34,7 +35,12 @@ type commandLoopFixture struct {
 
 type commandLoopCharacterRepository struct {
 	character.Repository
-	homes *homeGatewayFixture
+	homes    *homeGatewayFixture
+	profiles *injectableProfileRepo
+}
+
+func (r commandLoopCharacterRepository) GetProfile(ctx context.Context, characterID string) (character.Profile, error) {
+	return r.profiles.GetProfile(ctx, characterID)
 }
 
 func (r commandLoopCharacterRepository) FindByID(ctx context.Context, id string) (corecharacter.Character, error) {
@@ -53,8 +59,8 @@ func newCommandLoopFixture(t *testing.T) *commandLoopFixture {
 		}},
 	}
 	f.bank.gatewayFixture = homes.gatewayFixture
-	characters, err := character.NewService(commandLoopCharacterRepository{homes: homes},
-		character.WithProfileRepository(f.profiles), character.WithTransactionProvider(txtest.Passthrough{}), character.WithTransactionRunner(txtest.UnusedRunner{}))
+	characters, err := character.NewService(commandLoopCharacterRepository{homes: homes, profiles: f.profiles}, socialtest.Character(),
+		character.WithTransactionProvider(txtest.Passthrough{}), character.WithTransactionRunner(txtest.UnusedRunner{}))
 	if err != nil {
 		t.Fatal(err)
 	}

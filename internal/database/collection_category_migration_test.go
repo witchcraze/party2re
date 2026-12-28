@@ -14,6 +14,7 @@ import (
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/database"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 )
 
 func TestCorrectItemKindCollectionCategoriesMigration(t *testing.T) {
@@ -150,7 +151,7 @@ func TestCorrectItemKindCollectionCategoriesMigration(t *testing.T) {
 	svc, err := collection.NewService(
 		repo,
 		collection.DefaultTotalMonsters,
-		collection.DefaultTotalItems,
+		collection.DefaultTotalItems, socialtest.Collection(),
 		collection.WithMemoryRecorder(func(context.Context, string, corecharacter.MemoryKind, string) error {
 			memoryCalls++
 			return nil

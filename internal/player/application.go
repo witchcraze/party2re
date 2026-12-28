@@ -83,9 +83,7 @@ func WithGuildCleaner(cleaner GuildMembershipCleaner) Option {
 // WithLogger configures a logger for the player service.
 func WithLogger(logger logging.Logger) Option {
 	return func(s *Service) {
-		if logger != nil {
-			s.logger = logger
-		}
+		s.logger = logger
 	}
 }
 
@@ -133,10 +131,10 @@ type Service struct {
 	regMu        sync.Mutex
 }
 
+// ErrMissingDependency rejects a service built without one of its dependencies.
+var ErrMissingDependency = errors.New("player dependency is missing")
+
 func NewService(players PlayerRepository, sessions SessionRepository, opts ...Option) (*Service, error) {
-	if players == nil || sessions == nil {
-		return nil, errors.New("player dependencies are nil")
-	}
 	s := &Service{
 		players:  players,
 		sessions: sessions,
@@ -144,12 +142,10 @@ func NewService(players PlayerRepository, sessions SessionRepository, opts ...Op
 		now:      time.Now,
 	}
 	for _, opt := range opts {
-		if opt != nil {
-			opt(s)
-		}
+		opt(s)
 	}
-	if s.txProvider == nil {
-		return nil, errors.New("transaction provider is nil")
+	if s.players == nil || s.sessions == nil || s.apiTokens == nil || s.characters == nil || s.txProvider == nil || s.guildCleaner == nil || s.logger == nil {
+		return nil, ErrMissingDependency
 	}
 	return s, nil
 }
@@ -165,9 +161,6 @@ func (s *Service) Register(ctx context.Context, username, password string, optio
 	if err := options.Validate(); err != nil {
 		s.logger.Warn(ctx, "player.register", slog.String("username", name), slog.String("reason", "invalid_request"))
 		return coreplayer.Player{}, err
-	}
-	if s.characters == nil {
-		return coreplayer.Player{}, errors.New("registration requires transactional character creation")
 	}
 	value, err := coreplayer.New(name, password, s.now())
 	if err != nil {
@@ -289,10 +282,6 @@ func (s *Service) Authenticate(ctx context.Context, token string) (coreplayer.Pl
 
 	var playerID, apiTokenHash string
 	if strings.HasPrefix(token, coreplayer.APITokenPrefix) {
-		if s.apiTokens == nil {
-			s.logger.Warn(ctx, "player.authenticate", slog.String("reason", "api_tokens_unsupported"))
-			return coreplayer.Player{}, coreplayer.ErrAuthentication
-		}
 		apiToken, err := s.apiTokens.FindByTokenHash(ctx, coreplayer.HashAPIToken(token))
 		if err != nil && !errors.Is(err, coreplayer.ErrAPITokenNotFound) {
 			return coreplayer.Player{}, err
@@ -393,8 +382,8 @@ func (s *Service) DeleteAccount(ctx context.Context, playerID, password string) 
 
 // ExpireAccount requires the worker to confirm eligibility for the locked character.
 func (s *Service) ExpireAccount(ctx context.Context, playerID string, confirm func(context.Context, string) error) error {
-	if s.characters == nil || confirm == nil {
-		return errors.New("account expiry requires transactional character deletion and confirmation")
+	if confirm == nil {
+		return errors.New("account expiry requires confirmation")
 	}
 	return s.deleteAccount(ctx, playerID, confirm)
 }
@@ -410,12 +399,10 @@ func (s *Service) deleteAccount(ctx context.Context, playerID string, confirm fu
 		if _, err := s.players.FindByIDForUpdate(txCtx, playerID); err != nil {
 			return err
 		}
-		if s.characters != nil {
-			var err error
-			characterID, err = s.characters.DeleteByPlayerID(txCtx, playerID, confirm)
-			if err != nil {
-				return err
-			}
+		var err error
+		characterID, err = s.characters.DeleteByPlayerID(txCtx, playerID, confirm)
+		if err != nil {
+			return err
 		}
 		return s.players.Delete(txCtx, playerID)
 	})
@@ -426,7 +413,7 @@ func (s *Service) deleteAccount(ctx context.Context, playerID string, confirm fu
 		return err
 	}
 
-	s.cleanupAfterCommit(ctx, "player.delete", playerID, characterID, s.clearState)
+	s.cleanupAfterCommit(ctx, "player.delete", playerID, characterID, true)
 	return nil
 }
 
@@ -459,13 +446,8 @@ func (s *Service) BanPlayer(ctx context.Context, playerID string) error {
 		if err := s.players.UpdateBannedAt(txCtx, playerID, &now); err != nil {
 			return err
 		}
-		if s.apiTokens != nil {
-			if err := s.apiTokens.DeleteByPlayerID(txCtx, playerID); err != nil {
-				return err
-			}
-		}
-		if s.characters == nil || (s.guildCleaner == nil && s.leavePlace == nil) {
-			return nil
+		if err := s.apiTokens.DeleteByPlayerID(txCtx, playerID); err != nil {
+			return err
 		}
 		char, err := s.characters.GetForPlayer(txCtx, playerID)
 		if errors.Is(err, corecharacter.ErrNotFound) {
@@ -475,9 +457,6 @@ func (s *Service) BanPlayer(ctx context.Context, playerID string) error {
 			return err
 		}
 		characterID = char.ID
-		if s.guildCleaner == nil {
-			return nil
-		}
 		return s.guildCleaner.RemoveFromGuilds(txCtx, char.ID)
 	})
 	if err != nil {
@@ -485,6 +464,6 @@ func (s *Service) BanPlayer(ctx context.Context, playerID string) error {
 		return err
 	}
 
-	s.cleanupAfterCommit(ctx, "player.ban", playerID, characterID, nil)
+	s.cleanupAfterCommit(ctx, "player.ban", playerID, characterID, false)
 	return nil
 }

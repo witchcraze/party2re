@@ -64,16 +64,13 @@ func (s *Service) SetPenalty(penalty time.Duration) {
 	}
 }
 
-// SetActivityReader wires the feature activity observation after composition.
+// SetActivityReader wires the feature activity observation. Configure before serving requests.
 func (s *Service) SetActivityReader(r ActivityReader) {
 	s.activities = r
 }
 
 // ensureNoActivity rejects rescue while feature-owned state that rescue cannot end remains.
 func (s *Service) ensureNoActivity(ctx context.Context, char corecharacter.Character) error {
-	if s.activities == nil {
-		return nil
-	}
 	kinds, err := s.activities.ActivityKinds(ctx, char.PlayerID, char.ID)
 	if err != nil {
 		return err
@@ -84,13 +81,19 @@ func (s *Service) ensureNoActivity(ctx context.Context, char corecharacter.Chara
 	return nil
 }
 
+// ErrMissingDependency rejects a service built without one of its dependencies.
+var ErrMissingDependency = errors.New("rescue dependency is missing")
+
 func NewService(
 	rescues RescueRepository,
 	characters CharacterRepository,
 	scene SavedScene,
 	timer TimerService,
 	tx TransactionProvider,
-) *Service {
+) (*Service, error) {
+	if rescues == nil || characters == nil || scene == nil || timer == nil || tx == nil {
+		return nil, ErrMissingDependency
+	}
 	return &Service{
 		rescues:    rescues,
 		characters: characters,
@@ -98,7 +101,7 @@ func NewService(
 		timer:      timer,
 		tx:         tx,
 		penalty:    DefaultPenalty,
-	}
+	}, nil
 }
 
 // Unstuck returns the character to the town without a penalty.

@@ -128,11 +128,9 @@ func (s *Service) BroadcastCallout(ctx context.Context, guildID string, senderID
 	}
 
 	// Deliver letter to each member (including pending applicants in roster order)
-	if s.letterSender != nil {
-		for _, m := range members {
-			if err := s.letterSender.SendLetter(ctx, senderID, m.CharacterID, sanitizedMessage); err != nil {
-				return err
-			}
+	for _, m := range members {
+		if err := s.letterSender.SendLetter(ctx, senderID, m.CharacterID, sanitizedMessage); err != nil {
+			return err
 		}
 	}
 

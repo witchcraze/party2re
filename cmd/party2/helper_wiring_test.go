@@ -15,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/monster"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 )
 
 var helperWiringRequiredTables = []string{
@@ -210,7 +211,7 @@ func TestHelperProductionGuildWiring_GPUpdateErrorRollsBack(t *testing.T) {
 	prodGuildAdapter := &helperGuildAdapter{guild: soc.guild}
 	faultyAdapter := &faultyGuildPointAdapter{inner: prodGuildAdapter}
 
-	helperService := helperquest.NewService(
+	helperService := socialtest.NewHelperQuest(t,
 		questRepo,
 		core.charRepo,
 		faultyAdapter,

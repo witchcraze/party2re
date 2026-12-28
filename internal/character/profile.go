@@ -26,15 +26,13 @@ func (s *Service) GetProfile(ctx context.Context, characterID string) (ProfileVi
 		UpdatedAt:   time.Now().UTC(),
 	}
 
-	if s.profileRepo != nil {
-		stored, err := s.profileRepo.GetProfile(ctx, characterID)
-		if err != nil {
-			if !errors.Is(err, ErrNotFound) {
-				return ProfileView{}, err
-			}
-		} else if stored.CharacterID != "" {
-			profile = stored
+	stored, err := s.repository.GetProfile(ctx, characterID)
+	if err != nil {
+		if !errors.Is(err, ErrNotFound) {
+			return ProfileView{}, err
 		}
+	} else if stored.CharacterID != "" {
+		profile = stored
 	}
 
 	return ProfileView{
@@ -43,12 +41,8 @@ func (s *Service) GetProfile(ctx context.Context, characterID string) (ProfileVi
 	}, nil
 }
 
-type presentationReader interface {
-	FindPresentationsByIDs(ctx context.Context, ids []string) (map[string]Presentation, error)
-}
-
 // GetPresentations retrieves room display attributes for all requested characters
-// in a single batch query when supported by the repository. Missing profiles fall
+// in a single batch query. Missing profiles fall
 // back to default presentation values; missing characters return ErrNotFound.
 func (s *Service) GetPresentations(ctx context.Context, characterIDs []string) (map[string]Presentation, error) {
 	if len(characterIDs) == 0 {
@@ -67,33 +61,16 @@ func (s *Service) GetPresentations(ctx context.Context, characterIDs []string) (
 		unique = append(unique, id)
 	}
 
-	if reader, ok := s.repository.(presentationReader); ok && !s.customProfileRepo {
-		rows, err := reader.FindPresentationsByIDs(ctx, unique)
-		if err != nil {
-			return nil, err
-		}
-		for _, id := range unique {
-			if _, ok := rows[id]; !ok {
-				return nil, ErrNotFound
-			}
-		}
-		return rows, nil
+	rows, err := s.repository.FindPresentationsByIDs(ctx, unique)
+	if err != nil {
+		return nil, err
 	}
-
-	result := make(map[string]Presentation, len(unique))
 	for _, id := range unique {
-		view, err := s.GetProfile(ctx, id)
-		if err != nil {
-			return nil, err
-		}
-		result[id] = Presentation{
-			CharacterID: view.Character.ID,
-			Color:       view.Character.Color,
-			AvatarURL:   view.Profile.AvatarURL,
-			AuraEffect:  view.Profile.AuraEffect,
+		if _, ok := rows[id]; !ok {
+			return nil, ErrNotFound
 		}
 	}
-	return result, nil
+	return rows, nil
 }
 
 // UpdateProfile replaces the character's legacy profile fields, as the legacy
@@ -106,7 +83,7 @@ func (s *Service) UpdateProfile(ctx context.Context, characterID string, bio map
 
 	var result Profile
 	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
-		if _, err := s.findForUpdate(txCtx, characterID); err != nil {
+		if _, err := s.repository.FindByIDForUpdate(txCtx, characterID); err != nil {
 			return err
 		}
 
@@ -119,7 +96,7 @@ func (s *Service) UpdateProfile(ctx context.Context, characterID string, bio map
 			currentProfile.BioData = make(map[string]string)
 		}
 		currentProfile.UpdatedAt = time.Now().UTC()
-		if err := s.profileRepo.SaveProfile(txCtx, currentProfile); err != nil {
+		if err := s.repository.SaveProfile(txCtx, currentProfile); err != nil {
 			return err
 		}
 
@@ -140,7 +117,7 @@ func (s *Service) UpdateProfile(ctx context.Context, characterID string, bio map
 // Lock Order: characters(2) -> character_profiles
 func (s *Service) SetPersonality(ctx context.Context, characterID, personality string) error {
 	return s.txProvider.RunInTx(ctx, func(ctx context.Context) error {
-		char, err := s.findForUpdate(ctx, characterID)
+		char, err := s.repository.FindByIDForUpdate(ctx, characterID)
 		if err != nil {
 			return err
 		}
@@ -150,7 +127,7 @@ func (s *Service) SetPersonality(ctx context.Context, characterID, personality s
 		}
 		profile.BioData[PersonalityBioKey] = personality
 		profile.UpdatedAt = time.Now().UTC()
-		if err := s.profileRepo.SaveProfile(ctx, profile); err != nil {
+		if err := s.repository.SaveProfile(ctx, profile); err != nil {
 			return err
 		}
 		return s.news.PublishNews(ctx, "character", fmt.Sprintf("%sの性格が「%s」に変わりました。", char.Name, personality))
@@ -159,10 +136,7 @@ func (s *Service) SetPersonality(ctx context.Context, characterID, personality s
 
 // storedProfile is the stored profile, or an empty one with a non-nil BioData.
 func (s *Service) storedProfile(ctx context.Context, characterID string) (Profile, error) {
-	if s.profileRepo == nil {
-		return Profile{}, errors.New("profile repository is not configured")
-	}
-	profile, err := s.profileRepo.GetProfile(ctx, characterID)
+	profile, err := s.repository.GetProfile(ctx, characterID)
 	if errors.Is(err, ErrNotFound) || (err == nil && profile.CharacterID == "") {
 		profile, err = Profile{CharacterID: characterID}, nil
 	}

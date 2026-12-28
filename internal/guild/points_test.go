@@ -10,6 +10,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/guild"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -28,7 +29,7 @@ func TestService_DecayGuildPoints(t *testing.T) {
 			},
 		}
 
-		svc, err := guild.NewService(repo, guild.WithTransactionProvider(txtest.Passthrough{}))
+		svc, err := guild.NewService(repo, socialtest.Guild(), guild.WithTransactionProvider(txtest.Passthrough{}))
 		if err != nil {
 			t.Fatalf("NewService failed: %v", err)
 		}
@@ -52,7 +53,7 @@ func TestService_DecayGuildPoints(t *testing.T) {
 			},
 		}
 
-		svc, err := guild.NewService(repo, guild.WithTransactionProvider(txtest.Passthrough{}))
+		svc, err := guild.NewService(repo, socialtest.Guild(), guild.WithTransactionProvider(txtest.Passthrough{}))
 		if err != nil {
 			t.Fatalf("NewService failed: %v", err)
 		}
@@ -69,7 +70,7 @@ func TestService_DecayGuildPoints(t *testing.T) {
 
 	t.Run("factor > 1.0 returns ErrInvalidDecayFactor", func(t *testing.T) {
 		repo := &mockGuildRepo{}
-		svc, err := guild.NewService(repo, guild.WithTransactionProvider(txtest.Passthrough{}))
+		svc, err := guild.NewService(repo, socialtest.Guild(), guild.WithTransactionProvider(txtest.Passthrough{}))
 		if err != nil {
 			t.Fatalf("NewService failed: %v", err)
 		}
@@ -91,7 +92,7 @@ func TestService_DecayGuildPoints(t *testing.T) {
 			},
 		}
 
-		svc, err := guild.NewService(repo, guild.WithTransactionProvider(txtest.Passthrough{}))
+		svc, err := guild.NewService(repo, socialtest.Guild(), guild.WithTransactionProvider(txtest.Passthrough{}))
 		if err != nil {
 			t.Fatalf("NewService failed: %v", err)
 		}
@@ -123,7 +124,7 @@ func TestService_DecayDailyGuildPoints(t *testing.T) {
 				return nil
 			},
 		}
-		svc, err := guild.NewService(repo, guild.WithClock(func() time.Time { return now.UTC() }), guild.WithTransactionProvider(txtest.Passthrough{}))
+		svc, err := guild.NewService(repo, socialtest.Guild(), guild.WithClock(func() time.Time { return now.UTC() }), guild.WithTransactionProvider(txtest.Passthrough{}))
 		if err != nil {
 			t.Fatalf("NewService failed: %v", err)
 		}
@@ -159,7 +160,7 @@ func TestService_DecayDailyGuildPoints(t *testing.T) {
 				return nil
 			},
 		}
-		svc, err := guild.NewService(repo, guild.WithClock(func() time.Time { return now.UTC() }), guild.WithTransactionProvider(txtest.Passthrough{}))
+		svc, err := guild.NewService(repo, socialtest.Guild(), guild.WithClock(func() time.Time { return now.UTC() }), guild.WithTransactionProvider(txtest.Passthrough{}))
 		if err != nil {
 			t.Fatalf("NewService failed: %v", err)
 		}
@@ -193,7 +194,7 @@ func TestService_DecayDailyGuildPoints(t *testing.T) {
 				return nil
 			},
 		}
-		svc, err := guild.NewService(repo, guild.WithClock(func() time.Time { return now.UTC() }), guild.WithTransactionProvider(txtest.Passthrough{}))
+		svc, err := guild.NewService(repo, socialtest.Guild(), guild.WithClock(func() time.Time { return now.UTC() }), guild.WithTransactionProvider(txtest.Passthrough{}))
 		if err != nil {
 			t.Fatalf("NewService failed: %v", err)
 		}
@@ -231,7 +232,7 @@ func TestService_DecayDailyGuildPoints(t *testing.T) {
 				return nil
 			},
 		}
-		svc, err := guild.NewService(repo, guild.WithClock(func() time.Time { return now.UTC() }), guild.WithTransactionProvider(txtest.Passthrough{}))
+		svc, err := guild.NewService(repo, socialtest.Guild(), guild.WithClock(func() time.Time { return now.UTC() }), guild.WithTransactionProvider(txtest.Passthrough{}))
 		if err != nil {
 			t.Fatalf("NewService failed: %v", err)
 		}

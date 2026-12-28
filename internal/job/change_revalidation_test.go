@@ -33,7 +33,7 @@ func TestChangeJob_StalePreflight_RevalidatesCharacterAndItemsUnderLock(t *testi
 		ecoSvc := txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})
 		var memories int
 		svc, err := NewService(
-			jobRepo,
+			jobRepo, WithStubs,
 			WithCharacterRepository(charRepo),
 			WithInventoryRepository(invRepo),
 			WithEconomy(ecoSvc),
@@ -78,7 +78,7 @@ func TestChangeJob_StalePreflight_RevalidatesCharacterAndItemsUnderLock(t *testi
 		jobRepo := &trackingJobRepoStub{state: corejob.CharacterJob{CharacterID: preflight.ID, CurrentJobID: locked.JobID}}
 		ecoSvc := txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})
 		svc, err := NewService(
-			jobRepo,
+			jobRepo, WithStubs,
 			WithCharacterRepository(charRepo),
 			WithInventoryRepository(invRepo),
 			WithEconomy(ecoSvc),
@@ -119,7 +119,7 @@ func TestChangeJob_StalePreflight_RevalidatesCharacterAndItemsUnderLock(t *testi
 		jobRepo := &trackingJobRepoStub{state: corejob.CharacterJob{CharacterID: preflight.ID, CurrentJobID: locked.JobID}}
 		ecoSvc := txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})
 		svc, err := NewService(
-			jobRepo,
+			jobRepo, WithStubs,
 			WithCharacterRepository(charRepo),
 			WithInventoryRepository(invRepo),
 			WithEconomy(ecoSvc),
@@ -158,7 +158,7 @@ func TestChangeJob_StalePreflight_RevalidatesCharacterAndItemsUnderLock(t *testi
 		jobRepo := &trackingJobRepoStub{state: corejob.CharacterJob{CharacterID: preflight.ID, CurrentJobID: locked.JobID}}
 		ecoSvc := txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})
 		svc, err := NewService(
-			jobRepo,
+			jobRepo, WithStubs,
 			WithCharacterRepository(charRepo),
 			WithInventoryRepository(invRepo),
 			WithEconomy(ecoSvc),
@@ -196,7 +196,7 @@ func TestChangeJob_StalePreflight_RevalidatesCharacterAndItemsUnderLock(t *testi
 		jobRepo := &trackingJobRepoStub{state: corejob.CharacterJob{CharacterID: preflight.ID, CurrentJobID: locked.JobID}}
 		ecoSvc := txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})
 		svc, err := NewService(
-			jobRepo,
+			jobRepo, WithStubs,
 			WithCharacterRepository(charRepo),
 			WithInventoryRepository(invRepo),
 			WithEquipmentRepository(equipRepo),
@@ -229,7 +229,7 @@ func TestChangeJob_StalePreflight_RevalidatesCharacterAndItemsUnderLock(t *testi
 		jobRepo := &trackingJobRepoStub{state: corejob.CharacterJob{CharacterID: char.ID, CurrentJobID: char.JobID}}
 		ecoSvc := txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})
 		svc, err := NewService(
-			jobRepo,
+			jobRepo, WithStubs,
 			WithCharacterRepository(charRepo),
 			WithInventoryRepository(invRepo),
 			WithEconomy(ecoSvc),
@@ -263,7 +263,7 @@ func TestChangeJob_ReadErrorsPropagateWithoutPartialSaves(t *testing.T) {
 		ecoSvc := txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})
 		var memories int
 		svc, err := NewService(
-			jobRepo,
+			jobRepo, WithStubs,
 			WithCharacterRepository(charRepo),
 			WithInventoryRepository(invRepo),
 			WithEconomy(ecoSvc),
@@ -298,7 +298,7 @@ func TestChangeJob_ReadErrorsPropagateWithoutPartialSaves(t *testing.T) {
 		jobRepo := &trackingJobRepoStub{state: corejob.CharacterJob{CharacterID: char.ID, CurrentJobID: char.JobID}}
 		ecoSvc := txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})
 		svc, err := NewService(
-			jobRepo,
+			jobRepo, WithStubs,
 			WithCharacterRepository(charRepo),
 			WithInventoryRepository(invRepo),
 			WithEconomy(ecoSvc),
@@ -331,7 +331,7 @@ func TestChangeJob_ReadErrorsPropagateWithoutPartialSaves(t *testing.T) {
 		ecoSvc := txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})
 		var memories int
 		svc, err := NewService(
-			jobRepo,
+			jobRepo, WithStubs,
 			WithCharacterRepository(charRepo),
 			WithInventoryRepository(invRepo),
 			WithEquipmentRepository(equipRepo),
@@ -373,7 +373,7 @@ func TestChangeJob_ReadErrorsPropagateWithoutPartialSaves(t *testing.T) {
 		jobRepo := &errRepoStub{findErr: readErr}
 		ecoSvc := txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})
 		svc, err := NewService(
-			jobRepo,
+			jobRepo, WithStubs,
 			WithCharacterRepository(charRepo),
 			WithInventoryRepository(invRepo),
 			WithEquipmentRepository(equipRepo),
@@ -419,7 +419,7 @@ func TestRestoreJobMemory_StalePreflight_OverLevelRejectedUnderLock(t *testing.T
 	ecoSvc := txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})
 	var memories int
 	svc, err := NewService(
-		jobRepo,
+		jobRepo, WithStubs,
 		WithCharacterRepository(charRepo),
 		WithInventoryRepository(invRepo),
 		WithEconomy(ecoSvc),

@@ -19,6 +19,7 @@ import (
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/stagedata"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 )
 
 // collectionLog records add_collection calls and fails while armed.
@@ -55,7 +56,7 @@ func (c *collectionLog) IsCompleted(context.Context, string, collection.Completi
 }
 
 func (c *collectionLog) RecordHeldItems(ctx context.Context, charID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) ([]string, error) {
-	svc, err := collection.NewService(c, 0, 0)
+	svc, err := collection.NewService(c, 0, 0, socialtest.Collection())
 	if err != nil {
 		return nil, err
 	}

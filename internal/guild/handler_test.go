@@ -11,6 +11,8 @@ import (
 	core_scheduling "github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/guild"
+	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -79,15 +81,15 @@ func TestInactivityCheckHandler(t *testing.T) {
 		},
 	}
 
-	svc, err := guild.NewService(repo, guild.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := guild.NewService(repo, socialtest.Guild(), guild.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("NewService error: %v", err)
 	}
 
 	sched := &mockScheduler{}
-	handler := guild.NewInactivityCheckHandler(svc,
-		guild.WithScheduler(sched),
-	)
+	handler := testutil.Must(guild.NewInactivityCheckHandler(svc,
+		sched,
+	))
 
 	action := core_scheduling.ScheduledAction{
 		ID:         "test-action",
@@ -136,13 +138,13 @@ func TestGuildHandlers_RecoverAfterEnqueueFailureWithoutRepeatingSQL(t *testing.
 				return nil
 			},
 		}
-		svc, err := guild.NewService(repo, guild.WithClock(func() time.Time { return now }), guild.WithTransactionProvider(txtest.Passthrough{}))
+		svc, err := guild.NewService(repo, socialtest.Guild(), guild.WithClock(func() time.Time { return now }), guild.WithTransactionProvider(txtest.Passthrough{}))
 		if err != nil {
 			t.Fatal(err)
 		}
 
 		sched := &mockScheduler{scheduleErr: enqueueErr}
-		handler := guild.NewInactivityCheckHandler(svc, guild.WithScheduler(sched))
+		handler := testutil.Must(guild.NewInactivityCheckHandler(svc, sched))
 
 		err = handler.Handle(ctx, core_scheduling.ScheduledAction{
 			ID:         "inactivity-run-1",
@@ -192,7 +194,7 @@ func TestGuildHandlers_ReconcilePreservesExistingAndPropagatesErrors(t *testing.
 			return nil, nil
 		},
 	}
-	svc, err := guild.NewService(repo, guild.WithClock(func() time.Time { return now }), guild.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := guild.NewService(repo, socialtest.Guild(), guild.WithClock(func() time.Time { return now }), guild.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,7 +208,7 @@ func TestGuildHandlers_ReconcilePreservesExistingAndPropagatesErrors(t *testing.
 			State:      core_scheduling.StateProcessing,
 		}
 		sched := &mockScheduler{scheduledActions: []core_scheduling.ScheduledAction{processing}}
-		handler := guild.NewInactivityCheckHandler(svc, guild.WithScheduler(sched))
+		handler := testutil.Must(guild.NewInactivityCheckHandler(svc, sched))
 
 		if err := handler.Reconcile(ctx); err != nil {
 			t.Fatalf("Reconcile error = %v", err)
@@ -229,7 +231,7 @@ func TestGuildHandlers_ReconcilePreservesExistingAndPropagatesErrors(t *testing.
 			State:      core_scheduling.StateProcessing,
 		}
 		sched := &mockScheduler{scheduledActions: []core_scheduling.ScheduledAction{uncertain}}
-		handler := guild.NewInactivityCheckHandler(svc, guild.WithScheduler(sched))
+		handler := testutil.Must(guild.NewInactivityCheckHandler(svc, sched))
 
 		if err := handler.Reconcile(ctx); err != nil {
 			t.Fatalf("Reconcile error = %v", err)
@@ -244,7 +246,7 @@ func TestGuildHandlers_ReconcilePreservesExistingAndPropagatesErrors(t *testing.
 
 	t.Run("propagates find and requeue errors", func(t *testing.T) {
 		findErr := errors.New("valkey smembers failed")
-		if err := guild.NewInactivityCheckHandler(svc, guild.WithScheduler(&mockScheduler{findErr: findErr})).Reconcile(ctx); !errors.Is(err, findErr) {
+		if err := testutil.Must(guild.NewInactivityCheckHandler(svc, &mockScheduler{findErr: findErr})).Reconcile(ctx); !errors.Is(err, findErr) {
 			t.Fatalf("find error = %v, want %v", err, findErr)
 		}
 
@@ -260,7 +262,7 @@ func TestGuildHandlers_ReconcilePreservesExistingAndPropagatesErrors(t *testing.
 			scheduledActions: []core_scheduling.ScheduledAction{pending},
 			requeueErr:       requeueErr,
 		}
-		if err := guild.NewInactivityCheckHandler(svc, guild.WithScheduler(sched)).Reconcile(ctx); !errors.Is(err, requeueErr) {
+		if err := testutil.Must(guild.NewInactivityCheckHandler(svc, sched)).Reconcile(ctx); !errors.Is(err, requeueErr) {
 			t.Fatalf("requeue error = %v, want %v", err, requeueErr)
 		}
 	})
@@ -276,7 +278,7 @@ func TestGuildHandlers_ReconcileRequeuesOverduePending(t *testing.T) {
 	overdueAt := time.Date(2026, 12, 2, 15, 0, 0, 0, time.UTC)
 	next := timer.NextMidnightJST(now)
 
-	svc, err := guild.NewService(&mockGuildRepo{}, guild.WithClock(func() time.Time { return now }), guild.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := guild.NewService(&mockGuildRepo{}, socialtest.Guild(), guild.WithClock(func() time.Time { return now }), guild.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -295,7 +297,7 @@ func TestGuildHandlers_ReconcileRequeuesOverduePending(t *testing.T) {
 			actionType: guild.ActionTypeGuildInactivityCheck,
 			actionID:   guild.DailyInactivityCheckActionID,
 			newHandler: func(sched *mockScheduler) interface{ Reconcile(context.Context) error } {
-				return guild.NewInactivityCheckHandler(svc, guild.WithScheduler(sched))
+				return testutil.Must(guild.NewInactivityCheckHandler(svc, sched))
 			},
 		},
 	}

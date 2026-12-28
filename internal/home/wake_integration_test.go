@@ -22,6 +22,7 @@ import (
 	"github.com/witchcraze/party2re/internal/store"
 	"github.com/witchcraze/party2re/internal/tavern"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 	"github.com/witchcraze/party2re/internal/testutil/taverntest"
 	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 )
@@ -1283,7 +1284,7 @@ func TestSleepWake_CycleConsistency(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		jobSvc, err := job.NewService(jobRepo)
+		jobSvc, err := job.NewService(jobRepo, socialtest.Job())
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -11,9 +11,6 @@ import (
 
 // RestoreActiveJob restores state.CurrentJobID to jobID and saves state to repository.
 func (s *Service) RestoreActiveJob(ctx context.Context, characterID, jobID string) error {
-	if s.repository == nil {
-		return errors.New("job repository is nil")
-	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -90,12 +87,6 @@ func (s *Service) RestoreJobMemory(ctx context.Context, characterID string) (cor
 // preflightJobMemory loads the character for a memory start or restore and
 // applies legacy job_exchange's limit-break refusal (job_change.cgi:361-364).
 func (s *Service) preflightJobMemory(ctx context.Context, characterID string) (corecharacter.Character, error) {
-	if s.characters == nil {
-		return corecharacter.Character{}, errors.New("character repository not configured")
-	}
-	if s.economy == nil {
-		return corecharacter.Character{}, errors.New("economy service not configured")
-	}
 	char, err := s.characters.FindByID(ctx, characterID)
 	if err != nil {
 		return corecharacter.Character{}, err
@@ -228,9 +219,6 @@ var recallItemPreference = []string{temporaryRecallItemID, "item-168"}
 // heldRecallItem is the recall item in the held field; the economy runner
 // re-checks it under lock when consuming it.
 func (s *Service) heldRecallItem(ctx context.Context, characterID string) (string, error) {
-	if s.inventories == nil {
-		return "", ErrRequiredItem
-	}
 	inv, err := s.inventories.FindByCharacterID(ctx, characterID)
 	if err != nil {
 		return "", err

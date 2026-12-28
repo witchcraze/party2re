@@ -7,6 +7,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/guild"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -37,7 +38,7 @@ func TestService_StatusOfferFlags(t *testing.T) {
 			}
 		},
 	}
-	svc, err := guild.NewService(repo, guild.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := guild.NewService(repo, socialtest.Guild(), guild.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +136,7 @@ func TestService_StatusOfferFlags(t *testing.T) {
 			return guild.Guild{}, guild.Member{}, sentinel
 		},
 	}
-	errSvc, err := guild.NewService(errRepo, guild.WithTransactionProvider(txtest.Passthrough{}))
+	errSvc, err := guild.NewService(errRepo, socialtest.Guild(), guild.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +171,7 @@ func TestService_FindByCharacter(t *testing.T) {
 					}
 					return knights, member, nil
 				},
-			}, guild.WithTransactionProvider(txtest.Passthrough{}))
+			}, socialtest.Guild(), guild.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -212,7 +213,7 @@ func TestService_HasGuildAndIsMember(t *testing.T) {
 			}
 			return guild.Guild{}, guild.Member{}, guild.ErrCharacterNotInGuild
 		},
-	}, guild.WithTransactionProvider(txtest.Passthrough{}))
+	}, socialtest.Guild(), guild.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

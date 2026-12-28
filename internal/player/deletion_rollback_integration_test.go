@@ -20,6 +20,7 @@ import (
 	"github.com/witchcraze/party2re/internal/notification"
 	"github.com/witchcraze/party2re/internal/player"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -129,7 +130,7 @@ func newDeletionFixtureWithDB(t *testing.T, db *sql.DB) *deletionFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.guilds, err = guild.NewService(guildRepo, guild.WithTransactionProvider(tx),
+	f.guilds, err = guild.NewService(guildRepo, socialtest.Guild(), guild.WithTransactionProvider(tx),
 		guild.WithNewsPublisher(func(ctx context.Context, cat, line string) error {
 			n, err := news.PublishNews(ctx, cat, line, line)
 			if err == nil {
@@ -140,13 +141,13 @@ func newDeletionFixtureWithDB(t *testing.T, db *sql.DB) *deletionFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.charSvc, err = character.NewService(f.chars, character.WithTransactionProvider(tx), character.WithTransactionRunner(txtest.UnusedRunner{}),
+	f.charSvc, err = character.NewService(f.chars, socialtest.Character(), character.WithTransactionProvider(tx), character.WithTransactionRunner(txtest.UnusedRunner{}),
 		character.WithCleanupHook(character.CleanupHookFunc(f.guilds.RemoveFromGuilds)))
 	if err != nil {
 		t.Fatal(err)
 	}
 	f.sessions = newMemorySessionRepository()
-	f.accounts, err = player.NewService(f.players, f.sessions,
+	f.accounts, err = player.NewService(f.players, f.sessions, player.WithStubs,
 		player.WithCharacterService(f.charSvc), player.WithAPITokenRepository(f.tokens), player.WithTransactionProvider(tx))
 	if err != nil {
 		t.Fatal(err)

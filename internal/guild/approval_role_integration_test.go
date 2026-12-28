@@ -19,6 +19,7 @@ import (
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 )
 
 type approvalRoleFixture struct {
@@ -114,7 +115,7 @@ func (f *approvalRoleFixture) newService(t *testing.T, repo guild.Repository) *g
 		t.Fatal(err)
 	}
 	s, err := guild.NewService(
-		repo,
+		repo, socialtest.Guild(),
 		guild.WithTransactionProvider(database.NewTransactionProvider(f.db)),
 		guild.WithCharacterReader(chars),
 		guild.WithLetterSender(removalLetterAdapter{letters}),

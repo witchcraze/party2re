@@ -45,11 +45,11 @@ func WithTransactionProvider(txProvider TransactionProvider) ServiceOption {
 	}
 }
 
+// ErrMissingDependency rejects a service built without one of its dependencies.
+var ErrMissingDependency = errors.New("ranking dependency is missing")
+
 // NewService creates a new ranking Service instance.
 func NewService(repo Repository, opts ...ServiceOption) (*Service, error) {
-	if repo == nil {
-		return nil, errors.New("ranking repository is required")
-	}
 	s := &Service{
 		repo:      repo,
 		nowFunc:   func() time.Time { return time.Now().UTC() },
@@ -58,8 +58,8 @@ func NewService(repo Repository, opts ...ServiceOption) (*Service, error) {
 	for _, opt := range opts {
 		opt(s)
 	}
-	if s.txProvider == nil {
-		return nil, errors.New("transaction provider is required")
+	if s.repo == nil || s.txProvider == nil {
+		return nil, ErrMissingDependency
 	}
 	return s, nil
 }

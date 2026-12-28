@@ -31,16 +31,6 @@ func WeeklyRotateActionID(t time.Time) string {
 	return fmt.Sprintf("ranking:weekly_rotate:%s", t.In(timer.JST).Format("2006-01-02"))
 }
 
-// RefreshOption configures optional dependencies for RefreshHandler.
-type RefreshOption func(*RefreshHandler)
-
-// WithRefreshScheduler configures the scheduler used to maintain recurring daily publication.
-func WithRefreshScheduler(scheduler core_scheduling.Scheduler) RefreshOption {
-	return func(h *RefreshHandler) {
-		h.scheduler = scheduler
-	}
-}
-
 // RefreshHandler implements scheduling.ActionHandler to execute periodic ranking refreshes.
 type RefreshHandler struct {
 	reconcileMu      sync.Mutex
@@ -49,15 +39,12 @@ type RefreshHandler struct {
 	verifiedBoundary time.Time
 }
 
-// NewRefreshHandler creates a new RefreshHandler.
-func NewRefreshHandler(service *Service, opts ...RefreshOption) *RefreshHandler {
-	h := &RefreshHandler{
-		service: service,
+// NewRefreshHandler creates the handler; scheduler holds its next daily publication.
+func NewRefreshHandler(service *Service, scheduler core_scheduling.Scheduler) (*RefreshHandler, error) {
+	if service == nil || scheduler == nil {
+		return nil, ErrMissingDependency
 	}
-	for _, opt := range opts {
-		opt(h)
-	}
-	return h
+	return &RefreshHandler{service: service, scheduler: scheduler}, nil
 }
 
 // Handle processes the ranking refresh scheduled action.
@@ -100,9 +87,6 @@ func (h *RefreshHandler) Reconcile(ctx context.Context) error {
 		h.verifiedBoundary = boundary
 	}
 
-	if h.scheduler == nil {
-		return nil
-	}
 	return core_scheduling.Reserve(ctx, h.scheduler, now, core_scheduling.Reservation{
 		ActionType: RankingActionTypeRefresh,
 		ActorID:    dailyRefreshActorID,
@@ -131,11 +115,11 @@ type RotateWeeklyHandler struct {
 }
 
 // NewRotateWeeklyHandler creates a new RotateWeeklyHandler.
-func NewRotateWeeklyHandler(service *Service, scheduler core_scheduling.Scheduler) *RotateWeeklyHandler {
-	return &RotateWeeklyHandler{
-		service:   service,
-		scheduler: scheduler,
+func NewRotateWeeklyHandler(service *Service, scheduler core_scheduling.Scheduler) (*RotateWeeklyHandler, error) {
+	if service == nil || scheduler == nil {
+		return nil, ErrMissingDependency
 	}
+	return &RotateWeeklyHandler{service: service, scheduler: scheduler}, nil
 }
 
 // Handle processes the weekly job change ranking rotation action.
@@ -159,9 +143,6 @@ func (h *RotateWeeklyHandler) Reconcile(ctx context.Context) error {
 			return err
 		}
 		h.verifiedDue = next
-	}
-	if h.scheduler == nil {
-		return nil
 	}
 	return core_scheduling.Reserve(ctx, h.scheduler, now, core_scheduling.Reservation{
 		ActionType: RankingActionTypeRotateWeekly,

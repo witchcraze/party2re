@@ -17,6 +17,7 @@ import (
 	"github.com/witchcraze/party2re/internal/costume"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/store"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
@@ -86,7 +87,7 @@ func (m *mockCollectionRecorder) IsCompleted(context.Context, string, collection
 }
 
 func (m *mockCollectionRecorder) RecordHeldItems(ctx context.Context, charID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) ([]string, error) {
-	var opts []collection.Option
+	opts := []collection.Option{socialtest.Collection()}
 	if m.catalog != nil {
 		opts = append(opts, collection.WithItemDefinitionProvider(m.catalog))
 	}

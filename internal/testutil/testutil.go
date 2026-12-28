@@ -169,3 +169,11 @@ func RunRace2(fn1 func() error, fn2 func() error) (error, error) {
 	errs := RunRace(fn1, fn2)
 	return errs[0], errs[1]
 }
+
+// Must returns the value of a constructor call that a test expects to succeed.
+func Must[T any](value T, err error) T {
+	if err != nil {
+		panic(err)
+	}
+	return value
+}

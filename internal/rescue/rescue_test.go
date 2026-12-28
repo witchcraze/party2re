@@ -9,6 +9,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/timer"
+	"github.com/witchcraze/party2re/internal/testutil"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
@@ -118,7 +119,28 @@ func (t *faultyTimer) ExtendLockUntil(ctx context.Context, category, id string, 
 }
 
 func newTestService(repo RescueRepository, chars CharacterRepository, scene SavedScene, timers TimerService) *Service {
-	return NewService(repo, chars, scene, timers, stubTx{})
+	return newTestServiceTx(repo, chars, scene, timers, stubTx{})
+}
+
+func newTestServiceTx(repo RescueRepository, chars CharacterRepository, scene SavedScene, timers TimerService, tx TransactionProvider) *Service {
+	svc := testutil.Must(NewService(repo, chars, scene, timers, tx))
+	svc.SetActivityReader(&stubActivityReader{})
+	return svc
+}
+
+func TestNewServiceRequiresDependencies(t *testing.T) {
+	repo, chars, scene, timers, tx := &stubRescueRepo{}, heroRepo(), &stubScene{}, timertest.NewMemoryService(), stubTx{}
+	for name, build := range map[string]func() (*Service, error){
+		"rescues":      func() (*Service, error) { return NewService(nil, chars, scene, timers, tx) },
+		"characters":   func() (*Service, error) { return NewService(repo, nil, scene, timers, tx) },
+		"scene":        func() (*Service, error) { return NewService(repo, chars, nil, timers, tx) },
+		"timer":        func() (*Service, error) { return NewService(repo, chars, scene, nil, tx) },
+		"transactions": func() (*Service, error) { return NewService(repo, chars, scene, timers, nil) },
+	} {
+		if _, err := build(); !errors.Is(err, ErrMissingDependency) {
+			t.Errorf("without %s: err = %v", name, err)
+		}
+	}
 }
 
 func heroRepo() *stubCharRepo {
@@ -529,7 +551,7 @@ func TestEmergencyRescue_RecordLapsingBeforeApplicationIsReplaced(t *testing.T) 
 				repo.records = []RescueRecord{{ID: "old", CharacterID: "char-1", Reason: "old", PenaltySeconds: 600, CreatedAt: now.Add(-9 * time.Minute), SleepUntil: now.Add(time.Minute)}}
 			}
 			chars, scene, timers := heroRepo(), &stubScene{}, timertest.NewMemoryService()
-			svc := NewService(repo, chars, scene, timers, &lapsingTx{repo: repo, times: 1})
+			svc := newTestServiceTx(repo, chars, scene, timers, &lapsingTx{repo: repo, times: 1})
 
 			rec, err := svc.EmergencyRescue(ctx, "char-1", "stuck", now)
 			if err != nil || rec.Reason != "stuck" || rec.PenaltySeconds != 600 {
@@ -548,7 +570,7 @@ func TestEmergencyRescue_RecordLapsingBeforeApplicationIsReplaced(t *testing.T) 
 	t.Run("repeated lapse changes nothing", func(t *testing.T) {
 		repo := &stubRescueRepo{}
 		chars, scene, timers := heroRepo(), &stubScene{}, timertest.NewMemoryService()
-		svc := NewService(repo, chars, scene, timers, &lapsingTx{repo: repo, times: 2})
+		svc := newTestServiceTx(repo, chars, scene, timers, &lapsingTx{repo: repo, times: 2})
 		if rec, err := svc.EmergencyRescue(ctx, "char-1", "stuck", time.Now().UTC()); !errors.Is(err, errPenaltyLapsed) || rec.ID != "" {
 			t.Fatalf("rescue = %+v, %v", rec, err)
 		}

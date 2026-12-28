@@ -21,16 +21,6 @@ func DailyInactivityCheckActionID(targetTime time.Time) string {
 	return "guild_inactivity_check:" + targetTime.In(timer.JST).Format("2006-01-02")
 }
 
-// InactivityCheckOption configures an InactivityCheckHandler.
-type InactivityCheckOption func(*InactivityCheckHandler)
-
-// WithScheduler configures the scheduler used to re-enqueue daily recurring inactivity checks.
-func WithScheduler(scheduler core_scheduling.Scheduler) InactivityCheckOption {
-	return func(h *InactivityCheckHandler) {
-		h.scheduler = scheduler
-	}
-}
-
 // InactivityCheckHandler implements scheduling.ActionHandler to disband inactive guilds.
 type InactivityCheckHandler struct {
 	mu        sync.Mutex
@@ -38,13 +28,12 @@ type InactivityCheckHandler struct {
 	scheduler core_scheduling.Scheduler
 }
 
-// NewInactivityCheckHandler creates a new InactivityCheckHandler.
-func NewInactivityCheckHandler(service *Service, opts ...InactivityCheckOption) *InactivityCheckHandler {
-	h := &InactivityCheckHandler{service: service}
-	for _, opt := range opts {
-		opt(h)
+// NewInactivityCheckHandler creates the handler; scheduler holds its next daily check.
+func NewInactivityCheckHandler(service *Service, scheduler core_scheduling.Scheduler) (*InactivityCheckHandler, error) {
+	if service == nil || scheduler == nil {
+		return nil, ErrMissingDependency
 	}
-	return h
+	return &InactivityCheckHandler{service: service, scheduler: scheduler}, nil
 }
 
 // Reconcile ensures the next daily inactivity check reservation exists without running SQL disbandment.
@@ -63,9 +52,6 @@ func (h *InactivityCheckHandler) Handle(ctx context.Context, action core_schedul
 }
 
 func (h *InactivityCheckHandler) reserveNext(ctx context.Context, now time.Time) error {
-	if h.scheduler == nil {
-		return nil
-	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	next := timer.NextMidnightJST(now)

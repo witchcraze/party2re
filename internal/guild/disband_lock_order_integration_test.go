@@ -7,6 +7,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/guild"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 )
 
 // Disbanding writes the leader's trajectory entry, whose foreign key locks the
@@ -24,7 +25,7 @@ func TestGuildDisband_LocksLeaderBeforeGuild_RealDB(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	service, err := guild.NewService(guildRepo,
+	service, err := guild.NewService(guildRepo, socialtest.Guild(),
 		guild.WithTransactionProvider(database.NewTransactionProvider(db)),
 		guild.WithMemoryRecorder(memories.AppendMemory))
 	if err != nil {

@@ -15,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/monster"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 )
 
 // slimeCommand adds a tameable Test Slime (monster-002) at 1 HP that any
@@ -53,7 +54,7 @@ func TestNormalRunDefeatRewardsSettleAndReplay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tamer, err := monster.NewService(f.chars, repo, monster.WithTransactionProvider(database.NewTransactionProvider(f.db)))
+	tamer, err := monster.NewService(f.chars, repo, socialtest.Monster(), monster.WithTransactionProvider(database.NewTransactionProvider(f.db)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -321,7 +322,7 @@ func TestNormalRunStage15AndOrdinaryCaptureThroughSettlement(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			tamer, err := monster.NewService(f.chars, monRepo, monster.WithTransactionProvider(database.NewTransactionProvider(f.db)))
+			tamer, err := monster.NewService(f.chars, monRepo, socialtest.Monster(), monster.WithTransactionProvider(database.NewTransactionProvider(f.db)))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -329,7 +330,7 @@ func TestNormalRunStage15AndOrdinaryCaptureThroughSettlement(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			colSvc, err := collection.NewService(colRepo, 100, 100)
+			colSvc, err := collection.NewService(colRepo, 100, 100, socialtest.Collection())
 			if err != nil {
 				t.Fatal(err)
 			}

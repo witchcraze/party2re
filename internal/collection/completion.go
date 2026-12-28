@@ -32,10 +32,8 @@ func (s *Service) completeMilestone(ctx context.Context, characterID string, kin
 	if completed {
 		return false, nil
 	}
-	if s.legend != nil {
-		if err := s.legend.RecordLegend(ctx, legendCategory, characterID); err != nil {
-			return false, fmt.Errorf("record legend for %s (%s): %w", kind, legendCategory, err)
-		}
+	if err := s.legend.RecordLegend(ctx, legendCategory, characterID); err != nil {
+		return false, fmt.Errorf("record legend for %s (%s): %w", kind, legendCategory, err)
 	}
 	newlyCompleted, err := s.repo.MarkCompleted(ctx, characterID, kind)
 	if err != nil {
@@ -45,8 +43,6 @@ func (s *Service) completeMilestone(ctx context.Context, characterID string, kin
 		if err := s.memories.Record(ctx, characterID, corecharacter.MemoryCompletion, completionMemories[kind]); err != nil {
 			return false, fmt.Errorf("record %s memory: %w", kind, err)
 		}
-	}
-	if newlyCompleted && s.newsPub != nil {
 		char, err := s.charRepo.FindByID(ctx, characterID)
 		if err != nil {
 			return false, fmt.Errorf("find character for %s news: %w", kind, err)

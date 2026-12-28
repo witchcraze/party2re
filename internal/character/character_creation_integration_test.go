@@ -59,7 +59,7 @@ func TestCharacterCreationRollbackOnDepotFailure_Integration(t *testing.T) {
 	txProvider := database.NewTransactionProvider(db)
 
 	service, err := character.NewService(
-		charRepo,
+		charRepo, character.WithStubs,
 		character.WithTransactionProvider(txProvider),
 		character.WithTransactionRunner(txtest.UnusedRunner{}),
 	)
@@ -142,7 +142,7 @@ func TestCharacterCreationRollbackOnFirstInsertFailure_Integration(t *testing.T)
 	txProvider := database.NewTransactionProvider(db)
 
 	service, err := character.NewService(
-		charRepo,
+		charRepo, character.WithStubs,
 		character.WithTransactionProvider(txProvider),
 		character.WithTransactionRunner(txtest.UnusedRunner{}),
 	)
@@ -198,7 +198,7 @@ func TestCharacterCreationRollbackOnAmbientTransaction_Integration(t *testing.T)
 	txProvider := database.NewTransactionProvider(db)
 
 	service, err := character.NewService(
-		charRepo,
+		charRepo, character.WithStubs,
 		character.WithTransactionProvider(txProvider),
 		character.WithTransactionRunner(txtest.UnusedRunner{}),
 	)
@@ -278,7 +278,7 @@ func TestCharacterCreationNormalSuccess_Integration(t *testing.T) {
 	txProvider := database.NewTransactionProvider(db)
 
 	service, err := character.NewService(
-		charRepo,
+		charRepo, character.WithStubs,
 		character.WithTransactionProvider(txProvider),
 		character.WithTransactionRunner(txtest.UnusedRunner{}),
 	)

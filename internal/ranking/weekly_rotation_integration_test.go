@@ -423,7 +423,7 @@ func TestRankingReconcile_RealValkey_MissingQueueEntryRepair_Integration(t *test
 		if err != nil {
 			t.Fatal(err)
 		}
-		handler := ranking.NewRefreshHandler(svc, ranking.WithRefreshScheduler(schedSvc))
+		handler := testutil.Must(ranking.NewRefreshHandler(svc, schedSvc))
 		verifyRepairAndDelivery(t, ranking.RankingActionTypeRefresh, firstTarget, nextTarget, func() {
 			now = firstTarget
 		}, handler.Reconcile, handler, schedSvc, isolated)
@@ -441,7 +441,7 @@ func TestRankingReconcile_RealValkey_MissingQueueEntryRepair_Integration(t *test
 		if err != nil {
 			t.Fatal(err)
 		}
-		handler := ranking.NewRotateWeeklyHandler(svc, schedSvc)
+		handler := testutil.Must(ranking.NewRotateWeeklyHandler(svc, schedSvc))
 		verifyRepairAndDelivery(t, ranking.RankingActionTypeRotateWeekly, firstTarget, nextTarget, func() {
 			now = firstTarget
 		}, handler.Reconcile, handler, schedSvc, isolated)

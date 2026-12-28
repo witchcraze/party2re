@@ -79,7 +79,7 @@ func TestExchangeJobTrajectoryDatabaseSnapshotsAndRollback(t *testing.T) {
 			}
 			failRecord := false
 			sentinel := errors.New("failure after trajectory insert")
-			svc, err := job.NewService(jobs, job.WithCatalog(catalog), job.WithCharacterRepository(chars),
+			svc, err := job.NewService(jobs, job.WithStubs, job.WithCatalog(catalog), job.WithCharacterRepository(chars),
 				job.WithInventoryRepository(inventories), job.WithEconomy(runner), job.WithMemoryRecorder(
 					func(ctx context.Context, id string, kind corecharacter.MemoryKind, content string) error {
 						if err := memories.AppendMemory(ctx, id, kind, content); err != nil {
@@ -240,7 +240,7 @@ func TestExchangeJobTrajectoryDatabaseSnapshotsAndRollback(t *testing.T) {
 		if err := chars.Update(ctx, char); err != nil {
 			t.Fatal(err)
 		}
-		svc, err := job.NewService(jobs, job.WithCatalog(catalog), job.WithCharacterRepository(chars),
+		svc, err := job.NewService(jobs, job.WithStubs, job.WithCatalog(catalog), job.WithCharacterRepository(chars),
 			job.WithInventoryRepository(inventories), job.WithEconomy(runner), job.WithMemoryRecorder(memories.AppendMemory))
 		if err != nil {
 			t.Fatal(err)
@@ -339,7 +339,7 @@ func TestRestoreJobMemory_Integration_RevalidatesOverLevelUnderLock(t *testing.T
 	}
 
 	svc, err := job.NewService(
-		jobs,
+		jobs, job.WithStubs,
 		job.WithCharacterRepository(interceptingChar),
 		job.WithInventoryRepository(inventories),
 		job.WithEconomy(ecoSvc),

@@ -17,6 +17,7 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/notification"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
@@ -124,7 +125,7 @@ func TestExileRenameAndPetitionRace_Integration(t *testing.T) {
 	}
 	tx := database.NewTransactionProvider(db)
 	exiles := exile.NewService(repo, charRepo, timertest.NewMemoryService(), tx, nil)
-	names, err := character.NewService(charRepo, character.WithTransactionProvider(tx), character.WithTransactionRunner(txtest.NewEconomy(t, charRepo, invRepo, tx)), character.WithExileChecker(repo))
+	names, err := character.NewService(charRepo, socialtest.Character(), character.WithTransactionProvider(tx), character.WithTransactionRunner(txtest.NewEconomy(t, charRepo, invRepo, tx)), character.WithExileChecker(repo))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +213,7 @@ func TestExileSelfPetitionAfterApplicantRename_Integration(t *testing.T) {
 		t.Fatal(err)
 	}
 	tx := database.NewTransactionProvider(db)
-	names, err := character.NewService(charRepo, character.WithTransactionProvider(tx), character.WithTransactionRunner(txtest.NewEconomy(t, charRepo, invRepo, tx)), character.WithExileChecker(repo), character.WithNewsPublisher(news))
+	names, err := character.NewService(charRepo, socialtest.Character(), character.WithTransactionProvider(tx), character.WithTransactionRunner(txtest.NewEconomy(t, charRepo, invRepo, tx)), character.WithExileChecker(repo), character.WithNewsPublisher(news))
 	if err != nil {
 		t.Fatal(err)
 	}

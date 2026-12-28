@@ -58,6 +58,14 @@ type Inspector struct {
 	RNG random.Generator
 }
 
+// NewInspector rejects an inspector without one of its dependencies.
+func NewInspector(s Inspector) (Inspector, error) {
+	if s.Characters == nil || s.Players == nil || s.Inventory == nil || s.Items == nil || s.RNG == nil {
+		return Inspector{}, ErrMissingDependency
+	}
+	return s, nil
+}
+
 // Inspect falls back to the inspector's own status when the target is omitted
 // or does not exist, as legacy does; other read failures propagate.
 func (s Inspector) Inspect(ctx context.Context, inspectorID, targetID, targetName string) (InspectResult, error) {

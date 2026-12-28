@@ -23,7 +23,7 @@ func templeService(t *testing.T, char corecharacter.Character, items ...string) 
 		_ = inv.Add(instance)
 	}
 	invRepo := &inventoryRepoStub{inventory: inv}
-	svc, err := NewService(&repositoryStub{value: state}, WithCharacterRepository(&charRepoStub{char: char}), WithInventoryRepository(invRepo),
+	svc, err := NewService(&repositoryStub{value: state}, WithStubs, WithCharacterRepository(&charRepoStub{char: char}), WithInventoryRepository(invRepo),
 		WithFutureMemoryRepository(&futureMemoryRepoStub{memories: []corecharacter.FutureMemory{{ID: "fm1", CharacterID: char.ID}}}))
 	if err != nil {
 		t.Fatal(err)
@@ -216,7 +216,7 @@ func TestTempleStatusOfferFlags(t *testing.T) {
 				memories = []corecharacter.FutureMemory{{ID: "fm1", CharacterID: tc.char.ID}}
 			}
 			svc, err := NewService(
-				&repositoryStub{value: state},
+				&repositoryStub{value: state}, WithStubs,
 				WithCharacterRepository(&charRepoStub{char: tc.char}),
 				WithInventoryRepository(&inventoryRepoStub{inventory: inv}),
 				WithFutureMemoryRepository(&futureMemoryRepoStub{memories: memories}),
@@ -319,7 +319,7 @@ func TestTempleStatusRecallGenderListsAndCanRecall(t *testing.T) {
 			_ = inv.Add(crystal)
 
 			svc, err := NewService(
-				&repositoryStub{value: state},
+				&repositoryStub{value: state}, WithStubs,
 				WithCharacterRepository(&charRepoStub{char: char}),
 				WithInventoryRepository(&inventoryRepoStub{inventory: inv}),
 				WithFutureMemoryRepository(&futureMemoryRepoStub{}),

@@ -9,6 +9,7 @@ import (
 
 	corescheduling "github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/ranking"
+	"github.com/witchcraze/party2re/internal/testutil"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -74,7 +75,7 @@ func TestWeeklyRotation_RecurringRecoveryAndReplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	scheduler := &weeklyScheduler{}
-	handler := ranking.NewRotateWeeklyHandler(svc, scheduler)
+	handler := testutil.Must(ranking.NewRotateWeeklyHandler(svc, scheduler))
 	if err := handler.Reconcile(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +131,7 @@ func TestWeeklyRotation_RecurringRecoveryAndReplay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler = ranking.NewRotateWeeklyHandler(svc, scheduler)
+	handler = testutil.Must(ranking.NewRotateWeeklyHandler(svc, scheduler))
 	if err := handler.Reconcile(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +176,7 @@ func TestWeeklyRotation_PostCommitQueueFailure(t *testing.T) {
 			} else {
 				scheduler.enqueueErr = queueErr
 			}
-			handler := ranking.NewRotateWeeklyHandler(svc, scheduler)
+			handler := testutil.Must(ranking.NewRotateWeeklyHandler(svc, scheduler))
 			if err := handler.Reconcile(ctx); !errors.Is(err, queueErr) {
 				t.Fatalf("queue error: %v", err)
 			}
@@ -190,7 +191,7 @@ func TestWeeklyRotation_PostCommitQueueFailure(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := ranking.NewRotateWeeklyHandler(svc, scheduler).Reconcile(ctx); err != nil {
+			if err := testutil.Must(ranking.NewRotateWeeklyHandler(svc, scheduler)).Reconcile(ctx); err != nil {
 				t.Fatal(err)
 			}
 			if repo.activeWeeklyJobChanges["new"] != 1 || repo.snapshots[ranking.RankingTypeWeeklyJobChange] != snap || len(scheduler.actions) != 1 {
@@ -227,7 +228,7 @@ func TestWeeklyRotation_ProgressFailuresRollback(t *testing.T) {
 				t.Fatal(err)
 			}
 			scheduler := &weeklyScheduler{}
-			err = ranking.NewRotateWeeklyHandler(svc, scheduler).Reconcile(context.Background())
+			err = testutil.Must(ranking.NewRotateWeeklyHandler(svc, scheduler)).Reconcile(context.Background())
 			if !errors.Is(err, failure) {
 				t.Fatalf("expected %v, got %v", failure, err)
 			}
@@ -288,7 +289,7 @@ func TestWeeklyRotation_PreservesUncertainProcessing(t *testing.T) {
 	}
 	uncertain := corescheduling.ScheduledAction{ID: ranking.WeeklyRotateActionID(due) + ":proc", ActionType: ranking.RankingActionTypeRotateWeekly, ActorID: "ranking:weekly", ExecuteAt: due, State: corescheduling.StateProcessing}
 	scheduler := &weeklyScheduler{actions: []corescheduling.ScheduledAction{uncertain}}
-	handler := ranking.NewRotateWeeklyHandler(svc, scheduler)
+	handler := testutil.Must(ranking.NewRotateWeeklyHandler(svc, scheduler))
 	for range 2 {
 		if err := handler.Reconcile(context.Background()); err != nil {
 			t.Fatal(err)
@@ -314,7 +315,7 @@ func TestWeeklyRotation_PreservesUncertainProcessing(t *testing.T) {
 		{uncertain, pendingSameBoundary},
 	} {
 		mixedSched := &weeklyScheduler{actions: actions}
-		mixedHandler := ranking.NewRotateWeeklyHandler(svc, mixedSched)
+		mixedHandler := testutil.Must(ranking.NewRotateWeeklyHandler(svc, mixedSched))
 		if err := mixedHandler.Reconcile(context.Background()); err != nil {
 			t.Fatal(err)
 		}
@@ -343,7 +344,7 @@ func TestWeeklyRotation_ReconcileShortCircuitsOnSteadyStateAndRecoversLostReserv
 		t.Fatal(err)
 	}
 	scheduler := &weeklyScheduler{}
-	handler := ranking.NewRotateWeeklyHandler(svc, scheduler)
+	handler := testutil.Must(ranking.NewRotateWeeklyHandler(svc, scheduler))
 
 	// 1. Initial reconciliation establishes future deadline in SQL and enqueues Valkey action.
 	if err := handler.Reconcile(ctx); err != nil {

@@ -14,6 +14,7 @@ import (
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/fleamarket"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
@@ -239,7 +240,7 @@ type mockCollectionRecorder struct {
 }
 
 func (m *mockCollectionRecorder) RecordHeldItems(ctx context.Context, charID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) ([]string, error) {
-	var opts []collection.Option
+	opts := []collection.Option{socialtest.Collection()}
 	if m.catalog != nil {
 		opts = append(opts, collection.WithItemDefinitionProvider(m.catalog))
 	}

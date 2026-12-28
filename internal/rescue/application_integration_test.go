@@ -67,7 +67,14 @@ func newRescueFixture(t *testing.T) *rescueFixture {
 }
 
 func (f *rescueFixture) service() *rescue.Service {
-	return rescue.NewService(f.records, f.chars, f.scene, f.timers, f.tx)
+	return idleRescue(f.records, f.chars, f.scene, f.timers, f.tx)
+}
+
+// idleRescue is a service whose characters have no remaining feature activity.
+func idleRescue(records rescue.RescueRepository, chars rescue.CharacterRepository, scene rescue.SavedScene, timers rescue.TimerService, tx rescue.TransactionProvider) *rescue.Service {
+	svc := testutil.Must(rescue.NewService(records, chars, scene, timers, tx))
+	svc.SetActivityReader(&activityFacts{})
+	return svc
 }
 
 func (f *rescueFixture) enter(t *testing.T, ctx context.Context, scene string) {
@@ -129,7 +136,7 @@ func TestRescueIntegration_DelayedDuplicatePreservesLaterScene(t *testing.T) {
 		}
 	}}
 	activity := &activityFacts{}
-	slow := rescue.NewService(f.records, f.chars, f.scene, f.timers, gate)
+	slow := testutil.Must(rescue.NewService(f.records, f.chars, f.scene, f.timers, gate))
 	slow.SetActivityReader(activity)
 	result := make(chan error, 1)
 	go func() { _, err := slow.EmergencyRescue(ctx, f.char.ID, "slow", time.Now().UTC()); result <- err }()
@@ -194,7 +201,7 @@ func TestRescueIntegration_RevalidatesActivityAfterRecordCommit(t *testing.T) {
 		activity.kinds = []string{"dungeon"}
 		return nil
 	}}
-	svc := rescue.NewService(f.records, f.chars, f.scene, f.timers, gate)
+	svc := testutil.Must(rescue.NewService(f.records, f.chars, f.scene, f.timers, gate))
 	svc.SetActivityReader(activity)
 	if _, err := svc.EmergencyRescue(ctx, f.char.ID, "stuck", time.Now().UTC()); err != nil {
 		t.Fatal(err)
@@ -222,7 +229,7 @@ func TestRescueIntegration_ApplicationLockAndCancellation(t *testing.T) {
 	requestCtx, cancelRequest := context.WithCancel(ctx)
 	result := make(chan error, 1)
 	go func() {
-		_, err := rescue.NewService(f.records, f.chars, scene, f.timers, f.tx).EmergencyRescue(requestCtx, f.char.ID, "stuck", time.Now().UTC())
+		_, err := idleRescue(f.records, f.chars, scene, f.timers, f.tx).EmergencyRescue(requestCtx, f.char.ID, "stuck", time.Now().UTC())
 		result <- err
 	}()
 	joined := false
@@ -298,7 +305,7 @@ func TestRescueIntegration_FailureRecoveryKeepsReceiptAndDeadline(t *testing.T) 
 			if err := f.timers.SetLock(ctx, timer.CategorySleep, f.char.ID, time.Hour); err != nil {
 				t.Fatal(err)
 			}
-			_, err := rescue.NewService(records, f.chars, scene, timers, f.tx).EmergencyRescue(ctx, f.char.ID, "stuck", time.Now().UTC())
+			_, err := idleRescue(records, f.chars, scene, timers, f.tx).EmergencyRescue(ctx, f.char.ID, "stuck", time.Now().UTC())
 			if !errors.Is(err, errRescueStore) {
 				t.Fatalf("failure=%v", err)
 			}

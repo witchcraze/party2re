@@ -110,7 +110,7 @@ type LegendInductor interface {
 
 type Option func(*Service)
 
-// WithNewsPublisher announces completions by character name, so it needs WithCharacterRepository.
+// WithNewsPublisher announces completions by character name.
 func WithNewsPublisher(pub notification.Publisher) Option {
 	return func(s *Service) {
 		s.newsPub = pub
@@ -151,10 +151,10 @@ type Service struct {
 	milestoneMu   sync.Mutex
 }
 
+// ErrMissingDependency rejects a service built without one of its dependencies.
+var ErrMissingDependency = errors.New("collection dependency is missing")
+
 func NewService(repo Repository, totalMonsters, totalItems int, opts ...Option) (*Service, error) {
-	if repo == nil {
-		return nil, errors.New("repository is required")
-	}
 	if totalMonsters <= 0 {
 		totalMonsters = DefaultTotalMonsters
 	}
@@ -171,8 +171,8 @@ func NewService(repo Repository, totalMonsters, totalItems int, opts ...Option) 
 	for _, opt := range opts {
 		opt(s)
 	}
-	if s.newsPub != nil && s.charRepo == nil {
-		return nil, errors.New("character repository is required to publish news")
+	if s.repo == nil || s.itemDefs == nil || s.charRepo == nil {
+		return nil, ErrMissingDependency
 	}
 	if s.totalWeapons <= 0 {
 		s.totalWeapons = DefaultTotalWeapons
@@ -249,13 +249,6 @@ func (s *Service) GetMonsterBook(ctx context.Context, characterID string) ([]Mon
 		IsCompleted:          s.totalMonsters > 0 && discovered >= s.totalMonsters,
 	}
 	return entries, progress, nil
-}
-
-func (s *Service) itemCatalog() (item.DefinitionProvider, error) {
-	if s.itemDefs != nil {
-		return s.itemDefs, nil
-	}
-	return item.DefaultCatalog()
 }
 
 func (s *Service) recordItem(ctx context.Context, characterID, itemID, name string, handKind int) (bool, error) {

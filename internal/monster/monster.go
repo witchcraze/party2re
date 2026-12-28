@@ -122,10 +122,10 @@ func WithSpeciesCatalog(catalog stagedata.SpeciesCatalog) Option {
 	}
 }
 
+// ErrMissingDependency rejects a service built without one of its dependencies.
+var ErrMissingDependency = errors.New("monster dependency is missing")
+
 func NewService(characters CharacterRepository, monsters MonsterRepository, opts ...Option) (*Service, error) {
-	if characters == nil || monsters == nil {
-		return nil, errors.New("monster dependencies are required")
-	}
 	s := &Service{
 		characters: characters,
 		monsters:   monsters,
@@ -133,8 +133,8 @@ func NewService(characters CharacterRepository, monsters MonsterRepository, opts
 	for _, opt := range opts {
 		opt(s)
 	}
-	if s.txProvider == nil {
-		return nil, errors.New("transaction provider is required")
+	if s.characters == nil || s.monsters == nil || s.txProvider == nil || s.names == nil || s.companions == nil {
+		return nil, ErrMissingDependency
 	}
 	return s, nil
 }
@@ -205,14 +205,11 @@ func (s *Service) GetSummary(ctx context.Context, characterID string) (MonsterBo
 		return MonsterBoxSummary{}, err
 	}
 
-	var companions []HomeCompanion
-	if s.companions != nil {
-		companions, err = s.companions.ListHomeCompanions(ctx, characterID)
-		if err != nil {
-			return MonsterBoxSummary{}, err
-		}
-		homeCount += len(companions)
+	companions, err := s.companions.ListHomeCompanions(ctx, characterID)
+	if err != nil {
+		return MonsterBoxSummary{}, err
 	}
+	homeCount += len(companions)
 
 	instances, err := s.monsters.ListByCharacterID(ctx, characterID)
 	if err != nil {

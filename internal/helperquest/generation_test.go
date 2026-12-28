@@ -172,11 +172,10 @@ func TestGenerateQuestFailures(t *testing.T) {
 			t.Fatalf("draw %d: quest=%+v err=%v, want zero quest and RNG failure", draw, q, err)
 		}
 	}
-	for _, lookup := range []func(string) (string, bool){nil, func(string) (string, bool) { return "", false }} {
-		q, err := GenerateQuest(&mockRandomSource{values: []int{3, 0, 1, 0, 0, 0, 0, 0, 0}}, time.Time{}, lookup)
-		if !errors.Is(err, ErrInvalidParameters) || q != (Quest{}) {
-			t.Fatalf("missing catalog/fallback: quest=%+v err=%v", q, err)
-		}
+	missing := func(string) (string, bool) { return "", false }
+	q, err := GenerateQuest(&mockRandomSource{values: []int{3, 0, 1, 0, 0, 0, 0, 0, 0}}, time.Time{}, missing)
+	if !errors.Is(err, ErrInvalidParameters) || q != (Quest{}) {
+		t.Fatalf("missing fallback: quest=%+v err=%v", q, err)
 	}
 }
 

@@ -38,7 +38,7 @@ type EquipmentRepository interface {
 	Save(ctx context.Context, value coreequipment.Equipment) error
 }
 
-// GuildPointAwarder defines optional guild point award operations (job_change.cgi:195).
+// GuildPointAwarder defines guild point award operations (job_change.cgi:195).
 type GuildPointAwarder interface {
 	AddGuildPoints(ctx context.Context, characterID string, points int) error
 }
@@ -68,7 +68,7 @@ type Service struct {
 	catalog        *corejob.Catalog
 	characters     CharacterRepository
 	inventories    InventoryRepository
-	economy        *economy.Service
+	economy        economy.TransactionRunner
 	news           notification.Publisher
 	futureMemories FutureMemoryRepository
 	guildPoints    GuildPointAwarder
@@ -106,7 +106,7 @@ func WithEquipmentRepository(equipment EquipmentRepository) Option {
 	}
 }
 
-func WithEconomy(value *economy.Service) Option {
+func WithEconomy(value economy.TransactionRunner) Option {
 	return func(s *Service) {
 		s.economy = value
 	}
@@ -118,7 +118,7 @@ func WithNewsPublisher(news notification.Publisher) Option {
 	}
 }
 
-// WithGuildPointAwarder sets the optional guild point awarder (job_change.cgi:195).
+// WithGuildPointAwarder sets the guild point awarder (job_change.cgi:195).
 func WithGuildPointAwarder(gpa GuildPointAwarder) Option {
 	return func(s *Service) {
 		s.guildPoints = gpa
@@ -132,16 +132,17 @@ func WithMemoryRecorder(recorder corecharacter.MemoryRecorder) Option {
 	}
 }
 
+// ErrMissingDependency rejects a service built without one of its dependencies.
+var ErrMissingDependency = errors.New("job dependency is missing")
+
 func NewService(repository Repository, opts ...Option) (*Service, error) {
-	if repository == nil {
-		return nil, errors.New("job repository is nil")
-	}
 	s := &Service{repository: repository}
 	for _, opt := range opts {
 		opt(s)
 	}
-	if s.catalog == nil {
-		s.catalog, _ = corejob.InitialCatalog()
+	if s.repository == nil || s.catalog == nil || s.characters == nil || s.inventories == nil || s.equipment == nil || s.economy == nil ||
+		s.futureMemories == nil || s.guildPoints == nil {
+		return nil, ErrMissingDependency
 	}
 	return s, nil
 }
@@ -167,16 +168,10 @@ func (s *Service) SetLegendInductor(inductor LegendInductor) {
 }
 
 func (s *Service) ListDefinitions() []corejob.Definition {
-	if s.catalog == nil {
-		return nil
-	}
 	return s.catalog.Definitions()
 }
 
 func (s *Service) GetDefinition(id string) (corejob.Definition, error) {
-	if s.catalog == nil {
-		return corejob.Definition{}, corejob.ErrDefinitionNotFound
-	}
 	return s.catalog.FindByID(id)
 }
 
@@ -193,9 +188,7 @@ func (s *Service) checkAndNotifyCompletion(ctx context.Context, charName string,
 		if err := s.news.PublishNews(ctx, "job", fmt.Sprintf("%sがすべての職を極めました。", charName)); err != nil {
 			return err
 		}
-		if s.legend != nil {
-			return s.legend.RecordLegend(ctx, "comp_job", state.CharacterID)
-		}
+		return s.legend.RecordLegend(ctx, "comp_job", state.CharacterID)
 	}
 	return nil
 }

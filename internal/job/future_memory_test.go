@@ -131,7 +131,7 @@ func TestFutureMemory_TransactionalLifecycle(t *testing.T) {
 	economySvc := txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})
 
 	svc, err := job.NewService(
-		jobRepo,
+		jobRepo, job.WithStubs,
 		job.WithCharacterRepository(charRepo),
 		job.WithInventoryRepository(invRepo),
 		job.WithEconomy(economySvc),
@@ -226,31 +226,13 @@ func TestFutureMemory_ValidationAndErrors(t *testing.T) {
 	jobRepo := &testJobRepo{value: state}
 	futureRepo := &testFutureMemoryRepo{}
 
-	// Service without character repository
-	svcNoChar, _ := job.NewService(jobRepo, job.WithFutureMemoryRepository(futureRepo))
-	if _, _, err := svcNoChar.RecallFutureMemory(ctx, char.ID, "mem-1"); err == nil || err.Error() != "character repository is nil" {
-		t.Fatalf("expected character repository is nil error in recall, got %v", err)
-	}
-
-	// Service without future memory repository
 	charRepo := &testCharRepo{char: char}
-	svcNoFuture, _ := job.NewService(jobRepo, job.WithCharacterRepository(charRepo))
-	if _, err := svcNoFuture.SaveFutureMemorySnapshot(ctx, char); err == nil || err.Error() != "future memory repository is nil" {
-		t.Fatalf("expected future memory repository is nil error, got %v", err)
-	}
-	if _, _, err := svcNoFuture.RecallFutureMemory(ctx, char.ID, "mem-1"); err == nil || err.Error() != "future memory repository is nil" {
-		t.Fatalf("expected future memory repository is nil error in recall, got %v", err)
-	}
-	// ListFutureMemories returns nil, nil when repository is nil
-	if mems, err := svcNoFuture.ListFutureMemories(ctx, char.ID); err != nil || mems != nil {
-		t.Fatalf("expected nil, nil when future repo is nil: mems=%v, err=%v", mems, err)
-	}
 
 	// Save & recall when character has JobMemory
 	charWithMemory := char
 	charWithMemory.JobMemory = &corecharacter.JobMemory{Kind: corecharacter.JobMemoryKindPersistent, JobID: "job-02", SP: 10}
 	charRepoMem := &testCharRepo{char: charWithMemory}
-	svcWithMem, _ := job.NewService(jobRepo, job.WithCharacterRepository(charRepoMem), job.WithFutureMemoryRepository(futureRepo),
+	svcWithMem, _ := job.NewService(jobRepo, job.WithStubs, job.WithCharacterRepository(charRepoMem), job.WithFutureMemoryRepository(futureRepo),
 		job.WithEconomy(txtest.NewEconomy(t, charRepoMem, &testInventoryRepo{}, txtest.Passthrough{})))
 	if _, err := svcWithMem.SaveFutureMemorySnapshot(ctx, charWithMemory); !errors.Is(err, corejob.ErrJobUnavailable) {
 		t.Fatalf("expected ErrJobUnavailable when JobMemory is present, got %v", err)
@@ -263,7 +245,7 @@ func TestFutureMemory_ValidationAndErrors(t *testing.T) {
 	// Saved snapshot, then OverFuture=0 allows no second one
 	emptyInv, _ := coreinventory.New(char.ID)
 	invRepo := &testInventoryRepo{inventory: emptyInv}
-	svcWithInv, _ := job.NewService(jobRepo, job.WithCharacterRepository(charRepo), job.WithInventoryRepository(invRepo),
+	svcWithInv, _ := job.NewService(jobRepo, job.WithStubs, job.WithCharacterRepository(charRepo), job.WithInventoryRepository(invRepo),
 		job.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})), job.WithFutureMemoryRepository(futureRepo))
 	snapshot, err := svcWithInv.SaveFutureMemorySnapshot(ctx, char)
 	if err != nil {
@@ -302,7 +284,7 @@ func (f *futureCostumeResetter) ResetCostume(_ context.Context, characterID stri
 
 func TestRecallFutureMemory_ResetsCostume(t *testing.T) {
 	ctx := context.Background()
-	setup := func(withEconomy bool) (*job.Service, *testCharRepo, *testFutureMemoryRepo, *futureCostumeResetter, string) {
+	setup := func() (*job.Service, *testCharRepo, *testFutureMemoryRepo, *futureCostumeResetter, string) {
 		char := corecharacter.Character{
 			ID: "char-future-costume", Name: "FutureHero", JobID: "job-05", OldJobID: "job-01",
 			Level: 50, Experience: 12000, SP: 80, OldSP: 40, Gender: corecharacter.GenderFemale,
@@ -316,37 +298,23 @@ func TestRecallFutureMemory_ResetsCostume(t *testing.T) {
 		_ = futureRepo.Save(ctx, snap)
 		charRepo.char.JobID = "job-02"
 		resetter := &futureCostumeResetter{}
-		opts := []job.Option{
+		emptyInv, _ := coreinventory.New(char.ID)
+		invRepo := &testInventoryRepo{inventory: emptyInv}
+		svc, err := job.NewService(jobRepo, job.WithStubs,
 			job.WithCharacterRepository(charRepo),
 			job.WithFutureMemoryRepository(futureRepo),
 			job.WithCostumeResetter(resetter),
-		}
-		if withEconomy {
-			emptyInv, _ := coreinventory.New(char.ID)
-			invRepo := &testInventoryRepo{inventory: emptyInv}
-			ecoSvc := txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})
-			opts = append(opts, job.WithInventoryRepository(invRepo), job.WithEconomy(ecoSvc))
-		}
-		svc, err := job.NewService(jobRepo, opts...)
+			job.WithInventoryRepository(invRepo),
+			job.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})),
+		)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return svc, charRepo, futureRepo, resetter, snap.ID
 	}
 
-	t.Run("missing_runner", func(t *testing.T) {
-		svc, chars, snapshots, resetter, id := setup(false)
-		_, _, err := svc.RecallFutureMemory(ctx, "char-future-costume", id)
-		if err == nil || chars.char.JobID != "job-02" || len(resetter.calledFor) != 0 {
-			t.Fatalf("unwired recall: err=%v job=%s resets=%v", err, chars.char.JobID, resetter.calledFor)
-		}
-		if saved, err := snapshots.FindByCharacterID(ctx, "char-future-costume"); err != nil || len(saved) != 1 || saved[0].ID != id {
-			t.Fatalf("snapshot changed: %v, %v", saved, err)
-		}
-	})
-
 	t.Run("success", func(t *testing.T) {
-		svc, _, _, resetter, memID := setup(true)
+		svc, _, _, resetter, memID := setup()
 		if _, _, err := svc.RecallFutureMemory(ctx, "char-future-costume", memID); err != nil {
 			t.Fatalf("RecallFutureMemory failed: %v", err)
 		}
@@ -356,7 +324,7 @@ func TestRecallFutureMemory_ResetsCostume(t *testing.T) {
 	})
 
 	t.Run("economy_reset_error_preserves_snapshot", func(t *testing.T) {
-		svc, charRepo, futureRepo, resetter, memID := setup(true)
+		svc, charRepo, futureRepo, resetter, memID := setup()
 		sentinel := errors.New("costume reset failed")
 		resetter.err = sentinel
 		if _, _, err := svc.RecallFutureMemory(ctx, "char-future-costume", memID); !errors.Is(err, sentinel) {

@@ -183,7 +183,7 @@ func TestGetJobMastery(t *testing.T) {
 	charRepo := newMemoryCharRepository()
 
 	svc, err := job.NewService(
-		jobRepo,
+		jobRepo, job.WithStubs,
 		job.WithCharacterRepository(charRepo),
 	)
 	if err != nil {
@@ -374,7 +374,7 @@ func TestChangeJob_AllJobsMastered_LegendInduction(t *testing.T) {
 	news := &mockNewsPublisher{}
 
 	svc, err := job.NewService(
-		jobRepo,
+		jobRepo, job.WithStubs,
 		job.WithCharacterRepository(charRepo),
 		job.WithInventoryRepository(invRepo),
 		job.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})),
@@ -458,7 +458,7 @@ func TestGetJobMastery_PersistedJobRecordsAndZeroSP(t *testing.T) {
 	charRepo := newMemoryCharRepository()
 
 	svc, err := job.NewService(
-		jobRepo,
+		jobRepo, job.WithStubs,
 		job.WithCharacterRepository(charRepo),
 	)
 	if err != nil {
@@ -553,7 +553,7 @@ func TestGetJobMastery_RecordedSPAndMasteryUsedOverLiveValues(t *testing.T) {
 	charRepo := newMemoryCharRepository()
 
 	svc, err := job.NewService(
-		jobRepo,
+		jobRepo, job.WithStubs,
 		job.WithCharacterRepository(charRepo),
 	)
 	if err != nil {
@@ -632,7 +632,7 @@ func TestGetJobMastery_PropagatesStorageAndCancellationErrors(t *testing.T) {
 	charRepo := newMemoryCharRepository()
 
 	svc, err := job.NewService(
-		jobRepo,
+		jobRepo, job.WithStubs,
 		job.WithCharacterRepository(charRepo),
 	)
 	if err != nil {
@@ -664,7 +664,7 @@ func TestJobMasteryThresholds_PriestAndMagePreserveLegacyRequirements(t *testing
 	invRepo := newMemoryInventoryRepository()
 
 	svc, err := job.NewService(
-		jobRepo,
+		jobRepo, job.WithStubs,
 		job.WithCharacterRepository(charRepo),
 		job.WithInventoryRepository(invRepo),
 		job.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})),
@@ -793,7 +793,7 @@ func TestChangeJob_Job73MasteryThresholdAndSPRetention(t *testing.T) {
 
 			var masteryMemories int
 			svc, err := job.NewService(
-				jobRepo,
+				jobRepo, job.WithStubs,
 				job.WithCharacterRepository(charRepo),
 				job.WithInventoryRepository(invRepo),
 				job.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})),

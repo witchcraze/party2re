@@ -37,9 +37,6 @@ type ImageView struct {
 
 // ImageUnlocks reads the unlocks that gate own-Home いめーじ (home.cgi:87,104-106).
 func (s *Service) ImageUnlocks(ctx context.Context, characterID string) (ImageUnlocks, error) {
-	if s.imageUnlocks == nil {
-		return ImageUnlocks{}, errors.New("image unlock reader is not configured")
-	}
 	return s.imageUnlocks.ImageUnlocks(ctx, characterID)
 }
 
@@ -82,7 +79,7 @@ func (s *Service) UpdateImage(ctx context.Context, characterID string, aura int,
 	}
 	var result Profile
 	err := s.txProvider.RunInTx(ctx, func(ctx context.Context) error {
-		if _, err := s.findForUpdate(ctx, characterID); err != nil {
+		if _, err := s.repository.FindByIDForUpdate(ctx, characterID); err != nil {
 			return err
 		}
 		unlocks, err := s.ImageUnlocks(ctx, characterID)
@@ -104,7 +101,7 @@ func (s *Service) UpdateImage(ctx context.Context, characterID string, aura int,
 			profile.AvatarURL = avatarURL
 		}
 		profile.UpdatedAt = time.Now().UTC()
-		if err := s.profileRepo.SaveProfile(ctx, profile); err != nil {
+		if err := s.repository.SaveProfile(ctx, profile); err != nil {
 			return err
 		}
 		result = profile

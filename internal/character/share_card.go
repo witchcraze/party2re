@@ -2,7 +2,6 @@ package character
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -68,6 +67,14 @@ type ShareCardService struct {
 	Now func() time.Time
 }
 
+// NewShareCardService rejects a service without one of its sources. Now may be nil.
+func NewShareCardService(s ShareCardService) (ShareCardService, error) {
+	if s.Profiles == nil || s.Players == nil || s.Equipment == nil || s.Presence == nil || s.Activity == nil || s.Homes == nil || s.Members == nil {
+		return ShareCardService{}, ErrMissingDependency
+	}
+	return s, nil
+}
+
 func (s ShareCardService) currentTime() time.Time {
 	if s.Now == nil {
 		return time.Now()
@@ -79,9 +86,6 @@ func (s ShareCardService) currentTime() time.Time {
 func (s ShareCardService) owner(ctx context.Context, characterID string) (ProfileView, ShareOwner, error) {
 	fail := func(err error) (ProfileView, ShareOwner, error) {
 		return ProfileView{}, ShareOwner{}, err
-	}
-	if s.Profiles == nil || s.Players == nil || s.Presence == nil || s.Activity == nil {
-		return fail(errors.New("share card owner dependencies are required"))
 	}
 	view, err := s.Profiles.GetProfile(ctx, characterID)
 	if err != nil {
@@ -112,9 +116,6 @@ func (s ShareCardService) owner(ctx context.Context, characterID string) (Profil
 
 // CharacterCard returns the public facts for my.cgi.
 func (s ShareCardService) CharacterCard(ctx context.Context, characterID string) (CharacterCard, error) {
-	if s.Equipment == nil {
-		return CharacterCard{}, errors.New("character share card dependencies are required")
-	}
 	view, owner, err := s.owner(ctx, characterID)
 	if err != nil {
 		return CharacterCard{}, err
@@ -146,9 +147,6 @@ func (s ShareCardService) CharacterCard(ctx context.Context, characterID string)
 
 // HomeCard returns the public facts for my2.cgi.
 func (s ShareCardService) HomeCard(ctx context.Context, characterID string) (HomeCard, error) {
-	if s.Homes == nil || s.Members == nil {
-		return HomeCard{}, errors.New("home share card dependencies are required")
-	}
 	_, owner, err := s.owner(ctx, characterID)
 	if err != nil {
 		return HomeCard{}, err
