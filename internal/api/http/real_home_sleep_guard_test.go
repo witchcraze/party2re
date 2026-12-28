@@ -26,7 +26,6 @@ type inMemoryRealTimer struct {
 	getRemainingErrs   map[string]error
 	locks              map[string]bool
 	tokens             map[string]string
-	isLockedErrs       map[string]error
 }
 
 func newInMemoryRealTimer() *inMemoryRealTimer {
@@ -35,7 +34,6 @@ func newInMemoryRealTimer() *inMemoryRealTimer {
 		getRemainingErrs:   make(map[string]error),
 		locks:              make(map[string]bool),
 		tokens:             make(map[string]string),
-		isLockedErrs:       make(map[string]error),
 	}
 }
 
@@ -73,9 +71,6 @@ func (t *inMemoryRealTimer) RenewLock(ctx context.Context, category, targetID, t
 
 func (t *inMemoryRealTimer) IsLocked(ctx context.Context, category, targetID string) (bool, error) {
 	key := category + ":" + targetID
-	if err, ok := t.isLockedErrs[key]; ok && err != nil {
-		return false, err
-	}
 	return t.locks[key], nil
 }
 
@@ -247,14 +242,15 @@ func setupRealHomeGuardTest(
 }
 
 func TestAuditRealHomeSleepGuard(t *testing.T) {
-	t.Run("Asleep lookup failure halts execution with 5xx without mutating Bank", func(t *testing.T) {
+	t.Run("Sleep deadline lookup failure halts execution with 5xx without mutating Bank", func(t *testing.T) {
 		charRepo := &inMemoryRealCharRepo{
 			char: corecharacter.Character{
-				ID:       "hero",
-				PlayerID: "player-1",
-				Name:     "Hero",
-				Tired:    60,
-				Stats:    corecharacter.Stats{HP: 10, MaxHP: 100, MP: 5, MaxMP: 50},
+				ID:          "hero",
+				PlayerID:    "player-1",
+				Name:        "Hero",
+				PendingWake: true,
+				Tired:       60,
+				Stats:       corecharacter.Stats{HP: 10, MaxHP: 100, MP: 5, MaxMP: 50},
 			},
 		}
 		bankRepo := &inMemoryRealBankRepo{
@@ -267,9 +263,7 @@ func TestAuditRealHomeSleepGuard(t *testing.T) {
 			},
 		}
 		timerSvc := newInMemoryRealTimer()
-		// Duration lock expired, Asleep lookup returns a storage error
-		timerSvc.remainingDurations[timer.CategorySleep+":hero"] = 0
-		timerSvc.isLockedErrs[timer.CategoryAsleep+":hero"] = errors.New("storage error in valkey asleep lookup")
+		timerSvc.getRemainingErrs[timer.CategorySleep+":hero"] = errors.New("storage error in valkey sleep deadline lookup")
 
 		router, homeSvc := setupRealHomeGuardTest(t, timerSvc, bankRepo, charRepo)
 
@@ -282,21 +276,21 @@ func TestAuditRealHomeSleepGuard(t *testing.T) {
 			router.ServeHTTP(rec, req)
 
 			if rec.Code != http.StatusInternalServerError {
-				t.Fatalf("expected 500 Internal Server Error for bank deposit on asleep error, got %d: %s", rec.Code, rec.Body.String())
+				t.Fatalf("expected 500 Internal Server Error for bank deposit on deadline error, got %d: %s", rec.Code, rec.Body.String())
 			}
 			if bankRepo.char.Money != 100 || bankRepo.char.Deposit != 1000 {
 				t.Errorf("expected bank state unmutated on error, got money=%d, deposit=%d", bankRepo.char.Money, bankRepo.char.Deposit)
 			}
 		}
 
-		// 4. Wake propagates the failed Asleep prerequisite read without recovery writes or false awake success
+		// 4. Wake propagates the failed sleep deadline read without recovery writes or false awake success
 		{
 			wakeRes, err := homeSvc.Wake(context.Background(), "hero")
 			if err == nil {
-				t.Fatalf("expected error from Wake on asleep lookup error, got nil: %+v", wakeRes)
+				t.Fatalf("expected error from Wake on deadline lookup error, got nil: %+v", wakeRes)
 			}
 			if wakeRes.Recovered || wakeRes.Character.ID != "" {
-				t.Errorf("expected no false awake result on asleep lookup error, got: %+v", wakeRes)
+				t.Errorf("expected no false awake result on deadline lookup error, got: %+v", wakeRes)
 			}
 			if charRepo.updateCount != 0 {
 				t.Errorf("expected 0 character updates on wake failure, got %d", charRepo.updateCount)
@@ -311,9 +305,10 @@ func TestAuditRealHomeSleepGuard(t *testing.T) {
 	t.Run("Pending recovery contrast returns 409 Conflict without mutating state", func(t *testing.T) {
 		charRepo := &inMemoryRealCharRepo{
 			char: corecharacter.Character{
-				ID:       "hero",
-				PlayerID: "player-1",
-				Name:     "Hero",
+				ID:          "hero",
+				PlayerID:    "player-1",
+				Name:        "Hero",
+				PendingWake: true,
 			},
 		}
 		bankRepo := &inMemoryRealBankRepo{
@@ -326,9 +321,8 @@ func TestAuditRealHomeSleepGuard(t *testing.T) {
 			},
 		}
 		timerSvc := newInMemoryRealTimer()
-		// Sleep duration expired, but CategoryAsleep is active
+		// Sleep duration expired, but Wake is still pending
 		timerSvc.remainingDurations[timer.CategorySleep+":hero"] = 0
-		timerSvc.locks[timer.CategoryAsleep+":hero"] = true
 
 		router, _ := setupRealHomeGuardTest(t, timerSvc, bankRepo, charRepo)
 
@@ -356,9 +350,10 @@ func TestAuditRealHomeSleepGuard(t *testing.T) {
 	t.Run("Active sleep contrast returns 409 Conflict without mutating state", func(t *testing.T) {
 		charRepo := &inMemoryRealCharRepo{
 			char: corecharacter.Character{
-				ID:       "hero",
-				PlayerID: "player-1",
-				Name:     "Hero",
+				ID:          "hero",
+				PlayerID:    "player-1",
+				Name:        "Hero",
+				PendingWake: true,
 			},
 		}
 		bankRepo := &inMemoryRealBankRepo{
@@ -373,7 +368,6 @@ func TestAuditRealHomeSleepGuard(t *testing.T) {
 		timerSvc := newInMemoryRealTimer()
 		// Active sleep duration remaining
 		timerSvc.remainingDurations[timer.CategorySleep+":hero"] = 5 * time.Minute
-		timerSvc.locks[timer.CategoryAsleep+":hero"] = true
 
 		router, _ := setupRealHomeGuardTest(t, timerSvc, bankRepo, charRepo)
 
@@ -409,9 +403,8 @@ func TestAuditRealHomeSleepGuard(t *testing.T) {
 			},
 		}
 		timerSvc := newInMemoryRealTimer()
-		// Both unlocked -> fully awake
+		// No sleep timer and no pending Wake -> fully awake
 		timerSvc.remainingDurations[timer.CategorySleep+":hero"] = 0
-		timerSvc.locks[timer.CategoryAsleep+":hero"] = false
 
 		router, _ := setupRealHomeGuardTest(t, timerSvc, bankRepo, charRepo)
 
@@ -453,9 +446,8 @@ func TestAuditRealHomeSleepGuard(t *testing.T) {
 			},
 		}
 		timerSvc := newInMemoryRealTimer()
-		// Both Valkey sleep duration and asleep locks are absent; only SQL pending_wake=true exists.
+		// The Valkey sleep timer is absent; only SQL pending_wake=true exists.
 		timerSvc.remainingDurations[timer.CategorySleep+":hero"] = 0
-		timerSvc.locks[timer.CategoryAsleep+":hero"] = false
 
 		router, _ := setupRealHomeGuardTest(t, timerSvc, bankRepo, charRepo)
 

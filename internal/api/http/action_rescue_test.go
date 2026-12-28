@@ -155,11 +155,7 @@ func TestRescueGatewaySuccessRecoveryAndRefresh(t *testing.T) {
 					if err := timers.SetLock(context.Background(), timer.CategorySleep, "hero", time.Hour); err != nil {
 						t.Fatal(err)
 					}
-					if state != "cooldown" {
-						if err := timers.SetLock(context.Background(), timer.CategoryAsleep, "hero", time.Hour); err != nil {
-							t.Fatal(err)
-						}
-					}
+					f.char.PendingWake = state != "cooldown"
 				}
 				outside := state == "facility" || state == "sleeping facility"
 				f.outside = outside
@@ -388,10 +384,9 @@ func TestRescueContextSleepWindow(t *testing.T) {
 		f.expectedContext = context.WithValue(context.Background(), struct{}{}, "sleeping-rescue-context")
 		f.outside = true
 		timers := timertest.NewMemoryService()
-		for _, cat := range []string{timer.CategorySleep, timer.CategoryAsleep} {
-			if err := timers.SetLock(f.expectedContext, cat, "hero", time.Hour); err != nil {
-				t.Fatal(err)
-			}
+		f.char.PendingWake = true
+		if err := timers.SetLock(f.expectedContext, timer.CategorySleep, "hero", time.Hour); err != nil {
+			t.Fatal(err)
 		}
 		router := f.router(timers)
 

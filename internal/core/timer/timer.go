@@ -12,8 +12,7 @@ import (
 const (
 	PrefixTimer = "party2:timer:"
 
-	CategorySleep  = "sleep"
-	CategoryAsleep = "asleep"
+	CategorySleep = "sleep"
 	// CategoryWaking is a short-lived claim held while one Wake or Sleep cycle runs.
 	CategoryWaking      = "waking"
 	CategoryDungeonOnce = "dungeon_once"

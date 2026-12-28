@@ -111,7 +111,6 @@ func characterStateCleaner(navigation *playercontext.ValkeyNavigationRepository,
 		return errors.Join(
 			costumes.ClearActiveCostume(ctx, characterID),
 			locks.ReleaseLock(ctx, timer.CategorySleep, characterID),
-			locks.ReleaseLock(ctx, timer.CategoryAsleep, characterID),
 			locks.ReleaseLock(ctx, timer.CategoryDungeonOnce, characterID),
 			navigation.Clear(ctx, characterID),
 		)

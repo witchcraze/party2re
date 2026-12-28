@@ -212,9 +212,7 @@ func TestVerifiedContinuationAndConflictRecovery(t *testing.T) {
 		t.Fatalf("legal continuation: %d %s", status, raw)
 	}
 	f.actions = []scheduling.ScheduledAction{{ID: "overdue", State: scheduling.StateProcessing, ExecuteAt: time.Now().Add(-time.Hour)}, {ID: "done", State: scheduling.StateCompleted}, {ID: "failed", State: scheduling.StateFailed}}
-	if err := timers.SetLock(context.Background(), timer.CategoryAsleep, "hero", time.Hour); err != nil {
-		t.Fatal(err)
-	}
+	f.char.PendingWake = true
 	status, obs = navigationGET(t, router)
 	if status != 200 || obs.Scene.Kind != "activity_conflict" || len(decodeSceneData[ActivitySceneData](t, obs).Activities) != 3 || len(obs.OngoingActions) != 2 || !obs.OngoingActions[0].IsReady || slices.ContainsFunc(obs.AvailableActions, func(a ContextAction) bool { return a.Action == "gvg_start" }) {
 		t.Fatalf("conflict preserves unfinished work: %d %+v", status, obs)
@@ -269,9 +267,7 @@ func TestSleepPreemptsLiveLobbyAndWakesBackIntoRoom(t *testing.T) {
 	f := newGatewayFixture(t)
 	facts := []playercontext.Activity{{Kind: "gvg", ID: "room", Role: "leader", Phase: "recruiting", Actions: []string{"gvg_start", "gvg_leave"}}}
 	timers := timertest.NewMemoryService()
-	if err := timers.SetLock(context.Background(), timer.CategoryAsleep, "hero", time.Hour); err != nil {
-		t.Fatal(err)
-	}
+	f.char.PendingWake = true
 	if err := timers.SetLock(context.Background(), timer.CategorySleep, "hero", time.Hour); err != nil {
 		t.Fatal(err)
 	}
@@ -286,7 +282,7 @@ func TestSleepPreemptsLiveLobbyAndWakesBackIntoRoom(t *testing.T) {
 	wakeExec := func(ctx context.Context, actor string, _ struct{}) (any, error) {
 		_, err := f.execute(ctx, actor, 0)
 		if err == nil {
-			_ = timers.ReleaseLock(ctx, timer.CategoryAsleep, "hero")
+			f.char.PendingWake = false
 		}
 		return newWakeResponse(home.WakeResult{Recovered: true, Character: f.char}), err
 	}

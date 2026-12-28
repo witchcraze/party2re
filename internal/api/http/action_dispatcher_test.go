@@ -386,7 +386,7 @@ func TestActionGatewayTextSafety(t *testing.T) {
 
 func TestActionGatewayOutcomeAndRefresh(t *testing.T) {
 	for _, rejection := range []bool{false, true} {
-		for _, failure := range []string{"", "query", "profile", "owner", "profile owner", "character", "sleep timer", "wake timer"} {
+		for _, failure := range []string{"", "query", "profile", "owner", "profile owner", "character", "sleep timer"} {
 			t.Run(failure+map[bool]string{false: " success", true: " rejection"}[rejection], func(t *testing.T) {
 				f := newGatewayFixture(t)
 				if rejection {
@@ -412,8 +412,6 @@ func TestActionGatewayOutcomeAndRefresh(t *testing.T) {
 						f.characterErr = errors.New("secret character failure")
 					case "sleep timer":
 						timers.durationErr = errors.New("secret timer failure")
-					case "wake timer":
-						timers.asleepErr = errors.New("secret timer failure")
 					}
 				}
 				status, got := gatewayRequest(t, f.router("bank_deposit", timers), "hero", "session", "application/json", `{"action":"bank_deposit","params":{"amount":10}}`, nil)
@@ -539,7 +537,7 @@ func TestActionGatewayUnknownAction(t *testing.T) {
 }
 
 func TestActionGatewayPreflightFailure(t *testing.T) {
-	for _, failure := range []string{"character", "scheduled", "sleep timer", "wake timer", "shared sleep guard", "owner", "cancellation"} {
+	for _, failure := range []string{"character", "scheduled", "sleep timer", "shared sleep guard", "owner", "cancellation"} {
 		t.Run(failure, func(t *testing.T) {
 			f := newGatewayFixture(t)
 			timers := gatewayTimers{TimerReader: timertest.NewMemoryService()}
@@ -552,8 +550,6 @@ func TestActionGatewayPreflightFailure(t *testing.T) {
 				f.queryErr = errors.New("secret scheduled store")
 			case "sleep timer":
 				timers.durationErr = errors.New("secret sleep store")
-			case "wake timer":
-				timers.asleepErr = errors.New("secret wake store")
 			case "shared sleep guard":
 				f.sleepErr = errors.New("secret sleep status")
 			case "owner":
@@ -594,9 +590,7 @@ func TestActionGatewayEntryExclusionAndSharedGuard(t *testing.T) {
 						t.Fatal(err)
 					}
 				case "pending wake":
-					if err := timers.SetLock(context.Background(), timer.CategoryAsleep, "hero", time.Hour); err != nil {
-						t.Fatal(err)
-					}
+					f.char.PendingWake = true
 				case "shared sleeping":
 					f.sleep.Sleeping, f.sleep.RemainingSeconds = true, 305
 				case "shared pending wake":
@@ -641,9 +635,7 @@ func TestActionGatewayNoInputAndRecoveryExceptions(t *testing.T) {
 				f := newGatewayFixture(t)
 				timers := timertest.NewMemoryService()
 				if action == "home_wake" {
-					if err := timers.SetLock(context.Background(), timer.CategoryAsleep, "hero", time.Hour); err != nil {
-						t.Fatal(err)
-					}
+					f.char.PendingWake = true
 				}
 				if action == "home_sleep" {
 					params = `,"params":{"target_home_id":"hero"}`
@@ -720,8 +712,8 @@ func TestActionGatewayServiceValidationAndMappings(t *testing.T) {
 // A reader can fail either duration or pending wake reads independently.
 type gatewayTimers struct {
 	playercontext.TimerReader
-	durationErr, asleepErr error
-	check                  func(context.Context)
+	durationErr error
+	check       func(context.Context)
 }
 
 func (s gatewayTimers) GetRemainingLock(ctx context.Context, category, id string) (time.Duration, error) {
@@ -732,16 +724,6 @@ func (s gatewayTimers) GetRemainingLock(ctx context.Context, category, id string
 		return 0, s.durationErr
 	}
 	return s.TimerReader.GetRemainingLock(ctx, category, id)
-}
-
-func (s gatewayTimers) IsLocked(ctx context.Context, category, id string) (bool, error) {
-	if s.check != nil {
-		s.check(ctx)
-	}
-	if s.asleepErr != nil {
-		return false, s.asleepErr
-	}
-	return s.TimerReader.IsLocked(ctx, category, id)
 }
 
 func TestActionGatewayContextRefreshFailureLogsCause(t *testing.T) {

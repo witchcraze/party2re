@@ -144,7 +144,7 @@ func TestNavigationTransitionsAndObservation(t *testing.T) {
 	}
 	observe(Selection{Destination: "town"}, false)
 	// Navigation does not recover or remove feature-owned state on selection loss.
-	r.asleep = true
+	r.character.PendingWake = true
 	store.selection = Selection{}
 	got, err := s.Query(ctx, "hero", "owner")
 	if err != nil || !got.Snapshot.Sleeping || !got.Snapshot.CanWake {

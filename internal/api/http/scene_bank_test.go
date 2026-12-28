@@ -14,7 +14,6 @@ import (
 
 	"github.com/witchcraze/party2re/internal/bank"
 	"github.com/witchcraze/party2re/internal/core/scheduling"
-	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
@@ -180,9 +179,7 @@ func TestBankSceneActualActivitySkipsBankRead(t *testing.T) {
 			activities := []playercontext.Activity{}
 			switch kind {
 			case "sleep":
-				if err := timers.SetLock(context.Background(), timer.CategoryAsleep, "hero", time.Hour); err != nil {
-					t.Fatal(err)
-				}
+				f.char.PendingWake = true
 			case "work":
 				f.actions = []scheduling.ScheduledAction{{ID: "work", ActorID: "hero", State: scheduling.StateProcessing, ExecuteAt: time.Now().Add(time.Hour)}}
 			case "party":

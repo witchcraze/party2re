@@ -255,9 +255,7 @@ func TestDepotSceneActualActivitySkipsDepotReads(t *testing.T) {
 			f.repoErr = errors.New("ordinary Depot must not be read")
 			switch kind {
 			case "sleep":
-				if err := f.timers.SetLock(context.Background(), timer.CategoryAsleep, "hero", time.Hour); err != nil {
-					t.Fatal(err)
-				}
+				f.char.PendingWake = true
 			case "work":
 				f.actions = []scheduling.ScheduledAction{{ID: "work", ActorID: "hero", State: scheduling.StateProcessing, ExecuteAt: time.Now().Add(time.Hour)}}
 			case "party", "gvg":

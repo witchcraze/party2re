@@ -245,9 +245,8 @@ func TestHomeGatewaySleepWakeLifecycle(t *testing.T) {
 	if observation.Character.IsSleeping || len(observation.OngoingActions) != 0 || hasHomeAction(observation, "home_wake") || !hasHomeAction(observation, "adventure_start") || observation.Character.HP != 100 || observation.Character.MP != 50 || observation.Character.Tired != 0 {
 		t.Fatalf("stale wake context: %+v", observation)
 	}
-	locked, err := f.timers.IsLocked(f.expectedContext, timer.CategoryAsleep, "hero")
-	if err != nil || locked {
-		t.Fatalf("wake recovery not cleared: %t %v", locked, err)
+	if f.char.PendingWake {
+		t.Fatal("wake recovery not cleared")
 	}
 }
 
@@ -311,7 +310,7 @@ func (s *stubFullnessResetter) ResetFullness(ctx context.Context, characterID st
 	return s.err
 }
 
-func TestHomeGatewayWakeHookFailure_ReportsExecutionFailed_AndDoesNotClearAsleep(t *testing.T) {
+func TestHomeGatewayWakeHookFailure_ReportsExecutionFailed_AndKeepsPendingWake(t *testing.T) {
 	f := newHomeGatewayFixture(t)
 	fullness := &stubFullnessResetter{err: errors.New("simulated tavern fullness failure")}
 	f.service.SetFullnessResetter(fullness)
@@ -336,10 +335,8 @@ func TestHomeGatewayWakeHookFailure_ReportsExecutionFailed_AndDoesNotClearAsleep
 	}
 	assertGatewayError(t, got, "EXECUTION_FAILED")
 
-	// CategoryAsleep lock must NOT be released
-	locked, err := f.timers.IsLocked(f.expectedContext, timer.CategoryAsleep, "hero")
-	if err != nil || !locked {
-		t.Fatalf("expected CategoryAsleep to remain locked after hook failure, got locked=%t, err=%v", locked, err)
+	if !f.char.PendingWake {
+		t.Fatal("expected pending Wake to remain after hook failure")
 	}
 
 	// Partial effect observed honestly: vitality was recovered in DB, but recovery not finalized
@@ -383,10 +380,8 @@ func TestHomeGatewayWakeHookFailure_ReportsExecutionFailed_AndDoesNotClearAsleep
 		t.Fatalf("expected wake success, got: %+v", wake)
 	}
 
-	// CategoryAsleep lock is now released
-	locked, err = f.timers.IsLocked(f.expectedContext, timer.CategoryAsleep, "hero")
-	if err != nil || locked {
-		t.Fatalf("expected CategoryAsleep to be unlocked after successful wake, got locked=%t, err=%v", locked, err)
+	if f.char.PendingWake {
+		t.Fatal("expected pending Wake cleared after successful wake")
 	}
 
 	// Context observation updated: wake no longer available, adventure_start now available

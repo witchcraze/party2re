@@ -125,7 +125,7 @@ func TestSleepPopulationFailureStopsBeforeEffects(t *testing.T) {
 			if chars.chars["c1"].PendingWake {
 				t.Fatal("pending wake written after count failure")
 			}
-			for _, category := range []string{timer.CategorySleep, timer.CategoryAsleep, timer.CategoryWaking} {
+			for _, category := range []string{timer.CategorySleep, timer.CategoryWaking} {
 				if locked, err := tm.IsLocked(ctx, category, "c1"); err != nil || locked {
 					t.Fatalf("%s lock = %v, %v after count failure", category, locked, err)
 				}

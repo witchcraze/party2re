@@ -148,11 +148,6 @@ func (s *Service) Sleep(ctx context.Context, characterID, targetHomeID string) (
 	} else if isSleeping {
 		return SleepResult{}, ErrAlreadySleeping
 	}
-	if asleep, err := s.timer.IsLocked(ctx, timer.CategoryAsleep, characterID); err != nil {
-		return SleepResult{}, err
-	} else if asleep {
-		return SleepResult{}, ErrAlreadySleeping
-	}
 
 	// One observation fixes this cycle's duration before any Sleep effect; failure aborts.
 	onlineCount, err := s.onlineCounter.GetOnlineCount(ctx)
@@ -173,65 +168,57 @@ func (s *Service) Sleep(ctx context.Context, characterID, targetHomeID string) (
 	}
 
 	if err := keeper.checkOwnership(ctx); err != nil {
-		return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, false, false)
+		return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, false)
 	}
 	if err := s.timer.SetLock(claimCtx, timer.CategorySleep, characterID, duration); err != nil {
 		err = s.normalizeSleepClaimError(ctx, keeper, err)
-		return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, false, false)
+		return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, false)
 	}
 	if err := keeper.checkOwnership(ctx); err != nil {
-		return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, true, false)
-	}
-	// Ephemeral pending wake flag valid up to 365 days (retained for backward-compatibility with ephemeral query observers)
-	if err := s.timer.SetLock(claimCtx, timer.CategoryAsleep, characterID, 365*24*time.Hour); err != nil {
-		err = s.normalizeSleepClaimError(ctx, keeper, err)
-		return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, true, false)
-	}
-	if err := keeper.checkOwnership(ctx); err != nil {
-		return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, true, true)
+		return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, true)
 	}
 
 	if s.alchemy != nil {
 		if err := s.executeRecoveryHook(ctx, claimCtx, keeper, func() error {
 			return s.alchemy.CompleteOngoingSynthesis(claimCtx, characterID)
 		}); err != nil {
-			return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, true, true)
+			return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, true)
 		}
 	}
 
 	if err := keeper.checkOwnership(ctx); err != nil {
-		return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, true, true)
+		return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, true)
 	}
 	reset, err := s.timer.ReleaseLockWithClaim(ctx, timer.CategoryDungeonOnce, characterID, timer.CategoryWaking, sleepClaimToken)
 	if err != nil {
 		err = s.normalizeSleepClaimError(ctx, keeper, err)
-		return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, true, true)
+		return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, true)
 	}
 	if !reset {
-		return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, ErrWakeInProgress, true, true)
+		return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, ErrWakeInProgress, true)
 	}
 
 	if s.chapel != nil {
 		if err := s.executeRecoveryHook(ctx, claimCtx, keeper, func() error {
 			return s.chapel.ClearBlessing(claimCtx, characterID)
 		}); err != nil {
-			return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, true, true)
+			return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, true)
 		}
 	}
 
 	if hasTempJob {
 		if err := s.revertSleepJobMemory(ctx, characterID, char, keeper); err != nil {
 			err = s.normalizeSleepClaimError(ctx, keeper, err)
-			return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, true, true)
+			return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, true)
 		}
 		if s.costume != nil {
 			// Clear after revert commits so a DB failure preserves the costume; on reset failure, sleep rolls back and the next Wake clears it.
 			if err := s.resetCostume(ctx, claimCtx, characterID, sleepClaimToken, keeper); err != nil {
 				err = s.normalizeSleepClaimError(ctx, keeper, err)
-				return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, true, true)
+				return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, true)
 			}
 		} else if err := keeper.checkOwnership(ctx); err != nil {
-			return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, true, true)
+			return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, true)
 		}
 	}
 
@@ -303,16 +290,11 @@ func (s *Service) normalizeSleepClaimError(callerCtx context.Context, keeper *wa
 	return err
 }
 
-func (s *Service) rollbackSleepStart(ctx context.Context, characterID, claimToken string, keeper *wakeClaimKeeper, cause error, releaseSleep, releaseAsleep bool) error {
+func (s *Service) rollbackSleepStart(ctx context.Context, characterID, claimToken string, keeper *wakeClaimKeeper, cause error, releaseSleep bool) error {
 	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), sleepRollbackTimeout)
 	defer cancel()
 
 	errs := []error{cause}
-	if releaseAsleep {
-		if _, err := s.timer.ReleaseLockWithClaim(cleanupCtx, timer.CategoryAsleep, characterID, timer.CategoryWaking, claimToken); err != nil {
-			errs = append(errs, fmt.Errorf("release asleep lock: %w", err))
-		}
-	}
 	if releaseSleep {
 		if _, err := s.timer.ReleaseLockWithClaim(cleanupCtx, timer.CategorySleep, characterID, timer.CategoryWaking, claimToken); err != nil {
 			errs = append(errs, fmt.Errorf("release sleep lock: %w", err))
@@ -354,23 +336,12 @@ func (s *Service) GetSleepStatus(ctx context.Context, characterID string) (Sleep
 	}
 
 	// Read pending Wake before its deadline so a concurrent publication cannot show Wake early.
-	var asleep bool
-	if s.charReader != nil {
-		c, err := s.charReader.FindByID(ctx, characterID)
-		if err != nil {
-			if errors.Is(err, corecharacter.ErrNotFound) {
-				return SleepStatus{}, ErrCharacterNotFound
-			}
-			return SleepStatus{}, err
+	c, err := s.charReader.FindByID(ctx, characterID)
+	if err != nil {
+		if errors.Is(err, corecharacter.ErrNotFound) {
+			return SleepStatus{}, ErrCharacterNotFound
 		}
-		asleep = c.PendingWake
-	}
-	if !asleep {
-		locked, err := s.timer.IsLocked(ctx, timer.CategoryAsleep, characterID)
-		if err != nil {
-			return SleepStatus{}, err
-		}
-		asleep = locked
+		return SleepStatus{}, err
 	}
 	rem, pending, err := s.GetRemainingSleep(ctx, characterID)
 	if err != nil {
@@ -381,7 +352,7 @@ func (s *Service) GetSleepStatus(ctx context.Context, characterID string) (Sleep
 		return SleepStatus{Sleeping: true, RemainingSeconds: int(rem.Seconds())}, nil
 	}
 
-	return SleepStatus{CanWake: asleep}, nil
+	return SleepStatus{CanWake: c.PendingWake}, nil
 }
 
 // HasActiveSleep reports whether the character is sleeping or waiting to wake.

@@ -24,9 +24,7 @@ func TestSceneExceptionSupport(t *testing.T) {
 			var facts []playercontext.Activity
 			want := map[string]offer{"player_inspect": {entry: true}, "home_wake": {}, "rescue_request": {entry: true}, "presence_enter": {entry: true}, "presence_refresh": {entry: true}}
 			if state == "sleeping" || state == "wakeable" {
-				if err := timers.SetLock(context.Background(), timer.CategoryAsleep, "hero", time.Hour); err != nil {
-					t.Fatal(err)
-				}
+				f.char.PendingWake = true
 				want = map[string]offer{"rescue_request": {mode: "recovery"}, "presence_enter": {entry: true}, "presence_refresh": {entry: true}}
 				if state == "sleeping" {
 					if err := timers.SetLock(context.Background(), timer.CategorySleep, "hero", time.Hour); err != nil {
