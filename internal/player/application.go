@@ -154,7 +154,7 @@ func NewService(players PlayerRepository, sessions SessionRepository, opts ...Op
 	return s, nil
 }
 
-func (s *Service) Register(ctx context.Context, username, password string, options corecharacter.CreationOptions) (coreplayer.Player, error) {
+func (s *Service) Register(ctx context.Context, username, password string, options corecharacter.CreationOptions, clientIP ...string) (coreplayer.Player, error) {
 	name, err := validation.ValidateCharacterName(username)
 	if err != nil {
 		return coreplayer.Player{}, corecharacter.ErrInvalidName
@@ -173,6 +173,9 @@ func (s *Service) Register(ctx context.Context, username, password string, optio
 	if err != nil {
 		s.logger.Warn(ctx, "player.register", slog.String("username", name), slog.String("reason", "invalid_request"))
 		return coreplayer.Player{}, err
+	}
+	if len(clientIP) > 0 && clientIP[0] != "" {
+		value.LastIP = clientIP[0]
 	}
 
 	if s.maxPlayers > 0 {
@@ -204,6 +207,10 @@ func (s *Service) Register(ctx context.Context, username, password string, optio
 			s.logger.Warn(ctx, "player.register", slog.String("username", name), slog.String("reason", "registration_limit_reached"))
 			return coreplayer.Player{}, err
 		}
+		if errors.Is(err, corecharacter.ErrNameAlreadyTaken) {
+			s.logger.Warn(ctx, "player.register", slog.String("username", name), slog.String("reason", "name_already_taken"))
+			return coreplayer.Player{}, err
+		}
 		s.logger.Error(ctx, "player.register", err, slog.String("username", name))
 		return coreplayer.Player{}, err
 	}
@@ -226,7 +233,9 @@ func (s *Service) Login(ctx context.Context, username, password string, clientIP
 	}
 	now := s.now()
 	if len(clientIP) > 0 && clientIP[0] != "" {
-		_ = s.players.UpdateLastLogin(ctx, value.ID, clientIP[0], now)
+		if err := s.players.UpdateLastLogin(ctx, value.ID, clientIP[0], now); err != nil {
+			s.logger.Warn(ctx, "player.login.update_last_login", slog.String("player_id", value.ID), slog.String("error", err.Error()))
+		}
 	}
 	session, err := coreplayer.NewSession(value.ID, now, SessionDuration)
 	if err != nil {

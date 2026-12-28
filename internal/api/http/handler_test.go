@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"slices"
 	"strings"
 	"testing"
@@ -29,6 +30,7 @@ import (
 
 type stubPlayerService struct {
 	registerFn       func(ctx context.Context, username, password string, _ corecharacter.CreationOptions) (coreplayer.Player, error)
+	lastRegisterIP   string
 	loginFn          func(ctx context.Context, username, password string) (coreplayer.Session, error)
 	logoutFn         func(ctx context.Context, sessionID string) error
 	authenticateFn   func(ctx context.Context, sessionID string) (coreplayer.Player, error)
@@ -40,7 +42,10 @@ type stubPlayerService struct {
 	banPlayerFn      func(ctx context.Context, playerID string) error
 }
 
-func (s *stubPlayerService) Register(ctx context.Context, username, password string, options corecharacter.CreationOptions) (coreplayer.Player, error) {
+func (s *stubPlayerService) Register(ctx context.Context, username, password string, options corecharacter.CreationOptions, clientIP ...string) (coreplayer.Player, error) {
+	if len(clientIP) > 0 {
+		s.lastRegisterIP = clientIP[0]
+	}
 	return s.registerFn(ctx, username, password, options)
 }
 func (s *stubPlayerService) Login(ctx context.Context, username, password string, clientIP ...string) (coreplayer.Session, error) {
@@ -313,6 +318,62 @@ func TestHandleRegisterPlayer_Success(t *testing.T) {
 	}
 	if resp["username"] != "alice" {
 		t.Errorf("username = %v, want alice", resp["username"])
+	}
+}
+
+func TestHandleRegisterPlayer_PassesExtractedClientIP(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	for _, tc := range []struct {
+		name           string
+		trustedProxies []netip.Prefix
+		remoteAddr     string
+		forwardedFor   string
+		wantIP         string
+	}{
+		{
+			name:       "direct remote addr",
+			remoteAddr: "198.51.100.10:54321",
+			wantIP:     "198.51.100.10",
+		},
+		{
+			name:           "trusted proxy uses X-Forwarded-For",
+			trustedProxies: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")},
+			remoteAddr:     "10.0.0.1:443",
+			forwardedFor:   "203.0.113.9, 10.0.0.1",
+			wantIP:         "203.0.113.9",
+		},
+		{
+			name:         "untrusted proxy ignores spoofed X-Forwarded-For",
+			remoteAddr:   "198.51.100.20:12345",
+			forwardedFor: "203.0.113.99",
+			wantIP:       "198.51.100.20",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ps := &stubPlayerService{
+				registerFn: func(context.Context, string, string, corecharacter.CreationOptions) (coreplayer.Player, error) {
+					return coreplayer.Player{ID: "p1", Username: "alice", CreatedAt: now}, nil
+				},
+			}
+			var opts []apihttp.Option
+			if len(tc.trustedProxies) > 0 {
+				opts = append(opts, apihttp.WithTrustedProxies(tc.trustedProxies...))
+			}
+			h := newTestHandler(t, ps, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{}, opts...)
+			req := jsonRequest(t, http.MethodPost, "/players", `{"username":"alice","password":"some-long-secret","job_id":"job-01","gender":"m"}`)
+			req.RemoteAddr = tc.remoteAddr
+			if tc.forwardedFor != "" {
+				req.Header.Set("X-Forwarded-For", tc.forwardedFor)
+			}
+			rec := httptest.NewRecorder()
+			h.Router().ServeHTTP(rec, req)
+			if rec.Code != http.StatusCreated {
+				t.Fatalf("status = %d, want %d (body=%s)", rec.Code, http.StatusCreated, rec.Body.String())
+			}
+			if ps.lastRegisterIP != tc.wantIP {
+				t.Fatalf("Register clientIP = %q, want %q", ps.lastRegisterIP, tc.wantIP)
+			}
+		})
 	}
 }
 

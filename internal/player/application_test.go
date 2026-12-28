@@ -44,22 +44,23 @@ func newPrehashedTestPlayer(t *testing.T, username string, now time.Time) corepl
 }
 
 type playerRepositoryStub struct {
-	mu                sync.Mutex
-	value             coreplayer.Player
-	players           []coreplayer.Player
-	saveErr           error
-	usernameErr       error
-	findByIDErr       error
-	deleteErr         error
-	listErr           error
-	banErr            error
-	countActiveErr    error
-	activeCount       *int
-	lockErr           error
-	passwordErr       error
-	loginIP           string
-	loginAt           time.Time
-	onUpdateLastLogin func()
+	mu                 sync.Mutex
+	value              coreplayer.Player
+	players            []coreplayer.Player
+	saveErr            error
+	usernameErr        error
+	findByIDErr        error
+	deleteErr          error
+	listErr            error
+	banErr             error
+	countActiveErr     error
+	activeCount        *int
+	lockErr            error
+	passwordErr        error
+	loginIP            string
+	loginAt            time.Time
+	updateLastLoginErr error
+	onUpdateLastLogin  func()
 }
 
 func (r *playerRepositoryStub) Save(_ context.Context, p coreplayer.Player) error {
@@ -159,7 +160,7 @@ func (r *playerRepositoryStub) UpdateLastLogin(ctx context.Context, id string, i
 	if r.onUpdateLastLogin != nil {
 		r.onUpdateLastLogin()
 	}
-	return nil
+	return r.updateLastLoginErr
 }
 
 func (r *playerRepositoryStub) UpdatePasswordHash(_ context.Context, id, hash string) error {
@@ -389,12 +390,16 @@ func TestAuthenticateRejectsExpiredSession(t *testing.T) {
 
 type charServiceStub struct {
 	char      *corecharacter.Character
+	createErr error
 	findErr   error
 	deleteErr error
 	deleted   []string
 }
 
-func (*charServiceStub) CreateWithOptions(context.Context, string, string, corecharacter.CreationOptions) (corecharacter.Character, error) {
+func (c *charServiceStub) CreateWithOptions(context.Context, string, string, corecharacter.CreationOptions) (corecharacter.Character, error) {
+	if c.createErr != nil {
+		return corecharacter.Character{}, c.createErr
+	}
 	return corecharacter.Character{}, nil
 }
 
@@ -1804,5 +1809,110 @@ func TestService_RejectsSystemPrincipalAuthAndCredentials(t *testing.T) {
 				t.Fatalf("session state unexpectedly mutated: %+v", sessions.value)
 			}
 		})
+	}
+}
+
+func TestRegisterRecordsClientIP(t *testing.T) {
+	t.Parallel()
+	opts := corecharacter.CreationOptions{JobID: "job-01", Gender: corecharacter.GenderMale}
+
+	t.Run("stores client IP on creation", func(t *testing.T) {
+		t.Parallel()
+		players := &playerRepositoryStub{}
+		svc, err := NewService(players, &sessionRepositoryStub{}, WithCharacterService(&charServiceStub{}), WithTransactionProvider(txtest.Passthrough{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := svc.Register(t.Context(), "alice", testPlayerPassword, opts, "203.0.113.42")
+		if err != nil {
+			t.Fatalf("Register() error = %v", err)
+		}
+		if got.LastIP != "203.0.113.42" {
+			t.Fatalf("returned LastIP = %q, want %q", got.LastIP, "203.0.113.42")
+		}
+		if len(players.players) != 1 || players.players[0].LastIP != "203.0.113.42" {
+			t.Fatalf("saved LastIP = %+v, want %q", players.players, "203.0.113.42")
+		}
+	})
+
+	t.Run("omitted client IP leaves LastIP empty", func(t *testing.T) {
+		t.Parallel()
+		players := &playerRepositoryStub{}
+		svc, err := NewService(players, &sessionRepositoryStub{}, WithCharacterService(&charServiceStub{}), WithTransactionProvider(txtest.Passthrough{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := svc.Register(t.Context(), "bob", testPlayerPassword, opts)
+		if err != nil {
+			t.Fatalf("Register() error = %v", err)
+		}
+		if got.LastIP != "" || len(players.players) != 1 || players.players[0].LastIP != "" {
+			t.Fatalf("LastIP = %q (saved=%+v), want empty", got.LastIP, players.players)
+		}
+	})
+}
+
+func TestRegisterDuplicateNameLogsWarn(t *testing.T) {
+	t.Parallel()
+	var output bytes.Buffer
+	svc, err := NewService(
+		&playerRepositoryStub{},
+		&sessionRepositoryStub{},
+		WithCharacterService(&charServiceStub{createErr: corecharacter.ErrNameAlreadyTaken}),
+		WithTransactionProvider(txtest.Passthrough{}),
+		WithLogger(logging.NewJSON(&output, slog.LevelInfo)),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = svc.Register(t.Context(), "alice", testPlayerPassword, corecharacter.CreationOptions{JobID: "job-01", Gender: corecharacter.GenderMale})
+	if !errors.Is(err, corecharacter.ErrNameAlreadyTaken) {
+		t.Fatalf("Register() error = %v, want ErrNameAlreadyTaken", err)
+	}
+	var entry map[string]any
+	if err := json.Unmarshal(output.Bytes(), &entry); err != nil {
+		t.Fatalf("invalid log JSON %q: %v", output.String(), err)
+	}
+	if entry["level"] != "WARN" || entry["msg"] != "player.register" || entry["reason"] != "name_already_taken" {
+		t.Fatalf("unexpected log entry: %+v", entry)
+	}
+}
+
+func TestLoginLogsWarnOnUpdateLastLoginError(t *testing.T) {
+	t.Parallel()
+	player := newPrehashedTestPlayer(t, "alice", time.Now())
+	players := &playerRepositoryStub{
+		value:              player,
+		updateLastLoginErr: errors.New("db write timeout"),
+	}
+	var output bytes.Buffer
+	svc, err := NewService(
+		players,
+		newTrackingSessionMapStub(),
+		WithTransactionProvider(txtest.Passthrough{}),
+		WithLogger(logging.NewJSON(&output, slog.LevelInfo)),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	session, err := svc.Login(t.Context(), "alice", testPlayerPassword, "203.0.113.10")
+	if err != nil || session.ID == "" {
+		t.Fatalf("Login() = %+v, %v; want valid session despite UpdateLastLogin error", session, err)
+	}
+	var foundWarn bool
+	for _, line := range strings.Split(strings.TrimSpace(output.String()), "\n") {
+		var entry map[string]any
+		if err := json.Unmarshal([]byte(line), &entry); err != nil {
+			t.Fatalf("invalid log JSON %q: %v", line, err)
+		}
+		if entry["level"] == "WARN" && entry["msg"] == "player.login.update_last_login" {
+			if entry["player_id"] != player.ID || entry["error"] != "db write timeout" {
+				t.Fatalf("unexpected warn log fields: %+v", entry)
+			}
+			foundWarn = true
+		}
+	}
+	if !foundWarn {
+		t.Fatalf("expected WARN log for player.login.update_last_login, got:\n%s", output.String())
 	}
 }
