@@ -23,10 +23,6 @@ func (s *Service) BuildHouse(ctx context.Context, characterID, townID, houseStyl
 		return nil, ErrInvalidHouseStyle
 	}
 
-	if s.runner == nil {
-		return nil, ErrTransactionRunnerRequired
-	}
-
 	now := s.nowFunc().UTC()
 
 	req := economy.TransactionRequest{
@@ -65,11 +61,9 @@ func (s *Service) BuildHouse(ctx context.Context, characterID, townID, houseStyl
 				return ErrAlreadyOwnsHouse
 			}
 
-			// Award guild points if applicable: cycle_days * 10
-			if s.guildPoints != nil {
-				if err := s.guildPoints.AddGuildPoints(tc.Context, characterID, t.CycleDays*10); err != nil {
-					return err
-				}
+			// Award guild points: cycle_days * 10
+			if err := s.guildPoints.AddGuildPoints(tc.Context, characterID, t.CycleDays*10); err != nil {
+				return err
 			}
 
 			existingHome.CharacterID = characterID
@@ -105,9 +99,6 @@ func (s *Service) ListTownHouses(ctx context.Context, townID string) ([]TownHous
 
 // SetCharacterColor applies the first colour code in input (legacy ＠からー) and returns it.
 func (s *Service) SetCharacterColor(ctx context.Context, characterID, color string) (string, error) {
-	if s.runner == nil {
-		return "", ErrTransactionRunnerRequired
-	}
 	// The runner locks the character row and persists the full state, so a
 	// concurrent reward or spend that committed after our read is not reverted.
 	res, err := s.runner.ExecuteTransaction(ctx, economy.TransactionRequest{CharacterID: characterID}, func(tc *economy.TxContext) error {

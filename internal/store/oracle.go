@@ -306,7 +306,7 @@ func (s *Service) ResetCostume(ctx context.Context, characterID string) error {
 	return nil
 }
 
-// ResetCostumeWithClaim implements CostumeClaimResetter, resetting costume on rest with atomic claim verification.
+// ResetCostumeWithClaim resets the costume on rest with atomic claim verification.
 func (s *Service) ResetCostumeWithClaim(ctx context.Context, characterID, claimCategory, claimToken string) (bool, error) {
 	if s.timer == nil {
 		// When timer is not configured, ownership cannot be verified atomically.

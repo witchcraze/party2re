@@ -32,13 +32,6 @@ type ItemCatalog interface {
 	FindByID(id string) (item.Definition, error)
 }
 
-func (s *Service) itemDefinition(id string) (item.Definition, error) {
-	if s.catalog == nil {
-		return item.Definition{}, item.ErrDefinitionNotFound
-	}
-	return s.catalog.FindByID(id)
-}
-
 // UseHomeItem inspects or consumes an owned item wherever it is kept: held in
 // the inventory, else stored in the Depot.
 func (s *Service) UseHomeItem(ctx context.Context, characterID, instanceID string) (*UseHomeItemResult, error) {
@@ -48,19 +41,12 @@ func (s *Service) UseHomeItem(ctx context.Context, characterID, instanceID strin
 	}
 
 	source := "inventory"
-	var definitionID string
-	var itemInst item.Instance
-	var found bool
-
-	if s.invMgr != nil {
-		inv, err := s.invMgr.FindByCharacterID(ctx, characterID)
-		if err != nil {
-			return nil, err
-		}
-		itemInst, found = inv.Find(instanceID)
-		definitionID = itemInst.DefinitionID
+	inv, err := s.invMgr.FindByCharacterID(ctx, characterID)
+	if err != nil {
+		return nil, err
 	}
-	if !found && s.depotMgr != nil {
+	itemInst, found := inv.Find(instanceID)
+	if !found {
 		source = "depot"
 		dp, err := s.depotMgr.FindByCharacterID(ctx, characterID)
 		if err != nil {
@@ -68,7 +54,7 @@ func (s *Service) UseHomeItem(ctx context.Context, characterID, instanceID strin
 		}
 		for _, it := range dp.Items {
 			if it.ID == instanceID {
-				itemInst, definitionID, found = it, it.DefinitionID, true
+				itemInst, found = it, true
 				break
 			}
 		}
@@ -78,7 +64,7 @@ func (s *Service) UseHomeItem(ctx context.Context, characterID, instanceID strin
 		return nil, ErrItemNotFound
 	}
 
-	def, err := s.itemDefinition(definitionID)
+	def, err := s.catalog.FindByID(itemInst.DefinitionID)
 	if err != nil {
 		return nil, err
 	}
@@ -120,9 +106,6 @@ func (s *Service) UseHomeItem(ctx context.Context, characterID, instanceID strin
 	effect, ok := homeEffectFor(def)
 	if def.UsageCategory == item.UsageCategoryCombatOnly || !ok || (def.UsageCategory != item.UsageCategoryNone && !def.UsageCategory.IsUsableAtHome()) {
 		return nil, ItemRefusal{ItemName: def.Name, CombatOnly: def.UsageCategory == item.UsageCategoryCombatOnly && source == "inventory"}
-	}
-	if s.runner == nil {
-		return nil, ErrTransactionRunnerRequired
 	}
 
 	var outcome HomeItemOutcome
@@ -342,13 +325,13 @@ var homeEffects = map[string]homeEffect{
 		}
 		return HomeItemOutcome{Effect: HomeItemEffectSealRemoved, Amount: refund}, nil
 	}),
-	"item-207": charEffect(func(s *Service, ctx context.Context, c *corecharacter.Character, d item.Definition) (HomeItemOutcome, error) {
-		return s.applyFutureMemoryConsumable(ctx, *c, d.Name)
+	"item-207": charEffect(func(s *Service, ctx context.Context, c *corecharacter.Character, _ item.Definition) (HomeItemOutcome, error) {
+		return s.applyFutureMemoryConsumable(ctx, *c)
 	}),
 	veteranRewardID: charEffect(func(s *Service, _ context.Context, c *corecharacter.Character, _ item.Definition) (HomeItemOutcome, error) {
 		return s.applyVeteranReward(c)
 	}),
-	"item-058": charEffect(func(s *Service, ctx context.Context, c *corecharacter.Character, d item.Definition) (HomeItemOutcome, error) {
-		return s.applyPersonalityBook(ctx, c, d.Name)
+	"item-058": charEffect(func(s *Service, ctx context.Context, c *corecharacter.Character, _ item.Definition) (HomeItemOutcome, error) {
+		return s.applyPersonalityBook(ctx, c)
 	}),
 }

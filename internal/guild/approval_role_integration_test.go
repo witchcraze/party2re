@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/witchcraze/party2re/internal/testutil/hometest"
 	"os"
 	"strings"
 	"sync"
@@ -108,7 +109,7 @@ func (f *approvalRoleFixture) newService(t *testing.T, repo guild.Repository) *g
 	if err != nil {
 		t.Fatal(err)
 	}
-	letters, err := home.NewService(homes, chars, home.WithTransactionProvider(database.NewTransactionProvider(f.db)))
+	letters, err := home.NewService(homes, chars, hometest.WithStubs(), home.WithTransactionProvider(database.NewTransactionProvider(f.db)))
 	if err != nil {
 		t.Fatal(err)
 	}

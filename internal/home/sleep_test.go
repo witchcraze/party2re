@@ -112,9 +112,9 @@ type mockCostumeResetter struct {
 	err       error
 }
 
-func (m *mockCostumeResetter) ResetCostume(ctx context.Context, characterID string) error {
+func (m *mockCostumeResetter) ResetCostumeWithClaim(_ context.Context, characterID, _, _ string) (bool, error) {
 	m.calledFor = characterID
-	return m.err
+	return m.err == nil, m.err
 }
 
 type mockOnlineCounter struct {
@@ -1503,11 +1503,11 @@ func (tx unavailableTx) RunInTx(context.Context, func(context.Context) error) er
 func TestSleepUpdaterRequiresTransaction(t *testing.T) {
 	chars := &mockCharRepo{chars: map[string]corecharacter.Character{"c": {ID: "c"}}}
 	failed := errors.New("transaction unavailable")
-	svc, err := NewService(newMockHomeRepo(), chars, WithCharacterUpdater(chars), WithTransactionProvider(unavailableTx{failed}))
+	svc, err := newHomeTestService(newMockHomeRepo(), chars, WithCharacterUpdater(chars), WithTransactionProvider(unavailableTx{failed}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = svc.mutateCharacter(t.Context(), "c", corecharacter.Character{}, func(_ context.Context, c *corecharacter.Character) error {
+	_, err = svc.updateLockedCharacter(t.Context(), "c", func(_ context.Context, c *corecharacter.Character) error {
 		c.PendingWake = true
 		return nil
 	})
@@ -1521,15 +1521,8 @@ type mockClaimCostumeResetter struct {
 	claimCategory string
 	claimToken    string
 	claimCalls    int
-	plainCalls    int
 	resetResult   bool
 	err           error
-}
-
-func (m *mockClaimCostumeResetter) ResetCostume(_ context.Context, characterID string) error {
-	m.plainCalls++
-	m.calledFor = characterID
-	return m.err
 }
 
 func (m *mockClaimCostumeResetter) ResetCostumeWithClaim(_ context.Context, characterID, claimCategory, claimToken string) (bool, error) {
@@ -1587,8 +1580,8 @@ func TestSleep_TemporaryJobMemoryResetsCostume(t *testing.T) {
 		if _, err := svc.Sleep(ctx, "c1", "c1"); err != nil {
 			t.Fatalf("Sleep failed: %v", err)
 		}
-		if costume.claimCalls != 1 || costume.plainCalls != 0 {
-			t.Fatalf("expected 1 claim reset call and 0 plain calls, got claim=%d plain=%d", costume.claimCalls, costume.plainCalls)
+		if costume.claimCalls != 1 {
+			t.Fatalf("expected 1 claim reset call, got %d", costume.claimCalls)
 		}
 		if costume.calledFor != "c1" || costume.claimCategory != timer.CategoryWaking || costume.claimToken == "" {
 			t.Fatalf("unexpected claim reset args: char=%q category=%q token=%q", costume.calledFor, costume.claimCategory, costume.claimToken)
@@ -1651,8 +1644,8 @@ func TestSleep_TemporaryJobMemoryResetsCostume(t *testing.T) {
 		if _, err := svc.Sleep(ctx, "c1", "c1"); err != nil {
 			t.Fatalf("Sleep failed: %v", err)
 		}
-		if costume.claimCalls != 0 || costume.plainCalls != 0 {
-			t.Fatalf("expected no costume reset during sleep for persistent job memory, got claim=%d plain=%d", costume.claimCalls, costume.plainCalls)
+		if costume.claimCalls != 0 {
+			t.Fatalf("expected no costume reset during sleep for persistent job memory, got %d calls", costume.claimCalls)
 		}
 	})
 
@@ -1679,8 +1672,8 @@ func TestSleep_TemporaryJobMemoryResetsCostume(t *testing.T) {
 		if _, err := svc.Sleep(ctx, "c1", "c1"); err != nil {
 			t.Fatalf("Sleep failed: %v", err)
 		}
-		if costume.claimCalls != 0 || costume.plainCalls != 0 {
-			t.Fatalf("expected no costume reset during sleep without temp job memory, got claim=%d plain=%d", costume.claimCalls, costume.plainCalls)
+		if costume.claimCalls != 0 {
+			t.Fatalf("expected no costume reset during sleep without temp job memory, got %d calls", costume.claimCalls)
 		}
 	})
 
@@ -1780,8 +1773,8 @@ func TestSleep_TemporaryJobMemoryResetsCostume(t *testing.T) {
 		if _, err := svc.Sleep(ctx, "c1", "c1"); err == nil {
 			t.Fatal("expected job restorer error, got nil")
 		}
-		if costume.claimCalls != 0 || costume.plainCalls != 0 {
-			t.Fatalf("expected costume reset skipped when job memory revert fails, got claim=%d plain=%d", costume.claimCalls, costume.plainCalls)
+		if costume.claimCalls != 0 {
+			t.Fatalf("expected costume reset skipped when job memory revert fails, got %d calls", costume.claimCalls)
 		}
 	})
 }

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"github.com/witchcraze/party2re/internal/testutil/hometest"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -18,7 +19,6 @@ import (
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
-	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type inMemoryRealTimer struct {
@@ -190,10 +190,10 @@ func setupRealHomeGuardTest(
 	homeSvc, err := home.NewService(
 		&inMemoryRealHomeRepo{},
 		charRepo,
-		home.WithTransactionProvider(txtest.Passthrough{}),
+		hometest.WithStubs(),
 		home.WithTimer(timerSvc),
 		home.WithOnlineCounter(realZeroPresence{}),
-		home.WithCharacterUpdater(charRepo),
+		hometest.WithCharacters(charRepo),
 	)
 	if err != nil {
 		t.Fatalf("home.NewService failed: %v", err)

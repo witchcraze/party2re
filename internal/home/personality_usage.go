@@ -25,10 +25,7 @@ func (s *Service) SetPersonalityRecorder(r PersonalityRecorder) { s.personality 
 
 // applyPersonalityBook changes the login message, profile personality (with its
 // news) and appearance inside the item transaction.
-func (s *Service) applyPersonalityBook(ctx context.Context, char *corecharacter.Character, name string) (HomeItemOutcome, error) {
-	if s.personality == nil {
-		return HomeItemOutcome{}, ItemRefusal{ItemName: name}
-	}
+func (s *Service) applyPersonalityBook(ctx context.Context, char *corecharacter.Character) (HomeItemOutcome, error) {
 	if err := s.personality.SetLoginMessage(ctx, char.PlayerID, char.ID, personalityBookMessage); err != nil {
 		return HomeItemOutcome{}, err
 	}

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/witchcraze/party2re/internal/testutil/hometest"
 	"os"
 	"sync"
 	"sync/atomic"
@@ -239,7 +240,7 @@ func newTestHomeService(t *testing.T, db *sql.DB, chars economy.CharacterReposit
 	if !ok {
 		t.Fatalf("chars must implement home.CharacterReader")
 	}
-	svc, err := home.NewService(homeRepo, reader,
+	svc, err := home.NewService(homeRepo, reader, hometest.WithStubs(),
 		home.WithTransactionProvider(tx),
 		home.WithEconomy(eco),
 		home.WithInventoryManager(invSvc),

@@ -110,7 +110,6 @@ func TestSleepPopulationFailureStopsBeforeEffects(t *testing.T) {
 		counter OnlineCounter
 		want    error
 	}{
-		{"missing counter", nil, nil},
 		{"count error", &mockOnlineCounter{err: injected}, injected},
 		{"canceled", &mockOnlineCounter{err: context.Canceled}, context.Canceled},
 	}
@@ -119,7 +118,7 @@ func TestSleepPopulationFailureStopsBeforeEffects(t *testing.T) {
 			ctx := context.Background()
 			svc, chars, tm := newPopulationSleepService(t, tc.counter)
 			_, err := svc.Sleep(ctx, "c1", "")
-			if err == nil || (tc.want != nil && !errors.Is(err, tc.want)) {
+			if !errors.Is(err, tc.want) {
 				t.Fatalf("Sleep error = %v, want %v", err, tc.want)
 			}
 			if chars.chars["c1"].PendingWake {

@@ -3,6 +3,7 @@ package guild_test
 import (
 	"context"
 	"errors"
+	"github.com/witchcraze/party2re/internal/testutil/hometest"
 	"slices"
 	"sync/atomic"
 	"testing"
@@ -39,7 +40,7 @@ func rosterLetterService(t *testing.T, f *approvalRoleFixture, repo guild.Reposi
 	if err != nil {
 		t.Fatal(err)
 	}
-	letters, err := home.NewService(homes, chars, home.WithTransactionProvider(database.NewTransactionProvider(f.db)))
+	letters, err := home.NewService(homes, chars, hometest.WithStubs(), home.WithTransactionProvider(database.NewTransactionProvider(f.db)))
 	if err != nil {
 		t.Fatal(err)
 	}

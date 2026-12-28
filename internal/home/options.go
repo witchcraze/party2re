@@ -42,14 +42,8 @@ type AlchemyCompleter interface {
 	CompleteOngoingSynthesis(ctx context.Context, characterID string) error
 }
 
-// CostumeResetter resets rented costume state upon rest.
+// CostumeResetter resets rented costume state upon rest, reporting false when the claim is lost.
 type CostumeResetter interface {
-	ResetCostume(ctx context.Context, characterID string) error
-}
-
-// CostumeClaimResetter resets rented costume state with atomic claim verification.
-type CostumeClaimResetter interface {
-	CostumeResetter
 	ResetCostumeWithClaim(ctx context.Context, characterID, claimCategory, claimToken string) (bool, error)
 }
 

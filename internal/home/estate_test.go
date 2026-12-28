@@ -252,17 +252,6 @@ func TestEstateService(t *testing.T) {
 			t.Errorf("expected ErrTownMaxHousesReached, got %v", err)
 		}
 	})
-
-	t.Run("build house without transaction runner returns ErrTransactionRunnerRequired", func(t *testing.T) {
-		svcNoRunner, err := newHomeTestService(repo, charReader)
-		if err != nil {
-			t.Fatalf("failed to create service: %v", err)
-		}
-		_, err = svcNoRunner.BuildHouse(ctx, "char-1", "town1", "001")
-		if !errors.Is(err, ErrTransactionRunnerRequired) {
-			t.Errorf("expected ErrTransactionRunnerRequired, got %v", err)
-		}
-	})
 }
 
 func TestBuildHouse_Transactional(t *testing.T) {
@@ -800,27 +789,6 @@ func TestSetCharacterColorKeepsConcurrentResourceUpdates(t *testing.T) {
 	})
 }
 
-func TestSetCharacterColorRequiresTransactionRunner(t *testing.T) {
-	t.Parallel()
-	chars := map[string]corecharacter.Character{
-		"char-1": {ID: "char-1", PlayerID: "player-1", Name: "Hero", Money: 100, Color: corecharacter.DefaultColor},
-	}
-	svc, err := newHomeTestService(
-		newMockHomeRepo(chars),
-		&mockCharReader{chars: chars},
-		WithCharacterUpdater(&mockCharUpdater{chars: chars}),
-	)
-	if err != nil {
-		t.Fatalf("NewService failed: %v", err)
-	}
-	if _, err := svc.SetCharacterColor(context.Background(), "char-1", "#123456"); !errors.Is(err, ErrTransactionRunnerRequired) {
-		t.Fatalf("expected ErrTransactionRunnerRequired, got %v", err)
-	}
-	if chars["char-1"].Color != corecharacter.DefaultColor {
-		t.Errorf("expected color unchanged, got %s", chars["char-1"].Color)
-	}
-}
-
 func TestSetCharacterColorUnknownCharacter(t *testing.T) {
 	t.Parallel()
 	chars := map[string]corecharacter.Character{}
@@ -972,8 +940,28 @@ func TestSetCharacterColorBarrierSerializesWithReward(t *testing.T) {
 	}
 }
 
-func TestNewServiceRequiresTransactionProvider(t *testing.T) {
-	if _, err := NewService(newMockHomeRepo(), &mockCharReader{}); err == nil {
-		t.Fatal("accepted missing transaction provider")
+func TestNewServiceRequiresDependencies(t *testing.T) {
+	repo, reader := newMockHomeRepo(), &mockCharReader{}
+	if _, err := newHomeTestService(repo, reader); err != nil {
+		t.Fatal(err)
+	}
+	for name, drop := range map[string]ServiceOption{
+		"repository":           func(s *Service) { s.repo = nil },
+		"character reader":     func(s *Service) { s.charReader = nil },
+		"transaction provider": WithTransactionProvider(nil),
+		"economy":              WithTransactionRunner(nil),
+		"character updater":    WithCharacterUpdater(nil),
+		"timer":                WithTimer(nil),
+		"online counter":       WithOnlineCounter(nil),
+		"player reader":        WithPlayerReader(nil),
+		"character names":      WithCharacterNames(nil),
+		"guild points":         WithGuildPoints(nil),
+		"inventory":            WithInventoryManager(nil),
+		"depot":                WithDepotManager(nil),
+		"item catalog":         WithItemCatalog(nil),
+	} {
+		if _, err := newHomeTestService(repo, reader, drop); !errors.Is(err, ErrMissingDependency) {
+			t.Errorf("without %s: err = %v, want ErrMissingDependency", name, err)
+		}
 	}
 }

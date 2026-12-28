@@ -7,10 +7,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 )
 
-var (
-	ErrNoRecipesToLearn         = errors.New("no more recipes can be learned from this book")
-	ErrRecipeLearnerUnavailable = errors.New("recipe learner service is not available")
-)
+var ErrNoRecipesToLearn = errors.New("no more recipes can be learned from this book")
 
 // LearnedRecipe represents recipe combination discovery metadata.
 type LearnedRecipe struct {
@@ -52,10 +49,6 @@ var recipePools = map[string][]string{
 }
 
 func (s *Service) applyRecipeScrollConsumable(ctx context.Context, char *corecharacter.Character, pool []string) (HomeItemOutcome, error) {
-	if s.recipeLearner == nil {
-		return HomeItemOutcome{}, ErrRecipeLearnerUnavailable
-	}
-
 	res, err := s.recipeLearner.LearnRecipe(ctx, char.ID, pool)
 	if err != nil {
 		if errors.Is(err, ErrNoRecipesToLearn) {

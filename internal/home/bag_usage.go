@@ -63,9 +63,6 @@ func (b rewardBag) draw(intn func(int) int) []int {
 // applyRewardBag delivers every reward to the owner's Depot as separate
 // instances, ignoring capacity, inside the caller's transaction.
 func (s *Service) applyRewardBag(ctx context.Context, char *corecharacter.Character, bag rewardBag) (HomeItemOutcome, error) {
-	if s.depotMgr == nil || s.catalog == nil {
-		return HomeItemOutcome{}, ErrCannotUseHere
-	}
 	names, err := s.deliverItemNumbers(ctx, char.ID, bag.draw(s.randomInt))
 	if err != nil {
 		return HomeItemOutcome{}, err

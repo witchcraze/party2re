@@ -182,10 +182,6 @@ func (c *wakeClaimContext) Done() <-chan struct{} {
 
 // Wake completes the sleeping cycle, restoring full HP/MP/tired, resetting fullness and rented costume.
 func (s *Service) Wake(ctx context.Context, characterID string) (WakeResult, error) {
-	if s.timer == nil {
-		return WakeResult{}, errors.New("timer service not configured")
-	}
-
 	if err := s.checkNotSleeping(ctx, characterID); err != nil {
 		return WakeResult{}, err
 	}
@@ -240,19 +236,17 @@ func (s *Service) Wake(ctx context.Context, characterID string) (WakeResult, err
 		return WakeResult{}, err
 	}
 
-	char, err = s.recoverVitality(ctx, characterID, char, keeper)
+	char, err = s.recoverVitality(ctx, characterID, keeper)
 	if err != nil {
 		return WakeResult{}, err
 	}
 
 	claimCtx := newWakeClaimContext(hookCtx, keeper)
 
-	if s.fullness != nil {
-		if err := s.executeRecoveryHook(ctx, claimCtx, keeper, func() error {
-			return s.fullness.ResetFullness(claimCtx, characterID)
-		}); err != nil {
-			return WakeResult{}, err
-		}
+	if err := s.executeRecoveryHook(ctx, claimCtx, keeper, func() error {
+		return s.fullness.ResetFullness(claimCtx, characterID)
+	}); err != nil {
+		return WakeResult{}, err
 	}
 	if err := s.resetCostume(ctx, claimCtx, characterID, claimToken, keeper); err != nil {
 		return WakeResult{}, err
@@ -275,10 +269,10 @@ func (s *Service) Wake(ctx context.Context, characterID string) (WakeResult, err
 	return WakeResult{Recovered: true, Character: char}, nil
 }
 
-func (s *Service) recoverVitality(ctx context.Context, characterID string, char corecharacter.Character, keeper *wakeClaimKeeper) (corecharacter.Character, error) {
+func (s *Service) recoverVitality(ctx context.Context, characterID string, keeper *wakeClaimKeeper) (corecharacter.Character, error) {
 	// Commit vitality recovery before mandatory hooks and Valkey cleanup.
 	// Mutate the runner's current locked state, preserving unrelated assets.
-	return s.mutateWakeCharacter(ctx, characterID, char, func(txCtx context.Context, c *corecharacter.Character) error {
+	return s.updateLockedCharacter(ctx, characterID, func(txCtx context.Context, c *corecharacter.Character) error {
 		if err := keeper.checkOwnership(txCtx); err != nil {
 			return err
 		}
@@ -292,7 +286,7 @@ func (s *Service) recoverVitality(ctx context.Context, characterID string, char 
 }
 
 func (s *Service) finalizePendingWake(ctx context.Context, characterID string, keeper *wakeClaimKeeper) (corecharacter.Character, error) {
-	return s.mutateWakeCharacter(ctx, characterID, corecharacter.Character{}, func(txCtx context.Context, c *corecharacter.Character) error {
+	return s.updateLockedCharacter(ctx, characterID, func(txCtx context.Context, c *corecharacter.Character) error {
 		if err := keeper.checkOwnership(txCtx); err != nil {
 			return err
 		}
@@ -311,13 +305,6 @@ func (s *Service) finalizePendingWake(ctx context.Context, characterID string, k
 // gold, medals, inventory, or runs. Locking the character row (Rank 2) directly
 // without economy.TransactionRunner's normalGuard lets a sleeper wake inside a
 // surviving run without deadlocking runhost (Rank 0 -> Rank 2).
-func (s *Service) mutateWakeCharacter(ctx context.Context, characterID string, fallback corecharacter.Character, fn func(context.Context, *corecharacter.Character) error) (corecharacter.Character, error) {
-	if s.charUpdater == nil {
-		return s.mutateCharacter(ctx, characterID, fallback, fn)
-	}
-	return s.updateLockedCharacter(ctx, characterID, fn)
-}
-
 func (s *Service) updateLockedCharacter(ctx context.Context, characterID string, fn func(context.Context, *corecharacter.Character) error) (corecharacter.Character, error) {
 	var updated corecharacter.Character
 	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
@@ -358,22 +345,14 @@ func (s *Service) executeRecoveryHook(wakeCtx, hookCtx context.Context, keeper *
 }
 
 func (s *Service) resetCostume(ctx, claimCtx context.Context, characterID, claimToken string, keeper *wakeClaimKeeper) error {
-	if s.costume == nil {
-		return nil
-	}
-	if claimResetter, ok := s.costume.(CostumeClaimResetter); ok {
-		return s.executeRecoveryHook(ctx, claimCtx, keeper, func() error {
-			reset, err := claimResetter.ResetCostumeWithClaim(claimCtx, characterID, timer.CategoryWaking, claimToken)
-			if err != nil {
-				return err
-			}
-			if !reset {
-				return ErrWakeInProgress
-			}
-			return nil
-		})
-	}
 	return s.executeRecoveryHook(ctx, claimCtx, keeper, func() error {
-		return s.costume.ResetCostume(claimCtx, characterID)
+		reset, err := s.costume.ResetCostumeWithClaim(claimCtx, characterID, timer.CategoryWaking, claimToken)
+		if err != nil {
+			return err
+		}
+		if !reset {
+			return ErrWakeInProgress
+		}
+		return nil
 	})
 }

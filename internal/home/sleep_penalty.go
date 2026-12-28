@@ -12,15 +12,10 @@ import (
 type SleepPenaltyReader func(ctx context.Context, characterID string) (time.Time, bool, error)
 
 // SetSleepPenaltyReaders registers authoritative durable penalty sources
-// independently of the optional timer projection. pending forbids Wake until
+// independently of the timer projection. pending forbids Wake until
 // mandatory work completes.
 func (s *Service) SetSleepPenaltyReaders(readers ...SleepPenaltyReader) {
-	s.sleepPenalties = make([]SleepPenaltyReader, 0, len(readers))
-	for _, read := range readers {
-		if read != nil {
-			s.sleepPenalties = append(s.sleepPenalties, read)
-		}
-	}
+	s.sleepPenalties = readers
 }
 
 func (s *Service) SetSleepAdmissionCheck(check func(context.Context, string) error) {

@@ -39,9 +39,6 @@ func (s *Service) applyCostumeConsumable(ctx context.Context, char *corecharacte
 }
 
 func (s *Service) wearAppearance(ctx context.Context, characterID, icon string) error {
-	if s.costumeApplier == nil {
-		return nil
-	}
 	undo, err := s.costumeApplier.ApplyCostume(ctx, characterID, icon)
 	if err != nil {
 		return err

@@ -24,9 +24,6 @@ var sealedBoxPool = rewardBag{
 // its rewards to the Depot regardless of capacity. Without a box it has no
 // effect; the caller's D4 rule still consumes a Depot key.
 func (s *Service) openSealedBox(tc *economy.TxContext, _ item.Definition) (HomeItemOutcome, error) {
-	if s.depotMgr == nil || s.catalog == nil {
-		return HomeItemOutcome{}, ErrCannotUseHere
-	}
 	if i := slices.IndexFunc(tc.Inventory.Items, func(it item.Instance) bool { return it.DefinitionID == sealedBoxID }); i >= 0 {
 		if err := tc.Inventory.Consume(tc.Inventory.Items[i].ID, 1); err != nil {
 			return HomeItemOutcome{}, err

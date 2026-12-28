@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/witchcraze/party2re/internal/testutil/hometest"
 	"sync"
 	"testing"
 	"time"
@@ -109,7 +110,7 @@ func newFleaMarketDBFixture(t *testing.T) *fleaMarketDBFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	homes, err := home.NewService(homeRepo, chars, home.WithTransactionProvider(database.NewTransactionProvider(db)))
+	homes, err := home.NewService(homeRepo, chars, hometest.WithStubs(), home.WithTransactionProvider(database.NewTransactionProvider(db)))
 	if err != nil {
 		t.Fatal(err)
 	}

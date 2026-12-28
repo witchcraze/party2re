@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/witchcraze/party2re/internal/testutil/hometest"
 	"os"
 	"sync"
 	"sync/atomic"
@@ -235,7 +236,7 @@ func newBookFixture(t *testing.T, fail bookFailures) *bookFixture {
 	if fail.depotConsume {
 		depots = failingDepotConsume{depot.Manager{Repository: f.depots}, &f.beforeDepotFail}
 	}
-	f.svc, err = home.NewService(homeRepo, f.charRepo,
+	f.svc, err = home.NewService(homeRepo, f.charRepo, hometest.WithStubs(),
 		home.WithTransactionProvider(tx),
 		home.WithEconomy(eco),
 		home.WithInventoryManager(invService),

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/witchcraze/party2re/internal/testutil/hometest"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -17,7 +18,6 @@ import (
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
-	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type homeGatewayFixture struct {
@@ -41,9 +41,8 @@ func newHomeGatewayFixture(t *testing.T) *homeGatewayFixture {
 	f.char.Stats = corecharacter.Stats{HP: 10, MaxHP: 100, MP: 5, MaxMP: 50}
 	f.char.Tired = 80
 	f.expectedContext = context.WithValue(context.Background(), struct{}{}, "request")
-	service, err := home.NewService(homeGatewayRepository{fixture: f}, f,
-		home.WithTransactionProvider(txtest.Passthrough{}),
-		home.WithTimer(f.timers), home.WithCharacterUpdater(f), home.WithOnlineCounter(zeroPresence{}))
+	service, err := home.NewService(homeGatewayRepository{fixture: f}, f, hometest.WithStubs(),
+		home.WithTimer(f.timers), hometest.WithCharacters(f), home.WithOnlineCounter(zeroPresence{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,6 +52,10 @@ func newHomeGatewayFixture(t *testing.T) *homeGatewayFixture {
 
 func (f *homeGatewayFixture) FindByID(ctx context.Context, id string) (corecharacter.Character, error) {
 	f.checkContext(ctx)
+	return f.find(id)
+}
+
+func (f *homeGatewayFixture) find(id string) (corecharacter.Character, error) {
 	if id == f.char.ID {
 		return f.char, nil
 	}
@@ -66,11 +69,19 @@ func (f *homeGatewayFixture) FindByID(ctx context.Context, id string) (corechara
 }
 
 func (f *homeGatewayFixture) FindByIDForUpdate(ctx context.Context, id string) (corecharacter.Character, error) {
-	return f.FindByID(ctx, id)
+	f.checkTransactionContext(ctx)
+	return f.find(id)
+}
+
+// checkTransactionContext accepts a transaction derived from the request.
+func (f *homeGatewayFixture) checkTransactionContext(ctx context.Context) {
+	if f.expectedContext != nil && ctx.Value(struct{}{}) != f.expectedContext.Value(struct{}{}) {
+		f.t.Fatal("request context was not propagated")
+	}
 }
 
 func (f *homeGatewayFixture) Update(ctx context.Context, char corecharacter.Character) error {
-	f.checkContext(ctx)
+	f.checkTransactionContext(ctx)
 	if char.ID != "hero" {
 		f.t.Fatal("updated destination instead of actor")
 	}

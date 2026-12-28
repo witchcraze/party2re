@@ -1462,17 +1462,13 @@ func TestUseHomeItem_Seeds_ParityAndVitality(t *testing.T) {
 	}
 }
 
-// Item use needs the transaction runner, and unsupported items are rejected
-// before any transaction starts.
-func TestUseHomeItem_RejectsWithoutRunnerOrDispatch(t *testing.T) {
+// Unsupported items are rejected before any transaction starts.
+func TestUseHomeItem_RejectsWithoutDispatch(t *testing.T) {
 	t.Parallel()
 	chars := map[string]corecharacter.Character{"c": {ID: "c", Name: "c"}}
-	inv, _ := coreinventory.New("c")
-	_ = inv.Add(coreitem.Instance{ID: "seed", DefinitionID: "item-021", Quantity: 1})
-	invs := map[string]coreinventory.Inventory{"c": inv}
+	invs := map[string]coreinventory.Inventory{}
 	catalog := &mockCatalog{defs: map[string]coreitem.Definition{
-		"item-021": {ID: "item-021", Name: "スキルの種", UsageCategory: coreitem.UsageCategoryAnytime},
-		"item-x":   {ID: "item-x", Name: "スキルの種", UsageCategory: coreitem.UsageCategoryAnytime},
+		"item-x": {ID: "item-x", Name: "スキルの種", UsageCategory: coreitem.UsageCategoryAnytime},
 	}}
 	newSvc := func(opts ...ServiceOption) *Service {
 		opts = append(opts, WithInventoryManager(&mockInventoryManager{invs: invs}), WithItemCatalog(catalog))
@@ -1483,14 +1479,7 @@ func TestUseHomeItem_RejectsWithoutRunnerOrDispatch(t *testing.T) {
 		return svc
 	}
 
-	if _, err := newSvc().UseHomeItem(context.Background(), "c", "seed"); !errors.Is(err, ErrTransactionRunnerRequired) {
-		t.Fatalf("want ErrTransactionRunnerRequired, got %v", err)
-	}
-	if got := invs["c"]; len(got.Items) != 1 || chars["c"].SP != 0 {
-		t.Fatalf("state changed without a runner: %+v SP=%d", got.Items, chars["c"].SP)
-	}
-
-	inv, _ = coreinventory.New("c")
+	inv, _ := coreinventory.New("c")
 	if err := inv.Add(coreitem.Instance{ID: "x", DefinitionID: "item-x", Quantity: 1}); err != nil {
 		t.Fatal(err)
 	}
@@ -1514,16 +1503,20 @@ func outcomeOf(res *UseHomeItemResult) HomeItemOutcome {
 	return *res.Outcome
 }
 
-func TestHomeWithoutItemCatalog(t *testing.T) {
-	s := &Service{invMgr: &mockInventoryManager{invs: map[string]coreinventory.Inventory{
+func TestHomeItemWithUnknownDefinition(t *testing.T) {
+	inv := &mockInventoryManager{invs: map[string]coreinventory.Inventory{
 		"c": {Items: []coreitem.Instance{{ID: "held", DefinitionID: "item-016", Quantity: 1}}},
-	}}, charReader: &mockCharReader{chars: map[string]corecharacter.Character{"c": {ID: "c"}}}}
+	}}
+	s, err := newHomeTestService(newMockHomeRepo(), &mockCharReader{chars: map[string]corecharacter.Character{"c": {ID: "c"}}}, WithInventoryManager(inv))
+	if err != nil {
+		t.Fatal(err)
+	}
 	items, err := s.ListHomeItems(context.Background(), "c")
 	if err != nil || len(items) != 1 || items[0].Name != "item-016" {
-		t.Fatalf("listing without catalog: %v, %v", items, err)
+		t.Fatalf("listing an unknown definition: %v, %v", items, err)
 	}
 	if _, err := s.UseHomeItem(context.Background(), "c", "held"); !errors.Is(err, coreitem.ErrDefinitionNotFound) {
-		t.Fatalf("use without catalog: %v", err)
+		t.Fatalf("using an unknown definition: %v", err)
 	}
 }
 

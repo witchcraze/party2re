@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/witchcraze/party2re/internal/testutil/hometest"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -139,7 +140,7 @@ func newFutureMemoryFixture(t *testing.T, name string, overFuture int, inventory
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.svc, err = home.NewService(homeRepo, f.charRepo,
+	if f.svc, err = home.NewService(homeRepo, f.charRepo, hometest.WithStubs(),
 		home.WithTransactionProvider(database.NewTransactionProvider(db)),
 		home.WithEconomy(eco),
 		home.WithInventoryManager(invService),

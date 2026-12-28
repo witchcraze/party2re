@@ -10,30 +10,26 @@ import (
 // A failed inventory or Depot read fails the listing.
 func (s *Service) ListHomeItems(ctx context.Context, characterID string) ([]HomeUsableItem, error) {
 	results := []HomeUsableItem{}
-	if s.invMgr != nil {
-		inv, err := s.invMgr.FindByCharacterID(ctx, characterID)
-		if err != nil {
-			return nil, err
-		}
-		for _, inst := range inv.Items {
-			results = append(results, s.homeUsableItem(inst, "inventory"))
-		}
+	inv, err := s.invMgr.FindByCharacterID(ctx, characterID)
+	if err != nil {
+		return nil, err
 	}
-	if s.depotMgr != nil {
-		dp, err := s.depotMgr.FindByCharacterID(ctx, characterID)
-		if err != nil {
-			return nil, err
-		}
-		for _, inst := range dp.Items {
-			results = append(results, s.homeUsableItem(inst, "depot"))
-		}
+	for _, inst := range inv.Items {
+		results = append(results, s.homeUsableItem(inst, "inventory"))
+	}
+	dp, err := s.depotMgr.FindByCharacterID(ctx, characterID)
+	if err != nil {
+		return nil, err
+	}
+	for _, inst := range dp.Items {
+		results = append(results, s.homeUsableItem(inst, "depot"))
 	}
 	return results, nil
 }
 
 func (s *Service) homeUsableItem(inst item.Instance, source string) HomeUsableItem {
 	out := HomeUsableItem{InstanceID: inst.ID, DefinitionID: inst.DefinitionID, Name: inst.DefinitionID, Kind: 3, Quantity: inst.Quantity, Source: source}
-	def, err := s.itemDefinition(inst.DefinitionID)
+	def, err := s.catalog.FindByID(inst.DefinitionID)
 	if err != nil {
 		return out
 	}

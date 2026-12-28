@@ -3,6 +3,7 @@ package home_test
 import (
 	"context"
 	"errors"
+	"github.com/witchcraze/party2re/internal/testutil/hometest"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -101,7 +102,7 @@ func newBagFixture(t *testing.T, name, bagDef, source string, delta int) bagFixt
 		if dm == nil {
 			dm = depot.Manager{Repository: f.depotRepo}
 		}
-		svc, err := home.NewService(homeRepo, charRepo,
+		svc, err := home.NewService(homeRepo, charRepo, hometest.WithStubs(),
 			home.WithTransactionProvider(database.NewTransactionProvider(db)),
 			home.WithEconomy(eco), home.WithInventoryManager(invService),
 			home.WithDepotManager(dm), home.WithItemCatalog(cat), home.WithRNG(constRNG{roll}))
