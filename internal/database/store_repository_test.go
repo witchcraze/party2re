@@ -163,7 +163,7 @@ func TestStoreRepositorySaveAndFind(t *testing.T) {
 		t.Fatalf("GetInteriorsByStoreID() mismatch: %+v", interiors)
 	}
 
-	if err := storeRepo.UpdateInteriorName(ctx, interior.ID, "かっこいい机"); err != nil {
+	if err := storeRepo.UpdateInteriorName(ctx, char.ID, interior.ID, "かっこいい机"); err != nil {
 		t.Fatalf("UpdateInteriorName() error = %v", err)
 	}
 

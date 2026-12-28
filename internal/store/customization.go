@@ -200,7 +200,7 @@ func (s *Service) RenameInterior(ctx context.Context, characterID, interiorID, c
 		oldName = interiors[i].Name
 		for _, in := range interiors {
 			if in.Name == oldName {
-				if err := s.repo.UpdateInteriorName(txCtx, in.ID, cleanName); err != nil {
+				if err := s.repo.UpdateInteriorName(txCtx, characterID, in.ID, cleanName); err != nil {
 					return err
 				}
 			}

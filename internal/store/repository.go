@@ -35,7 +35,7 @@ type StoreInteriorRepository interface {
 	GetInteriorsByStoreID(ctx context.Context, storeID string) ([]Interior, error)
 	SaveInterior(ctx context.Context, interior Interior) error
 	DeleteInteriorsByStoreID(ctx context.Context, storeID string) error
-	UpdateInteriorName(ctx context.Context, interiorID string, name string) error
+	UpdateInteriorName(ctx context.Context, characterID, interiorID, name string) error
 }
 
 type StoreRepository interface {
