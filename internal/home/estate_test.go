@@ -188,7 +188,7 @@ func TestEstateService(t *testing.T) {
 		WithCharacterUpdater(charUpdater),
 		WithGuildPoints(guildPts),
 		WithTimer(tmr),
-		WithTransactionRunner(runner),
+		WithEconomy(runner),
 		WithNowFunc(func() time.Time { return fixedTime }),
 	)
 	if err != nil {
@@ -274,7 +274,7 @@ func TestBuildHouse_Transactional(t *testing.T) {
 			WithNowFunc(func() time.Time { return fixedTime }),
 			WithGuildPoints(gp),
 			WithTimer(tmr),
-			WithTransactionRunner(runner),
+			WithEconomy(runner),
 		)
 		if err != nil {
 			t.Fatalf("NewService failed: %v", err)
@@ -334,7 +334,7 @@ func TestBuildHouse_Transactional(t *testing.T) {
 					&mockCharReader{chars: chars},
 					WithNowFunc(func() time.Time { return fixedTime }),
 					WithGuildPoints(gp),
-					WithTransactionRunner(runner),
+					WithEconomy(runner),
 				)
 				if err != nil {
 					t.Fatalf("NewService failed: %v", err)
@@ -370,7 +370,7 @@ func TestBuildHouse_Transactional(t *testing.T) {
 			&mockCharReader{chars: chars},
 			WithNowFunc(func() time.Time { return fixedTime }),
 			WithGuildPoints(gp),
-			WithTransactionRunner(runner),
+			WithEconomy(runner),
 		)
 		if err != nil {
 			t.Fatalf("NewService failed: %v", err)
@@ -401,7 +401,7 @@ func TestBuildHouse_Transactional(t *testing.T) {
 			&mockCharReader{chars: chars},
 			WithNowFunc(func() time.Time { return fixedTime }),
 			WithGuildPoints(gp),
-			WithTransactionRunner(runner),
+			WithEconomy(runner),
 		)
 		if err != nil {
 			t.Fatalf("NewService failed: %v", err)
@@ -449,7 +449,7 @@ func TestBuildHouse_Transactional(t *testing.T) {
 			&mockCharReader{chars: chars},
 			WithNowFunc(func() time.Time { return fixedTime }),
 			WithGuildPoints(gp),
-			WithTransactionRunner(runner),
+			WithEconomy(runner),
 		)
 		if err != nil {
 			t.Fatalf("NewService failed: %v", err)
@@ -499,7 +499,7 @@ func TestBuildHouse_Transactional(t *testing.T) {
 			&mockCharReader{chars: chars},
 			WithNowFunc(func() time.Time { return fixedTime }),
 			WithGuildPoints(gp),
-			WithTransactionRunner(runner),
+			WithEconomy(runner),
 		)
 		if err != nil {
 			t.Fatalf("NewService failed: %v", err)
@@ -557,7 +557,7 @@ func TestBuildHouse_Transactional(t *testing.T) {
 			&mockCharReader{chars: chars},
 			WithNowFunc(func() time.Time { return fixedTime }),
 			WithGuildPoints(gp),
-			WithTransactionRunner(runner),
+			WithEconomy(runner),
 		)
 		if err != nil {
 			t.Fatalf("NewService failed: %v", err)
@@ -596,7 +596,7 @@ func TestBuildHouse_Transactional(t *testing.T) {
 			WithNowFunc(func() time.Time { return fixedTime }),
 			WithGuildPoints(gp),
 			WithTimer(tmr),
-			WithTransactionRunner(runner),
+			WithEconomy(runner),
 		)
 		if err != nil {
 			t.Fatalf("NewService failed: %v", err)
@@ -637,7 +637,7 @@ func TestBuildHouse_Transactional(t *testing.T) {
 			WithNowFunc(func() time.Time { return fixedTime }),
 			WithGuildPoints(gp),
 			WithTimer(tmr),
-			WithTransactionRunner(runner),
+			WithEconomy(runner),
 		)
 		if err != nil {
 			t.Fatalf("NewService failed: %v", err)
@@ -671,7 +671,7 @@ func TestBuildHouse_Transactional(t *testing.T) {
 			&mockCharReader{chars: chars},
 			WithNowFunc(func() time.Time { return fixedTime }),
 			WithTimer(tmr),
-			WithTransactionRunner(runner),
+			WithEconomy(runner),
 		)
 		if err != nil {
 			t.Fatalf("NewService failed: %v", err)
@@ -718,7 +718,7 @@ func TestBuildHouse_Transactional(t *testing.T) {
 			WithNowFunc(func() time.Time { return fixedTime }),
 			WithGuildPoints(gp),
 			WithTimer(tmr),
-			WithTransactionRunner(runner),
+			WithEconomy(runner),
 		)
 		if err != nil {
 			t.Fatalf("NewService failed: %v", err)
@@ -759,7 +759,7 @@ func TestSetCharacterColorKeepsConcurrentResourceUpdates(t *testing.T) {
 		newMockHomeRepo(stale),
 		&mockCharReader{chars: stale},
 		WithCharacterUpdater(&mockCharUpdater{chars: db}),
-		WithTransactionRunner(&mockTransactionRunner{chars: db}),
+		WithEconomy(&mockTransactionRunner{chars: db}),
 	)
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
@@ -796,7 +796,7 @@ func TestSetCharacterColorUnknownCharacter(t *testing.T) {
 		newMockHomeRepo(chars),
 		&mockCharReader{chars: chars},
 		WithCharacterUpdater(&mockCharUpdater{chars: chars}),
-		WithTransactionRunner(&mockTransactionRunner{chars: chars}),
+		WithEconomy(&mockTransactionRunner{chars: chars}),
 	)
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
@@ -889,7 +889,7 @@ func TestSetCharacterColorBarrierSerializesWithReward(t *testing.T) {
 	if err != nil {
 		t.Fatalf("economy.NewService failed: %v", err)
 	}
-	svc, err := newHomeTestService(newMockHomeRepo(), repo, WithTransactionRunner(eco))
+	svc, err := newHomeTestService(newMockHomeRepo(), repo, WithEconomy(eco))
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
@@ -949,7 +949,7 @@ func TestNewServiceRequiresDependencies(t *testing.T) {
 		"repository":           func(s *Service) { s.repo = nil },
 		"character reader":     func(s *Service) { s.charReader = nil },
 		"transaction provider": WithTransactionProvider(nil),
-		"economy":              WithTransactionRunner(nil),
+		"economy":              WithEconomy(nil),
 		"character updater":    WithCharacterUpdater(nil),
 		"timer":                WithTimer(nil),
 		"online counter":       WithOnlineCounter(nil),

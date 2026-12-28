@@ -185,7 +185,7 @@ func TestItemUsage(t *testing.T) {
 		repo,
 		charReader,
 		WithCharacterUpdater(charUpdater),
-		WithTransactionRunner(&mockTransactionRunner{chars: charReader.chars, invs: invMgr.invs}),
+		WithEconomy(&mockTransactionRunner{chars: charReader.chars, invs: invMgr.invs}),
 		WithInventoryManager(invMgr),
 		WithDepotManager(depotMgr),
 		WithItemCatalog(catalog),
@@ -503,7 +503,7 @@ func TestUseHomeItem_AuthenticCatalogMatrix(t *testing.T) {
 				repo,
 				charReader,
 				WithCharacterUpdater(charUpdater),
-				WithTransactionRunner(&mockTransactionRunner{chars: charReader.chars, invs: invMgr.invs}),
+				WithEconomy(&mockTransactionRunner{chars: charReader.chars, invs: invMgr.invs}),
 				WithInventoryManager(invMgr),
 				WithDepotManager(depotMgr),
 				WithItemCatalog(cat),
@@ -701,7 +701,7 @@ func TestUseHomeItem_TransactionalSuccess(t *testing.T) {
 		WithInventoryManager(invMgr),
 		WithDepotManager(depotMgr),
 		WithItemCatalog(cat),
-		WithTransactionRunner(runner),
+		WithEconomy(runner),
 		WithRNG(randomtest.NewDeterministic(1)),
 	)
 	if err != nil {
@@ -781,7 +781,7 @@ func TestUseHomeItem_TransactionalRollback(t *testing.T) {
 			charReader,
 			WithInventoryManager(invMgr),
 			WithItemCatalog(cat),
-			WithTransactionRunner(runner),
+			WithEconomy(runner),
 		)
 		if err != nil {
 			t.Fatalf("NewService failed: %v", err)
@@ -832,7 +832,7 @@ func TestUseHomeItem_TransactionalRollback(t *testing.T) {
 			charReader,
 			WithDepotManager(depotMgr),
 			WithItemCatalog(cat),
-			WithTransactionRunner(runner),
+			WithEconomy(runner),
 		)
 		if err != nil {
 			t.Fatalf("NewService failed: %v", err)
@@ -891,7 +891,7 @@ func TestUseHomeItem_Depot_StackedItem(t *testing.T) {
 		charReader,
 		WithDepotManager(depotMgr),
 		WithItemCatalog(cat),
-		WithTransactionRunner(runner),
+		WithEconomy(runner),
 	)
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
@@ -997,7 +997,7 @@ func TestUseHomeItem_CrystalOre(t *testing.T) {
 		repo,
 		charReader,
 		WithCharacterUpdater(charUpdater),
-		WithTransactionRunner(&mockTransactionRunner{chars: charReader.chars, invs: invMgr.invs}),
+		WithEconomy(&mockTransactionRunner{chars: charReader.chars, invs: invMgr.invs}),
 		WithInventoryManager(invMgr),
 		WithItemCatalog(catalog),
 	)
@@ -1095,7 +1095,7 @@ func TestItemUsage_AuthenticEquipmentAppraisal(t *testing.T) {
 		repo,
 		charReader,
 		WithCharacterUpdater(charUpdater),
-		WithTransactionRunner(&mockTransactionRunner{chars: charReader.chars, invs: invMgr.invs}),
+		WithEconomy(&mockTransactionRunner{chars: charReader.chars, invs: invMgr.invs}),
 		WithInventoryManager(invMgr),
 		WithDepotManager(depotMgr),
 		WithItemCatalog(cat),
@@ -1413,7 +1413,7 @@ func TestUseHomeItem_Seeds_ParityAndVitality(t *testing.T) {
 				WithInventoryManager(invMgr),
 				WithDepotManager(depotMgr),
 				WithItemCatalog(cat),
-				WithTransactionRunner(runner),
+				WithEconomy(runner),
 				WithRNG(rng),
 			)
 			if err != nil {
@@ -1485,11 +1485,11 @@ func TestUseHomeItem_RejectsWithoutDispatch(t *testing.T) {
 	}
 	invs["c"] = inv
 	runner := &mockTransactionRunner{chars: chars, invs: invs}
-	if _, err := newSvc(WithTransactionRunner(runner)).UseHomeItem(context.Background(), "c", "x"); !errors.Is(err, ErrCannotUseHere) || runner.calls != 0 {
+	if _, err := newSvc(WithEconomy(runner)).UseHomeItem(context.Background(), "c", "x"); !errors.Is(err, ErrCannotUseHere) || runner.calls != 0 {
 		t.Fatalf("want rejection before the runner, got %v (calls=%d)", err, runner.calls)
 	}
 	delete(catalog.defs, "item-x")
-	if _, err := newSvc(WithTransactionRunner(runner)).UseHomeItem(context.Background(), "c", "x"); !errors.Is(err, coreitem.ErrDefinitionNotFound) || runner.calls != 0 {
+	if _, err := newSvc(WithEconomy(runner)).UseHomeItem(context.Background(), "c", "x"); !errors.Is(err, coreitem.ErrDefinitionNotFound) || runner.calls != 0 {
 		t.Fatalf("unknown definition: %v (calls=%d)", err, runner.calls)
 	}
 

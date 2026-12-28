@@ -664,7 +664,7 @@ func TestSleep_TransactionalJobMemoryReversal(t *testing.T) {
 		charReader,
 		WithOnlineCounter(&mockOnlineCounter{}), WithTimer(timerSvc),
 		WithJobStateRestorer(jobSvc),
-		WithTransactionRunner(runner),
+		WithEconomy(runner),
 		WithBaseSleepDuration(10*time.Millisecond),
 	)
 	if err != nil {
@@ -720,7 +720,7 @@ func TestSleep_TransactionalJobStateRestorerFailureRollback(t *testing.T) {
 		charReader,
 		WithOnlineCounter(&mockOnlineCounter{}), WithTimer(timerSvc),
 		WithJobStateRestorer(failingJobRestorer),
-		WithTransactionRunner(runner),
+		WithEconomy(runner),
 		WithBaseSleepDuration(10*time.Millisecond),
 	)
 	if err != nil {

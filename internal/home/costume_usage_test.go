@@ -69,7 +69,7 @@ func TestUseHomeItem_CostumeConsumption(t *testing.T) {
 					&mockHomeRepo{homes: make(map[string]CharacterHome)},
 					reader,
 					WithCharacterUpdater(&mockCharUpdater{chars: chars}),
-					WithTransactionRunner(&mockTransactionRunner{chars: chars, invs: invs}),
+					WithEconomy(&mockTransactionRunner{chars: chars, invs: invs}),
 					WithInventoryManager(&mockInventoryManager{invs: invs}),
 					WithItemCatalog(catalog),
 				)

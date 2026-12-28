@@ -117,7 +117,7 @@ func newVeteranRewardService(t *testing.T, level, exp, gold int, rng float64) (*
 		WithInventoryManager(&mockInventoryManager{invs: invs}),
 		WithDepotManager(depots),
 		WithItemCatalog(cat),
-		WithTransactionRunner(runner),
+		WithEconomy(runner),
 		WithRNG(floatRNG{f: rng}),
 	)
 	if err != nil {

@@ -361,7 +361,7 @@ func TestHomeService(t *testing.T) {
 		WithNowFunc(func() time.Time { return fixedTime }),
 		WithRNG(rng),
 		WithCharacterUpdater(charUpdater),
-		WithTransactionRunner(runner),
+		WithEconomy(runner),
 	)
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)

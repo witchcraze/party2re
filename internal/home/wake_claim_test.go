@@ -350,7 +350,7 @@ func TestSleep_TimerSetFailurePreservesTemporaryJobMemoryAndRevertsPendingWake(t
 	}
 
 	runner := &mockTransactionRunner{chars: chars}
-	svc, err := newHomeTestService(newMockHomeRepo(chars), &mockCharReader{chars: chars}, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt), WithTransactionRunner(runner), WithJobStateRestorer(jobSvc))
+	svc, err := newHomeTestService(newMockHomeRepo(chars), &mockCharReader{chars: chars}, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt), WithEconomy(runner), WithJobStateRestorer(jobSvc))
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}

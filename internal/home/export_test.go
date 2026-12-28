@@ -66,13 +66,6 @@ func WithWakeClaimTTL(ttl, renewInterval time.Duration) ServiceOption {
 	}
 }
 
-// WithTransactionRunner sets the transaction runner for atomic operations.
-func WithTransactionRunner(runner TransactionRunner) ServiceOption {
-	return func(s *Service) {
-		s.runner = runner
-	}
-}
-
 // WithRecipeLearner configures a RecipeLearner for the Service.
 func WithRecipeLearner(l RecipeLearner) ServiceOption {
 	return func(s *Service) {
@@ -196,5 +189,5 @@ func newHomeTestService(repo Repository, reader CharacterReader, opts ...Service
 			updater = mapUpdater{}
 		}
 	}
-	return NewService(repo, reader, append([]ServiceOption{withStubs, WithCharacterUpdater(updater), WithTransactionRunner(updaterRunner{updater})}, opts...)...)
+	return NewService(repo, reader, append([]ServiceOption{withStubs, WithCharacterUpdater(updater), WithEconomy(updaterRunner{updater})}, opts...)...)
 }
