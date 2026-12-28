@@ -78,9 +78,6 @@ func (s *Service) withLegacySortKeys(items []item.Instance) ([]legacySortItem, e
 // legacyDefinition returns a definition with its legacy stored kind
 // (1 weapon, 2 armor, 3 held item) and number.
 func (s *Service) legacyDefinition(op, definitionID string) (item.Definition, int, int, error) {
-	if s.itemDefs == nil {
-		return item.Definition{}, 0, 0, fmt.Errorf("depot %s requires item definitions", op)
-	}
 	def, err := s.itemDefs.FindByID(definitionID)
 	if err != nil {
 		return item.Definition{}, 0, 0, fmt.Errorf("%s depot item %s: %w", op, definitionID, err)
@@ -111,11 +108,8 @@ type Sale struct {
 	Price int
 }
 
-// itemName is display-only, so a missing catalog leaves it empty.
+// itemName is display-only, so an unknown definition leaves it empty.
 func (s *Service) itemName(definitionID string) string {
-	if s.itemDefs == nil {
-		return ""
-	}
 	def, err := s.itemDefs.FindByID(definitionID)
 	if err != nil {
 		return ""
@@ -222,7 +216,7 @@ func (s *Service) WithdrawItem(ctx context.Context, characterID string, itemInst
 		if strings.TrimSpace(itemInstanceID) == "" {
 			return ErrInvalidItemInstanceID
 		}
-		eq, err := s.lockEquipment(tc.Context, characterID)
+		eq, err := s.equipment.FindByCharacterIDForUpdate(tc.Context, characterID)
 		if err != nil {
 			return err
 		}
@@ -265,10 +259,8 @@ func (s *Service) WithdrawItem(ctx context.Context, characterID string, itemInst
 		}
 		unlinked := false
 		for _, old := range occupants {
-			if eq != nil {
-				if unlinked, err = eq.Detach(&tc.Character, old.ID); err != nil {
-					return err
-				}
+			if unlinked, err = eq.Detach(&tc.Character, old.ID); err != nil {
+				return err
 			}
 			if err := tc.Inventory.Consume(old.ID, old.Quantity); err != nil {
 				return err
@@ -284,33 +276,29 @@ func (s *Service) WithdrawItem(ctx context.Context, characterID string, itemInst
 		if err := tc.Inventory.Add(taken); err != nil {
 			return ErrInventoryFull
 		}
-		if eq != nil {
-			// equipment_slots references inventory_items: unlink before the
-			// runner deletes the old row, link after the new row exists.
-			if unlinked {
-				if err := s.equipment.Save(tc.Context, *eq); err != nil {
-					return err
-				}
+		// equipment_slots references inventory_items: unlink before the
+		// runner deletes the old row, link after the new row exists.
+		if unlinked {
+			if err := s.equipment.Save(tc.Context, eq); err != nil {
+				return err
 			}
-			if def.Slot != item.SlotNone {
-				if err := s.invRepo.Save(tc.Context, tc.Inventory); err != nil {
-					return err
-				}
-				if _, err := eq.Equip(&tc.Inventory, def, taken.ID); err != nil {
-					return err
-				}
-				if err := s.equipment.Save(tc.Context, *eq); err != nil {
-					return err
-				}
+		}
+		if def.Slot != item.SlotNone {
+			if err := s.invRepo.Save(tc.Context, tc.Inventory); err != nil {
+				return err
+			}
+			if _, err := eq.Equip(&tc.Inventory, def, taken.ID); err != nil {
+				return err
+			}
+			if err := s.equipment.Save(tc.Context, eq); err != nil {
+				return err
 			}
 		}
 		if err := s.saveDepot(tc.Context, dep); err != nil {
 			return err
 		}
-		if s.collector != nil {
-			if result.Registered, err = s.collector.RecordHeldItems(tc.Context, characterID, tc.Inventory); err != nil {
-				return err
-			}
+		if result.Registered, err = s.collector.RecordHeldItems(tc.Context, characterID, tc.Inventory); err != nil {
+			return err
 		}
 		resultDepot = dep
 		return nil
@@ -373,9 +361,6 @@ func (s *Service) SellItems(ctx context.Context, characterID string, itemInstanc
 			found := false
 			for _, existing := range dep.Items {
 				if existing.ID == targetID {
-					if s.itemDefs == nil {
-						return fmt.Errorf("depot sale requires item definitions")
-					}
 					def, err := s.itemDefs.FindByID(existing.DefinitionID)
 					if err != nil {
 						return fmt.Errorf("value depot item %s: %w", existing.DefinitionID, err)

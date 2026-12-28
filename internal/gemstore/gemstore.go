@@ -78,9 +78,6 @@ func NewService(
 	characters CharacterRepository,
 	opts ...Option,
 ) (*Service, error) {
-	if catalog == nil || characters == nil {
-		return nil, ErrNilDependency
-	}
 
 	s := &Service{
 		catalog:      catalog,
@@ -91,7 +88,8 @@ func NewService(
 	for _, opt := range opts {
 		opt(s)
 	}
-	if s.txProvider == nil || s.txRunner == nil || s.gemBoxes == nil {
+	if s.catalog == nil || s.characters == nil || s.txProvider == nil || s.txRunner == nil || s.gemBoxes == nil ||
+		s.depots == nil || s.items == nil || s.names == nil {
 		return nil, ErrNilDependency
 	}
 

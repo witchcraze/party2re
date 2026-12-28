@@ -8,6 +8,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/gemstore"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -97,7 +98,7 @@ func TestGemStore_SortGemBox(t *testing.T) {
 	char := corecharacter.Character{ID: "char_1", JobLevel: 10, Money: 10000}
 	charRepo.characters[char.ID] = char
 
-	svc, err := gemstore.NewService(catalog, charRepo, gemstore.WithTransactionProvider(txtest.Passthrough{}), testGemStoreRunner(t, charRepo, txtest.Passthrough{}), gemstore.WithGemBoxRepository(newMockGemBoxRepo()))
+	svc, err := gemstore.NewService(catalog, charRepo, tradetest.GemStore(), gemstore.WithTransactionProvider(txtest.Passthrough{}), testGemStoreRunner(t, charRepo, txtest.Passthrough{}), gemstore.WithGemBoxRepository(newMockGemBoxRepo()))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -152,7 +153,7 @@ func TestGemStore_BuyGem_GemBoxFull(t *testing.T) {
 	char := corecharacter.Character{ID: "char_full", JobLevel: 0, Money: 50000}
 	charRepo.characters[char.ID] = char
 
-	svc, err := gemstore.NewService(catalog, charRepo, gemstore.WithTransactionProvider(txtest.Passthrough{}), testGemStoreRunner(t, charRepo, txtest.Passthrough{}), gemstore.WithGemBoxRepository(newMockGemBoxRepo()))
+	svc, err := gemstore.NewService(catalog, charRepo, tradetest.GemStore(), gemstore.WithTransactionProvider(txtest.Passthrough{}), testGemStoreRunner(t, charRepo, txtest.Passthrough{}), gemstore.WithGemBoxRepository(newMockGemBoxRepo()))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -186,7 +187,7 @@ func TestGemStore_SendGem_UsesSenderJobLevelLimit(t *testing.T) {
 	charRepo.characters[sender.ID] = sender
 	charRepo.characters[recipient.ID] = recipient
 
-	svc, err := gemstore.NewService(catalog, charRepo, gemstore.WithTransactionProvider(txtest.Passthrough{}), testGemStoreRunner(t, charRepo, txtest.Passthrough{}), gemstore.WithGemBoxRepository(newMockGemBoxRepo()), gemstore.WithCharacterNames(charRepo))
+	svc, err := gemstore.NewService(catalog, charRepo, tradetest.GemStore(), gemstore.WithTransactionProvider(txtest.Passthrough{}), testGemStoreRunner(t, charRepo, txtest.Passthrough{}), gemstore.WithGemBoxRepository(newMockGemBoxRepo()), gemstore.WithCharacterNames(charRepo))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}

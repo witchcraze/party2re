@@ -122,35 +122,32 @@ func (s *stubTransactionRunner) ExecuteTransaction(ctx context.Context, req econ
 	return nil, nil
 }
 
-func TestService_Constructors(t *testing.T) {
-	depotRepo := &stubDepotRepo{}
-	charRepo := &stubCharRepo{}
-	invRepo := &stubInvRepo{}
-	txProvider := &stubTxProvider{}
-
-	deps := []Option{WithTransactionProvider(txProvider), WithTransactionRunner(&stubTransactionRunner{})}
-	if _, err := NewService(nil, charRepo, invRepo, deps...); err == nil {
-		t.Fatal("expected error when depotRepo is nil")
-	}
-	if _, err := NewService(depotRepo, nil, invRepo, deps...); err == nil {
-		t.Fatal("expected error when charRepo is nil")
-	}
-	if _, err := NewService(depotRepo, charRepo, nil, deps...); err == nil {
-		t.Fatal("expected error when invRepo is nil")
-	}
-	if _, err := NewService(depotRepo, charRepo, invRepo, WithTransactionRunner(&stubTransactionRunner{})); err == nil {
-		t.Fatal("accepted missing provider")
-	}
-	if _, err := NewService(depotRepo, charRepo, invRepo, WithTransactionProvider(txProvider), WithEconomy(nil)); err == nil {
-		t.Fatal("accepted missing runner")
-	}
-	eco, err := economy.NewService(charRepo, invRepo, economy.WithTransactionProvider(txProvider))
-	if err != nil {
+func TestNewServiceRequiresDependencies(t *testing.T) {
+	depots, chars, invs := &stubDepotRepo{}, &stubCharRepo{}, &stubInvRepo{}
+	rest := []Option{withStubs, WithTransactionProvider(&stubTxProvider{}), WithEconomy(&stubTransactionRunner{})}
+	if _, err := NewService(depots, chars, invs, rest...); err != nil {
 		t.Fatal(err)
 	}
-	svcWithEco, err := NewService(depotRepo, charRepo, invRepo, WithTransactionProvider(txProvider), WithEconomy(eco))
-	if err != nil || svcWithEco == nil {
-		t.Fatalf("unexpected error with economy option: %v", err)
+	for name, build := range map[string]func() (*Service, error){
+		"depots":      func() (*Service, error) { return NewService(nil, chars, invs, rest...) },
+		"characters":  func() (*Service, error) { return NewService(depots, nil, invs, rest...) },
+		"inventories": func() (*Service, error) { return NewService(depots, chars, nil, rest...) },
+	} {
+		if _, err := build(); !errors.Is(err, ErrMissingDependency) {
+			t.Errorf("without %s: err = %v, want %v", name, err, ErrMissingDependency)
+		}
+	}
+	for name, drop := range map[string]Option{
+		"transactions":     WithTransactionProvider(nil),
+		"economy":          WithEconomy(nil),
+		"names":            WithCharacterNames(nil),
+		"item definitions": WithItemDefinitionProvider(nil),
+		"equipment":        WithEquipmentRepository(nil),
+		"remittances":      WithRemittanceRepository(nil),
+	} {
+		if _, err := NewService(depots, chars, invs, append(rest[:len(rest):len(rest)], drop)...); !errors.Is(err, ErrMissingDependency) {
+			t.Errorf("without %s: err = %v, want %v", name, err, ErrMissingDependency)
+		}
 	}
 }
 
@@ -363,7 +360,7 @@ func TestDepositItem_ValidationAndExecutionErrors(t *testing.T) {
 			return nil, errTestBoom
 		},
 	}
-	svcWithRunner, _ := NewService(&stubDepotRepo{}, &stubCharRepo{}, &stubInvRepo{}, WithTransactionProvider(&memoryTxProvider{}), WithTransactionRunner(runnerErr))
+	svcWithRunner, _ := newDepotTestService(&stubDepotRepo{}, &stubCharRepo{}, &stubInvRepo{}, &memoryTxProvider{}, WithEconomy(runnerErr))
 	if _, err := svcWithRunner.DepositItem(ctx, "char-1", potion.ID); !errors.Is(err, errTestBoom) {
 		t.Fatalf("expected errTestBoom, got %v", err)
 	}
@@ -496,7 +493,7 @@ func TestWithdrawItem_ValidationAndExecutionErrors(t *testing.T) {
 			return nil, errTestBoom
 		},
 	}
-	svcWithRunner, _ := NewService(depotRepoOK, &stubCharRepo{}, &stubInvRepo{}, WithTransactionProvider(&memoryTxProvider{}), WithTransactionRunner(runnerErr), WithItemDefinitionProvider(newMemoryItemCatalog()))
+	svcWithRunner, _ := newDepotTestService(depotRepoOK, &stubCharRepo{}, &stubInvRepo{}, &memoryTxProvider{}, WithEconomy(runnerErr), WithItemDefinitionProvider(newMemoryItemCatalog()))
 	if _, _, err := svcWithRunner.WithdrawItem(ctx, "char-1", potion.ID); !errors.Is(err, errTestBoom) {
 		t.Fatalf("expected errTestBoom on runner error, got %v", err)
 	}
@@ -566,7 +563,7 @@ func TestTransactionPaths_SellItem(t *testing.T) {
 			return nil, errTestBoom
 		},
 	}
-	svc, _ := NewService(&stubDepotRepo{}, &stubCharRepo{}, &stubInvRepo{}, WithTransactionProvider(&memoryTxProvider{}), WithTransactionRunner(runnerErr))
+	svc, _ := newDepotTestService(&stubDepotRepo{}, &stubCharRepo{}, &stubInvRepo{}, &memoryTxProvider{}, WithEconomy(runnerErr))
 	if _, _, err := svc.SellItem(ctx, "char-1", potion.ID); !errors.Is(err, errTestBoom) {
 		t.Fatalf("expected errTestBoom, got %v", err)
 	}
@@ -605,7 +602,7 @@ func TestTransactionPaths_Expand(t *testing.T) {
 			return nil, errTestBoom
 		},
 	}
-	svc, _ := NewService(&stubDepotRepo{}, &stubCharRepo{}, &stubInvRepo{}, WithTransactionProvider(&memoryTxProvider{}), WithTransactionRunner(runnerErr))
+	svc, _ := newDepotTestService(&stubDepotRepo{}, &stubCharRepo{}, &stubInvRepo{}, &memoryTxProvider{}, WithEconomy(runnerErr))
 	if _, err := svc.Expand(ctx, "char-1"); !errors.Is(err, errTestBoom) {
 		t.Fatalf("expected errTestBoom, got %v", err)
 	}
@@ -673,7 +670,7 @@ func TestTransactionPaths_DepositItem(t *testing.T) {
 			return nil, errTestBoom
 		},
 	}
-	svc, _ := NewService(depotRepoOK, charRepoOK, invRepoOK, WithTransactionProvider(&memoryTxProvider{}), WithTransactionRunner(runnerErr))
+	svc, _ := newDepotTestService(depotRepoOK, charRepoOK, invRepoOK, &memoryTxProvider{}, WithEconomy(runnerErr))
 	if _, err := svc.DepositItem(ctx, "char-1", potion.ID); !errors.Is(err, errTestBoom) {
 		t.Fatalf("expected errTestBoom, got %v", err)
 	}
@@ -832,7 +829,7 @@ func TestTransactionPaths_WithdrawItem(t *testing.T) {
 			return nil, errTestBoom
 		},
 	}
-	svc, _ := NewService(depotRepoOK, charRepoOK, invRepoOK, WithTransactionProvider(&memoryTxProvider{}), WithTransactionRunner(runnerErr), WithItemDefinitionProvider(newMemoryItemCatalog()))
+	svc, _ := newDepotTestService(depotRepoOK, charRepoOK, invRepoOK, &memoryTxProvider{}, WithEconomy(runnerErr), WithItemDefinitionProvider(newMemoryItemCatalog()))
 	if _, _, err := svc.WithdrawItem(ctx, "char-1", potion.ID); !errors.Is(err, errTestBoom) {
 		t.Fatalf("expected errTestBoom, got %v", err)
 	}

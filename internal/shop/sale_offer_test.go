@@ -10,6 +10,7 @@ import (
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/shop"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 )
 
 func TestGetSaleOfferReturnsTheShopHand(t *testing.T) {
@@ -46,7 +47,7 @@ func TestGetCatalogShowsNominalWeaponAndArmorStats(t *testing.T) {
 	}
 	chars := newCharacterRepoStub()
 	char := createTestCharacter(t, chars, "Hero", 0)
-	svc, err := shop.NewService(chars, newInventoryRepoStub(), catalog, shop.WithTransactionProvider(&mockTxProvider{}))
+	svc, err := shop.NewService(chars, newInventoryRepoStub(), catalog, tradetest.Shop(), shop.WithTransactionProvider(&mockTxProvider{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +77,7 @@ func TestGetSaleOfferRejectsAmbiguousToolHand(t *testing.T) {
 	chars := newCharacterRepoStub()
 	invs := newInventoryRepoStub()
 	char := createTestCharacter(t, chars, "Hero", 0)
-	svc, err := shop.NewService(chars, invs, catalog, shop.WithTransactionProvider(&mockTxProvider{}))
+	svc, err := shop.NewService(chars, invs, catalog, tradetest.Shop(), shop.WithTransactionProvider(&mockTxProvider{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +183,7 @@ func TestSellRejectsAmbiguousToolHand(t *testing.T) {
 			invs := newInventoryRepoStub()
 			equips := newEquipmentRepoStub()
 			char := createTestCharacter(t, chars, "Hero", 100)
-			svc, err := shop.NewService(chars, invs, catalog, shop.WithEquipmentRepository(equips), shop.WithTransactionProvider(&mockTxProvider{}))
+			svc, err := shop.NewService(chars, invs, catalog, tradetest.Shop(), shop.WithEquipmentRepository(equips), shop.WithTransactionProvider(&mockTxProvider{}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -224,7 +225,7 @@ func TestSellRejectsAmbiguousToolHand(t *testing.T) {
 			chars := newCharacterRepoStub()
 			invs := newInventoryRepoStub()
 			char := createTestCharacter(t, chars, "Hero", 100)
-			svc, err := shop.NewService(chars, invs, catalog, shop.WithTransactionProvider(&mockTxProvider{}))
+			svc, err := shop.NewService(chars, invs, catalog, tradetest.Shop(), shop.WithTransactionProvider(&mockTxProvider{}))
 			if err != nil {
 				t.Fatal(err)
 			}

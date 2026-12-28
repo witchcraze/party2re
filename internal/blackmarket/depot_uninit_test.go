@@ -8,6 +8,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 )
 
 type uninitDepotRepo struct {
@@ -55,7 +56,7 @@ func TestSacrificeItem_UninitializedDepot(t *testing.T) {
 		charRepo,
 		invRepo,
 		bmRepo,
-		catalog,
+		catalog, tradetest.BlackMarket(),
 		blackmarket.WithDepotRepository(depotRepo),
 		blackmarket.WithTransactionProvider(&mockTxProvider{}),
 	)
@@ -93,7 +94,7 @@ func TestTradePrize_UninitializedDepot(t *testing.T) {
 		charRepo,
 		invRepo,
 		bmRepo,
-		catalog,
+		catalog, tradetest.BlackMarket(),
 		blackmarket.WithDepotRepository(depotRepo),
 		blackmarket.WithTransactionProvider(&mockTxProvider{}),
 	)

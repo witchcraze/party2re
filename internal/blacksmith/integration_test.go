@@ -7,6 +7,7 @@ import (
 	"github.com/witchcraze/party2re/internal/blacksmith"
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/database"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 )
 
 func TestBlacksmithIntegration(t *testing.T) {
@@ -49,7 +50,7 @@ func TestBlacksmithIntegration(t *testing.T) {
 	svc, err := blacksmith.NewService(
 		charRepo,
 		invRepo,
-		catalog,
+		catalog, tradetest.Blacksmith(),
 		blacksmith.WithEquipmentRepository(equipRepo),
 		blacksmith.WithStorageRepository(bsRepo),
 		blacksmith.WithTransactionProvider(txProvider),

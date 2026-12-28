@@ -23,7 +23,6 @@ type Service struct {
 	delivery          DeliveryService
 	itemCatalog       ItemCatalog
 	guildPoints       GuildPointsRegistrar
-	timer             TimerService
 	costumeRepo       costume.Repository
 	homeWallpaperRepo HomeWallpaperRepository
 	invRepo           InventoryRepository
@@ -63,17 +62,9 @@ func WithGuildPoints(gp GuildPointsRegistrar) Option {
 	}
 }
 
-func WithTimer(t TimerService) Option {
-	return func(s *Service) {
-		s.timer = t
-		s.wireCostumeClaimChecker()
-	}
-}
-
 func WithCostumeRepository(cr costume.Repository) Option {
 	return func(s *Service) {
 		s.costumeRepo = cr
-		s.wireCostumeClaimChecker()
 	}
 }
 
@@ -122,9 +113,6 @@ func NewService(
 	txProvider TransactionProvider,
 	opts ...Option,
 ) (*Service, error) {
-	if txProvider == nil {
-		return nil, errors.New("transaction provider is nil")
-	}
 	s := &Service{
 		repo:        repo,
 		charRepo:    charRepo,
@@ -134,28 +122,13 @@ func NewService(
 		nowFunc:     time.Now,
 	}
 	for _, opt := range opts {
-		if opt != nil {
-			opt(s)
-		}
+		opt(s)
 	}
-	if s.txRunner == nil {
-		return nil, errors.New("transaction runner is nil")
+	if s.repo == nil || s.charRepo == nil || s.depotRepo == nil || s.itemCatalog == nil || s.txProvider == nil || s.txRunner == nil ||
+		s.invRepo == nil || s.costumeRepo == nil || s.homeWallpaperRepo == nil || s.guildPoints == nil || s.delivery == nil {
+		return nil, ErrNilDependency
 	}
-	s.wireCostumeClaimChecker()
 	return s, nil
-}
-
-func (s *Service) wireCostumeClaimChecker() {
-	if s.costumeRepo == nil || s.timer == nil {
-		return
-	}
-	if mem, ok := s.costumeRepo.(interface {
-		SetClaimExecutor(executor costume.ClaimExecutor)
-	}); ok {
-		mem.SetClaimExecutor(func(ctx context.Context, category, targetID, token string, action func() error) (bool, error) {
-			return s.timer.ExecuteWithClaim(ctx, category, targetID, token, action)
-		})
-	}
 }
 
 // BuildStore builds the actor's store in townID (legacy ＠みせ: only a house
@@ -231,10 +204,8 @@ func (s *Service) BuildStore(ctx context.Context, characterID, townID, houseStyl
 		if err := s.charRepo.Update(txCtx, char); err != nil {
 			return err
 		}
-		if s.guildPoints != nil {
-			if err := s.guildPoints.AddGuildPoints(txCtx, characterID, StoreCycleDays*10); err != nil {
-				return err
-			}
+		if err := s.guildPoints.AddGuildPoints(txCtx, characterID, StoreCycleDays*10); err != nil {
+			return err
 		}
 
 		expiresAt := now.Add(time.Duration(StoreCycleDays) * 24 * time.Hour)

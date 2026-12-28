@@ -31,9 +31,6 @@ func (s *Service) Synthesize(ctx context.Context, characterID string, recipeTarg
 	if characterID == "" {
 		return SynthesisResult{}, corecharacter.ErrNotFound
 	}
-	if s.depots == nil {
-		return SynthesisResult{}, ErrDepotNotConfigured
-	}
 
 	recipe, err := FindSynthesisRecipe(recipeTarget)
 	if err != nil {

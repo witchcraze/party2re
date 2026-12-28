@@ -13,9 +13,21 @@ import (
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
-func TestNewServiceRequiresTransactionProvider(t *testing.T) {
-	if _, err := customskill.NewService(&synthesisRepo{}, &synthesisCharacters{}, nil); err == nil {
-		t.Fatal("expected NewService without TransactionProvider to fail")
+func TestNewServiceRequiresDependencies(t *testing.T) {
+	repo, chars, tx, gems, box := &synthesisRepo{}, &synthesisCharacters{}, txtest.Passthrough{}, synthesisGems{}, &synthesisGemBox{}
+	if _, err := customskill.NewService(repo, chars, tx, gems, box); err != nil {
+		t.Fatal(err)
+	}
+	for name, build := range map[string]func() (*customskill.Service, error){
+		"repository":   func() (*customskill.Service, error) { return customskill.NewService(nil, chars, tx, gems, box) },
+		"characters":   func() (*customskill.Service, error) { return customskill.NewService(repo, nil, tx, gems, box) },
+		"transactions": func() (*customskill.Service, error) { return customskill.NewService(repo, chars, nil, gems, box) },
+		"gems":         func() (*customskill.Service, error) { return customskill.NewService(repo, chars, tx, nil, box) },
+		"gem box":      func() (*customskill.Service, error) { return customskill.NewService(repo, chars, tx, gems, nil) },
+	} {
+		if _, err := build(); !errors.Is(err, customskill.ErrMissingDependency) {
+			t.Errorf("without %s: err = %v, want ErrMissingDependency", name, err)
+		}
 	}
 }
 
@@ -40,13 +52,12 @@ func TestSetCustomSkillAllowsCMPExceedingMaxMPWhenSlotsValid(t *testing.T) {
 	chars := &synthesisCharacters{characters: map[string]corecharacter.Character{
 		"char-low-mp": {ID: "char-low-mp", Stats: corecharacter.Stats{MaxMP: 5}},
 	}}
-	service, err := customskill.NewService(repo, chars, txtest.Passthrough{})
+	service, err := customskill.NewService(repo, chars, txtest.Passthrough{}, synthesisGems{
+		"heavy_gem": {ID: "heavy_gem", SlotCost: 1, MPCost: 6},
+	}, boxRepo)
 	if err != nil {
 		t.Fatal(err)
 	}
-	service.ConfigureGemSynthesis(synthesisGems{
-		"heavy_gem": {ID: "heavy_gem", SlotCost: 1, MPCost: 6},
-	}, boxRepo)
 
 	// In legacy specs, CMP is an independent growth stat; setting a skill whose CMP exceeds battle MaxMP is valid.
 	skill, err := service.SetCustomSkill(context.Background(), "char-low-mp", "大魔法", "くらえ", [3]string{"heavy_gem", "heavy_gem", ""})
@@ -84,14 +95,13 @@ func TestSetCustomSkillAllowsReturningGemsWhenBoxFullOrOverCapacity(t *testing.T
 	chars := &synthesisCharacters{characters: map[string]corecharacter.Character{
 		"char-cap": {ID: "char-cap", JobLevel: 0}, // MinGemBoxCapacity = 5
 	}}
-	service, err := customskill.NewService(repo, chars, txtest.Passthrough{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	service.ConfigureGemSynthesis(synthesisGems{
+	service, err := customskill.NewService(repo, chars, txtest.Passthrough{}, synthesisGems{
 		"g1": {ID: "g1", SlotCost: 1, MPCost: 2},
 		"g2": {ID: "g2", SlotCost: 1, MPCost: 2},
 	}, boxRepo)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	// Unequipping both gems (new skill has 0 gems) returns 2 gems into a box that is already 5/5.
 	// Since owned gems are equipment being unslotted rather than deposited, this must succeed.
@@ -110,12 +120,9 @@ func TestSetCustomSkillAllowsReturningGemsWhenBoxFullOrOverCapacity(t *testing.T
 func TestGetEquippedGems(t *testing.T) {
 	newService := func(repo *synthesisRepo, gems customskill.GemProvider) *customskill.Service {
 		t.Helper()
-		svc, err := customskill.NewService(repo, &synthesisCharacters{}, txtest.Passthrough{})
+		svc, err := customskill.NewService(repo, &synthesisCharacters{}, txtest.Passthrough{}, gems, struct{ customskill.GemBoxProvider }{})
 		if err != nil {
 			t.Fatal(err)
-		}
-		if gems != nil {
-			svc.ConfigureGemSynthesis(gems, nil)
 		}
 		return svc
 	}
@@ -141,16 +148,6 @@ func TestGetEquippedGems(t *testing.T) {
 		t.Fatalf("unresolved gem err = %v, want ErrGemNotFound", err)
 	}
 
-	repo = &synthesisRepo{skill: &customskill.CustomSkill{Gems: [3]string{"gem-1"}}}
-	if _, err := newService(repo, nil).GetEquippedGems(t.Context(), "hero"); !errors.Is(err, customskill.ErrGemDependencies) {
-		t.Fatalf("nil gems with equipped gem err = %v, want ErrGemDependencies", err)
-	}
-
-	repo = &synthesisRepo{skill: &customskill.CustomSkill{}}
-	if got, err := newService(repo, nil).GetEquippedGems(t.Context(), "hero"); err != nil || len(got) != 0 {
-		t.Fatalf("nil gems with empty skill: %+v, %v", got, err)
-	}
-
 	storage := errors.New("storage down")
 	if _, err := newService(&synthesisRepo{err: storage}, catalog).GetEquippedGems(t.Context(), "hero"); !errors.Is(err, storage) {
 		t.Fatalf("repo err = %v, want %v", err, storage)
@@ -160,12 +157,9 @@ func TestGetEquippedGems(t *testing.T) {
 func TestResolveChoosableGems(t *testing.T) {
 	newService := func(gems customskill.GemProvider) *customskill.Service {
 		t.Helper()
-		svc, err := customskill.NewService(&synthesisRepo{}, &synthesisCharacters{}, txtest.Passthrough{})
+		svc, err := customskill.NewService(&synthesisRepo{}, &synthesisCharacters{}, txtest.Passthrough{}, gems, struct{ customskill.GemBoxProvider }{})
 		if err != nil {
 			t.Fatal(err)
-		}
-		if gems != nil {
-			svc.ConfigureGemSynthesis(gems, nil)
 		}
 		return svc
 	}
@@ -178,11 +172,6 @@ func TestResolveChoosableGems(t *testing.T) {
 	got, err := newService(catalog).ResolveChoosableGems(gemstore.GemBox{}, nil)
 	if err != nil || len(got) != 0 {
 		t.Fatalf("empty box and nil skill: got %+v, %v", got, err)
-	}
-
-	got, err = newService(nil).ResolveChoosableGems(gemstore.GemBox{}, &customskill.CustomSkill{})
-	if err != nil || len(got) != 0 {
-		t.Fatalf("nil gems with no choosable gems: got %+v, %v", got, err)
 	}
 
 	box := gemstore.GemBox{Items: []coreitem.Instance{
@@ -199,10 +188,6 @@ func TestResolveChoosableGems(t *testing.T) {
 	got, err = newService(catalog).ResolveChoosableGems(box, set)
 	if err != nil || !slices.Equal(got, want) {
 		t.Fatalf("aggregated choosable gems: got %+v, %v; want %+v", got, err, want)
-	}
-
-	if _, err := newService(nil).ResolveChoosableGems(box, nil); !errors.Is(err, customskill.ErrGemDependencies) {
-		t.Fatalf("nil gems with choosable gems: err = %v, want ErrGemDependencies", err)
 	}
 
 	missingBox := gemstore.GemBox{Items: []coreitem.Instance{{ID: "g1", DefinitionID: "gem_atk_1"}, {ID: "g2", DefinitionID: "missing_box_gem"}}}

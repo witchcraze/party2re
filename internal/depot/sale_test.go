@@ -37,7 +37,6 @@ func TestSaleValuationFailuresPreserveAssets(t *testing.T) {
 			ids      []string
 			want     error
 		}{
-			{"missing provider", nil, 1, nil, nil},
 			{"catalog failure", saleCatalog{100, "second"}, 1, nil, errTestBoom},
 			{"negative price", saleCatalog{-1, ""}, 1, nil, ErrInvalidAmount},
 			{"zero quantity", saleCatalog{100, ""}, 0, nil, ErrInvalidQuantity},

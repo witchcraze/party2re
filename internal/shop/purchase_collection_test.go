@@ -10,6 +10,7 @@ import (
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/shop"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 )
 
 type errCollectionRecorder struct {
@@ -57,7 +58,7 @@ func TestPurchase_RecordsItemID(t *testing.T) {
 	svc, err := shop.NewService(
 		charRepo,
 		invRepo,
-		catalog,
+		catalog, tradetest.Shop(),
 		shop.WithDepotRepository(depotRepo),
 		shop.WithCollectionRecorder(recorder),
 		shop.WithTransactionProvider(&mockTxProvider{}),

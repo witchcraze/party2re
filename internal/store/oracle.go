@@ -109,25 +109,23 @@ func (s *Service) GetOracleStatus(ctx context.Context, characterID string) (*Ora
 	if err != nil {
 		return nil, err
 	}
-	if s.helper != nil {
-		activeHelperIDs, err := s.helper.GetActiveHelperItemIDs(ctx, s.nowFunc().UTC())
-		if err != nil {
-			return nil, err
+	activeHelperIDs, err := s.helper.GetActiveHelperItemIDs(ctx, s.nowFunc().UTC())
+	if err != nil {
+		return nil, err
+	}
+	if len(activeHelperIDs) > 0 {
+		excluded := make(map[string]bool, len(activeHelperIDs))
+		for _, id := range activeHelperIDs {
+			excluded[id] = true
 		}
-		if len(activeHelperIDs) > 0 {
-			excluded := make(map[string]bool, len(activeHelperIDs))
-			for _, id := range activeHelperIDs {
-				excluded[id] = true
+		filtered := make([]OracleItem, 0, len(costumes))
+		for _, c := range costumes {
+			defID := fmt.Sprintf("item-%03d", c.ItemNo)
+			if !excluded[defID] && !excluded[strconv.Itoa(c.ItemNo)] {
+				filtered = append(filtered, c)
 			}
-			filtered := make([]OracleItem, 0, len(costumes))
-			for _, c := range costumes {
-				defID := fmt.Sprintf("item-%03d", c.ItemNo)
-				if !excluded[defID] && !excluded[strconv.Itoa(c.ItemNo)] {
-					filtered = append(filtered, c)
-				}
-			}
-			costumes = filtered
 		}
+		costumes = filtered
 	}
 
 	// Collect wallpapers sorted by price
@@ -145,13 +143,9 @@ func (s *Service) GetOracleStatus(ctx context.Context, characterID string) (*Ora
 		return strings.Compare(a.Name, b.Name)
 	})
 
-	var activeCostume *ActiveCostume
-	if s.costumeRepo != nil {
-		active, err := s.costumeRepo.GetActiveCostume(ctx, characterID)
-		if err != nil {
-			return nil, err
-		}
-		activeCostume = active
+	activeCostume, err := s.costumeRepo.GetActiveCostume(ctx, characterID)
+	if err != nil {
+		return nil, err
 	}
 
 	return &OracleStatus{
@@ -188,16 +182,14 @@ func (s *Service) BuyCostumeItem(ctx context.Context, characterID string, itemNo
 			return ErrCostumeNotAvailable
 		}
 
-		if s.helper != nil {
-			activeHelperIDs, err := s.helper.GetActiveHelperItemIDs(tc, now)
-			if err != nil {
-				return err
-			}
-			defID := fmt.Sprintf("item-%03d", itemNo)
-			for _, id := range activeHelperIDs {
-				if id == defID || id == strconv.Itoa(itemNo) {
-					return ErrItemUnavailableInHelperQuest
-				}
+		activeHelperIDs, err := s.helper.GetActiveHelperItemIDs(tc, now)
+		if err != nil {
+			return err
+		}
+		defID := fmt.Sprintf("item-%03d", itemNo)
+		for _, id := range activeHelperIDs {
+			if id == defID || id == strconv.Itoa(itemNo) {
+				return ErrItemUnavailableInHelperQuest
 			}
 		}
 
@@ -205,7 +197,6 @@ func (s *Service) BuyCostumeItem(ctx context.Context, characterID string, itemNo
 			return ErrInsufficientFunds
 		}
 
-		defID := fmt.Sprintf("item-%03d", itemNo)
 		inst, err := coreitem.NewInstance(defID, 1)
 		if err != nil {
 			return err
@@ -215,9 +206,6 @@ func (s *Service) BuyCostumeItem(ctx context.Context, characterID string, itemNo
 		if !tc.Inventory.IsFull(defID) && tc.Inventory.Add(inst) == nil {
 			deliveredTo = depot.DeliveredToInventory
 		} else {
-			if s.depotRepo == nil {
-				return errors.New("depot delivery requires a depot repository")
-			}
 			dep, err := depot.FindOrCreate(tc, s.depotRepo, tc.Character)
 			if err != nil {
 				return err
@@ -235,7 +223,7 @@ func (s *Service) BuyCostumeItem(ctx context.Context, characterID string, itemNo
 
 		var registered []string
 		// Legacy goods.cgi:70-80 only calls add_collection when the item enters an empty tool hand.
-		if s.collection != nil && deliveredTo == depot.DeliveredToInventory {
+		if deliveredTo == depot.DeliveredToInventory {
 			if registered, err = s.collection.RecordHeldItems(tc, characterID, tc.Inventory, map[string]string{defID: selected.Name}); err != nil {
 				return err
 			}
@@ -261,9 +249,6 @@ func (s *Service) BuyCostumeItem(ctx context.Context, characterID string, itemNo
 // current, for callers whose surrounding transaction rolls back.
 func (s *Service) ApplyCostume(ctx context.Context, characterID, icon string) (func(context.Context) error, error) {
 	noop := func(context.Context) error { return nil }
-	if s.costumeRepo == nil {
-		return noop, nil
-	}
 	now := s.nowFunc().UTC()
 	previous, err := s.costumeRepo.GetActiveCostume(ctx, characterID)
 	if err != nil {
@@ -285,9 +270,6 @@ func (s *Service) ApplyCostume(ctx context.Context, characterID, icon string) (f
 
 // ResetCostume implements CostumeResetter, resetting costume on rest or job change.
 func (s *Service) ResetCostume(ctx context.Context, characterID string) error {
-	if s.costumeRepo == nil {
-		return nil
-	}
 	previous, err := s.costumeRepo.GetActiveCostume(ctx, characterID)
 	if err != nil {
 		return fmt.Errorf("failed to read previous active costume: %w", err)
@@ -308,17 +290,7 @@ func (s *Service) ResetCostume(ctx context.Context, characterID string) error {
 
 // ResetCostumeWithClaim resets the costume on rest with atomic claim verification.
 func (s *Service) ResetCostumeWithClaim(ctx context.Context, characterID, claimCategory, claimToken string) (bool, error) {
-	if s.timer == nil {
-		// When timer is not configured, ownership cannot be verified atomically.
-		// Refuse unsafe deletion to preserve successor state.
-		return false, nil
-	}
-
-	if s.costumeRepo != nil {
-		return s.costumeRepo.ClearActiveCostumeWithClaim(ctx, characterID, claimCategory, claimToken)
-	}
-
-	return s.timer.ExecuteWithClaim(ctx, claimCategory, characterID, claimToken, nil)
+	return s.costumeRepo.ClearActiveCostumeWithClaim(ctx, characterID, claimCategory, claimToken)
 }
 
 // BuyHomeWallpaper purchases a wallpaper for the character's private home.
@@ -345,10 +317,8 @@ func (s *Service) BuyHomeWallpaper(ctx context.Context, characterID string, name
 		}
 
 		savedWallpaper := name + ".gif"
-		if s.homeWallpaperRepo != nil {
-			if err := s.homeWallpaperRepo.UpdateHomeWallpaper(tc, characterID, savedWallpaper); err != nil {
-				return err
-			}
+		if err := s.homeWallpaperRepo.UpdateHomeWallpaper(tc, characterID, savedWallpaper); err != nil {
+			return err
 		}
 
 		result = &HomeWallpaperResult{

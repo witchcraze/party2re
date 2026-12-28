@@ -20,6 +20,7 @@ import (
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/shop"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -322,7 +323,7 @@ func TestConcurrencyStressDepotRemittanceCrossTransfers(t *testing.T) {
 		t.Fatal(err)
 	}
 	txProvider := NewTransactionProvider(db)
-	depotSvc, err := depot.NewService(depotRepo, charRepo, invRepo,
+	depotSvc, err := depot.NewService(depotRepo, charRepo, invRepo, tradetest.Depot(),
 		depot.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, txProvider)),
 		depot.WithTransactionProvider(txProvider), depot.WithRemittanceRepository(depotRepo), depot.WithCharacterNames(charRepo))
 	if err != nil {
@@ -570,7 +571,7 @@ func TestConcurrencyStressFleaMarketPurchaseVsCancel(t *testing.T) {
 	fleaMarketSvc, err := fleamarket.NewService(
 		fleaMarketRepo,
 		charRepo,
-		depotRepo,
+		depotRepo, tradetest.FleaMarket(),
 		fleamarket.WithTransactionProvider(txProvider),
 		fleamarket.WithItemDefinitionProvider(itemCatalog),
 	)

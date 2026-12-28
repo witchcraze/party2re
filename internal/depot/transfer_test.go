@@ -164,7 +164,7 @@ func TestSendTransfer_SenderDepotReadOnlyWithoutForUpdate(t *testing.T) {
 	_ = inv.Add(sword)
 	invs.inventories[sender.ID] = inv
 
-	svc, err := newDepotTestService(depots, chars, invs, &memoryTxProvider{}, WithRemittanceRepository(baseDepots))
+	svc, err := newDepotTestService(depots, chars, invs, &memoryTxProvider{}, WithRemittanceRepository(baseDepots), WithItemDefinitionProvider(newMemoryItemCatalog()))
 	if err != nil {
 		t.Fatal(err)
 	}

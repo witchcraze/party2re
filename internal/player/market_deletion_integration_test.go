@@ -18,6 +18,7 @@ import (
 	"github.com/witchcraze/party2re/internal/player"
 	"github.com/witchcraze/party2re/internal/store"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -178,7 +179,7 @@ func TestMarketCreatedAfterDeletionDiscovery(t *testing.T) {
 						t.Fatal(err)
 					}
 					tx := database.NewTransactionProvider(f.db)
-					flea, err := fleamarket.NewService(fleaRepo, f.chars, depots,
+					flea, err := fleamarket.NewService(fleaRepo, f.chars, depots, tradetest.FleaMarket(),
 						fleamarket.WithTransactionProvider(tx))
 					if err != nil {
 						t.Fatal(err)
@@ -193,7 +194,7 @@ func TestMarketCreatedAfterDeletionDiscovery(t *testing.T) {
 						CreatedAt: time.Now(), UpdatedAt: time.Now()}); err != nil {
 						t.Fatal(err)
 					}
-					shop, err := store.NewService(storeRepo, f.chars, depots, catalog, tx,
+					shop, err := store.NewService(storeRepo, f.chars, depots, catalog, tx, tradetest.Store(),
 						store.WithTransactionRunner(txtest.UnusedRunner{}),
 						store.WithDeliveryService(deletionStoreDelivery{depots}))
 					if err != nil {

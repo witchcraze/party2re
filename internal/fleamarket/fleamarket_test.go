@@ -14,13 +14,38 @@ import (
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/fleamarket"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
-func TestNewServiceRequiresTransactionProvider(t *testing.T) {
-	_, err := fleamarket.NewService(newMockFleaMarketRepo(), newMockCharRepo(), newMockDepotRepo())
-	if !errors.Is(err, fleamarket.ErrNilDependency) {
-		t.Fatalf("expected ErrNilDependency without TransactionProvider, got %v", err)
+func TestNewServiceRequiresDependencies(t *testing.T) {
+	repo, chars, depots := newMockFleaMarketRepo(), newMockCharRepo(), newMockDepotRepo()
+	if _, err := fleamarket.NewService(repo, chars, depots, tradetest.FleaMarket()); err != nil {
+		t.Fatal(err)
+	}
+	for name, build := range map[string]func() (*fleamarket.Service, error){
+		"repository": func() (*fleamarket.Service, error) {
+			return fleamarket.NewService(nil, chars, depots, tradetest.FleaMarket())
+		},
+		"characters": func() (*fleamarket.Service, error) {
+			return fleamarket.NewService(repo, nil, depots, tradetest.FleaMarket())
+		},
+		"depots": func() (*fleamarket.Service, error) {
+			return fleamarket.NewService(repo, chars, nil, tradetest.FleaMarket())
+		},
+		"transactions": func() (*fleamarket.Service, error) {
+			return fleamarket.NewService(repo, chars, depots, tradetest.FleaMarket(), fleamarket.WithTransactionProvider(nil))
+		},
+		"inventories": func() (*fleamarket.Service, error) {
+			return fleamarket.NewService(repo, chars, depots, tradetest.FleaMarket(), fleamarket.WithInventoryRepository(nil))
+		},
+		"item definitions": func() (*fleamarket.Service, error) {
+			return fleamarket.NewService(repo, chars, depots, tradetest.FleaMarket(), fleamarket.WithItemDefinitionProvider(nil))
+		},
+	} {
+		if _, err := build(); !errors.Is(err, fleamarket.ErrNilDependency) {
+			t.Errorf("without %s: err = %v, want %v", name, err, fleamarket.ErrNilDependency)
+		}
 	}
 }
 
@@ -314,7 +339,7 @@ func TestFleaMarketService_CreateListing(t *testing.T) {
 	depotRepo := newMockDepotRepo()
 	itemDefs := &mockItemDefs{}
 
-	svc, err := fleamarket.NewService(repo, charRepo, depotRepo, fleamarket.WithTransactionProvider(txtest.Passthrough{}), fleamarket.WithItemDefinitionProvider(itemDefs))
+	svc, err := fleamarket.NewService(repo, charRepo, depotRepo, tradetest.FleaMarket(), fleamarket.WithTransactionProvider(txtest.Passthrough{}), fleamarket.WithItemDefinitionProvider(itemDefs))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -392,7 +417,7 @@ func TestFleaMarketService_CreateListing_CollectionDiscovery(t *testing.T) {
 	svc, err := fleamarket.NewService(
 		repo,
 		charRepo,
-		depotRepo,
+		depotRepo, tradetest.FleaMarket(),
 		fleamarket.WithTransactionProvider(txtest.Passthrough{}),
 		fleamarket.WithInventoryRepository(invRepo),
 		fleamarket.WithItemDefinitionProvider(itemDefs),
@@ -488,7 +513,7 @@ func TestFleaMarketService_CreateListing_CollectionDiscovery(t *testing.T) {
 	}
 
 	// 3. Verify nil collection recorder functions cleanly
-	svcNilRecorder, err := fleamarket.NewService(repo, charRepo, depotRepo, fleamarket.WithTransactionProvider(txtest.Passthrough{}), fleamarket.WithInventoryRepository(invRepo), fleamarket.WithItemDefinitionProvider(itemDefs))
+	svcNilRecorder, err := fleamarket.NewService(repo, charRepo, depotRepo, tradetest.FleaMarket(), fleamarket.WithTransactionProvider(txtest.Passthrough{}), fleamarket.WithInventoryRepository(invRepo), fleamarket.WithItemDefinitionProvider(itemDefs))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -523,7 +548,7 @@ func TestFleaMarketService_OverFleaCapacity(t *testing.T) {
 	depotRepo := newMockDepotRepo()
 	itemDefs := &mockItemDefs{}
 
-	svc, err := fleamarket.NewService(repo, charRepo, depotRepo, fleamarket.WithTransactionProvider(txtest.Passthrough{}), fleamarket.WithItemDefinitionProvider(itemDefs))
+	svc, err := fleamarket.NewService(repo, charRepo, depotRepo, tradetest.FleaMarket(), fleamarket.WithTransactionProvider(txtest.Passthrough{}), fleamarket.WithItemDefinitionProvider(itemDefs))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -588,7 +613,7 @@ func TestFleaMarketService_ServerCeiling(t *testing.T) {
 	depotRepo := newMockDepotRepo()
 	itemDefs := &mockItemDefs{}
 
-	svc, err := fleamarket.NewService(repo, charRepo, depotRepo, fleamarket.WithTransactionProvider(txtest.Passthrough{}), fleamarket.WithItemDefinitionProvider(itemDefs))
+	svc, err := fleamarket.NewService(repo, charRepo, depotRepo, tradetest.FleaMarket(), fleamarket.WithTransactionProvider(txtest.Passthrough{}), fleamarket.WithItemDefinitionProvider(itemDefs))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -631,7 +656,7 @@ func TestFleaMarketService_PersonalCapCheckedBeforeServerCap(t *testing.T) {
 	repo := newMockFleaMarketRepo()
 	charRepo := newMockCharRepo()
 	depotRepo := newMockDepotRepo()
-	svc, err := fleamarket.NewService(repo, charRepo, depotRepo, fleamarket.WithTransactionProvider(txtest.Passthrough{}), fleamarket.WithItemDefinitionProvider(&mockItemDefs{}))
+	svc, err := fleamarket.NewService(repo, charRepo, depotRepo, tradetest.FleaMarket(), fleamarket.WithTransactionProvider(txtest.Passthrough{}), fleamarket.WithItemDefinitionProvider(&mockItemDefs{}))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -677,7 +702,7 @@ func TestFleaMarketService_ListingNumbersReuseTheLowestFree(t *testing.T) {
 	repo := newMockFleaMarketRepo()
 	charRepo := newMockCharRepo()
 	depotRepo := newMockDepotRepo()
-	svc, err := fleamarket.NewService(repo, charRepo, depotRepo, fleamarket.WithTransactionProvider(txtest.Passthrough{}), fleamarket.WithItemDefinitionProvider(&mockItemDefs{}))
+	svc, err := fleamarket.NewService(repo, charRepo, depotRepo, tradetest.FleaMarket(), fleamarket.WithTransactionProvider(txtest.Passthrough{}), fleamarket.WithItemDefinitionProvider(&mockItemDefs{}))
 	if err != nil {
 		t.Fatal(err)
 	}

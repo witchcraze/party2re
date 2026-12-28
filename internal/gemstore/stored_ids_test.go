@@ -9,6 +9,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/gemstore"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -23,7 +24,7 @@ func gemStoreWith(t *testing.T, boxes *mockGemBoxRepo, depots *mockDepotRepo, op
 	for _, id := range []string{"hero", "friend"} {
 		chars.characters[id] = corecharacter.Character{ID: id, PlayerID: id, Name: id, Money: 1000}
 	}
-	svc, err := gemstore.NewService(catalog, chars, append([]gemstore.Option{
+	svc, err := gemstore.NewService(catalog, chars, append([]gemstore.Option{tradetest.GemStore()}, append([]gemstore.Option{
 		gemstore.WithTransactionProvider(txtest.Passthrough{}),
 		testGemStoreRunner(t, chars, txtest.Passthrough{}),
 		gemstore.WithGemBoxRepository(boxes),
@@ -33,7 +34,7 @@ func gemStoreWith(t *testing.T, boxes *mockGemBoxRepo, depots *mockDepotRepo, op
 			"decoy-gem": {ID: "decoy-gem", Name: "攻撃の宝珠Ⅰ"},
 			"decoy-orb": {ID: "decoy-orb", Name: "光る宝珠"},
 		}}),
-	}, opts...)...)
+	}, opts...)...)...)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -98,9 +98,6 @@ func NewService(
 	catalog *Catalog,
 	opts ...ServiceOption,
 ) (*Service, error) {
-	if characterRepo == nil || inventoryRepo == nil || blackMarketRepo == nil || catalog == nil {
-		return nil, ErrNilDependency
-	}
 
 	svc := &Service{
 		characterRepo:   characterRepo,
@@ -113,7 +110,8 @@ func NewService(
 		opt(svc)
 	}
 
-	if svc.txProvider == nil {
+	if svc.characterRepo == nil || svc.inventoryRepo == nil || svc.blackMarketRepo == nil || svc.catalog == nil ||
+		svc.depotRepo == nil || svc.equipRepo == nil || svc.itemDefs == nil || svc.txProvider == nil {
 		return nil, ErrNilDependency
 	}
 	return svc, nil
@@ -145,12 +143,10 @@ func (s *Service) GetStatus(ctx context.Context, characterID string) (*Status, e
 	}
 
 	points := CharacterPoints{CharacterID: characterID, RarePoints: 0, URarePoints: 0}
-	if s.blackMarketRepo != nil {
-		if pts, err := s.blackMarketRepo.GetCharacterPoints(ctx, characterID); err == nil {
-			points = pts
-		} else if !errors.Is(err, sql.ErrNoRows) {
-			return nil, err
-		}
+	if pts, err := s.blackMarketRepo.GetCharacterPoints(ctx, characterID); err == nil {
+		points = pts
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
 	}
 
 	prizes := s.catalog.RegularPrizes()
@@ -159,16 +155,14 @@ func (s *Service) GetStatus(ctx context.Context, characterID string) (*Status, e
 	if points.URarePoints > 0 {
 		uPrizes = s.catalog.UPrizes()
 	}
-	if s.itemDefs != nil {
-		for i := range prizes {
-			if def, err := s.itemDefs.FindByID(prizes[i].ItemDefinitionID); err == nil && def.Name != "" {
-				prizes[i].Name = def.Name
-			}
+	for i := range prizes {
+		if def, err := s.itemDefs.FindByID(prizes[i].ItemDefinitionID); err == nil && def.Name != "" {
+			prizes[i].Name = def.Name
 		}
-		for i := range uPrizes {
-			if def, err := s.itemDefs.FindByID(uPrizes[i].ItemDefinitionID); err == nil && def.Name != "" {
-				uPrizes[i].Name = def.Name
-			}
+	}
+	for i := range uPrizes {
+		if def, err := s.itemDefs.FindByID(uPrizes[i].ItemDefinitionID); err == nil && def.Name != "" {
+			uPrizes[i].Name = def.Name
 		}
 	}
 
@@ -197,14 +191,12 @@ func (s *Service) sacrificeCandidates(ctx context.Context, characterID string) (
 		return nil, err
 	}
 	equipped := map[string]bool{}
-	if s.equipRepo != nil {
-		eq, err := s.equipRepo.FindByCharacterID(ctx, characterID)
-		if err != nil {
-			return nil, err
-		}
-		for _, instanceID := range eq.Slots {
-			equipped[instanceID] = true
-		}
+	eq, err := s.equipRepo.FindByCharacterID(ctx, characterID)
+	if err != nil {
+		return nil, err
+	}
+	for _, instanceID := range eq.Slots {
+		equipped[instanceID] = true
 	}
 	held, candidates := []SacrificeCandidate{}, []SacrificeCandidate{}
 	add := func(source string, items []coreitem.Instance) {
@@ -214,10 +206,8 @@ func (s *Service) sacrificeCandidates(ctx context.Context, characterID string) (
 				continue
 			}
 			name := it.DefinitionID
-			if s.itemDefs != nil {
-				if def, err := s.itemDefs.FindByID(it.DefinitionID); err == nil && def.Name != "" {
-					name = def.Name
-				}
+			if def, err := s.itemDefs.FindByID(it.DefinitionID); err == nil && def.Name != "" {
+				name = def.Name
 			}
 			candidate := SacrificeCandidate{
 				ItemInstanceID: it.ID, ItemDefinitionID: it.DefinitionID, ItemName: name, Source: source,
@@ -232,13 +222,11 @@ func (s *Service) sacrificeCandidates(ctx context.Context, characterID string) (
 		}
 	}
 	add(SourceInventory, inv.Items)
-	if s.depotRepo != nil {
-		dep, err := s.depotRepo.FindByCharacterID(ctx, characterID)
-		if err != nil && !errors.Is(err, depot.ErrNotFound) {
-			return nil, err
-		}
-		add(SourceDepot, dep.Items)
+	dep, err := s.depotRepo.FindByCharacterID(ctx, characterID)
+	if err != nil && !errors.Is(err, depot.ErrNotFound) {
+		return nil, err
 	}
+	add(SourceDepot, dep.Items)
 	return append(held, candidates...), nil
 }
 
@@ -274,21 +262,15 @@ func (s *Service) SacrificeItem(ctx context.Context, characterID string, itemIns
 			return err
 		}
 
-		var eq coreequipment.Equipment
-		if s.equipRepo != nil {
-			if eq, err = s.equipRepo.FindByCharacterIDForUpdate(txCtx, characterID); err != nil {
-				return err
-			}
+		eq, err := s.equipRepo.FindByCharacterIDForUpdate(txCtx, characterID)
+		if err != nil {
+			return err
 		}
 
 		// 3. Lock depot (Tier 5)
-		var dep depot.Depot
-		if s.depotRepo != nil {
-			var depErr error
-			dep, depErr = depot.FindOrCreate(txCtx, s.depotRepo, char)
-			if depErr != nil {
-				return depErr
-			}
+		dep, err := depot.FindOrCreate(txCtx, s.depotRepo, char)
+		if err != nil {
+			return err
 		}
 
 		resolved, err := depot.ResolveItem(&inv, &dep, depot.QueryByInstanceID(itemInstanceID), depot.PriorityInventoryFirst)
@@ -304,7 +286,7 @@ func (s *Service) SacrificeItem(ctx context.Context, characterID string, itemIns
 		}
 
 		// equipment_slots references inventory_items: unlink before the row is deleted.
-		if s.equipRepo != nil && resolved.Location == depot.LocationInventory {
+		if resolved.Location == depot.LocationInventory {
 			detached, err := eq.Detach(&char, itemInstanceID)
 			if err != nil {
 				return err
@@ -330,29 +312,23 @@ func (s *Service) SacrificeItem(ctx context.Context, characterID string, itemIns
 
 		// 4. Lock and update points (Tier 8)
 		points := CharacterPoints{CharacterID: characterID, RarePoints: 0, URarePoints: 0}
-		if s.blackMarketRepo != nil {
-			pts, err := s.blackMarketRepo.GetCharacterPointsForUpdate(txCtx, characterID)
-			if err == nil {
-				points = pts
-			} else if !errors.Is(err, sql.ErrNoRows) {
-				return err
-			}
+		pts, err := s.blackMarketRepo.GetCharacterPointsForUpdate(txCtx, characterID)
+		if err == nil {
+			points = pts
+		} else if !errors.Is(err, sql.ErrNoRows) {
+			return err
 		}
 
 		points.RarePoints += yield.RarePoints
 		points.URarePoints += yield.URarePoints
 
-		if s.blackMarketRepo != nil {
-			if err := s.blackMarketRepo.SaveCharacterPoints(txCtx, points); err != nil {
-				return err
-			}
+		if err := s.blackMarketRepo.SaveCharacterPoints(txCtx, points); err != nil {
+			return err
 		}
 
 		itemName := targetDefID
-		if s.itemDefs != nil {
-			if def, err := s.itemDefs.FindByID(targetDefID); err == nil && def.Name != "" {
-				itemName = def.Name
-			}
+		if def, err := s.itemDefs.FindByID(targetDefID); err == nil && def.Name != "" {
+			itemName = def.Name
 		}
 
 		result = &SacrificeResult{
@@ -388,10 +364,6 @@ func (s *Service) TradePrize(ctx context.Context, characterID string, prizeID st
 		return nil, ErrPrizeNotFound
 	}
 
-	if s.depotRepo == nil {
-		return nil, ErrDepotNotConfigured
-	}
-
 	var result *TradeResult
 
 	operation := func(txCtx context.Context) error {
@@ -415,13 +387,11 @@ func (s *Service) TradePrize(ctx context.Context, characterID string, prizeID st
 
 		// 3. Lock and check points (Tier 8)
 		points := CharacterPoints{CharacterID: characterID, RarePoints: 0, URarePoints: 0}
-		if s.blackMarketRepo != nil {
-			pts, err := s.blackMarketRepo.GetCharacterPointsForUpdate(txCtx, characterID)
-			if err == nil {
-				points = pts
-			} else if !errors.Is(err, sql.ErrNoRows) {
-				return err
-			}
+		pts, err := s.blackMarketRepo.GetCharacterPointsForUpdate(txCtx, characterID)
+		if err == nil {
+			points = pts
+		} else if !errors.Is(err, sql.ErrNoRows) {
+			return err
 		}
 
 		if prize.IsURare {
@@ -447,17 +417,13 @@ func (s *Service) TradePrize(ctx context.Context, characterID string, prizeID st
 			return err
 		}
 
-		if s.blackMarketRepo != nil {
-			if err := s.blackMarketRepo.SaveCharacterPoints(txCtx, points); err != nil {
-				return err
-			}
+		if err := s.blackMarketRepo.SaveCharacterPoints(txCtx, points); err != nil {
+			return err
 		}
 
 		itemName := prize.Name
-		if s.itemDefs != nil {
-			if def, err := s.itemDefs.FindByID(prize.ItemDefinitionID); err == nil && def.Name != "" {
-				itemName = def.Name
-			}
+		if def, err := s.itemDefs.FindByID(prize.ItemDefinitionID); err == nil && def.Name != "" {
+			itemName = def.Name
 		}
 
 		result = &TradeResult{

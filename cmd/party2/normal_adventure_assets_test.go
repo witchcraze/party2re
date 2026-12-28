@@ -54,9 +54,10 @@ func TestNormalRunAssetMutationProduction(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Exercise the later production Store reconfiguration too.
-	if err := econ.initStore(core, soc.guild, soc.timer, client, storeDelivery{soc.delivery}); err != nil {
+	if err := econ.initStore(core, soc.guild, client, storeDelivery{soc.delivery}); err != nil {
 		t.Fatal(err)
 	}
+	wireTradeHooks(econ, misc)
 	chars := make([]corecharacter.Character, 2)
 	for i := range chars {
 		c, err := database.CreateTestCharacterWithFunds(ctx, db, "Assets_"+id.New()[:8], 10000)

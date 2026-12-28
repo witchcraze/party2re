@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"errors"
 	"slices"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -102,9 +101,6 @@ func (s *Service) BuyItem(ctx context.Context, buyerCharacterID, storeID, saleID
 			return err
 		}
 
-		if s.delivery == nil {
-			return errors.New("store delivery service is required")
-		}
 		sold = sale
 		return s.delivery.HoldPayment(txCtx, sellerChar.ID, buyerChar.Name, sale.Price)
 	})
@@ -194,9 +190,6 @@ func (s *Service) TradeItem(ctx context.Context, buyerCharacterID, storeID, sale
 		toBuyer, err := sale.newItem()
 		if err != nil {
 			return err
-		}
-		if s.delivery == nil {
-			return errors.New("store delivery service is required")
 		}
 
 		return depot.DeliverItems(txCtx, s.depotRepo, func() error {

@@ -42,9 +42,6 @@ type BatchPurchaseResult struct {
 
 // activeHelperItems aborts on a failed helper read, as legacy get_helper_item does.
 func (s *Service) activeHelperItems(ctx context.Context) ([]string, error) {
-	if s.helper == nil {
-		return nil, nil
-	}
 	return s.helper.GetActiveHelperItemIDs(ctx, time.Now())
 }
 
@@ -115,7 +112,7 @@ func (s *Service) PurchaseInShop(ctx context.Context, characterID string, shopTy
 				return fmt.Errorf("%w: %v", economy.ErrInventoryFull, err)
 			}
 
-			if s.equipment != nil && definition.Slot != item.SlotNone {
+			if definition.Slot != item.SlotNone {
 				// Persist the new inventory_items row before equipment_slots references it (FK constraint).
 				if err := s.inventories.Save(tc, tc.Inventory); err != nil {
 					return err
@@ -142,10 +139,8 @@ func (s *Service) PurchaseInShop(ctx context.Context, characterID string, shopTy
 				}
 			}
 
-			if s.recorder != nil {
-				if registered, err = s.recorder.RecordHeldItems(tc, tc.Character.ID, tc.Inventory); err != nil {
-					return err
-				}
+			if registered, err = s.recorder.RecordHeldItems(tc, tc.Character.ID, tc.Inventory); err != nil {
+				return err
 			}
 
 			purchasedInst = newInst
@@ -153,9 +148,6 @@ func (s *Service) PurchaseInShop(ctx context.Context, characterID string, shopTy
 		}
 
 		// Slot occupied: Transfer to Depot (Rank 5)
-		if s.depots == nil {
-			return ErrDepotNotConfigured
-		}
 
 		dep, err := depot.FindOrCreate(tc, s.depots, tc.Character)
 		if err != nil {
@@ -216,9 +208,6 @@ func (s *Service) BatchPurchase(ctx context.Context, characterID string, shopTyp
 			return BatchPurchaseResult{}, ErrInvalidQuantity
 		}
 		totalQuantity += it.Quantity
-	}
-	if s.depots == nil {
-		return BatchPurchaseResult{}, ErrDepotNotConfigured
 	}
 	active, err := s.activeHelperItems(ctx)
 	if err != nil {

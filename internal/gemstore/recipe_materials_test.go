@@ -9,6 +9,7 @@ import (
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/gemstore"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -123,7 +124,7 @@ func TestSynthesizeGem_ItemMaterials(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			svc, err := gemstore.NewService(catalog, charRepo,
+			svc, err := gemstore.NewService(catalog, charRepo, tradetest.GemStore(),
 				gemstore.WithTransactionProvider(txtest.Passthrough{}),
 				testGemStoreRunner(t, charRepo, txtest.Passthrough{}),
 				gemstore.WithDepotRepository(depotRepo),
@@ -169,7 +170,7 @@ func TestSynthesizeGem_RejectsNameAndInstanceIDMatches(t *testing.T) {
 			}
 			depots := depotHolding(char.ID, coreitem.Instance{ID: "item-008", DefinitionID: tc.depotItem, Quantity: 1})
 			provider := &mockItemProvider{items: map[string]coreitem.Definition{"decoy-item": {ID: "decoy-item", Name: "満月草"}}}
-			svc, err := gemstore.NewService(catalog, chars, gemstore.WithTransactionProvider(txtest.Passthrough{}), testGemStoreRunner(t, chars, txtest.Passthrough{}), gemstore.WithDepotRepository(depots),
+			svc, err := gemstore.NewService(catalog, chars, tradetest.GemStore(), gemstore.WithTransactionProvider(txtest.Passthrough{}), testGemStoreRunner(t, chars, txtest.Passthrough{}), gemstore.WithDepotRepository(depots),
 				gemstore.WithGemBoxRepository(boxes), gemstore.WithItemDefinitionProvider(provider))
 			if err != nil {
 				t.Fatal(err)

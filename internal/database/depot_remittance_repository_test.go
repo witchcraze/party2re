@@ -8,6 +8,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/depot"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -49,7 +50,7 @@ func TestDepotRemittancesHoldCollectAndRollBack_Integration(t *testing.T) {
 	RegisterCharacterCleanup(t, db, recipient)
 	service := func(remittances depot.RemittanceRepository) *depot.Service {
 		txProvider := NewTransactionProvider(db)
-		s, err := depot.NewService(depotRepo, charRepo, invRepo, depot.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, txProvider)), depot.WithTransactionProvider(txProvider), depot.WithRemittanceRepository(remittances), depot.WithCharacterNames(charRepo))
+		s, err := depot.NewService(depotRepo, charRepo, invRepo, tradetest.Depot(), depot.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, txProvider)), depot.WithTransactionProvider(txProvider), depot.WithRemittanceRepository(remittances), depot.WithCharacterNames(charRepo))
 		if err != nil {
 			t.Fatal(err)
 		}

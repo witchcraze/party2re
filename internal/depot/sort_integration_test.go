@@ -14,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -72,7 +73,7 @@ func sortDBFixture(t *testing.T, failSave bool) (*depot.Service, corecharacter.C
 		storage = sortFailingPostSave{depots}
 	}
 	txProvider := database.NewTransactionProvider(db)
-	svc, err := depot.NewService(storage, chars, inventories, depot.WithEconomy(txtest.NewEconomy(t, chars, inventories, txProvider)), depot.WithTransactionProvider(txProvider), depot.WithItemDefinitionProvider(catalog))
+	svc, err := depot.NewService(storage, chars, inventories, tradetest.Depot(), depot.WithEconomy(txtest.NewEconomy(t, chars, inventories, txProvider)), depot.WithTransactionProvider(txProvider), depot.WithItemDefinitionProvider(catalog))
 	if err != nil {
 		t.Fatal(err)
 	}

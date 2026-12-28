@@ -12,9 +12,8 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/costume"
 	"github.com/witchcraze/party2re/internal/job"
-	"github.com/witchcraze/party2re/internal/store"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
-	"github.com/witchcraze/party2re/internal/testutil/txtest"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 )
 
 func newWakeTestService(t *testing.T, tm TimerService, chars map[string]corecharacter.Character) (*Service, *mockCharRepo) {
@@ -827,10 +826,8 @@ func TestWake_HookPaused_OwnershipLossDoesNotCorruptSuccessorState(t *testing.T)
 	}
 
 	costumeRepo := costume.NewMemoryCostumeRepository()
-	storeSvc, err := store.NewService(nil, nil, nil, nil, txtest.Passthrough{}, store.WithTransactionRunner(txtest.UnusedRunner{}), store.WithCostumeRepository(costumeRepo), store.WithTimer(tm))
-	if err != nil {
-		t.Fatal(err)
-	}
+	costumeRepo.SetClaimExecutor(tm.ExecuteWithClaim)
+	storeSvc := tradetest.CostumeStore(t, costumeRepo)
 
 	claimResetter := &blockingClaimCostumeResetter{
 		inner:       storeSvc,
@@ -915,10 +912,8 @@ func TestWake_CostumeClearedOnSuccessfulWake_MemoryRepository(t *testing.T) {
 		},
 	}
 	costumeRepo := costume.NewMemoryCostumeRepository()
-	storeSvc, err := store.NewService(nil, nil, nil, nil, txtest.Passthrough{}, store.WithTransactionRunner(txtest.UnusedRunner{}), store.WithCostumeRepository(costumeRepo), store.WithTimer(tm))
-	if err != nil {
-		t.Fatal(err)
-	}
+	costumeRepo.SetClaimExecutor(tm.ExecuteWithClaim)
+	storeSvc := tradetest.CostumeStore(t, costumeRepo)
 
 	svc, err := newHomeTestService(
 		newMockHomeRepo(),
@@ -960,10 +955,7 @@ func TestWake_CostumeRefusesUnsafeDeletionWhenTimerNil(t *testing.T) {
 		},
 	}
 	costumeRepo := costume.NewMemoryCostumeRepository()
-	storeSvc, err := store.NewService(nil, nil, nil, nil, txtest.Passthrough{}, store.WithTransactionRunner(txtest.UnusedRunner{}), store.WithCostumeRepository(costumeRepo)) // timer is nil
-	if err != nil {
-		t.Fatal(err)
-	}
+	storeSvc := tradetest.CostumeStore(t, costumeRepo) // no claim executor
 
 	tm := timertest.NewMemoryService()
 	svc, err := newHomeTestService(
@@ -1024,10 +1016,8 @@ func TestWake_PauseImmediatelyAfterOwnershipVerification_PreservesSuccessorNewCo
 		Icon:        "old",
 	})
 
-	storeSvc, err := store.NewService(nil, nil, nil, nil, txtest.Passthrough{}, store.WithTransactionRunner(txtest.UnusedRunner{}), store.WithCostumeRepository(costumeRepo), store.WithTimer(tm))
-	if err != nil {
-		t.Fatal(err)
-	}
+	costumeRepo.SetClaimExecutor(tm.ExecuteWithClaim)
+	storeSvc := tradetest.CostumeStore(t, costumeRepo)
 
 	hookEntered := make(chan struct{})
 	releaseHook := make(chan struct{})

@@ -30,9 +30,6 @@ func (s *Service) GetEquippedGems(ctx context.Context, characterID string) ([]Re
 		if gemID == "" {
 			continue
 		}
-		if s.gems == nil {
-			return nil, ErrGemDependencies
-		}
 		def, ok := s.gems.FindGemByID(gemID)
 		if !ok {
 			return nil, fmt.Errorf("%w: %q", ErrGemNotFound, gemID)
@@ -49,9 +46,6 @@ func (s *Service) ResolveChoosableGems(box gemstore.GemBox, set *CustomSkill) ([
 	ids := choosableGemIDs(box, set)
 	if len(ids) == 0 {
 		return nil, nil
-	}
-	if s.gems == nil {
-		return nil, ErrGemDependencies
 	}
 	gems := make([]ChoosableGem, 0, len(ids))
 	for _, id := range ids {
@@ -100,9 +94,6 @@ func (s *Service) SetCustomSkill(ctx context.Context, characterID, name, comment
 	}
 	if err := validateText(comment, false); err != nil {
 		return nil, err
-	}
-	if s.gems == nil || s.gemBox == nil {
-		return nil, ErrGemDependencies
 	}
 	var result *CustomSkill
 	run := func(txCtx context.Context) error {

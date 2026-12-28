@@ -11,6 +11,7 @@ import (
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/fleamarket"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -20,7 +21,7 @@ func TestFleaMarketService_PurchaseListing(t *testing.T) {
 	charRepo := newMockCharRepo()
 	depotRepo := newMockDepotRepo()
 	itemDefs := &mockItemDefs{}
-	svc, err := fleamarket.NewService(repo, charRepo, depotRepo, fleamarket.WithTransactionProvider(txtest.Passthrough{}), fleamarket.WithItemDefinitionProvider(itemDefs))
+	svc, err := fleamarket.NewService(repo, charRepo, depotRepo, tradetest.FleaMarket(), fleamarket.WithTransactionProvider(txtest.Passthrough{}), fleamarket.WithItemDefinitionProvider(itemDefs))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +108,7 @@ func TestFleaMarketService_PurchaseListing_DepotFullDeliversOverCapacity(t *test
 	charRepo := newMockCharRepo()
 	depotRepo := newMockDepotRepo()
 	itemDefs := &mockItemDefs{}
-	svc, err := fleamarket.NewService(repo, charRepo, depotRepo, fleamarket.WithTransactionProvider(txtest.Passthrough{}), fleamarket.WithItemDefinitionProvider(itemDefs))
+	svc, err := fleamarket.NewService(repo, charRepo, depotRepo, tradetest.FleaMarket(), fleamarket.WithTransactionProvider(txtest.Passthrough{}), fleamarket.WithItemDefinitionProvider(itemDefs))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +158,7 @@ func TestFleaMarketService_CancelListing(t *testing.T) {
 	charRepo := newMockCharRepo()
 	depotRepo := newMockDepotRepo()
 	itemDefs := &mockItemDefs{}
-	svc, err := fleamarket.NewService(repo, charRepo, depotRepo, fleamarket.WithTransactionProvider(txtest.Passthrough{}), fleamarket.WithItemDefinitionProvider(itemDefs))
+	svc, err := fleamarket.NewService(repo, charRepo, depotRepo, tradetest.FleaMarket(), fleamarket.WithTransactionProvider(txtest.Passthrough{}), fleamarket.WithItemDefinitionProvider(itemDefs))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,7 +222,7 @@ func TestFleaMarketService_CancelListing_DepotFullReturnsOverCapacity(t *testing
 	charRepo := newMockCharRepo()
 	depotRepo := newMockDepotRepo()
 	itemDefs := &mockItemDefs{}
-	svc, err := fleamarket.NewService(repo, charRepo, depotRepo, fleamarket.WithTransactionProvider(txtest.Passthrough{}), fleamarket.WithItemDefinitionProvider(itemDefs))
+	svc, err := fleamarket.NewService(repo, charRepo, depotRepo, tradetest.FleaMarket(), fleamarket.WithTransactionProvider(txtest.Passthrough{}), fleamarket.WithItemDefinitionProvider(itemDefs))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -267,7 +268,7 @@ func TestFleaMarketService_QueriesAndPagination(t *testing.T) {
 	charRepo := newMockCharRepo()
 	depotRepo := newMockDepotRepo()
 	itemDefs := &mockItemDefs{}
-	svc, err := fleamarket.NewService(repo, charRepo, depotRepo, fleamarket.WithTransactionProvider(txtest.Passthrough{}), fleamarket.WithItemDefinitionProvider(itemDefs))
+	svc, err := fleamarket.NewService(repo, charRepo, depotRepo, tradetest.FleaMarket(), fleamarket.WithTransactionProvider(txtest.Passthrough{}), fleamarket.WithItemDefinitionProvider(itemDefs))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -331,7 +332,7 @@ func TestFleaMarketService_PurchaseListing_HighJobLevel_ExceedsInitialCapacity(t
 	charRepo := newMockCharRepo()
 	depotRepo := newMockDepotRepo()
 	itemDefs := &mockItemDefs{}
-	svc, err := fleamarket.NewService(repo, charRepo, depotRepo, fleamarket.WithTransactionProvider(txtest.Passthrough{}), fleamarket.WithItemDefinitionProvider(itemDefs))
+	svc, err := fleamarket.NewService(repo, charRepo, depotRepo, tradetest.FleaMarket(), fleamarket.WithTransactionProvider(txtest.Passthrough{}), fleamarket.WithItemDefinitionProvider(itemDefs))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -434,7 +435,7 @@ func TestFleaMarketService_PurchaseListing_NoBuyerDepot_FindOrCreate(t *testing.
 	sdr := &strictDepotRepo{depots: make(map[string]depot.Depot)}
 	sdr.depots[sellerID] = sellerDepot
 
-	svc2, err := fleamarket.NewService(repo, charRepo, sdr,
+	svc2, err := fleamarket.NewService(repo, charRepo, sdr, tradetest.FleaMarket(),
 		fleamarket.WithTransactionProvider(txtest.Passthrough{}),
 		fleamarket.WithItemDefinitionProvider(itemDefs),
 		fleamarket.WithPaymentHolder(&mockPaymentHolder{}),
@@ -493,7 +494,7 @@ func TestFleaMarketService_CancelListing_HighJobLevel_ExceedsInitialCapacity(t *
 	charRepo := newMockCharRepo()
 	depotRepo := newMockDepotRepo()
 	itemDefs := &mockItemDefs{}
-	svc, err := fleamarket.NewService(repo, charRepo, depotRepo, fleamarket.WithTransactionProvider(txtest.Passthrough{}), fleamarket.WithItemDefinitionProvider(itemDefs))
+	svc, err := fleamarket.NewService(repo, charRepo, depotRepo, tradetest.FleaMarket(), fleamarket.WithTransactionProvider(txtest.Passthrough{}), fleamarket.WithItemDefinitionProvider(itemDefs))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -575,7 +576,7 @@ func TestFleaMarketService_PurchaseListing_AtWalletCap(t *testing.T) {
 	depotRepo := newMockDepotRepo()
 	payments := &mockPaymentHolder{}
 
-	svc, err := fleamarket.NewService(repo, charRepo, depotRepo,
+	svc, err := fleamarket.NewService(repo, charRepo, depotRepo, tradetest.FleaMarket(),
 		fleamarket.WithTransactionProvider(txtest.Passthrough{}),
 		fleamarket.WithItemDefinitionProvider(&mockItemDefs{}),
 		fleamarket.WithPaymentHolder(payments),
@@ -625,7 +626,7 @@ func TestFleaMarketService_PurchaseListing_PaymentHoldFailureRollsBack(t *testin
 	holdErr := errors.New("remittance failure")
 	payments := &mockPaymentHolder{err: holdErr}
 
-	svc, _ := fleamarket.NewService(repo, charRepo, depotRepo,
+	svc, _ := fleamarket.NewService(repo, charRepo, depotRepo, tradetest.FleaMarket(),
 		fleamarket.WithTransactionProvider(tx),
 		fleamarket.WithItemDefinitionProvider(&mockItemDefs{}),
 		fleamarket.WithPaymentHolder(payments),

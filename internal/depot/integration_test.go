@@ -18,6 +18,7 @@ import (
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -49,7 +50,7 @@ func TestDepotLifecycle_Integration(t *testing.T) {
 		t.Fatal(err)
 	}
 	txProvider := database.NewTransactionProvider(db)
-	depotService, err := depot.NewService(depotRepo, charRepo, invRepo, depot.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, txProvider)), depot.WithTransactionProvider(txProvider), depot.WithItemDefinitionProvider(catalog))
+	depotService, err := depot.NewService(depotRepo, charRepo, invRepo, tradetest.Depot(), depot.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, txProvider)), depot.WithTransactionProvider(txProvider), depot.WithItemDefinitionProvider(catalog))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +168,7 @@ func TestDepotStackWithdrawRollbackAndConcurrent_Integration(t *testing.T) {
 		t.Fatal(err)
 	}
 	colSvc.SetLegendInductor(inductor)
-	svc, err := depot.NewService(depotRepo, charRepo, invRepo,
+	svc, err := depot.NewService(depotRepo, charRepo, invRepo, tradetest.Depot(),
 		depot.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, txProvider)),
 		depot.WithTransactionProvider(txProvider),
 		depot.WithItemDefinitionProvider(catalog),
@@ -249,7 +250,7 @@ func TestConcurrentDepotExpansion(t *testing.T) {
 	database.RegisterCharacterCleanup(t, db, char)
 
 	txProvider := database.NewTransactionProvider(db)
-	depotService, err := depot.NewService(depotRepo, charRepo, invRepo, depot.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, txProvider)), depot.WithTransactionProvider(txProvider))
+	depotService, err := depot.NewService(depotRepo, charRepo, invRepo, tradetest.Depot(), depot.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, txProvider)), depot.WithTransactionProvider(txProvider))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -333,7 +334,7 @@ func TestDepotIntegration_MandatoryInductionRollback(t *testing.T) {
 	}
 	colSvc.SetLegendInductor(inductor)
 
-	depotService, err := depot.NewService(depotRepo, charRepo, invRepo,
+	depotService, err := depot.NewService(depotRepo, charRepo, invRepo, tradetest.Depot(),
 		depot.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, txProvider)),
 		depot.WithTransactionProvider(txProvider),
 		depot.WithItemDefinitionProvider(catalog),
@@ -465,7 +466,7 @@ func expansionDBFixture(t *testing.T, count, funds int, failSave bool) (*depot.S
 		storage = failingDepotSave{depots}
 	}
 	txProvider := database.NewTransactionProvider(db)
-	svc, err := depot.NewService(storage, chars, inventories, depot.WithEconomy(txtest.NewEconomy(t, chars, inventories, txProvider)), depot.WithTransactionProvider(txProvider))
+	svc, err := depot.NewService(storage, chars, inventories, tradetest.Depot(), depot.WithEconomy(txtest.NewEconomy(t, chars, inventories, txProvider)), depot.WithTransactionProvider(txProvider))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -529,6 +530,7 @@ func TestDepotExpansionPersistenceAndRollback_Integration(t *testing.T) {
 			if tc.count >= 0 && !reflect.DeepEqual(dep.Items, []item.Instance{storedItem}) {
 				t.Fatalf("expansion changed stored assets: %+v", dep.Items)
 			}
+			got.ItemDefs = nil // not stored
 			if tc.wantErr == nil && !tc.failSave && !reflect.DeepEqual(got, dep) {
 				t.Fatalf("returned depot mismatch: got=%+v persisted=%+v", got, dep)
 			}
@@ -635,7 +637,7 @@ func TestSendMoneyAndItemToSelf_Integration(t *testing.T) {
 
 	txProvider := database.NewTransactionProvider(db)
 	svc, err := depot.NewService(
-		depotRepo, charRepo, invRepo,
+		depotRepo, charRepo, invRepo, tradetest.Depot(),
 		depot.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, txProvider)),
 		depot.WithTransactionProvider(txProvider),
 		depot.WithItemDefinitionProvider(catalog),
@@ -732,7 +734,7 @@ func TestSendToSelfConcurrentWithPeer_Integration(t *testing.T) {
 	}
 	txProvider := database.NewTransactionProvider(db)
 	svc, err := depot.NewService(
-		depotRepo, charRepo, invRepo,
+		depotRepo, charRepo, invRepo, tradetest.Depot(),
 		depot.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, txProvider)),
 		depot.WithTransactionProvider(txProvider),
 		depot.WithRemittanceRepository(depotRepo),

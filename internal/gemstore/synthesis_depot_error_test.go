@@ -9,6 +9,7 @@ import (
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/gemstore"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -69,7 +70,7 @@ func TestSynthesizeGem_DepotReadFailure_PropagationAndNoMutation(t *testing.T) {
 
 		svc, err := gemstore.NewService(
 			catalog,
-			charRepo,
+			charRepo, tradetest.GemStore(),
 			gemstore.WithTransactionProvider(txtest.Passthrough{}),
 			testGemStoreRunner(t, charRepo, txtest.Passthrough{}),
 			gemstore.WithDepotRepository(depotRepo),
@@ -113,7 +114,7 @@ func TestSynthesizeGem_DepotReadFailure_PropagationAndNoMutation(t *testing.T) {
 
 		svc, err := gemstore.NewService(
 			catalog,
-			charRepo,
+			charRepo, tradetest.GemStore(),
 			gemstore.WithTransactionProvider(txtest.Passthrough{}),
 			testGemStoreRunner(t, charRepo, txtest.Passthrough{}),
 			gemstore.WithDepotRepository(depotRepo),
@@ -159,7 +160,7 @@ func TestSynthesizeGem_DepotReadFailure_PropagationAndNoMutation(t *testing.T) {
 
 		svc, err := gemstore.NewService(
 			catalog,
-			charRepo,
+			charRepo, tradetest.GemStore(),
 			gemstore.WithTransactionProvider(txtest.Passthrough{}),
 			testGemStoreRunner(t, charRepo, txtest.Passthrough{}),
 			gemstore.WithDepotRepository(depotRepo),
@@ -197,7 +198,7 @@ func TestSynthesizeGem_DepotReadFailure_PropagationAndNoMutation(t *testing.T) {
 
 		svc, err := gemstore.NewService(
 			catalog,
-			charRepo,
+			charRepo, tradetest.GemStore(),
 			gemstore.WithTransactionProvider(txtest.Passthrough{}),
 			testGemStoreRunner(t, charRepo, txtest.Passthrough{}),
 			gemstore.WithDepotRepository(depotRepo),
@@ -231,7 +232,7 @@ func TestSynthesizeGem_DepotReadFailure_PropagationAndNoMutation(t *testing.T) {
 
 		svc, err := gemstore.NewService(
 			catalog,
-			charRepo,
+			charRepo, tradetest.GemStore(),
 			gemstore.WithTransactionProvider(txtest.Passthrough{}),
 			testGemStoreRunner(t, charRepo, txtest.Passthrough{}),
 			gemstore.WithDepotRepository(depotRepo),
@@ -274,7 +275,7 @@ func TestAppraiseItem_DepotReadFailure_PropagationAndNoMutation(t *testing.T) {
 
 		svc, err := gemstore.NewService(
 			catalog,
-			charRepo,
+			charRepo, tradetest.GemStore(),
 			gemstore.WithTransactionProvider(txtest.Passthrough{}),
 			testGemStoreRunner(t, charRepo, txtest.Passthrough{}),
 			gemstore.WithDepotRepository(depotRepo),
@@ -313,7 +314,7 @@ func TestAppraiseItem_DepotReadFailure_PropagationAndNoMutation(t *testing.T) {
 
 		svc, err := gemstore.NewService(
 			catalog,
-			charRepo,
+			charRepo, tradetest.GemStore(),
 			gemstore.WithTransactionProvider(txtest.Passthrough{}),
 			testGemStoreRunner(t, charRepo, txtest.Passthrough{}),
 			gemstore.WithDepotRepository(depotRepo),
@@ -354,7 +355,7 @@ func TestAppraiseItem_DepotReadFailure_PropagationAndNoMutation(t *testing.T) {
 
 		svc, err := gemstore.NewService(
 			catalog,
-			charRepo,
+			charRepo, tradetest.GemStore(),
 			gemstore.WithTransactionProvider(txtest.Passthrough{}),
 			testGemStoreRunner(t, charRepo, txtest.Passthrough{}),
 			gemstore.WithDepotRepository(depotRepo),
@@ -385,7 +386,7 @@ func TestAppraiseItem_DepotReadFailure_PropagationAndNoMutation(t *testing.T) {
 
 		svc, err := gemstore.NewService(
 			catalog,
-			charRepo,
+			charRepo, tradetest.GemStore(),
 			gemstore.WithTransactionProvider(txtest.Passthrough{}),
 			testGemStoreRunner(t, charRepo, txtest.Passthrough{}),
 			gemstore.WithDepotRepository(depotRepo),
@@ -422,7 +423,7 @@ func TestAppraiseItem_DepotReadFailure_PropagationAndNoMutation(t *testing.T) {
 
 		svc, err := gemstore.NewService(
 			catalog,
-			charRepo,
+			charRepo, tradetest.GemStore(),
 			gemstore.WithTransactionProvider(txtest.Passthrough{}),
 			testGemStoreRunner(t, charRepo, txtest.Passthrough{}),
 			gemstore.WithDepotRepository(depotRepo),

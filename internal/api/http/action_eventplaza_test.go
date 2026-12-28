@@ -161,7 +161,6 @@ func TestEventPlazaBuyErrors(t *testing.T) {
 		{eventplaza.ErrInsufficientGold, "EVENTPLAZA_INSUFFICIENT_GOLD", "Insufficient gold.", 409},
 		{eventplaza.ErrCharacterNotFound, "CHARACTER_NOT_FOUND", "", 404},
 		{corecharacter.ErrNotFound, "CHARACTER_NOT_FOUND", "", 404},
-		{eventplaza.ErrDepotNotConfigured, "EXECUTION_FAILED", "", 500},
 		{errors.New("storage"), "EXECUTION_FAILED", "", 500},
 	} {
 		t.Run(tc.code, func(t *testing.T) {

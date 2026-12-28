@@ -27,7 +27,6 @@ var (
 	ErrItemUnavailableInHelperQuest = errors.New("item is temporarily unavailable due to active helper request")
 	ErrInsufficientFunds            = errors.New("insufficient funds to purchase secret shop item")
 	ErrPriceOverflow                = economy.ErrGoldOverflow
-	ErrDepotNotConfigured           = errors.New("depot repository not configured")
 )
 
 type CharacterRepository interface {
@@ -106,6 +105,12 @@ func NewService(
 	for _, opt := range opts {
 		opt(s)
 	}
+	if s.helperFilter == nil {
+		return nil, fmt.Errorf("%w: helper filter", ErrNilDependency)
+	}
+	if s.depotRepo == nil {
+		return nil, fmt.Errorf("%w: depot repository", ErrNilDependency)
+	}
 	eco, err := economy.NewService(characterRepo, inventoryRepo, economy.WithTransactionProvider(s.txProvider))
 	if err != nil {
 		return nil, err
@@ -174,13 +179,9 @@ func (s *Service) HasItem(ctx context.Context, characterID, itemID string) (bool
 }
 
 func (s *Service) getAvailableItems(ctx context.Context) ([]Item, error) {
-	var activeHelperItemIDs []string
-	if s.helperFilter != nil {
-		ids, err := s.helperFilter.GetActiveHelperItemIDs(ctx)
-		if err != nil {
-			return nil, err
-		}
-		activeHelperItemIDs = ids
+	activeHelperItemIDs, err := s.helperFilter.GetActiveHelperItemIDs(ctx)
+	if err != nil {
+		return nil, err
 	}
 
 	items := s.catalog.Items()

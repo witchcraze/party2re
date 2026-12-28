@@ -157,10 +157,21 @@ func setupTestService(t *testing.T) (*Service, *mockCharRepo, *mockInvRepo, *moc
 	return svc, charRepo, invRepo, depotRepo, altarRepo, collector
 }
 
-func TestNewServiceNilDependencies(t *testing.T) {
-	_, err := NewService(nil, nil, nil, nil, nil, nil)
-	if !errors.Is(err, ErrNilDependency) {
-		t.Fatalf("expected ErrNilDependency, got %v", err)
+func TestNewServiceRequiresDependencies(t *testing.T) {
+	base, _, _, _, _, _ := setupTestService(t)
+	for name, drop := range map[string]Option{
+		"characters":       func(s *Service) { s.chars = nil },
+		"inventories":      func(s *Service) { s.invs = nil },
+		"depots":           func(s *Service) { s.depots = nil },
+		"altars":           func(s *Service) { s.altars = nil },
+		"item definitions": func(s *Service) { s.itemDefs = nil },
+		"transactions":     func(s *Service) { s.txProvider = nil },
+		"collection":       WithCollectionRecorder(nil),
+	} {
+		_, err := NewService(base.chars, base.invs, base.depots, base.altars, base.itemDefs, base.txProvider, WithCollectionRecorder(base.collector), drop)
+		if !errors.Is(err, ErrNilDependency) {
+			t.Errorf("without %s: err = %v, want %v", name, err, ErrNilDependency)
+		}
 	}
 }
 

@@ -143,14 +143,8 @@ func SaveConsumptionResult(
 ) error {
 	switch res.Location {
 	case LocationInventory:
-		if invRepo == nil {
-			return errors.New("inventory repository is nil")
-		}
 		return invRepo.Save(ctx, inv)
 	case LocationDepot:
-		if depotRepo == nil {
-			return errors.New("depot repository is nil")
-		}
 		return depotRepo.Save(ctx, dep)
 	default:
 		return fmt.Errorf("invalid storage location: %q", res.Location)

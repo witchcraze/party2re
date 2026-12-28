@@ -17,13 +17,13 @@ func TestVisitorsAndCrowdSelectTheMerchant(t *testing.T) {
 	for count, want := range map[int]int{4: 0, 9: 0, 10: 1, 19: 1, 20: 2, 29: 2, 30: 3} {
 		t.Run(fmt.Sprint(count), func(t *testing.T) {
 			store := newMockSortedSetStore()
-			tracker := NewValkeyPresenceTracker(store.Client())
+			tracker := newTestTracker(t, store.Client())
 			// One of the four crowd rows has expired: it still counts but is not shown.
 			if err := tracker.AppendCrowd(ctx, []Presence{{"a", now}, {"b", now}, {"c", now}, {"gone", now.Add(-time.Hour)}}); err != nil {
 				t.Fatal(err)
 			}
 			visitors := func(context.Context) (int, error) { return count - 4, nil }
-			svc, err := NewService(tracker, visitors, newMemoryCharacterRepo(), newMemoryInventoryRepo(), WithClock(&mockClock{now: now}), WithTransactionProvider(noopTxProvider{}))
+			svc, err := NewService(tracker, visitors, newMemoryCharacterRepo(), newMemoryInventoryRepo(), withStubs, WithClock(&mockClock{now: now}), WithTransactionProvider(noopTxProvider{}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -54,8 +54,8 @@ func TestVisitorsAndCrowdSelectTheMerchant(t *testing.T) {
 func TestVisitorCountFailure(t *testing.T) {
 	down := errors.New("down")
 	store := newMockSortedSetStore()
-	svc, err := NewService(NewValkeyPresenceTracker(store.Client()), func(context.Context) (int, error) { return 0, down },
-		newMemoryCharacterRepo(), newMemoryInventoryRepo(), WithTransactionProvider(noopTxProvider{}))
+	svc, err := NewService(newTestTracker(t, store.Client()), func(context.Context) (int, error) { return 0, down },
+		newMemoryCharacterRepo(), newMemoryInventoryRepo(), withStubs, WithTransactionProvider(noopTxProvider{}))
 	if err != nil {
 		t.Fatal(err)
 	}

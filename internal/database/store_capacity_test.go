@@ -12,6 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/store"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -78,7 +79,7 @@ func TestStoreTownCapacitySerializesBuilders(t *testing.T) {
 	}
 	rendezvous := &townCountRendezvous{StoreRepository: repo, both: make(chan struct{})}
 	gp := &guildPointLog{awarded: map[string]int{}}
-	svc, err := store.NewService(rendezvous, chars, depots, items, database.NewTransactionProvider(db), store.WithTransactionRunner(txtest.UnusedRunner{}), store.WithGuildPoints(gp))
+	svc, err := store.NewService(rendezvous, chars, depots, items, database.NewTransactionProvider(db), tradetest.Store(), store.WithTransactionRunner(txtest.UnusedRunner{}), store.WithGuildPoints(gp))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -8,6 +8,7 @@ import (
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/secretshop"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 )
 
 type failedHelperFilter struct {
@@ -44,7 +45,7 @@ func TestHelperReadFailurePreservesRequestAndTransaction(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Any inventory write or depot access panics: the failed filter must run before asset writes.
-	svc, err := secretshop.NewService(chars, &unwrittenInventory{}, catalog,
+	svc, err := secretshop.NewService(chars, &unwrittenInventory{}, catalog, tradetest.SecretShop(),
 		secretshop.WithHelperFilter(filter), secretshop.WithDepotRepository(&unreadDepot{}),
 		secretshop.WithTransactionProvider(helperFailureTransaction{}))
 	if err != nil {

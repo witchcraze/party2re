@@ -17,6 +17,7 @@ import (
 	"github.com/witchcraze/party2re/internal/secretshop"
 	"github.com/witchcraze/party2re/internal/shop"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -280,7 +281,7 @@ func TestShopSynthesizeHTTPUsesCleanRoomNamesOnly(t *testing.T) {
 	_ = dep.AddItem(mat2)
 	depotStub := &shopDepotStub{dep: dep}
 
-	svc, err := shop.NewService(f, f, shopSceneDefinitions{f}, shop.WithDepotRepository(depotStub), shop.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := shop.NewService(f, f, shopSceneDefinitions{f}, tradetest.Shop(), shop.WithDepotRepository(depotStub), shop.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

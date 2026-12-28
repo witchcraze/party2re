@@ -9,6 +9,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/secretshop"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 )
 
 func TestPurchaseItem_HelperExclusionAndConcurrentRouting_Integration(t *testing.T) {
@@ -52,7 +53,7 @@ func TestPurchaseItem_HelperExclusionAndConcurrentRouting_Integration(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc, err := secretshop.NewService(chars, invs, catalog,
+	svc, err := secretshop.NewService(chars, invs, catalog, tradetest.SecretShop(),
 		secretshop.WithHelperFilter(filter), secretshop.WithDepotRepository(depots),
 		secretshop.WithTransactionProvider(database.NewTransactionProvider(db)))
 	if err != nil {

@@ -12,6 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/shop"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -52,7 +53,7 @@ func TestShopIntegrationPurchaseAndSell(t *testing.T) {
 		t.Fatal(err)
 	}
 	txProvider := database.NewTransactionProvider(db)
-	shopService, err := shop.NewService(charRepo, invRepo, catalog, shop.WithTransactionProvider(txProvider), shop.WithDepotRepository(depotRepo))
+	shopService, err := shop.NewService(charRepo, invRepo, catalog, tradetest.Shop(), shop.WithTransactionProvider(txProvider), shop.WithDepotRepository(depotRepo))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +139,7 @@ func TestConcurrentShopPurchasesPreventOverdraft(t *testing.T) {
 	catalog, _ := item.NewCatalog([]item.Definition{sword})
 
 	depotRepo, _ := database.NewDepotRepository(db)
-	shopService, _ := shop.NewService(charRepo, invRepo, catalog, shop.WithTransactionProvider(txProvider), shop.WithDepotRepository(depotRepo))
+	shopService, _ := shop.NewService(charRepo, invRepo, catalog, tradetest.Shop(), shop.WithTransactionProvider(txProvider), shop.WithDepotRepository(depotRepo))
 
 	// Attempt two concurrent purchases of a 200G (2x retail) item with only 250G total
 	var wg sync.WaitGroup
@@ -197,7 +198,7 @@ func TestConcurrentShopSalesPreventDoubleSpending(t *testing.T) {
 
 	potion := item.Definition{ID: "con_potion", Name: "Con Potion", Price: 100} // sell price = 50
 	catalog, _ := item.NewCatalog([]item.Definition{potion})
-	shopService, _ := shop.NewService(charRepo, invRepo, catalog, shop.WithTransactionProvider(txProvider))
+	shopService, _ := shop.NewService(charRepo, invRepo, catalog, tradetest.Shop(), shop.WithTransactionProvider(txProvider))
 
 	// Setup inventory with 1 potion
 	inv, _ := invRepo.FindByCharacterID(ctx, char.ID)
@@ -293,7 +294,7 @@ func TestShopIntegration_MandatoryInductionRollback(t *testing.T) {
 	}
 	colSvc.SetLegendInductor(inductor)
 
-	shopService, err := shop.NewService(charRepo, invRepo, catalog,
+	shopService, err := shop.NewService(charRepo, invRepo, catalog, tradetest.Shop(),
 		shop.WithTransactionProvider(txProvider),
 		shop.WithDepotRepository(depotRepo),
 		shop.WithCollectionRecorder(colSvc),

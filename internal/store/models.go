@@ -26,6 +26,7 @@ const (
 )
 
 var (
+	ErrNilDependency        = errors.New("store dependency is nil")
 	ErrStoreNotFound        = errors.New("store not found")
 	ErrAlreadyOwnsStore     = errors.New("character already owns a store")
 	ErrTownMaxStoresReached = errors.New("maximum stores reached in this town")

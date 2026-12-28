@@ -12,7 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
-func TestNewServiceRequiresTransactionProvider(t *testing.T) {
+func TestNewServiceRequiresDependencies(t *testing.T) {
 	recipes, err := InitialRecipeCatalog()
 	if err != nil {
 		t.Fatal(err)
@@ -21,8 +21,21 @@ func TestNewServiceRequiresTransactionProvider(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := NewService(newMemoryCharRepo(), newMemoryDepotRepo(), newMemoryAlchemyRepo(), recipes, items); err == nil {
-		t.Fatal("expected NewService without TransactionProvider to fail")
+	chars, depots, repo, tx := newMemoryCharRepo(), newMemoryDepotRepo(), newMemoryAlchemyRepo(), WithTransactionProvider(txtest.Passthrough{})
+	if _, err := NewService(chars, depots, repo, recipes, items, tx); err != nil {
+		t.Fatal(err)
+	}
+	for name, build := range map[string]func() (*Service, error){
+		"characters":   func() (*Service, error) { return NewService(nil, depots, repo, recipes, items, tx) },
+		"depots":       func() (*Service, error) { return NewService(chars, nil, repo, recipes, items, tx) },
+		"repository":   func() (*Service, error) { return NewService(chars, depots, nil, recipes, items, tx) },
+		"recipes":      func() (*Service, error) { return NewService(chars, depots, repo, nil, items, tx) },
+		"items":        func() (*Service, error) { return NewService(chars, depots, repo, recipes, nil, tx) },
+		"transactions": func() (*Service, error) { return NewService(chars, depots, repo, recipes, items) },
+	} {
+		if _, err := build(); err == nil {
+			t.Errorf("accepted a service without %s", name)
+		}
 	}
 }
 
@@ -36,7 +49,7 @@ func TestLearnRecipe_NativeWeaponPoolExhaustion(t *testing.T) {
 		t.Fatal(err)
 	}
 	repo := newMemoryAlchemyRepo()
-	svc, err := NewService(newMemoryCharRepo(), newMemoryDepotRepo(), repo, recipes, items, WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := NewService(newMemoryCharRepo(), newMemoryDepotRepo(), repo, recipes, items, withStubs, WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,7 +197,7 @@ func TestRestoredRecipes_SynthesisAndLearn(t *testing.T) {
 		depotRepo,
 		alchemyRepo,
 		recipes,
-		items,
+		items, withStubs,
 		WithTransactionProvider(txtest.Passthrough{}),
 		WithNowFunc(func() time.Time { return now }),
 	)

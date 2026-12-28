@@ -54,15 +54,13 @@ func (s *Service) PurchaseItem(ctx context.Context, characterID string, itemID s
 			return ErrItemNotFound
 		}
 
-		// Check helper quest exclusion filter if configured
-		if s.helperFilter != nil {
-			activeHelperItemIDs, err := s.helperFilter.GetActiveHelperItemIDs(tc)
-			if err != nil {
-				return err
-			}
-			if slices.Contains(activeHelperItemIDs, shopItem.ItemDefinitionID) {
-				return ErrItemUnavailableInHelperQuest
-			}
+		// Check helper quest exclusion filter
+		activeHelperItemIDs, err := s.helperFilter.GetActiveHelperItemIDs(tc)
+		if err != nil {
+			return err
+		}
+		if slices.Contains(activeHelperItemIDs, shopItem.ItemDefinitionID) {
+			return ErrItemUnavailableInHelperQuest
 		}
 
 		totalPrice = shopItem.Price
@@ -83,19 +81,14 @@ func (s *Service) PurchaseItem(ctx context.Context, characterID string, itemID s
 			}
 			grantedID = newInst.ID
 
-			if s.collectionRecorder != nil {
-				if registered, err = s.collectionRecorder.RecordHeldItems(tc, tc.Character.ID, tc.Inventory); err != nil {
-					return err
-				}
+			if registered, err = s.collectionRecorder.RecordHeldItems(tc, tc.Character.ID, tc.Inventory); err != nil {
+				return err
 			}
 
 			return nil
 		}
 
 		// Tool hand occupied: route to depot
-		if s.depotRepo == nil {
-			return ErrDepotNotConfigured
-		}
 
 		dep, err := depot.FindOrCreate(tc, s.depotRepo, tc.Character)
 		if err != nil {

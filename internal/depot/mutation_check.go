@@ -10,8 +10,5 @@ func (s *Service) SetMutationCheck(check func(context.Context, string) error) {
 }
 
 func (s *Service) checkMutation(ctx context.Context, actor string) error {
-	if s.mutationCheck != nil {
-		return s.mutationCheck(ctx, actor)
-	}
-	return nil
+	return s.mutationCheck(ctx, actor)
 }

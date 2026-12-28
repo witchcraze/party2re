@@ -24,3 +24,8 @@ func WithRNG(rng random.Generator) Option {
 		s.rng = rng
 	}
 }
+
+// withStubs answers the hook production registers after construction.
+func withStubs(s *Service) {
+	s.legend = LegendInductorFunc(func(context.Context, string, string) error { return nil })
+}

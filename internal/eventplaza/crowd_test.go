@@ -33,7 +33,7 @@ func TestVictoryCrowdIndependentDraws(t *testing.T) {
 			clock := &mockClock{now: time.Date(2026, 10, 18, 0, 0, 0, 0, time.UTC)}
 			store := newMockSortedSetStore()
 			rng := &crowdRNG{counts: []int{counts[0], counts[1], counts[0], counts[1]}}
-			svc, err := NewService(NewValkeyPresenceTracker(store.Client()), noVisitors, newMemoryCharacterRepo(), newMemoryInventoryRepo(),
+			svc, err := NewService(newTestTracker(t, store.Client()), noVisitors, newMemoryCharacterRepo(), newMemoryInventoryRepo(), withStubs,
 				WithClock(clock), WithRNG(rng), WithTransactionProvider(noopTxProvider{}))
 			if err != nil {
 				t.Fatal(err)
@@ -181,8 +181,8 @@ func TestPostReviewCrowdDuplicateSlots(t *testing.T) {
 			guestCount: 0, // 2 + 0 = 2 guests
 			propCount:  1, // 1 + 1 = 2 props
 		}
-		tracker := NewValkeyPresenceTracker(store.Client())
-		svc, err := NewService(tracker, noVisitors, newMemoryCharacterRepo(), newMemoryInventoryRepo(),
+		tracker := newTestTracker(t, store.Client())
+		svc, err := NewService(tracker, noVisitors, newMemoryCharacterRepo(), newMemoryInventoryRepo(), withStubs,
 			WithClock(clock), WithRNG(rng), WithTransactionProvider(noopTxProvider{}))
 		if err != nil {
 			t.Fatal(err)
@@ -217,8 +217,8 @@ func TestPostReviewCrowdDuplicateSlots(t *testing.T) {
 			guestCount: 0, // 2 + 0 = 2 guests
 			propCount:  1, // 1 + 1 = 2 props
 		}
-		tracker := NewValkeyPresenceTracker(store.Client())
-		svc, err := NewService(tracker, noVisitors, newMemoryCharacterRepo(), newMemoryInventoryRepo(),
+		tracker := newTestTracker(t, store.Client())
+		svc, err := NewService(tracker, noVisitors, newMemoryCharacterRepo(), newMemoryInventoryRepo(), withStubs,
 			WithClock(clock), WithRNG(rng), WithTransactionProvider(noopTxProvider{}))
 		if err != nil {
 			t.Fatal(err)
@@ -250,8 +250,8 @@ func TestPostReviewCrowdDuplicateSlots(t *testing.T) {
 			guestCount: 0, // 2 + 0 = 2 guests
 			propCount:  0, // 1 + 0 = 1 prop
 		}
-		tracker := NewValkeyPresenceTracker(store.Client())
-		svc, err := NewService(tracker, noVisitors, newMemoryCharacterRepo(), newMemoryInventoryRepo(),
+		tracker := newTestTracker(t, store.Client())
+		svc, err := NewService(tracker, noVisitors, newMemoryCharacterRepo(), newMemoryInventoryRepo(), withStubs,
 			WithClock(clock), WithRNG(rng), WithTransactionProvider(noopTxProvider{}))
 		if err != nil {
 			t.Fatal(err)

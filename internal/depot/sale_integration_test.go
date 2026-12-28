@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -93,7 +94,7 @@ func saleDBFixtureWithOptions(t *testing.T, failCharSave, failDepotSave bool, ca
 	}
 	txProvider := database.NewTransactionProvider(db)
 	opts = append([]depot.Option{depot.WithEconomy(txtest.NewEconomy(t, characters, inv, txProvider)), depot.WithTransactionProvider(txProvider)}, opts...)
-	svc, err := depot.NewService(storage, characters, inv, opts...)
+	svc, err := depot.NewService(storage, characters, inv, append([]depot.Option{tradetest.Depot()}, opts...)...)
 	if err != nil {
 		t.Fatal(err)
 	}

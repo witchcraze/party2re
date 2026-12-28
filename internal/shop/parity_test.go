@@ -11,6 +11,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/shop"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 )
 
 type mockHelperProvider struct {
@@ -61,7 +62,7 @@ func setupParityTest(t *testing.T) (*shop.Service, *characterRepoStub, *inventor
 	svc, err := shop.NewService(
 		charRepo,
 		invRepo,
-		catalog,
+		catalog, tradetest.Shop(),
 		shop.WithDepotRepository(depotRepo),
 		shop.WithHelperProvider(helperMock),
 		shop.WithCollectionRecorder(recorderMock),
@@ -454,7 +455,7 @@ func TestArmorBatchPurchaseFiltersWeaponHelperRequests(t *testing.T) {
 		t.Fatal(err)
 	}
 	chars, helper := newCharacterRepoStub(), &mockHelperProvider{}
-	svc, err := shop.NewService(chars, newInventoryRepoStub(), catalog,
+	svc, err := shop.NewService(chars, newInventoryRepoStub(), catalog, tradetest.Shop(),
 		shop.WithDepotRepository(newDepotRepoStub()), shop.WithHelperProvider(helper),
 		shop.WithTransactionProvider(&mockTxProvider{}))
 	if err != nil {

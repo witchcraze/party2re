@@ -10,6 +10,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/gemstore"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -133,7 +134,7 @@ func TestGemStore_BuyGem_EnforcesSalesTier(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			charRepo := newMockCharacterRepo()
 			charRepo.characters["c"] = corecharacter.Character{ID: "c", JobLevel: tt.jobLevel, Money: 100000}
-			svc, err := gemstore.NewService(c, charRepo, gemstore.WithTransactionProvider(txtest.Passthrough{}), testGemStoreRunner(t, charRepo, txtest.Passthrough{}), gemstore.WithGemBoxRepository(newMockGemBoxRepo()))
+			svc, err := gemstore.NewService(c, charRepo, tradetest.GemStore(), gemstore.WithTransactionProvider(txtest.Passthrough{}), testGemStoreRunner(t, charRepo, txtest.Passthrough{}), gemstore.WithGemBoxRepository(newMockGemBoxRepo()))
 			if err != nil {
 				t.Fatal(err)
 			}

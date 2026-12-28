@@ -27,7 +27,6 @@ var (
 	ErrCharacterNotFound  = errors.New("character not found")
 	ErrInsufficientGold   = errors.New("insufficient gold to complete purchase")
 	ErrItemUnavailable    = errors.New("the traveling merchant does not sell this item now")
-	ErrDepotNotConfigured = errors.New("depot repository not configured")
 	ErrMerchantNotPresent = errors.New("traveling merchant is not present in event plaza")
 )
 
@@ -150,6 +149,9 @@ func NewService(
 		opt(svc)
 	}
 
+	if svc.depotRepo == nil {
+		return nil, ErrNilDependency
+	}
 	eco, err := economy.NewService(characterRepo, inventoryRepo, economy.WithTransactionProvider(svc.txProvider))
 	if err != nil {
 		return nil, err
@@ -234,12 +236,9 @@ func (s *Service) goods(ctx context.Context, tier int) ([]BazaarItem, error) {
 	if tier == 0 {
 		return nil, nil
 	}
-	var requested []string
-	if s.helper != nil {
-		var err error
-		if requested, err = s.helper.GetActiveHelperItemIDs(ctx, s.clock.Now()); err != nil {
-			return nil, fmt.Errorf("get active helper items: %w", err)
-		}
+	requested, err := s.helper.GetActiveHelperItemIDs(ctx, s.clock.Now())
+	if err != nil {
+		return nil, fmt.Errorf("get active helper items: %w", err)
 	}
 	var goods []BazaarItem
 	for _, item := range s.bazaarCatalog {

@@ -2,7 +2,6 @@ package depot
 
 import (
 	"context"
-	"errors"
 	"strings"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -40,8 +39,6 @@ type RemittanceRepository interface {
 	SetRemittanceAmount(ctx context.Context, characterID, remittanceID string, amount int) error
 }
 
-var errRemittancesUnconfigured = errors.New("depot remittance repository is required")
-
 func WithRemittanceRepository(repo RemittanceRepository) Option {
 	return func(s *Service) { s.remittances = repo }
 }
@@ -50,9 +47,6 @@ func WithRemittanceRepository(repo RemittanceRepository) Option {
 func (s *Service) PendingRemittances(ctx context.Context, characterID string) ([]Remittance, error) {
 	if strings.TrimSpace(characterID) == "" {
 		return nil, ErrInvalidCharacterID
-	}
-	if s.remittances == nil {
-		return nil, nil // Nothing can be held without a repository.
 	}
 	return s.remittances.ListRemittances(ctx, characterID)
 }

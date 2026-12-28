@@ -14,6 +14,7 @@ import (
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 )
 
 type mockCharacterRepo struct {
@@ -312,7 +313,7 @@ func TestGetStatus(t *testing.T) {
 		charRepo,
 		invRepo,
 		bmRepo,
-		catalog,
+		catalog, tradetest.BlackMarket(),
 		blackmarket.WithTransactionProvider(&mockTxProvider{}),
 	)
 	if err != nil {
@@ -371,7 +372,7 @@ func TestSacrificeItem_Inventory(t *testing.T) {
 		charRepo,
 		invRepo,
 		bmRepo,
-		catalog,
+		catalog, tradetest.BlackMarket(),
 		blackmarket.WithItemDefinitionProvider(itemDefs),
 		blackmarket.WithTransactionProvider(&mockTxProvider{}),
 	)
@@ -464,7 +465,7 @@ func TestSacrificeItem_Depot(t *testing.T) {
 		charRepo,
 		invRepo,
 		bmRepo,
-		catalog,
+		catalog, tradetest.BlackMarket(),
 		blackmarket.WithDepotRepository(depotRepo),
 		blackmarket.WithItemDefinitionProvider(itemDefs),
 		blackmarket.WithTransactionProvider(&mockTxProvider{}),
@@ -546,7 +547,7 @@ func TestSacrificeItem_PreservationOnFailure(t *testing.T) {
 		charRepo,
 		invRepo,
 		bmRepo,
-		catalog,
+		catalog, tradetest.BlackMarket(),
 		blackmarket.WithDepotRepository(depotRepo),
 		blackmarket.WithItemDefinitionProvider(itemDefs),
 		blackmarket.WithTransactionProvider(&mockTxProvider{}),
@@ -604,7 +605,7 @@ func TestSacrificeItem_Depot_StackedItem(t *testing.T) {
 		charRepo,
 		invRepo,
 		bmRepo,
-		catalog,
+		catalog, tradetest.BlackMarket(),
 		blackmarket.WithDepotRepository(depotRepo),
 		blackmarket.WithItemDefinitionProvider(itemDefs),
 		blackmarket.WithTransactionProvider(&mockTxProvider{}),
@@ -683,7 +684,7 @@ func TestTradePrize_ToDepot(t *testing.T) {
 		charRepo,
 		invRepo,
 		bmRepo,
-		catalog,
+		catalog, tradetest.BlackMarket(),
 		blackmarket.WithDepotRepository(depotRepo),
 		blackmarket.WithTransactionProvider(&mockTxProvider{}),
 	)
@@ -769,7 +770,7 @@ func TestTradePrize_DepotFullDeliversOverCapacity(t *testing.T) {
 		charRepo,
 		invRepo,
 		bmRepo,
-		catalog,
+		catalog, tradetest.BlackMarket(),
 		blackmarket.WithDepotRepository(depotRepo),
 		blackmarket.WithTransactionProvider(&mockTxProvider{}),
 	)
@@ -808,25 +809,43 @@ func TestTradePrize_DepotFullDeliversOverCapacity(t *testing.T) {
 }
 
 func TestNewService_NilDependencies(t *testing.T) {
-	charRepo := newMockCharacterRepo()
-	invRepo := newMockInventoryRepo()
-	bmRepo := newMockBlackMarketRepo()
-	catalog, _ := blackmarket.LoadDefaultCatalog()
-
-	if _, err := blackmarket.NewService(charRepo, invRepo, bmRepo, catalog); err != blackmarket.ErrNilDependency {
-		t.Fatalf("missing provider: %v", err)
+	chars, invs, points := newMockCharacterRepo(), newMockInventoryRepo(), newMockBlackMarketRepo()
+	catalog, err := blackmarket.LoadDefaultCatalog()
+	if err != nil {
+		t.Fatal(err)
 	}
-	if _, err := blackmarket.NewService(nil, invRepo, bmRepo, catalog, blackmarket.WithTransactionProvider(&mockTxProvider{})); err != blackmarket.ErrNilDependency {
-		t.Errorf("expected ErrNilDependency, got %v", err)
+	if _, err := blackmarket.NewService(chars, invs, points, catalog, tradetest.BlackMarket()); err != nil {
+		t.Fatal(err)
 	}
-	if _, err := blackmarket.NewService(charRepo, nil, bmRepo, catalog, blackmarket.WithTransactionProvider(&mockTxProvider{})); err != blackmarket.ErrNilDependency {
-		t.Errorf("expected ErrNilDependency, got %v", err)
-	}
-	if _, err := blackmarket.NewService(charRepo, invRepo, nil, catalog, blackmarket.WithTransactionProvider(&mockTxProvider{})); err != blackmarket.ErrNilDependency {
-		t.Errorf("expected ErrNilDependency, got %v", err)
-	}
-	if _, err := blackmarket.NewService(charRepo, invRepo, bmRepo, nil, blackmarket.WithTransactionProvider(&mockTxProvider{})); err != blackmarket.ErrNilDependency {
-		t.Errorf("expected ErrNilDependency, got %v", err)
+	for name, build := range map[string]func() (*blackmarket.Service, error){
+		"characters": func() (*blackmarket.Service, error) {
+			return blackmarket.NewService(nil, invs, points, catalog, tradetest.BlackMarket())
+		},
+		"inventories": func() (*blackmarket.Service, error) {
+			return blackmarket.NewService(chars, nil, points, catalog, tradetest.BlackMarket())
+		},
+		"points": func() (*blackmarket.Service, error) {
+			return blackmarket.NewService(chars, invs, nil, catalog, tradetest.BlackMarket())
+		},
+		"catalog": func() (*blackmarket.Service, error) {
+			return blackmarket.NewService(chars, invs, points, nil, tradetest.BlackMarket())
+		},
+		"transactions": func() (*blackmarket.Service, error) {
+			return blackmarket.NewService(chars, invs, points, catalog, tradetest.BlackMarket(), blackmarket.WithTransactionProvider(nil))
+		},
+		"depots": func() (*blackmarket.Service, error) {
+			return blackmarket.NewService(chars, invs, points, catalog, tradetest.BlackMarket(), blackmarket.WithDepotRepository(nil))
+		},
+		"equipment": func() (*blackmarket.Service, error) {
+			return blackmarket.NewService(chars, invs, points, catalog, tradetest.BlackMarket(), blackmarket.WithEquipmentRepository(nil))
+		},
+		"item definitions": func() (*blackmarket.Service, error) {
+			return blackmarket.NewService(chars, invs, points, catalog, tradetest.BlackMarket(), blackmarket.WithItemDefinitionProvider(nil))
+		},
+	} {
+		if _, err := build(); !errors.Is(err, blackmarket.ErrNilDependency) {
+			t.Errorf("without %s: err = %v, want %v", name, err, blackmarket.ErrNilDependency)
+		}
 	}
 }
 
@@ -837,7 +856,7 @@ func TestValidationErrors(t *testing.T) {
 	bmRepo := newMockBlackMarketRepo()
 	catalog, _ := blackmarket.LoadDefaultCatalog()
 
-	svc, _ := blackmarket.NewService(charRepo, invRepo, bmRepo, catalog, blackmarket.WithTransactionProvider(&mockTxProvider{}))
+	svc, _ := blackmarket.NewService(charRepo, invRepo, bmRepo, catalog, tradetest.BlackMarket(), blackmarket.WithTransactionProvider(&mockTxProvider{}))
 
 	// Blank character ID checks
 	if _, err := svc.GetStatus(ctx, ""); err != blackmarket.ErrCharacterNotFound {
@@ -854,13 +873,6 @@ func TestValidationErrors(t *testing.T) {
 	}
 	if _, err := svc.TradePrize(ctx, "char-1", ""); err != blackmarket.ErrPrizeNotFound {
 		t.Errorf("expected ErrPrizeNotFound, got %v", err)
-	}
-
-	// Depot not configured
-	char := corecharacter.Character{ID: "char-nodepot", JobLevel: blackmarket.MinAccessJobLevel}
-	_ = charRepo.Update(ctx, char)
-	if _, err := svc.TradePrize(ctx, "char-nodepot", "bm_prize_087"); err != blackmarket.ErrDepotNotConfigured {
-		t.Errorf("expected ErrDepotNotConfigured, got %v", err)
 	}
 }
 
@@ -906,7 +918,7 @@ func TestPrizeItemDefinitionsParity(t *testing.T) {
 		charRepo,
 		invRepo,
 		bmRepo,
-		bmCatalog,
+		bmCatalog, tradetest.BlackMarket(),
 		blackmarket.WithDepotRepository(depotRepo),
 		blackmarket.WithItemDefinitionProvider(itemCatalog),
 		blackmarket.WithTransactionProvider(&mockTxProvider{}),
@@ -996,7 +1008,7 @@ func newBlackMarketObservationFixture(t *testing.T, jobLevel int) *blackMarketOb
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.svc, err = blackmarket.NewService(f.chars, f.inv, f.bm, catalog, blackmarket.WithDepotRepository(f.dep), blackmarket.WithItemDefinitionProvider(newMockItemDefProvider()), blackmarket.WithTransactionProvider(&mockTxProvider{}))
+	f.svc, err = blackmarket.NewService(f.chars, f.inv, f.bm, catalog, tradetest.BlackMarket(), blackmarket.WithDepotRepository(f.dep), blackmarket.WithItemDefinitionProvider(newMockItemDefProvider()), blackmarket.WithTransactionProvider(&mockTxProvider{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1099,7 +1111,7 @@ var errBlackMarketStorage = errors.New("private storage failure")
 func TestGetStatusTreatsMissingDepotAsEmptyWithoutCreatingIt(t *testing.T) {
 	f := newBlackMarketObservationFixture(t, blackmarket.MinAccessJobLevel)
 	catalog, _ := blackmarket.LoadDefaultCatalog()
-	svc, err := blackmarket.NewService(f.chars, f.inv, f.bm, catalog, blackmarket.WithDepotRepository(missingDepotRows{f.dep}), blackmarket.WithTransactionProvider(&mockTxProvider{}))
+	svc, err := blackmarket.NewService(f.chars, f.inv, f.bm, catalog, tradetest.BlackMarket(), blackmarket.WithDepotRepository(missingDepotRows{f.dep}), blackmarket.WithTransactionProvider(&mockTxProvider{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1115,13 +1127,13 @@ func TestGetStatusRequiredReadFailuresKeepTheirCause(t *testing.T) {
 	catalog, _ := blackmarket.LoadDefaultCatalog()
 	for name, build := range map[string]func() (*blackmarket.Service, error){
 		"character": func() (*blackmarket.Service, error) {
-			return blackmarket.NewService(failingCharacterReads{f.chars}, f.inv, f.bm, catalog, blackmarket.WithDepotRepository(f.dep), blackmarket.WithTransactionProvider(&mockTxProvider{}))
+			return blackmarket.NewService(failingCharacterReads{f.chars}, f.inv, f.bm, catalog, tradetest.BlackMarket(), blackmarket.WithDepotRepository(f.dep), blackmarket.WithTransactionProvider(&mockTxProvider{}))
 		},
 		"inventory": func() (*blackmarket.Service, error) {
-			return blackmarket.NewService(f.chars, failingInventoryReads{f.inv}, f.bm, catalog, blackmarket.WithDepotRepository(f.dep), blackmarket.WithTransactionProvider(&mockTxProvider{}))
+			return blackmarket.NewService(f.chars, failingInventoryReads{f.inv}, f.bm, catalog, tradetest.BlackMarket(), blackmarket.WithDepotRepository(f.dep), blackmarket.WithTransactionProvider(&mockTxProvider{}))
 		},
 		"depot": func() (*blackmarket.Service, error) {
-			return blackmarket.NewService(f.chars, f.inv, f.bm, catalog, blackmarket.WithDepotRepository(failingDepotReads{f.dep}), blackmarket.WithTransactionProvider(&mockTxProvider{}))
+			return blackmarket.NewService(f.chars, f.inv, f.bm, catalog, tradetest.BlackMarket(), blackmarket.WithDepotRepository(failingDepotReads{f.dep}), blackmarket.WithTransactionProvider(&mockTxProvider{}))
 		},
 	} {
 		svc, err := build()

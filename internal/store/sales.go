@@ -4,7 +4,6 @@ import (
 	"context"
 	"strings"
 
-	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/id"
@@ -30,7 +29,7 @@ func (s *Service) ListBarterItem(ctx context.Context, characterID, depotItemInst
 	var wish coreitem.Definition
 	if wishItemName != "" {
 		wishItemName = strings.TrimSpace(wishItemName)
-		if s.itemCatalog == nil || wishItemName == "" {
+		if wishItemName == "" {
 			return nil, ErrItemNotFound
 		}
 		var err error
@@ -56,12 +55,9 @@ func (s *Service) listItem(ctx context.Context, depotItemInstanceID string, sale
 			return err
 		}
 
-		var inv coreinventory.Inventory
-		if s.collection != nil && s.invRepo != nil {
-			inv, err = s.invRepo.FindByCharacterIDForUpdate(txCtx, characterID)
-			if err != nil {
-				return err
-			}
+		inv, err := s.invRepo.FindByCharacterIDForUpdate(txCtx, characterID)
+		if err != nil {
+			return err
 		}
 
 		dep, err := depot.FindOrCreate(txCtx, s.depotRepo, char)
@@ -115,10 +111,8 @@ func (s *Service) listItem(ctx context.Context, depotItemInstanceID string, sale
 		if err := s.repo.SaveSale(txCtx, sale); err != nil {
 			return err
 		}
-		if s.collection != nil {
-			if sale.Registered, err = s.collection.RecordHeldItems(txCtx, characterID, inv); err != nil {
-				return err
-			}
+		if sale.Registered, err = s.collection.RecordHeldItems(txCtx, characterID, inv); err != nil {
+			return err
 		}
 
 		return nil
@@ -193,7 +187,7 @@ func (s *Service) setSaleNames(sale *Sale) {
 }
 
 func (s *Service) itemName(definitionID string) string {
-	if definitionID != "" && s.itemCatalog != nil {
+	if definitionID != "" {
 		if def, err := s.itemCatalog.FindByID(definitionID); err == nil {
 			return def.Name
 		}

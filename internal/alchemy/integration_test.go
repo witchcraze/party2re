@@ -15,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -66,7 +67,7 @@ func TestAlchemyIntegrationOvernightDepotSynthesis(t *testing.T) {
 		depotRepo,
 		alcRepo,
 		recipeCatalog,
-		itemCatalog,
+		itemCatalog, tradetest.Alchemy(),
 		alchemy.WithTransactionProvider(txProvider),
 		alchemy.WithNowFunc(func() time.Time { return simTime }),
 	)
@@ -207,7 +208,7 @@ func TestAlchemyIntegrationGearConsumptionAndRollback(t *testing.T) {
 			depotRepo,
 			synthRepo,
 			recipeCatalog,
-			itemCatalog,
+			itemCatalog, tradetest.Alchemy(),
 			alchemy.WithTransactionProvider(txProvider),
 			alchemy.WithNowFunc(func() time.Time { return simTime }),
 		)
@@ -358,7 +359,7 @@ func TestAlchemyIntegrationConcurrentSynthesize(t *testing.T) {
 		depotRepo,
 		alcRepo,
 		recipeCatalog,
-		itemCatalog,
+		itemCatalog, tradetest.Alchemy(),
 		alchemy.WithTransactionProvider(txProvider),
 	)
 	if err != nil {
@@ -455,7 +456,7 @@ func TestAlchemyIntegrationViewRecipes_LegendRollbackAndRetry(t *testing.T) {
 		depotRepo,
 		alcRepo,
 		recipeCatalog,
-		itemCatalog,
+		itemCatalog, tradetest.Alchemy(),
 		alchemy.WithTransactionProvider(txProvider),
 	)
 	if err != nil {
@@ -700,7 +701,7 @@ func TestAlchemyIntegrationConcurrentClaimsDeliverOnce(t *testing.T) {
 		depotRepo,
 		alcRepo,
 		recipeCatalog,
-		itemCatalog,
+		itemCatalog, tradetest.Alchemy(),
 		alchemy.WithTransactionProvider(txProvider),
 	)
 	if err != nil {

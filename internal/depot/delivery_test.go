@@ -319,28 +319,6 @@ func TestDeliverRewardItems_NilInvRepo_DirectToDepot(t *testing.T) {
 	}
 }
 
-func TestDeliverRewardItems_NilDepotRepo_PolicyTreatOverflowAsLost(t *testing.T) {
-	ctx := context.Background()
-	charID := "char-1"
-	char := corecharacter.Character{ID: charID}
-
-	// Full inventory
-	inv, _ := coreinventory.New(charID)
-	fullItem, _ := item.NewInstance("item-full", 1)
-	_ = inv.Add(fullItem)
-	invRepo := &mockInvRepo{inv: inv}
-
-	inst, _ := item.NewInstance("item-overflow", 1)
-	results, err := depot.DeliverRewardItems(ctx, invRepo, nil, char, []item.Instance{inst}, depot.PolicyTreatOverflowAsLost)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	if len(results) != 1 || results[0].DeliveredTo != depot.DeliveredToLost {
-		t.Fatalf("expected 1 lost delivery, got %+v", results)
-	}
-}
-
 func TestDeliverRewardItems_EmptyList(t *testing.T) {
 	ctx := context.Background()
 	charID := "char-1"

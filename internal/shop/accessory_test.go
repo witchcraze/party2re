@@ -12,6 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/shop"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 )
 
 func setupAccessoryTestService(t *testing.T) (*shop.Service, *characterRepoStub, *inventoryRepoStub, *depotRepoStub, *mockCollectionRecorder) {
@@ -29,7 +30,7 @@ func setupAccessoryTestService(t *testing.T) (*shop.Service, *characterRepoStub,
 	svc, err := shop.NewService(
 		charRepo,
 		invRepo,
-		cat,
+		cat, tradetest.Shop(),
 		shop.WithDepotRepository(depotRepo),
 		shop.WithCollectionRecorder(recorder),
 		shop.WithTransactionProvider(&mockTxProvider{}),
@@ -348,7 +349,7 @@ func TestAccessorySynthesis_LockOrder(t *testing.T) {
 	svc, err := shop.NewService(
 		&orderTrackingCharRepo{characterRepoStub: charRepo, lockOrder: &lockOrder},
 		&orderTrackingInvRepo{inventoryRepoStub: invRepo, lockOrder: &lockOrder},
-		cat,
+		cat, tradetest.Shop(),
 		shop.WithTransactionProvider(&mockTxProvider{}),
 		shop.WithDepotRepository(&orderTrackingDepotRepo{depotRepoStub: depotRepo, lockOrder: &lockOrder}),
 	)

@@ -103,7 +103,7 @@ func (s *Service) LearnRecipe(ctx context.Context, characterID string, allowedBa
 		baseID := r.Ingredients[0].DefinitionID
 		if len(baseFilter) > 0 {
 			match := baseFilter[baseID]
-			if !match && s.items != nil {
+			if !match {
 				if def, err := s.items.FindByID(baseID); err == nil {
 					match = baseFilter[def.Name]
 				}
@@ -248,10 +248,8 @@ func (s *Service) ViewRecipes(ctx context.Context, characterID string) (RecipeLi
 			if err := s.repo.SetCompAlcTitle(txCtx, characterID); err != nil {
 				return fmt.Errorf("set comp alc title: %w", err)
 			}
-			if s.legend != nil {
-				if err := s.legend.RecordLegend(txCtx, "comp_alc", characterID); err != nil {
-					return fmt.Errorf("record legend: %w", err)
-				}
+			if err := s.legend.RecordLegend(txCtx, "comp_alc", characterID); err != nil {
+				return fmt.Errorf("record legend: %w", err)
 			}
 			if err := s.memories.Record(txCtx, characterID, corecharacter.MemoryCompletion, "Alchemy Complete!!"); err != nil {
 				return fmt.Errorf("record memory: %w", err)

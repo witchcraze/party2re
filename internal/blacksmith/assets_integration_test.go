@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 )
 
 type failingUpdateCharRepo struct {
@@ -121,7 +122,7 @@ func (f *blacksmithAssetsFixture) service(t *testing.T) *blacksmith.Service {
 	svc, err := blacksmith.NewService(
 		f.chars,
 		f.inv,
-		f.catalog,
+		f.catalog, tradetest.Blacksmith(),
 		blacksmith.WithEquipmentRepository(f.equip),
 		blacksmith.WithStorageRepository(f.storage),
 		blacksmith.WithTransactionProvider(database.NewTransactionProvider(f.db)),

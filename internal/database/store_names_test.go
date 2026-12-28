@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/store"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -45,7 +46,7 @@ func newStoreNameFixture(t *testing.T) *storeNameFixture {
 		t.Fatal(err)
 	}
 	now := time.Now().UTC().Truncate(time.Second)
-	svc, err := store.NewService(repo, chars, nil, nil, database.NewTransactionProvider(db), store.WithTransactionRunner(txtest.UnusedRunner{}), store.WithGuildPoints(gp))
+	svc, err := store.NewService(repo, chars, struct{ store.DepotRepository }{}, struct{ store.ItemCatalog }{}, database.NewTransactionProvider(db), tradetest.Store(), store.WithTransactionRunner(txtest.UnusedRunner{}), store.WithGuildPoints(gp))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +169,7 @@ func TestStoreNameConcurrentClaims(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			f.svc, err = store.NewService(rendezvous, f.chars, nil, nil, database.NewTransactionProvider(f.db), store.WithTransactionRunner(txtest.UnusedRunner{}), store.WithGuildPoints(gp))
+			f.svc, err = store.NewService(rendezvous, f.chars, struct{ store.DepotRepository }{}, struct{ store.ItemCatalog }{}, database.NewTransactionProvider(f.db), tradetest.Store(), store.WithTransactionRunner(txtest.UnusedRunner{}), store.WithGuildPoints(gp))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -286,7 +287,7 @@ func TestStoreNameFailuresRollBack(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				svc, err := store.NewService(repo, f.chars, nil, nil, database.NewTransactionProvider(f.db), store.WithTransactionRunner(txtest.UnusedRunner{}), store.WithGuildPoints(gp))
+				svc, err := store.NewService(repo, f.chars, struct{ store.DepotRepository }{}, struct{ store.ItemCatalog }{}, database.NewTransactionProvider(f.db), tradetest.Store(), store.WithTransactionRunner(txtest.UnusedRunner{}), store.WithGuildPoints(gp))
 				if err != nil {
 					t.Fatal(err)
 				}

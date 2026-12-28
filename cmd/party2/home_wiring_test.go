@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/chapel"
 	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/costume"
@@ -71,10 +72,29 @@ func newTestMiscServices(db *sql.DB, core *coreServices, soc *socServices, econ 
 	soc.placeMembers = placelog.NewMembers(client, time.Minute)
 	soc.actionWait = playercontext.NewActionWaitImposer(soc.timer, playercontext.DefaultActionWait)
 	soc.kickWait = 90 * time.Second // distinct from the default each room service falls back to
-	if err := econ.initStore(core, soc.guildRepo, soc.timer, client, storeDelivery{soc.delivery}); err != nil {
+	if err := econ.initStore(core, soc.guildRepo, client, storeDelivery{soc.delivery}); err != nil {
 		return nil, err
 	}
-	return newMiscServices(db, core, soc, econ, client)
+	misc, err := newMiscServices(db, core, soc, econ, client)
+	if err != nil {
+		return nil, err
+	}
+	wireTradeHooks(econ, misc)
+	return misc, nil
+}
+
+// noCollection serves fixtures wired without the collection service.
+type noCollection struct{}
+
+func (noCollection) RecordHeldItems(context.Context, string, inventory.Inventory, ...map[string]string) ([]string, error) {
+	return nil, nil
+}
+
+// noHelpers serves fixtures wired without the helper service.
+type noHelpers struct{}
+
+func (noHelpers) GetActiveHelperItemIDs(context.Context, time.Time) ([]string, error) {
+	return nil, nil
 }
 
 func newHookWiringServices(t *testing.T, db *sql.DB, client valkeygo.Client, configure ...func(*socServices)) hookWiringFixture {

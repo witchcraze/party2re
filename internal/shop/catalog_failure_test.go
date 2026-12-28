@@ -8,6 +8,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/shop"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 )
 
 type failingCatalog struct {
@@ -40,7 +41,7 @@ func TestGetCatalogFailsWithoutPartialDefinitionOrPriceProjection(t *testing.T) 
 			}
 			chars := newCharacterRepoStub()
 			char := createTestCharacter(t, chars, "Hero", 0)
-			svc, err := shop.NewService(chars, newInventoryRepoStub(), provider, shop.WithTransactionProvider(&mockTxProvider{}))
+			svc, err := shop.NewService(chars, newInventoryRepoStub(), provider, tradetest.Shop(), shop.WithTransactionProvider(&mockTxProvider{}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -70,7 +71,7 @@ func TestAllShopTypesAndHasItem(t *testing.T) {
 	ctx := context.Background()
 	chars := newCharacterRepoStub()
 	char := createTestCharacter(t, chars, "Hero", 0)
-	svc, err := shop.NewService(chars, newInventoryRepoStub(), catalog, shop.WithTransactionProvider(&mockTxProvider{}))
+	svc, err := shop.NewService(chars, newInventoryRepoStub(), catalog, tradetest.Shop(), shop.WithTransactionProvider(&mockTxProvider{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +90,7 @@ func TestAllShopTypesAndHasItem(t *testing.T) {
 	}
 
 	readErr := errors.New("catalog read failed")
-	failingSvc, err := shop.NewService(chars, newInventoryRepoStub(), failingCatalog{DefinitionProvider: catalog, err: readErr}, shop.WithTransactionProvider(&mockTxProvider{}))
+	failingSvc, err := shop.NewService(chars, newInventoryRepoStub(), failingCatalog{DefinitionProvider: catalog, err: readErr}, tradetest.Shop(), shop.WithTransactionProvider(&mockTxProvider{}))
 	if err != nil {
 		t.Fatal(err)
 	}

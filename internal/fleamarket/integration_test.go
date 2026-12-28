@@ -20,6 +20,7 @@ import (
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 )
 
 type testFleaCollectionRecorder struct {
@@ -144,7 +145,7 @@ func (f *fleaMarketDBFixture) service(t *testing.T) *fleamarket.Service {
 	svc, err := fleamarket.NewService(
 		f.repo,
 		f.chars,
-		f.depots,
+		f.depots, tradetest.FleaMarket(),
 		fleamarket.WithTransactionProvider(database.NewTransactionProvider(f.db)),
 		fleamarket.WithInventoryRepository(f.invs),
 		fleamarket.WithItemDefinitionProvider(f.catalog),
