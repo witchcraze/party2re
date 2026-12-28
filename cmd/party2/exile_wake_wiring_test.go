@@ -16,7 +16,6 @@ import (
 	"github.com/witchcraze/party2re/internal/exile"
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/id"
-	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
@@ -36,33 +35,13 @@ func newExileWakeFixture(t *testing.T) exileWakeFixture {
 	}
 	db := database.CreateTestDatabase(t, tables...)
 	fault := &valkeyCommandFault{Client: newIsolatedValkeyClient(t)}
-	core, err := newCoreServices(db, fault)
-	if err != nil {
-		t.Fatal(err)
-	}
-	econ, err := newEconServices(db, core)
-	if err != nil {
-		t.Fatal(err)
-	}
-	soc, err := newSocServices(db, core, econ, fault, logging.Nop())
-	if err != nil {
-		t.Fatal(err)
-	}
-	misc, err := newTestMiscServices(db, core, soc, econ, fault)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmbt, err := newCmbtServices(db, core, soc, econ, misc, fault)
-	if err != nil {
-		t.Fatal(err)
-	}
-	wireHooks(core, cmbt, econ, misc, soc)
+	f := newHookWiringServices(t, db, fault)
 
 	if _, err := db.ExecContext(t.Context(), `INSERT IGNORE INTO exile_board (id, updated_at) VALUES ('global', ?)`, time.Now().UTC().Add(-24*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	return exileWakeFixture{
-		hookWiringFixture: hookWiringFixture{db: db, core: core, econ: econ, soc: soc, misc: misc, cmbt: cmbt},
+		hookWiringFixture: f,
 		fault:             fault,
 	}
 }

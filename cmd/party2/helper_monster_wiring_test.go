@@ -11,7 +11,6 @@ import (
 	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/helperquest"
 	"github.com/witchcraze/party2re/internal/id"
-	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/monster"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
@@ -136,27 +135,8 @@ func TestHelperCompletesWithCapturedStageMonster(t *testing.T) {
 	)...)
 	ctx := t.Context()
 	client := testutil.OpenValkey(t)
-	core, err := newCoreServices(db, client)
-	if err != nil {
-		t.Fatal(err)
-	}
-	econ, err := newEconServices(db, core)
-	if err != nil {
-		t.Fatal(err)
-	}
-	soc, err := newSocServices(db, core, econ, client, logging.Nop())
-	if err != nil {
-		t.Fatal(err)
-	}
-	misc, err := newTestMiscServices(db, core, soc, econ, client)
-	if err != nil {
-		t.Fatal(err)
-	}
-	combat, err := newCmbtServices(db, core, soc, econ, misc, client)
-	if err != nil {
-		t.Fatal(err)
-	}
-	wireHooks(core, combat, econ, misc, soc)
+	f := newHookWiringServices(t, db, client)
+	core, econ, soc, misc, combat := f.core, f.econ, f.soc, f.misc, f.cmbt
 	misc.helper.SetRandomSource(helperRareMonsterRandom{})
 
 	actor, err := database.CreateTestCharacter(ctx, db, "HelperCapture_"+id.New()[:8])
@@ -276,27 +256,8 @@ func TestHelperCompletesWithCapturedDungeonBombKing(t *testing.T) {
 	)...)
 	ctx := t.Context()
 	client := testutil.OpenValkey(t)
-	core, err := newCoreServices(db, client)
-	if err != nil {
-		t.Fatal(err)
-	}
-	econ, err := newEconServices(db, core)
-	if err != nil {
-		t.Fatal(err)
-	}
-	soc, err := newSocServices(db, core, econ, client, logging.Nop())
-	if err != nil {
-		t.Fatal(err)
-	}
-	misc, err := newTestMiscServices(db, core, soc, econ, client)
-	if err != nil {
-		t.Fatal(err)
-	}
-	combat, err := newCmbtServices(db, core, soc, econ, misc, client)
-	if err != nil {
-		t.Fatal(err)
-	}
-	wireHooks(core, combat, econ, misc, soc)
+	f := newHookWiringServices(t, db, client)
+	core, econ, soc, misc, combat := f.core, f.econ, f.soc, f.misc, f.cmbt
 
 	actor, err := database.CreateTestCharacter(ctx, db, "HelperBombKing_"+id.New()[:8])
 	if err != nil {
