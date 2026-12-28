@@ -9,7 +9,6 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
-	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/economy"
 )
 
@@ -212,9 +211,8 @@ func TestEstateService(t *testing.T) {
 		if guildPts.points["char-1"] != 50 {
 			t.Errorf("expected 50 guild points, got %d", guildPts.points["char-1"])
 		}
-		// valkey timer set for 5 days
-		if tmr.locks[timer.CategoryHouse+":char-1"] != 5*24*time.Hour {
-			t.Errorf("expected 5d lock in timer, got %v", tmr.locks[timer.CategoryHouse+":char-1"])
+		if len(tmr.locks) != 0 {
+			t.Errorf("expected no timer locks written by BuildHouse, got %v", tmr.locks)
 		}
 	})
 
@@ -314,9 +312,8 @@ func TestBuildHouse_Transactional(t *testing.T) {
 		if gp.points["tx-char-1"] != 50 {
 			t.Errorf("expected 50 guild points, got %d", gp.points["tx-char-1"])
 		}
-		// timer set
-		if tmr.locks[timer.CategoryHouse+":tx-char-1"] != 5*24*time.Hour {
-			t.Errorf("expected 5d lock in timer, got %v", tmr.locks[timer.CategoryHouse+":tx-char-1"])
+		if len(tmr.locks) != 0 {
+			t.Errorf("expected no timer locks written by BuildHouse, got %v", tmr.locks)
 		}
 	})
 

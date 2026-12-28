@@ -16,8 +16,6 @@ const (
 	CategoryAsleep = "asleep"
 	// CategoryWaking is a short-lived claim held while one Wake or Sleep cycle runs.
 	CategoryWaking      = "waking"
-	CategoryHouse       = "house"
-	CategoryStore       = "store"
 	CategoryDungeonOnce = "dungeon_once"
 	// CategoryActionWait is the legacy per-action wait ($m{wt}, lib/system.cgi:637-655).
 	CategoryActionWait = "action_wait"
