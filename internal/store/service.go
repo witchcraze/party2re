@@ -9,7 +9,6 @@ import (
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/costume"
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/id"
@@ -268,10 +267,6 @@ func (s *Service) BuildStore(ctx context.Context, characterID, townID, houseStyl
 	})
 	if err != nil {
 		return nil, err
-	}
-
-	if s.timer != nil {
-		_ = s.timer.SetLock(ctx, timer.CategoryStore, characterID, time.Duration(StoreCycleDays)*24*time.Hour)
 	}
 
 	return res, nil

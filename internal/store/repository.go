@@ -66,7 +66,6 @@ type GuildPointsRegistrar interface {
 }
 
 type TimerService interface {
-	SetLock(ctx context.Context, category, targetID string, duration time.Duration) error
 	ExecuteWithClaim(ctx context.Context, category, targetID, token string, fn func() error) (bool, error)
 }
 

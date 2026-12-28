@@ -6,7 +6,6 @@ import (
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/town"
 )
@@ -91,11 +90,6 @@ func (s *Service) BuildHouse(ctx context.Context, characterID, townID, houseStyl
 			return nil, ErrCharacterNotFound
 		}
 		return nil, err
-	}
-
-	// Set Valkey TTL timer cache
-	if s.timer != nil {
-		_ = s.timer.SetLock(ctx, timer.CategoryHouse, characterID, time.Duration(t.CycleDays)*24*time.Hour)
 	}
 
 	return &TownHouse{CharacterID: characterID, OwnerName: ownerName, TownID: t.ID, HouseStyle: houseStyle, ExpiresAt: expiresAt}, nil
