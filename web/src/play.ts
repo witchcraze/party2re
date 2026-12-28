@@ -186,10 +186,7 @@ async function execute(action: string, params: Record<string, unknown>): Promise
   if (result.ok) {
     offered = undefined; // the command took effect, so its form starts over
     for (const key of forms.keys()) if (key.startsWith(`${action} `)) forms.delete(key);
-    if (asked?.action === action || (opening && box().value === opening.text)) {
-      opening = undefined;
-      write("");
-    }
+    if (asked?.action === action || (opening && box().value === opening.text)) write("");
     if (result.data.context) {
       accept(result.data.context);
       notice = [];
@@ -221,6 +218,7 @@ const reading = (): Reading => readText(box().value, commandsHere, bound);
 
 /** Puts text into the box, with what was chosen for it. */
 function write(text: string, chosen?: Bound): void {
+  if (!text) opening = undefined;
   box().value = text;
   bound = chosen;
   renderBox();
@@ -314,7 +312,7 @@ function pressTab(tab: Tab): void {
 function show(key: string | undefined): void {
   const moved = open !== key;
   open = key;
-  if (moved && opening?.key !== key) opening = undefined;
+  if (opening?.key !== key) opening = undefined;
   const tab = tabs.find((t) => t.key === key);
   const aside = key === "move" || key === "more"; // not what the place itself is about
   const panel = byId("actions");

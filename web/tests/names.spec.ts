@@ -179,6 +179,14 @@ test("switching tabs over speech or moving places does not hide later typed cand
   await box.fill("＠かう>");
   await expect(page.locator("#candidates button")).toHaveCount(products.length);
 
+  // Clearing the box while staying on the same tab also clears the tab-opened prefix.
+  await openName(page, "Buy");
+  await expect(page.locator("#candidates button")).toHaveCount(0);
+  await page.locator("#say-again").click();
+  await expect(box).toHaveValue("");
+  await box.fill("＠かう>");
+  await expect(page.locator("#candidates button")).toHaveCount(products.length);
+
   // Moving to another place also clears the tab-opened prefix.
   await openName(page, "Buy");
   await expect(page.locator("#candidates button")).toHaveCount(0);
