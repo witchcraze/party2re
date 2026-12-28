@@ -3,6 +3,7 @@ package home_test
 import (
 	"context"
 	"errors"
+	"github.com/witchcraze/party2re/internal/testutil/hometest"
 	"testing"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -99,7 +100,7 @@ func newVeteranFixture(t *testing.T, level, exp, gold int) veteranFixture {
 		t.Fatal(err)
 	}
 	f.newSvc = func(dm home.DepotManager) *home.Service {
-		svc, err := home.NewService(homeRepo, f.charRepo,
+		svc, err := home.NewService(homeRepo, f.charRepo, hometest.WithStubs(),
 			home.WithTransactionProvider(database.NewTransactionProvider(db)),
 			home.WithEconomy(eco),
 			home.WithInventoryManager(invService),

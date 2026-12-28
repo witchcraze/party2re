@@ -19,10 +19,7 @@ func (s *Service) SetFutureMemorySaver(f FutureMemorySaver) { s.futureMemory = f
 
 // applyFutureMemoryConsumable reports the legacy refusal (_data.cgi:1843,1871)
 // as a no-effect outcome so the caller rolls back and keeps the item.
-func (s *Service) applyFutureMemoryConsumable(ctx context.Context, char corecharacter.Character, name string) (HomeItemOutcome, error) {
-	if s.futureMemory == nil {
-		return HomeItemOutcome{}, ItemRefusal{ItemName: name}
-	}
+func (s *Service) applyFutureMemoryConsumable(ctx context.Context, char corecharacter.Character) (HomeItemOutcome, error) {
 	_, err := s.futureMemory.SaveFutureMemorySnapshot(ctx, char)
 	if errors.Is(err, corejob.ErrJobUnavailable) || errors.Is(err, corecharacter.ErrFutureMemorySlotLimit) {
 		return HomeItemOutcome{Effect: HomeItemEffectFutureMemoryFull}, errNoEffect

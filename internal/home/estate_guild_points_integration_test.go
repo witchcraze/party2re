@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/witchcraze/party2re/internal/testutil/hometest"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -159,7 +160,7 @@ func TestPostReviewSQLHouseGPMutationFailure(t *testing.T) {
 		faultGP := &canceledReaderGP{real: guildRepo}
 		svc, err := home.NewService(
 			realHomeRepo,
-			charRepo,
+			charRepo, hometest.WithStubs(),
 			home.WithTransactionProvider(txProvider),
 			home.WithEconomy(eco),
 			home.WithGuildPoints(faultGP),
@@ -202,7 +203,7 @@ func TestPostReviewSQLHouseGPMutationFailure(t *testing.T) {
 		faultGP := &canceledUpdateGP{real: guildRepo}
 		svc, err := home.NewService(
 			realHomeRepo,
-			charRepo,
+			charRepo, hometest.WithStubs(),
 			home.WithTransactionProvider(txProvider),
 			home.WithEconomy(eco),
 			home.WithGuildPoints(faultGP),
@@ -250,7 +251,7 @@ func TestPostReviewSQLHouseGPMutationFailure(t *testing.T) {
 
 		svc, err := home.NewService(
 			faultHomeRepo,
-			charRepo,
+			charRepo, hometest.WithStubs(),
 			home.WithTransactionProvider(txProvider),
 			home.WithEconomy(eco),
 			home.WithGuildPoints(guildRepo),
@@ -307,7 +308,7 @@ func TestPostReviewSQLHouseGPMutationFailure(t *testing.T) {
 		faultHomeRepo := &canceledGetHomeRepo{HomeRepository: realHomeRepo}
 		faultSvc, err := home.NewService(
 			faultHomeRepo,
-			charRepo,
+			charRepo, hometest.WithStubs(),
 			home.WithTransactionProvider(txProvider),
 			home.WithEconomy(eco),
 			home.WithGuildPoints(guildRepo),
@@ -352,7 +353,7 @@ func TestPostReviewSQLHouseGPMutationFailure(t *testing.T) {
 		// Healthy contrast on the same fixture rejects with ErrAlreadyOwnsHouse
 		healthySvc, err := home.NewService(
 			realHomeRepo,
-			charRepo,
+			charRepo, hometest.WithStubs(),
 			home.WithTransactionProvider(txProvider),
 			home.WithEconomy(eco),
 			home.WithGuildPoints(guildRepo),
@@ -399,7 +400,7 @@ func TestPostReviewSQLHouseGPMutationFailure(t *testing.T) {
 
 		svc, err := home.NewService(
 			realHomeRepo,
-			charRepo,
+			charRepo, hometest.WithStubs(),
 			home.WithTransactionProvider(txProvider),
 			home.WithEconomy(eco),
 			home.WithGuildPoints(guildRepo),
@@ -447,7 +448,7 @@ func TestPostReviewSQLHouseGPMutationFailure(t *testing.T) {
 
 		svc, err := home.NewService(
 			realHomeRepo,
-			charRepo,
+			charRepo, hometest.WithStubs(),
 			home.WithTransactionProvider(txProvider),
 			home.WithEconomy(eco),
 			home.WithGuildPoints(guildRepo),
@@ -488,7 +489,7 @@ func TestPostReviewSQLHouseGPMutationFailure(t *testing.T) {
 
 		svc, err := home.NewService(
 			realHomeRepo,
-			charRepo,
+			charRepo, hometest.WithStubs(),
 			home.WithTransactionProvider(txProvider),
 			home.WithEconomy(eco),
 			home.WithGuildPoints(guildRepo),
@@ -528,7 +529,7 @@ func TestPostReviewSQLHouseGPMutationFailure(t *testing.T) {
 		transientGP := &transientFailGP{real: guildRepo}
 		svc, err := home.NewService(
 			realHomeRepo,
-			charRepo,
+			charRepo, hometest.WithStubs(),
 			home.WithTransactionProvider(txProvider),
 			home.WithEconomy(eco),
 			home.WithGuildPoints(transientGP),
@@ -623,7 +624,7 @@ func TestPostReviewSQLHouseGPMutationFailure(t *testing.T) {
 
 				svc, err := home.NewService(
 					realHomeRepo,
-					charRepo,
+					charRepo, hometest.WithStubs(),
 					home.WithTransactionProvider(txProvider),
 					home.WithEconomy(eco),
 					home.WithGuildPoints(guildRepo),
@@ -657,7 +658,7 @@ func TestPostReviewSQLHouseGPMutationFailure(t *testing.T) {
 	t.Run("town max houses capacity rejects construction beyond 10 houses in real DB", func(t *testing.T) {
 		svc, err := home.NewService(
 			realHomeRepo,
-			charRepo,
+			charRepo, hometest.WithStubs(),
 			home.WithTransactionProvider(txProvider),
 			home.WithEconomy(eco),
 			home.WithGuildPoints(guildRepo),
@@ -755,7 +756,7 @@ func TestPostReviewSQLHouseGPMutationFailure(t *testing.T) {
 
 		svc, err := home.NewService(
 			realHomeRepo,
-			charRepo,
+			charRepo, hometest.WithStubs(),
 			home.WithTransactionProvider(txProvider),
 			home.WithEconomy(eco),
 			home.WithGuildPoints(guildRepo),

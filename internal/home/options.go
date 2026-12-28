@@ -42,14 +42,8 @@ type AlchemyCompleter interface {
 	CompleteOngoingSynthesis(ctx context.Context, characterID string) error
 }
 
-// CostumeResetter resets rented costume state upon rest.
+// CostumeResetter resets rented costume state upon rest, reporting false when the claim is lost.
 type CostumeResetter interface {
-	ResetCostume(ctx context.Context, characterID string) error
-}
-
-// CostumeClaimResetter resets rented costume state with atomic claim verification.
-type CostumeClaimResetter interface {
-	CostumeResetter
 	ResetCostumeWithClaim(ctx context.Context, characterID, claimCategory, claimToken string) (bool, error)
 }
 
@@ -146,12 +140,10 @@ func WithTransactionProvider(p TransactionProvider) ServiceOption {
 	}
 }
 
-// WithEconomy sets the economy service as the transaction runner.
-func WithEconomy(eco *economy.Service) ServiceOption {
+// WithEconomy sets the runner of character transactions.
+func WithEconomy(runner TransactionRunner) ServiceOption {
 	return func(s *Service) {
-		if eco != nil {
-			s.runner = eco
-		}
+		s.runner = runner
 	}
 }
 

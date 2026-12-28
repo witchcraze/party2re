@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/witchcraze/party2re/internal/testutil/hometest"
 	"os"
 	"testing"
 	"time"
@@ -138,7 +139,7 @@ func TestTakarakujiScheduleRecoveryIntegration(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			homeSvc, err := home.NewService(homeRepo, charRepo, home.WithTransactionProvider(database.NewTransactionProvider(db)))
+			homeSvc, err := home.NewService(homeRepo, charRepo, hometest.WithStubs(), home.WithTransactionProvider(database.NewTransactionProvider(db)))
 			if err != nil {
 				t.Fatal(err)
 			}

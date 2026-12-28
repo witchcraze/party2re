@@ -97,15 +97,15 @@ type blockingCostume struct {
 	calls   atomic.Int32
 }
 
-func (b *blockingCostume) ResetCostume(ctx context.Context, _ string) error {
+func (b *blockingCostume) ResetCostumeWithClaim(ctx context.Context, _, _, _ string) (bool, error) {
 	if b.calls.Add(1) == 1 {
 		close(b.entered)
 	}
 	select {
 	case <-b.release:
-		return nil
+		return true, nil
 	case <-ctx.Done():
-		return ctx.Err()
+		return false, ctx.Err()
 	}
 }
 
@@ -248,7 +248,7 @@ func TestSleep_RejectedDuringWakeAndPreservesSubsequentSleepCycle(t *testing.T) 
 	}
 
 	// 6. Start a new sleep cycle after first Wake completes; injure character first to verify 2nd wake recovery.
-	svc.SetCostumeResetter(nil)
+	svc.SetCostumeResetter(stubs{})
 	c := repo.chars["c1"]
 	c.Stats.HP = 20
 	c.Stats.MP = 10
@@ -313,89 +313,71 @@ func TestWake_AbortsFinalizationIfNewSleepTimerActive(t *testing.T) {
 
 type costumeResetFunc func(context.Context, string) error
 
-func (f costumeResetFunc) ResetCostume(ctx context.Context, id string) error { return f(ctx, id) }
+func (f costumeResetFunc) ResetCostumeWithClaim(ctx context.Context, id, _, _ string) (bool, error) {
+	err := f(ctx, id)
+	return err == nil, err
+}
 
 func TestSleep_TimerSetFailurePreservesTemporaryJobMemoryAndRevertsPendingWake(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	errTimerWrite := errors.New("valkey timer write failed")
 
-	for _, useRunner := range []bool{false, true} {
-		mode := "char_updater"
-		if useRunner {
-			mode = "tx_runner"
-		}
-		t.Run(mode, func(t *testing.T) {
-			initialChar := corecharacter.Character{
-				ID:       "c1",
-				Name:     "Hero",
-				JobID:    "warrior",
-				SP:       10,
-				OldJobID: "novice",
-				OldSP:    5,
-				JobMemory: &corecharacter.JobMemory{
-					Kind:     corecharacter.JobMemoryKindTemporary,
-					JobID:    "mage",
-					SP:       20,
-					OldJobID: "apprentice",
-					OldSP:    15,
-				},
-			}
-			chars := map[string]corecharacter.Character{"c1": initialChar}
-			mt := &mockTimer{
-				setLockErrs: map[string]error{timer.CategorySleep: errTimerWrite},
-			}
-			initialJobState, _ := corejob.NewCharacterJob("c1", "warrior")
-			jobRepo := &mockJobRepo{state: initialJobState}
-			jobSvc, err := job.NewService(jobRepo)
-			if err != nil {
-				t.Fatalf("job.NewService: %v", err)
-			}
+	initialChar := corecharacter.Character{
+		ID:       "c1",
+		Name:     "Hero",
+		JobID:    "warrior",
+		SP:       10,
+		OldJobID: "novice",
+		OldSP:    5,
+		JobMemory: &corecharacter.JobMemory{
+			Kind:     corecharacter.JobMemoryKindTemporary,
+			JobID:    "mage",
+			SP:       20,
+			OldJobID: "apprentice",
+			OldSP:    15,
+		},
+	}
+	chars := map[string]corecharacter.Character{"c1": initialChar}
+	mt := &mockTimer{
+		setLockErrs: map[string]error{timer.CategorySleep: errTimerWrite},
+	}
+	initialJobState, _ := corejob.NewCharacterJob("c1", "warrior")
+	jobRepo := &mockJobRepo{state: initialJobState}
+	jobSvc, err := job.NewService(jobRepo)
+	if err != nil {
+		t.Fatalf("job.NewService: %v", err)
+	}
 
-			var svc *Service
-			var charRepo *mockCharRepo
-			var runner *mockTransactionRunner
-			if useRunner {
-				runner = &mockTransactionRunner{chars: chars}
-				svc, err = newHomeTestService(newMockHomeRepo(chars), &mockCharReader{chars: chars}, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt), WithTransactionRunner(runner), WithJobStateRestorer(jobSvc))
-			} else {
-				charRepo = &mockCharRepo{chars: chars}
-				svc, err = newHomeTestService(newMockHomeRepo(), charRepo, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt), WithCharacterUpdater(charRepo), WithJobStateRestorer(jobSvc))
-			}
-			if err != nil {
-				t.Fatalf("NewService: %v", err)
-			}
+	runner := &mockTransactionRunner{chars: chars}
+	svc, err := newHomeTestService(newMockHomeRepo(chars), &mockCharReader{chars: chars}, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt), WithEconomy(runner), WithJobStateRestorer(jobSvc))
+	if err != nil {
+		t.Fatalf("NewService: %v", err)
+	}
 
-			_, err = svc.Sleep(ctx, "c1", "c1")
-			if !errors.Is(err, errTimerWrite) {
-				t.Fatalf("Sleep err = %v, want %v", err, errTimerWrite)
-			}
+	_, err = svc.Sleep(ctx, "c1", "c1")
+	if !errors.Is(err, errTimerWrite) {
+		t.Fatalf("Sleep err = %v, want %v", err, errTimerWrite)
+	}
 
-			var got corecharacter.Character
-			if useRunner {
-				got = runner.chars["c1"]
-			} else {
-				got = charRepo.chars["c1"]
-			}
-			if got.PendingWake {
-				t.Fatalf("expected PendingWake=false after timer write failure")
-			}
-			if got.JobID != "warrior" || got.SP != 10 {
-				t.Fatalf("expected JobID=warrior SP=10 preserved, got JobID=%s SP=%d", got.JobID, got.SP)
-			}
-			if got.JobMemory == nil || got.JobMemory.JobID != "mage" || !got.JobMemory.IsTemporary() {
-				t.Fatalf("expected temporary JobMemory (mage) preserved, got %+v", got.JobMemory)
-			}
-			if jobRepo.state.CurrentJobID != "warrior" {
-				t.Fatalf("expected character_jobs.current_job_id=warrior preserved, got %s", jobRepo.state.CurrentJobID)
-			}
-			if locked, _ := mt.IsLocked(ctx, timer.CategorySleep, "c1"); locked {
-				t.Fatalf("expected CategorySleep lock released")
-			}
-			if locked, _ := mt.IsLocked(ctx, timer.CategoryWaking, "c1"); locked {
-				t.Fatalf("expected CategoryWaking lock released")
-			}
-		})
+	got := runner.chars["c1"]
+	if got.PendingWake {
+		t.Fatalf("expected PendingWake=false after timer write failure")
+	}
+	if got.JobID != "warrior" || got.SP != 10 {
+		t.Fatalf("expected JobID=warrior SP=10 preserved, got JobID=%s SP=%d", got.JobID, got.SP)
+	}
+	if got.JobMemory == nil || got.JobMemory.JobID != "mage" || !got.JobMemory.IsTemporary() {
+		t.Fatalf("expected temporary JobMemory (mage) preserved, got %+v", got.JobMemory)
+	}
+	if jobRepo.state.CurrentJobID != "warrior" {
+		t.Fatalf("expected character_jobs.current_job_id=warrior preserved, got %s", jobRepo.state.CurrentJobID)
+	}
+	if locked, _ := mt.IsLocked(ctx, timer.CategorySleep, "c1"); locked {
+		t.Fatalf("expected CategorySleep lock released")
+	}
+	if locked, _ := mt.IsLocked(ctx, timer.CategoryWaking, "c1"); locked {
+		t.Fatalf("expected CategoryWaking lock released")
 	}
 }
 
@@ -810,13 +792,9 @@ func TestWake_ClaimLostDuringCostumeHook_AbortsBeforeFinalizing(t *testing.T) {
 // and the successor completes and player resumes play (modifying state), the resumed old hook
 // must detect ownership loss and never corrupt the successor's refreshed state.
 type blockingClaimCostumeResetter struct {
-	inner       CostumeClaimResetter
+	inner       CostumeResetter
 	hookEntered chan struct{}
 	releaseHook chan struct{}
-}
-
-func (b *blockingClaimCostumeResetter) ResetCostume(ctx context.Context, id string) error {
-	return b.inner.ResetCostume(ctx, id)
 }
 
 func (b *blockingClaimCostumeResetter) ResetCostumeWithClaim(ctx context.Context, id, claimCategory, claimToken string) (bool, error) {
@@ -1013,47 +991,6 @@ func TestWake_CostumeRefusesUnsafeDeletionWhenTimerNil(t *testing.T) {
 	active, err := costumeRepo.GetActiveCostume(ctx, "c1")
 	if err != nil || active == nil || active.Icon != "chr_012" {
 		t.Fatalf("costume in MemoryCostumeRepository was erroneously deleted when timer was nil")
-	}
-}
-
-type legacyCostumeHook struct {
-	called atomic.Bool
-}
-
-func (l *legacyCostumeHook) ResetCostume(ctx context.Context, characterID string) error {
-	l.called.Store(true)
-	return nil
-}
-
-// Verifies that a legacy CostumeResetter (without CostumeClaimResetter) is safely called
-// under executeRecoveryHook claim verification on normal Wake.
-func TestWake_LegacyCostumeResetter_ExecutesOnValidWake(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	tm := timertest.NewMemoryService()
-	repo := &mockCharRepo{
-		chars: map[string]corecharacter.Character{
-			"c1": {ID: "c1", Name: "Hero", Tired: 80, Stats: corecharacter.Stats{HP: 10, MaxHP: 100, MP: 5, MaxMP: 50}, PendingWake: true},
-		},
-	}
-	legacyHook := &legacyCostumeHook{}
-	svc, err := newHomeTestService(
-		newMockHomeRepo(),
-		repo,
-		WithOnlineCounter(&mockOnlineCounter{}), WithTimer(tm),
-		WithCharacterUpdater(repo),
-		WithCostumeResetter(legacyHook),
-	)
-	if err != nil {
-		t.Fatalf("NewService: %v", err)
-	}
-
-	res, err := svc.Wake(ctx, "c1")
-	if err != nil || !res.Recovered {
-		t.Fatalf("Wake failed: %+v, %v", res, err)
-	}
-	if !legacyHook.called.Load() {
-		t.Fatal("expected legacy ResetCostume to be called on valid wake")
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/witchcraze/party2re/internal/testutil/hometest"
 	"sync"
 	"testing"
 	"time"
@@ -77,7 +78,7 @@ func TestBuildHouseTownCapacitySerializesBuilders(t *testing.T) {
 	}
 	rendezvous := &houseCountRendezvous{HomeRepository: homes, both: make(chan struct{})}
 	gp := &houseGuildPointLog{awarded: map[string]int{}}
-	svc, err := home.NewService(rendezvous, chars, home.WithEconomy(eco), home.WithTransactionProvider(tx), home.WithGuildPoints(gp))
+	svc, err := home.NewService(rendezvous, chars, hometest.WithStubs(), home.WithEconomy(eco), home.WithTransactionProvider(tx), home.WithGuildPoints(gp))
 	if err != nil {
 		t.Fatal(err)
 	}

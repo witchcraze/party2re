@@ -3,6 +3,7 @@ package pvp_test
 import (
 	"context"
 	"database/sql"
+	"github.com/witchcraze/party2re/internal/testutil/hometest"
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/database"
@@ -31,7 +32,7 @@ func newSQLPrizeRemitter(t *testing.T, db *sql.DB) sqlPrizeRemitter {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := home.NewService(h, c, home.WithTransactionProvider(database.NewTransactionProvider(db)))
+	s, err := home.NewService(h, c, hometest.WithStubs(), home.WithTransactionProvider(database.NewTransactionProvider(db)))
 	if err != nil {
 		t.Fatal(err)
 	}

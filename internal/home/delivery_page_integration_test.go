@@ -3,6 +3,7 @@ package home_test
 import (
 	"context"
 	"fmt"
+	"github.com/witchcraze/party2re/internal/testutil/hometest"
 	"testing"
 	"time"
 
@@ -25,7 +26,7 @@ func TestDeliveryNoticesPageIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc, err := home.NewService(repo, chars, home.WithTransactionProvider(database.NewTransactionProvider(db)))
+	svc, err := home.NewService(repo, chars, hometest.WithStubs(), home.WithTransactionProvider(database.NewTransactionProvider(db)))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"github.com/witchcraze/party2re/internal/testutil/hometest"
 	"slices"
 	"testing"
 	"time"
@@ -15,7 +16,6 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
-	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 // A nil-embedded Repository panics on any Home row or resident read, proving
@@ -33,7 +33,7 @@ func TestPlayerContextHomeAvailabilityReadsOnlyTheOwner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	homeSvc, err := home.NewService(untouchedHomeRepo{}, chars, home.WithTransactionProvider(txtest.Passthrough{}))
+	homeSvc, err := home.NewService(untouchedHomeRepo{}, chars, hometest.WithStubs())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,8 +68,7 @@ func TestNewPlayerContextWiresLiveSleepStatusForAdmission(t *testing.T) {
 	ctx := context.Background()
 	timers := timertest.NewMemoryService()
 	char := corecharacter.Character{ID: "hero", PlayerID: "owner"}
-	homeSvc, err := home.NewService(untouchedHomeRepo{}, sleepWiringCharReader{char: char},
-		home.WithTransactionProvider(txtest.Passthrough{}),
+	homeSvc, err := home.NewService(untouchedHomeRepo{}, sleepWiringCharReader{char: char}, hometest.WithStubs(),
 		home.WithTimer(timers),
 	)
 	if err != nil {

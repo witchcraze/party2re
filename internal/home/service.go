@@ -88,13 +88,9 @@ func (s *Service) SetLetterLimits(logLimit, maxLength int, wait time.Duration) {
 	}
 }
 
+// NewService requires every With option except those that tune a duration. The
+// Set hooks close wiring cycles and must be registered before the service is used.
 func NewService(repo Repository, charReader CharacterReader, opts ...ServiceOption) (*Service, error) {
-	if repo == nil {
-		return nil, errors.New("repository is required")
-	}
-	if charReader == nil {
-		return nil, errors.New("character reader is required")
-	}
 	s := &Service{
 		repo:              repo,
 		charReader:        charReader,
@@ -109,16 +105,15 @@ func NewService(repo Repository, charReader CharacterReader, opts ...ServiceOpti
 	for _, opt := range opts {
 		opt(s)
 	}
-	if s.txProvider == nil {
-		return nil, errors.New("transaction provider is required")
+	if s.repo == nil || s.charReader == nil || s.txProvider == nil || s.runner == nil || s.charUpdater == nil ||
+		s.timer == nil || s.onlineCounter == nil || s.players == nil || s.names == nil || s.guildPoints == nil ||
+		s.invMgr == nil || s.depotMgr == nil || s.catalog == nil {
+		return nil, ErrMissingDependency
 	}
 	return s, nil
 }
 
 func (s *Service) requireActiveOwner(ctx context.Context, playerID string) error {
-	if s.players == nil {
-		return nil
-	}
 	player, err := s.players.FindByID(ctx, playerID)
 	if errors.Is(err, coreplayer.ErrPlayerNotFound) || (err == nil && player.IsBanned()) {
 		return ErrCharacterNotFound
@@ -195,13 +190,11 @@ func (s *Service) GetHomeView(ctx context.Context, homeCharacterID, visitorChara
 			Notices: append([]DeliveryNotice{}, notices...), Items: items}
 	}
 
-	if s.petReader != nil {
-		pets, err := s.petReader.ListHomePets(ctx, homeCharacterID)
-		if err != nil {
-			return HomeView{}, fmt.Errorf("listing home pets: %w", err)
-		}
-		view.ResidentPets = append(view.ResidentPets, pets...)
+	pets, err := s.petReader.ListHomePets(ctx, homeCharacterID)
+	if err != nil {
+		return HomeView{}, fmt.Errorf("listing home pets: %w", err)
 	}
+	view.ResidentPets = append(view.ResidentPets, pets...)
 
 	return view, nil
 }
@@ -315,9 +308,6 @@ func (s *Service) TeachCompanionPhrase(ctx context.Context, characterID, phrase 
 		return TaughtPhrase{}, err
 	}
 
-	if s.petReader == nil {
-		return TaughtPhrase{}, ErrNoPetsAtHome
-	}
 	pets, err := s.petReader.ListHomePets(ctx, characterID)
 	if err != nil {
 		return TaughtPhrase{}, err
@@ -429,9 +419,6 @@ func (s *Service) TalkToCompanion(ctx context.Context, characterID string, prese
 		return CompanionTalkResult{}, err
 	}
 
-	if s.petReader == nil {
-		return CompanionTalkResult{}, ErrNoPetsAtHome
-	}
 	pets, err := s.petReader.ListHomePets(ctx, characterID)
 	if err != nil {
 		return CompanionTalkResult{}, err

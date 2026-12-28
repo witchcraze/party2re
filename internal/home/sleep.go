@@ -79,16 +79,8 @@ func CalculateSleepDuration(base time.Duration, onlineCount int) time.Duration {
 
 // Sleep puts the character to sleep in their own or a visited player's house.
 func (s *Service) Sleep(ctx context.Context, characterID, targetHomeID string) (SleepResult, error) {
-	if s.timer == nil {
-		return SleepResult{}, errors.New("timer service not configured")
-	}
-	if s.onlineCounter == nil {
-		return SleepResult{}, errors.New("online counter not configured")
-	}
-	if s.sleepAdmission != nil {
-		if err := s.sleepAdmission(ctx, characterID); err != nil {
-			return SleepResult{}, err
-		}
+	if err := s.sleepAdmission(ctx, characterID); err != nil {
+		return SleepResult{}, err
 	}
 
 	char, err := s.charReader.FindByID(ctx, characterID)
@@ -162,7 +154,7 @@ func (s *Service) Sleep(ctx context.Context, characterID, targetHomeID string) (
 
 	claimCtx := timer.WithClaim(newWakeClaimContext(sleepCtx, keeper), timer.CategoryWaking, sleepClaimToken)
 
-	hasTempJob, err := s.markPendingWake(ctx, characterID, char, keeper)
+	hasTempJob, err := s.markPendingWake(ctx, characterID, keeper)
 	if err != nil {
 		return SleepResult{}, s.normalizeSleepClaimError(ctx, keeper, err)
 	}
@@ -178,12 +170,10 @@ func (s *Service) Sleep(ctx context.Context, characterID, targetHomeID string) (
 		return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, true)
 	}
 
-	if s.alchemy != nil {
-		if err := s.executeRecoveryHook(ctx, claimCtx, keeper, func() error {
-			return s.alchemy.CompleteOngoingSynthesis(claimCtx, characterID)
-		}); err != nil {
-			return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, true)
-		}
+	if err := s.executeRecoveryHook(ctx, claimCtx, keeper, func() error {
+		return s.alchemy.CompleteOngoingSynthesis(claimCtx, characterID)
+	}); err != nil {
+		return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, true)
 	}
 
 	if err := keeper.checkOwnership(ctx); err != nil {
@@ -198,26 +188,20 @@ func (s *Service) Sleep(ctx context.Context, characterID, targetHomeID string) (
 		return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, ErrWakeInProgress, true)
 	}
 
-	if s.chapel != nil {
-		if err := s.executeRecoveryHook(ctx, claimCtx, keeper, func() error {
-			return s.chapel.ClearBlessing(claimCtx, characterID)
-		}); err != nil {
-			return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, true)
-		}
+	if err := s.executeRecoveryHook(ctx, claimCtx, keeper, func() error {
+		return s.chapel.ClearBlessing(claimCtx, characterID)
+	}); err != nil {
+		return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, true)
 	}
 
 	if hasTempJob {
-		if err := s.revertSleepJobMemory(ctx, characterID, char, keeper); err != nil {
+		if err := s.revertSleepJobMemory(ctx, characterID, keeper); err != nil {
 			err = s.normalizeSleepClaimError(ctx, keeper, err)
 			return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, true)
 		}
-		if s.costume != nil {
-			// Clear after revert commits so a DB failure preserves the costume; on reset failure, sleep rolls back and the next Wake clears it.
-			if err := s.resetCostume(ctx, claimCtx, characterID, sleepClaimToken, keeper); err != nil {
-				err = s.normalizeSleepClaimError(ctx, keeper, err)
-				return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, true)
-			}
-		} else if err := keeper.checkOwnership(ctx); err != nil {
+		// Clear after revert commits so a DB failure preserves the costume; on reset failure, sleep rolls back and the next Wake clears it.
+		if err := s.resetCostume(ctx, claimCtx, characterID, sleepClaimToken, keeper); err != nil {
+			err = s.normalizeSleepClaimError(ctx, keeper, err)
 			return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, true)
 		}
 	}
@@ -231,13 +215,11 @@ func (s *Service) Sleep(ctx context.Context, characterID, targetHomeID string) (
 	}, nil
 }
 
-func (s *Service) markPendingWake(ctx context.Context, characterID string, initialChar corecharacter.Character, keeper *wakeClaimKeeper) (bool, error) {
+func (s *Service) markPendingWake(ctx context.Context, characterID string, keeper *wakeClaimKeeper) (bool, error) {
 	var hasTempJob bool
-	_, err := s.mutateCharacter(ctx, characterID, initialChar, func(txCtx context.Context, c *corecharacter.Character) error {
-		if s.sleepAdmission != nil {
-			if err := s.sleepAdmission(txCtx, characterID); err != nil {
-				return err
-			}
+	err := s.mutateCharacter(ctx, characterID, func(txCtx context.Context, c *corecharacter.Character) error {
+		if err := s.sleepAdmission(txCtx, characterID); err != nil {
+			return err
 		}
 		if err := keeper.checkOwnership(txCtx); err != nil {
 			return err
@@ -252,19 +234,17 @@ func (s *Service) markPendingWake(ctx context.Context, characterID string, initi
 	return hasTempJob, err
 }
 
-func (s *Service) revertSleepJobMemory(ctx context.Context, characterID string, initialChar corecharacter.Character, keeper *wakeClaimKeeper) error {
-	_, err := s.mutateCharacter(ctx, characterID, initialChar, func(txCtx context.Context, c *corecharacter.Character) error {
+func (s *Service) revertSleepJobMemory(ctx context.Context, characterID string, keeper *wakeClaimKeeper) error {
+	err := s.mutateCharacter(ctx, characterID, func(txCtx context.Context, c *corecharacter.Character) error {
 		if err := keeper.checkOwnership(txCtx); err != nil {
 			return err
 		}
 		if c.JobMemory != nil && c.JobMemory.IsTemporary() {
 			memoryJobID := c.JobMemory.JobID
 			c.RevertJobMemory()
-			if s.jobRestorer != nil {
-				txClaimCtx := newWakeClaimContext(txCtx, keeper)
-				if err := s.jobRestorer.RestoreActiveJob(txClaimCtx, characterID, memoryJobID); err != nil {
-					return err
-				}
+			txClaimCtx := newWakeClaimContext(txCtx, keeper)
+			if err := s.jobRestorer.RestoreActiveJob(txClaimCtx, characterID, memoryJobID); err != nil {
+				return err
 			}
 			return keeper.checkOwnership(txCtx)
 		}
@@ -307,16 +287,13 @@ func (s *Service) rollbackSleepStart(ctx context.Context, characterID, claimToke
 }
 
 func (s *Service) revertPendingWake(ctx context.Context, characterID string, keeper *wakeClaimKeeper) error {
-	if s.runner == nil && s.charUpdater == nil {
-		return nil
-	}
 	if err := keeper.checkOwnership(ctx); err != nil {
 		if errors.Is(err, ErrWakeInProgress) || keeper.lost.Load() {
 			return nil
 		}
 		return err
 	}
-	_, err := s.mutateCharacter(ctx, characterID, corecharacter.Character{}, func(txCtx context.Context, c *corecharacter.Character) error {
+	err := s.mutateCharacter(ctx, characterID, func(txCtx context.Context, c *corecharacter.Character) error {
 		if err := keeper.checkOwnership(txCtx); err != nil {
 			return err
 		}
@@ -331,10 +308,6 @@ func (s *Service) revertPendingWake(ctx context.Context, characterID string, kee
 
 // GetSleepStatus checks whether the character is currently sleeping or ready to wake.
 func (s *Service) GetSleepStatus(ctx context.Context, characterID string) (SleepStatus, error) {
-	if s.timer == nil {
-		return SleepStatus{}, nil
-	}
-
 	// Read pending Wake before its deadline so a concurrent publication cannot show Wake early.
 	c, err := s.charReader.FindByID(ctx, characterID)
 	if err != nil {
@@ -378,22 +351,9 @@ func (s *Service) checkNotSleeping(ctx context.Context, characterID string) erro
 	return nil
 }
 
-func (s *Service) mutateCharacter(ctx context.Context, characterID string, fallback corecharacter.Character, fn func(context.Context, *corecharacter.Character) error) (corecharacter.Character, error) {
-	if s.runner != nil {
-		res, err := s.runner.ExecuteTransaction(ctx, economy.TransactionRequest{CharacterID: characterID}, func(tc *economy.TxContext) error {
-			return fn(tc.Context, &tc.Character)
-		})
-		if err != nil {
-			return corecharacter.Character{}, err
-		}
-		return res.Character, nil
-	}
-	if s.charUpdater != nil {
-		return s.updateLockedCharacter(ctx, characterID, fn)
-	}
-	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error { return fn(txCtx, &fallback) })
-	if err != nil {
-		return corecharacter.Character{}, err
-	}
-	return fallback, nil
+func (s *Service) mutateCharacter(ctx context.Context, characterID string, fn func(context.Context, *corecharacter.Character) error) error {
+	_, err := s.runner.ExecuteTransaction(ctx, economy.TransactionRequest{CharacterID: characterID}, func(tc *economy.TxContext) error {
+		return fn(tc.Context, &tc.Character)
+	})
+	return err
 }

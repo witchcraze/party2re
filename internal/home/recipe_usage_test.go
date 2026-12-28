@@ -145,7 +145,7 @@ func TestRecipeScroll_BasicRecipe_Learn(t *testing.T) {
 		repo,
 		charReader,
 		WithCharacterUpdater(charUpdater),
-		WithTransactionRunner(&mockTransactionRunner{chars: chars, invs: invMgr.invs}),
+		WithEconomy(&mockTransactionRunner{chars: chars, invs: invMgr.invs}),
 		WithInventoryManager(invMgr),
 		WithDepotManager(depotMgr),
 		WithItemCatalog(catalog),
@@ -199,7 +199,7 @@ func TestRecipeScroll_AdvancedRecipe_Learn(t *testing.T) {
 		repo,
 		charReader,
 		WithCharacterUpdater(charUpdater),
-		WithTransactionRunner(&mockTransactionRunner{chars: chars, invs: invMgr.invs}),
+		WithEconomy(&mockTransactionRunner{chars: chars, invs: invMgr.invs}),
 		WithInventoryManager(invMgr),
 		WithDepotManager(depotMgr),
 		WithItemCatalog(catalog),
@@ -243,7 +243,7 @@ func TestRecipeScroll_GodRecipe_Learn(t *testing.T) {
 		repo,
 		charReader,
 		WithCharacterUpdater(charUpdater),
-		WithTransactionRunner(&mockTransactionRunner{chars: chars, invs: invMgr.invs}),
+		WithEconomy(&mockTransactionRunner{chars: chars, invs: invMgr.invs}),
 		WithInventoryManager(invMgr),
 		WithDepotManager(depotMgr),
 		WithItemCatalog(catalog),
@@ -287,7 +287,7 @@ func TestRecipeScroll_ExhaustedPool_StillConsumesItem(t *testing.T) {
 		repo,
 		charReader,
 		WithCharacterUpdater(charUpdater),
-		WithTransactionRunner(&mockTransactionRunner{chars: chars, invs: invMgr.invs}),
+		WithEconomy(&mockTransactionRunner{chars: chars, invs: invMgr.invs}),
 		WithInventoryManager(invMgr),
 		WithDepotManager(depotMgr),
 		WithItemCatalog(catalog),
@@ -316,40 +316,6 @@ func TestRecipeScroll_ExhaustedPool_StillConsumesItem(t *testing.T) {
 	}
 }
 
-func TestRecipeScroll_LearnerUnavailable(t *testing.T) {
-	t.Parallel()
-	ctx, catalog, invMgr, depotMgr, chars, charReader, charUpdater, repo := setupRecipeTestEnvironment()
-
-	inv, _ := coreinventory.New("char-hero")
-	_ = inv.Add(coreitem.Instance{ID: "inst-127", DefinitionID: "item-127", Quantity: 1})
-	invMgr.invs["char-hero"] = inv
-
-	// No recipe learner configured
-	svc, err := newHomeTestService(
-		repo,
-		charReader,
-		WithCharacterUpdater(charUpdater),
-		WithTransactionRunner(&mockTransactionRunner{chars: chars, invs: invMgr.invs}),
-		WithInventoryManager(invMgr),
-		WithDepotManager(depotMgr),
-		WithItemCatalog(catalog),
-	)
-	if err != nil {
-		t.Fatalf("failed to create service: %v", err)
-	}
-
-	_, err = svc.UseHomeItem(ctx, "char-hero", "inst-127")
-	if !errors.Is(err, ErrRecipeLearnerUnavailable) {
-		t.Fatalf("expected ErrRecipeLearnerUnavailable, got: %v", err)
-	}
-
-	// Verify inventory NOT consumed
-	curInv, _ := invMgr.FindByCharacterID(ctx, "char-hero")
-	if len(curInv.Items) != 1 {
-		t.Errorf("expected item to remain in inventory on error")
-	}
-}
-
 func TestRecipeScroll_LearnerUnexpectedError(t *testing.T) {
 	t.Parallel()
 	ctx, catalog, invMgr, depotMgr, chars, charReader, charUpdater, repo := setupRecipeTestEnvironment()
@@ -367,7 +333,7 @@ func TestRecipeScroll_LearnerUnexpectedError(t *testing.T) {
 		repo,
 		charReader,
 		WithCharacterUpdater(charUpdater),
-		WithTransactionRunner(&mockTransactionRunner{chars: chars, invs: invMgr.invs}),
+		WithEconomy(&mockTransactionRunner{chars: chars, invs: invMgr.invs}),
 		WithInventoryManager(invMgr),
 		WithDepotManager(depotMgr),
 		WithItemCatalog(catalog),
@@ -416,7 +382,7 @@ func TestRecipeScroll_WithTransactionRunner(t *testing.T) {
 		WithDepotManager(depotMgr),
 		WithItemCatalog(catalog),
 		WithRecipeLearner(learner),
-		WithTransactionRunner(runner),
+		WithEconomy(runner),
 	)
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
@@ -470,7 +436,7 @@ func TestRecipeScroll_DepotConsumption(t *testing.T) {
 		repo,
 		charReader,
 		WithCharacterUpdater(charUpdater),
-		WithTransactionRunner(&mockTransactionRunner{chars: chars, invs: invMgr.invs}),
+		WithEconomy(&mockTransactionRunner{chars: chars, invs: invMgr.invs}),
 		WithInventoryManager(invMgr),
 		WithDepotManager(depotMgr),
 		WithItemCatalog(catalog),

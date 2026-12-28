@@ -70,7 +70,6 @@ func TestGetRemainingSleepMergesMultipleSources(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc.SetSleepPenaltyReaders(
-		nil,
 		func(context.Context, string) (time.Time, bool, error) { return now.Add(20 * time.Minute), false, nil },
 		func(context.Context, string) (time.Time, bool, error) { return now.Add(40 * time.Minute), true, nil },
 	)

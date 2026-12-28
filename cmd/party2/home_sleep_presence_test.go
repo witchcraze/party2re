@@ -8,6 +8,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/hometest"
 )
 
 // TestHomeSleepUsesProductionPresenceCount drives Sleep through newSocServices with
@@ -29,6 +30,7 @@ func TestHomeSleepUsesProductionPresenceCount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	hometest.StubHooks(soc.home)
 	newChar := func() corecharacter.Character {
 		c, err := database.CreateTestCharacter(ctx, db, "")
 		if err != nil {
