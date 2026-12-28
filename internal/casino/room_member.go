@@ -12,12 +12,6 @@ func (s *Service) JoinRoom(ctx context.Context, roomID string, characterID strin
 	if characterID == "" {
 		return nil, ErrInvalidCharacterID
 	}
-	if s.roomRepo == nil {
-		return nil, errors.New("room repository is required")
-	}
-	if s.charRepo == nil {
-		return nil, errors.New("character repository is required")
-	}
 
 	var detail *RoomDetail
 	err := s.withRoomMutationLock(ctx, roomID, characterID, func(lockedCtx context.Context) error {
@@ -109,9 +103,6 @@ func (s *Service) SpectateRoom(ctx context.Context, roomID string, characterID s
 	if characterID == "" {
 		return nil, ErrInvalidCharacterID
 	}
-	if s.roomRepo == nil {
-		return nil, errors.New("room repository is required")
-	}
 
 	var detail *RoomDetail
 	err := s.withRoomMutationLock(ctx, roomID, characterID, func(lockedCtx context.Context) error {
@@ -170,9 +161,6 @@ func (s *Service) KickMember(ctx context.Context, roomID string, leaderID string
 	}
 	if leaderID == targetID {
 		return ErrCannotKickSelf
-	}
-	if s.roomRepo == nil || s.departures == nil {
-		return errors.New("room and departure repositories are required")
 	}
 
 	return s.withRoomMutationLock(ctx, roomID, leaderID, func(lockedCtx context.Context) error {
@@ -258,9 +246,6 @@ func (s *Service) resolveMemberName(ctx context.Context, members []RoomMember, c
 		if m.CharacterID == characterID && m.CharacterName != "" {
 			return m.CharacterName, nil
 		}
-	}
-	if s.charRepo == nil {
-		return "", nil
 	}
 	ch, err := s.charRepo.FindByID(ctx, characterID)
 	if err != nil {

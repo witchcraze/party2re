@@ -79,7 +79,7 @@ func registerRankingWorker(soc *socServices) error {
 }
 
 func registerLotteryWorker(soc *socServices, lotteryService *lottery.Service) error {
-	draw := lottery.NewDrawHandler(lotteryService, lottery.WithScheduler(soc.sched))
+	draw := lottery.NewDrawHandler(lotteryService, soc.sched)
 	// Reserve only: drawing here would let one failed draw keep the server from starting.
 	if err := draw.Reserve(context.Background()); err != nil {
 		return err

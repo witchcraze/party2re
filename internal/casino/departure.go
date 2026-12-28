@@ -92,7 +92,7 @@ func (s *Service) publishDeparture(ctx context.Context, d Departure) error {
 	if err := s.roomRepo.PublishDeparture(ctx, d); err != nil {
 		return errors.Join(ErrDepartureRecovery, err)
 	}
-	if d.Kicked && !d.WaitUntil.IsZero() && s.actionWait != nil {
+	if d.Kicked && !d.WaitUntil.IsZero() {
 		if err := s.actionWait.ImposeActionWaitUntil(ctx, d.Member.CharacterID, d.WaitUntil); err != nil {
 			return errors.Join(ErrDepartureRecovery, err)
 		}
@@ -102,7 +102,7 @@ func (s *Service) publishDeparture(ctx context.Context, d Departure) error {
 		return errors.Join(ErrDepartureRecovery, err)
 	}
 	// Only the settling call writes the rows, even when the room lock lapsed.
-	if settled && d.Kicked && s.publishKick != nil {
+	if settled && d.Kicked {
 		s.publishKick(ctx, placelog.Kick{
 			Lobby:      placelog.CasinoLobbyPlace,
 			Room:       placelog.Place{Kind: placelog.KindCasinoRoom, ID: d.Detail.Room.ID},
@@ -125,9 +125,6 @@ func (s *Service) RecoverCharacterDeparture(ctx context.Context, characterID str
 
 // Recover through commands only; owned observations must never publish or acknowledge.
 func (s *Service) recoverCharacterDeparture(ctx context.Context, characterID, targetRoomID string) error {
-	if s.departures == nil || s.roomRepo == nil {
-		return nil
-	}
 	roomID, err := s.departures.FindPendingDeparture(ctx, characterID)
 	if err != nil || roomID == "" || roomID == targetRoomID {
 		return err
@@ -138,9 +135,6 @@ func (s *Service) recoverCharacterDeparture(ctx context.Context, characterID, ta
 }
 
 func (s *Service) recoverRoomDeparture(ctx context.Context, roomID string) error {
-	if s.departures == nil {
-		return nil
-	}
 	d, err := s.departures.FindDeparture(ctx, roomID)
 	if err != nil {
 		return err
@@ -173,9 +167,6 @@ func (s *Service) withRoomMutationLock(ctx context.Context, roomID, characterID 
 }
 
 func (s *Service) checkPendingDeparture(ctx context.Context, characterID string) error {
-	if s.departures == nil {
-		return nil
-	}
 	roomID, err := s.departures.FindPendingDeparture(ctx, characterID)
 	if err != nil {
 		return err
@@ -188,12 +179,6 @@ func (s *Service) checkPendingDeparture(ctx context.Context, characterID string)
 
 // The caller's transaction holds this lock through admission, excluding new departure claims.
 func (s *Service) checkAdmissionDeparture(ctx context.Context, characterID string) error {
-	if s.charRepo == nil {
-		return errors.New("character repository is required")
-	}
-	if s.departures == nil {
-		return nil
-	}
 	if _, err := s.charRepo.FindByIDForUpdate(ctx, characterID); err != nil {
 		return err
 	}
@@ -206,9 +191,6 @@ func (s *Service) checkAdmissionDeparture(ctx context.Context, characterID strin
 func (s *Service) LeaveRoom(ctx context.Context, roomID, characterID string) (*RoundOutcome, error) {
 	if characterID == "" {
 		return nil, ErrInvalidCharacterID
-	}
-	if s.roomRepo == nil || s.departures == nil {
-		return nil, errors.New("room and departure repositories are required")
 	}
 	var outcome *RoundOutcome
 	err := s.withRoomMutationLock(ctx, roomID, characterID, func(lockedCtx context.Context) error {
@@ -289,9 +271,6 @@ func departureClaimedIDs(members []RoomMember) []string {
 }
 
 func (s *Service) commitDeparture(ctx context.Context, d *Departure, addFatigue bool, evalRound bool, leader RoomMember) error {
-	if s.charRepo == nil {
-		return errors.New("character repository is required")
-	}
 	roomID := d.Detail.Room.ID
 	characterID := d.Member.CharacterID
 	if err := s.departures.CommitDeparture(ctx, d, func(txCtx context.Context) error {
@@ -362,7 +341,7 @@ func (s *Service) commitDeparture(ctx context.Context, d *Departure, addFatigue 
 					return err
 				}
 			}
-			if addFatigue && s.fullness != nil {
+			if addFatigue {
 				if err := s.fullness.ResetFullness(txCtx, characterID); err != nil {
 					return err
 				}

@@ -13,7 +13,7 @@ import (
 
 func TestRoomPublication_AdapterParity(t *testing.T) {
 	t.Parallel()
-	valkeyRooms, err := casino.NewValkeyRoomRepository(newInMemoryValkeyClient())
+	valkeyRooms, err := casino.NewValkeyRoomRepository(newInMemoryValkeyClient(), casinotest.Nameless{})
 	if err != nil {
 		t.Fatal(err)
 	}

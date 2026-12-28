@@ -9,19 +9,23 @@ import (
 
 	"github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/casino"
+	"github.com/witchcraze/party2re/internal/testutil/casinotest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
 
 func TestValkeyRoomRepository_New(t *testing.T) {
 	t.Parallel()
-	repo, err := casino.NewValkeyRoomRepository(nil)
+	repo, err := casino.NewValkeyRoomRepository(nil, casinotest.Nameless{})
 	if !errors.Is(err, casino.ErrNilValkeyClient) || repo != nil {
 		t.Fatalf("expected ErrNilValkeyClient on nil client, got repo=%v, err=%v", repo, err)
 	}
 
 	client := valkeytest.NewMockClient()
-	repo, err = casino.NewValkeyRoomRepository(client)
+	if repo, err = casino.NewValkeyRoomRepository(client, nil); !errors.Is(err, casino.ErrMissingDependency) || repo != nil {
+		t.Fatalf("expected ErrMissingDependency without characters, got repo=%v, err=%v", repo, err)
+	}
+	repo, err = casino.NewValkeyRoomRepository(client, casinotest.Nameless{})
 	if err != nil || repo == nil {
 		t.Fatalf("expected valid repo, got repo=%v, err=%v", repo, err)
 	}
@@ -67,7 +71,7 @@ func TestValkeyRoomRepository_CreateRoom(t *testing.T) {
 		}
 		return valkeytest.MakeOKResult()
 	}))
-	repo, err := casino.NewValkeyRoomRepository(client)
+	repo, err := casino.NewValkeyRoomRepository(client, casinotest.Nameless{})
 	if err != nil {
 		t.Fatalf("failed to create repo: %v", err)
 	}
@@ -171,7 +175,7 @@ func TestValkeyRoomRepository_GetRoom(t *testing.T) {
 		return valkeytest.MakeOKResult()
 	}))
 
-	repo, _ := casino.NewValkeyRoomRepository(client)
+	repo, _ := casino.NewValkeyRoomRepository(client, casinotest.Nameless{})
 
 	// Found
 	got, err := repo.GetRoom(ctx, "casino-room-2")
@@ -236,7 +240,7 @@ func TestValkeyRoomRepository_UpdateRoom(t *testing.T) {
 		return valkeytest.MakeOKResult()
 	}))
 
-	repo, _ := casino.NewValkeyRoomRepository(client)
+	repo, _ := casino.NewValkeyRoomRepository(client, casinotest.Nameless{})
 
 	room.Status = casino.RoomStatusDisbanded
 	if err := repo.UpdateRoom(ctx, room); err != nil {
@@ -280,7 +284,7 @@ func TestValkeyRoomRepository_DeleteRoom(t *testing.T) {
 		return valkeytest.MakeOKResult()
 	}))
 
-	repo, _ := casino.NewValkeyRoomRepository(client)
+	repo, _ := casino.NewValkeyRoomRepository(client, casinotest.Nameless{})
 	if err := repo.DeleteRoom(ctx, "casino-del-1"); err != nil {
 		t.Fatalf("unexpected DeleteRoom error: %v", err)
 	}
@@ -348,7 +352,7 @@ func TestValkeyRoomRepository_ListActiveRoomsAndGetByName(t *testing.T) {
 		}
 	}))
 
-	repo, _ := casino.NewValkeyRoomRepository(client)
+	repo, _ := casino.NewValkeyRoomRepository(client, casinotest.Nameless{})
 
 	// ListActiveRooms should return only room1 (not disbanded, not stale)
 	list, err := repo.ListActiveRooms(ctx)
@@ -419,7 +423,7 @@ func TestValkeyRoomRepository_MemberLifecycle(t *testing.T) {
 		}
 	}))
 
-	repo, _ := casino.NewValkeyRoomRepository(client)
+	repo, _ := casino.NewValkeyRoomRepository(client, casinotest.Nameless{})
 
 	// 1. AddMember
 	joiner := casino.RoomMember{
@@ -485,8 +489,8 @@ func TestValkeyRoomRepository_PurgeMissingRoomIndex(t *testing.T) {
 		return valkeytest.MakeOKResult()
 	}))
 
-	repo, _ := casino.NewValkeyRoomRepository(client)
-	svc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(repo))
+	repo, _ := casino.NewValkeyRoomRepository(client, casinotest.Nameless{})
+	svc, err := casino.NewService(newMockPrizeCasinoRepo(), casinotest.WithStubs(), casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(repo))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -549,7 +553,7 @@ func TestValkeyRoomRepository_SaveRoomDetail_PropagatesActiveIndexErrors(t *test
 		}
 	}))
 
-	repo, _ := casino.NewValkeyRoomRepository(client)
+	repo, _ := casino.NewValkeyRoomRepository(client, casinotest.Nameless{})
 
 	// UpdateRoom must propagate the ZADD error instead of swallowing it
 	err := repo.UpdateRoom(ctx, room)
@@ -615,7 +619,7 @@ func TestValkeyRoomRepository_SaveRoomDetail_DisbandedAndRemoveErrors(t *testing
 				return valkeytest.MakeOKResult()
 			}
 		}))
-		repo, _ := casino.NewValkeyRoomRepository(client)
+		repo, _ := casino.NewValkeyRoomRepository(client, casinotest.Nameless{})
 		err := repo.UpdateRoom(ctx, room)
 		if !errors.Is(err, expectedErr) {
 			t.Fatalf("expected UpdateRoom to return %v, got %v", expectedErr, err)
@@ -642,7 +646,7 @@ func TestValkeyRoomRepository_SaveRoomDetail_DisbandedAndRemoveErrors(t *testing
 				return valkeytest.MakeOKResult()
 			}
 		}))
-		repo, _ := casino.NewValkeyRoomRepository(client)
+		repo, _ := casino.NewValkeyRoomRepository(client, casinotest.Nameless{})
 		err := repo.UpdateRoom(ctx, room)
 		if !errors.Is(err, expectedErr) {
 			t.Fatalf("expected UpdateRoom to return %v, got %v", expectedErr, err)
@@ -678,7 +682,7 @@ func TestValkeyRoomRepository_SaveRoomDetail_DisbandedAndRemoveErrors(t *testing
 				return valkeytest.MakeOKResult()
 			}
 		}))
-		repo, _ := casino.NewValkeyRoomRepository(client)
+		repo, _ := casino.NewValkeyRoomRepository(client, casinotest.Nameless{})
 		err := repo.RemoveMember(ctx, "room-err-2", "char-1")
 		if !errors.Is(err, expectedErr) {
 			t.Fatalf("expected RemoveMember to return %v, got %v", expectedErr, err)

@@ -14,6 +14,7 @@ import (
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/lottery"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/lotterytest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
@@ -148,7 +149,7 @@ func TestRaffleHallScreenUsesServiceForBothModes(t *testing.T) {
 		t.Fatal(err)
 	}
 	repo := &raffleTicketStubRepo{tickets: 299}
-	svc, err := lottery.NewService(repo, lottery.WithItemDefinitionProvider(catalog), lottery.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := lottery.NewService(repo, lotterytest.WithStubs(), lottery.WithItemDefinitionProvider(catalog), lottery.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

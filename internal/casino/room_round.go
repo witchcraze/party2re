@@ -12,9 +12,6 @@ func (s *Service) startCardGame(ctx context.Context, roomID string, leaderID str
 	if leaderID == "" {
 		return nil, ErrInvalidCharacterID
 	}
-	if s.roomRepo == nil {
-		return nil, errors.New("room repository is required")
-	}
 
 	var detail *RoomDetail
 	err := s.withRoomMutationLock(ctx, roomID, leaderID, func(lockedCtx context.Context) error {
@@ -115,9 +112,6 @@ func (s *Service) runRoomAction(
 	if characterID == "" {
 		return nil, ErrInvalidCharacterID
 	}
-	if s.roomRepo == nil {
-		return nil, errors.New("room repository is required")
-	}
 
 	var detail *RoomDetail
 	var outcome RoundOutcome
@@ -193,9 +187,6 @@ type creditWinsFunc func(ctx context.Context, winnerIDs []string) error
 func (s *Service) incrementCasinoWins(txCtx context.Context, winnerIDs []string) error {
 	if len(winnerIDs) == 0 {
 		return nil
-	}
-	if s.charRepo == nil {
-		return errors.New("character repository is required")
 	}
 	ids := slices.Clone(winnerIDs)
 	slices.Sort(ids)

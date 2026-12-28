@@ -16,6 +16,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/testutil/casinotest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -140,13 +141,13 @@ func newPublicationFixture(t *testing.T, ctx context.Context, db *sql.DB, raw va
 		t.Fatal(err)
 	}
 	client := &publicationValkey{Client: raw, fault: f.fault}
-	f.rooms, err = casino.NewValkeyRoomRepository(client, casino.WithValkeyCharacterRepository(f.characters))
+	f.rooms, err = casino.NewValkeyRoomRepository(client, f.characters)
 	if err != nil {
 		t.Fatal(err)
 	}
 	txProvider := database.NewTransactionProvider(db)
 	faultChars := publicationCharacters{CharacterRepository: f.characters, fault: f.fault}
-	f.svc, err = casino.NewService(publicationAccounts{Repository: f.accounts, fault: f.fault},
+	f.svc, err = casino.NewService(publicationAccounts{Repository: f.accounts, fault: f.fault}, casinotest.WithStubs(),
 		casino.WithEconomy(txtest.NewEconomy(t, faultChars, &inMemoryInvRepo{}, txProvider)),
 		casino.WithCharacterRepository(faultChars),
 		casino.WithTransactionProvider(txProvider), casino.WithDepartureRepository(f.accounts), casino.WithRoomRepository(f.rooms))

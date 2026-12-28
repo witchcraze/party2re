@@ -28,6 +28,8 @@ var (
 	ErrNilCharacterRepository = errors.New("character repository is required")
 	ErrNilTxProvider          = errors.New("transaction provider is required")
 	ErrNilTxRunner            = errors.New("transaction runner is required")
+	ErrNilLotteryRepository   = errors.New("lottery repository is required")
+	ErrNilGuildPointAwarder   = errors.New("guild point awarder is required")
 )
 
 // CharacterRepository defines required character persistence operations.
@@ -36,13 +38,13 @@ type CharacterRepository interface {
 	FindByIDForUpdate(ctx context.Context, id string) (corecharacter.Character, error)
 }
 
-// LotteryRepository defines optional lottery ticket award operations.
+// LotteryRepository defines lottery ticket award operations.
 type LotteryRepository interface {
 	AddRaffleTickets(ctx context.Context, characterID string, count int) (int, error)
 	GetRaffleTickets(ctx context.Context, characterID string) (int, error)
 }
 
-// GuildPointAwarder defines optional guild point award operations (bar.cgi:118).
+// GuildPointAwarder defines guild point award operations (bar.cgi:118).
 type GuildPointAwarder interface {
 	AddGuildPoints(ctx context.Context, characterID string, points int) error
 }
@@ -111,14 +113,14 @@ func WithTransactionRunner(runner economy.TransactionRunner) Option {
 	}
 }
 
-// WithLotteryRepository sets the optional lottery repository for ticket rewards.
+// WithLotteryRepository sets the lottery repository for ticket rewards.
 func WithLotteryRepository(lr LotteryRepository) Option {
 	return func(s *Service) {
 		s.lotteryRepo = lr
 	}
 }
 
-// WithGuildPointAwarder sets the optional guild point awarder (bar.cgi:118).
+// WithGuildPointAwarder sets the guild point awarder (bar.cgi:118).
 func WithGuildPointAwarder(gpa GuildPointAwarder) Option {
 	return func(s *Service) {
 		s.guildPoints = gpa
@@ -157,6 +159,12 @@ func NewService(
 	}
 	if s.txRunner == nil {
 		return nil, ErrNilTxRunner
+	}
+	if s.lotteryRepo == nil {
+		return nil, ErrNilLotteryRepository
+	}
+	if s.guildPoints == nil {
+		return nil, ErrNilGuildPointAwarder
 	}
 	return s, nil
 }

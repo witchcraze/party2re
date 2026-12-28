@@ -246,9 +246,6 @@ func (s *Service) CreateRoom(ctx context.Context, characterID string, req Create
 	if req.MaxPlayers < MinPartyCount || req.MaxPlayers > MaxPartyCount {
 		return nil, ErrInvalidMaxPlayers
 	}
-	if s.roomRepo == nil {
-		return nil, errors.New("room repository is required")
-	}
 
 	if req.GameType == GameTypeDoppel {
 		if req.Rate < MinDoppelBet {
@@ -392,9 +389,6 @@ func (s *Service) PlayRoomAction(ctx context.Context, roomID string, characterID
 }
 
 func (s *Service) withRoomGame(ctx context.Context, roomID, characterID string, dispatch func(context.Context, GameType) (*RoomDetail, error)) (*RoomDetail, error) {
-	if s.roomRepo == nil {
-		return nil, errors.New("room repository is required")
-	}
 	var detail *RoomDetail
 	err := s.withRoomMutationLock(ctx, roomID, characterID, func(lockedCtx context.Context) error {
 		room, err := s.roomRepo.GetRoom(lockedCtx, roomID)

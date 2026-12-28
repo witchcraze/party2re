@@ -12,6 +12,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
+	"github.com/witchcraze/party2re/internal/testutil/casinotest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -31,7 +32,7 @@ func TestExchangePrize_CharacterLockFailure(t *testing.T) {
 	const charID = "char-lock-failure"
 	repo.accounts[charID] = casino.Account{CharacterID: charID, Coins: 100000}
 	injected := errors.New("character lock failed")
-	svc, err := casino.NewService(repo,
+	svc, err := casino.NewService(repo, casinotest.WithStubs(),
 		casino.WithTransactionProvider(txtest.Passthrough{}),
 		casino.WithDepotRepository(depots),
 		casino.WithCharacterRepository(prizeCharacterLockFailure{err: injected}),
@@ -143,7 +144,7 @@ func TestExchangePrize_SuccessAndDepotRouting(t *testing.T) {
 	repo := newMockPrizeCasinoRepo()
 	depotMock := newMockDepotRepo()
 
-	svc, err := casino.NewService(repo, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithDepotRepository(depotMock), casino.WithCharacterRepository(newInMemoryCharRepo("char-1")))
+	svc, err := casino.NewService(repo, casinotest.WithStubs(), casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithDepotRepository(depotMock), casino.WithCharacterRepository(newInMemoryCharRepo("char-1")))
 	if err != nil {
 		t.Fatalf("failed to create casino service: %v", err)
 	}
@@ -190,7 +191,7 @@ func TestExchangePrize_InsufficientCoins(t *testing.T) {
 	repo := newMockPrizeCasinoRepo()
 	depotMock := newMockDepotRepo()
 
-	svc, err := casino.NewService(repo, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithDepotRepository(depotMock), casino.WithCharacterRepository(newInMemoryCharRepo("char-poor")))
+	svc, err := casino.NewService(repo, casinotest.WithStubs(), casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithDepotRepository(depotMock), casino.WithCharacterRepository(newInMemoryCharRepo("char-poor")))
 	if err != nil {
 		t.Fatalf("failed to create casino service: %v", err)
 	}
@@ -213,7 +214,7 @@ func TestExchangePrize_DepotFullDeliversOverCapacity(t *testing.T) {
 	repo := newMockPrizeCasinoRepo()
 	depotMock := newMockDepotRepo()
 
-	svc, err := casino.NewService(repo, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithDepotRepository(depotMock), casino.WithCharacterRepository(newInMemoryCharRepo("char-depot-full")))
+	svc, err := casino.NewService(repo, casinotest.WithStubs(), casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithDepotRepository(depotMock), casino.WithCharacterRepository(newInMemoryCharRepo("char-depot-full")))
 	if err != nil {
 		t.Fatalf("failed to create casino service: %v", err)
 	}
@@ -243,7 +244,7 @@ func TestExchangePrize_BulkEquipmentDistinctIDs(t *testing.T) {
 	repo := newMockPrizeCasinoRepo()
 	depotMock := newMockDepotRepo()
 
-	svc, err := casino.NewService(repo, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithDepotRepository(depotMock), casino.WithCharacterRepository(newInMemoryCharRepo("char-bulk")))
+	svc, err := casino.NewService(repo, casinotest.WithStubs(), casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithDepotRepository(depotMock), casino.WithCharacterRepository(newInMemoryCharRepo("char-bulk")))
 	if err != nil {
 		t.Fatalf("failed to create casino service: %v", err)
 	}
@@ -307,7 +308,7 @@ func TestExchangePrize_BulkEquipmentPastCapacity(t *testing.T) {
 	repo := newMockPrizeCasinoRepo()
 	depotMock := newMockDepotRepo()
 
-	svc, err := casino.NewService(repo, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithDepotRepository(depotMock), casino.WithCharacterRepository(newInMemoryCharRepo("char-cap-rollback")))
+	svc, err := casino.NewService(repo, casinotest.WithStubs(), casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithDepotRepository(depotMock), casino.WithCharacterRepository(newInMemoryCharRepo("char-cap-rollback")))
 	if err != nil {
 		t.Fatalf("failed to create casino service: %v", err)
 	}
@@ -337,7 +338,7 @@ func TestExchangePrize_OverflowRejected(t *testing.T) {
 	repo := newMockPrizeCasinoRepo()
 	depotMock := newMockDepotRepo()
 
-	svc, err := casino.NewService(repo, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithDepotRepository(depotMock), casino.WithCharacterRepository(newInMemoryCharRepo("char-overflow")))
+	svc, err := casino.NewService(repo, casinotest.WithStubs(), casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithDepotRepository(depotMock), casino.WithCharacterRepository(newInMemoryCharRepo("char-overflow")))
 	if err != nil {
 		t.Fatalf("failed to create casino service: %v", err)
 	}
@@ -355,26 +356,5 @@ func TestExchangePrize_OverflowRejected(t *testing.T) {
 	acc, _ := repo.GetAccount(context.Background(), charID)
 	if acc.Coins != 100000 {
 		t.Errorf("expected coins preserved at 100000, got %d", acc.Coins)
-	}
-}
-
-func TestCharacterCommandsRequireCharacterRepository(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	repo := newMockPrizeCasinoRepo()
-	repo.accounts["hero"] = casino.Account{CharacterID: "hero", Coins: 1000}
-	depots := newMockDepotRepo()
-	svc, err := casino.NewService(repo, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithDepotRepository(depots))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := svc.SpinSlot(ctx, "hero", 10); err == nil {
-		t.Error("a slot spun without the character's lock, fatigue and job")
-	}
-	if _, err := svc.ExchangePrize(ctx, "hero", 100, 1); err == nil {
-		t.Error("a prize was exchanged without the character's lock")
-	}
-	if repo.accounts["hero"].Coins != 1000 || len(depots.depots) != 0 {
-		t.Errorf("rejected commands changed assets: %+v %+v", repo.accounts, depots.depots)
 	}
 }

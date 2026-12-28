@@ -18,12 +18,6 @@ func WithDepotRepository(repo DepotRepository) Option {
 	}
 }
 
-func WithInventoryRepository(repo InventoryRepository) Option {
-	return func(s *Service) {
-		s.inventories = repo
-	}
-}
-
 func WithTransactionProvider(txProvider TransactionProvider) Option {
 	return func(s *Service) {
 		s.txProvider = txProvider
@@ -82,7 +76,6 @@ func WithMemoryRecorder(recorder corecharacter.MemoryRecorder) Option {
 type Service struct {
 	characters  CharacterRepository
 	depots      DepotRepository
-	inventories InventoryRepository
 	txProvider  TransactionProvider
 	casino      CasinoRepository
 	lottery     LotteryRepository
@@ -96,9 +89,6 @@ type Service struct {
 }
 
 func NewService(characters CharacterRepository, opts ...Option) (*Service, error) {
-	if characters == nil {
-		return nil, ErrNilDependency
-	}
 
 	s := &Service{
 		characters: characters,
@@ -106,7 +96,8 @@ func NewService(characters CharacterRepository, opts ...Option) (*Service, error
 	for _, opt := range opts {
 		opt(s)
 	}
-	if s.txProvider == nil {
+	if s.characters == nil || s.txProvider == nil || s.depots == nil || s.casino == nil ||
+		s.lottery == nil || s.guilds == nil || s.homeMembers == nil || s.appearance == nil || s.homes == nil || s.jobs == nil {
 		return nil, ErrNilDependency
 	}
 	return s, nil
@@ -134,16 +125,11 @@ func (s *Service) GetWishes(ctx context.Context, characterID string, realm Realm
 
 	switch realm {
 	case RealmHeaven:
-		inGuild := false
-		if s.guilds != nil {
-			_, _, err := s.guilds.GetByCharacter(ctx, characterID)
-			if err != nil && !errors.Is(err, guild.ErrCharacterNotInGuild) {
-				return nil, fmt.Errorf("read guild: %w", err)
-			}
-			inGuild = err == nil
+		_, _, err := s.guilds.GetByCharacter(ctx, characterID)
+		if err != nil && !errors.Is(err, guild.ErrCharacterNotInGuild) {
+			return nil, fmt.Errorf("read guild: %w", err)
 		}
-
-		return buildHeavenWishes(char, inGuild), nil
+		return buildHeavenWishes(char, err == nil), nil
 
 	case RealmUnderworld:
 		return buildUnderworldWishes(char), nil

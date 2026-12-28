@@ -21,6 +21,7 @@ import (
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/scheduling"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/contesttest"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
 
@@ -66,7 +67,7 @@ func TestContestSettlement_OverduePostpone_DatabaseIntegration(t *testing.T) {
 	schedDelayed := &mockScheduler{}
 	svcDelayed, err := contest.NewService(
 		charRepo,
-		contestRepo,
+		contestRepo, contesttest.WithStubs(),
 		contest.WithTransactionProvider(txProvider),
 		contest.WithServiceScheduler(schedDelayed),
 		contest.WithNowFunc(func() time.Time { return delayedCheckTime }),
@@ -127,7 +128,7 @@ func TestContestSettlement_OverduePostpone_DatabaseIntegration(t *testing.T) {
 	schedOnTime := &mockScheduler{}
 	svcOnTime, err := contest.NewService(
 		charRepo,
-		contestRepo,
+		contestRepo, contesttest.WithStubs(),
 		contest.WithTransactionProvider(txProvider),
 		contest.WithServiceScheduler(schedOnTime),
 		contest.WithNowFunc(func() time.Time { return onTimeCheck }),
@@ -256,7 +257,7 @@ func TestContestSettlement_SchedulingFailureAndReconciliation_DatabaseIntegratio
 
 	svc, err := contest.NewService(
 		charRepo,
-		contestRepo,
+		contestRepo, contesttest.WithStubs(),
 		contest.WithTransactionProvider(txProvider),
 		contest.WithServiceScheduler(schedService),
 		contest.WithNowFunc(func() time.Time { return now }),
@@ -487,7 +488,7 @@ func TestContestSettlement_RealValkey_StateTransitionsAndReconciliation_Integrat
 
 	svc, err := contest.NewService(
 		charRepo,
-		contestRepo,
+		contestRepo, contesttest.WithStubs(),
 		contest.WithTransactionProvider(txProvider),
 		contest.WithServiceScheduler(schedService),
 		contest.WithSettlementActorID(testActorID),
@@ -884,7 +885,7 @@ func TestContestSettlement_IndependentServices_ConcurrencyAndDuplicateActionSafe
 	prizes := &mockPrizes{}
 	svc1, err := contest.NewService(
 		charRepo,
-		contestRepo,
+		contestRepo, contesttest.WithStubs(),
 		contest.WithTransactionProvider(txProvider),
 		contest.WithServiceScheduler(schedService),
 		contest.WithSettlementActorID(testActorID),
@@ -896,7 +897,7 @@ func TestContestSettlement_IndependentServices_ConcurrencyAndDuplicateActionSafe
 	}
 	svc2, err := contest.NewService(
 		charRepo,
-		contestRepo,
+		contestRepo, contesttest.WithStubs(),
 		contest.WithTransactionProvider(txProvider),
 		contest.WithServiceScheduler(schedService),
 		contest.WithSettlementActorID(testActorID),
@@ -1149,7 +1150,7 @@ func TestContestSettlement_AdminSettle_ScheduleFailureReturnsCommittedResult_Int
 
 	svc, err := contest.NewService(
 		charRepo,
-		contestRepo,
+		contestRepo, contesttest.WithStubs(),
 		contest.WithTransactionProvider(txProvider),
 		contest.WithServiceScheduler(schedService),
 		contest.WithNowFunc(func() time.Time { return now }),
@@ -1203,7 +1204,7 @@ func TestContestSettlement_GetOverview_SchedulingFailureAndReconciliation_Databa
 
 	svc, err := contest.NewService(
 		charRepo,
-		contestRepo,
+		contestRepo, contesttest.WithStubs(),
 		contest.WithTransactionProvider(txProvider),
 		contest.WithServiceScheduler(schedService),
 		contest.WithNowFunc(func() time.Time { return now }),
@@ -1340,7 +1341,7 @@ func TestCaptureScreenshot_DatabaseConcurrencyAndFeedCap(t *testing.T) {
 	}
 	svc, err := contest.NewService(
 		charRepo,
-		contestRepo,
+		contestRepo, contesttest.WithStubs(),
 		contest.WithTransactionProvider(txProvider),
 	)
 	if err != nil {
@@ -1420,7 +1421,7 @@ func TestCaptureScreenshot_MultiCharacterFeedCapConcurrency_DatabaseIntegration(
 
 	svc, err := contest.NewService(
 		charRepo,
-		contestRepo,
+		contestRepo, contesttest.WithStubs(),
 		contest.WithTransactionProvider(txProvider),
 	)
 	if err != nil {
@@ -1591,7 +1592,7 @@ func TestContestSettlement_TransitionConflictRollsBack_DatabaseIntegration(t *te
 			}
 			svc, err := contest.NewService(
 				charRepo,
-				wrappedRepo,
+				wrappedRepo, contesttest.WithStubs(),
 				contest.WithTransactionProvider(txProvider),
 				contest.WithPrizeDelivery(&dbTxPrizeDelivery{db: db}),
 				contest.WithMemoryRecorder(memRepo.AppendMemory),
@@ -1661,7 +1662,7 @@ func TestContestSettlement_SameStatePostponement_DatabaseIntegration(t *testing.
 
 		svc, err := contest.NewService(
 			charRepo,
-			contestRepo,
+			contestRepo, contesttest.WithStubs(),
 			contest.WithTransactionProvider(txProvider),
 			contest.WithNowFunc(func() time.Time { return now }),
 		)
@@ -1689,7 +1690,7 @@ func TestContestSettlement_SameStatePostponement_DatabaseIntegration(t *testing.
 
 		svc, err := contest.NewService(
 			charRepo,
-			contestRepo,
+			contestRepo, contesttest.WithStubs(),
 			contest.WithTransactionProvider(txProvider),
 			contest.WithNowFunc(func() time.Time { return now }),
 		)
@@ -1739,7 +1740,7 @@ func TestContestSettlement_ConcurrencyStress_DatabaseIntegration(t *testing.T) {
 
 	svc, err := contest.NewService(
 		charRepo,
-		contestRepo,
+		contestRepo, contesttest.WithStubs(),
 		contest.WithTransactionProvider(txProvider),
 		contest.WithPrizeDelivery(&dbTxPrizeDelivery{db: db}),
 		contest.WithMemoryRecorder(memRepo.AppendMemory),
@@ -1817,7 +1818,7 @@ func TestContestSettlement_ReplacesPreviousResults_DatabaseIntegration(t *testin
 	ctx := context.Background()
 	db, contestRepo, charRepo, txProvider := contestIntegrationDB(t)
 	now := time.Date(2026, 10, 20, 12, 0, 0, 0, time.UTC)
-	svc, err := contest.NewService(charRepo, contestRepo,
+	svc, err := contest.NewService(charRepo, contestRepo, contesttest.WithStubs(),
 		contest.WithTransactionProvider(txProvider),
 		contest.WithPrizeDelivery(&dbTxPrizeDelivery{db: db}),
 		contest.WithNowFunc(func() time.Time { return now }),
@@ -1943,7 +1944,7 @@ func TestContest_VoteAndEntrySerializedWithSettlement_DatabaseIntegration(t *tes
 		}
 		settleSvc, err := contest.NewService(
 			charRepo,
-			pausedRepo,
+			pausedRepo, contesttest.WithStubs(),
 			contest.WithTransactionProvider(txProvider),
 			contest.WithPrizeDelivery(&dbTxPrizeDelivery{db: db}),
 			contest.WithMemoryRecorder(memRepo.AppendMemory),
@@ -1954,7 +1955,7 @@ func TestContest_VoteAndEntrySerializedWithSettlement_DatabaseIntegration(t *tes
 		}
 		voteSvc, err := contest.NewService(
 			charRepo,
-			contestRepo,
+			contestRepo, contesttest.WithStubs(),
 			contest.WithTransactionProvider(txProvider),
 			contest.WithNowFunc(func() time.Time { return now }),
 		)
@@ -2037,7 +2038,7 @@ func TestContest_VoteAndEntrySerializedWithSettlement_DatabaseIntegration(t *tes
 
 		entrySvc, err := contest.NewService(
 			charRepo,
-			contestRepo,
+			contestRepo, contesttest.WithStubs(),
 			contest.WithTransactionProvider(txProvider),
 			contest.WithNowFunc(func() time.Time { return now }),
 		)
@@ -2057,7 +2058,7 @@ func TestContest_VoteAndEntrySerializedWithSettlement_DatabaseIntegration(t *tes
 		}
 		settleSvc, err := contest.NewService(
 			charRepo,
-			pausedRepo,
+			pausedRepo, contesttest.WithStubs(),
 			contest.WithTransactionProvider(txProvider),
 			contest.WithPrizeDelivery(&dbTxPrizeDelivery{db: db}),
 			contest.WithMemoryRecorder(memRepo.AppendMemory),
@@ -2126,7 +2127,7 @@ func TestContest_VoteAndEntrySerializedWithSettlement_DatabaseIntegration(t *tes
 
 		entrySvc, err := contest.NewService(
 			charRepo,
-			contestRepo,
+			contestRepo, contesttest.WithStubs(),
 			contest.WithTransactionProvider(txProvider),
 			contest.WithNowFunc(func() time.Time { return now }),
 		)
@@ -2146,7 +2147,7 @@ func TestContest_VoteAndEntrySerializedWithSettlement_DatabaseIntegration(t *tes
 		}
 		settleSvc, err := contest.NewService(
 			charRepo,
-			pausedRepo,
+			pausedRepo, contesttest.WithStubs(),
 			contest.WithTransactionProvider(txProvider),
 			contest.WithNowFunc(func() time.Time { return now }),
 		)
@@ -2228,7 +2229,7 @@ func TestContest_SettlementVoteAndEntryStress_DatabaseIntegration(t *testing.T) 
 
 	svc, err := contest.NewService(
 		charRepo,
-		contestRepo,
+		contestRepo, contesttest.WithStubs(),
 		contest.WithTransactionProvider(txProvider),
 		contest.WithPrizeDelivery(&dbTxPrizeDelivery{db: db}),
 		contest.WithMemoryRecorder(memRepo.AppendMemory),
@@ -2464,7 +2465,7 @@ func TestContestSettlementResumesAfterKill(t *testing.T) {
 			prizes := &mockPrizes{}
 			newService := func(opts ...contest.Option) *contest.Service {
 				t.Helper()
-				svc, err := contest.NewService(charRepo, contestRepo, append(opts, contest.WithTransactionProvider(txProvider), contest.WithPrizeDelivery(prizes), contest.WithNowFunc(func() time.Time { return now }))...)
+				svc, err := contest.NewService(charRepo, contestRepo, append([]contest.Option{contesttest.WithStubs(), contest.WithTransactionProvider(txProvider), contest.WithPrizeDelivery(prizes), contest.WithNowFunc(func() time.Time { return now })}, opts...)...)
 				if err != nil {
 					t.Fatal(err)
 				}

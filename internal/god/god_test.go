@@ -9,6 +9,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/god"
+	"github.com/witchcraze/party2re/internal/testutil/godtest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -82,7 +83,7 @@ func (m *mockDepotRepo) Save(ctx context.Context, dep depot.Depot) error {
 
 func TestGod_GetWishes_Heaven(t *testing.T) {
 	repo := newMockCharacterRepo()
-	svc, err := god.NewService(repo, god.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := god.NewService(repo, godtest.WithStubs(), god.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -209,7 +210,7 @@ func TestGod_GetWishes_Heaven(t *testing.T) {
 
 func TestGod_GetWishes_Underworld(t *testing.T) {
 	repo := newMockCharacterRepo()
-	svc, err := god.NewService(repo, god.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := god.NewService(repo, godtest.WithStubs(), god.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -242,7 +243,7 @@ func TestGod_GetWishes_Underworld(t *testing.T) {
 func TestGod_GrantWish_Heaven(t *testing.T) {
 	repo := newMockCharacterRepo()
 	repo.admit = god.RealmHeaven
-	svc, err := god.NewService(repo, god.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := god.NewService(repo, godtest.WithStubs(), god.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -387,7 +388,7 @@ func TestGod_GrantWish_Underworld(t *testing.T) {
 	charRepo.admit = god.RealmUnderworld
 	depotRepo := newMockDepotRepo()
 
-	svc, err := god.NewService(charRepo, god.WithDepotRepository(depotRepo), god.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := god.NewService(charRepo, godtest.WithStubs(), god.WithDepotRepository(depotRepo), god.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}

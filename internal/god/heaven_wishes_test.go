@@ -9,6 +9,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/god"
 	"github.com/witchcraze/party2re/internal/guild"
+	"github.com/witchcraze/party2re/internal/testutil/godtest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -142,7 +143,7 @@ func setupHeavenService() (*god.Service, *mockCharacterRepo, *mockDepotRepo, *mo
 	homeRepo := &mockHomeRepo{bgimgs: make(map[string]string)}
 
 	svc, _ := god.NewService(
-		charRepo,
+		charRepo, godtest.WithStubs(),
 		god.WithDepotRepository(depotRepo),
 		god.WithCasinoRepository(casinoRepo),
 		god.WithLotteryRepository(lotteryRepo),
@@ -493,7 +494,7 @@ func TestGod_HeavenWishes_AllCatalog(t *testing.T) {
 		charRepo := newMockCharacterRepo()
 		charRepo.admit = god.RealmHeaven
 		sentinel := errors.New("job records failed")
-		svc, _ := god.NewService(charRepo, god.WithJobChanger(fakeJobChanger{err: sentinel}), god.WithTransactionProvider(txtest.Passthrough{}))
+		svc, _ := god.NewService(charRepo, godtest.WithStubs(), god.WithJobChanger(fakeJobChanger{err: sentinel}), god.WithTransactionProvider(txtest.Passthrough{}))
 		char := corecharacter.Character{ID: "char-celestial-fail", JobID: "job-01", Level: 50}
 		charRepo.characters[char.ID] = char
 

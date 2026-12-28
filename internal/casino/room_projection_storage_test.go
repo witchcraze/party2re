@@ -11,6 +11,7 @@ import (
 	"github.com/witchcraze/party2re/internal/casino"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/casinotest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
@@ -42,7 +43,7 @@ func TestProjectionStorageFailures(t *testing.T) {
 					return valkeytest.MakeOKResult()
 				}
 			}))
-			repo, err := casino.NewValkeyRoomRepository(client)
+			repo, err := casino.NewValkeyRoomRepository(client, casinotest.Nameless{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -51,7 +52,7 @@ func TestProjectionStorageFailures(t *testing.T) {
 			} else {
 				charRepo := &inMemoryCharRepo{chars: map[string]corecharacter.Character{"member": {ID: "member"}}}
 				svc, serviceErr := casino.NewService(
-					newMockPrizeCasinoRepo(),
+					newMockPrizeCasinoRepo(), casinotest.WithStubs(),
 					casino.WithRoomRepository(repo),
 					casino.WithCharacterRepository(charRepo),
 					casino.WithTransactionProvider(&rollbackCharTxProvider{repo: charRepo}),
@@ -87,7 +88,7 @@ func TestExpiryRechecksActivityUnderLock(t *testing.T) {
 		}
 		return result
 	}))
-	repo, err := casino.NewValkeyRoomRepository(client)
+	repo, err := casino.NewValkeyRoomRepository(client, casinotest.Nameless{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +97,7 @@ func TestExpiryRechecksActivityUnderLock(t *testing.T) {
 	if err := repo.CreateRoom(ctx, room, member); err != nil {
 		t.Fatal(err)
 	}
-	svc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(repo))
+	svc, err := casino.NewService(newMockPrizeCasinoRepo(), casinotest.WithStubs(), casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(repo))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +147,7 @@ func TestProjectionRequiredEnrichmentFailure(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	failure := errors.New("name unavailable")
-	repo, err := casino.NewValkeyRoomRepository(newInMemoryValkeyClient(), casino.WithValkeyCharacterRepository(failedEnrichment{failure: failure}))
+	repo, err := casino.NewValkeyRoomRepository(newInMemoryValkeyClient(), failedEnrichment{failure: failure})
 	if err != nil {
 		t.Fatal(err)
 	}

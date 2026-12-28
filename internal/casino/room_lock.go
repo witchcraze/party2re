@@ -25,9 +25,9 @@ func withRoomLockedContext(ctx context.Context, roomID string) context.Context {
 	return context.WithValue(ctx, roomLockContextKey{}, roomID)
 }
 
-// withRoomLock executes fn inside an exclusive room lock if a room repository is configured.
+// withRoomLock executes fn inside the exclusive lock of roomID, if any.
 func (s *Service) withRoomLock(ctx context.Context, roomID string, fn func(ctx context.Context) error) error {
-	if s.roomRepo != nil && roomID != "" {
+	if roomID != "" {
 		return s.roomRepo.WithRoomLock(ctx, roomID, fn)
 	}
 	return fn(ctx)

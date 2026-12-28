@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/lottery"
+	"github.com/witchcraze/party2re/internal/testutil/lotterytest"
 	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
@@ -26,7 +27,7 @@ func TestPlayRaffle_DrawEndpointsAndFailures(t *testing.T) {
 			useRaffleTicketsFn: func(context.Context, string, int) (int, error) { used = true; return 0, nil },
 		}
 		rng, tx := &randomtest.Sequence{Draws: tc.draws, Err: tc.err}, &mockTxProvider{}
-		svc, err := lottery.NewService(repo, lottery.WithRandomSource(rng), lottery.WithInventoryRepository(&mockInventoryRepo{}), lottery.WithTransactionProvider(tx))
+		svc, err := lottery.NewService(repo, lotterytest.WithStubs(), lottery.WithRandomSource(rng), lottery.WithInventoryRepository(&mockInventoryRepo{}), lottery.WithTransactionProvider(tx))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -63,7 +64,7 @@ func TestDrawTakarakuji_EveryDrawFailureRollsBack(t *testing.T) {
 			},
 		}
 		rng, tx := &randomtest.Sequence{Draws: make([]int, failing), Err: errDraw}, &mockTxProvider{}
-		svc, err := lottery.NewService(repo, lottery.WithRandomSource(rng), lottery.WithTransactionProvider(tx))
+		svc, err := lottery.NewService(repo, lotterytest.WithStubs(), lottery.WithRandomSource(rng), lottery.WithTransactionProvider(tx))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -86,7 +87,7 @@ func TestGetTakarakujiStatus_DrawFailureCreatesNoRound(t *testing.T) {
 			return lottery.TakarakujiRound{}, nil
 		},
 	}
-	svc, err := lottery.NewService(repo, lottery.WithRandomSource(&randomtest.Sequence{Err: errDraw}), lottery.WithTransactionProvider(&mockTxProvider{}))
+	svc, err := lottery.NewService(repo, lotterytest.WithStubs(), lottery.WithRandomSource(&randomtest.Sequence{Err: errDraw}), lottery.WithTransactionProvider(&mockTxProvider{}))
 	if err != nil {
 		t.Fatal(err)
 	}

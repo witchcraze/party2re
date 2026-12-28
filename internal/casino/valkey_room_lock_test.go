@@ -14,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/casinotest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
@@ -23,7 +24,7 @@ func TestValkeyRoomLock_MutualExclusion(t *testing.T) {
 	t.Parallel()
 	raw := testutil.OpenIsolatedValkey(t, "party2:test:casino:")
 
-	repo, err := casino.NewValkeyRoomRepository(raw)
+	repo, err := casino.NewValkeyRoomRepository(raw, casinotest.Nameless{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +108,7 @@ func TestValkeyRoomLock_Reentrancy(t *testing.T) {
 	t.Parallel()
 	raw := testutil.OpenIsolatedValkey(t, "party2:test:casino:")
 
-	repo, err := casino.NewValkeyRoomRepository(raw)
+	repo, err := casino.NewValkeyRoomRepository(raw, casinotest.Nameless{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +139,7 @@ func TestValkeyRoomLock_Cancellation(t *testing.T) {
 	t.Parallel()
 	raw := testutil.OpenIsolatedValkey(t, "party2:test:casino:")
 
-	repo, err := casino.NewValkeyRoomRepository(raw)
+	repo, err := casino.NewValkeyRoomRepository(raw, casinotest.Nameless{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -201,7 +202,7 @@ func TestValkeyRoomLock_AlreadyDoneContext(t *testing.T) {
 	for name, ctx := range map[string]context.Context{"canceled": canceled, "expired": expired} {
 		t.Run(name, func(t *testing.T) {
 			client := valkeytest.NewMockClient()
-			repo, err := casino.NewValkeyRoomRepository(client)
+			repo, err := casino.NewValkeyRoomRepository(client, casinotest.Nameless{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -223,7 +224,7 @@ func TestValkeyRoomLock_CallerDeadlineTimeout(t *testing.T) {
 	t.Parallel()
 	raw := testutil.OpenIsolatedValkey(t, "party2:test:casino:")
 
-	repo, err := casino.NewValkeyRoomRepository(raw)
+	repo, err := casino.NewValkeyRoomRepository(raw, casinotest.Nameless{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -270,7 +271,7 @@ func TestValkeyRoomLock_TokenCheckedRelease(t *testing.T) {
 	t.Parallel()
 	raw := testutil.OpenIsolatedValkey(t, "party2:test:casino:")
 
-	repo, err := casino.NewValkeyRoomRepository(raw)
+	repo, err := casino.NewValkeyRoomRepository(raw, casinotest.Nameless{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -474,12 +475,12 @@ func TestRoomDetail_SingleLockAcquisitionPerAction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	roomRepo, err := casino.NewValkeyRoomRepository(countingClient, casino.WithValkeyCharacterRepository(charRepo))
+	roomRepo, err := casino.NewValkeyRoomRepository(countingClient, charRepo)
 	if err != nil {
 		t.Fatal(err)
 	}
 	txProvider := database.NewTransactionProvider(db)
-	svc, err := casino.NewService(casinoRepo,
+	svc, err := casino.NewService(casinoRepo, casinotest.WithStubs(),
 		casino.WithEconomy(txtest.NewEconomy(t, charRepo, &inMemoryInvRepo{}, txProvider)),
 		casino.WithCharacterRepository(charRepo),
 		casino.WithTransactionProvider(txProvider),
@@ -674,12 +675,12 @@ func TestValkeyRoomLock_LeaseSafetyAndContentionHoldTiming(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	roomRepo, err := casino.NewValkeyRoomRepository(raw, casino.WithValkeyCharacterRepository(charRepo))
+	roomRepo, err := casino.NewValkeyRoomRepository(raw, charRepo)
 	if err != nil {
 		t.Fatal(err)
 	}
 	txProvider := database.NewTransactionProvider(db)
-	svc, err := casino.NewService(casinoRepo,
+	svc, err := casino.NewService(casinoRepo, casinotest.WithStubs(),
 		casino.WithEconomy(txtest.NewEconomy(t, charRepo, &inMemoryInvRepo{}, txProvider)),
 		casino.WithCharacterRepository(charRepo),
 		casino.WithTransactionProvider(txProvider),
@@ -816,7 +817,7 @@ func TestValkeyRoomLock_LeaseSafetyAndContentionHoldTiming(t *testing.T) {
 func TestValkeyRoomLock_KeptWhileHeld(t *testing.T) {
 	t.Parallel()
 	client := testutil.OpenIsolatedValkey(t, "party2:test:casino:")
-	repo, err := casino.NewValkeyRoomRepository(client)
+	repo, err := casino.NewValkeyRoomRepository(client, casinotest.Nameless{})
 	if err != nil {
 		t.Fatal(err)
 	}

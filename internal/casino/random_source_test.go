@@ -8,6 +8,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/casino"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/testutil/casinotest"
 	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
@@ -29,7 +30,7 @@ func TestSpinSlot_DrawFailuresRollBack(t *testing.T) {
 		chars := &inMemoryCharRepo{chars: map[string]corecharacter.Character{"c1": {ID: "c1"}}}
 		tx := &txErrRecorder{}
 		rng := &randomtest.Sequence{Draws: make([]int, failing), Err: errDraw}
-		svc, err := casino.NewService(repo, casino.WithTransactionProvider(tx), casino.WithCharacterRepository(chars), casino.WithRandomSource(rng),
+		svc, err := casino.NewService(repo, casinotest.WithStubs(), casino.WithTransactionProvider(tx), casino.WithCharacterRepository(chars), casino.WithRandomSource(rng),
 			casino.WithBlessingProvider(stubBlessingProvider(func(context.Context, string) (bool, error) { return true, nil })))
 		if err != nil {
 			t.Fatal(err)
@@ -65,7 +66,7 @@ func newDrawRoom(t *testing.T, game casino.GameType, rng *randomtest.Sequence) (
 		chars.chars[id] = corecharacter.Character{ID: id}
 		repo.accounts[id] = casino.Account{CharacterID: id, Coins: 500}
 	}
-	svc, err := casino.NewService(repo, casino.WithTransactionProvider(tx), casino.WithRoomRepository(newMockMemoryRoomRepo()),
+	svc, err := casino.NewService(repo, casinotest.WithStubs(), casino.WithTransactionProvider(tx), casino.WithRoomRepository(newMockMemoryRoomRepo()),
 		casino.WithCharacterRepository(chars), casino.WithRandomSource(rng))
 	if err != nil {
 		t.Fatal(err)

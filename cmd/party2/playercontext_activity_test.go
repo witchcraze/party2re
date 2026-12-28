@@ -297,11 +297,11 @@ func TestCasinoActivityReaderPreservesDiscoveryAcrossRoomRenewal(t *testing.T) {
 			spec:   {CharacterID: spec, Coins: 500},
 		},
 	}
-	roomRepo, err := casino.NewValkeyRoomRepository(client, casino.WithValkeyCharacterRepository(chars))
+	roomRepo, err := casino.NewValkeyRoomRepository(client, chars)
 	if err != nil {
 		t.Fatal(err)
 	}
-	casinoSvc, err := casino.NewService(accounts, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(chars))
+	casinoSvc, err := casino.NewService(accounts, casinotest.WithStubs(), casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(chars))
 	if err != nil {
 		t.Fatal(err)
 	}

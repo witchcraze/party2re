@@ -20,6 +20,7 @@ import (
 	"github.com/witchcraze/party2re/internal/testutil"
 	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
 	"github.com/witchcraze/party2re/internal/testutil/randomtest"
+	"github.com/witchcraze/party2re/internal/testutil/taverntest"
 )
 
 // registerGuildCleanup deletes the guilds, then their leaders; each guild references its leader.
@@ -94,7 +95,7 @@ func TestGvG_LeaveRoom_RejoinAfterPreStartExit_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tavernSvc, err := tavern.NewService(tavernCatalog, tavernRepo, charRepo, txProv, tavern.WithTransactionRunner(econSvc))
+	tavernSvc, err := tavern.NewService(tavernCatalog, tavernRepo, charRepo, txProv, taverntest.WithStubs(), tavern.WithTransactionRunner(econSvc))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -613,7 +614,7 @@ func TestGvG_LeaveRoom_AtomicDeliveryClaimAndRetry_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tavernSvc, err := tavern.NewService(tavernCatalog, tavernRepo, charRepo, txProv, tavern.WithTransactionRunner(econSvc))
+	tavernSvc, err := tavern.NewService(tavernCatalog, tavernRepo, charRepo, txProv, taverntest.WithStubs(), tavern.WithTransactionRunner(econSvc))
 	if err != nil {
 		t.Fatal(err)
 	}

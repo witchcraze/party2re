@@ -18,6 +18,7 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/contesttest"
 )
 
 var contestPrizeTables = []string{
@@ -270,7 +271,7 @@ func TestContestPrizeRollbackAndRetryIntegration(t *testing.T) {
 	f := newContestPrizeFixture(t)
 	ctx := context.Background()
 	notice := &failingContestNotice{Service: f.soc.home, fail: true}
-	svc, err := contest.NewService(f.core.charRepo, f.repo, contest.WithTransactionProvider(f.core.txProvider),
+	svc, err := contest.NewService(f.core.charRepo, f.repo, contesttest.WithStubs(), contest.WithTransactionProvider(f.core.txProvider),
 		contest.WithPrizeDelivery(depot.Delivery{Depots: f.econ.depotRepo, Remittances: f.econ.depotRepo, Notifier: notice, Items: f.core.itemCatalog}))
 	if err != nil {
 		t.Fatal(err)

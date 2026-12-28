@@ -1,7 +1,5 @@
 package lottery
 
-import coreitem "github.com/witchcraze/party2re/internal/core/item"
-
 const (
 	StandardRaffleCost = 3
 	SpecialRaffleCost  = 300
@@ -84,15 +82,8 @@ func resolveItemName(provider ItemDefinitionProvider, itemID string) string {
 	if itemID == "" {
 		return ""
 	}
-	if provider == nil {
-		if catalog, err := coreitem.DefaultCatalog(); err == nil {
-			provider = catalog
-		}
-	}
-	if provider != nil {
-		if def, err := provider.FindByID(itemID); err == nil && def.Name != "" {
-			return def.Name
-		}
+	if def, err := provider.FindByID(itemID); err == nil && def.Name != "" {
+		return def.Name
 	}
 	return itemID
 }

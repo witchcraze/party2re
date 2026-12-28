@@ -65,7 +65,7 @@ func (v *ValkeyRoomRepository) GetRoomForPurge(ctx context.Context, roomID strin
 }
 
 func (v *ValkeyRoomRepository) populateMemberName(ctx context.Context, m *RoomMember) error {
-	if m.CharacterName != "" || v.charRepo == nil {
+	if m.CharacterName != "" {
 		return nil
 	}
 	ch, err := v.charRepo.FindByID(ctx, m.CharacterID)

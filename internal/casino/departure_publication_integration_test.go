@@ -15,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/casinotest"
 )
 
 var errDepartureFault = errors.New("injected departure interruption")
@@ -87,7 +88,7 @@ func departureService(t *testing.T, db *sql.DB, client valkeygo.Client, evidence
 	if err != nil {
 		t.Fatal(err)
 	}
-	rooms, err := casino.NewValkeyRoomRepository(client, casino.WithValkeyCharacterRepository(characters))
+	rooms, err := casino.NewValkeyRoomRepository(client, characters)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +99,7 @@ func departureService(t *testing.T, db *sql.DB, client valkeygo.Client, evidence
 		casino.WithRoomRepository(rooms), casino.WithCharacterRepository(characters),
 		casino.WithTransactionProvider(database.NewTransactionProvider(db)), casino.WithDepartureRepository(evidence),
 	}, extraOpts...)
-	svc, err := casino.NewService(accounts, opts...)
+	svc, err := casino.NewService(accounts, append([]casino.Option{casinotest.WithStubs()}, opts...)...)
 	if err != nil {
 		t.Fatal(err)
 	}

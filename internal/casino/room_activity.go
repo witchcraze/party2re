@@ -16,9 +16,6 @@ var ErrInvalidRoomMapping = errors.New("casino character room mapping is invalid
 
 // HasCharacterRoom reveals only actual admission, including spectators, without renewal.
 func (s *Service) HasCharacterRoom(ctx context.Context, characterID string) (bool, error) {
-	if s.roomRepo == nil {
-		return false, errors.New("casino activity reader is required")
-	}
 	if err := s.checkPendingDeparture(ctx, characterID); err != nil {
 		return false, err
 	}
@@ -59,9 +56,6 @@ func (s *Service) HasCharacterRoom(ctx context.Context, characterID string) (boo
 func (s *Service) GetCharacterRoomView(ctx context.Context, playerID, characterID string) (*RoomView, error) {
 	if playerID == "" || characterID == "" {
 		return nil, ErrRoomViewForbidden
-	}
-	if s.charRepo == nil || s.roomRepo == nil {
-		return nil, errors.New("casino activity readers are required")
 	}
 	char, err := s.charRepo.FindByID(ctx, characterID)
 	if err != nil {
@@ -175,9 +169,6 @@ func (s *Service) HasPublicActivity(ctx context.Context, characterID string) (bo
 // committed publish, renewal retries once and falls back to a warning so
 // callers do not blindly resubmit the same chat row.
 func (s *Service) RenewRoom(ctx context.Context, roomID, characterID string, publish func(context.Context) error) error {
-	if s.roomRepo == nil {
-		return errors.New("room repository is required")
-	}
 	return s.withRoomMutationLock(ctx, roomID, characterID, func(lockedCtx context.Context) error {
 		room, err := s.roomRepo.GetRoomForUpdate(lockedCtx, roomID)
 		if err != nil {

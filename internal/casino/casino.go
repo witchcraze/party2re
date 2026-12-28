@@ -24,6 +24,7 @@ var (
 	ErrInvalidAmount      = errors.New("amount must be positive")
 	ErrInsufficientGold   = errors.New("insufficient character gold for coin exchange")
 	ErrInsufficientCoins  = errors.New("insufficient casino coins")
+	ErrMissingDependency  = errors.New("casino dependency is missing")
 	ErrInvalidCharacterID = errors.New("character ID cannot be empty")
 	ErrCoinOverflow       = economy.ErrGoldOverflow
 )
@@ -92,11 +93,9 @@ func WithTransactionProvider(tx TransactionProvider) Option {
 	}
 }
 
-func WithEconomy(eco *economy.Service) Option {
+func WithEconomy(runner TransactionRunner) Option {
 	return func(s *Service) {
-		if eco != nil {
-			s.runner = eco
-		}
+		s.runner = runner
 	}
 }
 
@@ -125,15 +124,14 @@ func WithBlessingProvider(provider BlessingProvider) Option {
 }
 
 func NewService(repo Repository, opts ...Option) (*Service, error) {
-	if repo == nil {
-		return nil, errors.New("casino repository is required")
-	}
 	s := &Service{repo: repo, rng: random.Crypto(), kickWait: timer.DefaultKickWait, idle: timer.RoomIdle{}.OrDefault()}
 	for _, opt := range opts {
 		opt(s)
 	}
-	if s.txProvider == nil {
-		return nil, errors.New("transaction provider is required")
+	if s.repo == nil || s.roomRepo == nil || s.departures == nil || s.depotRepo == nil || s.charRepo == nil || s.txProvider == nil ||
+		s.runner == nil || s.blessingProvider == nil || s.actionWait == nil || s.publishKick == nil || s.fullness == nil ||
+		s.idleRoomSleep == nil || s.activity == nil {
+		return nil, ErrMissingDependency
 	}
 	return s, nil
 }
@@ -155,9 +153,6 @@ func (s *Service) ExchangeGoldToCoins(ctx context.Context, characterID string, c
 	}
 	if coins > MaxExchangeCoins {
 		return Account{}, corecharacter.Character{}, ErrCoinOverflow
-	}
-	if s.runner == nil {
-		return Account{}, corecharacter.Character{}, errors.New("transaction runner is required for coin exchange")
 	}
 	goldCost, err := economy.SafeMultiply(int(coins), GoldPerCoin)
 	if err != nil {
@@ -201,10 +196,6 @@ func (s *Service) SpinSlot(ctx context.Context, characterID string, bet int64) (
 		return SpinResult{}, Account{}, ErrInvalidBetRate
 	}
 
-	if s.charRepo == nil {
-		return SpinResult{}, Account{}, errors.New("character repository is required")
-	}
-
 	var res SpinResult
 	var acc Account
 
@@ -230,22 +221,20 @@ func (s *Service) SpinSlot(ctx context.Context, characterID string, bet int64) (
 
 		if res.IsWin {
 			// Wish 5 bonus: 25% chance of +50% payout bonus (party2/lib/casino.cgi:565-568, 577-580)
-			if s.blessingProvider != nil {
-				hasWish5, err := s.blessingProvider.HasCasinoBlessing(txCtx, characterID)
+			hasWish5, err := s.blessingProvider.HasCasinoBlessing(txCtx, characterID)
+			if err != nil {
+				return err
+			}
+			if hasWish5 {
+				roll, err := s.rng.Intn(4)
 				if err != nil {
-					return err
+					return fmt.Errorf("draw casino blessing bonus: %w", err)
 				}
-				if hasWish5 {
-					roll, err := s.rng.Intn(4)
-					if err != nil {
-						return fmt.Errorf("draw casino blessing bonus: %w", err)
-					}
-					if roll == 0 {
-						bonus := res.PayoutCoins / 2
-						res.PayoutCoins += bonus
-						res.NetCoins += bonus
-						res.BonusCoins = bonus
-					}
+				if roll == 0 {
+					bonus := res.PayoutCoins / 2
+					res.PayoutCoins += bonus
+					res.NetCoins += bonus
+					res.BonusCoins = bonus
 				}
 			}
 

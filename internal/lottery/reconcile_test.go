@@ -9,6 +9,7 @@ import (
 	core "github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/lottery"
 	"github.com/witchcraze/party2re/internal/scheduling"
+	"github.com/witchcraze/party2re/internal/testutil/lotterytest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -20,7 +21,7 @@ func TestDrawReconcile_ReservationsAndReadErrors(t *testing.T) {
 			repo := &mockLotteryRepo{getActiveTakarakujiRoundFn: func(context.Context) (lottery.TakarakujiRound, error) {
 				return lottery.TakarakujiRound{RoundID: 2, DrawDate: date}, nil
 			}}
-			svc, err := lottery.NewService(repo, lottery.WithTransactionProvider(txtest.Passthrough{}))
+			svc, err := lottery.NewService(repo, lotterytest.WithStubs(), lottery.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -29,7 +30,7 @@ func TestDrawReconcile_ReservationsAndReadErrors(t *testing.T) {
 			if err := queue.Save(ctx, old); err != nil {
 				t.Fatal(err)
 			}
-			h := lottery.NewDrawHandler(svc, lottery.WithScheduler(scheduling.NewService(queue)))
+			h := lottery.NewDrawHandler(svc, scheduling.NewService(queue))
 			for range 2 {
 				if err := h.Reconcile(ctx); err != nil {
 					t.Fatal(err)
@@ -52,12 +53,12 @@ func TestDrawReconcile_ReservationsAndReadErrors(t *testing.T) {
 		t.Fatal("created round after read failure")
 		return lottery.TakarakujiRound{}, nil
 	}}
-	svc, err := lottery.NewService(repo, lottery.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := lottery.NewService(repo, lotterytest.WithStubs(), lottery.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	queue := newMemScheduledRepo()
-	h := lottery.NewDrawHandler(svc, lottery.WithScheduler(scheduling.NewService(queue)))
+	h := lottery.NewDrawHandler(svc, scheduling.NewService(queue))
 	if err := h.Reconcile(ctx); !errors.Is(err, storageErr) {
 		t.Fatalf("error = %v", err)
 	}
@@ -67,7 +68,7 @@ func TestDrawReconcile_ReservationsAndReadErrors(t *testing.T) {
 	repo.getActiveTakarakujiRoundFn = func(context.Context) (lottery.TakarakujiRound, error) {
 		return lottery.TakarakujiRound{RoundID: 2, DrawDate: date}, nil
 	}
-	h = lottery.NewDrawHandler(svc, lottery.WithScheduler(failingScheduler{findErr: storageErr}))
+	h = lottery.NewDrawHandler(svc, failingScheduler{findErr: storageErr})
 	if err := h.Reconcile(ctx); !errors.Is(err, storageErr) {
 		t.Fatalf("discovery error = %v", err)
 	}
@@ -88,7 +89,7 @@ func TestDrawReconcile_ProcessingPrecedesPending(t *testing.T) {
 	repo := &mockLotteryRepo{getActiveTakarakujiRoundFn: func(context.Context) (lottery.TakarakujiRound, error) {
 		return lottery.TakarakujiRound{RoundID: 2, DrawDate: date}, nil
 	}}
-	svc, err := lottery.NewService(repo, lottery.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := lottery.NewService(repo, lotterytest.WithStubs(), lottery.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +99,7 @@ func TestDrawReconcile_ProcessingPrecedesPending(t *testing.T) {
 	for _, order := range [][]core.State{{core.StatePending, core.StateProcessing}, {core.StateProcessing, core.StatePending}} {
 		// Any requeue or enqueue would panic on the nil embedded scheduler.
 		sched := orderedScheduler{actions: []core.ScheduledAction{action(order[0]), action(order[1])}}
-		if err := lottery.NewDrawHandler(svc, lottery.WithScheduler(sched)).Reconcile(t.Context()); err != nil {
+		if err := lottery.NewDrawHandler(svc, sched).Reconcile(t.Context()); err != nil {
 			t.Fatal(err)
 		}
 	}

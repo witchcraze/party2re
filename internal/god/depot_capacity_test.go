@@ -8,6 +8,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/god"
+	"github.com/witchcraze/party2re/internal/testutil/godtest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -57,7 +58,7 @@ func TestGod_UnderworldDepot_PreservesJobLevelCapacity(t *testing.T) {
 	existingDepot.Capacity = 5
 	_ = depotRepo.Save(ctx, existingDepot)
 
-	svc, err := god.NewService(charRepo, god.WithDepotRepository(depotRepo), god.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := god.NewService(charRepo, godtest.WithStubs(), god.WithDepotRepository(depotRepo), god.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -105,7 +106,7 @@ func TestGod_UnderworldDepot_PropagatesSaveError(t *testing.T) {
 		saveErr: saveErr,
 	}
 
-	svc, err := god.NewService(charRepo, god.WithDepotRepository(failingDepotRepo), god.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := god.NewService(charRepo, godtest.WithStubs(), god.WithDepotRepository(failingDepotRepo), god.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -133,7 +134,7 @@ func TestGod_UnderworldDepot_CreatesNewDepotIfNotFound(t *testing.T) {
 		findErr: depot.ErrNotFound,
 	}
 
-	svc, err := god.NewService(charRepo, god.WithDepotRepository(mockRepo), god.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := god.NewService(charRepo, godtest.WithStubs(), god.WithDepotRepository(mockRepo), god.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -172,7 +173,7 @@ func TestGod_HeavenDepot_RefreshesCapacityWithJobLevel(t *testing.T) {
 	_ = depotRepo.Save(ctx, existingDepot)
 
 	svc, err := god.NewService(
-		charRepo,
+		charRepo, godtest.WithStubs(),
 		god.WithDepotRepository(depotRepo),
 		god.WithRandFloat(func() float64 { return 0.1 }),
 		god.WithTransactionProvider(txtest.Passthrough{}),
@@ -204,7 +205,7 @@ func TestGod_HeavenDepot_RefreshesCapacityWithJobLevel(t *testing.T) {
 
 	freshRepo := &errDepotRepo{findErr: depot.ErrNotFound}
 	svc2, err := god.NewService(
-		charRepo,
+		charRepo, godtest.WithStubs(),
 		god.WithDepotRepository(freshRepo),
 		god.WithRandFloat(func() float64 { return 0.1 }),
 		god.WithTransactionProvider(txtest.Passthrough{}),

@@ -11,6 +11,10 @@ import (
 
 // Expected rows come from party2/lib/lot.cgi:25-71.
 func TestRaffleRollsMatchLegacyTables(t *testing.T) {
+	items, err := coreitem.DefaultCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
 	type row struct {
 		first, last                        int
 		tier, color, colorName, item, name string
@@ -40,7 +44,7 @@ func TestRaffleRollsMatchLegacyTables(t *testing.T) {
 	}
 	check := func(raffleType RaffleType, roll, wday, sub int, want row) {
 		t.Helper()
-		got := evaluateRaffleRoll(nil, raffleType, roll, wday, sub)
+		got := evaluateRaffleRoll(items, raffleType, roll, wday, sub)
 		if got != (RafflePrize{Tier: want.tier, Name: want.name, Color: want.color, ColorName: want.colorName, ItemDefinitionID: want.item}) {
 			t.Errorf("%s roll %d weekday %d sub-roll %d: got %+v, want %+v", raffleType, roll, wday, sub, got, want)
 		}
@@ -79,14 +83,18 @@ func TestRaffleRollsMatchLegacyTables(t *testing.T) {
 }
 
 func TestStandardRaffleTableShowsEveryPrize(t *testing.T) {
+	items, err := coreitem.DefaultCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
 	for wday := range 7 {
 		var shown []string
-		for _, tier := range rafflePrizeTiers(nil, RaffleStandard, wday) {
+		for _, tier := range rafflePrizeTiers(items, RaffleStandard, wday) {
 			shown = append(shown, fmt.Sprint(tier.Tier, tier.Color, tier.ColorName, tier.ItemDefinitionID))
 		}
 		var won []string
 		for roll := range 75 {
-			prize := evaluateRaffleRoll(nil, RaffleStandard, roll, wday)
+			prize := evaluateRaffleRoll(items, RaffleStandard, roll, wday)
 			if prize.Tier == PrizeTier4th { // shown as one seed row
 				prize.ItemDefinitionID = ""
 			}

@@ -25,7 +25,7 @@ func startedRoom(t *testing.T, game casino.GameType, coins map[string]int64, lat
 	for _, id := range []string{"w1", "w2", "w3"} {
 		accounts.accounts[id] = casino.Account{CharacterID: id, Coins: 500}
 	}
-	svc, err := casino.NewService(accounts, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(rooms), casino.WithCharacterRepository(newInMemoryCharRepo("w1", "w2", "w3")))
+	svc, err := casino.NewService(accounts, casinotest.WithStubs(), casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(rooms), casino.WithCharacterRepository(newInMemoryCharRepo("w1", "w2", "w3")))
 	if err != nil {
 		t.Fatal(err)
 	}

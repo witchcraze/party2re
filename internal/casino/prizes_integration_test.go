@@ -12,6 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/casinotest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -73,7 +74,7 @@ func newPrizeDatabaseTest(t *testing.T, coins int64, exDepot int, items []item.I
 		coins:  &prizeCoinFaultRepository{CasinoRepository: coinRepo},
 	}
 	txProvider := database.NewTransactionProvider(db)
-	f.svc, err = casino.NewService(f.coins,
+	f.svc, err = casino.NewService(f.coins, casinotest.WithStubs(),
 		casino.WithEconomy(txtest.NewEconomy(t, charRepo, &inMemoryInvRepo{}, txProvider)),
 		casino.WithDepotRepository(f.depots),
 		casino.WithCharacterRepository(charRepo),

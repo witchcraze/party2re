@@ -18,6 +18,7 @@ import (
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/scheduling"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/casinotest"
 	vk "github.com/witchcraze/party2re/internal/valkey"
 )
 
@@ -58,7 +59,7 @@ func TestCasinoIdleSweepProductionWiring(t *testing.T) {
 	fault := &valkeyCommandFault{Client: client}
 	f := newHookWiringFixture(t, fault)
 	ctx := t.Context()
-	rooms, err := casino.NewValkeyRoomRepository(client)
+	rooms, err := casino.NewValkeyRoomRepository(client, casinotest.Nameless{})
 	if err != nil {
 		t.Fatal(err)
 	}
