@@ -16,6 +16,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -84,7 +85,7 @@ func TestWireDepotWithdrawSwapRollback_Integration(t *testing.T) {
 			case "depot save":
 				storage = depotMovementStorageFailure{f.econ.depotRepo}
 			}
-			svc, err := depot.NewService(storage, chars, inv,
+			svc, err := depot.NewService(storage, chars, inv, tradetest.Depot(),
 				depot.WithEconomy(txtest.NewEconomy(t, chars, inv, f.core.txProvider)),
 				depot.WithTransactionProvider(f.core.txProvider),
 				depot.WithItemDefinitionProvider(f.core.itemCatalog),
@@ -147,7 +148,7 @@ func TestWireDepotGatewayWithdrawSwap_Integration(t *testing.T) {
 			rows := withSwapStorage(t, f, "armor-01", "weapon-02")
 			if failSave {
 				var err error
-				f.econ.depot, err = depot.NewService(depotMovementStorageFailure{f.econ.depotRepo}, f.core.charRepo, f.core.invRepo,
+				f.econ.depot, err = depot.NewService(depotMovementStorageFailure{f.econ.depotRepo}, f.core.charRepo, f.core.invRepo, tradetest.Depot(),
 					depot.WithEconomy(f.core.economy),
 					depot.WithTransactionProvider(f.core.txProvider),
 					depot.WithItemDefinitionProvider(f.core.itemCatalog), depot.WithEquipmentRepository(f.econ.equipRepo))

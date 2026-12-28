@@ -9,6 +9,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/eventplaza"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 )
 
 type emptyPresenceTracker struct{ eventplaza.PresenceTracker }
@@ -44,7 +45,7 @@ func newPurchaseFixture(t *testing.T, money int, opts ...eventplaza.Option) (*ev
 		t.Fatal(err)
 	}
 	opts = append(opts, eventplaza.WithTransactionProvider(database.NewTransactionProvider(db)), eventplaza.WithDepotRepository(depots))
-	svc, err := eventplaza.NewService(emptyPresenceTracker{}, func(context.Context) (int, error) { return eventplaza.Tier1Threshold, nil }, characters, inventories, opts...)
+	svc, err := eventplaza.NewService(emptyPresenceTracker{}, func(context.Context) (int, error) { return eventplaza.Tier1Threshold, nil }, characters, inventories, append([]eventplaza.Option{tradetest.EventPlaza()}, opts...)...)
 	if err != nil {
 		t.Fatal(err)
 	}

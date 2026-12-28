@@ -794,7 +794,7 @@ func TestSendMoneyAndItem(t *testing.T) {
 	_ = inv.Add(sword)
 	invRepo.inventories[sender.ID] = inv
 
-	service, _ := newDepotTestService(depotRepo, charRepo, invRepo, txProv, WithRemittanceRepository(depotRepo))
+	service, _ := newDepotTestService(depotRepo, charRepo, invRepo, txProv, WithRemittanceRepository(depotRepo), WithItemDefinitionProvider(newMemoryItemCatalog()))
 
 	// Send money
 	_, err := service.SendMoney(ctx, sender.ID, recipient.Name, 300)
@@ -1034,14 +1034,6 @@ func TestFindOrCreate(t *testing.T) {
 		expectedCap := CalculateCapacity(20, 1, 2)
 		if dep.Capacity != expectedCap {
 			t.Errorf("expected refreshed capacity %d, got %d", expectedCap, dep.Capacity)
-		}
-	})
-
-	t.Run("returns error when repo is nil", func(t *testing.T) {
-		char := corecharacter.Character{ID: "char-1"}
-		_, err := FindOrCreate(ctx, nil, char)
-		if err == nil {
-			t.Fatal("expected error for nil repo, got nil")
 		}
 	})
 

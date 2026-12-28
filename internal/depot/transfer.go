@@ -50,9 +50,6 @@ func (s *Service) SendMoney(ctx context.Context, fromCharacterID, recipientName 
 	if amount <= 0 {
 		return Receipt{}, ErrInvalidAmount
 	}
-	if s.remittances == nil {
-		return Receipt{}, errRemittancesUnconfigured
-	}
 
 	var senderDepot Depot
 
@@ -191,9 +188,6 @@ func (s *Service) SendItem(ctx context.Context, fromCharacterID, recipientName, 
 			senderDepot = sDep
 		}
 		// Notice rows (Rank 8) follow every Depot lock (Rank 5).
-		if s.notifier == nil {
-			return nil
-		}
 		return (Delivery{Items: s.itemDefs, Notifier: s.notifier}).NotifyItem(txCtx, toCharacterID, sender.Name, itemInst.DefinitionID)
 	})
 	if err != nil {

@@ -107,12 +107,10 @@ func (s *Service) SendGem(ctx context.Context, senderID, recipientName, itemInst
 				return err
 			}
 		}
-		if s.notifier != nil {
-			// send_gem reuses send_item's Depot wording for the Gem Box (system.cgi:1463–1479).
-			if err := s.notifier.AddDeliveryNotice(txCtx, recipientID, depot.NoticeItemTransfer,
-				depot.ItemNotice(senderChar.Name, gem.Name)); err != nil {
-				return err
-			}
+		// send_gem reuses send_item's Depot wording for the Gem Box (system.cgi:1463–1479).
+		if err := s.notifier.AddDeliveryNotice(txCtx, recipientID, depot.NoticeItemTransfer,
+			depot.ItemNotice(senderChar.Name, gem.Name)); err != nil {
+			return err
 		}
 
 		res = SendResult{

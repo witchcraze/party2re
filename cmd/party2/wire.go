@@ -74,7 +74,7 @@ func wireApp(
 	}
 	player.WithPlaceLeave(soc.placeMembers.Leave)(core.playerService)
 	player.WithCharacterStateCleaner(characterStateCleaner(core.navigation, soc.timer, costume.NewValkeyCostumeRepository(valkeyClient)))(core.playerService)
-	if err := econ.initStore(core, soc.guildRepo, soc.timer, valkeyClient, storeDelivery{soc.delivery}); err != nil {
+	if err := econ.initStore(core, soc.guildRepo, valkeyClient, storeDelivery{soc.delivery}); err != nil {
 		return nil, err
 	}
 	misc, err := newMiscServices(db, core, soc, econ, valkeyClient)
@@ -117,6 +117,21 @@ func characterStateCleaner(navigation *playercontext.ValkeyNavigationRepository,
 	}
 }
 
+// wireTradeHooks gives the trade services the collection and helper services,
+// which are built after them.
+func wireTradeHooks(econ *econServices, misc *miscServices) {
+	econ.depot.SetCollectionRecorder(misc.collection)
+	econ.shop.SetCollectionRecorder(misc.collection)
+	econ.store.SetCollectionRecorder(misc.collection)
+	econ.fleamarket.SetCollectionRecorder(misc.collection)
+	misc.eventplaza.SetCollectionRecorder(misc.collection)
+	misc.secretshop.SetCollectionRecorder(misc.collection)
+
+	econ.shop.SetHelperProvider(misc.helper)
+	econ.store.SetHelperProvider(misc.helper)
+	misc.eventplaza.SetHelperProvider(misc.helper)
+}
+
 // wireHooks consolidates all domain event hook registrations across services.
 func wireHooks(
 	core *coreServices,
@@ -128,21 +143,12 @@ func wireHooks(
 	cmbt.boss.SetBanquet(buildVictoryBanquetHook(misc.eventplaza))
 	misc.rescue.SetActivityReader(newContextActivities(cmbt, misc))
 
-	econ.depot.SetCollectionRecorder(misc.collection)
-	econ.shop.SetCollectionRecorder(misc.collection)
-	econ.store.SetCollectionRecorder(misc.collection)
-	econ.fleamarket.SetCollectionRecorder(misc.collection)
-	misc.eventplaza.SetCollectionRecorder(misc.collection)
-	misc.secretshop.SetCollectionRecorder(misc.collection)
+	wireTradeHooks(econ, misc)
 
 	cmbt.battle.SetMonsterTamer(monsterTamerAdapter{misc.monster})
 	cmbt.battle.SetBlessingProvider(chapelBlessingAdapter{misc.chapel})
 	cmbt.battle.SetMonsterDefeatRecorder(battleMonsterDefeatAdapter{svc: misc.collection})
 	cmbt.battle.SetCollectionRecorder(misc.collection)
-
-	econ.shop.SetHelperProvider(misc.helper)
-	econ.store.SetHelperProvider(misc.helper)
-	misc.eventplaza.SetHelperProvider(misc.helper)
 
 	soc.home.SetFullnessResetter(misc.tavern)
 	cmbt.party.SetTavernExitSettler(partyTavernExitAdapter{tavern: misc.tavern})

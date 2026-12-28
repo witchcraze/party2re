@@ -149,10 +149,8 @@ func (s *Service) Wish(ctx context.Context, characterID string, itemID string) (
 			if err := s.invs.Save(txCtx, inv); err != nil {
 				return err
 			}
-			if s.collector != nil {
-				if registered, err = s.collector.RecordHeldItems(txCtx, char.ID, inv); err != nil {
-					return err
-				}
+			if registered, err = s.collector.RecordHeldItems(txCtx, char.ID, inv); err != nil {
+				return err
 			}
 		} else {
 			// Rank 5: Depot lock

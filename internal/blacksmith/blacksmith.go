@@ -20,6 +20,7 @@ const (
 )
 
 var (
+	ErrMissingDependency    = errors.New("blacksmith dependency is missing")
 	ErrInvalidCharacterID   = errors.New("invalid character ID")
 	ErrNoWeaponEquipped     = errors.New("no weapon equipped")
 	ErrNoArmorEquipped      = errors.New("no armor equipped")
@@ -109,9 +110,6 @@ func NewService(
 	catalog item.DefinitionProvider,
 	opts ...Option,
 ) (*Service, error) {
-	if characters == nil || inventories == nil || catalog == nil {
-		return nil, errors.New("dependencies are nil")
-	}
 	s := &Service{
 		characters:  characters,
 		inventories: inventories,
@@ -120,8 +118,8 @@ func NewService(
 	for _, opt := range opts {
 		opt(s)
 	}
-	if s.txProvider == nil {
-		return nil, errors.New("transaction provider is required")
+	if s.characters == nil || s.inventories == nil || s.catalog == nil || s.equipment == nil || s.storage == nil || s.txProvider == nil {
+		return nil, ErrMissingDependency
 	}
 	return s, nil
 }
@@ -143,9 +141,6 @@ func (s *Service) ApplySeal(ctx context.Context, characterID string, sealID int)
 			return err
 		}
 
-		if s.equipment == nil {
-			return errors.New("equipment repository not configured")
-		}
 		equip, err := s.equipment.FindByCharacterIDForUpdate(txCtx, characterID)
 		if err != nil {
 			return err
@@ -213,9 +208,6 @@ func (s *Service) NameEquipment(ctx context.Context, characterID string, target 
 			return err
 		}
 
-		if s.equipment == nil {
-			return errors.New("equipment repository not configured")
-		}
 		equip, err := s.equipment.FindByCharacterIDForUpdate(txCtx, characterID)
 		if err != nil {
 			return err
@@ -244,12 +236,6 @@ func (s *Service) NameEquipment(ctx context.Context, characterID string, target 
 func (s *Service) DepositWeapon(ctx context.Context, characterID string) (StoredWeapon, error) {
 	if strings.TrimSpace(characterID) == "" {
 		return StoredWeapon{}, ErrInvalidCharacterID
-	}
-	if s.storage == nil {
-		return StoredWeapon{}, errors.New("storage repository not configured")
-	}
-	if s.equipment == nil {
-		return StoredWeapon{}, errors.New("equipment repository not configured")
 	}
 
 	var result StoredWeapon
@@ -362,12 +348,6 @@ func (s *Service) WithdrawWeapon(ctx context.Context, characterID string, slot i
 	if slot < 1 || slot > MaxStorageSlots {
 		return "", ErrInvalidSlot
 	}
-	if s.storage == nil {
-		return "", errors.New("storage repository not configured")
-	}
-	if s.equipment == nil {
-		return "", errors.New("equipment repository not configured")
-	}
 
 	var name string
 	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
@@ -456,9 +436,6 @@ func (s *Service) WithdrawWeapon(ctx context.Context, characterID string, slot i
 func (s *Service) ListDeposits(ctx context.Context, characterID string) ([]Deposit, error) {
 	if strings.TrimSpace(characterID) == "" {
 		return nil, ErrInvalidCharacterID
-	}
-	if s.storage == nil {
-		return nil, errors.New("storage repository not configured")
 	}
 	return s.storage.ListByCharacterID(ctx, characterID)
 }

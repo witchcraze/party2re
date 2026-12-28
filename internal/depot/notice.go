@@ -2,7 +2,6 @@ package depot
 
 import (
 	"context"
-	"errors"
 	"fmt"
 )
 
@@ -19,16 +18,13 @@ type DeliveryNotifier interface {
 	AddDeliveryFlag(ctx context.Context, characterID, noticeType, message string) error
 }
 
-// SetDeliveryNotifier enables recipient notices for sends. Configure before
-// serving requests; without one, sends record no notice.
+// SetDeliveryNotifier registers the recipient notices of sends. Configure before
+// serving requests.
 func (s *Service) SetDeliveryNotifier(notifier DeliveryNotifier) {
 	s.notifier = notifier
 }
 
 func notifyMoneySent(ctx context.Context, notifier DeliveryNotifier, recipientID string) error {
-	if notifier == nil {
-		return nil
-	}
 	return notifier.AddDeliveryFlag(ctx, recipientID, NoticeMoneyTransfer, "預かり所で送金分を受け取れます。")
 }
 
@@ -43,9 +39,6 @@ func (d Delivery) NotifyItem(ctx context.Context, recipientID, senderName, itemI
 func (d Delivery) notifyItems(ctx context.Context, recipientID, senderName, itemID string, count int) error {
 	if count <= 0 {
 		return nil
-	}
-	if d.Items == nil || d.Notifier == nil {
-		return errors.New("depot item notices require item definitions and a notifier")
 	}
 	def, err := d.Items.FindByID(itemID)
 	if err != nil {

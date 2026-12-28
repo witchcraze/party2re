@@ -23,6 +23,7 @@ import (
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -63,7 +64,7 @@ func TestBossVictoryBanquetProductionHook(t *testing.T) {
 	f := newHookWiringFixture(t, client)
 	tracker := &victoryCrowdTracker{}
 	plaza, err := eventplaza.NewService(
-		tracker, noVisitors, &struct{ eventplaza.CharacterRepository }{}, &struct{ economy.InventoryRepository }{}, eventplaza.WithTransactionProvider(txtest.Passthrough{}))
+		tracker, noVisitors, &struct{ eventplaza.CharacterRepository }{}, &struct{ economy.InventoryRepository }{}, tradetest.EventPlaza(), eventplaza.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

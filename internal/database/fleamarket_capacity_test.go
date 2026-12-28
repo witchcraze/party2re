@@ -14,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/fleamarket"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 )
 
 // countRendezvous holds each creator after its count so that, without the capacity
@@ -71,7 +72,7 @@ func TestFleaMarketCapacitySerializesSellers(t *testing.T) {
 		t.Fatal(err)
 	}
 	rendezvous := &countRendezvous{FleaMarketRepository: repo, both: make(chan struct{})}
-	svc, err := fleamarket.NewService(rendezvous, chars, depots, fleamarket.WithTransactionProvider(database.NewTransactionProvider(db)))
+	svc, err := fleamarket.NewService(rendezvous, chars, depots, tradetest.FleaMarket(), fleamarket.WithTransactionProvider(database.NewTransactionProvider(db)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,7 +217,7 @@ func TestFleaMarketListingNumbersStayDistinctUnderConcurrency(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc, err := fleamarket.NewService(repo, chars, depots, fleamarket.WithTransactionProvider(database.NewTransactionProvider(db)))
+	svc, err := fleamarket.NewService(repo, chars, depots, tradetest.FleaMarket(), fleamarket.WithTransactionProvider(database.NewTransactionProvider(db)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -298,7 +299,7 @@ func TestFleaMarketSoftBannedListingsDoNotConsumeServerCap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc, err := fleamarket.NewService(repo, chars, depots, fleamarket.WithTransactionProvider(database.NewTransactionProvider(db)))
+	svc, err := fleamarket.NewService(repo, chars, depots, tradetest.FleaMarket(), fleamarket.WithTransactionProvider(database.NewTransactionProvider(db)))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -26,6 +26,7 @@ import (
 	"github.com/witchcraze/party2re/internal/notification"
 	"github.com/witchcraze/party2re/internal/store"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -980,9 +981,6 @@ func TestItemAppearance_CommitErrorSkipsRollbackAndPropagatesError(t *testing.T)
 
 func mustNewHomeTestStore(t *testing.T, repo costume.Repository) *store.Service {
 	t.Helper()
-	svc, err := store.NewService(nil, nil, nil, nil, txtest.Passthrough{}, store.WithTransactionRunner(txtest.UnusedRunner{}), store.WithCostumeRepository(repo))
-	if err != nil {
-		t.Fatal(err)
-	}
+	svc := tradetest.CostumeStore(t, repo)
 	return svc
 }

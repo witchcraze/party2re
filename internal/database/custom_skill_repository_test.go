@@ -92,14 +92,13 @@ func TestCustomSkillServiceGemBoxIntegration(t *testing.T) {
 		t.Fatalf("gemBoxRepo.Save() error = %v", err)
 	}
 
-	service, err := customskill.NewService(csRepo, charRepo, NewTransactionProvider(db))
-	if err != nil {
-		t.Fatal(err)
-	}
-	service.ConfigureGemSynthesis(testGemCatalog{
+	service, err := customskill.NewService(csRepo, charRepo, NewTransactionProvider(db), testGemCatalog{
 		"ruby":    {ID: "ruby", SlotCost: 1, MPCost: 4},
 		"diamond": {ID: "diamond", SlotCost: 2, MPCost: 8},
 	}, gemBoxRepo)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	// Step 1: Synthesize with ruby
 	res1, err := service.SetCustomSkill(ctx, char.ID, "炎撃", "燃えよ", [3]string{"ruby", "", ""})

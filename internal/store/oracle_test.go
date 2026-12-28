@@ -14,11 +14,11 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
-	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/costume"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/store"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
@@ -262,7 +262,7 @@ func TestOracleService_GetOracleStatus(t *testing.T) {
 		charRepo,
 		&mockDepotRepo{depots: make(map[string]depot.Depot)},
 		oracleCatalog(t),
-		&mockTxProvider{},
+		&mockTxProvider{}, tradetest.Store(),
 		store.WithTransactionRunner(txtest.UnusedRunner{}),
 		store.WithCostumeRepository(costumeRepo),
 		store.WithHomeWallpaperRepository(wallpaperRepo),
@@ -320,7 +320,7 @@ func TestOracleService_GetOracleStatusPropagatesCostumeReadErrors(t *testing.T) 
 	charRepo := &mockCharRepo{chars: make(map[string]corecharacter.Character)}
 	_ = charRepo.Save(ctx, corecharacter.Character{ID: "char-1", JobLevel: 16})
 	svc, err := store.NewService(newMockStoreRepo(), charRepo, &mockDepotRepo{depots: make(map[string]depot.Depot)},
-		oracleCatalog(t), &mockTxProvider{},
+		oracleCatalog(t), &mockTxProvider{}, tradetest.Store(),
 		store.WithTransactionRunner(txtest.UnusedRunner{}),
 		store.WithCostumeRepository(failingCostumeRepo{costume.NewMemoryCostumeRepository()}))
 	if err != nil {
@@ -348,7 +348,7 @@ func TestOracleService_GetOracleStatus_HelperScenarios(t *testing.T) {
 		charRepo,
 		&mockDepotRepo{depots: make(map[string]depot.Depot)},
 		oracleCatalog(t),
-		&mockTxProvider{},
+		&mockTxProvider{}, tradetest.Store(),
 		store.WithTransactionRunner(txtest.UnusedRunner{}),
 		store.WithHelperProvider(helper),
 	)
@@ -428,7 +428,7 @@ func TestOracleService_BuyCostumeItem(t *testing.T) {
 		charRepo,
 		depotRepo,
 		catalog,
-		tx,
+		tx, tradetest.Store(),
 		store.WithInventoryRepository(invRepo),
 		store.WithTransactionRunner(txtest.NewEconomy(t, charRepo, invRepo, tx)),
 		store.WithCollectionRecorder(collector),
@@ -611,7 +611,7 @@ func TestOracleService_BuyCostumeItem_CollectionAddSemantics(t *testing.T) {
 		charRepo,
 		depotRepo,
 		catalog,
-		tx,
+		tx, tradetest.Store(),
 		store.WithInventoryRepository(invRepo),
 		store.WithTransactionRunner(txtest.NewEconomy(t, charRepo, invRepo, tx)),
 		store.WithCollectionRecorder(collector),
@@ -677,7 +677,7 @@ func TestOracleService_BuyHomeWallpaper(t *testing.T) {
 		charRepo,
 		&mockDepotRepo{depots: make(map[string]depot.Depot)},
 		oracleCatalog(t),
-		tx,
+		tx, tradetest.Store(),
 		store.WithTransactionRunner(txtest.NewEconomy(t, charRepo, &mockInvRepo{}, tx)),
 		store.WithHomeWallpaperRepository(wallpaperRepo),
 	)
@@ -722,19 +722,7 @@ func TestOracleService_BuyHomeWallpaper(t *testing.T) {
 func TestOracleService_ApplyAndResetCostume(t *testing.T) {
 	ctx := context.Background()
 
-	// 1. Without costumeRepo (nil safe)
-	svcNoRepo, err := store.NewService(nil, nil, nil, nil, &mockTxProvider{}, store.WithTransactionRunner(txtest.UnusedRunner{}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svcNoRepo.ApplyCostume(ctx, "char-1", "chr_012"); err != nil {
-		t.Errorf("expected nil error on nil costumeRepo apply, got %v", err)
-	}
-	if err := svcNoRepo.ResetCostume(ctx, "char-1"); err != nil {
-		t.Errorf("expected nil error on nil costumeRepo reset, got %v", err)
-	}
-
-	// 2. With costumeRepo — costume survives past midnight JST until reset
+	// The costume survives past midnight JST until reset
 	charRepo := &mockCharRepo{chars: map[string]corecharacter.Character{
 		"char-1": {ID: "char-1", Name: "勇者", JobLevel: 16},
 	}}
@@ -745,7 +733,7 @@ func TestOracleService_ApplyAndResetCostume(t *testing.T) {
 		charRepo,
 		&mockDepotRepo{depots: make(map[string]depot.Depot)},
 		oracleCatalog(t),
-		&mockTxProvider{},
+		&mockTxProvider{}, tradetest.Store(),
 		store.WithTransactionRunner(txtest.UnusedRunner{}),
 		store.WithCostumeRepository(costumeRepo),
 		store.WithNowFunc(func() time.Time { return now }),
@@ -782,50 +770,31 @@ func TestOracleService_ApplyAndResetCostume(t *testing.T) {
 func TestOracleService_ResetCostumeWithClaim(t *testing.T) {
 	ctx := context.Background()
 
-	// 1. Without timer: refuses unsafe deletion
 	costumeRepo := costume.NewMemoryCostumeRepository()
-	svcNoTimer, err := store.NewService(nil, nil, nil, nil, &mockTxProvider{}, store.WithTransactionRunner(txtest.UnusedRunner{}), store.WithCostumeRepository(costumeRepo))
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, _ = svcNoTimer.ApplyCostume(ctx, "char-1", "icon")
-	reset, err := svcNoTimer.ResetCostumeWithClaim(ctx, "char-1", "waking", "any-token")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if reset {
-		t.Errorf("expected ResetCostumeWithClaim to return false when timer is nil")
-	}
-	active, _ := costumeRepo.GetActiveCostume(ctx, "char-1")
-	if active == nil || active.Icon != "icon" {
-		t.Fatalf("costume should not be deleted when timer is nil")
-	}
-
-	// 2. With timer: token mismatch preserves costume in MemoryCostumeRepository
+	svc := tradetest.CostumeStore(t, costumeRepo)
+	_, _ = svc.ApplyCostume(ctx, "char-1", "icon")
+	// Token mismatch preserves the costume.
 	tm := timertest.NewMemoryService()
-	svcWithTimer, err := store.NewService(nil, nil, nil, nil, &mockTxProvider{}, store.WithTransactionRunner(txtest.UnusedRunner{}), store.WithCostumeRepository(costumeRepo), store.WithTimer(tm))
-	if err != nil {
-		t.Fatal(err)
-	}
+	costumeRepo.SetClaimExecutor(tm.ExecuteWithClaim)
 	claimed, err := tm.TryLockWithToken(ctx, "waking", "char-1", "valid-token", time.Hour)
 	if err != nil || !claimed {
 		t.Fatalf("failed to setup claim: %v", err)
 	}
 
-	reset, err = svcWithTimer.ResetCostumeWithClaim(ctx, "char-1", "waking", "wrong-token")
+	reset, err := svc.ResetCostumeWithClaim(ctx, "char-1", "waking", "wrong-token")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if reset {
 		t.Errorf("expected ResetCostumeWithClaim to return false on token mismatch")
 	}
-	active, _ = costumeRepo.GetActiveCostume(ctx, "char-1")
+	active, _ := costumeRepo.GetActiveCostume(ctx, "char-1")
 	if active == nil || active.Icon != "icon" {
 		t.Fatalf("costume should NOT be cleared on token mismatch")
 	}
 
-	// 3. With timer: matching token clears costume from MemoryCostumeRepository
-	reset, err = svcWithTimer.ResetCostumeWithClaim(ctx, "char-1", "waking", "valid-token")
+	// The matching token clears it.
+	reset, err = svc.ResetCostumeWithClaim(ctx, "char-1", "waking", "valid-token")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -836,20 +805,6 @@ func TestOracleService_ResetCostumeWithClaim(t *testing.T) {
 	if active != nil {
 		t.Fatalf("costume should be cleared from MemoryCostumeRepository after verified claim reset")
 	}
-
-	// 4. Without costumeRepo, with timer: verifies claim via ExecuteWithClaim
-	svcNoCostumeRepo, err := store.NewService(nil, nil, nil, nil, &mockTxProvider{}, store.WithTransactionRunner(txtest.UnusedRunner{}), store.WithTimer(tm))
-	if err != nil {
-		t.Fatal(err)
-	}
-	reset, err = svcNoCostumeRepo.ResetCostumeWithClaim(ctx, "char-1", "waking", "wrong-token")
-	if err != nil || reset {
-		t.Fatalf("expected (false, nil) on token mismatch without costumeRepo, got (%v, %v)", reset, err)
-	}
-	reset, err = svcNoCostumeRepo.ResetCostumeWithClaim(ctx, "char-1", "waking", "valid-token")
-	if err != nil || !reset {
-		t.Fatalf("expected (true, nil) on matching token without costumeRepo, got (%v, %v)", reset, err)
-	}
 }
 
 func TestOracleService_ResetCostumeWithClaim_PauseAfterOwnershipVerification(t *testing.T) {
@@ -858,10 +813,7 @@ func TestOracleService_ResetCostumeWithClaim_PauseAfterOwnershipVerification(t *
 	t.Run("memory", func(t *testing.T) {
 		tm := timertest.NewMemoryService()
 		costumeRepo := costume.NewMemoryCostumeRepository()
-		svc, err := store.NewService(nil, nil, nil, nil, &mockTxProvider{}, store.WithTransactionRunner(txtest.UnusedRunner{}), store.WithCostumeRepository(costumeRepo), store.WithTimer(tm))
-		if err != nil {
-			t.Fatal(err)
-		}
+		svc := tradetest.CostumeStore(t, costumeRepo)
 
 		// 1. Initial costume
 		_, _ = svc.ApplyCostume(ctx, "c1", "icon")
@@ -951,11 +903,7 @@ func TestOracleService_ResetCostumeWithClaim_PauseAfterOwnershipVerification(t *
 		}))
 
 		valkeyRepo := costume.NewValkeyCostumeRepository(mock)
-		tm := timer.NewService(mock)
-		svc, err := store.NewService(nil, nil, nil, nil, &mockTxProvider{}, store.WithTransactionRunner(txtest.UnusedRunner{}), store.WithCostumeRepository(valkeyRepo), store.WithTimer(tm))
-		if err != nil {
-			t.Fatal(err)
-		}
+		svc := tradetest.CostumeStore(t, valkeyRepo)
 
 		reset, err := svc.ResetCostumeWithClaim(ctx, "c1", "waking", "token-valkey")
 		if err != nil || !reset {
@@ -1003,7 +951,7 @@ func TestOracleService_BuyHomeWallpaper_RestoredChoices(t *testing.T) {
 				charRepo,
 				&mockDepotRepo{depots: make(map[string]depot.Depot)},
 				oracleCatalog(t),
-				tx,
+				tx, tradetest.Store(),
 				store.WithTransactionRunner(txtest.NewEconomy(t, charRepo, &mockInvRepo{}, tx)),
 				store.WithHomeWallpaperRepository(wallpaperRepo),
 			)
@@ -1062,7 +1010,7 @@ func TestOracleService_BuyHomeWallpaper_RestoredChoices(t *testing.T) {
 			charRepo,
 			&mockDepotRepo{depots: make(map[string]depot.Depot)},
 			oracleCatalog(t),
-			tx,
+			tx, tradetest.Store(),
 			store.WithTransactionRunner(txtest.NewEconomy(t, charRepo, &mockInvRepo{}, tx)),
 			store.WithHomeWallpaperRepository(wallpaperRepo),
 		)
@@ -1104,17 +1052,9 @@ func TestOracleCostumesAreWearableItems(t *testing.T) {
 	}
 }
 
-func TestOracleService_RequiresTransactionRunnerAndExactBalance(t *testing.T) {
+func TestOracleService_ExactBalance(t *testing.T) {
 	ctx := context.Background()
 	catalog := oracleCatalog(t)
-
-	// Nil txProvider or nil txRunner fails fast at construction.
-	if _, err := store.NewService(newMockStoreRepo(), &mockCharRepo{}, &mockDepotRepo{}, catalog, nil, store.WithTransactionRunner(txtest.UnusedRunner{})); err == nil {
-		t.Fatal("NewService without txProvider succeeded, want error")
-	}
-	if _, err := store.NewService(newMockStoreRepo(), &mockCharRepo{}, &mockDepotRepo{}, catalog, &mockTxProvider{}); err == nil {
-		t.Fatal("NewService without txRunner succeeded, want error")
-	}
 
 	// Exact balance vs overdraft for BuyCostumeItem (item-044 = 300 G) and BuyHomeWallpaper (goods = 2500 G).
 	charRepo := &mockCharRepo{chars: map[string]corecharacter.Character{
@@ -1125,7 +1065,7 @@ func TestOracleService_RequiresTransactionRunnerAndExactBalance(t *testing.T) {
 	wpRepo := &mockHomeWallpaperRepo{}
 	tx := &mockTxProvider{}
 	svc, err := store.NewService(
-		newMockStoreRepo(), charRepo, depotRepo, catalog, tx,
+		newMockStoreRepo(), charRepo, depotRepo, catalog, tx, tradetest.Store(),
 		store.WithInventoryRepository(invRepo),
 		store.WithTransactionRunner(txtest.NewEconomy(t, charRepo, invRepo, tx)),
 		store.WithHomeWallpaperRepository(wpRepo),
@@ -1160,5 +1100,51 @@ func TestOracleService_RequiresTransactionRunnerAndExactBalance(t *testing.T) {
 	}
 	if charRepo.chars["hero"].Money != 0 {
 		t.Fatalf("remaining gold after exact-balance home wallpaper = %d, want 0", charRepo.chars["hero"].Money)
+	}
+}
+
+func TestNewServiceRequiresDependencies(t *testing.T) {
+	repo, chars, depots, catalog, tx := newMockStoreRepo(), &mockCharRepo{}, &mockDepotRepo{}, oracleCatalog(t), &mockTxProvider{}
+	if _, err := store.NewService(repo, chars, depots, catalog, tx, tradetest.Store()); err != nil {
+		t.Fatal(err)
+	}
+	for name, build := range map[string]func() (*store.Service, error){
+		"repository": func() (*store.Service, error) {
+			return store.NewService(nil, chars, depots, catalog, tx, tradetest.Store())
+		},
+		"characters": func() (*store.Service, error) {
+			return store.NewService(repo, nil, depots, catalog, tx, tradetest.Store())
+		},
+		"depots": func() (*store.Service, error) {
+			return store.NewService(repo, chars, nil, catalog, tx, tradetest.Store())
+		},
+		"catalog": func() (*store.Service, error) {
+			return store.NewService(repo, chars, depots, nil, tx, tradetest.Store())
+		},
+		"transactions": func() (*store.Service, error) {
+			return store.NewService(repo, chars, depots, catalog, nil, tradetest.Store())
+		},
+		"economy": func() (*store.Service, error) {
+			return store.NewService(repo, chars, depots, catalog, tx, tradetest.Store(), store.WithTransactionRunner(nil))
+		},
+		"delivery": func() (*store.Service, error) {
+			return store.NewService(repo, chars, depots, catalog, tx, tradetest.Store(), store.WithDeliveryService(nil))
+		},
+		"guild points": func() (*store.Service, error) {
+			return store.NewService(repo, chars, depots, catalog, tx, tradetest.Store(), store.WithGuildPoints(nil))
+		},
+		"wallpaper": func() (*store.Service, error) {
+			return store.NewService(repo, chars, depots, catalog, tx, tradetest.Store(), store.WithHomeWallpaperRepository(nil))
+		},
+		"inventories": func() (*store.Service, error) {
+			return store.NewService(repo, chars, depots, catalog, tx, tradetest.Store(), store.WithInventoryRepository(nil))
+		},
+		"costumes": func() (*store.Service, error) {
+			return store.NewService(repo, chars, depots, catalog, tx, tradetest.Store(), store.WithCostumeRepository(nil))
+		},
+	} {
+		if _, err := build(); !errors.Is(err, store.ErrNilDependency) {
+			t.Errorf("without %s: err = %v, want %v", name, err, store.ErrNilDependency)
+		}
 	}
 }

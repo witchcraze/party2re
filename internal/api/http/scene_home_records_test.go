@@ -78,11 +78,10 @@ func homeRecordRouter(t *testing.T) (*homeRecordStub, *gatewayNavigationStore, f
 	if err != nil {
 		t.Fatal(err)
 	}
-	skillSvc, err := customskill.NewService(struct{ customskill.Repository }{}, struct{ customskill.CharacterProvider }{}, txtest.Passthrough{})
+	skillSvc, err := customskill.NewService(struct{ customskill.Repository }{}, struct{ customskill.CharacterProvider }{}, txtest.Passthrough{}, testGemCatalogAdapter{catalog: gems}, struct{ customskill.GemBoxProvider }{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	skillSvc.ConfigureGemSynthesis(testGemCatalogAdapter{catalog: gems}, nil)
 	stub := &homeRecordStub{skillSvc: skillSvc}
 	catalog, err := item.DefaultCatalog()
 	if err != nil {

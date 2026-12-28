@@ -16,6 +16,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/gemstore"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -122,7 +123,7 @@ func (f *gemStoreDBFixture) service(t *testing.T) *gemstore.Service {
 	txProvider := database.NewTransactionProvider(f.db)
 	svc, err := gemstore.NewService(
 		f.catalog,
-		f.chars,
+		f.chars, tradetest.GemStore(),
 		gemstore.WithGemBoxRepository(f.boxes),
 		gemstore.WithTransactionProvider(txProvider),
 		gemstore.WithTransactionRunner(txtest.NewEconomy(t, f.chars, f.inventories, txProvider)),

@@ -21,6 +21,7 @@ import (
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 )
 
 type depotGatewayPlayer struct {
@@ -85,7 +86,7 @@ func TestWireDepotGatewayMovement_Integration(t *testing.T) {
 				f := newDepotEquipmentFixture(t, item.SlotMainHand, true)
 				if failSave {
 					var err error
-					f.econ.depot, err = depot.NewService(depotMovementStorageFailure{f.econ.depotRepo}, f.core.charRepo, f.core.invRepo,
+					f.econ.depot, err = depot.NewService(depotMovementStorageFailure{f.econ.depotRepo}, f.core.charRepo, f.core.invRepo, tradetest.Depot(),
 						depot.WithEconomy(f.core.economy),
 						depot.WithTransactionProvider(f.core.txProvider),
 						depot.WithItemDefinitionProvider(f.core.itemCatalog), depot.WithEquipmentRepository(f.econ.equipRepo), depot.WithCharacterNames(f.core.charRepo))

@@ -18,6 +18,7 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/store"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -139,7 +140,7 @@ func (f *storeDBFixture) service() *store.Service {
 		f.chars,
 		f.depots,
 		f.catalog,
-		tx,
+		tx, tradetest.Store(),
 		store.WithInventoryRepository(f.invs),
 		store.WithTransactionRunner(txtest.NewEconomy(f.t, f.chars, f.invs, tx)),
 		store.WithHomeWallpaperRepository(f.repo),
@@ -650,7 +651,7 @@ func TestStoreSingleCharWalletRollback_Integration(t *testing.T) {
 			t.Fatal(err)
 		}
 		failingCol := &mockCollectionRecorder{catalog: f.catalog, err: sentinel}
-		svc, err := store.NewService(f.repo, f.chars, f.depots, f.catalog, tx,
+		svc, err := store.NewService(f.repo, f.chars, f.depots, f.catalog, tx, tradetest.Store(),
 			store.WithInventoryRepository(f.invs),
 			store.WithTransactionRunner(runner),
 			store.WithCollectionRecorder(failingCol),
@@ -697,7 +698,7 @@ func TestStoreSingleCharWalletRollback_Integration(t *testing.T) {
 		if err := f.invs.Save(ctx, inv); err != nil {
 			t.Fatal(err)
 		}
-		svc, err := store.NewService(f.repo, f.chars, failingDepotSaveRepo{f.depots, sentinel}, f.catalog, tx,
+		svc, err := store.NewService(f.repo, f.chars, failingDepotSaveRepo{f.depots, sentinel}, f.catalog, tx, tradetest.Store(),
 			store.WithInventoryRepository(f.invs),
 			store.WithTransactionRunner(runner),
 		)
@@ -721,7 +722,7 @@ func TestStoreSingleCharWalletRollback_Integration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		svc, err := store.NewService(f.repo, f.chars, f.depots, f.catalog, tx,
+		svc, err := store.NewService(f.repo, f.chars, f.depots, f.catalog, tx, tradetest.Store(),
 			store.WithTransactionRunner(runner),
 			store.WithHomeWallpaperRepository(failingHomeWallpaperRepo{err: sentinel}),
 		)
@@ -748,7 +749,7 @@ func TestStoreSingleCharWalletRollback_Integration(t *testing.T) {
 		if _, err := f.service().BuildStore(ctx, char.ID, "town1", "001"); err != nil {
 			t.Fatal(err)
 		}
-		svc, err := store.NewService(failingStoreSaveRepo{f.repo, sentinel}, f.chars, f.depots, f.catalog, tx,
+		svc, err := store.NewService(failingStoreSaveRepo{f.repo, sentinel}, f.chars, f.depots, f.catalog, tx, tradetest.Store(),
 			store.WithTransactionRunner(runner),
 		)
 		if err != nil {

@@ -61,16 +61,10 @@ func (s *Service) PurchaseBazaarItem(ctx context.Context, characterID, itemID st
 				return fmt.Errorf("%w: %v", economy.ErrInventoryFull, err)
 			}
 
-			if s.recorder != nil {
-				if registered, err = s.recorder.RecordHeldItems(tc, tc.Character.ID, tc.Inventory); err != nil {
-					return err
-				}
+			if registered, err = s.recorder.RecordHeldItems(tc, tc.Character.ID, tc.Inventory); err != nil {
+				return err
 			}
 			return nil
-		}
-
-		if s.depotRepo == nil {
-			return ErrDepotNotConfigured
 		}
 
 		dep, err := depot.FindOrCreate(tc, s.depotRepo, tc.Character)

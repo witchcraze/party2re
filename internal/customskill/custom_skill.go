@@ -16,7 +16,7 @@ var (
 	ErrTooManyGemSlots     = errors.New("custom skill gem slots exceed 3")
 	ErrGemNotOwned         = errors.New("custom skill gem is not owned")
 	ErrGemNotFound         = errors.New("custom skill gem not found")
-	ErrGemDependencies     = errors.New("custom skill gem dependencies are not configured")
+	ErrMissingDependency   = errors.New("custom skill dependency is missing")
 )
 
 type GemDefinition struct {
@@ -81,20 +81,9 @@ type Service struct {
 	txProvider TransactionProvider
 }
 
-func NewService(repo Repository, charRepo CharacterProvider, txProvider TransactionProvider) (*Service, error) {
-	if repo == nil {
-		return nil, errors.New("custom skill repository is required")
+func NewService(repo Repository, charRepo CharacterProvider, txProvider TransactionProvider, gems GemProvider, gemBox GemBoxProvider) (*Service, error) {
+	if repo == nil || charRepo == nil || txProvider == nil || gems == nil || gemBox == nil {
+		return nil, ErrMissingDependency
 	}
-	if charRepo == nil {
-		return nil, errors.New("character provider is required")
-	}
-	if txProvider == nil {
-		return nil, errors.New("transaction provider is required")
-	}
-	return &Service{repo: repo, charRepo: charRepo, txProvider: txProvider}, nil
-}
-
-func (s *Service) ConfigureGemSynthesis(gems GemProvider, gemBox GemBoxProvider) {
-	s.gems = gems
-	s.gemBox = gemBox
+	return &Service{repo: repo, charRepo: charRepo, txProvider: txProvider, gems: gems, gemBox: gemBox}, nil
 }

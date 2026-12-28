@@ -43,14 +43,12 @@ func (s *Service) SynthesizeGem(ctx context.Context, characterID, recipeID strin
 		}
 
 		var dep depot.Depot
-		if s.depots != nil {
-			d, err := s.depots.FindByCharacterIDForUpdate(txCtx, characterID)
-			if err != nil && !errors.Is(err, depot.ErrNotFound) {
-				return err
-			}
-			if err == nil {
-				dep = d
-			}
+		d, err := s.depots.FindByCharacterIDForUpdate(txCtx, characterID)
+		if err != nil && !errors.Is(err, depot.ErrNotFound) {
+			return err
+		}
+		if err == nil {
+			dep = d
 		}
 
 		box, err := s.getOrCreateGemBoxForUpdate(txCtx, char)
@@ -73,7 +71,7 @@ func (s *Service) SynthesizeGem(ctx context.Context, characterID, recipeID strin
 		}
 		box.Deliver(newInstance) // gem_store.cgi:309 send_gem ignores capacity
 
-		if s.depots != nil && dep.CharacterID != "" {
+		if dep.CharacterID != "" {
 			if err := s.depots.Save(txCtx, dep); err != nil {
 				return err
 			}
@@ -122,14 +120,12 @@ func (s *Service) AppraiseItem(ctx context.Context, characterID, itemInstanceOrD
 
 		// Legacy kantei reads only depot.cgi; hand slots are never appraised.
 		var dep depot.Depot
-		if s.depots != nil {
-			d, err := s.depots.FindByCharacterIDForUpdate(txCtx, characterID)
-			if err != nil && !errors.Is(err, depot.ErrNotFound) {
-				return err
-			}
-			if err == nil {
-				dep = d
-			}
+		d, err := s.depots.FindByCharacterIDForUpdate(txCtx, characterID)
+		if err != nil && !errors.Is(err, depot.ErrNotFound) {
+			return err
+		}
+		if err == nil {
+			dep = d
 		}
 
 		box, err := s.getOrCreateGemBoxForUpdate(txCtx, char)
@@ -212,10 +208,8 @@ func resolveItemName(defID string, catalog *Catalog, items ItemDefinitionProvide
 	if g, ok := catalog.FindGemByID(defID); ok {
 		return g.Name
 	}
-	if items != nil {
-		if d, err := items.FindByID(defID); err == nil {
-			return d.Name
-		}
+	if d, err := items.FindByID(defID); err == nil {
+		return d.Name
 	}
 	return defID
 }

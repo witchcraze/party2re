@@ -26,6 +26,12 @@ type depotEquipmentFixture struct {
 	instance          item.Instance
 }
 
+// silentNotifier accepts the notices of fixtures wired without the Home service.
+type silentNotifier struct{}
+
+func (silentNotifier) AddDeliveryNotice(context.Context, string, string, string) error { return nil }
+func (silentNotifier) AddDeliveryFlag(context.Context, string, string, string) error   { return nil }
+
 func newDepotEquipmentFixture(t *testing.T, slot item.Slot, equipped bool) depotEquipmentFixture {
 	t.Helper()
 	db := database.OpenTestDB(t)
@@ -37,6 +43,9 @@ func newDepotEquipmentFixture(t *testing.T, slot item.Slot, equipped bool) depot
 	if err != nil {
 		t.Fatal(err)
 	}
+	econ.depot.SetDeliveryNotifier(silentNotifier{})
+	econ.depot.SetCollectionRecorder(noCollection{})
+	econ.fleamarket.SetCollectionRecorder(noCollection{})
 	ctx := context.Background()
 	sender, err := database.CreateTestCharacterWithFunds(ctx, db, "Depot equipped sender", 1000)
 	if err != nil {

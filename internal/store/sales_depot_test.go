@@ -9,6 +9,7 @@ import (
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/store"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -71,7 +72,7 @@ func setupSalesDepotFixture(t *testing.T) *salesDepotTestFixture {
 		charRepo,
 		depotRepo,
 		catalog,
-		&mockTxProvider{},
+		&mockTxProvider{}, tradetest.Store(),
 		store.WithTransactionRunner(txtest.UnusedRunner{}),
 		store.WithDeliveryService(stubStoreDelivery{}),
 		store.WithNowFunc(func() time.Time { return time.Date(2026, 9, 11, 12, 0, 0, 0, time.UTC) }),
@@ -216,54 +217,5 @@ func TestTradeItem_WithUninitializedDepot(t *testing.T) {
 	_, err = f.svc.TradeItem(ctx, "c_buyer", sale.StoreID, sale.ID)
 	if err != store.ErrTradeItemMissing {
 		t.Errorf("expected ErrTradeItemMissing, got %v", err)
-	}
-}
-
-func TestTradeItem_NilDeliveryRejectsBeforeSavingDepots(t *testing.T) {
-	f := setupSalesDepotFixture(t)
-	ctx := context.Background()
-
-	svcNoDelivery, err := store.NewService(
-		f.storeRepo,
-		f.charRepo,
-		f.depotRepo,
-		f.catalog,
-		&mockTxProvider{},
-		store.WithTransactionRunner(txtest.UnusedRunner{}),
-		store.WithNowFunc(func() time.Time { return time.Date(2026, 9, 11, 12, 0, 0, 0, time.UTC) }),
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if _, err := svcNoDelivery.BuildStore(ctx, "c_seller", "town1", "001"); err != nil {
-		t.Fatalf("BuildStore failed: %v", err)
-	}
-
-	_ = f.depotRepo.Save(ctx, depot.Depot{
-		CharacterID: "c_seller",
-		Capacity:    10,
-		Items:       []coreitem.Instance{{ID: "seller-item", DefinitionID: "wpn_001", Quantity: 1}},
-	})
-	_ = f.depotRepo.Save(ctx, depot.Depot{
-		CharacterID: "c_buyer",
-		Capacity:    10,
-		Items:       []coreitem.Instance{{ID: "buyer-item", DefinitionID: "wpn_001", Quantity: 1}},
-	})
-
-	sale, err := svcNoDelivery.ListBarterItem(ctx, "c_seller", "seller-item", "ひのきのぼう")
-	if err != nil {
-		t.Fatalf("ListBarterItem failed: %v", err)
-	}
-
-	f.depotRepo.saveCalls = 0
-	if _, err := svcNoDelivery.TradeItem(ctx, "c_buyer", sale.StoreID, sale.ID); err == nil {
-		t.Fatal("expected error when store delivery service is nil")
-	}
-	if f.depotRepo.saveCalls != 0 {
-		t.Fatalf("expected 0 depot saves when delivery is nil, got %d", f.depotRepo.saveCalls)
-	}
-	if _, err := f.storeRepo.GetSaleByIDForUpdate(ctx, sale.ID); err != nil {
-		t.Fatalf("expected sale listing to remain intact, got %v", err)
 	}
 }

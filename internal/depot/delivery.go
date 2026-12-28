@@ -2,7 +2,6 @@ package depot
 
 import (
 	"context"
-	"errors"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
@@ -110,19 +109,6 @@ func DeliverRewardItems(
 	}
 
 	// Rank 5: Depot overflow routing
-	if depotRepo == nil {
-		if policy == PolicyDeliverOverCapacity {
-			return nil, errors.New("depot delivery requires a depot repository")
-		}
-		for _, inst := range overflow {
-			results = append(results, DeliveryResult{
-				DeliveredTo: DeliveredToLost,
-				Item:        inst,
-			})
-		}
-		return results, nil
-	}
-
 	dep, err := FindOrCreate(ctx, depotRepo, char)
 	if err != nil {
 		return nil, err

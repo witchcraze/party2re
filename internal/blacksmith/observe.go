@@ -2,7 +2,6 @@ package blacksmith
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	coreequipment "github.com/witchcraze/party2re/internal/core/equipment"
@@ -38,9 +37,6 @@ func (s *Service) Observe(ctx context.Context, characterID string) (Observation,
 	deposits, err := s.ListDeposits(ctx, characterID)
 	if err != nil {
 		return Observation{}, err
-	}
-	if s.equipment == nil {
-		return Observation{}, errors.New("equipment repository not configured")
 	}
 	char, err := s.characters.FindByID(ctx, characterID)
 	if err != nil {

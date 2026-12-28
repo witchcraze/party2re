@@ -160,9 +160,6 @@ func NewService(
 	txProvider TransactionProvider,
 	opts ...Option,
 ) (*Service, error) {
-	if chars == nil || invs == nil || depots == nil || altars == nil || itemDefs == nil || txProvider == nil {
-		return nil, ErrNilDependency
-	}
 	s := &Service{
 		chars:      chars,
 		invs:       invs,
@@ -174,6 +171,9 @@ func NewService(
 	}
 	for _, opt := range opts {
 		opt(s)
+	}
+	if s.chars == nil || s.invs == nil || s.depots == nil || s.altars == nil || s.itemDefs == nil || s.txProvider == nil || s.collector == nil {
+		return nil, ErrNilDependency
 	}
 	return s, nil
 }

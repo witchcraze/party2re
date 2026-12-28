@@ -12,6 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/depot"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -126,7 +127,7 @@ func TestWireDepotEquipmentPersistenceRollback_Integration(t *testing.T) {
 				if stage == "depot save" {
 					storage = depotMovementStorageFailure{f.econ.depotRepo}
 				}
-				svc, err := depot.NewService(storage, chars, inv,
+				svc, err := depot.NewService(storage, chars, inv, tradetest.Depot(),
 					depot.WithEconomy(txtest.NewEconomy(t, chars, inv, f.core.txProvider)),
 					depot.WithTransactionProvider(f.core.txProvider),
 					depot.WithItemDefinitionProvider(f.core.itemCatalog),
@@ -142,7 +143,7 @@ func TestWireDepotEquipmentPersistenceRollback_Integration(t *testing.T) {
 				if after := f.state(t); !reflect.DeepEqual(before, after) {
 					t.Fatalf("failed %s changed state:\nbefore=%+v\nafter=%+v", stage, before, after)
 				}
-				f.econ.depot, err = depot.NewService(f.econ.depotRepo, f.core.charRepo, f.core.invRepo,
+				f.econ.depot, err = depot.NewService(f.econ.depotRepo, f.core.charRepo, f.core.invRepo, tradetest.Depot(),
 					depot.WithEconomy(f.core.economy),
 					depot.WithTransactionProvider(f.core.txProvider),
 					depot.WithItemDefinitionProvider(f.core.itemCatalog), depot.WithEquipmentRepository(f.econ.equipRepo), depot.WithCharacterNames(f.core.charRepo))

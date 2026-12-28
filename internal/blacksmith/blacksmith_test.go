@@ -11,12 +11,38 @@ import (
 	coreequipment "github.com/witchcraze/party2re/internal/core/equipment"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
-func TestNewServiceRequiresTransactionProvider(t *testing.T) {
-	if _, err := blacksmith.NewService(&mockCharRepo{}, &mockInvRepo{}, setupTestCatalog(t)); err == nil {
-		t.Fatal("expected NewService without TransactionProvider to fail")
+func TestNewServiceRequiresDependencies(t *testing.T) {
+	chars, invs, catalog := &mockCharRepo{}, &mockInvRepo{}, setupTestCatalog(t)
+	if _, err := blacksmith.NewService(chars, invs, catalog, tradetest.Blacksmith()); err != nil {
+		t.Fatal(err)
+	}
+	for name, build := range map[string]func() (*blacksmith.Service, error){
+		"characters": func() (*blacksmith.Service, error) {
+			return blacksmith.NewService(nil, invs, catalog, tradetest.Blacksmith())
+		},
+		"inventories": func() (*blacksmith.Service, error) {
+			return blacksmith.NewService(chars, nil, catalog, tradetest.Blacksmith())
+		},
+		"catalog": func() (*blacksmith.Service, error) {
+			return blacksmith.NewService(chars, invs, nil, tradetest.Blacksmith())
+		},
+		"transactions": func() (*blacksmith.Service, error) {
+			return blacksmith.NewService(chars, invs, catalog, tradetest.Blacksmith(), blacksmith.WithTransactionProvider(nil))
+		},
+		"equipment": func() (*blacksmith.Service, error) {
+			return blacksmith.NewService(chars, invs, catalog, tradetest.Blacksmith(), blacksmith.WithEquipmentRepository(nil))
+		},
+		"storage": func() (*blacksmith.Service, error) {
+			return blacksmith.NewService(chars, invs, catalog, tradetest.Blacksmith(), blacksmith.WithStorageRepository(nil))
+		},
+	} {
+		if _, err := build(); !errors.Is(err, blacksmith.ErrMissingDependency) {
+			t.Errorf("without %s: err = %v, want %v", name, err, blacksmith.ErrMissingDependency)
+		}
 	}
 }
 
@@ -318,7 +344,7 @@ func TestApplySeal(t *testing.T) {
 	svc, err := blacksmith.NewService(
 		charRepo,
 		invRepo,
-		catalog,
+		catalog, tradetest.Blacksmith(),
 		blacksmith.WithEquipmentRepository(equipRepo),
 		blacksmith.WithStorageRepository(storageRepo),
 		blacksmith.WithTransactionProvider(txtest.Passthrough{}),
@@ -404,7 +430,7 @@ func TestNameEquipment(t *testing.T) {
 	svc, err := blacksmith.NewService(
 		charRepo,
 		invRepo,
-		catalog,
+		catalog, tradetest.Blacksmith(),
 		blacksmith.WithEquipmentRepository(equipRepo),
 		blacksmith.WithStorageRepository(storageRepo),
 		blacksmith.WithTransactionProvider(txtest.Passthrough{}),
@@ -515,7 +541,7 @@ func TestStorageDepositAndWithdraw(t *testing.T) {
 	svc, err := blacksmith.NewService(
 		charRepo,
 		invRepo,
-		catalog,
+		catalog, tradetest.Blacksmith(),
 		blacksmith.WithEquipmentRepository(equipRepo),
 		blacksmith.WithStorageRepository(storageRepo),
 		blacksmith.WithTransactionProvider(txtest.Passthrough{}),
@@ -767,7 +793,7 @@ func TestBlacksmith_LockOrderingHierarchy(t *testing.T) {
 		svc, err := blacksmith.NewService(
 			cRepo,
 			iRepo,
-			catalog,
+			catalog, tradetest.Blacksmith(),
 			blacksmith.WithEquipmentRepository(eRepo),
 			blacksmith.WithStorageRepository(sRepo),
 			blacksmith.WithTransactionProvider(txtest.Passthrough{}),

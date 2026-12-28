@@ -10,6 +10,7 @@ import (
 	"github.com/witchcraze/party2re/internal/helperquest"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/secretshop"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -21,7 +22,7 @@ func TestPlayerContextRegistersQualifiedSecretShop(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	service, err := secretshop.NewService(chars, &secretShopUntouchedInventory{}, catalog,
+	service, err := secretshop.NewService(chars, &secretShopUntouchedInventory{}, catalog, tradetest.SecretShop(),
 		secretshop.WithHelperFilter(secretShopHelperAdapter{helper: helper}), secretshop.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)

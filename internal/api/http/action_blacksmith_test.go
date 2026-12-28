@@ -20,7 +20,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
-	"github.com/witchcraze/party2re/internal/testutil/txtest"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 )
 
 var blacksmithInputs = []struct{ action, params string }{
@@ -107,9 +107,16 @@ func TestBlacksmithGatewayInputs(t *testing.T) {
 	}
 }
 
+// unreadableStorage fails the scene that follows a rejected command.
+type unreadableStorage struct{ blacksmith.StorageRepository }
+
+func (unreadableStorage) ListByCharacterID(context.Context, string) ([]blacksmith.Deposit, error) {
+	return nil, errors.New("storage is not read")
+}
+
 func TestBlacksmithGatewayRejectsNameAliases(t *testing.T) {
 	// Invalid targets must be rejected before accessing a repository.
-	service, err := blacksmith.NewService(&struct{ blacksmith.CharacterRepository }{}, &struct{ blacksmith.InventoryRepository }{}, &coreitem.Catalog{}, blacksmith.WithTransactionProvider(txtest.Passthrough{}))
+	service, err := blacksmith.NewService(&struct{ blacksmith.CharacterRepository }{}, &struct{ blacksmith.InventoryRepository }{}, &coreitem.Catalog{}, tradetest.Blacksmith(), blacksmith.WithStorageRepository(unreadableStorage{}))
 	if err != nil {
 		t.Fatal(err)
 	}

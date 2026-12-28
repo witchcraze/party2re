@@ -112,6 +112,9 @@ func NewService(characters CharacterRepository, inventories InventoryRepository,
 	for _, opt := range opts {
 		opt(s)
 	}
+	if s.depots == nil || s.equipment == nil {
+		return nil, ErrNilDependency
+	}
 	eco, err := economy.NewService(characters, inventories, economy.WithTransactionProvider(s.txProvider))
 	if err != nil {
 		return nil, err
@@ -327,19 +330,17 @@ func (s *Service) Sell(ctx context.Context, characterID string, shopType ShopTyp
 
 		totalPayout = s.CalculateSellPrice(definition.Price)
 
-		if s.equipment != nil {
-			eq, err := s.equipment.FindByCharacterIDForUpdate(tc, tc.Character.ID)
-			if err != nil {
+		eq, err := s.equipment.FindByCharacterIDForUpdate(tc, tc.Character.ID)
+		if err != nil {
+			return err
+		}
+		unlinked, err := eq.Detach(&tc.Character, itemInstanceID)
+		if err != nil {
+			return err
+		}
+		if unlinked {
+			if err := s.equipment.Save(tc, eq); err != nil {
 				return err
-			}
-			unlinked, err := eq.Detach(&tc.Character, itemInstanceID)
-			if err != nil {
-				return err
-			}
-			if unlinked {
-				if err := s.equipment.Save(tc, eq); err != nil {
-					return err
-				}
 			}
 		}
 

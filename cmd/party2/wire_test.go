@@ -33,6 +33,7 @@ import (
 	"github.com/witchcraze/party2re/internal/tavern"
 	"github.com/witchcraze/party2re/internal/testutil"
 	"github.com/witchcraze/party2re/internal/testutil/contesttest"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -225,7 +226,7 @@ func TestWireBossVictoryBanquetHook(t *testing.T) {
 	tracker := &victoryCrowdTracker{}
 	// Embedded nil interfaces fail on any character or inventory access.
 	plaza, err := eventplaza.NewService(
-		tracker, noVisitors, &struct{ eventplaza.CharacterRepository }{}, &struct{ economy.InventoryRepository }{}, eventplaza.WithTransactionProvider(txtest.Passthrough{}))
+		tracker, noVisitors, &struct{ eventplaza.CharacterRepository }{}, &struct{ economy.InventoryRepository }{}, tradetest.EventPlaza(), eventplaza.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1021,7 +1022,7 @@ func TestAlchemyRecipeLearnerAdapter(t *testing.T) {
 				t.Fatal(err)
 			}
 			repo := &wireMockAlchemyRepo{}
-			svc, err := alchemy.NewService(&wireMockCharRepo{}, &struct{ alchemy.DepotRepository }{}, repo, recipes, items, alchemy.WithTransactionProvider(txtest.Passthrough{}))
+			svc, err := alchemy.NewService(&wireMockCharRepo{}, &struct{ alchemy.DepotRepository }{}, repo, recipes, items, tradetest.Alchemy(), alchemy.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}

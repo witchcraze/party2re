@@ -22,10 +22,9 @@ func AllShopTypes() []ShopType {
 }
 
 var (
-	ErrInvalidShopType    = errors.New("invalid shop type")
-	ErrItemUnavailable    = errors.New("item is currently unavailable (active helper quest)")
-	ErrEmptyPurchaseList  = errors.New("purchase list cannot be empty")
-	ErrDepotNotConfigured = errors.New("depot repository is not configured")
+	ErrInvalidShopType   = errors.New("invalid shop type")
+	ErrItemUnavailable   = errors.New("item is currently unavailable (active helper quest)")
+	ErrEmptyPurchaseList = errors.New("purchase list cannot be empty")
 )
 
 type CatalogItem struct {

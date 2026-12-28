@@ -24,16 +24,24 @@ func (m *mockClock) Now() time.Time {
 	return m.now
 }
 
-func TestNewServiceRequiresPresenceTracker(t *testing.T) {
-	if svc, err := NewService(nil, noVisitors, newMemoryCharacterRepo(), newMemoryInventoryRepo(), WithTransactionProvider(noopTxProvider{})); svc != nil || !errors.Is(err, ErrNilDependency) {
-		t.Fatalf("missing presence tracker error = %v, want %v", err, ErrNilDependency)
+func TestNewServiceRequiresDependencies(t *testing.T) {
+	tracker := NewValkeyPresenceTracker(newMockSortedSetStore().Client())
+	chars, invs, tx := newMemoryCharacterRepo(), newMemoryInventoryRepo(), WithTransactionProvider(noopTxProvider{})
+	if _, err := NewService(tracker, noVisitors, chars, invs, withStubs, tx); err != nil {
+		t.Fatal(err)
 	}
-}
-
-func TestValkeyPresenceTrackerRequiresClient(t *testing.T) {
-	tracker := NewValkeyPresenceTracker(nil)
-	if _, err := tracker.Visit(context.Background(), 0, time.Now()); !errors.Is(err, ErrNilDependency) {
-		t.Fatalf("missing Valkey client error = %v, want %v", err, ErrNilDependency)
+	for name, build := range map[string]func() (*Service, error){
+		"presence":    func() (*Service, error) { return NewService(nil, noVisitors, chars, invs, withStubs, tx) },
+		"visitors":    func() (*Service, error) { return NewService(tracker, nil, chars, invs, withStubs, tx) },
+		"characters":  func() (*Service, error) { return NewService(tracker, noVisitors, nil, invs, withStubs, tx) },
+		"inventories": func() (*Service, error) { return NewService(tracker, noVisitors, chars, nil, withStubs, tx) },
+		"depots": func() (*Service, error) {
+			return NewService(tracker, noVisitors, chars, invs, withStubs, tx, WithDepotRepository(nil))
+		},
+	} {
+		if _, err := build(); !errors.Is(err, ErrNilDependency) {
+			t.Errorf("without %s: err = %v, want %v", name, err, ErrNilDependency)
+		}
 	}
 }
 
@@ -251,7 +259,7 @@ func TestGoodsExcludeHelperQuestItems(t *testing.T) {
 	helper := &mockHelperProvider{activeIDs: []string{"item-081"}}
 	svc, err := NewService(NewValkeyPresenceTracker(newMockSortedSetStore().Client()),
 		func(context.Context) (int, error) { return Tier1Threshold, nil },
-		newMemoryCharacterRepo(), newMemoryInventoryRepo(), WithHelperProvider(helper), WithTransactionProvider(noopTxProvider{}))
+		newMemoryCharacterRepo(), newMemoryInventoryRepo(), withStubs, WithHelperProvider(helper), WithTransactionProvider(noopTxProvider{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -289,7 +297,7 @@ func TestPurchaseBazaarItem_InventoryAndDepotRouting(t *testing.T) {
 
 	visitorCount := Tier1Threshold
 	svc, err := NewService(
-		tracker, func(context.Context) (int, error) { return visitorCount, nil }, charRepo, invRepo,
+		tracker, func(context.Context) (int, error) { return visitorCount, nil }, charRepo, invRepo, withStubs,
 		WithClock(clock),
 		WithDepotRepository(depotRepo),
 		WithHelperProvider(helperMock),
@@ -447,7 +455,7 @@ func TestPurchaseBazaarItem_RecordsAccessoryID(t *testing.T) {
 	charRepo.characters[charID] = char
 
 	svc, err := NewService(
-		tracker, func(context.Context) (int, error) { return Tier3Threshold, nil }, charRepo, invRepo,
+		tracker, func(context.Context) (int, error) { return Tier3Threshold, nil }, charRepo, invRepo, withStubs,
 		WithClock(clock),
 		WithDepotRepository(depotRepo),
 		WithCollectionRecorder(recorder),
@@ -516,7 +524,7 @@ func TestPurchaseBazaarItem_SingleReadAndLockOrder(t *testing.T) {
 		NewValkeyPresenceTracker(newMockSortedSetStore().Client()),
 		func(context.Context) (int, error) { return Tier1Threshold, nil },
 		&lockTrackingCharRepo{memoryCharacterRepo: chars, locks: &locks},
-		&lockTrackingInvRepo{memoryInventoryRepo: invs, locks: &locks},
+		&lockTrackingInvRepo{memoryInventoryRepo: invs, locks: &locks}, withStubs,
 		WithTransactionProvider(noopTxProvider{}),
 		WithDepotRepository(&lockTrackingDepotRepo{memoryDepotRepo: depots, locks: &locks}),
 	)
@@ -575,7 +583,7 @@ func TestPurchaseBazaarItem_RefusesWrongTierGoods(t *testing.T) {
 			invRepo := newMemoryInventoryRepo()
 			charRepo.characters["hero"] = corecharacter.Character{ID: "hero", Name: "Hero", Money: 50000}
 			tracker := NewValkeyPresenceTracker(newMockSortedSetStore().Client())
-			svc, err := NewService(tracker, func(context.Context) (int, error) { return tc.visitors, nil }, charRepo, invRepo, WithClock(&mockClock{now: now}), WithTransactionProvider(noopTxProvider{}))
+			svc, err := NewService(tracker, func(context.Context) (int, error) { return tc.visitors, nil }, charRepo, invRepo, withStubs, WithClock(&mockClock{now: now}), WithTransactionProvider(noopTxProvider{}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -605,7 +613,7 @@ func TestPurchaseBazaarItem_RefusesWrongTierGoods(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		svc, err := NewService(tracker, noVisitors, charRepo, invRepo, WithClock(&mockClock{now: now}), WithTransactionProvider(noopTxProvider{}))
+		svc, err := NewService(tracker, noVisitors, charRepo, invRepo, withStubs, WithClock(&mockClock{now: now}), WithTransactionProvider(noopTxProvider{}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -656,7 +664,7 @@ func TestPurchaseBazaarItem_RegistersAllHeldItemsAndSkipsDepotDelivery(t *testin
 	invRepo.inventories[charID] = inv
 
 	svc, err := NewService(
-		tracker, func(context.Context) (int, error) { return Tier3Threshold, nil }, charRepo, invRepo,
+		tracker, func(context.Context) (int, error) { return Tier3Threshold, nil }, charRepo, invRepo, withStubs,
 		WithClock(clock),
 		WithDepotRepository(depotRepo),
 		WithCollectionRecorder(recorder),

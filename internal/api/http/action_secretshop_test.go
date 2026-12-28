@@ -19,6 +19,7 @@ import (
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/secretshop"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -68,7 +69,7 @@ func newSecretShopGatewayFixture(t *testing.T) *secretShopGatewayFixture {
 	r := &shopSceneRepository{gatewayFixture: newGatewayFixture(t), catalog: definitions, inv: coreinventory.Inventory{CharacterID: "hero"}}
 	r.char.Name, r.char.JobLevel, r.char.Money = "テスト勇者", 7, 100000
 	f := &secretShopGatewayFixture{shopSceneRepository: r, dep: depot.Depot{CharacterID: "hero", Capacity: 40}}
-	f.service, err = secretshop.NewService(r, r, catalog, secretshop.WithHelperFilter(secretShopGatewayHelper{r}), secretshop.WithDepotRepository(secretShopGatewayDepot{f}), secretshop.WithTransactionProvider(txtest.Passthrough{}))
+	f.service, err = secretshop.NewService(r, r, catalog, tradetest.SecretShop(), secretshop.WithHelperFilter(secretShopGatewayHelper{r}), secretshop.WithDepotRepository(secretShopGatewayDepot{f}), secretshop.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -301,7 +302,6 @@ func TestSecretShopGatewayDependencyErrors(t *testing.T) {
 	}{
 		{secretshop.ErrCharacterNotFound, 404, "SECRETSHOP_CHARACTER_NOT_FOUND"},
 		{secretshop.ErrPriceOverflow, 400, "SECRETSHOP_PRICE_OVERFLOW"},
-		{secretshop.ErrDepotNotConfigured, 500, "EXECUTION_FAILED"},
 		{errors.New("private unknown dependency"), 500, "EXECUTION_FAILED"},
 	} {
 		t.Run(tc.code+tc.err.Error(), func(t *testing.T) {

@@ -49,9 +49,6 @@ func (t *ValkeyPresenceTracker) AppendCrowd(ctx context.Context, crowd []Presenc
 
 // Rows returns every stored row in insertion order, expired ones included.
 func (t *ValkeyPresenceTracker) Rows(ctx context.Context) ([]Presence, error) {
-	if t.client == nil {
-		return nil, ErrNilDependency
-	}
 	return t.read(ctx, t.client)
 }
 
@@ -79,9 +76,6 @@ func (t *ValkeyPresenceTracker) read(ctx context.Context, client valkeyReader) (
 }
 
 func (t *ValkeyPresenceTracker) update(ctx context.Context, change func([]Presence) []Presence) error {
-	if t.client == nil {
-		return ErrNilDependency
-	}
 	retryLimit := t.retryLimit
 	if retryLimit <= 0 {
 		retryLimit = defaultPresenceRetryLimit

@@ -2,7 +2,6 @@ package fleamarket
 
 import (
 	"context"
-	"errors"
 	"strings"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -90,9 +89,6 @@ func (s *Service) PurchaseListing(
 		}
 		if err := s.repo.DeleteListing(txCtx, listing.ID); err != nil {
 			return err
-		}
-		if s.payment == nil {
-			return errors.New("fleamarket payment holder is required")
 		}
 		if err := s.payment.HoldPayment(txCtx, sellerChar.ID, buyerChar.Name, listing.Price); err != nil {
 			return err

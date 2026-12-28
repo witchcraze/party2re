@@ -89,14 +89,13 @@ func TestSetCustomSkillSynthesizesGemsAndReturnsPreviousSelection(t *testing.T) 
 	chars := &synthesisCharacters{characters: map[string]corecharacter.Character{
 		"char-1": {ID: "char-1", Stats: corecharacter.Stats{MaxMP: 20}},
 	}}
-	service, err := customskill.NewService(repo, chars, txtest.Passthrough{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	service.ConfigureGemSynthesis(synthesisGems{
+	service, err := customskill.NewService(repo, chars, txtest.Passthrough{}, synthesisGems{
 		"ruby":    {ID: "ruby", SlotCost: 1, MPCost: 4},
 		"diamond": {ID: "diamond", SlotCost: 2, MPCost: 8},
 	}, boxRepo)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	first, err := service.SetCustomSkill(context.Background(), "char-1", "炎の舞", "いくぞ", [3]string{"ruby", "", ""})
 	if err != nil {
@@ -144,15 +143,14 @@ func TestSetCustomSkill_OverCapacityPostJobChangeAllowed(t *testing.T) {
 	chars := &synthesisCharacters{characters: map[string]corecharacter.Character{
 		"char-overcap": {ID: "char-overcap", JobLevel: 1, Stats: corecharacter.Stats{MaxMP: 50}},
 	}}
-	service, err := customskill.NewService(repo, chars, txtest.Passthrough{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	service.ConfigureGemSynthesis(synthesisGems{
+	service, err := customskill.NewService(repo, chars, txtest.Passthrough{}, synthesisGems{
 		"gem-a": {ID: "gem-a", SlotCost: 1, MPCost: 4},
 		"gem-b": {ID: "gem-b", SlotCost: 1, MPCost: 4},
 		"gem-c": {ID: "gem-c", SlotCost: 1, MPCost: 5},
 	}, boxRepo)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	// Case 1: Swapping gem-b for gem-c (net count delta = 0), box count = 13 > capacity 10
 	skill, err := service.SetCustomSkill(context.Background(), "char-overcap", "新スキル", "スワップ", [3]string{"gem-a", "gem-c", ""})
@@ -202,15 +200,14 @@ func TestSetCustomSkillRejectsInvalidNameAndLimits(t *testing.T) {
 	chars := &synthesisCharacters{characters: map[string]corecharacter.Character{
 		"char-1": {ID: "char-1", Stats: corecharacter.Stats{MaxMP: 5}},
 	}}
-	service, err := customskill.NewService(repo, chars, txtest.Passthrough{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	service.ConfigureGemSynthesis(synthesisGems{
+	service, err := customskill.NewService(repo, chars, txtest.Passthrough{}, synthesisGems{
 		"a": {ID: "a", SlotCost: 2, MPCost: 3},
 		"b": {ID: "b", SlotCost: 2, MPCost: 3},
 		"c": {ID: "c", SlotCost: 1, MPCost: 3},
 	}, boxRepo)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	// The original reserves these seven words and no other command (custom_skill.cgi:18).
 	for _, name := range []string{"こうげき", "ぼうぎょ", "てんしょん", "ささやき", "にげる", "すくしょ", "すすむ"} {
@@ -247,13 +244,12 @@ func TestSetCustomSkill_WhitespaceStripAndSafety(t *testing.T) {
 	chars := &synthesisCharacters{characters: map[string]corecharacter.Character{
 		"char-1": {ID: "char-1", Stats: corecharacter.Stats{MaxMP: 20}},
 	}}
-	service, err := customskill.NewService(repo, chars, txtest.Passthrough{})
+	service, err := customskill.NewService(repo, chars, txtest.Passthrough{}, synthesisGems{
+		"ruby": {ID: "ruby", SlotCost: 1, MPCost: 4},
+	}, boxRepo)
 	if err != nil {
 		t.Fatal(err)
 	}
-	service.ConfigureGemSynthesis(synthesisGems{
-		"ruby": {ID: "ruby", SlotCost: 1, MPCost: 4},
-	}, boxRepo)
 
 	for _, badName := range []string{
 		"火;水", "火<水", "火>水", "火&水", "火,水", `火"水`,

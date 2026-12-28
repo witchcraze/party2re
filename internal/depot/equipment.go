@@ -18,29 +18,16 @@ func WithEquipmentRepository(repo EquipmentRepository) Option {
 
 // Called after character/inventory locks and before Depot locks or inventory deletion.
 func (s *Service) detachEquipment(ctx context.Context, char *corecharacter.Character, instanceID string) (bool, error) {
-	eq, err := s.lockEquipment(ctx, char.ID)
-	if err != nil || eq == nil {
+	eq, err := s.equipment.FindByCharacterIDForUpdate(ctx, char.ID)
+	if err != nil {
 		return false, err
 	}
 	changed, err := eq.Detach(char, instanceID)
 	if err != nil || !changed {
 		return false, err
 	}
-	if err := s.equipment.Save(ctx, *eq); err != nil {
+	if err := s.equipment.Save(ctx, eq); err != nil {
 		return false, err
 	}
 	return true, nil
-}
-
-// lockEquipment returns nil when the repository is not configured.
-func (s *Service) lockEquipment(ctx context.Context, characterID string) (*coreequipment.Equipment, error) {
-	if s.equipment == nil {
-		// Explicit test adapters may omit equipment; production supplies the repository.
-		return nil, nil
-	}
-	eq, err := s.equipment.FindByCharacterIDForUpdate(ctx, characterID)
-	if err != nil {
-		return nil, err
-	}
-	return &eq, nil
 }

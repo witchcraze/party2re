@@ -21,6 +21,7 @@ const (
 )
 
 var (
+	ErrMissingDependency     = errors.New("depot dependency is missing")
 	ErrNotFound              = errors.New("depot not found")
 	ErrDepotFull             = errors.New("depot is at full capacity")
 	ErrInventoryFull         = errors.New("inventory is full")
@@ -260,9 +261,6 @@ type DepotFinder interface {
 
 // FindOrCreate retrieves the character's depot under lock, initializes a new depot with JobLevel/OverDepot if not found, and refreshes capacity.
 func FindOrCreate(ctx context.Context, repo DepotFinder, char corecharacter.Character) (Depot, error) {
-	if repo == nil {
-		return Depot{}, errors.New("depot finder repository is required")
-	}
 	if strings.TrimSpace(char.ID) == "" {
 		return Depot{}, ErrInvalidCharacterID
 	}
@@ -315,12 +313,8 @@ func WithTransactionProvider(txProvider TransactionProvider) Option {
 	return func(s *Service) { s.txProvider = txProvider }
 }
 
-func WithEconomy(eco *economy.Service) Option {
-	return func(s *Service) {
-		if eco != nil {
-			s.runner = eco
-		}
-	}
+func WithEconomy(runner TransactionRunner) Option {
+	return func(s *Service) { s.runner = runner }
 }
 
 // WithCharacterNames supplies the lookup of characters addressed by sends.
@@ -352,15 +346,13 @@ type Service struct {
 }
 
 func NewService(depotRepo Repository, charRepo CharacterRepository, invRepo InventoryRepository, opts ...Option) (*Service, error) {
-	if depotRepo == nil || charRepo == nil || invRepo == nil {
-		return nil, errors.New("dependencies are nil")
-	}
 	s := &Service{depotRepo: depotRepo, charRepo: charRepo, invRepo: invRepo}
 	for _, opt := range opts {
 		opt(s)
 	}
-	if s.txProvider == nil || s.runner == nil {
-		return nil, errors.New("transaction provider and runner are required")
+	if s.depotRepo == nil || s.charRepo == nil || s.invRepo == nil || s.txProvider == nil || s.runner == nil ||
+		s.names == nil || s.itemDefs == nil || s.equipment == nil || s.remittances == nil {
+		return nil, ErrMissingDependency
 	}
 	return s, nil
 }

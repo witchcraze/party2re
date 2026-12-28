@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 )
 
 type failingPointsBlackMarketRepo struct {
@@ -106,7 +107,7 @@ func (f *blackMarketDBFixture) service(t *testing.T, failPoints bool) *blackmark
 		f.chars,
 		f.inv,
 		ptsRepo,
-		f.catalog,
+		f.catalog, tradetest.BlackMarket(),
 		blackmarket.WithDepotRepository(f.depots),
 		blackmarket.WithEquipmentRepository(f.equip),
 		blackmarket.WithTransactionProvider(database.NewTransactionProvider(f.db)),

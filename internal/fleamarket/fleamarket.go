@@ -150,9 +150,6 @@ func NewService(
 	depotRepo DepotRepository,
 	opts ...Option,
 ) (*Service, error) {
-	if repo == nil || charRepo == nil || depotRepo == nil {
-		return nil, ErrNilDependency
-	}
 
 	svc := &Service{
 		repo:      repo,
@@ -163,7 +160,7 @@ func NewService(
 	for _, opt := range opts {
 		opt(svc)
 	}
-	if svc.txProvider == nil {
+	if svc.repo == nil || svc.charRepo == nil || svc.depotRepo == nil || svc.invRepo == nil || svc.itemDefs == nil || svc.txProvider == nil {
 		return nil, ErrNilDependency
 	}
 
@@ -239,12 +236,9 @@ func (s *Service) CreateListing(
 		}
 
 		// 3.5. Lock seller hand inventory (Rank 3) for legacy add_collection on listing
-		var inv coreinventory.Inventory
-		if s.collectionRecorder != nil && s.invRepo != nil {
-			inv, err = s.invRepo.FindByCharacterIDForUpdate(txCtx, sellerCharacterID)
-			if err != nil {
-				return err
-			}
+		inv, err := s.invRepo.FindByCharacterIDForUpdate(txCtx, sellerCharacterID)
+		if err != nil {
+			return err
 		}
 
 		// 4. Lock seller depot (Rank 5)
@@ -277,14 +271,12 @@ func (s *Service) CreateListing(
 		// 7. Fetch definition for item metadata
 		itemName := consumedItem.DefinitionID
 		itemCategory := "misc"
-		if s.itemDefs != nil {
-			if def, defErr := s.itemDefs.FindByID(consumedItem.DefinitionID); defErr == nil {
-				itemName = def.Name
-				if def.Slot != "" {
-					itemCategory = string(def.Slot)
-				} else {
-					itemCategory = "consumable"
-				}
+		if def, defErr := s.itemDefs.FindByID(consumedItem.DefinitionID); defErr == nil {
+			itemName = def.Name
+			if def.Slot != "" {
+				itemCategory = string(def.Slot)
+			} else {
+				itemCategory = "consumable"
 			}
 		}
 
@@ -306,10 +298,8 @@ func (s *Service) CreateListing(
 			return err
 		}
 		// Legacy free.cgi:130-131 calls add_collection, which registers the lister's held hand items, not the listed Depot item.
-		if s.collectionRecorder != nil {
-			if created.Registered, err = s.collectionRecorder.RecordHeldItems(txCtx, seller.ID, inv); err != nil {
-				return err
-			}
+		if created.Registered, err = s.collectionRecorder.RecordHeldItems(txCtx, seller.ID, inv); err != nil {
+			return err
 		}
 		return nil
 	})

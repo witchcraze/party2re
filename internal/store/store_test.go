@@ -13,6 +13,7 @@ import (
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/store"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -274,7 +275,7 @@ func setupTestService(t *testing.T) (*store.Service, *mockStoreRepo, *mockCharRe
 		charRepo,
 		depotRepo,
 		catalog,
-		tx,
+		tx, tradetest.Store(),
 		store.WithTransactionRunner(txtest.NewEconomy(t, charRepo, &mockInvRepo{}, tx)),
 		store.WithDeliveryService(stubStoreDelivery{}),
 		store.WithNowFunc(func() time.Time { return time.Date(2026, 9, 11, 12, 0, 0, 0, time.UTC) }),
@@ -460,7 +461,7 @@ func TestStore_ReadErrorsPropagate(t *testing.T) {
 
 	t.Run("owner lookup in mutations", func(t *testing.T) {
 		_, repo, charRepo, depotRepo, catalog := setupTestService(t)
-		svc, err := store.NewService(erroringStoreRepo{repo, dbErr}, charRepo, depotRepo, catalog, &mockTxProvider{}, store.WithTransactionRunner(txtest.UnusedRunner{}))
+		svc, err := store.NewService(erroringStoreRepo{repo, dbErr}, charRepo, depotRepo, catalog, &mockTxProvider{}, tradetest.Store(), store.WithTransactionRunner(txtest.UnusedRunner{}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1116,7 +1117,7 @@ func TestStoreService_ListingCollectionDiscovery(t *testing.T) {
 		charRepo,
 		depotRepo,
 		catalog,
-		&mockTxProvider{},
+		&mockTxProvider{}, tradetest.Store(),
 		store.WithTransactionRunner(txtest.UnusedRunner{}),
 		store.WithInventoryRepository(invRepo),
 		store.WithCollectionRecorder(collector),

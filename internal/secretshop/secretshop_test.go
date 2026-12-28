@@ -12,6 +12,7 @@ import (
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/secretshop"
+	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 )
 
 type mockCharacterRepo struct {
@@ -157,9 +158,7 @@ func setupTest(t *testing.T, opts ...secretshop.Option) (*secretshop.Service, *m
 	svc, err := secretshop.NewService(
 		charRepo,
 		invRepo,
-		catalog,
-		defaultOpts...,
-	)
+		catalog, append([]secretshop.Option{tradetest.SecretShop()}, defaultOpts...)...)
 	if err != nil {
 		t.Fatalf("failed to create secret shop service: %v", err)
 	}
@@ -603,7 +602,7 @@ func TestPurchaseItem_RecordsShieldAndAccessoryIDs(t *testing.T) {
 	svc, err := secretshop.NewService(
 		charRepo,
 		invRepo,
-		secretCat,
+		secretCat, tradetest.SecretShop(),
 		secretshop.WithDepotRepository(depotRepo),
 		secretshop.WithCollectionRecorder(recorder),
 		secretshop.WithTransactionProvider(&mockTxProvider{}),
@@ -676,7 +675,7 @@ func TestPurchaseItem_SingleReadAndLockOrder(t *testing.T) {
 	svc, err := secretshop.NewService(
 		&trackingCharRepo{mockCharacterRepo: chars, locks: &locks},
 		&trackingInvRepo{mockInventoryRepo: invs, locks: &locks},
-		catalog,
+		catalog, tradetest.SecretShop(),
 		secretshop.WithTransactionProvider(&mockTxProvider{}),
 		secretshop.WithDepotRepository(&trackingDepotRepo{mockDepotRepo: depots, locks: &locks}),
 	)
@@ -717,7 +716,7 @@ func TestGetShopStatus_CharacterReadError(t *testing.T) {
 		t.Fatal(err)
 	}
 	chars := newMockCharacterRepo()
-	svc, err := secretshop.NewService(chars, newMockInventoryRepo(), catalog, secretshop.WithTransactionProvider(&mockTxProvider{}))
+	svc, err := secretshop.NewService(chars, newMockInventoryRepo(), catalog, tradetest.SecretShop(), secretshop.WithTransactionProvider(&mockTxProvider{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -743,7 +742,7 @@ func TestService_HasItem(t *testing.T) {
 	chars.chars["eligible"] = corecharacter.Character{ID: "eligible", JobLevel: secretshop.MinAccessJobLevel}
 	chars.chars["novice"] = corecharacter.Character{ID: "novice", JobLevel: secretshop.MinAccessJobLevel - 1}
 	helper := &mockHelperFilter{activeHelperItemIDs: []string{"item-015"}}
-	svc, err := secretshop.NewService(chars, newMockInventoryRepo(), catalog,
+	svc, err := secretshop.NewService(chars, newMockInventoryRepo(), catalog, tradetest.SecretShop(),
 		secretshop.WithHelperFilter(helper), secretshop.WithTransactionProvider(&mockTxProvider{}))
 	if err != nil {
 		t.Fatal(err)
@@ -818,5 +817,37 @@ func TestPurchaseItem_RegistersAllHeldItems(t *testing.T) {
 	want := []string{"weapon-01", "item-010"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("recorded = %v, want %v", got, want)
+	}
+}
+
+func TestNewServiceRequiresDependencies(t *testing.T) {
+	chars, invs := newMockCharacterRepo(), newMockInventoryRepo()
+	catalog, err := secretshop.LoadDefaultCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := secretshop.NewService(chars, invs, catalog, tradetest.SecretShop()); err != nil {
+		t.Fatal(err)
+	}
+	for name, build := range map[string]func() (*secretshop.Service, error){
+		"characters": func() (*secretshop.Service, error) {
+			return secretshop.NewService(nil, invs, catalog, tradetest.SecretShop())
+		},
+		"inventories": func() (*secretshop.Service, error) {
+			return secretshop.NewService(chars, nil, catalog, tradetest.SecretShop())
+		},
+		"catalog": func() (*secretshop.Service, error) {
+			return secretshop.NewService(chars, invs, nil, tradetest.SecretShop())
+		},
+		"helpers": func() (*secretshop.Service, error) {
+			return secretshop.NewService(chars, invs, catalog, tradetest.SecretShop(), secretshop.WithHelperFilter(nil))
+		},
+		"depots": func() (*secretshop.Service, error) {
+			return secretshop.NewService(chars, invs, catalog, tradetest.SecretShop(), secretshop.WithDepotRepository(nil))
+		},
+	} {
+		if _, err := build(); !errors.Is(err, secretshop.ErrNilDependency) {
+			t.Errorf("without %s: err = %v, want %v", name, err, secretshop.ErrNilDependency)
+		}
 	}
 }
