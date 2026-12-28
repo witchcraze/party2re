@@ -23,7 +23,7 @@ const (
 var (
 	ErrInvalidName               = corecharacter.ErrInvalidName
 	ErrInsufficientGold          = errors.New("insufficient gold")
-	ErrNameAlreadyTaken          = errors.New("character name is already taken")
+	ErrNameAlreadyTaken          = corecharacter.ErrNameAlreadyTaken
 	ErrInGuildDisallowed         = errors.New("cannot change name while belonging to a guild")
 	ErrActiveMarketDisallowed    = errors.New("cannot change name with active flea market listings")
 	ErrExileInvolvedDisallowed   = errors.New("cannot change name while involved in an exile vote")

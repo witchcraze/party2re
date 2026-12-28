@@ -22,7 +22,7 @@ type AdminPlayerService interface {
 // PlayerService defines the player account operations exposed over HTTP.
 type PlayerService interface {
 	AdminPlayerService
-	Register(ctx context.Context, username, password string, options corecharacter.CreationOptions) (coreplayer.Player, error)
+	Register(ctx context.Context, username, password string, options corecharacter.CreationOptions, clientIP ...string) (coreplayer.Player, error)
 	Login(ctx context.Context, username, password string, clientIP ...string) (coreplayer.Session, error)
 	Logout(ctx context.Context, sessionID string) error
 	Authenticate(ctx context.Context, sessionID string) (coreplayer.Player, error)
@@ -63,9 +63,10 @@ func (h *Handler) handleRegisterPlayer(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &req) {
 		return
 	}
+	clientIP := ExtractClientIP(r, h.trustedProxies...)
 	p, err := h.players.Register(r.Context(), req.Username, req.Password, corecharacter.CreationOptions{
 		JobID: req.JobID, Gender: registrationGender(req.Gender), ReferrerCharacterID: req.ReferrerCharacterID,
-	})
+	}, clientIP)
 	if err != nil {
 		switch {
 		case errors.Is(err, coreplayer.ErrRegistrationLimitReached):

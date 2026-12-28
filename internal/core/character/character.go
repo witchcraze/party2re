@@ -31,6 +31,7 @@ const (
 
 var (
 	ErrInvalidName        = errors.New("character name must be between 1 and 8 characters")
+	ErrNameAlreadyTaken   = errors.New("character name is already taken")
 	ErrNotFound           = errors.New("character not found")
 	ErrInvalidAmount      = errors.New("amount must be non-negative")
 	ErrInsufficientFunds  = errors.New("insufficient money")
