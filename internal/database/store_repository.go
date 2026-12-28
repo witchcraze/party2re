@@ -155,6 +155,7 @@ func (r *StoreRepository) SaveStore(ctx context.Context, s store.Store) error {
 			id, character_id, town_id, store_name, house_style, wallpaper, expires_at, created_at, updated_at
 		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON DUPLICATE KEY UPDATE
+			`+keepOwner+`,
 			town_id = VALUES(town_id),
 			store_name = VALUES(store_name),
 			house_style = VALUES(house_style),
@@ -162,7 +163,7 @@ func (r *StoreRepository) SaveStore(ctx context.Context, s store.Store) error {
 			expires_at = VALUES(expires_at),
 			updated_at = VALUES(updated_at)
 	`, s.ID, s.CharacterID, s.TownID, s.StoreName, s.HouseStyle, s.Wallpaper, s.ExpiresAt, s.CreatedAt, s.UpdatedAt)
-	return err
+	return itemOwnerError(err)
 }
 
 func (r *StoreRepository) DeleteStore(ctx context.Context, storeID string) error {
@@ -248,6 +249,7 @@ func (r *StoreRepository) SaveSale(ctx context.Context, sale store.Sale) error {
 			id, store_id, character_id, slot_number, item_definition_id, quantity, enhancement_level, sale_type, price, wish_item_definition_id, created_at
 		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON DUPLICATE KEY UPDATE
+			`+keepOwner+`,
 			slot_number = VALUES(slot_number),
 			item_definition_id = VALUES(item_definition_id),
 			quantity = VALUES(quantity),
@@ -256,7 +258,7 @@ func (r *StoreRepository) SaveSale(ctx context.Context, sale store.Sale) error {
 			price = VALUES(price),
 			wish_item_definition_id = VALUES(wish_item_definition_id)
 	`, sale.ID, sale.StoreID, sale.CharacterID, sale.SlotNumber, sale.ItemDefinitionID, sale.Quantity, sale.EnhancementLevel, sale.SaleType, sale.Price, sale.WishItemDefinitionID, sale.CreatedAt)
-	return err
+	return itemOwnerError(err)
 }
 
 func (r *StoreRepository) DeleteSale(ctx context.Context, saleID string) error {
@@ -309,10 +311,11 @@ func (r *StoreRepository) SaveInterior(ctx context.Context, interior store.Inter
 			id, store_id, character_id, furniture_id, name, slot_index, created_at
 		) VALUES (?, ?, ?, ?, ?, ?, ?)
 		ON DUPLICATE KEY UPDATE
+			`+keepOwner+`,
 			name = VALUES(name),
 			slot_index = VALUES(slot_index)
 	`, interior.ID, interior.StoreID, interior.CharacterID, interior.FurnitureID, interior.Name, interior.SlotIndex, interior.CreatedAt)
-	return err
+	return itemOwnerError(err)
 }
 
 func (r *StoreRepository) DeleteInteriorsByStoreID(ctx context.Context, storeID string) error {
@@ -322,10 +325,29 @@ func (r *StoreRepository) DeleteInteriorsByStoreID(ctx context.Context, storeID 
 	return err
 }
 
-func (r *StoreRepository) UpdateInteriorName(ctx context.Context, interiorID string, name string) error {
-	_, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `
-		UPDATE store_interiors SET name = ? WHERE id = ?
-	`, name, interiorID)
+func (r *StoreRepository) UpdateInteriorName(ctx context.Context, characterID, interiorID, name string) error {
+	exec := ExecutorFromContext(ctx, r.db)
+	res, err := exec.ExecContext(ctx, `
+		UPDATE store_interiors SET name = ? WHERE id = ? AND character_id = ?
+	`, name, interiorID, characterID)
+	if err != nil {
+		return err
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected > 0 {
+		return nil
+	}
+	// With clientFoundRows=false, renaming to the current name reports 0 rows affected.
+	var exists int
+	err = exec.QueryRowContext(ctx, `
+		SELECT 1 FROM store_interiors WHERE id = ? AND character_id = ?
+	`, interiorID, characterID).Scan(&exists)
+	if errors.Is(err, sql.ErrNoRows) {
+		return store.ErrInteriorNotFound
+	}
 	return err
 }
 

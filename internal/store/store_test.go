@@ -149,10 +149,10 @@ func (m *mockStoreRepo) DeleteInteriorsByStoreID(ctx context.Context, storeID st
 	return nil
 }
 
-func (m *mockStoreRepo) UpdateInteriorName(ctx context.Context, interiorID string, name string) error {
+func (m *mockStoreRepo) UpdateInteriorName(ctx context.Context, characterID, interiorID, name string) error {
 	for storeID, list := range m.interiors {
 		for i, in := range list {
-			if in.ID == interiorID {
+			if in.ID == interiorID && in.CharacterID == characterID {
 				list[i].Name = name
 				m.interiors[storeID] = list
 				return nil

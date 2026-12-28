@@ -63,10 +63,11 @@ func (r *ContestRepository) SavePhoto(ctx context.Context, p contest.Photo) erro
 		INSERT INTO character_photos (id, character_id, capture_json, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?)
 		ON DUPLICATE KEY UPDATE
+			`+keepOwner+`,
 			capture_json = VALUES(capture_json),
 			updated_at = VALUES(updated_at)
 	`, p.ID, p.CharacterID, captureJSON, p.CreatedAt, p.UpdatedAt)
-	return err
+	return itemOwnerError(err)
 }
 
 func (r *ContestRepository) FindPhotoByID(ctx context.Context, id string) (contest.Photo, error) {

@@ -27,6 +27,9 @@ func NewInventoryRepository(db *sql.DB) (*InventoryRepository, error) {
 const keepOwner = "character_id = IF(character_id = VALUES(character_id), character_id, NULL)"
 
 func itemOwnerError(err error) error {
+	if err == nil {
+		return nil
+	}
 	if strings.Contains(err.Error(), "character_id") && strings.Contains(err.Error(), "cannot be null") {
 		return fmt.Errorf("an item belongs to another character: %w", err)
 	}
