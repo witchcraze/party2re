@@ -121,7 +121,7 @@ reach each one. Similar-looking stubs with different failure, state or call-reco
 behavior stay local; do not build a framework to accommodate those differences.
 
 Keep helpers used within one package in its `_test.go` files. Shared database
-fixtures and entity factories live in [`internal/database/testing.go`](../../internal/database/testing.go);
+fixtures live in [`internal/database/testing.go`](../../internal/database/testing.go) and entity factories in [`internal/database/testing_factories.go`](../../internal/database/testing_factories.go);
 use those factories for unique identities and valid entity names. Other shared
 test support lives in [`internal/testutil`](../../internal/testutil), including
 the environment-configured Valkey fixture. When consolidating, preserve each

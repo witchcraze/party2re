@@ -51,7 +51,7 @@ Until a migration tool is adopted, `scripts/migrate.sh` pipes each file whole to
 - Lock a shared listing/sale (Rank 0) before characters and assets; direct auction/depot transfers start with ascending character locks. MUST NOT invent bidding, buyout, parcel or guild-donation mechanics.
 
 ## 6. Concurrency stress tests
-Changes to shared-resource mutations, P2P transfers, purchases or contended claims (auction/depot, flea market, store, guild points, contest/lottery) MUST add a paired stress test using `testutil.RunConcurrentStressTest`, `RunRace` or `RunRace2` with `GetStressConfig()`. It MUST assert zero deadlocks and asset conservation. Use the central entity factories in `internal/database/testing.go` with unique explicit names when sharing a database.
+Changes to shared-resource mutations, P2P transfers, purchases or contended claims (auction/depot, flea market, store, guild points, contest/lottery) MUST add a paired stress test using `testutil.RunConcurrentStressTest`, `RunRace` or `RunRace2` with `GetStressConfig()`. It MUST assert zero deadlocks and asset conservation. Use the central entity factories in `internal/database/testing_factories.go` with unique explicit names when sharing a database.
 
 ## 7. Startup and teardown
 - Production bootstrap MUST ping MariaDB and Valkey with timeouts before serving, and MUST abort with a non-zero exit on failure. MUST NOT fall back to in-memory stores.
