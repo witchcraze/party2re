@@ -198,17 +198,7 @@ func (s *Service) Wake(ctx context.Context, characterID string) (WakeResult, err
 		return WakeResult{}, err
 	}
 
-	isPendingWake := char.PendingWake
-	if !isPendingWake && s.timer != nil {
-		asleep, err := s.timer.IsLocked(ctx, timer.CategoryAsleep, characterID)
-		if err != nil {
-			return WakeResult{}, err
-		}
-		if asleep {
-			isPendingWake = true
-		}
-	}
-	if !isPendingWake {
+	if !char.PendingWake {
 		return WakeResult{Character: char}, nil
 	}
 
@@ -235,23 +225,15 @@ func (s *Service) Wake(ctx context.Context, characterID string) (WakeResult, err
 	}
 
 	// Re-verify after claim in case another Wake finished concurrently
-	if s.charReader != nil {
-		c, err := s.charReader.FindByID(ctx, characterID)
-		if err != nil {
-			if errors.Is(err, corecharacter.ErrNotFound) {
-				return WakeResult{}, ErrCharacterNotFound
-			}
-			return WakeResult{}, err
+	char, err = s.charReader.FindByID(ctx, characterID)
+	if err != nil {
+		if errors.Is(err, corecharacter.ErrNotFound) {
+			return WakeResult{}, ErrCharacterNotFound
 		}
-		if !c.PendingWake {
-			asleep, err := s.timer.IsLocked(ctx, timer.CategoryAsleep, characterID)
-			if err != nil {
-				return WakeResult{}, err
-			}
-			if !asleep {
-				return WakeResult{Character: c}, nil
-			}
-		}
+		return WakeResult{}, err
+	}
+	if !char.PendingWake {
+		return WakeResult{Character: char}, nil
 	}
 
 	if err := keeper.checkOwnership(ctx); err != nil {
@@ -285,19 +267,9 @@ func (s *Service) Wake(ctx context.Context, characterID string) (WakeResult, err
 	}
 
 	// Finalize durable pending_wake obligation in SQL after all hooks succeed
-	if char.PendingWake {
-		char, err = s.finalizePendingWake(ctx, characterID, keeper)
-		if err != nil {
-			return WakeResult{}, err
-		}
-	}
-
-	released, err := s.timer.ReleaseLockWithClaim(ctx, timer.CategoryAsleep, characterID, timer.CategoryWaking, claimToken)
+	char, err = s.finalizePendingWake(ctx, characterID, keeper)
 	if err != nil {
 		return WakeResult{}, err
-	}
-	if !released {
-		return WakeResult{}, ErrWakeInProgress
 	}
 
 	return WakeResult{Recovered: true, Character: char}, nil

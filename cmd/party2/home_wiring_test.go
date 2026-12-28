@@ -243,7 +243,7 @@ func TestHomeWakeProductionHooks(t *testing.T) {
 		if err := costumes.ClearActiveCostume(ctx, f.char.ID); err != nil {
 			t.Error(err)
 		}
-		for _, cat := range []string{timer.CategorySleep, timer.CategoryAsleep, timer.CategoryDungeonOnce} {
+		for _, cat := range []string{timer.CategorySleep, timer.CategoryDungeonOnce} {
 			if err := f.soc.timer.ReleaseLock(ctx, cat, f.char.ID); err != nil {
 				t.Error(err)
 			}

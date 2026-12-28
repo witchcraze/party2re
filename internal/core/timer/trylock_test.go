@@ -209,31 +209,31 @@ func TestMemoryTimer_ReleaseLockWithClaim(t *testing.T) {
 	ctx := context.Background()
 	svc := timertest.NewMemoryService()
 
-	// Setup waking claim and asleep lock
+	// Setup waking claim and sleep lock
 	ok, err := svc.TryLockWithToken(ctx, timer.CategoryWaking, "c1", "tok-1", time.Minute)
 	if err != nil || !ok {
 		t.Fatalf("TryLockWithToken: %v", err)
 	}
-	if err := svc.SetLock(ctx, timer.CategoryAsleep, "c1", time.Hour); err != nil {
-		t.Fatalf("SetLock(timer.CategoryAsleep): %v", err)
+	if err := svc.SetLock(ctx, timer.CategorySleep, "c1", time.Hour); err != nil {
+		t.Fatalf("SetLock(timer.CategorySleep): %v", err)
 	}
 
 	// Release with mismatched claim token fails and preserves lock
-	released, err := svc.ReleaseLockWithClaim(ctx, timer.CategoryAsleep, "c1", timer.CategoryWaking, "wrong-tok")
+	released, err := svc.ReleaseLockWithClaim(ctx, timer.CategorySleep, "c1", timer.CategoryWaking, "wrong-tok")
 	if err != nil || released {
 		t.Fatalf("ReleaseLockWithClaim wrong token = %v, %v; want false", released, err)
 	}
-	if locked, _ := svc.IsLocked(ctx, timer.CategoryAsleep, "c1"); !locked {
-		t.Fatal("CategoryAsleep must be preserved on token mismatch")
+	if locked, _ := svc.IsLocked(ctx, timer.CategorySleep, "c1"); !locked {
+		t.Fatal("CategorySleep must be preserved on token mismatch")
 	}
 
 	// Release with matching claim token succeeds and deletes lock
-	released, err = svc.ReleaseLockWithClaim(ctx, timer.CategoryAsleep, "c1", timer.CategoryWaking, "tok-1")
+	released, err = svc.ReleaseLockWithClaim(ctx, timer.CategorySleep, "c1", timer.CategoryWaking, "tok-1")
 	if err != nil || !released {
 		t.Fatalf("ReleaseLockWithClaim matching token = %v, %v; want true", released, err)
 	}
-	if locked, _ := svc.IsLocked(ctx, timer.CategoryAsleep, "c1"); locked {
-		t.Fatal("CategoryAsleep must be deleted on matching token")
+	if locked, _ := svc.IsLocked(ctx, timer.CategorySleep, "c1"); locked {
+		t.Fatal("CategorySleep must be deleted on matching token")
 	}
 }
 

@@ -205,7 +205,7 @@ func TestActionGatewayCommandLoop(t *testing.T) {
 			for _, elapsed := range []bool{false, true} {
 				if elapsed {
 					// Fixture simulates duration expiry without a wall-clock wait.
-					// The independent pending-wake lock must remain intact.
+					// The pending Wake must remain intact.
 					if err := f.timers.ReleaseLock(f.expectedContext, timer.CategorySleep, "hero"); err != nil {
 						t.Fatal(err)
 					}
@@ -227,9 +227,8 @@ func TestActionGatewayCommandLoop(t *testing.T) {
 			if !wake.Recovered || wake.Character != toCharacterResponse(f.char) || f.updates <= 1 {
 				t.Fatalf("wake lost outcome or did not persist: %+v", wake)
 			}
-			locked, err := f.timers.IsLocked(f.expectedContext, timer.CategoryAsleep, "hero")
-			if err != nil || locked {
-				t.Fatalf("wake did not settle recovery: locked=%t err=%v", locked, err)
+			if f.char.PendingWake {
+				t.Fatal("wake did not settle recovery")
 			}
 			assertLoopRecovery(t, f.observation(got), false, false)
 			assertLoopRecovery(t, f.getContext(), false, false)

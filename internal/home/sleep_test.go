@@ -18,6 +18,7 @@ import (
 type mockCharRepo struct {
 	chars     map[string]corecharacter.Character
 	updateErr error
+	onUpdate  func(corecharacter.Character) error
 }
 
 func (m *mockCharRepo) FindByID(ctx context.Context, id string) (corecharacter.Character, error) {
@@ -41,6 +42,11 @@ func (m *mockCharRepo) Update(ctx context.Context, char corecharacter.Character)
 	}
 	if m.updateErr != nil {
 		return m.updateErr
+	}
+	if m.onUpdate != nil {
+		if err := m.onUpdate(char); err != nil {
+			return err
+		}
 	}
 	m.chars[char.ID] = char
 	return nil
@@ -508,20 +514,10 @@ func TestSleep_VisitingPrivateHome(t *testing.T) {
 	})
 }
 
-// revertFailingCharRepo accepts the sleep start and fails the job memory revert that follows it.
-type revertFailingCharRepo struct{ *mockCharRepo }
-
-func (r *revertFailingCharRepo) Update(ctx context.Context, char corecharacter.Character) error {
-	if char.JobMemory == nil {
-		return errors.New("db update timeout")
-	}
-	return r.mockCharRepo.Update(ctx, char)
-}
-
 func TestSleep_JobMemoryRevertUpdateErrorPropagates(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	charRepo := &revertFailingCharRepo{mockCharRepo: &mockCharRepo{
+	charRepo := &mockCharRepo{
 		chars: map[string]corecharacter.Character{
 			"c1": {
 				ID:   "c1",
@@ -533,7 +529,14 @@ func TestSleep_JobMemoryRevertUpdateErrorPropagates(t *testing.T) {
 				},
 			},
 		},
-	}}
+		// Accept the sleep start and fail the job memory revert that follows it.
+		onUpdate: func(c corecharacter.Character) error {
+			if c.JobMemory == nil {
+				return errors.New("db update timeout")
+			}
+			return nil
+		},
+	}
 
 	mockHomeRepo := newMockHomeRepo()
 	timerSvc := timertest.NewMemoryService()
@@ -806,7 +809,6 @@ func TestSleep_AppliesNeruEffects_AndPenaltyWakePreservesThem(t *testing.T) {
 	}
 	timerSvc := timertest.NewMemoryService()
 	_ = timerSvc.SetLock(ctx, timer.CategoryDungeonOnce, "c1", 24*time.Hour)
-	_ = timerSvc.SetLock(ctx, timer.CategoryAsleep, "c1", 24*time.Hour)
 
 	fullness := &mockFullnessResetter{}
 	blessing := &mockBlessingCleaner{}
@@ -937,9 +939,6 @@ func TestSleep_PropagatesNeruHookErrors_AndRollsBack(t *testing.T) {
 			if locked, _ := mt.IsLocked(ctx, timer.CategorySleep, "c1"); locked {
 				t.Errorf("expected CategorySleep rolled back")
 			}
-			if locked, _ := mt.IsLocked(ctx, timer.CategoryAsleep, "c1"); locked {
-				t.Errorf("expected CategoryAsleep rolled back")
-			}
 			if locked, _ := mt.IsLocked(ctx, timer.CategoryWaking, "c1"); locked {
 				t.Errorf("expected CategoryWaking claim released")
 			}
@@ -970,14 +969,15 @@ func TestWake_PropagatesHookErrors_AndDoesNotFinalizeRecovery(t *testing.T) {
 	ctx := context.Background()
 	errFullness := errors.New("tavern fullness error")
 	errCostume := errors.New("costume reset error")
-	errAsleepUnlock := errors.New("valkey asleep unlock error")
-	errIsLocked := errors.New("valkey isLocked check error")
+	errFinalize := errors.New("sql pending_wake finalize error")
+	errDeadline := errors.New("valkey sleep deadline read error")
 
 	cases := []struct {
 		name        string
 		fullnessErr error
 		costumeErr  error
-		timerSetup  func(*mockTimer)
+		finalizeErr error
+		deadlineErr error
 		wantErr     error
 	}{
 		{
@@ -991,18 +991,14 @@ func TestWake_PropagatesHookErrors_AndDoesNotFinalizeRecovery(t *testing.T) {
 			wantErr:    errCostume,
 		},
 		{
-			name:    "CategoryAsleep lock release failure propagates",
-			wantErr: errAsleepUnlock,
-			timerSetup: func(mt *mockTimer) {
-				mt.releaseLockErrs = map[string]error{timer.CategoryAsleep: errAsleepUnlock}
-			},
+			name:        "pending_wake finalize failure propagates",
+			finalizeErr: errFinalize,
+			wantErr:     errFinalize,
 		},
 		{
-			name:    "CategoryAsleep IsLocked check failure propagates",
-			wantErr: errIsLocked,
-			timerSetup: func(mt *mockTimer) {
-				mt.isLockedErr = errIsLocked
-			},
+			name:        "sleep deadline read failure propagates",
+			deadlineErr: errDeadline,
+			wantErr:     errDeadline,
 		},
 	}
 
@@ -1010,14 +1006,16 @@ func TestWake_PropagatesHookErrors_AndDoesNotFinalizeRecovery(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			charRepo := &mockCharRepo{
 				chars: map[string]corecharacter.Character{
-					"c1": {ID: "c1", Name: "Hero", Tired: 60, Stats: corecharacter.Stats{HP: 10, MaxHP: 100, MP: 5, MaxMP: 50}},
+					"c1": {ID: "c1", Name: "Hero", Tired: 60, PendingWake: true, Stats: corecharacter.Stats{HP: 10, MaxHP: 100, MP: 5, MaxMP: 50}},
+				},
+				onUpdate: func(c corecharacter.Character) error {
+					if !c.PendingWake {
+						return tc.finalizeErr
+					}
+					return nil
 				},
 			}
-			mt := &mockTimer{}
-			_ = mt.SetLock(ctx, timer.CategoryAsleep, "c1", 24*time.Hour)
-			if tc.timerSetup != nil {
-				tc.timerSetup(mt)
-			}
+			mt := &mockTimer{getRemainingLockErr: tc.deadlineErr}
 
 			fullness := &mockFullnessResetter{err: tc.fullnessErr}
 			costume := &mockCostumeResetter{err: tc.costumeErr}
@@ -1045,31 +1043,20 @@ func TestWake_PropagatesHookErrors_AndDoesNotFinalizeRecovery(t *testing.T) {
 				t.Errorf("expected WakeResult.Recovered to be false on error")
 			}
 
-			// In all failure cases except IsLocked error (where timer read itself failed),
-			// verify CategoryAsleep lock was NOT released
-			if tc.timerSetup == nil || tc.name != "CategoryAsleep IsLocked check failure propagates" {
-				asleepLocked, _ := mt.IsLocked(ctx, timer.CategoryAsleep, "c1")
-				if !asleepLocked {
-					t.Errorf("expected CategoryAsleep to remain locked after failure %s", tc.name)
-				}
+			got := charRepo.chars["c1"]
+			if !got.PendingWake {
+				t.Errorf("expected PendingWake to remain after failure %s", tc.name)
 			}
-
-			// Honest observation of partial effect: vitality was recovered before the hook failure
-			if tc.timerSetup == nil {
-				updatedChar := charRepo.chars["c1"]
-				if updatedChar.Stats.HP != 100 || updatedChar.Stats.MP != 50 || updatedChar.Tired != 0 {
-					t.Errorf("expected partial vitality recovery to be persisted in repo, got HP=%d, MP=%d, Tired=%d",
-						updatedChar.Stats.HP, updatedChar.Stats.MP, updatedChar.Tired)
-				}
-			} else if tc.name == "CategoryAsleep IsLocked check failure propagates" {
-				unchangedChar := charRepo.chars["c1"]
-				if unchangedChar.Stats.HP != 10 || unchangedChar.Stats.MP != 5 || unchangedChar.Tired != 60 {
-					t.Errorf("expected no recovery writes on IsLocked failure, got HP=%d, MP=%d, Tired=%d",
-						unchangedChar.Stats.HP, unchangedChar.Stats.MP, unchangedChar.Tired)
+			if tc.deadlineErr != nil {
+				if got.Stats.HP != 10 || got.Stats.MP != 5 || got.Tired != 60 {
+					t.Errorf("expected no recovery writes on deadline read failure, got %+v", got)
 				}
 				if res.Character.ID != "" {
-					t.Errorf("expected no false awake result on IsLocked failure, got: %+v", res)
+					t.Errorf("expected no false awake result on deadline read failure, got: %+v", res)
 				}
+			} else if got.Stats.HP != 100 || got.Stats.MP != 50 || got.Tired != 0 {
+				// Honest observation of partial effect: vitality was recovered before the failure
+				t.Errorf("expected partial vitality recovery to be persisted in repo, got %+v", got)
 			}
 		})
 	}
@@ -1080,11 +1067,10 @@ func TestWake_HealthyContrast_CompletesAllHooksAndClearsRecovery(t *testing.T) {
 	ctx := context.Background()
 	charRepo := &mockCharRepo{
 		chars: map[string]corecharacter.Character{
-			"c1": {ID: "c1", Name: "Hero", Tired: 60, Stats: corecharacter.Stats{HP: 10, MaxHP: 100, MP: 5, MaxMP: 50}},
+			"c1": {ID: "c1", Name: "Hero", Tired: 60, PendingWake: true, Stats: corecharacter.Stats{HP: 10, MaxHP: 100, MP: 5, MaxMP: 50}},
 		},
 	}
 	mt := &mockTimer{}
-	_ = mt.SetLock(ctx, timer.CategoryAsleep, "c1", 24*time.Hour)
 	_ = mt.SetLock(ctx, timer.CategoryDungeonOnce, "c1", 24*time.Hour)
 
 	fullness := &mockFullnessResetter{}
@@ -1126,10 +1112,9 @@ func TestWake_HealthyContrast_CompletesAllHooksAndClearsRecovery(t *testing.T) {
 		t.Errorf("expected alchemy untouched on Wake, got %q", alchemy.calledFor)
 	}
 
-	// Asleep lock must be released; dungeon_once belongs to voluntary Sleep.
-	asleepLocked, _ := mt.IsLocked(ctx, timer.CategoryAsleep, "c1")
-	if asleepLocked {
-		t.Errorf("expected CategoryAsleep lock to be released")
+	// Pending Wake must be cleared; dungeon_once belongs to voluntary Sleep.
+	if charRepo.chars["c1"].PendingWake {
+		t.Errorf("expected PendingWake to be cleared")
 	}
 	dungeonLocked, _ := mt.IsLocked(ctx, timer.CategoryDungeonOnce, "c1")
 	if !dungeonLocked {
@@ -1151,11 +1136,10 @@ func TestWake_RetryAfterHookFailure(t *testing.T) {
 	ctx := context.Background()
 	charRepo := &mockCharRepo{
 		chars: map[string]corecharacter.Character{
-			"c1": {ID: "c1", Name: "Hero", Tired: 60, Stats: corecharacter.Stats{HP: 10, MaxHP: 100, MP: 5, MaxMP: 50}},
+			"c1": {ID: "c1", Name: "Hero", Tired: 60, PendingWake: true, Stats: corecharacter.Stats{HP: 10, MaxHP: 100, MP: 5, MaxMP: 50}},
 		},
 	}
 	mt := &mockTimer{}
-	_ = mt.SetLock(ctx, timer.CategoryAsleep, "c1", 24*time.Hour)
 
 	fullness := &mockFullnessResetter{err: errors.New("transient tavern error")}
 	svc, err := newHomeTestService(
@@ -1174,9 +1158,8 @@ func TestWake_RetryAfterHookFailure(t *testing.T) {
 	if err == nil {
 		t.Fatalf("expected error on attempt 1, got nil (res=%+v)", res1)
 	}
-	asleep1, _ := mt.IsLocked(ctx, timer.CategoryAsleep, "c1")
-	if !asleep1 {
-		t.Fatalf("expected CategoryAsleep still locked after attempt 1")
+	if !charRepo.chars["c1"].PendingWake {
+		t.Fatalf("expected PendingWake kept after attempt 1")
 	}
 
 	// Transient error resolves
@@ -1190,9 +1173,8 @@ func TestWake_RetryAfterHookFailure(t *testing.T) {
 	if !res2.Recovered {
 		t.Fatalf("expected WakeResult.Recovered = true on attempt 2")
 	}
-	asleep2, _ := mt.IsLocked(ctx, timer.CategoryAsleep, "c1")
-	if asleep2 {
-		t.Fatalf("expected CategoryAsleep unlocked after attempt 2")
+	if charRepo.chars["c1"].PendingWake {
+		t.Fatalf("expected PendingWake cleared after attempt 2")
 	}
 }
 
@@ -1202,6 +1184,11 @@ func TestGetSleepStatus_PrerequisiteReadFailuresAndContrasts(t *testing.T) {
 	charRepo := &mockCharRepo{
 		chars: map[string]corecharacter.Character{
 			"c1": {ID: "c1", Name: "Hero"},
+		},
+	}
+	pendingRepo := &mockCharRepo{
+		chars: map[string]corecharacter.Character{
+			"c1": {ID: "c1", Name: "Hero", PendingWake: true},
 		},
 	}
 
@@ -1217,23 +1204,10 @@ func TestGetSleepStatus_PrerequisiteReadFailuresAndContrasts(t *testing.T) {
 		}
 	})
 
-	t.Run("pending-recovery read failure propagates when duration lock expired", func(t *testing.T) {
-		mt := &mockTimer{isLockedErr: errors.New("valkey asleep lock failure")}
-		svc, err := newHomeTestService(newMockHomeRepo(), charRepo, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt))
-		if err != nil {
-			t.Fatal(err)
-		}
-		status, err := svc.GetSleepStatus(ctx, "c1")
-		if err == nil {
-			t.Fatalf("expected error, got status: %+v", status)
-		}
-	})
-
 	t.Run("active sleep contrast when duration lock remaining", func(t *testing.T) {
 		mt := &mockTimer{}
 		_ = mt.SetLock(ctx, timer.CategorySleep, "c1", 10*time.Minute)
-		_ = mt.SetLock(ctx, timer.CategoryAsleep, "c1", 24*time.Hour)
-		svc, err := newHomeTestService(newMockHomeRepo(), charRepo, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt))
+		svc, err := newHomeTestService(newMockHomeRepo(), pendingRepo, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1246,10 +1220,9 @@ func TestGetSleepStatus_PrerequisiteReadFailuresAndContrasts(t *testing.T) {
 		}
 	})
 
-	t.Run("pending wake contrast when duration lock expired but asleep locked", func(t *testing.T) {
+	t.Run("pending wake contrast when duration lock expired", func(t *testing.T) {
 		mt := &mockTimer{}
-		_ = mt.SetLock(ctx, timer.CategoryAsleep, "c1", 24*time.Hour)
-		svc, err := newHomeTestService(newMockHomeRepo(), charRepo, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt))
+		svc, err := newHomeTestService(newMockHomeRepo(), pendingRepo, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1262,7 +1235,7 @@ func TestGetSleepStatus_PrerequisiteReadFailuresAndContrasts(t *testing.T) {
 		}
 	})
 
-	t.Run("awake contrast when neither lock active", func(t *testing.T) {
+	t.Run("awake contrast when neither is set", func(t *testing.T) {
 		mt := &mockTimer{}
 		svc, err := newHomeTestService(newMockHomeRepo(), charRepo, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt))
 		if err != nil {
@@ -1277,7 +1250,7 @@ func TestGetSleepStatus_PrerequisiteReadFailuresAndContrasts(t *testing.T) {
 		}
 	})
 
-	t.Run("SQL pending_wake read failure propagates when duration lock expired and asleep unlocked", func(t *testing.T) {
+	t.Run("SQL pending_wake read failure propagates when duration lock expired", func(t *testing.T) {
 		dbReadErr := errors.New("sql pending_wake read failure")
 		reader := &failingCharReader{err: dbReadErr}
 		mt := &mockTimer{}
@@ -1357,30 +1330,6 @@ func (f *failingCharReader) FindByID(ctx context.Context, id string) (corecharac
 	return c, nil
 }
 
-type callTrackingTimer struct {
-	*mockTimer
-	isLockedCalls   map[string]int
-	failIsLockedAt  map[string]int
-	failIsLockedErr map[string]error
-	respectCtx      bool
-}
-
-func (c *callTrackingTimer) IsLocked(ctx context.Context, category, targetID string) (bool, error) {
-	if c.respectCtx {
-		if err := ctx.Err(); err != nil {
-			return false, err
-		}
-	}
-	if c.isLockedCalls == nil {
-		c.isLockedCalls = make(map[string]int)
-	}
-	c.isLockedCalls[category]++
-	if c.failIsLockedAt != nil && c.failIsLockedAt[category] > 0 && c.isLockedCalls[category] == c.failIsLockedAt[category] {
-		return false, c.failIsLockedErr[category]
-	}
-	return c.mockTimer.IsLocked(ctx, category, targetID)
-}
-
 func TestWake_PostClaimRecheckReadFailures(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1404,7 +1353,6 @@ func TestWake_PostClaimRecheckReadFailures(t *testing.T) {
 			failOnCall: 2, // 1st call before claim succeeds; 2nd call after claim fails
 		}
 		mt := &mockTimer{}
-		_ = mt.SetLock(ctx, timer.CategoryAsleep, "c1", 24*time.Hour)
 		_ = mt.SetLock(ctx, timer.CategoryDungeonOnce, "c1", 24*time.Hour)
 
 		fullness := &mockFullnessResetter{}
@@ -1441,9 +1389,6 @@ func TestWake_PostClaimRecheckReadFailures(t *testing.T) {
 		if !got.PendingWake || got.Stats.HP != 10 || got.Stats.MP != 5 || got.Tired != 60 {
 			t.Errorf("expected character state and PendingWake unchanged, got %+v", got)
 		}
-		if asleep, _ := mt.IsLocked(ctx, timer.CategoryAsleep, "c1"); !asleep {
-			t.Errorf("expected CategoryAsleep lock retained")
-		}
 		if dungeon, _ := mt.IsLocked(ctx, timer.CategoryDungeonOnce, "c1"); !dungeon {
 			t.Errorf("expected CategoryDungeonOnce lock retained")
 		}
@@ -1452,68 +1397,36 @@ func TestWake_PostClaimRecheckReadFailures(t *testing.T) {
 		}
 	})
 
-	t.Run("post-claim Valkey CategoryAsleep IsLocked failure halts Wake without running hooks or leaking claim", func(t *testing.T) {
-		asleepErr := errors.New("post-claim valkey asleep check error")
+	t.Run("another Wake that finished before the claim leaves nothing to recover", func(t *testing.T) {
 		charRepo := &mockCharRepo{
 			chars: map[string]corecharacter.Character{
-				"c1": {
-					ID:          "c1",
-					Name:        "Hero",
-					Tired:       60,
-					PendingWake: false, // PendingWake false in SQL so Wake relies on CategoryAsleep
-					Stats:       corecharacter.Stats{HP: 10, MaxHP: 100, MP: 5, MaxMP: 50},
-				},
+				"c1": {ID: "c1", Name: "Hero", PendingWake: true, Stats: corecharacter.Stats{HP: 10, MaxHP: 100}},
 			},
 		}
-		mt := &mockTimer{}
-		_ = mt.SetLock(ctx, timer.CategoryAsleep, "c1", 24*time.Hour)
-		_ = mt.SetLock(ctx, timer.CategoryDungeonOnce, "c1", 24*time.Hour)
-
-		ct := &callTrackingTimer{
-			mockTimer:       mt,
-			failIsLockedAt:  map[string]int{timer.CategoryAsleep: 2}, // 1st pre-claim check succeeds; 2nd post-claim check fails
-			failIsLockedErr: map[string]error{timer.CategoryAsleep: asleepErr},
+		reader := &failingCharReader{
+			chars: charRepo.chars,
+			onCall: func(call int) {
+				if call == 2 {
+					c := charRepo.chars["c1"]
+					c.PendingWake = false
+					charRepo.chars["c1"] = c
+				}
+			},
 		}
-
 		fullness := &mockFullnessResetter{}
-		blessing := &mockBlessingCleaner{}
-		alchemy := &mockAlchemyCompleter{}
-		costume := &mockCostumeResetter{}
-
 		svc, err := newHomeTestService(
 			newMockHomeRepo(),
-			charRepo,
-			WithOnlineCounter(&mockOnlineCounter{}), WithTimer(ct),
+			reader,
+			WithOnlineCounter(&mockOnlineCounter{}), WithTimer(&mockTimer{}),
 			WithCharacterUpdater(charRepo),
 			WithFullnessResetter(fullness),
-			WithBlessingCleaner(blessing),
 		)
 		if err != nil {
 			t.Fatalf("NewService: %v", err)
 		}
-		svc.SetAlchemyCompleter(alchemy)
-		svc.SetCostumeResetter(costume)
-
 		res, err := svc.Wake(ctx, "c1")
-		if !errors.Is(err, asleepErr) {
-			t.Fatalf("expected error %v, got res=%+v err=%v", asleepErr, res, err)
-		}
-		if res.Recovered || res.Character.ID != "" {
-			t.Errorf("expected no false awake success, got %+v", res)
-		}
-		if fullness.calledFor != "" || blessing.calledFor != "" || alchemy.calledFor != "" || costume.calledFor != "" {
-			t.Errorf("expected 0 recovery hooks executed, got fullness=%q blessing=%q alchemy=%q costume=%q",
-				fullness.calledFor, blessing.calledFor, alchemy.calledFor, costume.calledFor)
-		}
-		got := charRepo.chars["c1"]
-		if got.Stats.HP != 10 || got.Stats.MP != 5 || got.Tired != 60 {
-			t.Errorf("expected character vitality unchanged, got %+v", got)
-		}
-		if asleep, _ := mt.IsLocked(ctx, timer.CategoryAsleep, "c1"); !asleep {
-			t.Errorf("expected CategoryAsleep lock retained")
-		}
-		if waking, _ := mt.IsLocked(ctx, timer.CategoryWaking, "c1"); waking {
-			t.Errorf("expected CategoryWaking claim released on cleanup")
+		if err != nil || res.Recovered || res.Character.ID != "c1" || fullness.calledFor != "" || charRepo.chars["c1"].Stats.HP != 10 {
+			t.Fatalf("second Wake recovered again: res=%+v err=%v hook=%q char=%+v", res, err, fullness.calledFor, charRepo.chars["c1"])
 		}
 	})
 
@@ -1540,7 +1453,6 @@ func TestWake_PostClaimRecheckReadFailures(t *testing.T) {
 			},
 		}
 		mt := &mockTimer{}
-		_ = mt.SetLock(ctx, timer.CategoryAsleep, "c1", 24*time.Hour)
 
 		fullness := &mockFullnessResetter{}
 		svc, err := newHomeTestService(
@@ -1800,9 +1712,6 @@ func TestSleep_TemporaryJobMemoryResetsCostume(t *testing.T) {
 		if locked, _ := timerSvc.IsLocked(ctx, timer.CategorySleep, "c1"); locked {
 			t.Error("expected CategorySleep lock rolled back on costume reset error")
 		}
-		if locked, _ := timerSvc.IsLocked(ctx, timer.CategoryAsleep, "c1"); locked {
-			t.Error("expected CategoryAsleep lock rolled back on costume reset error")
-		}
 		if charRepo.chars["c1"].PendingWake {
 			t.Error("expected PendingWake rolled back to false on costume reset error")
 		}
@@ -1837,9 +1746,6 @@ func TestSleep_TemporaryJobMemoryResetsCostume(t *testing.T) {
 		}
 		if locked, _ := timerSvc.IsLocked(ctx, timer.CategorySleep, "c1"); locked {
 			t.Error("expected CategorySleep lock rolled back on lost claim")
-		}
-		if locked, _ := timerSvc.IsLocked(ctx, timer.CategoryAsleep, "c1"); locked {
-			t.Error("expected CategoryAsleep lock rolled back on lost claim")
 		}
 		if charRepo.chars["c1"].PendingWake {
 			t.Error("expected PendingWake rolled back to false on lost claim")

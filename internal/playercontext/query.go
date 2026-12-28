@@ -26,7 +26,6 @@ type ActionReader interface {
 // TimerReader observes sleep duration and pending wake recovery without writes.
 type TimerReader interface {
 	GetRemainingLock(ctx context.Context, category, targetID string) (time.Duration, error)
-	IsLocked(ctx context.Context, category, targetID string) (bool, error)
 }
 
 // Result shares the already-read state with presentation callers alongside ActionIDs.
@@ -108,15 +107,7 @@ func (s *Service) query(ctx context.Context, charID, ownerID string) (Result, er
 	actions = slices.DeleteFunc(slices.Clone(actions), func(a scheduling.ScheduledAction) bool {
 		return a.State != scheduling.StatePending && a.State != scheduling.StateProcessing
 	})
-	// Read pending Wake before its deadline so a concurrent publication cannot show Wake early.
-	asleep := char.PendingWake
-	if !asleep && s.timers != nil {
-		locked, err := s.timers.IsLocked(ctx, timer.CategoryAsleep, charID)
-		if err != nil {
-			return Result{}, fmt.Errorf("load context wake recovery: %w", err)
-		}
-		asleep = locked
-	}
+	// The character's pending Wake is read before its deadline so a concurrent publication cannot show Wake early.
 	remaining, err := s.timers.GetRemainingLock(ctx, timer.CategorySleep, charID)
 	if err != nil {
 		return Result{}, fmt.Errorf("load context sleep timer: %w", err)
@@ -132,8 +123,8 @@ func (s *Service) query(ctx context.Context, charID, ownerID string) (Result, er
 		Character:      char,
 		OngoingActions: actions,
 		SleepRemaining: remaining,
-		Sleeping:       remaining > 0 || asleep,
-		CanWake:        remaining <= 0 && asleep,
+		Sleeping:       remaining > 0 || char.PendingWake,
+		CanWake:        remaining <= 0 && char.PendingWake,
 		LocationID:     LocationTown,
 	}
 	var run *runhost.Observation

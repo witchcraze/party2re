@@ -246,19 +246,17 @@ func TestSecretShopGatewayInvalidParamsAndOwnership(t *testing.T) {
 }
 
 func TestSecretShopGatewayGuards(t *testing.T) {
-	for _, condition := range []string{"sleep", "wake", "shared sleep", "shared wake", "work", "overdue work", "processing", "query error", "sleep read error", "wake read error", "shared read error"} {
+	for _, condition := range []string{"sleep", "wake", "shared sleep", "shared wake", "work", "overdue work", "processing", "query error", "sleep read error", "shared read error"} {
 		t.Run(condition, func(t *testing.T) {
 			f := newSecretShopGatewayFixture(t)
 			timers := timertest.NewMemoryService()
 			reader := gatewayTimers{TimerReader: timers}
 			want, code := 409, "ACTION_UNAVAILABLE"
 			switch condition {
-			case "sleep", "wake":
-				category := timer.CategorySleep
-				if condition == "wake" {
-					category = timer.CategoryAsleep
-				}
-				if err := timers.SetLock(context.Background(), category, "hero", time.Hour); err != nil {
+			case "wake":
+				f.char.PendingWake = true
+			case "sleep":
+				if err := timers.SetLock(context.Background(), timer.CategorySleep, "hero", time.Hour); err != nil {
 					t.Fatal(err)
 				}
 			case "shared sleep":
@@ -278,8 +276,6 @@ func TestSecretShopGatewayGuards(t *testing.T) {
 				f.queryErr = errors.New("private query failure")
 			case "sleep read error":
 				reader.durationErr = errors.New("private timer failure")
-			case "wake read error":
-				reader.asleepErr = errors.New("private timer failure")
 			case "shared read error":
 				f.sleepErr = errors.New("private sleep failure")
 			}

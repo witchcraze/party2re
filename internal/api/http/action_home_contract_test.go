@@ -13,12 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/home"
 )
 
-func setHomeWakeReady(f *homeGatewayFixture) {
-	f.t.Helper()
-	if err := f.timers.SetLock(f.expectedContext, timer.CategoryAsleep, "hero", time.Hour); err != nil {
-		f.t.Fatal(err)
-	}
-}
+func setHomeWakeReady(f *homeGatewayFixture) { f.char.PendingWake = true }
 
 func TestHomeGatewayInvalidParamsAndOwnership(t *testing.T) {
 	for _, action := range []string{"home_sleep", "home_wake"} {
@@ -65,7 +60,7 @@ func TestHomeGatewayNoInputWakeAndGuardException(t *testing.T) {
 		f.sleepErr = errors.New("ordinary sleep guard must be bypassed")
 		f.actions = []scheduling.ScheduledAction{{ID: "work", ActorID: "hero", State: scheduling.StateProcessing, ExecuteAt: time.Now().Add(-time.Hour)}}
 		status, got := f.request(f.router(f.timers), "home_wake", params)
-		if status != 200 || f.executions != 1 || f.sleepCalls != 0 || f.updates != 1 {
+		if status != 200 || f.executions != 1 || f.sleepCalls != 0 || f.updates != 2 {
 			t.Fatalf("Wake used ordinary guard: %d %s", status, got)
 		}
 		observation := homeObservation(t, got)
@@ -77,7 +72,7 @@ func TestHomeGatewayNoInputWakeAndGuardException(t *testing.T) {
 
 func TestHomeGatewayGuardAndQueryFailures(t *testing.T) {
 	for _, action := range []string{"home_sleep", "home_wake"} {
-		for _, failure := range []string{"character", "scheduled", "sleep timer", "wake timer", "owner", "shared sleep guard"} {
+		for _, failure := range []string{"character", "scheduled", "sleep timer", "owner", "shared sleep guard"} {
 			if action == "home_wake" && failure == "shared sleep guard" {
 				continue
 			}
@@ -95,8 +90,6 @@ func TestHomeGatewayGuardAndQueryFailures(t *testing.T) {
 					f.queryErr = errors.New("secret scheduled store")
 				case "sleep timer":
 					reader.durationErr = errors.New("secret sleep store")
-				case "wake timer":
-					reader.asleepErr = errors.New("secret wake store")
 				case "owner":
 					f.queryOwner = "other"
 					want = 403
@@ -140,7 +133,7 @@ func TestHomeGatewaySuccessSurvivesRefreshFailure(t *testing.T) {
 				if action == "home_sleep" && !strings.Contains(string(got["result"]), `"duration_seconds":300`) {
 					t.Fatal("lost sleep result")
 				}
-				if action == "home_wake" && (f.updates != 1 || f.char.Stats.HP != 100 || !strings.Contains(string(got["result"]), `"recovered":true`)) {
+				if action == "home_wake" && (f.updates != 2 || f.char.Stats.HP != 100 || !strings.Contains(string(got["result"]), `"recovered":true`)) {
 					t.Fatal("lost wake recovery/result")
 				}
 			})
@@ -207,7 +200,7 @@ func TestHomeGatewayServiceRevalidatesEarlyWakeAndSleepRace(t *testing.T) {
 		name, action, category, code string
 	}{
 		{"sleep_vs_sleep_timer", "home_sleep", timer.CategorySleep, "HOME_ALREADY_SLEEPING"},
-		{"sleep_vs_asleep_timer", "home_sleep", timer.CategoryAsleep, "HOME_ALREADY_SLEEPING"},
+		{"sleep_vs_pending_wake", "home_sleep", "", "HOME_ALREADY_SLEEPING"},
 		{"sleep_vs_waking_claim", "home_sleep", timer.CategoryWaking, "HOME_WAKE_IN_PROGRESS"},
 		{"wake_vs_sleep_timer", "home_wake", timer.CategorySleep, "HOME_STILL_SLEEPING"},
 	} {
@@ -217,6 +210,10 @@ func TestHomeGatewayServiceRevalidatesEarlyWakeAndSleepRace(t *testing.T) {
 				setHomeWakeReady(f)
 			}
 			f.beforeExecute = func() {
+				if tc.category == "" {
+					f.char.PendingWake = true
+					return
+				}
 				if err := f.timers.SetLock(f.expectedContext, tc.category, "hero", time.Hour); err != nil {
 					t.Fatal(err)
 				}

@@ -86,7 +86,7 @@ type kickOverlapValkeyClient struct {
 }
 
 func (c *kickOverlapValkeyClient) Do(ctx context.Context, cmd valkeygo.Completed) valkeygo.ValkeyResult {
-	if args := cmd.Commands(); len(args) >= 2 && strings.EqualFold(args[0], "EXISTS") && strings.HasSuffix(args[1], c.suffix) {
+	if args := cmd.Commands(); len(args) >= 2 && strings.EqualFold(args[0], "PTTL") && strings.HasSuffix(args[1], c.suffix) {
 		if c.armed.CompareAndSwap(true, false) {
 			close(c.paused)
 			select {
@@ -168,7 +168,7 @@ func TestGameplayScenario_RoundZeroRunKickOverlappingReplay(t *testing.T) {
 		return w.Code, w.Body.Bytes()
 	}
 
-	hook.suffix = ":asleep:" + leader
+	hook.suffix = ":sleep:" + leader
 	hook.armed.Store(true)
 	var releaseOnce sync.Once
 	release := func() { releaseOnce.Do(func() { close(hook.release) }) }

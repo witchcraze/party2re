@@ -46,9 +46,8 @@ func TestSleep_PendingWakePersistedAndSurvivesValkeyExpiry(t *testing.T) {
 		t.Fatalf("expected PendingWake=true in repository after Sleep")
 	}
 
-	// Simulate complete expiry of Valkey ephemeral timers (e.g. 24h+ absence)
+	// Simulate expiry of the Valkey sleep timer (e.g. 24h+ absence)
 	delete(mt.locks, timer.CategorySleep+":c1")
-	delete(mt.locks, timer.CategoryAsleep+":c1")
 
 	// GetSleepStatus must still recognize CanWake=true due to SQL PendingWake
 	status, err := svc.GetSleepStatus(ctx, "c1")
@@ -82,7 +81,6 @@ func TestSleepAndWake_RecoversZeroHPSurvivor(t *testing.T) {
 		t.Fatalf("Sleep: %v", err)
 	}
 	delete(mt.locks, timer.CategorySleep+":c0")
-	delete(mt.locks, timer.CategoryAsleep+":c0")
 	res, err := svc.Wake(ctx, "c0")
 	if err != nil || !res.Recovered {
 		t.Fatalf("Wake = %+v, %v", res, err)
@@ -213,7 +211,7 @@ func TestSleep_RejectedDuringWakeAndPreservesSubsequentSleepCycle(t *testing.T) 
 		t.Fatalf("ReleaseLock(CategorySleep): %v", err)
 	}
 
-	// 2. While PendingWake/CategoryAsleep remains before Wake, another Sleep is rejected.
+	// 2. While PendingWake remains before Wake, another Sleep is rejected.
 	if _, err := svc.Sleep(ctx, "c1", "c1"); !errors.Is(err, ErrAlreadySleeping) {
 		t.Fatalf("Sleep while PendingWake pending err = %v, want ErrAlreadySleeping", err)
 	}
@@ -284,7 +282,7 @@ func TestSleep_RejectedDuringWakeAndPreservesSubsequentSleepCycle(t *testing.T) 
 
 // Defense-in-depth: if an active CategorySleep lock appears while Wake is in a
 // hook, Wake must abort finalization with ErrStillSleeping rather than clearing
-// PendingWake, CategoryAsleep, or dungeon_once.
+// PendingWake or dungeon_once.
 func TestWake_AbortsFinalizationIfNewSleepTimerActive(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -292,9 +290,6 @@ func TestWake_AbortsFinalizationIfNewSleepTimerActive(t *testing.T) {
 	svc, repo := newWakeTestService(t, tm, map[string]corecharacter.Character{
 		"c1": {ID: "c1", Name: "Hero", Tired: 50, Stats: corecharacter.Stats{HP: 10, MaxHP: 100, MP: 5, MaxMP: 50}, PendingWake: true},
 	})
-	if err := tm.SetLock(ctx, timer.CategoryAsleep, "c1", time.Hour); err != nil {
-		t.Fatalf("SetLock(CategoryAsleep): %v", err)
-	}
 	if err := tm.SetLock(ctx, timer.CategoryDungeonOnce, "c1", time.Hour); err != nil {
 		t.Fatalf("SetLock(CategoryDungeonOnce): %v", err)
 	}
@@ -311,9 +306,6 @@ func TestWake_AbortsFinalizationIfNewSleepTimerActive(t *testing.T) {
 	if !repo.chars["c1"].PendingWake {
 		t.Fatalf("expected PendingWake=true preserved when new sleep cycle is active")
 	}
-	if asleep, _ := tm.IsLocked(ctx, timer.CategoryAsleep, "c1"); !asleep {
-		t.Fatalf("expected CategoryAsleep lock preserved when new sleep cycle is active")
-	}
 	if dungeonLocked, _ := tm.IsLocked(ctx, timer.CategoryDungeonOnce, "c1"); !dungeonLocked {
 		t.Fatalf("expected CategoryDungeonOnce lock preserved when new sleep cycle is active")
 	}
@@ -329,87 +321,88 @@ func TestSleep_TimerSetFailurePreservesTemporaryJobMemoryAndRevertsPendingWake(t
 	errTimerWrite := errors.New("valkey timer write failed")
 
 	for _, useRunner := range []bool{false, true} {
-		for _, failCategory := range []string{timer.CategorySleep, timer.CategoryAsleep} {
-			mode := "char_updater"
-			if useRunner {
-				mode = "tx_runner"
-			}
-			t.Run(mode+"/"+failCategory, func(t *testing.T) {
-				initialChar := corecharacter.Character{
-					ID:       "c1",
-					Name:     "Hero",
-					JobID:    "warrior",
-					SP:       10,
-					OldJobID: "novice",
-					OldSP:    5,
-					JobMemory: &corecharacter.JobMemory{
-						Kind:     corecharacter.JobMemoryKindTemporary,
-						JobID:    "mage",
-						SP:       20,
-						OldJobID: "apprentice",
-						OldSP:    15,
-					},
-				}
-				chars := map[string]corecharacter.Character{"c1": initialChar}
-				mt := &mockTimer{
-					setLockErrs: map[string]error{failCategory: errTimerWrite},
-				}
-				initialJobState, _ := corejob.NewCharacterJob("c1", "warrior")
-				jobRepo := &mockJobRepo{state: initialJobState}
-				jobSvc, err := job.NewService(jobRepo)
-				if err != nil {
-					t.Fatalf("job.NewService: %v", err)
-				}
-
-				var svc *Service
-				var charRepo *mockCharRepo
-				var runner *mockTransactionRunner
-				if useRunner {
-					runner = &mockTransactionRunner{chars: chars}
-					svc, err = newHomeTestService(newMockHomeRepo(chars), &mockCharReader{chars: chars}, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt), WithTransactionRunner(runner), WithJobStateRestorer(jobSvc))
-				} else {
-					charRepo = &mockCharRepo{chars: chars}
-					svc, err = newHomeTestService(newMockHomeRepo(), charRepo, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt), WithCharacterUpdater(charRepo), WithJobStateRestorer(jobSvc))
-				}
-				if err != nil {
-					t.Fatalf("NewService: %v", err)
-				}
-
-				_, err = svc.Sleep(ctx, "c1", "c1")
-				if !errors.Is(err, errTimerWrite) {
-					t.Fatalf("Sleep err = %v, want %v", err, errTimerWrite)
-				}
-
-				var got corecharacter.Character
-				if useRunner {
-					got = runner.chars["c1"]
-				} else {
-					got = charRepo.chars["c1"]
-				}
-				if got.PendingWake {
-					t.Fatalf("expected PendingWake=false after timer write failure")
-				}
-				if got.JobID != "warrior" || got.SP != 10 {
-					t.Fatalf("expected JobID=warrior SP=10 preserved, got JobID=%s SP=%d", got.JobID, got.SP)
-				}
-				if got.JobMemory == nil || got.JobMemory.JobID != "mage" || !got.JobMemory.IsTemporary() {
-					t.Fatalf("expected temporary JobMemory (mage) preserved, got %+v", got.JobMemory)
-				}
-				if jobRepo.state.CurrentJobID != "warrior" {
-					t.Fatalf("expected character_jobs.current_job_id=warrior preserved, got %s", jobRepo.state.CurrentJobID)
-				}
-				if locked, _ := mt.IsLocked(ctx, timer.CategorySleep, "c1"); locked {
-					t.Fatalf("expected CategorySleep lock released")
-				}
-				if locked, _ := mt.IsLocked(ctx, timer.CategoryAsleep, "c1"); locked {
-					t.Fatalf("expected CategoryAsleep lock released")
-				}
-				if locked, _ := mt.IsLocked(ctx, timer.CategoryWaking, "c1"); locked {
-					t.Fatalf("expected CategoryWaking lock released")
-				}
-			})
+		mode := "char_updater"
+		if useRunner {
+			mode = "tx_runner"
 		}
+		t.Run(mode, func(t *testing.T) {
+			initialChar := corecharacter.Character{
+				ID:       "c1",
+				Name:     "Hero",
+				JobID:    "warrior",
+				SP:       10,
+				OldJobID: "novice",
+				OldSP:    5,
+				JobMemory: &corecharacter.JobMemory{
+					Kind:     corecharacter.JobMemoryKindTemporary,
+					JobID:    "mage",
+					SP:       20,
+					OldJobID: "apprentice",
+					OldSP:    15,
+				},
+			}
+			chars := map[string]corecharacter.Character{"c1": initialChar}
+			mt := &mockTimer{
+				setLockErrs: map[string]error{timer.CategorySleep: errTimerWrite},
+			}
+			initialJobState, _ := corejob.NewCharacterJob("c1", "warrior")
+			jobRepo := &mockJobRepo{state: initialJobState}
+			jobSvc, err := job.NewService(jobRepo)
+			if err != nil {
+				t.Fatalf("job.NewService: %v", err)
+			}
+
+			var svc *Service
+			var charRepo *mockCharRepo
+			var runner *mockTransactionRunner
+			if useRunner {
+				runner = &mockTransactionRunner{chars: chars}
+				svc, err = newHomeTestService(newMockHomeRepo(chars), &mockCharReader{chars: chars}, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt), WithTransactionRunner(runner), WithJobStateRestorer(jobSvc))
+			} else {
+				charRepo = &mockCharRepo{chars: chars}
+				svc, err = newHomeTestService(newMockHomeRepo(), charRepo, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt), WithCharacterUpdater(charRepo), WithJobStateRestorer(jobSvc))
+			}
+			if err != nil {
+				t.Fatalf("NewService: %v", err)
+			}
+
+			_, err = svc.Sleep(ctx, "c1", "c1")
+			if !errors.Is(err, errTimerWrite) {
+				t.Fatalf("Sleep err = %v, want %v", err, errTimerWrite)
+			}
+
+			var got corecharacter.Character
+			if useRunner {
+				got = runner.chars["c1"]
+			} else {
+				got = charRepo.chars["c1"]
+			}
+			if got.PendingWake {
+				t.Fatalf("expected PendingWake=false after timer write failure")
+			}
+			if got.JobID != "warrior" || got.SP != 10 {
+				t.Fatalf("expected JobID=warrior SP=10 preserved, got JobID=%s SP=%d", got.JobID, got.SP)
+			}
+			if got.JobMemory == nil || got.JobMemory.JobID != "mage" || !got.JobMemory.IsTemporary() {
+				t.Fatalf("expected temporary JobMemory (mage) preserved, got %+v", got.JobMemory)
+			}
+			if jobRepo.state.CurrentJobID != "warrior" {
+				t.Fatalf("expected character_jobs.current_job_id=warrior preserved, got %s", jobRepo.state.CurrentJobID)
+			}
+			if locked, _ := mt.IsLocked(ctx, timer.CategorySleep, "c1"); locked {
+				t.Fatalf("expected CategorySleep lock released")
+			}
+			if locked, _ := mt.IsLocked(ctx, timer.CategoryWaking, "c1"); locked {
+				t.Fatalf("expected CategoryWaking lock released")
+			}
+		})
 	}
+}
+
+type alchemyHook func(context.Context, string) error
+
+func (f alchemyHook) CompleteOngoingSynthesis(ctx context.Context, id string) error {
+	return f(ctx, id)
 }
 
 func TestSleep_RollbackSucceedsOnCanceledContextAndSurfacesRollbackError(t *testing.T) {
@@ -418,18 +411,15 @@ func TestSleep_RollbackSucceedsOnCanceledContextAndSurfacesRollbackError(t *test
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 
-		mt := &mockTimer{
-			onSetLock: func(_ context.Context, category string) error {
-				if category == timer.CategoryAsleep {
-					cancel()
-					return context.Canceled
-				}
-				return nil
-			},
-		}
+		mt := &mockTimer{}
 		svc, repo := newWakeTestService(t, mt, map[string]corecharacter.Character{
 			"c1": {ID: "c1", Name: "Hero"},
 		})
+		// The request ends after pending_wake and the sleep timer are written.
+		svc.SetAlchemyCompleter(alchemyHook(func(context.Context, string) error {
+			cancel()
+			return context.Canceled
+		}))
 
 		_, err := svc.Sleep(ctx, "c1", "c1")
 		if !errors.Is(err, context.Canceled) {
@@ -766,14 +756,11 @@ func TestSleep_ClaimLostImmediatelyBeforeDungeonReset_AbortsWithoutAlteringState
 }
 
 // If claim ownership is lost during the Wake costume hook, Wake must abort
-// before touching SQL PendingWake, the asleep lock, or the successor's waking claim.
+// before touching SQL PendingWake or the successor's waking claim.
 func TestWake_ClaimLostDuringCostumeHook_AbortsBeforeFinalizing(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	tm := timertest.NewMemoryService()
-	if err := tm.SetLock(ctx, timer.CategoryAsleep, "c1", time.Hour); err != nil {
-		t.Fatalf("set asleep lock: %v", err)
-	}
 	repo := &mockCharRepo{
 		chars: map[string]corecharacter.Character{
 			"c1": {ID: "c1", Name: "Hero", Tired: 80, Stats: corecharacter.Stats{HP: 10, MaxHP: 100, MP: 5, MaxMP: 50}, PendingWake: true},
@@ -813,12 +800,7 @@ func TestWake_ClaimLostDuringCostumeHook_AbortsBeforeFinalizing(t *testing.T) {
 		t.Fatal("SQL PendingWake was erroneously cleared")
 	}
 
-	// 2. Asleep lock must remain held
-	if asleepLocked, _ := tm.IsLocked(ctx, timer.CategoryAsleep, "c1"); !asleepLocked {
-		t.Fatal("asleep lock was erroneously cleared")
-	}
-
-	// 3. Successor's waking lock must remain held
+	// 2. Successor's waking lock must remain held
 	if wakingLocked, _ := tm.IsLocked(ctx, timer.CategoryWaking, "c1"); !wakingLocked {
 		t.Fatal("successor waking lock was erroneously released")
 	}
@@ -1213,14 +1195,14 @@ func TestSleep_KeepAliveRenewsLeaseDuringSlowStartup(t *testing.T) {
 		},
 	}
 
-	enteredAsleep := make(chan struct{})
-	releaseAsleep := make(chan struct{})
+	enteredSleep := make(chan struct{})
+	releaseSleep := make(chan struct{})
 	it := &interceptTimerService{
 		TimerService: tm,
 		onSetLock: func(_ context.Context, category string) error {
-			if category == timer.CategoryAsleep {
-				close(enteredAsleep)
-				<-releaseAsleep
+			if category == timer.CategorySleep {
+				close(enteredSleep)
+				<-releaseSleep
 			}
 			return nil
 		},
@@ -1244,9 +1226,9 @@ func TestSleep_KeepAliveRenewsLeaseDuringSlowStartup(t *testing.T) {
 	}()
 
 	select {
-	case <-enteredAsleep:
+	case <-enteredSleep:
 	case <-time.After(5 * time.Second):
-		t.Fatal("Sleep never reached SetLock(CategoryAsleep)")
+		t.Fatal("Sleep never reached SetLock(CategorySleep)")
 	}
 
 	// Wait > 2x TTL while Sleep is paused
@@ -1256,8 +1238,7 @@ func TestSleep_KeepAliveRenewsLeaseDuringSlowStartup(t *testing.T) {
 		t.Fatalf("expected CategoryWaking still locked via Sleep keep-alive renewal, got %v err=%v", locked, err)
 	}
 
-	// Concurrent Wake (if CategorySleep expired) or Sleep must be rejected with ErrWakeInProgress
-	_ = tm.ReleaseLock(ctx, timer.CategorySleep, "c1")
+	// Concurrent Wake or Sleep must be rejected with ErrWakeInProgress
 	if _, err := svc.Wake(ctx, "c1"); !errors.Is(err, ErrWakeInProgress) {
 		t.Fatalf("concurrent Wake err = %v, want ErrWakeInProgress", err)
 	}
@@ -1265,9 +1246,7 @@ func TestSleep_KeepAliveRenewsLeaseDuringSlowStartup(t *testing.T) {
 		t.Fatalf("concurrent Sleep err = %v, want ErrWakeInProgress", err)
 	}
 
-	// Re-establish CategorySleep before letting first Sleep finish
-	_ = tm.SetLock(ctx, timer.CategorySleep, "c1", time.Minute)
-	close(releaseAsleep)
+	close(releaseSleep)
 
 	select {
 	case err := <-sleepDone:
@@ -1286,15 +1265,15 @@ func TestSleep_KeepAliveRenewsLeaseDuringSlowStartup(t *testing.T) {
 	}
 }
 
-// Issue #1450: When an earlier Sleep's waking claim expires while paused before SetLock(CategoryAsleep)
+// Issue #1450: When an earlier Sleep's waking claim expires while paused before SetLock(CategorySleep)
 // or revertSleepJobMemory, and a successor Wake + second Sleep complete, resuming the earlier Sleep
 // (whether the paused step errors or attempts to proceed) must NOT roll back or overwrite the
-// successor cycle's SQL pending_wake, CategorySleep / CategoryAsleep locks, or temporary JobMemory.
+// successor cycle's SQL pending_wake, CategorySleep lock, or temporary JobMemory.
 func TestSleep_ExpiredClaimPreservesSuccessorSleepState(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 
-	for _, pausePoint := range []string{"asleep_error", "asleep_proceed", "job_revert_error", "job_revert_proceed"} {
+	for _, pausePoint := range []string{"timer_error", "timer_proceed", "job_revert_error", "job_revert_proceed"} {
 		t.Run(pausePoint, func(t *testing.T) {
 			tm := timertest.NewMemoryService()
 			repo := &mockCharRepo{
@@ -1332,12 +1311,12 @@ func TestSleep_ExpiredClaimPreservesSuccessorSleepState(t *testing.T) {
 			it := &interceptTimerService{
 				TimerService: tm,
 				onSetLock: func(_ context.Context, category string) error {
-					if (pausePoint == "asleep_error" || pausePoint == "asleep_proceed") &&
-						category == timer.CategoryAsleep && pauseOnce.CompareAndSwap(false, true) {
+					if (pausePoint == "timer_error" || pausePoint == "timer_proceed") &&
+						category == timer.CategorySleep && pauseOnce.CompareAndSwap(false, true) {
 						close(paused)
 						<-resume
-						if pausePoint == "asleep_error" {
-							return errors.New("late asleep write failure")
+						if pausePoint == "timer_error" {
+							return errors.New("late sleep timer write failure")
 						}
 					}
 					return nil
@@ -1363,6 +1342,7 @@ func TestSleep_ExpiredClaimPreservesSuccessorSleepState(t *testing.T) {
 				WithCharacterUpdater(repo),
 				WithJobStateRestorer(restorer),
 				WithWakeClaimTTL(1*time.Second, 250*time.Millisecond),
+				WithBaseSleepDuration(24*time.Hour), // A late write by this Sleep would show in the deadline.
 			)
 			if err != nil {
 				t.Fatalf("NewService svc1: %v", err)
@@ -1428,7 +1408,7 @@ func TestSleep_ExpiredClaimPreservesSuccessorSleepState(t *testing.T) {
 				t.Fatalf("second Sleep failed: %v", err)
 			}
 
-			// Verify 2nd Sleep established PendingWake=true, locks, and reverted temporary JobMemory to sage
+			// Verify 2nd Sleep established PendingWake=true, the timer, and reverted temporary JobMemory to sage
 			if !repo.chars["c1"].PendingWake {
 				t.Fatal("expected PendingWake=true after second Sleep")
 			}
@@ -1458,11 +1438,8 @@ func TestSleep_ExpiredClaimPreservesSuccessorSleepState(t *testing.T) {
 			if jobRepo.state.CurrentJobID != "sage" {
 				t.Fatalf("successor character_jobs.current_job_id was corrupted: got %s, want sage", jobRepo.state.CurrentJobID)
 			}
-			if rem, err := tm.GetRemainingLock(ctx, timer.CategorySleep, "c1"); err != nil || rem <= 0 {
-				t.Fatalf("successor CategorySleep lock was deleted by stale first Sleep: rem=%v err=%v", rem, err)
-			}
-			if asleep, err := tm.IsLocked(ctx, timer.CategoryAsleep, "c1"); err != nil || !asleep {
-				t.Fatalf("successor CategoryAsleep lock was deleted by stale first Sleep: asleep=%v err=%v", asleep, err)
+			if rem, err := tm.GetRemainingLock(ctx, timer.CategorySleep, "c1"); err != nil || rem <= 0 || rem > time.Hour {
+				t.Fatalf("successor CategorySleep lock was deleted or replaced by stale first Sleep: rem=%v err=%v", rem, err)
 			}
 
 			// While 2nd Sleep timer is active, GetSleepStatus must report Sleeping=true, CanWake=false

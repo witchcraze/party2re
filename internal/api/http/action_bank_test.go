@@ -278,19 +278,17 @@ func TestBankGatewayInvalidParamsAndOwnership(t *testing.T) {
 
 func TestBankGatewayGuardsAndReadFailures(t *testing.T) {
 	for _, action := range []string{"bank_deposit", "bank_withdraw"} {
-		for _, condition := range []string{"sleep", "pending wake", "pending", "overdue pending", "overdue processing", "shared sleep", "shared wake", "character read", "scheduled read", "sleep read", "wake read", "shared sleep read"} {
+		for _, condition := range []string{"sleep", "pending wake", "pending", "overdue pending", "overdue processing", "shared sleep", "shared wake", "character read", "scheduled read", "sleep read", "shared sleep read"} {
 			t.Run(action+"/"+condition, func(t *testing.T) {
 				f := newBankGatewayFixture(t)
 				timers := timertest.NewMemoryService()
 				reader := gatewayTimers{TimerReader: timers}
 				want := 409
 				switch condition {
-				case "sleep", "pending wake":
-					category := timer.CategorySleep
-					if condition == "pending wake" {
-						category = timer.CategoryAsleep
-					}
-					if err := timers.SetLock(context.Background(), category, "hero", time.Hour); err != nil {
+				case "pending wake":
+					f.char.PendingWake = true
+				case "sleep":
+					if err := timers.SetLock(context.Background(), timer.CategorySleep, "hero", time.Hour); err != nil {
 						t.Fatal(err)
 					}
 				case "pending", "overdue pending", "overdue processing":
@@ -314,9 +312,6 @@ func TestBankGatewayGuardsAndReadFailures(t *testing.T) {
 					want = 500
 				case "sleep read":
 					reader.durationErr = errors.New("secret sleep store")
-					want = 500
-				case "wake read":
-					reader.asleepErr = errors.New("secret wake store")
 					want = 500
 				case "shared sleep read":
 					f.sleepErr = errors.New("secret shared sleep store")

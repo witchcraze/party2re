@@ -87,10 +87,8 @@ func TestCasinoIdleSweepProductionWiring(t *testing.T) {
 			t.Error(err)
 		}
 		for _, participant := range []string{actor, peer, elapsed, spectator} {
-			for _, category := range []string{timer.CategorySleep, timer.CategoryAsleep} {
-				if err := f.soc.timer.ReleaseLock(cleanupCtx, category, participant); err != nil {
-					t.Error(err)
-				}
+			if err := f.soc.timer.ReleaseLock(cleanupCtx, timer.CategorySleep, participant); err != nil {
+				t.Error(err)
 			}
 		}
 	})
@@ -258,14 +256,10 @@ func TestHomeWakeBlocksWhileValkeySleepHasLessThanHalfSecond(t *testing.T) {
 	client := testutil.OpenValkey(t)
 	f := newHookWiringFixture(t, client)
 	ctx, actor := t.Context(), f.char.ID
-	if err := f.soc.timer.SetLock(ctx, timer.CategoryAsleep, actor, time.Minute); err != nil {
+	f.char.PendingWake = true
+	if err := f.core.charRepo.Update(ctx, f.char); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		if err := f.soc.timer.ReleaseLock(context.WithoutCancel(ctx), timer.CategoryAsleep, actor); err != nil {
-			t.Error(err)
-		}
-	})
 	until := time.Now().Add(450 * time.Millisecond).Truncate(time.Millisecond)
 	if err := f.soc.timer.SetLockUntil(ctx, timer.CategorySleep, actor, until); err != nil {
 		t.Fatal(err)

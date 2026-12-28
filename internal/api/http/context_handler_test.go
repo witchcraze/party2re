@@ -206,12 +206,10 @@ func TestPlayerContextHTTP_MultipleTimers(t *testing.T) {
 
 func TestPlayerContextHTTP_SleepLifecycle(t *testing.T) {
 	ctx := context.Background()
-	readers := &contextReaders{char: corecharacter.Character{ID: "hero", PlayerID: "player-1"}}
+	readers := &contextReaders{char: corecharacter.Character{ID: "hero", PlayerID: "player-1", PendingWake: true}}
 	timers := timertest.NewMemoryService()
-	for _, cat := range []string{timer.CategorySleep, timer.CategoryAsleep} {
-		if err := timers.SetLock(ctx, cat, "hero", time.Hour); err != nil {
-			t.Fatal(err)
-		}
+	if err := timers.SetLock(ctx, timer.CategorySleep, "hero", time.Hour); err != nil {
+		t.Fatal(err)
 	}
 	router := contextRouter(t, readers, timers, nil)
 	got := fetchContext(t, router)
@@ -231,9 +229,7 @@ func TestPlayerContextHTTP_SleepLifecycle(t *testing.T) {
 	if ids := contextActionIDs(got); !slices.Equal(ids, []string{"home_wake", "rescue_request", "presence_enter", "presence_refresh"}) {
 		t.Fatalf("wake actions: %+v", got.AvailableActions)
 	}
-	if err := timers.ReleaseLock(ctx, timer.CategoryAsleep, "hero"); err != nil {
-		t.Fatal(err)
-	}
+	readers.char.PendingWake = false
 	if len(fetchContext(t, router).OngoingActions) != 0 {
 		t.Fatal("stale sleep timer")
 	}
