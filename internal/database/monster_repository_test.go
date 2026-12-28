@@ -15,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/monster"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 )
 
 func openMonsterTestDB(t *testing.T) (*sql.DB, *CharacterRepository, *MonsterRepository, *monster.Service) {
@@ -29,7 +30,7 @@ func openMonsterTestDB(t *testing.T) (*sql.DB, *CharacterRepository, *MonsterRep
 	if err != nil {
 		t.Fatalf("NewMonsterRepository: %v", err)
 	}
-	svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(NewTransactionProvider(db)), monster.WithCharacterNames(charRepo))
+	svc, err := monster.NewService(charRepo, monRepo, socialtest.Monster(), monster.WithTransactionProvider(NewTransactionProvider(db)), monster.WithCharacterNames(charRepo))
 	if err != nil {
 		t.Fatalf("monster.NewService: %v", err)
 	}
@@ -157,7 +158,7 @@ func TestMonsterService_SQL_BoxEntryOrder(t *testing.T) {
 	}
 	svc, err = monster.NewService(
 		charRepo,
-		monRepo,
+		monRepo, socialtest.Monster(),
 		monster.WithTransactionProvider(NewTransactionProvider(db)),
 		monster.WithHomeCompanionStore(homeMemberRepo),
 		monster.WithCharacterNames(charRepo),
@@ -722,7 +723,7 @@ func TestMonsterService_SQL_GodHomeCompanionsAndRollback(t *testing.T) {
 	txProvider := NewTransactionProvider(db)
 	svc, err := monster.NewService(
 		charRepo,
-		monRepo,
+		monRepo, socialtest.Monster(),
 		monster.WithTransactionProvider(txProvider),
 		monster.WithHomeCompanionStore(homeMemberRepo),
 	)
@@ -852,7 +853,7 @@ func TestMonsterService_SQL_GodHomeCompanionsAndRollback(t *testing.T) {
 	simulatedErr := errors.New("simulated home_members delete failure")
 	failingSvc, err := monster.NewService(
 		charRepo,
-		monRepo,
+		monRepo, socialtest.Monster(),
 		monster.WithTransactionProvider(txProvider),
 		monster.WithHomeCompanionStore(&failingDeleteCompanionStore{
 			HomeCompanionStore: homeMemberRepo,

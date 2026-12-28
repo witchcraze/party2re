@@ -12,6 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/costume"
 	"github.com/witchcraze/party2re/internal/job"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 )
@@ -343,7 +344,7 @@ func TestSleep_TimerSetFailurePreservesTemporaryJobMemoryAndRevertsPendingWake(t
 	}
 	initialJobState, _ := corejob.NewCharacterJob("c1", "warrior")
 	jobRepo := &mockJobRepo{state: initialJobState}
-	jobSvc, err := job.NewService(jobRepo)
+	jobSvc, err := job.NewService(jobRepo, socialtest.Job())
 	if err != nil {
 		t.Fatalf("job.NewService: %v", err)
 	}
@@ -1226,7 +1227,7 @@ func TestSleep_ExpiredClaimPreservesSuccessorSleepState(t *testing.T) {
 			}
 			initialJobState, _ := corejob.NewCharacterJob("c1", "warrior")
 			jobRepo := &mockJobRepo{state: initialJobState}
-			jobSvc, err := job.NewService(jobRepo)
+			jobSvc, err := job.NewService(jobRepo, socialtest.Job())
 			if err != nil {
 				t.Fatalf("job.NewService: %v", err)
 			}

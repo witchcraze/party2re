@@ -185,7 +185,7 @@ func TestCompleteQuestSuccess(t *testing.T) {
 		charGuild:   map[string]string{"char-1": "guild-1"},
 	}
 
-	svc := NewService(questRepo, charRepo, guildRepo, &stubTransactionProvider{}, WithMonsterLookup(testutil.MonsterNameLookup(t)), WithDepotRepository(depotRepo))
+	svc := NewTestService(t, questRepo, charRepo, guildRepo, &stubTransactionProvider{}, WithMonsterLookup(testutil.MonsterNameLookup(t)), WithDepotRepository(depotRepo))
 
 	quest := Quest{
 		ID:            "quest-1",
@@ -243,7 +243,7 @@ func TestCompleteGuildQuestAwardsPoints(t *testing.T) {
 		charGuild:   map[string]string{"char-1": "guild-1"},
 	}
 
-	svc := NewService(questRepo, charRepo, guildRepo, &stubTransactionProvider{}, WithMonsterLookup(testutil.MonsterNameLookup(t)), WithDepotRepository(depotRepo))
+	svc := NewTestService(t, questRepo, charRepo, guildRepo, &stubTransactionProvider{}, WithMonsterLookup(testutil.MonsterNameLookup(t)), WithDepotRepository(depotRepo))
 
 	quest := Quest{
 		ID:            "quest-g1",
@@ -285,7 +285,7 @@ func TestCompleteQuestExpiredTargetStillRequiresMaterials(t *testing.T) {
 	}
 	guildRepo := &stubGuildRepo{charGuild: make(map[string]string)}
 
-	svc := NewService(questRepo, charRepo, guildRepo, &stubTransactionProvider{}, WithMonsterLookup(testutil.MonsterNameLookup(t)), WithDepotRepository(newStubDepotRepo()))
+	svc := NewTestService(t, questRepo, charRepo, guildRepo, &stubTransactionProvider{}, WithMonsterLookup(testutil.MonsterNameLookup(t)), WithDepotRepository(newStubDepotRepo()))
 
 	quest := Quest{
 		ID:            "quest-exp",
@@ -321,7 +321,7 @@ func TestGetActiveHelperItemIDs(t *testing.T) {
 		}
 	}
 
-	svc := NewService(questRepo, &stubCharRepo{}, &stubGuildRepo{}, &stubTransactionProvider{})
+	svc := NewTestService(t, questRepo, &stubCharRepo{}, &stubGuildRepo{}, &stubTransactionProvider{})
 	itemIDs, err := svc.GetActiveHelperItemIDs(ctx, now)
 	if err != nil {
 		t.Fatalf("GetActiveHelperItemIDs failed: %v", err)
@@ -370,7 +370,7 @@ func TestCompleteQuestTransactionFailure(t *testing.T) {
 	}
 	_ = questRepo.Save(ctx, quest)
 
-	svc := NewService(questRepo, charRepo, guildRepo, &failingTxProvider{}, WithMonsterLookup(testutil.MonsterNameLookup(t)), WithDepotRepository(depotRepo))
+	svc := NewTestService(t, questRepo, charRepo, guildRepo, &failingTxProvider{}, WithMonsterLookup(testutil.MonsterNameLookup(t)), WithDepotRepository(depotRepo))
 
 	_, err := svc.CompleteQuest(ctx, "char-1", "quest-fail-tx", now)
 	if err == nil {
@@ -380,7 +380,7 @@ func TestCompleteQuestTransactionFailure(t *testing.T) {
 
 func TestService_SetRandomSource(t *testing.T) {
 	questRepo := newStubQuestRepo()
-	svc := NewService(questRepo, &stubCharRepo{}, &stubGuildRepo{}, &stubTransactionProvider{})
+	svc := NewTestService(t, questRepo, &stubCharRepo{}, &stubGuildRepo{}, &stubTransactionProvider{})
 	mockRand := &mockRandomSource{values: []int{0, 1, 0, 0}}
 	svc.SetRandomSource(mockRand)
 	if svc.randomSource != mockRand {
@@ -402,7 +402,7 @@ func TestActiveItemNumbers(t *testing.T) {
 	now := time.Date(2026, 8, 27, 12, 0, 0, 0, time.UTC)
 
 	t.Run("empty board returns non-nil empty slice", func(t *testing.T) {
-		svc := NewService(newStubQuestRepo(), &stubCharRepo{}, &stubGuildRepo{}, &stubTransactionProvider{})
+		svc := NewTestService(t, newStubQuestRepo(), &stubCharRepo{}, &stubGuildRepo{}, &stubTransactionProvider{})
 		got, err := svc.ActiveItemNumbers(ctx)
 		if err != nil || got == nil || len(got) != 0 {
 			t.Fatalf("ActiveItemNumbers() = (%#v, %v), want empty non-nil slice", got, err)
@@ -422,7 +422,7 @@ func TestActiveItemNumbers(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		svc := NewService(questRepo, &stubCharRepo{}, &stubGuildRepo{}, &stubTransactionProvider{})
+		svc := NewTestService(t, questRepo, &stubCharRepo{}, &stubGuildRepo{}, &stubTransactionProvider{})
 		got, err := svc.ActiveItemNumbers(ctx)
 		if err != nil {
 			t.Fatalf("ActiveItemNumbers failed: %v", err)
@@ -438,7 +438,7 @@ func TestActiveItemNumbers(t *testing.T) {
 		if err := questRepo.Save(ctx, Quest{ID: "bad", Kind: KindItem, TargetID: "item-notanumber", ExpiresAt: now.Add(time.Hour)}); err != nil {
 			t.Fatal(err)
 		}
-		svc := NewService(questRepo, &stubCharRepo{}, &stubGuildRepo{}, &stubTransactionProvider{})
+		svc := NewTestService(t, questRepo, &stubCharRepo{}, &stubGuildRepo{}, &stubTransactionProvider{})
 		if _, err := svc.ActiveItemNumbers(ctx); err == nil {
 			t.Fatal("expected parse error for invalid item target ID")
 		}
@@ -446,9 +446,37 @@ func TestActiveItemNumbers(t *testing.T) {
 
 	t.Run("repository error propagates", func(t *testing.T) {
 		repoErr := errors.New("quest read failed")
-		svc := NewService(&errListQuestRepo{stubQuestRepo: newStubQuestRepo(), err: repoErr}, &stubCharRepo{}, &stubGuildRepo{}, &stubTransactionProvider{})
+		svc := NewTestService(t, &errListQuestRepo{stubQuestRepo: newStubQuestRepo(), err: repoErr}, &stubCharRepo{}, &stubGuildRepo{}, &stubTransactionProvider{})
 		if _, err := svc.ActiveItemNumbers(ctx); !errors.Is(err, repoErr) {
 			t.Fatalf("ActiveItemNumbers error = %v, want %v", err, repoErr)
 		}
 	})
+}
+
+func TestNewServiceRequiresDependencies(t *testing.T) {
+	quests, chars, guilds, tx := newStubQuestRepo(), &stubCharRepo{}, &stubGuildRepo{}, &stubTransactionProvider{}
+	opts := []Option{WithDepotRepository(stubDepots{}), WithFarmRepository(stubFarm{}), WithMonsterLookup(func(string) (string, bool) { return "", false })}
+	if _, err := NewService(quests, chars, guilds, tx, opts...); err != nil {
+		t.Fatal(err)
+	}
+	with := func(drop Option) []Option { return append(opts[:len(opts):len(opts)], drop) }
+	for name, build := range map[string]func() (*Service, error){
+		"quests":       func() (*Service, error) { return NewService(nil, chars, guilds, tx, opts...) },
+		"characters":   func() (*Service, error) { return NewService(quests, nil, guilds, tx, opts...) },
+		"guilds":       func() (*Service, error) { return NewService(quests, chars, nil, tx, opts...) },
+		"transactions": func() (*Service, error) { return NewService(quests, chars, guilds, nil, opts...) },
+		"depots": func() (*Service, error) {
+			return NewService(quests, chars, guilds, tx, with(WithDepotRepository(nil))...)
+		},
+		"farm": func() (*Service, error) {
+			return NewService(quests, chars, guilds, tx, with(WithFarmRepository(nil))...)
+		},
+		"monster lookup": func() (*Service, error) {
+			return NewService(quests, chars, guilds, tx, with(WithMonsterLookup(nil))...)
+		},
+	} {
+		if _, err := build(); !errors.Is(err, ErrMissingDependency) {
+			t.Errorf("without %s: err = %v", name, err)
+		}
+	}
 }

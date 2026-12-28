@@ -90,7 +90,10 @@ func newMiscServices(
 	if err != nil {
 		return nil, err
 	}
-	rescueService := rescue.NewService(rescueRepo, core.charRepo, core.navigation, soc.timer, core.txProvider)
+	rescueService, err := rescue.NewService(rescueRepo, core.charRepo, core.navigation, soc.timer, core.txProvider)
+	if err != nil {
+		return nil, err
+	}
 
 	monsterRepo, err := database.NewMonsterRepository(db)
 	if err != nil {
@@ -120,7 +123,7 @@ func newMiscServices(
 	if err != nil {
 		return nil, err
 	}
-	helperService := helperquest.NewService(
+	helperService, err := helperquest.NewService(
 		helperRepo,
 		normalWriter(core),
 		&helperGuildAdapter{guild: soc.guild},
@@ -129,6 +132,9 @@ func newMiscServices(
 		helperquest.WithFarmRepository(&helperFarmAdapter{monsters: monsterService, repo: monsterRepo}),
 		helperquest.WithMonsterLookup(species.Name),
 	)
+	if err != nil {
+		return nil, err
+	}
 
 	secretshopCatalog, err := secretshop.LoadDefaultCatalog()
 	if err != nil {

@@ -136,18 +136,10 @@ type ExileChecker interface {
 	IsInvolved(ctx context.Context, characterID string) (bool, error)
 }
 
-// ProfileRepository defines persistence operations for character profiles.
+// ProfileRepository stores character profiles.
 type ProfileRepository interface {
-	GetProfile(ctx context.Context, characterID string) (Profile, error)
-	SaveProfile(ctx context.Context, profile Profile) error
-}
-
-// ExtendedRepository includes name lookups and profile storage.
-type ExtendedRepository interface {
-	Repository
-	FindByIDForUpdate(ctx context.Context, id string) (corecharacter.Character, error)
-	FindByName(ctx context.Context, name string) (corecharacter.Character, error)
-	FindByNameForUpdate(ctx context.Context, name string) (corecharacter.Character, error)
+	// FindPresentationsByIDs omits missing characters and defaults missing profiles.
+	FindPresentationsByIDs(ctx context.Context, ids []string) (map[string]Presentation, error)
 	GetProfile(ctx context.Context, characterID string) (Profile, error)
 	SaveProfile(ctx context.Context, profile Profile) error
 }

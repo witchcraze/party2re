@@ -21,6 +21,7 @@ import (
 	"github.com/witchcraze/party2re/internal/inventory"
 	"github.com/witchcraze/party2re/internal/job"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 )
 
 type futureMemoryFixture struct {
@@ -121,7 +122,7 @@ func newFutureMemoryFixture(t *testing.T, name string, overFuture int, inventory
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.jobSvc, err = job.NewService(f.jobRepo,
+	if f.jobSvc, err = job.NewService(f.jobRepo, socialtest.Job(),
 		job.WithCharacterRepository(f.charRepo),
 		job.WithEconomy(eco),
 		job.WithFutureMemoryRepository(f.future),

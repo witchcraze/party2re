@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/monster"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 )
 
 type realDBMonsterTamerAdapter struct {
@@ -68,7 +69,7 @@ func setupTamingIntegrationService(
 	}
 	txProv := database.NewTransactionProvider(db)
 
-	monSvc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(txProv))
+	monSvc, err := monster.NewService(charRepo, monRepo, socialtest.Monster(), monster.WithTransactionProvider(txProv))
 	if err != nil {
 		t.Fatalf("monster.NewService failed: %v", err)
 	}

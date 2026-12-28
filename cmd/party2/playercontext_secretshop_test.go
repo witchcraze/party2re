@@ -7,9 +7,9 @@ import (
 	"testing"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	"github.com/witchcraze/party2re/internal/helperquest"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/secretshop"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
@@ -17,7 +17,7 @@ import (
 func TestPlayerContextRegistersQualifiedSecretShop(t *testing.T) {
 	chars := &wireMockCharRepo{char: corecharacter.Character{ID: "hero", JobLevel: 7}}
 	quests := &secretShopFailingQuests{}
-	helper := helperquest.NewService(quests, chars, nil, nil)
+	helper := socialtest.NewHelperQuest(t, quests, chars, socialtest.Guilds{}, txtest.Passthrough{})
 	catalog, err := secretshop.LoadDefaultCatalog()
 	if err != nil {
 		t.Fatal(err)

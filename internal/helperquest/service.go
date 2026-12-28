@@ -96,13 +96,16 @@ type Service struct {
 	lookupMonster func(string) (string, bool)
 }
 
+// ErrMissingDependency rejects a service built without one of its dependencies.
+var ErrMissingDependency = errors.New("helper quest dependency is missing")
+
 func NewService(
 	quests QuestRepository,
 	characters CharacterRepository,
 	guilds GuildRepository,
 	txProvider TransactionProvider,
 	opts ...Option,
-) *Service {
+) (*Service, error) {
 	s := &Service{
 		quests:       quests,
 		characters:   characters,
@@ -113,7 +116,10 @@ func NewService(
 	for _, opt := range opts {
 		opt(s)
 	}
-	return s
+	if s.quests == nil || s.characters == nil || s.guilds == nil || s.txProvider == nil || s.depotRepo == nil || s.farmRepo == nil || s.lookupMonster == nil {
+		return nil, ErrMissingDependency
+	}
+	return s, nil
 }
 
 func (s *Service) SetRandomSource(r random.Source) { //lint:ignore production-deadcode deterministic random source seam for cross-package integration and wiring tests (cmd/party2, internal/database)
@@ -165,9 +171,6 @@ func (s *Service) ActiveItemNumbers(ctx context.Context) ([]int, error) {
 // Transaction: RunInTx
 // Lock Order: helper_quests(0, ascending IDs) -> characters(2) -> depot(5) -> guilds(7, guild quests)
 func (s *Service) CompleteQuest(ctx context.Context, characterID, questID string, now time.Time) (CompletionResult, error) {
-	if s.txProvider == nil {
-		return CompletionResult{}, errors.New("transaction provider is missing")
-	}
 	var res CompletionResult
 	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		candidates, err := s.quests.ListExpired(txCtx, now)
@@ -242,9 +245,6 @@ func (s *Service) completeQuest(ctx context.Context, characterID string, q Quest
 
 	var guildID string
 	if q.IsGuild {
-		if s.guilds == nil {
-			return CompletionResult{}, ErrGuildRequired
-		}
 		gID, err := s.guilds.FindGuildIDByCharacterID(ctx, characterID)
 		if err != nil {
 			return CompletionResult{}, err
@@ -255,18 +255,12 @@ func (s *Service) completeQuest(ctx context.Context, characterID string, q Quest
 		guildID = gID
 	}
 
-	if s.depotRepo == nil {
-		return CompletionResult{}, errors.New("depot repository is required")
-	}
 	dep, err := depot.FindOrCreate(ctx, s.depotRepo, char)
 	if err != nil {
 		return CompletionResult{}, err
 	}
 
 	if q.Kind == KindMonster {
-		if s.farmRepo == nil {
-			return CompletionResult{}, errors.New("farm repository is required for monster quest")
-		}
 		monsters, err := s.farmRepo.ListRanchMonsters(ctx, characterID)
 		if err != nil {
 			return CompletionResult{}, err
@@ -334,7 +328,7 @@ func (s *Service) completeQuest(ctx context.Context, characterID string, q Quest
 	char.HelpCount++
 
 	// Award Guild Points if Guild Quest
-	if q.IsGuild && guildID != "" && s.guilds != nil {
+	if q.IsGuild {
 		if err := s.guilds.AddGuildPoints(ctx, guildID, 100); err != nil {
 			return CompletionResult{}, err
 		}

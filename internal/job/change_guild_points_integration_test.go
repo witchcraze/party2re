@@ -115,7 +115,7 @@ func TestChangeJob_RealDatabase_GuildPointsRollbackAndCommit(t *testing.T) {
 				awarder = failAfterGuildPointsAward{real: guilds, err: sentinel}
 			}
 			svc, err := job.NewService(
-				jobs,
+				jobs, job.WithStubs,
 				job.WithCharacterRepository(chars),
 				job.WithInventoryRepository(inventories),
 				job.WithEconomy(runner),

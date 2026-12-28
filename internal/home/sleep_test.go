@@ -12,6 +12,7 @@ import (
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/job"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
@@ -310,7 +311,7 @@ func TestSleep_JobMemoryReversal(t *testing.T) {
 	mockHomeRepo := newMockHomeRepo()
 	initialJobState, _ := corejob.NewCharacterJob("c1", "warrior")
 	jobRepo := &mockJobRepo{state: initialJobState}
-	jobSvc, err := job.NewService(jobRepo)
+	jobSvc, err := job.NewService(jobRepo, socialtest.Job())
 	if err != nil {
 		t.Fatalf("failed to create job service: %v", err)
 	}
@@ -377,7 +378,7 @@ func TestSleep_PersistentJobMemoryRetained(t *testing.T) {
 	mockHomeRepo := newMockHomeRepo()
 	initialJobState, _ := corejob.NewCharacterJob("c1", "warrior")
 	jobRepo := &mockJobRepo{state: initialJobState}
-	jobSvc, err := job.NewService(jobRepo)
+	jobSvc, err := job.NewService(jobRepo, socialtest.Job())
 	if err != nil {
 		t.Fatalf("failed to create job service: %v", err)
 	}
@@ -652,7 +653,7 @@ func TestSleep_TransactionalJobMemoryReversal(t *testing.T) {
 
 	initialJobState, _ := corejob.NewCharacterJob("c1", "warrior")
 	jobRepo := &mockJobRepo{state: initialJobState}
-	jobSvc, err := job.NewService(jobRepo)
+	jobSvc, err := job.NewService(jobRepo, socialtest.Job())
 	if err != nil {
 		t.Fatalf("failed to create job service: %v", err)
 	}

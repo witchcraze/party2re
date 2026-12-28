@@ -59,7 +59,7 @@ func TestChangeJob_MilestoneGating(t *testing.T) {
 	makeSvc := func(char corecharacter.Character, state corejob.CharacterJob) *Service {
 		repo := &repositoryStub{value: state}
 		charRepo := &charRepoStub{char: char}
-		svc, _ := NewService(repo, WithCharacterRepository(charRepo), WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t))
+		svc, _ := NewService(repo, WithStubs, WithCharacterRepository(charRepo), WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t))
 		return svc
 	}
 
@@ -143,7 +143,7 @@ func TestChangeJob_FireFighterArmorConsumption(t *testing.T) {
 	equipRepo := &equipmentRepoStub{equipment: equip}
 
 	svc, err := NewService(
-		repo,
+		repo, WithStubs,
 		WithCharacterRepository(charRepo),
 		WithInventoryRepository(invRepo), withTestEconomy(t),
 		WithEquipmentRepository(equipRepo),
@@ -197,7 +197,7 @@ func TestChangeJob_FireFighterWithoutArmor(t *testing.T) {
 	equipRepo := &equipmentRepoStub{equipment: equip}
 
 	svc, _ := NewService(
-		repo,
+		repo, WithStubs,
 		WithCharacterRepository(charRepo),
 		WithInventoryRepository(invRepo), withTestEconomy(t),
 		WithEquipmentRepository(equipRepo),
@@ -233,7 +233,7 @@ func TestChangeJob_FireFighter_MissingArmor_DoesNotMutateJob(t *testing.T) {
 	equipRepo := &equipmentRepoStub{equipment: equip}
 
 	svc, err := NewService(
-		repo,
+		repo, WithStubs,
 		WithCharacterRepository(ecoCharRepo),
 		WithInventoryRepository(invRepo),
 		WithEquipmentRepository(equipRepo),
@@ -290,7 +290,7 @@ func TestChangeJob_FireFighter_WrongArmor_DoesNotMutateJob(t *testing.T) {
 	ecoSvc := txtest.NewEconomy(t, ecoCharRepo, invRepo, txtest.Passthrough{})
 
 	svc, err := NewService(
-		repo,
+		repo, WithStubs,
 		WithCharacterRepository(ecoCharRepo),
 		WithInventoryRepository(invRepo),
 		WithEquipmentRepository(equipRepo),
@@ -358,7 +358,7 @@ func TestChangeJob_FireFighter_ArmorSaveFailure_RollsBack(t *testing.T) {
 	ecoSvc := txtest.NewEconomy(t, ecoCharRepo, invRepo, txtest.Passthrough{})
 
 	svc, err := NewService(
-		repo,
+		repo, WithStubs,
 		WithCharacterRepository(ecoCharRepo),
 		WithInventoryRepository(invRepo),
 		WithEquipmentRepository(equipRepo),
@@ -409,7 +409,7 @@ func TestChangeJob_Gambler_FromPlayboy_RequiresItemOwnership(t *testing.T) {
 		ecoSvc := txtest.NewEconomy(t, ecoCharRepo, invRepo, txtest.Passthrough{})
 
 		svc, err := NewService(
-			repo,
+			repo, WithStubs,
 			WithCharacterRepository(ecoCharRepo),
 			WithInventoryRepository(invRepo),
 			WithEconomy(ecoSvc),
@@ -478,7 +478,7 @@ func TestChangeJob_FireFighter_MasteredTargetStillRequiresTreeAndArmor(t *testin
 
 		ecoSvc := txtest.NewEconomy(t, ecoCharRepo, invRepo, txtest.Passthrough{})
 		svc, err := NewService(
-			repo,
+			repo, WithStubs,
 			WithCharacterRepository(ecoCharRepo),
 			WithInventoryRepository(invRepo),
 			WithEquipmentRepository(equipRepo),

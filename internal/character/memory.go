@@ -2,7 +2,6 @@ package character
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -32,7 +31,7 @@ type MemoryRepository interface {
 	ListMemories(ctx context.Context, characterID string, limit int) ([]Memory, error)
 }
 
-// WithMemoryRepository enables trajectory recording and reading.
+// WithMemoryRepository sets where the trajectory is recorded and read.
 func WithMemoryRepository(repo MemoryRepository) Option {
 	return func(s *Service) {
 		s.memories = repo
@@ -40,17 +39,11 @@ func WithMemoryRepository(repo MemoryRepository) Option {
 }
 
 func (s *Service) recordMemory(ctx context.Context, characterID string, kind corecharacter.MemoryKind, content string) error {
-	if s.memories == nil {
-		return nil
-	}
 	return s.memories.AppendMemory(ctx, characterID, kind, content)
 }
 
 // Trajectory returns the character's newest milestones, newest first.
 func (s *Service) Trajectory(ctx context.Context, characterID string) ([]Memory, error) {
-	if s.memories == nil {
-		return nil, errors.New("memory repository is not configured")
-	}
 	char, err := s.repository.FindByID(ctx, characterID)
 	if err != nil {
 		return nil, err

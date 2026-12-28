@@ -10,16 +10,17 @@ import (
 
 	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type interceptingProfileRepo struct {
-	character.ProfileRepository
+	character.Repository
 	afterGetProfile func(ctx context.Context, charID string)
 }
 
 func (r *interceptingProfileRepo) GetProfile(ctx context.Context, characterID string) (character.Profile, error) {
-	p, err := r.ProfileRepository.GetProfile(ctx, characterID)
+	p, err := r.Repository.GetProfile(ctx, characterID)
 	if r.afterGetProfile != nil {
 		r.afterGetProfile(ctx, characterID)
 	}
@@ -73,7 +74,7 @@ func TestCharacterService_ConcurrentProfilePatch_DisjointFields(t *testing.T) {
 	t.Cleanup(closeResume)
 
 	interceptingRepo := &interceptingProfileRepo{
-		ProfileRepository: charRepo,
+		Repository: charRepo,
 		afterGetProfile: func(ctx context.Context, charID string) {
 			readOnce.Do(func() {
 				close(svc1ReadDone)
@@ -82,8 +83,7 @@ func TestCharacterService_ConcurrentProfilePatch_DisjointFields(t *testing.T) {
 		},
 	}
 
-	svc1, err := character.NewService(charRepo,
-		character.WithProfileRepository(interceptingRepo),
+	svc1, err := character.NewService(interceptingRepo, socialtest.Character(),
 		character.WithTransactionProvider(txProvider),
 		character.WithTransactionRunner(txtest.UnusedRunner{}),
 	)
@@ -91,7 +91,7 @@ func TestCharacterService_ConcurrentProfilePatch_DisjointFields(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	svc2, err := character.NewService(charRepo,
+	svc2, err := character.NewService(charRepo, socialtest.Character(),
 		character.WithTransactionProvider(txProvider),
 		character.WithTransactionRunner(txtest.UnusedRunner{}),
 	)
@@ -200,7 +200,7 @@ func TestCharacterService_ConcurrentFirstProfileCreation(t *testing.T) {
 	t.Cleanup(closeResume)
 
 	interceptingRepo := &interceptingProfileRepo{
-		ProfileRepository: charRepo,
+		Repository: charRepo,
 		afterGetProfile: func(ctx context.Context, charID string) {
 			readOnce.Do(func() {
 				close(svc1ReadDone)
@@ -209,8 +209,7 @@ func TestCharacterService_ConcurrentFirstProfileCreation(t *testing.T) {
 		},
 	}
 
-	svc1, err := character.NewService(charRepo,
-		character.WithProfileRepository(interceptingRepo),
+	svc1, err := character.NewService(interceptingRepo, socialtest.Character(),
 		character.WithTransactionProvider(txProvider),
 		character.WithTransactionRunner(txtest.UnusedRunner{}),
 	)
@@ -218,7 +217,7 @@ func TestCharacterService_ConcurrentFirstProfileCreation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	svc2, err := character.NewService(charRepo,
+	svc2, err := character.NewService(charRepo, socialtest.Character(),
 		character.WithTransactionProvider(txProvider),
 		character.WithTransactionRunner(txtest.UnusedRunner{}),
 	)
@@ -299,7 +298,7 @@ func TestCharacterService_ProfileUpdate_StorageErrorAndCorruptJSON(t *testing.T)
 	}
 	txProvider := NewTransactionProvider(db)
 
-	svc, err := character.NewService(charRepo, character.WithTransactionProvider(txProvider), character.WithTransactionRunner(txtest.UnusedRunner{}))
+	svc, err := character.NewService(charRepo, socialtest.Character(), character.WithTransactionProvider(txProvider), character.WithTransactionRunner(txtest.UnusedRunner{}))
 	if err != nil {
 		t.Fatal(err)
 	}

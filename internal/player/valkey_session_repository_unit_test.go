@@ -35,7 +35,6 @@ func TestValkeySessionRepository_Options(t *testing.T) {
 		client,
 		WithSessionKeyPrefix("custom:sess:"),
 		WithPlayerSessionsKeyPrefix("custom:player:"),
-		nil, // Nil option safely ignored
 	)
 	if repoCustom.sessionPrefix != "custom:sess:" || repoCustom.playerPrefix != "custom:player:" {
 		t.Errorf("expected custom prefixes, got %q, %q", repoCustom.sessionPrefix, repoCustom.playerPrefix)

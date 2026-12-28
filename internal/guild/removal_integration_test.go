@@ -16,6 +16,7 @@ import (
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 )
 
 type removalFixture struct {
@@ -101,7 +102,7 @@ func (f *removalFixture) newService(t *testing.T, repo guild.Repository) *guild.
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := guild.NewService(repo, guild.WithTransactionProvider(database.NewTransactionProvider(f.db)), guild.WithCharacterReader(chars), guild.WithLetterSender(removalLetterAdapter{letters}))
+	s, err := guild.NewService(repo, socialtest.Guild(), guild.WithTransactionProvider(database.NewTransactionProvider(f.db)), guild.WithCharacterReader(chars), guild.WithLetterSender(removalLetterAdapter{letters}))
 	if err != nil {
 		t.Fatal(err)
 	}

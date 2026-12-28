@@ -95,15 +95,9 @@ func TestCharacterRepositoryPersistsAndLoadsCharacter(t *testing.T) {
 		t.Fatalf("FindByID() after update = %#v, want %#v", updated, want)
 	}
 
-	// FindByName & FindByNameForUpdate
 	byName, err := repository.FindByName(ctx, want.Name)
 	if err != nil || byName.ID != want.ID {
 		t.Fatalf("FindByName() error = %v, got %+v", err, byName)
-	}
-
-	byNameUpdate, err := repository.FindByNameForUpdate(ctx, want.Name)
-	if err != nil || byNameUpdate.ID != want.ID {
-		t.Fatalf("FindByNameForUpdate() error = %v, got %+v", err, byNameUpdate)
 	}
 
 	// Profile Operations

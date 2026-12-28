@@ -12,6 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 )
 
 func setupIneligibleCandidates(t *testing.T, f *activeAffiliationFixture, ctx context.Context, gAID, gBID, leaderBID string, count int) []string {
@@ -276,7 +277,7 @@ func TestGuildSuccession_ExceedsLeaveRetryBudget_RetryLimitEnforcedOnRosterChang
 	}
 
 	customRepo := &rosterChangeTriggerRepo{GuildRepository: f.repo}
-	customService, err := guild.NewService(customRepo, guild.WithTransactionProvider(database.NewTransactionProvider(f.db)))
+	customService, err := guild.NewService(customRepo, socialtest.Guild(), guild.WithTransactionProvider(database.NewTransactionProvider(f.db)))
 	if err != nil {
 		t.Fatal(err)
 	}

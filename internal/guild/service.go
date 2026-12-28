@@ -29,10 +29,10 @@ type Service struct {
 	lastDecayDate string
 }
 
+// ErrMissingDependency rejects a service built without one of its dependencies.
+var ErrMissingDependency = errors.New("guild dependency is missing")
+
 func NewService(repo Repository, opts ...ServiceOption) (*Service, error) {
-	if repo == nil {
-		return nil, errors.New("guild repository is nil")
-	}
 	s := &Service{
 		repo: repo,
 		nowFunc: func() time.Time {
@@ -42,8 +42,8 @@ func NewService(repo Repository, opts ...ServiceOption) (*Service, error) {
 	for _, opt := range opts {
 		opt(s)
 	}
-	if s.txProvider == nil {
-		return nil, errors.New("transaction provider is nil")
+	if s.repo == nil || s.txProvider == nil || s.charReader == nil || s.letterSender == nil {
+		return nil, ErrMissingDependency
 	}
 	return s, nil
 }
@@ -129,9 +129,6 @@ func (s *Service) SetFounderMover(move FounderMover) { s.moveFounder = move }
 // tsukuru). The founding and its fee stay committed when the move fails: the
 // founder can still enter the room by navigation, so the move is never retried.
 func (s *Service) Found(ctx context.Context, founderID, name string) (Founding, error) {
-	if s.moveFounder == nil {
-		return Founding{}, errors.New("guild: founder mover is required")
-	}
 	g, _, founder, err := s.Create(ctx, founderID, name)
 	if err != nil {
 		return Founding{}, err

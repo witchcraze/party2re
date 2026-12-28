@@ -20,6 +20,7 @@ import (
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 )
@@ -57,7 +58,7 @@ func (f depotEquipmentFixture) gateway(t *testing.T) http.Handler {
 		playercontext.WithNavigation(observation,
 			playercontext.SceneDefinition{ID: "town", Actions: townActions},
 			playercontext.SceneDefinition{ID: "depot", Parent: "town", Pageable: true, Actions: depotActions}))
-	chars, err := character.NewService(f.core.charRepo, character.WithTransactionProvider(f.core.txProvider), character.WithTransactionRunner(f.core.economy))
+	chars, err := character.NewService(f.core.charRepo, socialtest.Character(), character.WithTransactionProvider(f.core.txProvider), character.WithTransactionRunner(f.core.economy))
 	if err != nil {
 		t.Fatal(err)
 	}

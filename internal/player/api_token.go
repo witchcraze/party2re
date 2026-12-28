@@ -2,20 +2,14 @@ package player
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"time"
 
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 )
 
-var errAPITokensNotConfigured = errors.New("api token repository not configured")
-
 // IssueAPIToken creates the player's personal access token, replacing the one they hold.
 func (s *Service) IssueAPIToken(ctx context.Context, playerID string, expiresAt *time.Time) (coreplayer.APIToken, string, error) {
-	if s.apiTokens == nil {
-		return coreplayer.APIToken{}, "", errAPITokensNotConfigured
-	}
 	if coreplayer.IsReservedPlayerID(playerID) {
 		return coreplayer.APIToken{}, "", coreplayer.ErrPlayerNotFound
 	}
@@ -34,9 +28,6 @@ func (s *Service) IssueAPIToken(ctx context.Context, playerID string, expiresAt 
 
 // GetAPIToken returns the player's token, or ErrAPITokenNotFound when they hold none.
 func (s *Service) GetAPIToken(ctx context.Context, playerID string) (coreplayer.APIToken, error) {
-	if s.apiTokens == nil {
-		return coreplayer.APIToken{}, errAPITokensNotConfigured
-	}
 	if coreplayer.IsReservedPlayerID(playerID) {
 		return coreplayer.APIToken{}, coreplayer.ErrPlayerNotFound
 	}
@@ -45,9 +36,6 @@ func (s *Service) GetAPIToken(ctx context.Context, playerID string) (coreplayer.
 
 // RevokeAPIToken deletes the player's token; holding none is success, so a lost response can be repeated.
 func (s *Service) RevokeAPIToken(ctx context.Context, playerID string) error {
-	if s.apiTokens == nil {
-		return errAPITokensNotConfigured
-	}
 	if coreplayer.IsReservedPlayerID(playerID) {
 		return coreplayer.ErrPlayerNotFound
 	}

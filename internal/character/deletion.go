@@ -21,10 +21,8 @@ func (s *Service) DeleteByPlayerID(ctx context.Context, playerID string, confirm
 		if err := s.repository.DeleteSharedRows(ctx, id); err != nil {
 			return err
 		}
-		for _, hook := range s.cleanupHooks {
-			if err := hook.CleanupCharacters(ctx, id); err != nil {
-				return err
-			}
+		if err := s.cleanup.CleanupCharacters(ctx, id); err != nil {
+			return err
 		}
 		if err := s.repository.LockDeletionLetters(ctx, id); err != nil {
 			return err

@@ -9,6 +9,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/monster"
 	"github.com/witchcraze/party2re/internal/placelog"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 )
 
 type nameLookup func(string) (corecharacter.Character, error)
@@ -32,7 +33,7 @@ func TestSendMonsterRefusesAnUnresolvedRecipientWithoutMovingIt(t *testing.T) {
 	chars.characters["hero"] = corecharacter.Character{ID: "hero", Name: "Hero"}
 	gift := monster.MonsterInstance{ID: "gift", CharacterID: "hero", MonsterID: "slime", CustomName: "gift", Location: monster.LocationBox}
 	monsters.monsters["gift"] = gift
-	svc, err := monster.NewService(chars, monsters, monster.WithTransactionProvider(&mockTxProvider{}), monster.WithCharacterNames(names))
+	svc, err := monster.NewService(chars, monsters, socialtest.Monster(), monster.WithTransactionProvider(&mockTxProvider{}), monster.WithCharacterNames(names))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +72,7 @@ func TestSendMonsterReportsTheLockedRecipientName(t *testing.T) {
 			delete(monsters.monsters, "m0")
 			delete(monsters.monsters, "m1")
 		}
-		svc, err := monster.NewService(chars, monsters, monster.WithTransactionProvider(&mockTxProvider{}), monster.WithCharacterNames(names))
+		svc, err := monster.NewService(chars, monsters, socialtest.Monster(), monster.WithTransactionProvider(&mockTxProvider{}), monster.WithCharacterNames(names))
 		if err != nil {
 			t.Fatal(err)
 		}

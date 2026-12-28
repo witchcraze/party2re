@@ -10,6 +10,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 )
 
 func TestDecayDailyGuildPoints_Integration(t *testing.T) {
@@ -29,7 +30,7 @@ func TestDecayDailyGuildPoints_Integration(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Date(2005, 1, 3, 0, 0, 0, 0, timer.JST)
-	svc, err := guild.NewService(repo, guild.WithClock(func() time.Time { return now.UTC() }), guild.WithTransactionProvider(database.NewTransactionProvider(db)))
+	svc, err := guild.NewService(repo, socialtest.Guild(), guild.WithClock(func() time.Time { return now.UTC() }), guild.WithTransactionProvider(database.NewTransactionProvider(db)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +55,7 @@ func TestDecayDailyGuildPoints_Integration(t *testing.T) {
 
 	// Separate services per call simulate multi-instance SQL contention on guild_point_decay_runs.
 	stress := testutil.RunConcurrentStressTest(t, testutil.GetStressConfig(), func(int, int) error {
-		peer, err := guild.NewService(repo, guild.WithClock(func() time.Time { return now.UTC() }), guild.WithTransactionProvider(database.NewTransactionProvider(db)))
+		peer, err := guild.NewService(repo, socialtest.Guild(), guild.WithClock(func() time.Time { return now.UTC() }), guild.WithTransactionProvider(database.NewTransactionProvider(db)))
 		if err != nil {
 			return err
 		}

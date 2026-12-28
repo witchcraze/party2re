@@ -30,7 +30,7 @@ func TestService_CreateWithOptionsLocksPassiveReferrerWithoutActorGuard(t *testi
 	raw.characters[referrer.ID] = referrer
 	guardErr := errors.New("actor guard must not apply to referral recipient")
 	delivered := 0
-	service, err := NewService(guardedRecipientRepository{mockRepository: raw, err: guardErr},
+	service, err := NewService(guardedRecipientRepository{mockRepository: raw, err: guardErr}, WithStubs,
 		WithTransactionProvider(&mockTransactionProvider{}),
 		WithTransactionRunner(txtest.UnusedRunner{}),
 		WithReferralDelivery(func(context.Context, string, corecharacter.Character) error {

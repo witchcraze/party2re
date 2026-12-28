@@ -10,6 +10,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/guild"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 )
 
 type inactiveInterceptingRepo struct {
@@ -98,7 +99,7 @@ func TestGuildService_DisbandInactiveGuilds_ReactivatedGuildPreserved_RealDB(t *
 	}
 
 	txProvider := database.NewTransactionProvider(db)
-	service, err := guild.NewService(guildRepo, guild.WithTransactionProvider(txProvider))
+	service, err := guild.NewService(guildRepo, socialtest.Guild(), guild.WithTransactionProvider(txProvider))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,7 +192,7 @@ func TestGuildService_DisbandInactiveGuilds_DeterministicInterleaving_RealDB(t *
 	}
 
 	txProvider := database.NewTransactionProvider(db)
-	service, err := guild.NewService(repo, guild.WithTransactionProvider(txProvider))
+	service, err := guild.NewService(repo, socialtest.Guild(), guild.WithTransactionProvider(txProvider))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -292,7 +293,7 @@ func TestGuildService_DisbandInactiveGuilds_ConcurrentRace_RealDB(t *testing.T) 
 	}
 
 	txProvider := database.NewTransactionProvider(db)
-	service, err := guild.NewService(guildRepo, guild.WithTransactionProvider(txProvider))
+	service, err := guild.NewService(guildRepo, socialtest.Guild(), guild.WithTransactionProvider(txProvider))
 	if err != nil {
 		t.Fatal(err)
 	}

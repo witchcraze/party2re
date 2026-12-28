@@ -42,9 +42,7 @@ func NewValkeySessionRepository(client valkey.Client, opts ...ValkeySessionOptio
 		playerPrefix:  DefaultPlayerSessionsKeyPrefix,
 	}
 	for _, opt := range opts {
-		if opt != nil {
-			opt(r)
-		}
+		opt(r)
 	}
 	return r
 }

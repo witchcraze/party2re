@@ -170,20 +170,22 @@ func TestShareCardService(t *testing.T) {
 		}
 	}
 
-	if _, err := (ShareCardService{}).CharacterCard(t.Context(), "hero"); err == nil {
-		t.Error("unconfigured CharacterCard must fail instead of panicking")
-	}
-	if _, err := (ShareCardService{}).HomeCard(t.Context(), "hero"); err == nil {
-		t.Error("unconfigured HomeCard must fail instead of panicking")
-	}
-	missingEquip := service(sources())
-	missingEquip.Equipment = nil
-	if _, err := missingEquip.CharacterCard(t.Context(), "hero"); err == nil {
-		t.Error("CharacterCard with nil Equipment must fail instead of panicking")
-	}
-	missingOwner := service(sources())
-	missingOwner.Profiles = nil
-	if _, err := missingOwner.HomeCard(t.Context(), "hero"); err == nil {
-		t.Error("HomeCard with nil Profiles must fail instead of panicking")
+	for name, drop := range map[string]func(*ShareCardService){
+		"profiles":  func(s *ShareCardService) { s.Profiles = nil },
+		"players":   func(s *ShareCardService) { s.Players = nil },
+		"equipment": func(s *ShareCardService) { s.Equipment = nil },
+		"presence":  func(s *ShareCardService) { s.Presence = nil },
+		"activity":  func(s *ShareCardService) { s.Activity = nil },
+		"homes":     func(s *ShareCardService) { s.Homes = nil },
+		"members":   func(s *ShareCardService) { s.Members = nil },
+	} {
+		missing := service(sources())
+		if _, err := NewShareCardService(missing); err != nil {
+			t.Fatal(err)
+		}
+		drop(&missing)
+		if _, err := NewShareCardService(missing); !errors.Is(err, ErrMissingDependency) {
+			t.Errorf("without %s: err = %v", name, err)
+		}
 	}
 }

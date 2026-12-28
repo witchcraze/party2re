@@ -155,7 +155,7 @@ func TestChangeJob_Integration_RevalidateJobMemoryUnderLock(t *testing.T) {
 			}
 
 			svcExchange, err := job.NewService(
-				jobRepo,
+				jobRepo, job.WithStubs,
 				job.WithCharacterRepository(charRepo),
 				job.WithInventoryRepository(invRepo),
 				job.WithEconomy(ecoSvcExchange),
@@ -189,7 +189,7 @@ func TestChangeJob_Integration_RevalidateJobMemoryUnderLock(t *testing.T) {
 			}
 
 			svcChange, err := job.NewService(
-				jobRepo,
+				jobRepo, job.WithStubs,
 				job.WithCharacterRepository(interceptingChar),
 				job.WithInventoryRepository(invRepo),
 				job.WithEconomy(ecoSvcChange),
@@ -436,7 +436,7 @@ func TestChangeJob_Integration_RevalidatePrerequisitesUnderLock(t *testing.T) {
 			mutationDone := make(chan struct{})
 
 			svcA, err := job.NewService(
-				jobRepo,
+				jobRepo, job.WithStubs,
 				job.WithCharacterRepository(&interceptorCharRepo{
 					inner: charRepo,
 					onFindByID: func() {
@@ -455,7 +455,7 @@ func TestChangeJob_Integration_RevalidatePrerequisitesUnderLock(t *testing.T) {
 				t.Fatal(err)
 			}
 			svcB, err := job.NewService(
-				jobRepo,
+				jobRepo, job.WithStubs,
 				job.WithCharacterRepository(charRepo),
 				job.WithInventoryRepository(invRepo),
 				job.WithEconomy(ecoSvc),
@@ -550,7 +550,7 @@ func TestChangeJob_Integration_RevalidatePrerequisitesUnderLock(t *testing.T) {
 		mutationDone := make(chan struct{})
 
 		svcA, err := job.NewService(
-			jobRepo,
+			jobRepo, job.WithStubs,
 			job.WithCharacterRepository(&interceptorCharRepo{
 				inner: charRepo,
 				onFindByID: func() {
@@ -643,7 +643,7 @@ func TestChangeJob_Integration_RevalidatePrerequisitesUnderLock(t *testing.T) {
 		mutationDone := make(chan struct{})
 
 		svcA, err := job.NewService(
-			jobRepo,
+			jobRepo, job.WithStubs,
 			job.WithCharacterRepository(&interceptorCharRepo{
 				inner: charRepo,
 				onFindByID: func() {
@@ -663,7 +663,7 @@ func TestChangeJob_Integration_RevalidatePrerequisitesUnderLock(t *testing.T) {
 			t.Fatal(err)
 		}
 		svcB, err := job.NewService(
-			jobRepo,
+			jobRepo, job.WithStubs,
 			job.WithCharacterRepository(charRepo),
 			job.WithInventoryRepository(invRepo),
 			job.WithEquipmentRepository(equipRepo),
@@ -759,7 +759,7 @@ func TestChangeJob_Integration_RevalidatePrerequisitesUnderLock(t *testing.T) {
 			t, "ArmorConsumeOK", "job-01", "job-04", "", []coreitem.Instance{armor}, true,
 		)
 		svc, err := job.NewService(
-			jobRepo,
+			jobRepo, job.WithStubs,
 			job.WithCharacterRepository(charRepo),
 			job.WithInventoryRepository(invRepo),
 			job.WithEquipmentRepository(equipRepo),
@@ -828,7 +828,7 @@ func TestChangeJob_Integration_ConcurrentItemContentionStress(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc, err := job.NewService(
-		jobRepo,
+		jobRepo, job.WithStubs,
 		job.WithCharacterRepository(charRepo),
 		job.WithInventoryRepository(invRepo),
 		job.WithEconomy(ecoSvc),

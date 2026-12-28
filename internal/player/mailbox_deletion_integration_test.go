@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -165,7 +166,7 @@ func TestCharacterDeletionRacingLetterDelivery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	chars, err := character.NewService(charRepo, character.WithTransactionProvider(database.NewTransactionProvider(db)), character.WithTransactionRunner(txtest.UnusedRunner{}))
+	chars, err := character.NewService(charRepo, socialtest.Character(), character.WithTransactionProvider(database.NewTransactionProvider(db)), character.WithTransactionRunner(txtest.UnusedRunner{}))
 	if err != nil {
 		t.Fatal(err)
 	}

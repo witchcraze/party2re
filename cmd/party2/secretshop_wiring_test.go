@@ -13,6 +13,8 @@ import (
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/secretshop"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func TestSecretShopProductionHelperWiring(t *testing.T) {
@@ -117,7 +119,7 @@ func (r *secretShopFailingQuests) List(ctx context.Context) ([]helperquest.Quest
 func TestSecretShopHelperAdapterError(t *testing.T) {
 	failure := errors.New("helper read failed")
 	quests := &secretShopFailingQuests{err: failure}
-	helper := helperquest.NewService(quests, nil, nil, nil)
+	helper := socialtest.NewHelperQuest(t, quests, socialtest.Characters{}, socialtest.Guilds{}, txtest.Passthrough{})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	ids, err := (secretShopHelperAdapter{helper: helper}).GetActiveHelperItemIDs(ctx)

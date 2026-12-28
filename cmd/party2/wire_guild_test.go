@@ -18,6 +18,7 @@ import (
 	"github.com/witchcraze/party2re/internal/scheduling"
 	"github.com/witchcraze/party2re/internal/testutil/contesttest"
 	"github.com/witchcraze/party2re/internal/testutil/lotterytest"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -139,7 +140,7 @@ func (m *threadSafeGuildSchedRepo) Save(_ context.Context, a core_scheduling.Sch
 
 func TestWireGuildSchedules_PropagatesStartupErrors(t *testing.T) {
 	now := time.Date(2026, 12, 2, 6, 0, 0, 0, time.UTC)
-	svc, err := guild.NewService(&wireGuildRepoStub{}, guild.WithClock(func() time.Time { return now }), guild.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := guild.NewService(&wireGuildRepoStub{}, socialtest.Guild(), guild.WithClock(func() time.Time { return now }), guild.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,7 +214,7 @@ func TestGuildPeriodicReconciliationWired(t *testing.T) {
 	now := time.Date(2026, 12, 2, 6, 0, 0, 0, time.UTC)
 	wantNext := timer.NextMidnightJST(now)
 	repo := &wireGuildRepoStub{}
-	svc, err := guild.NewService(repo, guild.WithClock(func() time.Time { return now }), guild.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := guild.NewService(repo, socialtest.Guild(), guild.WithClock(func() time.Time { return now }), guild.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

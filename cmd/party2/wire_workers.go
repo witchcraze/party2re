@@ -63,13 +63,19 @@ func registerInactivityExpiry(core *coreServices, soc *socServices, retention ti
 }
 
 func registerRankingWorker(soc *socServices) error {
-	weekly := ranking.NewRotateWeeklyHandler(soc.ranking, soc.sched)
+	weekly, err := ranking.NewRotateWeeklyHandler(soc.ranking, soc.sched)
+	if err != nil {
+		return err
+	}
 	if err := weekly.Reconcile(context.Background()); err != nil {
 		return err
 	}
 	soc.worker.RegisterHandler(ranking.RankingActionTypeRotateWeekly, weekly)
 	soc.worker.RegisterReconciler(ranking.RankingActionTypeRotateWeekly, weekly.Reconcile)
-	daily := ranking.NewRefreshHandler(soc.ranking, ranking.WithRefreshScheduler(soc.sched))
+	daily, err := ranking.NewRefreshHandler(soc.ranking, soc.sched)
+	if err != nil {
+		return err
+	}
 	if err := daily.Reconcile(context.Background()); err != nil {
 		return err
 	}
@@ -90,7 +96,10 @@ func registerLotteryWorker(soc *socServices, lotteryService *lottery.Service) er
 }
 
 func registerGuildWorker(soc *socServices) error {
-	inactivity := guild.NewInactivityCheckHandler(soc.guild, guild.WithScheduler(soc.sched))
+	inactivity, err := guild.NewInactivityCheckHandler(soc.guild, soc.sched)
+	if err != nil {
+		return err
+	}
 	if err := inactivity.Reconcile(context.Background()); err != nil {
 		return err
 	}

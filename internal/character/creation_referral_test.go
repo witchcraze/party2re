@@ -16,7 +16,7 @@ func TestCreateReferralUsesCreationTransaction(t *testing.T) {
 			repo.characters["referrer"] = corecharacter.Character{ID: "referrer", PlayerID: "player-1"}
 			type txKey struct{}
 			calls := 0
-			service, err := NewService(repo,
+			service, err := NewService(repo, WithStubs,
 				WithTransactionProvider(&mockTransactionProvider{fn: func(ctx context.Context, fn func(context.Context) error) error {
 					return fn(context.WithValue(ctx, txKey{}, true))
 				}}),
@@ -49,27 +49,21 @@ func TestCreateReferralUsesCreationTransaction(t *testing.T) {
 
 func TestCreateReferralErrors(t *testing.T) {
 	failure := errors.New("referral failure")
-	for _, stage := range []string{"lookup", "delivery", "unconfigured"} {
+	for _, stage := range []string{"lookup", "delivery"} {
 		t.Run(stage, func(t *testing.T) {
 			repo := newMockRepository()
 			repo.characters["referrer"] = corecharacter.Character{ID: "referrer"}
 			if stage == "lookup" {
 				repo.err = failure
 			}
-			opts := []Option{WithTransactionProvider(&mockTransactionProvider{}), WithTransactionRunner(txtest.UnusedRunner{})}
-			if stage != "unconfigured" {
-				opts = append(opts, WithReferralDelivery(func(context.Context, string, corecharacter.Character) error { return failure }))
-			}
-			service, err := NewService(repo, opts...)
+			service, err := NewService(repo, WithStubs, WithTransactionProvider(&mockTransactionProvider{}), WithTransactionRunner(txtest.UnusedRunner{}),
+				WithReferralDelivery(func(context.Context, string, corecharacter.Character) error { return failure }))
 			if err != nil {
 				t.Fatal(err)
 			}
 			created, err := service.CreateWithOptions(context.Background(), "player-1", "Hero", CreationOptions{JobID: "job-01", Gender: "m", ReferrerCharacterID: "referrer"})
-			if err == nil || created.ID != "" {
+			if !errors.Is(err, failure) || created.ID != "" {
 				t.Fatalf("created=%+v err=%v", created, err)
-			}
-			if (stage == "lookup" || stage == "delivery") && !errors.Is(err, failure) {
-				t.Fatalf("lost referral error: %v", err)
 			}
 		})
 	}

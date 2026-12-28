@@ -18,6 +18,7 @@ import (
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
@@ -163,7 +164,7 @@ func TestDepotStackWithdrawRollbackAndConcurrent_Integration(t *testing.T) {
 	txProvider := database.NewTransactionProvider(db)
 
 	inductor := &depotLegendInductor{err: errors.New("stack withdraw rollback")}
-	colSvc, err := collection.NewService(colRepo, 180, 1)
+	colSvc, err := collection.NewService(colRepo, 180, 1, socialtest.Collection())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -328,7 +329,7 @@ func TestDepotIntegration_MandatoryInductionRollback(t *testing.T) {
 	txProvider := database.NewTransactionProvider(db)
 
 	inductor := &depotLegendInductor{err: errors.New("mandatory depot legend failure")}
-	colSvc, err := collection.NewService(colRepo, 180, 1)
+	colSvc, err := collection.NewService(colRepo, 180, 1, socialtest.Collection())
 	if err != nil {
 		t.Fatal(err)
 	}

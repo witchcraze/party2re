@@ -12,6 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/shop"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
@@ -29,7 +30,7 @@ func TestShopIntegrationPurchaseAndSell(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	charService, err := character.NewService(charRepo, character.WithTransactionProvider(database.NewTransactionProvider(db)), character.WithTransactionRunner(txtest.UnusedRunner{}))
+	charService, err := character.NewService(charRepo, socialtest.Character(), character.WithTransactionProvider(database.NewTransactionProvider(db)), character.WithTransactionRunner(txtest.UnusedRunner{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -288,7 +289,7 @@ func TestShopIntegration_MandatoryInductionRollback(t *testing.T) {
 	txProvider := database.NewTransactionProvider(db)
 
 	inductor := &shopLegendInductor{err: errors.New("mandatory shop legend failure")}
-	colSvc, err := collection.NewService(colRepo, 180, 1)
+	colSvc, err := collection.NewService(colRepo, 180, 1, socialtest.Collection())
 	if err != nil {
 		t.Fatal(err)
 	}

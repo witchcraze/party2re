@@ -168,14 +168,6 @@ func (r *CharacterRepository) FindByName(ctx context.Context, name string) (core
 	`, name))
 }
 
-func (r *CharacterRepository) FindByNameForUpdate(ctx context.Context, name string) (corecharacter.Character, error) {
-	return scanCharacterRow(ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `
-		SELECT `+characterColumns+`
-		FROM characters
-		WHERE name = ? FOR UPDATE
-	`, name))
-}
-
 func (r *CharacterRepository) findByIDWithQuery(ctx context.Context, id string, query string) (corecharacter.Character, error) {
 	return scanCharacterRow(ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, query, id))
 }

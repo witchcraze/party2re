@@ -14,6 +14,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 )
 
 type mockCollectionRepo struct {
@@ -34,7 +35,7 @@ func (discoveryOrderRepo) GetItemCollection(context.Context, string, string) ([]
 }
 
 func TestItemCollectionOrdersByCatalogNumber(t *testing.T) {
-	svc, err := collection.NewService(discoveryOrderRepo{}, 0, 0)
+	svc, err := collection.NewService(discoveryOrderRepo{}, 0, 0, socialtest.Collection())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -249,7 +250,7 @@ func TestCollectionService_Defaults(t *testing.T) {
 	}
 
 	// 0 or negative thresholds fall back to canonical defaults (180 monsters, 141 items)
-	svc, err := collection.NewService(repo, 0, 0)
+	svc, err := collection.NewService(repo, 0, 0, socialtest.Collection())
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
@@ -279,7 +280,7 @@ func TestCollectionService_MonsterBook(t *testing.T) {
 		completions: make(map[string]bool),
 	}
 
-	svc, err := collection.NewService(repo, 10, 10)
+	svc, err := collection.NewService(repo, 10, 10, socialtest.Collection())
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
@@ -334,7 +335,7 @@ func TestCollectionService_MonsterBook(t *testing.T) {
 func TestCollectionService_CompletionNewsFailureFailsTheDefeat(t *testing.T) {
 	repo := &mockCollectionRepo{completions: make(map[string]bool)}
 	errNews := errors.New("news unavailable")
-	svc, err := collection.NewService(repo, 1, 0, collection.WithNewsPublisher(func(context.Context, string, string) error { return errNews }), collection.WithCharacterRepository(namedCharacters))
+	svc, err := collection.NewService(repo, 1, 0, socialtest.Collection(), collection.WithNewsPublisher(func(context.Context, string, string) error { return errNews }), collection.WithCharacterRepository(namedCharacters))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -352,7 +353,7 @@ func (r failingCharRepo) FindByID(context.Context, string) (corecharacter.Charac
 func TestCollectionService_NameLookupFailureFailsTheDefeatWithoutNews(t *testing.T) {
 	errLookup := errors.New("character unavailable")
 	pub := &mockNewsPublisher{}
-	svc, err := collection.NewService(&mockCollectionRepo{completions: make(map[string]bool)}, 1, 0,
+	svc, err := collection.NewService(&mockCollectionRepo{completions: make(map[string]bool)}, 1, 0, socialtest.Collection(),
 		collection.WithNewsPublisher(pub.PublishNews), collection.WithCharacterRepository(failingCharRepo{errLookup}))
 	if err != nil {
 		t.Fatal(err)
@@ -363,9 +364,19 @@ func TestCollectionService_NameLookupFailureFailsTheDefeatWithoutNews(t *testing
 	}
 }
 
-func TestNewService_NewsRequiresCharacterRepository(t *testing.T) {
-	if _, err := collection.NewService(&mockCollectionRepo{}, 1, 0, collection.WithNewsPublisher((&mockNewsPublisher{}).PublishNews)); err == nil {
-		t.Fatal("a news publisher without a character repository must be rejected")
+func TestNewServiceRequiresDependencies(t *testing.T) {
+	for name, drop := range map[string]collection.Option{
+		"":                 func(*collection.Service) {},
+		"characters":       collection.WithCharacterRepository(nil),
+		"item definitions": collection.WithItemDefinitionProvider(nil),
+	} {
+		_, err := collection.NewService(&mockCollectionRepo{}, 1, 0, socialtest.Collection(), drop)
+		if want := name != ""; errors.Is(err, collection.ErrMissingDependency) != want || !want && err != nil {
+			t.Errorf("without %q: err = %v", name, err)
+		}
+	}
+	if _, err := collection.NewService(nil, 1, 0, socialtest.Collection()); !errors.Is(err, collection.ErrMissingDependency) {
+		t.Errorf("without repository: err = %v", err)
 	}
 }
 
@@ -388,7 +399,7 @@ func TestCollectionService_MonsterBookCompletionNews(t *testing.T) {
 	svc, err := collection.NewService(
 		repo,
 		2,
-		141,
+		141, socialtest.Collection(),
 		collection.WithNewsPublisher(pub.PublishNews),
 		collection.WithCharacterRepository(charRepo),
 		collection.WithLegendInductor(legend),
@@ -477,7 +488,7 @@ func TestCollectionService_ItemCollectionCompletionNews(t *testing.T) {
 	svc, err := collection.NewService(
 		repo,
 		180,
-		2,
+		2, socialtest.Collection(),
 		collection.WithNewsPublisher(pub.PublishNews),
 		collection.WithCharacterRepository(charRepo),
 		collection.WithLegendInductor(legend),
@@ -532,7 +543,7 @@ func TestCollectionService_WeaponAndArmorDefaults(t *testing.T) {
 		items:       make(map[string]collection.ItemCollectionEntry),
 		completions: make(map[string]bool),
 	}
-	svc, err := collection.NewService(repo, 0, 0)
+	svc, err := collection.NewService(repo, 0, 0, socialtest.Collection())
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
@@ -571,7 +582,7 @@ func TestCollectionService_WeaponCollectionCompletionNews(t *testing.T) {
 	svc, err := collection.NewService(
 		repo,
 		180,
-		141,
+		141, socialtest.Collection(),
 		collection.WithTotalWeapons(2),
 		collection.WithNewsPublisher(pub.PublishNews),
 		collection.WithCharacterRepository(charRepo),
@@ -638,7 +649,7 @@ func TestCollectionService_ArmorCollectionCompletionNews(t *testing.T) {
 	svc, err := collection.NewService(
 		repo,
 		180,
-		141,
+		141, socialtest.Collection(),
 		collection.WithTotalArmors(2),
 		collection.WithNewsPublisher(pub.PublishNews),
 		collection.WithCharacterRepository(charRepo),
@@ -693,7 +704,7 @@ func TestCollectionService_ValidationAndClamping(t *testing.T) {
 		items:       make(map[string]collection.ItemCollectionEntry),
 		completions: make(map[string]bool),
 	}
-	svc, err := collection.NewService(repo, 1, 1, collection.WithTotalWeapons(1), collection.WithTotalArmors(1))
+	svc, err := collection.NewService(repo, 1, 1, socialtest.Collection(), collection.WithTotalWeapons(1), collection.WithTotalArmors(1))
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
@@ -724,7 +735,7 @@ func TestCollectionService_WeaponAndArmorDiscoveriesDoNotTriggerItemCompletion(t
 	svc, err := collection.NewService(
 		repo,
 		collection.DefaultTotalMonsters,
-		collection.DefaultTotalItems,
+		collection.DefaultTotalItems, socialtest.Collection(),
 		collection.WithNewsPublisher(pub.PublishNews),
 		collection.WithCharacterRepository(charRepo),
 		collection.WithLegendInductor(legend),
@@ -861,7 +872,7 @@ func TestCollectionService_GetItemCollection_DefaultsToItemCategory(t *testing.T
 		items:       make(map[string]collection.ItemCollectionEntry),
 		completions: make(map[string]bool),
 	}
-	svc, err := collection.NewService(repo, 180, 10)
+	svc, err := collection.NewService(repo, 180, 10, socialtest.Collection())
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
@@ -927,7 +938,7 @@ func TestCollectionService_RecordMonsterDefeat_CalculatesStrongAndDerivesIcon(t 
 		monsters:    make(map[string]collection.MonsterBookEntry),
 		completions: make(map[string]bool),
 	}
-	svc, err := collection.NewService(repo, 180, 10)
+	svc, err := collection.NewService(repo, 180, 10, socialtest.Collection())
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
@@ -971,8 +982,8 @@ func TestCollectionService_CategorySeparation(t *testing.T) {
 
 	svc, err := collection.NewService(
 		repo,
-		10, // totalMonsters
-		10, // totalItems
+		10,                          // totalMonsters
+		10, socialtest.Collection(), // totalItems
 		collection.WithTotalWeapons(10),
 		collection.WithTotalArmors(10),
 	)
@@ -1052,7 +1063,7 @@ func TestCollectionService_OffHandAndAccessoryRecordUnderItemCategory(t *testing
 		items:       make(map[string]collection.ItemCollectionEntry),
 		completions: make(map[string]bool),
 	}
-	svc, err := collection.NewService(repo, 180, 141)
+	svc, err := collection.NewService(repo, 180, 141, socialtest.Collection())
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
@@ -1087,7 +1098,7 @@ func TestCollectionService_RecordMonsterDefeat_DeduplicatesSpecies(t *testing.T)
 		monsters:    make(map[string]collection.MonsterBookEntry),
 		completions: make(map[string]bool),
 	}
-	svc, err := collection.NewService(repo, 2, 10)
+	svc, err := collection.NewService(repo, 2, 10, socialtest.Collection())
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
@@ -1157,7 +1168,7 @@ func TestCollectionService_RecordMonsterDefeat_HatchSeparatesDiscoveries(t *test
 		monsters:    make(map[string]collection.MonsterBookEntry),
 		completions: make(map[string]bool),
 	}
-	svc, err := collection.NewService(repo, 2, 10)
+	svc, err := collection.NewService(repo, 2, 10, socialtest.Collection())
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}

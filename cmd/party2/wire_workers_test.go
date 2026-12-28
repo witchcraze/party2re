@@ -28,6 +28,7 @@ import (
 	"github.com/witchcraze/party2re/internal/scheduling"
 	"github.com/witchcraze/party2re/internal/testutil/contesttest"
 	"github.com/witchcraze/party2re/internal/testutil/lotterytest"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -122,7 +123,7 @@ func TestRegisterWorkers_StartupOrderAndErrorStopping(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		guildSvc, err := guild.NewService(&wireGuildRepoStub{}, guild.WithClock(func() time.Time { return now }), guild.WithTransactionProvider(txtest.Passthrough{}))
+		guildSvc, err := guild.NewService(&wireGuildRepoStub{}, socialtest.Guild(), guild.WithClock(func() time.Time { return now }), guild.WithTransactionProvider(txtest.Passthrough{}))
 		if err != nil {
 			t.Fatal(err)
 		}

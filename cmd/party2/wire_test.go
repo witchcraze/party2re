@@ -32,6 +32,7 @@ import (
 	"github.com/witchcraze/party2re/internal/tavern"
 	"github.com/witchcraze/party2re/internal/testutil"
 	"github.com/witchcraze/party2re/internal/testutil/contesttest"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
@@ -906,7 +907,7 @@ func TestMonsterTamerAdapter(t *testing.T) {
 	}
 	charRepo := &wireMockCharRepo{char: char}
 	monRepo := &wireMockMonsterRepo{monsters: make(map[string]monster.MonsterInstance)}
-	svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := monster.NewService(charRepo, monRepo, socialtest.Monster(), monster.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -940,7 +941,7 @@ func TestTameMonster_ProductionSpeciesCatalog(t *testing.T) {
 	char := corecharacter.Character{ID: "char-catalog-1", Name: "TamerHero", JobLevel: 1}
 	charRepo := &wireMockCharRepo{char: char}
 	monRepo := &wireMockMonsterRepo{monsters: make(map[string]monster.MonsterInstance)}
-	svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := monster.NewService(charRepo, monRepo, socialtest.Monster(), monster.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -179,10 +179,10 @@ func TestCompleteQuest_WeaponTurnInAndRewardFromDepot(t *testing.T) {
 	depotRepo := newMockDepotRepo()
 	_ = depotRepo.Save(ctx, dep)
 
-	svc := helperquest.NewService(
+	svc := helperquest.NewTestService(t,
 		questRepo,
 		charRepo,
-		nil,
+		helperquest.NoGuilds{},
 		&mockTxProvider{},
 		helperquest.WithMonsterLookup(testutil.MonsterNameLookup(t)), helperquest.WithDepotRepository(depotRepo),
 	)
@@ -242,10 +242,10 @@ func TestCompleteQuest_ItemTurnInAndRewardFromDepot(t *testing.T) {
 	depotRepo := newMockDepotRepo()
 	_ = depotRepo.Save(ctx, dep)
 
-	svc := helperquest.NewService(
+	svc := helperquest.NewTestService(t,
 		questRepo,
 		charRepo,
-		nil,
+		helperquest.NoGuilds{},
 		&mockTxProvider{},
 		helperquest.WithMonsterLookup(testutil.MonsterNameLookup(t)), helperquest.WithDepotRepository(depotRepo),
 	)
@@ -310,10 +310,10 @@ func TestCompleteQuest_MonsterTurnInFromRanch(t *testing.T) {
 		monsterID:   "monster-001",
 	}
 
-	svc := helperquest.NewService(
+	svc := helperquest.NewTestService(t,
 		questRepo,
 		charRepo,
-		nil,
+		helperquest.NoGuilds{},
 		&mockTxProvider{},
 		helperquest.WithMonsterLookup(testutil.MonsterNameLookup(t)), helperquest.WithDepotRepository(depotRepo),
 		helperquest.WithFarmRepository(farmRepo),
@@ -382,10 +382,10 @@ func TestCompleteQuest_MonsterTurnIn_IgnoresHomePets(t *testing.T) {
 		isAtHome:    true,
 	}
 
-	svc := helperquest.NewService(
+	svc := helperquest.NewTestService(t,
 		questRepo,
 		charRepo,
-		nil,
+		helperquest.NoGuilds{},
 		&mockTxProvider{},
 		helperquest.WithMonsterLookup(testutil.MonsterNameLookup(t)), helperquest.WithDepotRepository(depotRepo),
 		helperquest.WithFarmRepository(farmRepo),
@@ -439,10 +439,10 @@ func TestCompleteQuest_DepotFullDeliversReward(t *testing.T) {
 	}
 
 	txProvider := &mockTxProvider{}
-	svc := helperquest.NewService(
+	svc := helperquest.NewTestService(t,
 		questRepo,
 		charRepo,
-		nil,
+		helperquest.NoGuilds{},
 		txProvider,
 		helperquest.WithMonsterLookup(testutil.MonsterNameLookup(t)), helperquest.WithDepotRepository(depotRepo),
 		helperquest.WithFarmRepository(farmRepo),
@@ -487,10 +487,10 @@ func TestCompleteQuest_InsufficientDepotItems(t *testing.T) {
 	depotRepo := newMockDepotRepo()
 	_ = depotRepo.Save(ctx, dep)
 
-	svc := helperquest.NewService(
+	svc := helperquest.NewTestService(t,
 		questRepo,
 		charRepo,
-		nil,
+		helperquest.NoGuilds{},
 		&mockTxProvider{},
 		helperquest.WithMonsterLookup(testutil.MonsterNameLookup(t)), helperquest.WithDepotRepository(depotRepo),
 	)
@@ -534,10 +534,10 @@ func TestCompleteQuest_InsufficientFarmMonsters(t *testing.T) {
 		monsterID:   "monster-001",
 	}
 
-	svc := helperquest.NewService(
+	svc := helperquest.NewTestService(t,
 		questRepo,
 		charRepo,
-		nil,
+		helperquest.NoGuilds{},
 		&mockTxProvider{},
 		helperquest.WithMonsterLookup(testutil.MonsterNameLookup(t)), helperquest.WithDepotRepository(depotRepo),
 		helperquest.WithFarmRepository(farmRepo),
@@ -561,84 +561,6 @@ func TestCompleteQuest_InsufficientFarmMonsters(t *testing.T) {
 	}
 }
 
-func TestCompleteQuest_NilDepotRepo_ReturnsError(t *testing.T) {
-	ctx := context.Background()
-	now := time.Date(2026, 9, 17, 12, 0, 0, 0, time.UTC)
-
-	questRepo := newMockQuestRepo()
-	charRepo := &mockCharRepo{
-		characters: map[string]corecharacter.Character{
-			"char-1": {ID: "char-1", Name: "Hero", HelpCount: 0},
-		},
-	}
-
-	// No depot repo configured
-	svc := helperquest.NewService(
-		questRepo,
-		charRepo,
-		nil,
-		&mockTxProvider{},
-	)
-
-	quest := helperquest.Quest{
-		ID:            "q-no-depot",
-		Title:         "旅立ちの支度にその3",
-		Kind:          helperquest.KindWeapon,
-		TargetID:      "weapon-01",
-		RequiredCount: 1,
-		RewardItemID:  "item-128",
-		ExpiresAt:     now.Add(24 * time.Hour),
-		CreatedAt:     now,
-	}
-	_ = questRepo.Save(ctx, quest)
-
-	_, err := svc.CompleteQuest(ctx, "char-1", "q-no-depot", now)
-	if err == nil {
-		t.Fatal("expected error when depot repo is nil, got nil")
-	}
-}
-
-func TestCompleteQuest_MonsterQuest_NilFarmRepo_ReturnsError(t *testing.T) {
-	ctx := context.Background()
-	now := time.Date(2026, 9, 17, 12, 0, 0, 0, time.UTC)
-
-	questRepo := newMockQuestRepo()
-	charRepo := &mockCharRepo{
-		characters: map[string]corecharacter.Character{
-			"char-1": {ID: "char-1", Name: "Hero", HelpCount: 0},
-		},
-	}
-	dep, _ := depot.NewDepotWithCapacity("char-1", 5, 0, 0)
-	depotRepo := newMockDepotRepo()
-	_ = depotRepo.Save(ctx, dep)
-
-	// No farm repo configured
-	svc := helperquest.NewService(
-		questRepo,
-		charRepo,
-		nil,
-		&mockTxProvider{},
-		helperquest.WithMonsterLookup(testutil.MonsterNameLookup(t)), helperquest.WithDepotRepository(depotRepo),
-	)
-
-	quest := helperquest.Quest{
-		ID:            "q-no-farm",
-		Title:         "愛らしくて一目ぼれその5",
-		Kind:          helperquest.KindMonster,
-		TargetID:      "monster-001",
-		RequiredCount: 1,
-		RewardItemID:  "item-128",
-		ExpiresAt:     now.Add(24 * time.Hour),
-		CreatedAt:     now,
-	}
-	_ = questRepo.Save(ctx, quest)
-
-	_, err := svc.CompleteQuest(ctx, "char-1", "q-no-farm", now)
-	if err == nil {
-		t.Fatal("expected error when farm repo is nil for monster quest, got nil")
-	}
-}
-
 func TestCompleteQuest_ReplacementQuestSaveErrorPropagates(t *testing.T) {
 	ctx := context.Background()
 	now := time.Date(2026, 9, 17, 12, 0, 0, 0, time.UTC)
@@ -656,10 +578,10 @@ func TestCompleteQuest_ReplacementQuestSaveErrorPropagates(t *testing.T) {
 	_ = depotRepo.Save(ctx, dep)
 
 	txProvider := &mockTxProvider{}
-	svc := helperquest.NewService(
+	svc := helperquest.NewTestService(t,
 		questRepo,
 		charRepo,
-		nil,
+		helperquest.NoGuilds{},
 		txProvider,
 		helperquest.WithMonsterLookup(testutil.MonsterNameLookup(t)), helperquest.WithDepotRepository(depotRepo),
 	)
@@ -737,7 +659,7 @@ func TestCompleteQuest_GuildQuestUnaffiliatedRejected(t *testing.T) {
 		guildPoints: make(map[string]int),
 	}
 	txProvider := &mockTxProvider{}
-	svc := helperquest.NewService(
+	svc := helperquest.NewTestService(t,
 		questRepo,
 		charRepo,
 		guildRepo,
@@ -794,7 +716,7 @@ func TestCompleteQuest_GuildQuestFindGuildErrorPropagates(t *testing.T) {
 		findErr: expectedErr,
 	}
 	txProvider := &mockTxProvider{}
-	svc := helperquest.NewService(
+	svc := helperquest.NewTestService(t,
 		questRepo,
 		charRepo,
 		guildRepo,
@@ -846,7 +768,7 @@ func TestCompleteQuest_GuildQuestAddPointsErrorRollsBack(t *testing.T) {
 		addErr:    expectedErr,
 	}
 	txProvider := &mockTxProvider{}
-	svc := helperquest.NewService(
+	svc := helperquest.NewTestService(t,
 		questRepo,
 		charRepo,
 		guildRepo,
@@ -897,7 +819,7 @@ func TestCompleteQuest_GuildQuestSuccessAwardsPoints(t *testing.T) {
 		guildPoints: make(map[string]int),
 	}
 	txProvider := &mockTxProvider{}
-	svc := helperquest.NewService(
+	svc := helperquest.NewTestService(t,
 		questRepo,
 		charRepo,
 		guildRepo,

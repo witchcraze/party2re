@@ -92,7 +92,7 @@ func TestFutureMemoryUnmasteredSPDatabaseRoundTripAndRollback(t *testing.T) {
 		if fail {
 			repo = failAfterJobPointsSave{Repository: jobs, err: sentinel}
 		}
-		svc, err := job.NewService(repo, job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner), job.WithFutureMemoryRepository(memories))
+		svc, err := job.NewService(repo, job.WithStubs, job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner), job.WithFutureMemoryRepository(memories))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -157,7 +157,7 @@ func TestChangeJobRecordsPresenceAcrossDatabaseReload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc, err := job.NewService(jobs, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner))
+	svc, err := job.NewService(jobs, job.WithStubs, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -274,7 +274,7 @@ func TestJobMasteryDatabaseProjectionRegression(t *testing.T) {
 
 	// 4. Construct service and verify GetJobMastery projection
 	svc, err := job.NewService(
-		jobs,
+		jobs, job.WithStubs,
 		job.WithCharacterRepository(chars),
 	)
 	if err != nil {
@@ -399,7 +399,7 @@ func TestExchangeJobUnmasteredSPDatabaseRoundTripAndRollback(t *testing.T) {
 
 		failErr := errors.New("simulated save error")
 		failRepo := failAfterJobPointsSave{Repository: jobs, err: failErr}
-		svc, err := job.NewService(failRepo, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner))
+		svc, err := job.NewService(failRepo, job.WithStubs, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -459,7 +459,7 @@ func TestExchangeJobUnmasteredSPDatabaseRoundTripAndRollback(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		svc, err := job.NewService(jobs, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner))
+		svc, err := job.NewService(jobs, job.WithStubs, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -563,7 +563,7 @@ func TestMasteredJobDepartureAndFutureSaveRefreshRetainedSPDatabaseRoundTrip(t *
 		t.Fatal(err)
 	}
 	svc, err := job.NewService(
-		jobs,
+		jobs, job.WithStubs,
 		job.WithCatalog(catalog),
 		job.WithCharacterRepository(chars),
 		job.WithInventoryRepository(inventories),

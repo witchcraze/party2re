@@ -11,7 +11,9 @@ import (
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/rescue"
+	"github.com/witchcraze/party2re/internal/testutil"
 	"github.com/witchcraze/party2re/internal/testutil/pvptest"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -50,7 +52,7 @@ func TestPvPRecoveryClearsContextAndRescueActivity(t *testing.T) {
 	}
 	activities := playercontext.ActivityHub{Sources: playercontext.ActivitySources{service}}
 	state := pvpRecoveryRescueState{}
-	rescues := rescue.NewService(state, chars, state, nil, state)
+	rescues := testutil.Must(rescue.NewService(state, chars, state, timertest.NewMemoryService(), state))
 	rescues.SetActivityReader(activities)
 	facts, err := activities.ReadAll(ctx, "owner", "hero")
 	if err != nil || len(facts) != 1 || facts[0].Phase != "recovery_pending" || !slices.Equal(facts[0].Actions, []string{"pvp_leave"}) {

@@ -2,7 +2,6 @@ package job
 
 import (
 	"context"
-	"errors"
 )
 
 const (
@@ -59,9 +58,6 @@ func CalculateMasteryPercentage(masteredCount, learningCount, totalJobs int) int
 
 // GetJobMastery returns the character's mastery progress across all 87 catalog jobs.
 func (s *Service) GetJobMastery(ctx context.Context, characterID string) (CharacterJobMastery, error) {
-	if s.characters == nil {
-		return CharacterJobMastery{}, errors.New("character repository not configured")
-	}
 	char, err := s.characters.FindByID(ctx, characterID)
 	if err != nil {
 		return CharacterJobMastery{}, err

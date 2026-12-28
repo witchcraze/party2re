@@ -60,7 +60,7 @@ func (m inspectItems) FindByID(id string) (coreitem.Definition, error) {
 }
 
 func newInspector(f *inspectFakes) character.Inspector {
-	return character.Inspector{Characters: f, Inventory: inspectInventory{f},
+	return character.Inspector{Characters: f, Players: character.StubPlayers{}, Inventory: inspectInventory{f},
 		Items: inspectItems{"weapon-1": "鋼の剣", "armor-1": "鉄の鎧", "item-001": "やくそう"}}
 }
 
@@ -177,5 +177,26 @@ func TestInspect_AccessoryFallbackName(t *testing.T) {
 	res, err := newInspector(f).Inspect(context.Background(), "char-1", "char-2", "")
 	if err != nil || res.Accessory == nil || res.Accessory.Name != "unknown-ring" {
 		t.Fatalf("got %+v %v", res.Accessory, err)
+	}
+}
+
+func TestNewInspectorRequiresDependencies(t *testing.T) {
+	full := newInspector(&inspectFakes{})
+	full.RNG = &rollRNG{}
+	if _, err := character.NewInspector(full); err != nil {
+		t.Fatal(err)
+	}
+	for name, drop := range map[string]func(*character.Inspector){
+		"characters": func(s *character.Inspector) { s.Characters = nil },
+		"players":    func(s *character.Inspector) { s.Players = nil },
+		"inventory":  func(s *character.Inspector) { s.Inventory = nil },
+		"items":      func(s *character.Inspector) { s.Items = nil },
+		"rng":        func(s *character.Inspector) { s.RNG = nil },
+	} {
+		missing := full
+		drop(&missing)
+		if _, err := character.NewInspector(missing); !errors.Is(err, character.ErrMissingDependency) {
+			t.Errorf("without %s: err = %v", name, err)
+		}
 	}
 }

@@ -81,7 +81,7 @@ func TestFutureMemory_Integration_ConcurrentSavesEnforceCapacity(t *testing.T) {
 	}
 
 	svc, err := job.NewService(
-		jobRepo,
+		jobRepo, job.WithStubs,
 		job.WithCharacterRepository(charRepo),
 		job.WithInventoryRepository(invRepo),
 		job.WithEconomy(ecoSvc),
@@ -209,7 +209,7 @@ func TestFutureMemory_Integration_ConcurrentSaveAndJobMemoryConflict(t *testing.
 	}
 
 	svc, err := job.NewService(
-		jobRepo,
+		jobRepo, job.WithStubs,
 		job.WithCharacterRepository(charRepo),
 		job.WithInventoryRepository(invRepo),
 		job.WithEconomy(ecoSvc),

@@ -7,6 +7,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/guild"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -42,7 +43,7 @@ func TestService_RecordsMemories(t *testing.T) {
 			return nil
 		},
 	}
-	svc, err := guild.NewService(repo, guild.WithMemoryRecorder(
+	svc, err := guild.NewService(repo, socialtest.Guild(), guild.WithMemoryRecorder(
 		func(_ context.Context, id string, kind corecharacter.MemoryKind, content string) error {
 			events = append(events, id+"|"+string(kind)+"|"+content)
 			return nil

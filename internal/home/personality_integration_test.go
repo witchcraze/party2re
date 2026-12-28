@@ -26,6 +26,7 @@ import (
 	"github.com/witchcraze/party2re/internal/notification"
 	"github.com/witchcraze/party2re/internal/store"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
@@ -137,7 +138,7 @@ func (d failingDepotConsume) ConsumeOne(_ context.Context, characterID, _ string
 
 // failingProfiles makes the profile save fail after the login message was written.
 type failingProfiles struct {
-	character.ExtendedRepository
+	character.Repository
 	fail bool
 }
 
@@ -145,7 +146,7 @@ func (r failingProfiles) SaveProfile(ctx context.Context, p character.Profile) e
 	if r.fail {
 		return errors.New("injected profile save failure")
 	}
-	return r.ExtendedRepository.SaveProfile(ctx, p)
+	return r.Repository.SaveProfile(ctx, p)
 }
 
 type bookFixture struct {
@@ -205,7 +206,7 @@ func newBookFixture(t *testing.T, fail bookFailures) *bookFixture {
 		t.Fatal(err)
 	}
 	tx := database.NewTransactionProvider(db)
-	chars, err := character.NewService(failingProfiles{f.charRepo, fail.profileSave},
+	chars, err := character.NewService(failingProfiles{f.charRepo, fail.profileSave}, socialtest.Character(),
 		character.WithTransactionProvider(tx),
 		character.WithTransactionRunner(txtest.UnusedRunner{}),
 		character.WithNewsPublisher(news.PublishLine))

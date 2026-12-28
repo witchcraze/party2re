@@ -33,12 +33,6 @@ type ChangeResult struct {
 // Transaction: delegates to economy.TransactionRunner.ExecuteTransaction.
 // Lock Order: characters(2) -> inventory_items(3) -> equipment_slots(3) -> character_jobs(4).
 func (s *Service) ChangeJob(ctx context.Context, characterID string, targetJobID string) (corecharacter.Character, ChangeResult, error) {
-	if s.characters == nil {
-		return corecharacter.Character{}, ChangeResult{}, errors.New("character repository not configured")
-	}
-	if s.economy == nil {
-		return corecharacter.Character{}, ChangeResult{}, errors.New("economy service not configured")
-	}
 	char, err := s.characters.FindByID(ctx, characterID)
 	if err != nil {
 		return corecharacter.Character{}, ChangeResult{}, err
@@ -156,15 +150,11 @@ func (s *Service) ChangeJob(ctx context.Context, characterID string, targetJobID
 		if err := s.repository.Save(tc.Context, currentState); err != nil {
 			return err
 		}
-		if s.jobTracker != nil {
-			if err := s.jobTracker.RecordJobChange(tc.Context, characterID, targetJobID); err != nil {
-				return err
-			}
+		if err := s.jobTracker.RecordJobChange(tc.Context, characterID, targetJobID); err != nil {
+			return err
 		}
-		if s.guildPoints != nil {
-			if err := s.guildPoints.AddGuildPoints(tc.Context, characterID, 50); err != nil {
-				return err
-			}
+		if err := s.guildPoints.AddGuildPoints(tc.Context, characterID, 50); err != nil {
+			return err
 		}
 		updated, result.CharacterJob = tc.Character, currentState
 		return nil
@@ -213,9 +203,6 @@ func (s *Service) ApplyGrantedJobChange(ctx context.Context, char *corecharacter
 }
 
 func (s *Service) resetCostume(ctx context.Context, characterID string) error {
-	if s.costume == nil {
-		return nil
-	}
 	return s.costume.ResetCostume(ctx, characterID)
 }
 
@@ -231,9 +218,6 @@ func (s *Service) recordDeparture(ctx context.Context, state *corejob.CharacterJ
 }
 
 func (s *Service) recordPopularity(ctx context.Context, char corecharacter.Character) error {
-	if s.jobPopularity == nil {
-		return nil
-	}
 	return s.jobPopularity.RecordJobPopularity(ctx, char.JobID, char.Gender, char.Level/2)
 }
 
@@ -262,9 +246,6 @@ func (s *Service) buildChangeContextNoItems(char corecharacter.Character, state 
 
 // lockEquippedArmor locks equipment_slots and checks that armor-29 is equipped in the body slot.
 func (s *Service) lockEquippedArmor(ctx context.Context, characterID string, inv coreinventory.Inventory) (coreequipment.Equipment, error) {
-	if s.equipment == nil {
-		return coreequipment.Equipment{}, ErrRequiredArmor
-	}
 	equip, err := s.equipment.FindByCharacterIDForUpdate(ctx, characterID)
 	if err != nil {
 		return coreequipment.Equipment{}, err

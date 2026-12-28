@@ -777,8 +777,22 @@ func TestService_SnapshotReadDistinguishesAbsenceFromFailures(t *testing.T) {
 	})
 }
 
-func TestNewService_RequiresTransactionProvider(t *testing.T) {
-	if _, err := ranking.NewService(newMockRepo()); err == nil {
-		t.Fatal("expected error when transaction provider is omitted")
+func TestConstructorsRequireDependencies(t *testing.T) {
+	tx := ranking.WithTransactionProvider(txtest.Passthrough{})
+	svc, err := ranking.NewService(newMockRepo(), tx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, build := range map[string]func() error{
+		"service repository":        func() error { _, err := ranking.NewService(nil, tx); return err },
+		"service transactions":      func() error { _, err := ranking.NewService(newMockRepo()); return err },
+		"refresh service":           func() error { _, err := ranking.NewRefreshHandler(nil, &weeklyScheduler{}); return err },
+		"refresh scheduler":         func() error { _, err := ranking.NewRefreshHandler(svc, nil); return err },
+		"weekly rotation service":   func() error { _, err := ranking.NewRotateWeeklyHandler(nil, &weeklyScheduler{}); return err },
+		"weekly rotation scheduler": func() error { _, err := ranking.NewRotateWeeklyHandler(svc, nil); return err },
+	} {
+		if err := build(); !errors.Is(err, ranking.ErrMissingDependency) {
+			t.Errorf("without %s: err = %v", name, err)
+		}
 	}
 }

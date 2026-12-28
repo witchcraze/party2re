@@ -35,7 +35,7 @@ func TestCharacterJoiningNews_Integration(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			service, err := character.NewService(chars,
+			service, err := character.NewService(chars, character.WithStubs,
 				character.WithTransactionProvider(database.NewTransactionProvider(db)),
 				character.WithTransactionRunner(txtest.UnusedRunner{}),
 				character.WithNewsPublisher(news.PublishLine),

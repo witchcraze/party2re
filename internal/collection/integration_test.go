@@ -7,6 +7,7 @@ import (
 	"github.com/witchcraze/party2re/internal/collection"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/database"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 )
 
 func TestCollectionServiceDatabaseIntegration(t *testing.T) {
@@ -17,7 +18,7 @@ func TestCollectionServiceDatabaseIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	svc, err := collection.NewService(collectionRepo, 286, 150)
+	svc, err := collection.NewService(collectionRepo, 286, 150, socialtest.Collection())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +111,7 @@ func TestCollectionServiceDatabaseIntegration_VerifiedIconDeduplication(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc, err := collection.NewService(collectionRepo, 2, 10)
+	svc, err := collection.NewService(collectionRepo, 2, 10, socialtest.Collection())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,7 +214,7 @@ func TestCollectionServiceDatabaseIntegration_IconChangeAndPreGACoexistence(t *t
 	svc, err := collection.NewService(
 		collectionRepo,
 		2,
-		10,
+		10, socialtest.Collection(),
 		collection.WithCharacterRepository(charRepo),
 		collection.WithMemoryRecorder(func(context.Context, string, corecharacter.MemoryKind, string) error {
 			memories++

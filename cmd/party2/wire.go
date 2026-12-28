@@ -132,6 +132,21 @@ func wireTradeHooks(econ *econServices, misc *miscServices) {
 	misc.eventplaza.SetHelperProvider(misc.helper)
 }
 
+// wireProgressHooks gives the job, naming, collection and recipe services the
+// costume, ranking and Hall of Fame services.
+func wireProgressHooks(core *coreServices, econ *econServices, soc *socServices, misc *miscServices) {
+	core.charService.SetCostumeResetter(econ.store)
+	misc.job.SetCostumeResetter(econ.store)
+	misc.job.SetJobChangeTracker(soc.ranking)
+	misc.job.SetJobPopularityTracker(soc.ranking)
+
+	legendInductor := legendInductorAdapter{ranking: soc.ranking}
+	misc.collection.SetLegendInductor(legendInductor)
+	misc.job.SetLegendInductor(legendInductor)
+	econ.alchemy.SetLegendInductor(legendInductor)
+	econ.alchemy.SetNewsPublisher(soc.notification.PublishLine)
+}
+
 // wireHooks consolidates all domain event hook registrations across services.
 func wireHooks(
 	core *coreServices,
@@ -165,8 +180,6 @@ func wireHooks(
 	soc.home.SetRecipeLearner(alchemyRecipeLearnerAdapter{alchemy: econ.alchemy})
 	soc.home.SetCostumeResetter(econ.store)
 	soc.home.SetCostumeApplier(econ.store)
-	misc.job.SetCostumeResetter(econ.store)
-	core.charService.SetCostumeResetter(econ.store)
 	// Item 058: login message from presence, profile personality and news from the character service.
 	soc.home.SetPersonalityRecorder(struct {
 		*character.PresenceService
@@ -174,14 +187,7 @@ func wireHooks(
 	}{core.presence, core.charService})
 	soc.home.SetJobStateRestorer(misc.job)
 	soc.home.SetFutureMemorySaver(misc.job)
-	misc.job.SetJobChangeTracker(soc.ranking)
-	misc.job.SetJobPopularityTracker(soc.ranking)
-
-	legendInductor := legendInductorAdapter{ranking: soc.ranking}
-	misc.collection.SetLegendInductor(legendInductor)
-	misc.job.SetLegendInductor(legendInductor)
-	econ.alchemy.SetLegendInductor(legendInductor)
-	econ.alchemy.SetNewsPublisher(soc.notification.PublishLine)
+	wireProgressHooks(core, econ, soc, misc)
 }
 
 func newHTTPHandler(
@@ -193,7 +199,14 @@ func newHTTPHandler(
 	soc *socServices,
 	misc *miscServices,
 ) (*http.Handler, error) {
-	inspector := character.Inspector{Characters: core.charRepo, Players: core.playerRepo, Inventory: core.invRepo, Items: core.itemCatalog, RNG: random.Default()}
+	inspector, err := character.NewInspector(character.Inspector{Characters: core.charRepo, Players: core.playerRepo, Inventory: core.invRepo, Items: core.itemCatalog, RNG: random.Default()})
+	if err != nil {
+		return nil, err
+	}
+	shareCards, err := character.NewShareCardService(character.ShareCardService{Profiles: core.charService, Players: core.playerRepo, Equipment: inspector, Presence: core.presence, Activity: core.activity, Homes: homeShareCardSource{homes: soc.home}, Members: soc.placeMembers})
+	if err != nil {
+		return nil, err
+	}
 	opts := []http.Option{
 		http.WithLogger(logger),
 		http.WithRateLimiter(soc.limiter),
@@ -240,7 +253,7 @@ func newHTTPHandler(
 		http.WithPvP(cmbt.pvp),
 		http.WithGvG(cmbt.gvg),
 		http.WithReplay(cmbt.replay),
-		http.WithShareCards(character.ShareCardService{Profiles: core.charService, Players: core.playerRepo, Equipment: inspector, Presence: core.presence, Activity: core.activity, Homes: homeShareCardSource{homes: soc.home}, Members: soc.placeMembers}, cfg.Server.PublicBaseURL),
+		http.WithShareCards(shareCards, cfg.Server.PublicBaseURL),
 		http.WithPlayerInspect(playerInspectAdapter{status: inspector, guild: soc.guild, skills: cmbt.customSkill, presence: core.presence, activity: core.activity, location: pc, now: time.Now}),
 		http.WithNotification(soc.notification),
 		http.WithHome(soc.home),

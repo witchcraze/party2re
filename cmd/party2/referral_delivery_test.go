@@ -57,7 +57,7 @@ func (referralRunPenalty) ExtendLockUntil(context.Context, string, string, time.
 
 func newReferralFixture(t *testing.T) referralFixture {
 	t.Helper()
-	tables := append([]string{"character_profiles", "character_activity", "character_presence_snapshots", "news_articles", "character_delivery_notices", "fleamarket_listings"}, helperWiringRequiredTables...)
+	tables := append([]string{"character_profiles", "character_activity", "character_presence_snapshots", "news_articles", "character_delivery_notices", "fleamarket_listings", "exile_petitions", "exile_votes"}, helperWiringRequiredTables...)
 	db := database.CreateTestDatabase(t, tables...)
 	client := valkeytest.NewMockClient()
 	core, err := newCoreServices(db, client)
@@ -72,7 +72,7 @@ func newReferralFixture(t *testing.T) referralFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := core.initPlayerAndChar(soc.guild, econ.fleamarketRepo, soc.notification, nil, soc.delivery.DeliverReferral, nil, 0, logging.Nop()); err != nil {
+	if err := core.initPlayerAndChar(soc.guild, econ.fleamarketRepo, soc.notification, soc.exileRepo, soc.delivery.DeliverReferral, imageUnlocks{}, 0, logging.Nop()); err != nil {
 		t.Fatal(err)
 	}
 	ctx := context.Background()

@@ -94,7 +94,7 @@ func setupJobMemoryService(t *testing.T, opts ...job.Option) (*job.Service, *mem
 
 	ecoSvc := txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})
 
-	jobSvc, err := job.NewService(jobRepo, append([]job.Option{
+	jobSvc, err := job.NewService(jobRepo, append([]job.Option{job.WithStubs,
 		job.WithCharacterRepository(charRepo),
 		job.WithInventoryRepository(invRepo),
 		job.WithEconomy(ecoSvc),

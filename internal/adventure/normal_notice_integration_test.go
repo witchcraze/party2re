@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/monster"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 )
 
 // assertNPCRow checks the newest row is an NPC row holding exactly these facts.
@@ -39,7 +40,7 @@ func TestNormalRunTameAndLevelUpShareTheNPCRow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tamer, err := monster.NewService(f.chars, repo, monster.WithTransactionProvider(database.NewTransactionProvider(f.db)))
+	tamer, err := monster.NewService(f.chars, repo, socialtest.Monster(), monster.WithTransactionProvider(database.NewTransactionProvider(f.db)))
 	if err != nil {
 		t.Fatal(err)
 	}

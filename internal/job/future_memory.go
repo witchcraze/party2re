@@ -33,9 +33,6 @@ func WithFutureMemoryRepository(repo FutureMemoryRepository) Option {
 // caller holds locked inside its transaction, then stores the snapshot and
 // refreshes recorded job SP. Item consumption belongs to the caller.
 func (s *Service) SaveFutureMemorySnapshot(ctx context.Context, char corecharacter.Character) (corecharacter.FutureMemory, error) {
-	if s.futureMemories == nil {
-		return corecharacter.FutureMemory{}, errors.New("future memory repository is nil")
-	}
 	if char.JobMemory != nil {
 		return corecharacter.FutureMemory{}, corejob.ErrJobUnavailable
 	}
@@ -72,16 +69,7 @@ type FutureRecallResult struct {
 // RecallFutureMemory restores the character's state from a saved future memory snapshot
 // (legacy "よびおこす" action), restoring stats and recorded job SP, and consumes the snapshot.
 func (s *Service) RecallFutureMemory(ctx context.Context, characterID, memoryID string) (corecharacter.Character, FutureRecallResult, error) {
-	if s.characters == nil {
-		return corecharacter.Character{}, FutureRecallResult{}, errors.New("character repository is nil")
-	}
-	if s.futureMemories == nil {
-		return corecharacter.Character{}, FutureRecallResult{}, errors.New("future memory repository is nil")
-	}
 
-	if s.economy == nil {
-		return corecharacter.Character{}, FutureRecallResult{}, errors.New("economy service not configured")
-	}
 	var recalledChar corecharacter.Character
 	var recalledState FutureRecallResult
 
@@ -166,8 +154,5 @@ func futureMemoryPoints(state corejob.CharacterJob, char corecharacter.Character
 
 // ListFutureMemories returns all saved future memory snapshots for a character.
 func (s *Service) ListFutureMemories(ctx context.Context, characterID string) ([]corecharacter.FutureMemory, error) {
-	if s.futureMemories == nil {
-		return nil, nil
-	}
 	return s.futureMemories.FindByCharacterID(ctx, characterID)
 }

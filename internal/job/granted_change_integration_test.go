@@ -85,7 +85,7 @@ func TestCelestialWishSynchronizesJobStateAcrossDatabaseReload(t *testing.T) {
 				repo = failAfterJobPointsSave{Repository: jobs, err: sentinel}
 			}
 			guild := &countingGuildAwarder{}
-			jobSvc, err := job.NewService(repo, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner), job.WithGuildPointAwarder(guild))
+			jobSvc, err := job.NewService(repo, job.WithStubs, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner), job.WithGuildPointAwarder(guild))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -345,7 +345,7 @@ func TestChangeJob_CostumeResetContract(t *testing.T) {
 				resetLocked.Store(lockErr != nil)
 			},
 		}
-		jobSvc, err := job.NewService(jobs, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner), job.WithCostumeResetter(wrapper))
+		jobSvc, err := job.NewService(jobs, job.WithStubs, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner), job.WithCostumeResetter(wrapper))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -379,7 +379,7 @@ func TestChangeJob_CostumeResetContract(t *testing.T) {
 
 	t.Run("same-job change preserves active costume", func(t *testing.T) {
 		char, prior := setupChar(t, "SameJobKeep")
-		jobSvc, err := job.NewService(jobs, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner), job.WithCostumeResetter(storeSvc))
+		jobSvc, err := job.NewService(jobs, job.WithStubs, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner), job.WithCostumeResetter(storeSvc))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -400,7 +400,7 @@ func TestChangeJob_CostumeResetContract(t *testing.T) {
 		char, prior := setupChar(t, "ResetErr")
 		resetSentinel := errors.New("injected reset error")
 		wrapper := &jobCostumeWrapper{store: storeSvc, err: resetSentinel}
-		jobSvc, err := job.NewService(jobs, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner), job.WithCostumeResetter(wrapper))
+		jobSvc, err := job.NewService(jobs, job.WithStubs, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner), job.WithCostumeResetter(wrapper))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -421,7 +421,7 @@ func TestChangeJob_CostumeResetContract(t *testing.T) {
 		char, prior := setupChar(t, "ResetRollback")
 		saveSentinel := errors.New("job save failure")
 		wrapper := &jobCostumeWrapper{store: storeSvc}
-		jobSvc, err := job.NewService(failAfterJobPointsSave{Repository: jobs, err: saveSentinel}, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner), job.WithCostumeResetter(wrapper))
+		jobSvc, err := job.NewService(failAfterJobPointsSave{Repository: jobs, err: saveSentinel}, job.WithStubs, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner), job.WithCostumeResetter(wrapper))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -443,7 +443,7 @@ func TestChangeJob_CostumeResetContract(t *testing.T) {
 		char, prior := setupChar(t, "ResetAmbient")
 		outerErr := errors.New("outer ambient failure")
 		wrapper := &jobCostumeWrapper{store: storeSvc}
-		jobSvc, err := job.NewService(jobs, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner), job.WithCostumeResetter(wrapper))
+		jobSvc, err := job.NewService(jobs, job.WithStubs, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner), job.WithCostumeResetter(wrapper))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -501,7 +501,7 @@ func TestChangeJob_CostumeResetContract(t *testing.T) {
 				})
 			},
 		}
-		jobSvc, err := job.NewService(failAfterJobPointsSave{Repository: jobs, err: saveSentinel}, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner), job.WithCostumeResetter(wrapper))
+		jobSvc, err := job.NewService(failAfterJobPointsSave{Repository: jobs, err: saveSentinel}, job.WithStubs, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner), job.WithCostumeResetter(wrapper))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -625,7 +625,7 @@ func TestCelestialWish_CostumeResetContract(t *testing.T) {
 
 	t.Run("success clears costume and subsequent home write persists", func(t *testing.T) {
 		char, _ := setupWishChar(t, "WishClearOK")
-		jobSvc, err := job.NewService(jobs, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner), job.WithCostumeResetter(storeSvc))
+		jobSvc, err := job.NewService(jobs, job.WithStubs, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner), job.WithCostumeResetter(storeSvc))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -661,7 +661,7 @@ func TestCelestialWish_CostumeResetContract(t *testing.T) {
 		char, prior := setupWishChar(t, "WishResetErr")
 		resetSentinel := errors.New("wish reset failed")
 		wrapper := &jobCostumeWrapper{store: storeSvc, err: resetSentinel}
-		jobSvc, err := job.NewService(jobs, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner), job.WithCostumeResetter(wrapper))
+		jobSvc, err := job.NewService(jobs, job.WithStubs, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner), job.WithCostumeResetter(wrapper))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -695,7 +695,7 @@ func TestCelestialWish_CostumeResetContract(t *testing.T) {
 				if !ambient {
 					repo = failAfterJobPointsSave{Repository: jobs, err: sentinel}
 				}
-				jobSvc, err := job.NewService(repo, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner), job.WithCostumeResetter(storeSvc))
+				jobSvc, err := job.NewService(repo, job.WithStubs, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner), job.WithCostumeResetter(storeSvc))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -896,7 +896,7 @@ func TestJobMemoryAndFutureRecall_CostumeResetContract(t *testing.T) {
 	for _, itemID := range []string{"item-168", "item-243"} {
 		t.Run("ExchangeJob_"+itemID+"_clears_under_lock_and_restores_on_rollback", func(t *testing.T) {
 			char, _ := setupExchangeChar(t, "ExLockOK", itemID)
-			jobSvc, err := job.NewService(jobs, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner), job.WithCostumeResetter(assertLocked(t)))
+			jobSvc, err := job.NewService(jobs, job.WithStubs, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner), job.WithCostumeResetter(assertLocked(t)))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -914,7 +914,7 @@ func TestJobMemoryAndFutureRecall_CostumeResetContract(t *testing.T) {
 				if !ambient {
 					repo = failAfterJobPointsSave{Repository: jobs, err: sentinel}
 				}
-				rbSvc, err := job.NewService(repo, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner), job.WithCostumeResetter(storeSvc))
+				rbSvc, err := job.NewService(repo, job.WithStubs, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner), job.WithCostumeResetter(storeSvc))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -941,7 +941,7 @@ func TestJobMemoryAndFutureRecall_CostumeResetContract(t *testing.T) {
 
 	t.Run("RestoreJobMemory_clears_under_lock_and_restores_on_rollback", func(t *testing.T) {
 		char, _ := setupExchangeChar(t, "RestLockOK", "item-168")
-		jobSvc, err := job.NewService(jobs, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner), job.WithCostumeResetter(assertLocked(t)))
+		jobSvc, err := job.NewService(jobs, job.WithStubs, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner), job.WithCostumeResetter(assertLocked(t)))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -958,7 +958,7 @@ func TestJobMemoryAndFutureRecall_CostumeResetContract(t *testing.T) {
 
 		for _, ambient := range []bool{false, true} {
 			charRB, _ := setupExchangeChar(t, "RestRB", "item-168")
-			setupSvc, err := job.NewService(jobs, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner))
+			setupSvc, err := job.NewService(jobs, job.WithStubs, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -971,7 +971,7 @@ func TestJobMemoryAndFutureRecall_CostumeResetContract(t *testing.T) {
 			if !ambient {
 				repo = failAfterJobPointsSave{Repository: jobs, err: sentinel}
 			}
-			rbSvc, err := job.NewService(repo, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner), job.WithCostumeResetter(storeSvc))
+			rbSvc, err := job.NewService(repo, job.WithStubs, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner), job.WithCostumeResetter(storeSvc))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -1006,7 +1006,7 @@ func TestJobMemoryAndFutureRecall_CostumeResetContract(t *testing.T) {
 		}
 
 		char, memID, _ := setupFuture("FutLockOK")
-		jobSvc, err := job.NewService(jobs, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner), job.WithFutureMemoryRepository(futureRepo), job.WithCostumeResetter(assertLocked(t)))
+		jobSvc, err := job.NewService(jobs, job.WithStubs, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner), job.WithFutureMemoryRepository(futureRepo), job.WithCostumeResetter(assertLocked(t)))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1024,7 +1024,7 @@ func TestJobMemoryAndFutureRecall_CostumeResetContract(t *testing.T) {
 			if !ambient {
 				repo = failAfterJobPointsSave{Repository: jobs, err: sentinel}
 			}
-			rbSvc, err := job.NewService(repo, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner), job.WithFutureMemoryRepository(futureRepo), job.WithCostumeResetter(storeSvc))
+			rbSvc, err := job.NewService(repo, job.WithStubs, job.WithCatalog(catalog), job.WithCharacterRepository(chars), job.WithInventoryRepository(inventories), job.WithEconomy(runner), job.WithFutureMemoryRepository(futureRepo), job.WithCostumeResetter(storeSvc))
 			if err != nil {
 				t.Fatal(err)
 			}

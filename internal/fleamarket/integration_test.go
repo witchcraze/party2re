@@ -20,6 +20,7 @@ import (
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 )
 
@@ -31,7 +32,7 @@ type testFleaCollectionRecorder struct {
 }
 
 func (r *testFleaCollectionRecorder) RecordHeldItems(ctx context.Context, charID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) ([]string, error) {
-	svc, err := collection.NewService(r, 0, 0)
+	svc, err := collection.NewService(r, 0, 0, socialtest.Collection())
 	if err != nil {
 		return nil, err
 	}

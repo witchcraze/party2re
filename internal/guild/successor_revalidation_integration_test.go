@@ -12,6 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 )
 
 func TestGuildSuccession_RevalidateSuccessor_ApprovedDuringDeparture(t *testing.T) {
@@ -71,7 +72,7 @@ func TestGuildSuccession_RevalidateSuccessor_ApprovedDuringDeparture(t *testing.
 		}
 	}
 
-	gateService, err := guild.NewService(gateRepo, guild.WithTransactionProvider(database.NewTransactionProvider(f.db)))
+	gateService, err := guild.NewService(gateRepo, socialtest.Guild(), guild.WithTransactionProvider(database.NewTransactionProvider(f.db)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,7 +154,7 @@ func TestGuildSuccession_RevalidateSuccessor_LeftOtherGuildDuringDeparture(t *te
 		}
 	}
 
-	gateService, err := guild.NewService(gateRepo, guild.WithTransactionProvider(database.NewTransactionProvider(f.db)))
+	gateService, err := guild.NewService(gateRepo, socialtest.Guild(), guild.WithTransactionProvider(database.NewTransactionProvider(f.db)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -313,7 +314,7 @@ func TestGuildSuccession_RevalidateSuccessor_DBErrorPropagation(t *testing.T) {
 		}
 	}
 
-	composedService, err := guild.NewService(errRepo, guild.WithTransactionProvider(database.NewTransactionProvider(f.db)))
+	composedService, err := guild.NewService(errRepo, socialtest.Guild(), guild.WithTransactionProvider(database.NewTransactionProvider(f.db)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -372,7 +373,7 @@ func TestGuildSuccession_RevalidateSuccessor_RemoveFromGuilds(t *testing.T) {
 		}
 	}
 
-	gateService, err := guild.NewService(gateRepo, guild.WithTransactionProvider(database.NewTransactionProvider(f.db)))
+	gateService, err := guild.NewService(gateRepo, socialtest.Guild(), guild.WithTransactionProvider(database.NewTransactionProvider(f.db)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -543,7 +544,7 @@ func TestGuildSuccession_RevalidateSuccessor_CandidateLeavesOtherGuildPostRevali
 		}
 	}
 
-	gateService, err := guild.NewService(gateRepo, guild.WithTransactionProvider(database.NewTransactionProvider(f.db)))
+	gateService, err := guild.NewService(gateRepo, socialtest.Guild(), guild.WithTransactionProvider(database.NewTransactionProvider(f.db)))
 	if err != nil {
 		t.Fatal(err)
 	}

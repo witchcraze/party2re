@@ -6,13 +6,14 @@ import (
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/collection"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 )
 
 func TestItemCollection_ExcludeItemsAbove141FromCompletionProgress(t *testing.T) {
 	ctx := context.Background()
 	repo := &mockCollectionRepo{}
 	legend := &mockLegendInductor{}
-	svc, err := collection.NewService(repo, collection.DefaultTotalMonsters, collection.DefaultTotalItems,
+	svc, err := collection.NewService(repo, collection.DefaultTotalMonsters, collection.DefaultTotalItems, socialtest.Collection(),
 		collection.WithLegendInductor(legend),
 	)
 	if err != nil {
@@ -109,7 +110,7 @@ func TestItemCollection_OnlyAdditionalItemsDoNotTriggerCompletion(t *testing.T) 
 	ctx := context.Background()
 	repo := &mockCollectionRepo{}
 	legend := &mockLegendInductor{}
-	svc, err := collection.NewService(repo, collection.DefaultTotalMonsters, collection.DefaultTotalItems,
+	svc, err := collection.NewService(repo, collection.DefaultTotalMonsters, collection.DefaultTotalItems, socialtest.Collection(),
 		collection.WithLegendInductor(legend),
 	)
 	if err != nil {

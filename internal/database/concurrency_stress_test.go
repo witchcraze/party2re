@@ -20,6 +20,7 @@ import (
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/shop"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
@@ -832,7 +833,7 @@ func TestConcurrencyStressGuildConcurrentDepartures(t *testing.T) {
 		t.Fatal(err)
 	}
 	txProvider := NewTransactionProvider(db)
-	guildSvc, err := guild.NewService(guildRepo, guild.WithTransactionProvider(txProvider))
+	guildSvc, err := guild.NewService(guildRepo, socialtest.Guild(), guild.WithTransactionProvider(txProvider))
 	if err != nil {
 		t.Fatal(err)
 	}

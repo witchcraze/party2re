@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/scheduling"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 )
 
 type isolatedGuildSchedRepo struct {
@@ -76,12 +77,12 @@ func TestGuildHandlers_RealValkey_OverduePendingRepairAndDelivery_Integration(t 
 			logicalActor:     guild.InactivityCheckActorID,
 		}
 
-		svc, err := guild.NewService(repo, guild.WithTransactionProvider(database.NewTransactionProvider(db)), guild.WithClock(func() time.Time { return now }))
+		svc, err := guild.NewService(repo, socialtest.Guild(), guild.WithTransactionProvider(database.NewTransactionProvider(db)), guild.WithClock(func() time.Time { return now }))
 		if err != nil {
 			t.Fatal(err)
 		}
 		schedSvc := scheduling.NewService(isolated)
-		handler := guild.NewInactivityCheckHandler(svc, guild.WithScheduler(schedSvc))
+		handler := testutil.Must(guild.NewInactivityCheckHandler(svc, schedSvc))
 
 		// Seed overdue Pending + tomorrow Pending, then drop only overdue from the queue.
 		overdueAct := core_scheduling.ScheduledAction{

@@ -72,7 +72,7 @@ func TestChangeJob_TransactionFailure_DoesNotTriggerSideEffects(t *testing.T) {
 
 	dummyRepo := &repositoryStub{}
 	svc, err := NewService(
-		dummyRepo,
+		dummyRepo, WithStubs,
 		WithCharacterRepository(ecoCharRepo),
 		WithInventoryRepository(invRepo),
 		WithEquipmentRepository(equipRepo),
@@ -136,7 +136,7 @@ func TestChangeJob_TransactionSuccess_TriggersSideEffectsExactlyOnce(t *testing.
 	var memories []string
 	dummyRepo := &repositoryStub{}
 	svc, err := NewService(
-		dummyRepo,
+		dummyRepo, WithStubs,
 		WithCharacterRepository(ecoCharRepo),
 		WithInventoryRepository(invRepo),
 		WithEconomy(ecoSvc),
@@ -212,7 +212,7 @@ func TestChangeJob_NearCompleteMasteryNotifiesNewsAndLegend(t *testing.T) {
 
 	dummyRepo := &repositoryStub{}
 	svc, err := NewService(
-		dummyRepo,
+		dummyRepo, WithStubs,
 		WithCharacterRepository(charRepo),
 		WithInventoryRepository(invRepo),
 		WithEconomy(ecoSvc),
@@ -372,7 +372,7 @@ func TestChangeJob_StalePreflight_ActiveJobMemoryUnderLock(t *testing.T) {
 
 			jobRepo := &trackingJobRepoStub{}
 			svc, err := NewService(
-				jobRepo,
+				jobRepo, WithStubs,
 				WithCharacterRepository(charRepo),
 				WithInventoryRepository(invRepo),
 				WithEquipmentRepository(equipRepo),
@@ -501,7 +501,7 @@ func TestChangeJob_CostumeResetError_RollsBackAndSkipsSideEffects(t *testing.T) 
 	jobRepo := &trackingJobRepoStub{}
 
 	svc, err := NewService(
-		jobRepo,
+		jobRepo, WithStubs,
 		WithCharacterRepository(charRepo),
 		WithInventoryRepository(invRepo),
 		WithEquipmentRepository(equipRepo),
@@ -546,7 +546,7 @@ func TestApplyGrantedJobChange_CostumeResetAndRollbackScope(t *testing.T) {
 		state, _ := corejob.NewCharacterJob(char.ID, "job-01")
 		jobRepo := &trackingJobRepoStub{state: state}
 		resetter := &failingCostumeResetter{}
-		svc, err := NewService(jobRepo, WithCatalog(catalog), WithCostumeResetter(resetter))
+		svc, err := NewService(jobRepo, WithStubs, WithCatalog(catalog), WithCostumeResetter(resetter))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -564,7 +564,7 @@ func TestApplyGrantedJobChange_CostumeResetAndRollbackScope(t *testing.T) {
 		jobRepo := &trackingJobRepoStub{state: state}
 		resetSentinel := errors.New("grant reset failed")
 		resetter := &failingCostumeResetter{err: resetSentinel}
-		svc, err := NewService(jobRepo, WithCatalog(catalog), WithCostumeResetter(resetter))
+		svc, err := NewService(jobRepo, WithStubs, WithCatalog(catalog), WithCostumeResetter(resetter))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -588,7 +588,7 @@ func TestApplyGrantedJobChange_CostumeResetAndRollbackScope(t *testing.T) {
 				})
 			},
 		}
-		svc, err := NewService(jobRepo, WithCatalog(catalog), WithCostumeResetter(resetter))
+		svc, err := NewService(jobRepo, WithStubs, WithCatalog(catalog), WithCostumeResetter(resetter))
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -30,22 +30,20 @@ func (s *Service) ListHomeMonsters(ctx context.Context, characterID string) ([]M
 	if err != nil {
 		return nil, err
 	}
-	if s.companions != nil {
-		companions, err := s.companions.ListHomeCompanions(ctx, characterID)
-		if err != nil {
-			return nil, err
-		}
-		for _, c := range companions {
-			home = append(home, MonsterInstance{
-				ID:          c.ID,
-				CharacterID: c.CharacterID,
-				MonsterID:   c.MonsterID,
-				CustomName:  c.CustomName,
-				Location:    LocationHome,
-				CreatedAt:   c.CreatedAt,
-				UpdatedAt:   c.CreatedAt,
-			})
-		}
+	companions, err := s.companions.ListHomeCompanions(ctx, characterID)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range companions {
+		home = append(home, MonsterInstance{
+			ID:          c.ID,
+			CharacterID: c.CharacterID,
+			MonsterID:   c.MonsterID,
+			CustomName:  c.CustomName,
+			Location:    LocationHome,
+			CreatedAt:   c.CreatedAt,
+			UpdatedAt:   c.CreatedAt,
+		})
 	}
 	return home, nil
 }
@@ -82,12 +80,9 @@ func (s *Service) BringToHome(ctx context.Context, characterID, instanceID strin
 			return err
 		}
 
-		var companions []HomeCompanion
-		if s.companions != nil {
-			companions, err = s.companions.ListHomeCompanions(txCtx, characterID)
-			if err != nil {
-				return err
-			}
+		companions, err := s.companions.ListHomeCompanions(txCtx, characterID)
+		if err != nil {
+			return err
 		}
 
 		for _, m := range homeMonsters {
@@ -162,10 +157,6 @@ func (s *Service) DepositToBox(ctx context.Context, characterID, instanceID stri
 		}
 		if !errors.Is(err, ErrMonsterNotFound) {
 			return err
-		}
-
-		if s.companions == nil {
-			return ErrMonsterNotFound
 		}
 
 		comp, err := s.companions.FindHomeCompanionForUpdate(txCtx, instanceID)

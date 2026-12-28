@@ -13,6 +13,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/guild"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 )
 
 func createGuildTestCharacter(t *testing.T, ctx context.Context, db *sql.DB, name string, money int) corecharacter.Character {
@@ -63,7 +64,7 @@ func TestGuildServiceDatabaseIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	service, err := guild.NewService(guildRepo, guild.WithTransactionProvider(database.NewTransactionProvider(db)))
+	service, err := guild.NewService(guildRepo, socialtest.Guild(), guild.WithTransactionProvider(database.NewTransactionProvider(db)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +172,7 @@ func TestGuildService_PendingSuccessionIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	service, err := guild.NewService(guildRepo, guild.WithTransactionProvider(database.NewTransactionProvider(db)))
+	service, err := guild.NewService(guildRepo, socialtest.Guild(), guild.WithTransactionProvider(database.NewTransactionProvider(db)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +240,7 @@ func TestGuildService_ConcurrentDepartureRace(t *testing.T) {
 	}
 
 	txProvider := database.NewTransactionProvider(db)
-	service, err := guild.NewService(guildRepo, guild.WithTransactionProvider(txProvider))
+	service, err := guild.NewService(guildRepo, socialtest.Guild(), guild.WithTransactionProvider(txProvider))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -334,7 +335,7 @@ func TestGuildService_DeterministicDepartureInterleaving(t *testing.T) {
 	}
 
 	txProvider := database.NewTransactionProvider(db)
-	service, err := guild.NewService(repo, guild.WithTransactionProvider(txProvider))
+	service, err := guild.NewService(repo, socialtest.Guild(), guild.WithTransactionProvider(txProvider))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -354,7 +355,7 @@ func TestGuildService_DeterministicDepartureInterleaving(t *testing.T) {
 	registerTestGuildCleanup(t, realRepo, g.ID)
 
 	// The application also locks the guild, so it bypasses the interceptor armed for Leave.
-	setup, err := guild.NewService(realRepo, guild.WithTransactionProvider(txProvider))
+	setup, err := guild.NewService(realRepo, socialtest.Guild(), guild.WithTransactionProvider(txProvider))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -382,7 +383,7 @@ func TestGuildService_DeterministicDepartureInterleaving(t *testing.T) {
 		beforeLock: func(ctx context.Context) {
 			applicantLockOnce.Do(func() { applicantThread <- guildConnectionID(t, ctx, db) })
 		},
-	}, guild.WithTransactionProvider(txProvider))
+	}, socialtest.Guild(), guild.WithTransactionProvider(txProvider))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -442,7 +443,7 @@ func TestGuildService_MultiApplicationAndAffiliationIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	service, err := guild.NewService(guildRepo, guild.WithTransactionProvider(database.NewTransactionProvider(db)))
+	service, err := guild.NewService(guildRepo, socialtest.Guild(), guild.WithTransactionProvider(database.NewTransactionProvider(db)))
 	if err != nil {
 		t.Fatal(err)
 	}

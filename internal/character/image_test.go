@@ -42,7 +42,7 @@ func TestService_UpdateImage(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := newMockRepository()
 			unlocks := fixedImageUnlocks(tc.unlocks)
-			service, _ := NewService(repo, WithImageUnlocks(&unlocks), WithTransactionProvider(txtest.Passthrough{}), WithTransactionRunner(txtest.UnusedRunner{}))
+			service, _ := NewService(repo, WithStubs, WithImageUnlocks(&unlocks), WithTransactionProvider(txtest.Passthrough{}), WithTransactionRunner(txtest.UnusedRunner{}))
 			char, _ := service.Create(ctx, "player-1", "Hero")
 			repo.profiles[char.ID] = Profile{CharacterID: char.ID, AvatarURL: oldAvatar, AuraEffect: 3, BioData: map[string]string{"hobby": "h"}}
 
@@ -87,24 +87,19 @@ func TestService_CanEditImage(t *testing.T) {
 	ctx := context.Background()
 	actor := corecharacter.Character{ID: "hero"}
 
-	allowed, _ := NewService(newMockRepository(), WithImageUnlocks(errImageUnlocks{unlocks: ImageUnlocks{Image: true}}), WithTransactionProvider(txtest.Passthrough{}), WithTransactionRunner(txtest.UnusedRunner{}))
+	allowed, _ := NewService(newMockRepository(), WithStubs, WithImageUnlocks(errImageUnlocks{unlocks: ImageUnlocks{Image: true}}), WithTransactionProvider(txtest.Passthrough{}), WithTransactionRunner(txtest.UnusedRunner{}))
 	if ok, err := allowed.CanEditImage(ctx, actor); err != nil || !ok {
 		t.Fatalf("unlocked = (%t, %v), want (true, nil)", ok, err)
 	}
 
-	denied, _ := NewService(newMockRepository(), WithImageUnlocks(errImageUnlocks{}), WithTransactionProvider(txtest.Passthrough{}), WithTransactionRunner(txtest.UnusedRunner{}))
+	denied, _ := NewService(newMockRepository(), WithStubs, WithImageUnlocks(errImageUnlocks{}), WithTransactionProvider(txtest.Passthrough{}), WithTransactionRunner(txtest.UnusedRunner{}))
 	if ok, err := denied.CanEditImage(ctx, actor); err != nil || ok {
 		t.Fatalf("locked = (%t, %v), want (false, nil)", ok, err)
 	}
 
 	readErr := errors.New("unlock read failed")
-	failing, _ := NewService(newMockRepository(), WithImageUnlocks(errImageUnlocks{err: readErr}), WithTransactionProvider(txtest.Passthrough{}), WithTransactionRunner(txtest.UnusedRunner{}))
+	failing, _ := NewService(newMockRepository(), WithStubs, WithImageUnlocks(errImageUnlocks{err: readErr}), WithTransactionProvider(txtest.Passthrough{}), WithTransactionRunner(txtest.UnusedRunner{}))
 	if ok, err := failing.CanEditImage(ctx, actor); ok || !errors.Is(err, readErr) {
 		t.Fatalf("failing = (%t, %v), want (false, %v)", ok, err, readErr)
-	}
-
-	unconfigured, _ := NewService(newMockRepository(), WithTransactionProvider(txtest.Passthrough{}), WithTransactionRunner(txtest.UnusedRunner{}))
-	if ok, err := unconfigured.CanEditImage(ctx, actor); ok || err == nil {
-		t.Fatalf("unconfigured = (%t, %v), want error", ok, err)
 	}
 }

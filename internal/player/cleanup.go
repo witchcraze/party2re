@@ -6,6 +6,8 @@ import (
 	"time"
 )
 
+// WithPlaceLeave sets how a removed character leaves its place. Apply it and
+// WithCharacterStateCleaner before serving requests; the services they use are built later.
 func WithPlaceLeave(leave func(context.Context, string) error) Option {
 	return func(s *Service) { s.leavePlace = leave }
 }
@@ -23,7 +25,7 @@ func (s *Service) cleanupAfterCommit(ctx context.Context, operation, playerID, c
 	if err := s.sessions.DeleteByPlayerID(ctx, playerID); err != nil {
 		s.logger.Error(ctx, operation+".sessions", err, slog.String("player_id", playerID))
 	}
-	if characterID != "" && s.leavePlace != nil {
+	if characterID != "" {
 		if err := s.leavePlace(ctx, characterID); err != nil {
 			s.logger.Warn(ctx, operation+".leave", slog.String("character_id", characterID), slog.String("error", err.Error()))
 		}

@@ -61,7 +61,7 @@ func TestRescueServiceIntegration_ConcurrentRescueAddsOnePenalty(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	svc := rescue.NewService(rescueRepo, charRepo, scene, timerSvc, database.NewTransactionProvider(db))
+	svc := idleRescue(rescueRepo, charRepo, scene, timerSvc, database.NewTransactionProvider(db))
 	now := time.Now().UTC()
 	var wg sync.WaitGroup
 	errs := make([]error, 4)

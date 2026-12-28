@@ -9,6 +9,7 @@ import (
 	"github.com/witchcraze/party2re/internal/collection"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
+	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 )
 
 type heldCall struct {
@@ -51,7 +52,7 @@ func (c mapCatalog) FindByID(id string) (coreitem.Definition, error) {
 func TestRecordHeldItems_DefaultCatalog(t *testing.T) {
 	ctx := context.Background()
 	repo := &heldMockRepo{}
-	svc, err := collection.NewService(repo, 0, 0)
+	svc, err := collection.NewService(repo, 0, 0, socialtest.Collection())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +118,7 @@ func TestRecordHeldItems_CustomCatalogAndFallbacks(t *testing.T) {
 		"syn-acc":   {ID: "syn-acc", Name: "試作指輪", Slot: coreitem.SlotAccessory},
 		"weapon-01": {ID: "weapon-01", Name: "カスタム剣", Slot: coreitem.SlotMainHand},
 	}
-	svc, err := collection.NewService(repo, 0, 0, collection.WithItemDefinitionProvider(custom))
+	svc, err := collection.NewService(repo, 0, 0, socialtest.Collection(), collection.WithItemDefinitionProvider(custom))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +163,7 @@ func TestRecordHeldItems_EmptyAndValidationAndErrorPropagation(t *testing.T) {
 	ctx := context.Background()
 	boom := errors.New("collection write failed")
 	repo := &heldMockRepo{err: boom}
-	svc, err := collection.NewService(repo, 0, 0)
+	svc, err := collection.NewService(repo, 0, 0, socialtest.Collection())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +213,7 @@ func mustDefName(t *testing.T, cat coreitem.DefinitionProvider, id string) strin
 // Only new entries are named, in legacy hand order whatever the inventory order.
 func TestRecordHeldItems_ReturnsOnlyNewEntries(t *testing.T) {
 	ctx := context.Background()
-	svc, err := collection.NewService(&mockCollectionRepo{}, 0, 0)
+	svc, err := collection.NewService(&mockCollectionRepo{}, 0, 0, socialtest.Collection())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -242,7 +243,7 @@ func TestRecordHeldItems_ReturnsOnlyNewEntries(t *testing.T) {
 }
 
 func TestRecordMonsterDefeat_ReportsNewEntryAndCompletion(t *testing.T) {
-	svc, err := collection.NewService(&mockCollectionRepo{}, 2, 0)
+	svc, err := collection.NewService(&mockCollectionRepo{}, 2, 0, socialtest.Collection())
 	if err != nil {
 		t.Fatal(err)
 	}
