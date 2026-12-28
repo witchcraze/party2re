@@ -237,7 +237,7 @@ func TestJobMasteryDatabaseProjectionRegression(t *testing.T) {
 	// 2. CharacterJob setup:
 	// - RecordMastery("job-01", 80, 80) -> RecordJobSP("job-01", 0)
 	// - RecordJobSP("job-02", 17)
-	// - job-07: mastered without saved SP (in character_job_masteries)
+	// - RecordMastery("job-07", 95, 80) alone, which saves its SP
 	// - job-08: untouched control
 	jobs, err := database.NewCharacterJobRepository(db)
 	if err != nil {
@@ -254,7 +254,7 @@ func TestJobMasteryDatabaseProjectionRegression(t *testing.T) {
 	if err := state.RecordJobSP("job-02", 17); err != nil {
 		t.Fatal(err)
 	}
-	state.RecordMastery("job-07", 80, 80)
+	state.RecordMastery("job-07", 95, 80)
 
 	if err := jobs.Save(ctx, state); err != nil {
 		t.Fatal(err)
@@ -315,10 +315,10 @@ func TestJobMasteryDatabaseProjectionRegression(t *testing.T) {
 	if j04.Status != job.JobStatusUnlearned || j04.CurrentSP != 0 {
 		t.Errorf("job-04: expected unlearned / SP 0, got %s / SP %d", j04.Status, j04.CurrentSP)
 	}
-	// job-07: mastered without saved SP, fallback to masterSP
+	// job-07: mastered, SP of the mastery itself
 	j07 := findProgress("job-07")
-	if j07.Status != job.JobStatusMastered || j07.CurrentSP != j07.MasterSP {
-		t.Errorf("job-07: expected mastered / SP %d, got %s / SP %d", j07.MasterSP, j07.Status, j07.CurrentSP)
+	if j07.Status != job.JobStatusMastered || j07.CurrentSP != 95 {
+		t.Errorf("job-07: expected mastered / SP 95, got %s / SP %d", j07.Status, j07.CurrentSP)
 	}
 	// job-08: unexperienced control, unlearned, SP 0
 	j08 := findProgress("job-08")

@@ -508,22 +508,32 @@ func TestSleep_VisitingPrivateHome(t *testing.T) {
 	})
 }
 
+// revertFailingCharRepo accepts the sleep start and fails the job memory revert that follows it.
+type revertFailingCharRepo struct{ *mockCharRepo }
+
+func (r *revertFailingCharRepo) Update(ctx context.Context, char corecharacter.Character) error {
+	if char.JobMemory == nil {
+		return errors.New("db update timeout")
+	}
+	return r.mockCharRepo.Update(ctx, char)
+}
+
 func TestSleep_JobMemoryRevertUpdateErrorPropagates(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	charRepo := &mockCharRepo{
+	charRepo := &revertFailingCharRepo{mockCharRepo: &mockCharRepo{
 		chars: map[string]corecharacter.Character{
 			"c1": {
 				ID:   "c1",
 				Name: "Hero",
 				JobMemory: &corecharacter.JobMemory{
+					Kind:  corecharacter.JobMemoryKindTemporary,
 					JobID: "job-temp",
 					SP:    10,
 				},
 			},
 		},
-		updateErr: errors.New("db update timeout"),
-	}
+	}}
 
 	mockHomeRepo := newMockHomeRepo()
 	timerSvc := timertest.NewMemoryService()
@@ -554,6 +564,9 @@ func TestSleep_JobMemoryRevertUpdateErrorPropagates(t *testing.T) {
 	}
 	if isSleeping {
 		t.Error("expected sleep lock to be cleared when character update fails")
+	}
+	if c := charRepo.chars["c1"]; c.PendingWake || c.JobMemory == nil || c.JobMemory.JobID != "job-temp" {
+		t.Errorf("expected the sleep start rolled back with the job memory kept, got %+v", c)
 	}
 }
 
