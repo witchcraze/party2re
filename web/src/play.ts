@@ -85,7 +85,7 @@ let facts: HTMLElement[] = []; // what the place says about itself, above whatev
 let pager: HTMLElement[] = []; // turns the pages of the place's own lists
 let open: string | undefined; // the opened name's key; kept while the action wait hides it
 const forms = new Map<string, { from: string; node: HTMLElement | undefined }>(); // drawn controls with what they were drawn from, so that a refresh keeps what was filled in
-let opening = ""; // what pressing a command's name wrote
+let opening: { key: string; text: string } | undefined; // what pressing a command's name wrote
 let unfocused: HTMLElement | undefined; // the button that lost the focus to a running request
 let drawn: { context: Context; language: Language; offer: Action | undefined } | undefined;
 let offered: string | undefined; // what the drawn controls were built from; unset to rebuild them
@@ -186,7 +186,7 @@ async function execute(action: string, params: Record<string, unknown>): Promise
   if (result.ok) {
     offered = undefined; // the command took effect, so its form starts over
     for (const key of forms.keys()) if (key.startsWith(`${action} `)) forms.delete(key);
-    if (asked?.action === action || (opening && box().value === opening)) write("");
+    if (asked?.action === action || (opening && box().value === opening.text)) write("");
     if (result.data.context) {
       accept(result.data.context);
       notice = [];
@@ -218,6 +218,7 @@ const reading = (): Reading => readText(box().value, commandsHere, bound);
 
 /** Puts text into the box, with what was chosen for it. */
 function write(text: string, chosen?: Bound): void {
+  if (!text) opening = undefined;
   box().value = text;
   bound = chosen;
   renderBox();
@@ -300,8 +301,10 @@ function pressTab(tab: Tab): void {
   if (!replaceable()) return;
   const action = tab.key === "more" ? undefined : tab.actions[0]; // the rest is no one command
   const offer = action && commandsHere.find((o) => sources.get(o) === action && !Object.keys(o.fixed).length && o.slots?.({}).length === 1);
-  opening = pressed = offer ? `＠${offer.names[0]}>` : "";
-  write(opening, offer && { text: opening, offer, params: {} });
+  const text = offer ? `＠${offer.names[0]}>` : "";
+  pressed = text;
+  opening = offer ? { key: tab.key, text } : undefined;
+  write(text, offer && { text, offer, params: {} });
   if (offer && !matchMedia("(pointer: coarse)").matches) box().focus();
 }
 
@@ -309,6 +312,7 @@ function pressTab(tab: Tab): void {
 function show(key: string | undefined): void {
   const moved = open !== key;
   open = key;
+  if (opening?.key !== key) opening = undefined;
   const tab = tabs.find((t) => t.key === key);
   const aside = key === "move" || key === "more"; // not what the place itself is about
   const panel = byId("actions");
@@ -377,7 +381,7 @@ function renderBox(): void {
 
   if (beside && box().value !== beside.text) beside = undefined;
   // A pressed name shows its command's own list, which typing on then narrows.
-  const listed = read.kind === "pick" && opening !== "" && box().value === opening && tabs.some((tab) => tab.key === open);
+  const listed = read.kind === "pick" && opening !== undefined && opening.key === open && box().value === opening.text && tabs.some((tab) => tab.key === open);
   const picks = listed ? [] : beside && read.kind !== "pick" ? beside.picks : read.kind === "pick" ? read.picks : [];
   const aloud = spoken && (read.kind === "held" || (none && read.of === undefined));
   const shown = JSON.stringify([language, picks.map((pick) => [pick.text, pick.bound.text, pick.bound.params, beside && pick.bound === bound]), aloud]);
@@ -458,7 +462,8 @@ export function closePlay(): void {
   show(undefined);
   byId("names").replaceChildren();
   forms.clear(); // a left view keeps no typed password
-  opening = shownSubject = "";
+  opening = undefined;
+  shownSubject = "";
   unfocused = undefined;
   lastSent = "";
   commandsHere = [];
@@ -1204,6 +1209,7 @@ function renderScene(scene: Context["scene"]): void {
     if (place !== shownPlace || subject !== shownSubject) {
       forms.clear();
       open = undefined;
+      opening = undefined;
     }
     shownSubject = subject;
     drawNames(scene, view, next, extra);
