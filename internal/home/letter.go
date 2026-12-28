@@ -20,16 +20,16 @@ func (s *Service) SendLetterTo(ctx context.Context, senderID, recipientName, con
 	if err != nil {
 		return Letter{}, err
 	}
-	letter, err := s.SendLetter(ctx, senderID, recipient.ID, content)
-	if errors.Is(err, ErrCharacterNotFound) { // deleted after the lookup
-		return Letter{}, placelog.RecipientNotFoundError{Name: recipient.Name}
-	}
-	return letter, err
+	return s.sendLetter(ctx, senderID, recipient.ID, content, placelog.RecipientNotFoundError{Name: recipient.Name})
 }
 
 // SendLetter sends a player-to-player letter in the sender's own color, as
 // legacy writes $m{color} (lib/system.cgi send_letter).
 func (s *Service) SendLetter(ctx context.Context, senderID, recipientID, content string) (Letter, error) {
+	return s.sendLetter(ctx, senderID, recipientID, content, ErrCharacterNotFound)
+}
+
+func (s *Service) sendLetter(ctx context.Context, senderID, recipientID, content string, recipientMissingErr error) (Letter, error) {
 	validContent, err := ValidateLetter(senderID, recipientID, content, s.letterMaxLength)
 	if err != nil {
 		return Letter{}, err
@@ -46,11 +46,14 @@ func (s *Service) SendLetter(ctx context.Context, senderID, recipientID, content
 	recipient, err := s.charReader.FindByID(ctx, recipientID)
 	if err != nil {
 		if errors.Is(err, corecharacter.ErrNotFound) {
-			return Letter{}, ErrCharacterNotFound
+			return Letter{}, recipientMissingErr
 		}
 		return Letter{}, err
 	}
 	if err := s.requireActiveOwner(ctx, recipient.PlayerID); err != nil {
+		if errors.Is(err, ErrCharacterNotFound) {
+			return Letter{}, recipientMissingErr
+		}
 		return Letter{}, err
 	}
 
