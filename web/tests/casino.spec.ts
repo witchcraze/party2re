@@ -291,12 +291,24 @@ test.describe("Casino", () => {
     await expect(standing(page).last()).toHaveText("Waiting for the others.");
     await expect(page.getByRole("img", { name: "Face-down card" })).toHaveText("？");
     await expect(page.locator("#members .who")).toHaveCount(0); // nothing is done with a name during a game
+    await expect(page.locator("#members [aria-pressed]")).toHaveCount(0);
     await page.locator("#place-log .who").click();
     await expect(box(page)).toHaveValue("");
     await page.locator("#play-reload").click();
     await expect(standing(page).last()).toHaveText("You can play from the next game.");
     await page.locator("#play-reload").click();
     await expect(standing(page).last()).toHaveText("Your turn. Choose a move.");
+  });
+
+  test("a name pressed in the log during a table's wait writes no whisper", async ({ page }) => {
+    const paced = table("indian", [{ ...me, action: "call", ...hidden }, { ...peer, action: "", card: 12, card_display: "Ｋ" }], {}, 2, []);
+    paced.character.action_wait_ms = 60_000;
+    paced.available_actions = [];
+    paced.scene.place_log = [{ occurred_at: "2026-12-16T00:00:00Z", speaker_kind: "character", name: "あいて", color: "", text: "＠つづける", private: false }];
+    await play(page, paced);
+    await expect(page.locator("#timers li").first()).not.toHaveText("Ready for the next action.");
+    await page.locator("#place-log .who").click();
+    await expect(box(page)).toHaveValue("");
   });
 
   for (const width of [360, 1280]) {

@@ -348,7 +348,9 @@ function pressWho({ name = "", value, kind = "" }: DOMStringMap): void {
   if (!replaceable()) return rest(false);
   const chosen = options[0];
   beside = chosen && { text: chosen.text, picks: options.map((option) => ({ text: `＠${option.offer.names[0]}`, name, bound: option })) };
-  if (!chosen && left(waitOf(context!)) === 0) return rest(false); // a Casino room takes no whispers
+  const { kind: scene, location_id } = context!.scene;
+  // A Casino room takes no whispers, so its wait brings back nothing to write.
+  if (!chosen && (left(waitOf(context!)) === 0 || (scene === "activity" && location_id === "casino"))) return rest(false);
   // During the wait nothing is offered; the box then says so.
   const usual = { player: `＠ささやき>${name} `, npc: "＠はなす", box: `＠しらべる>${name}` }[kind] ?? `＠こうげき>${name}`;
   pressed = chosen?.text ?? usual;
@@ -400,7 +402,7 @@ function renderBox(): void {
   }
   // Whom the command is aimed at is marked where they stand.
   const aimed = read.kind === "ready" ? Object.values(read.params) : [];
-  for (const node of document.querySelectorAll<HTMLElement>(".place .fighter")) node.setAttribute("aria-pressed", String(aimed.includes(node.dataset.value)));
+  for (const node of document.querySelectorAll<HTMLElement>(".place .fighter.who")) node.setAttribute("aria-pressed", String(aimed.includes(node.dataset.value)));
   asked = read.kind === "form" ? sources.get(read.offer) : undefined;
   const form = asked && tabs.find((tab) => tab.actions.includes(asked!));
   if (form && form.key !== open) show(form.key);
