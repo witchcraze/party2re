@@ -100,8 +100,10 @@ manifest and pack change independently for incompatible revisions.
 
 List every supplied image under its exact ID and reference one unit.
 Use relative file paths with forward slashes, no empty, dot or parent
-segments, backslashes or colons. Only regular files inside the pack may
-be referenced. Keep the directory unchanged during checking and use.
+segments, backslashes or colons. Relative symlinks in file or directory
+components are allowed if resolution stays inside the pack and ends at a
+regular file. Prefer ordinary files for archives that may lose symlinks.
+Keep the directory unchanged during checking and use.
 
 Group work with identical production and licensing conditions in a unit.
 Split units whenever those conditions differ.

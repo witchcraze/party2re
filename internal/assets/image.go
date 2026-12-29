@@ -108,7 +108,7 @@ func checkSVG(data []byte, ratio int) error {
 					}
 					v[i] = n
 				}
-				if v[2] <= 0 || v[3] <= 0 || ratio != 0 && v[2] != float64(ratio)*v[3] {
+				if v[2] <= 0 || v[3] <= 0 || ratio != 0 && math.Abs(v[2]-float64(ratio)*v[3]) > 1e-9*v[2] {
 					return fmt.Errorf("invalid SVG viewBox dimensions")
 				}
 			}

@@ -33,6 +33,8 @@ func TestImage(t *testing.T) {
 		{"unsupported.gif", "GIF89a", 0, false},
 		{"mark.svg", mark, 1, true},
 		{"portrait.svg", mark, 3, false},
+		{"decimal.svg", `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 0.3 0.1"/>`, 3, true},
+		{"off-ratio.svg", `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 0.30001 0.1"/>`, 3, false},
 		{"no-size.svg", `<svg xmlns="http://www.w3.org/2000/svg"/>`, 1, false},
 		{"invalid.svg", `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1">`, 1, false},
 		{"script.svg", `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><script/></svg>`, 1, false},

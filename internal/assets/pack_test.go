@@ -30,7 +30,7 @@ func TestCheckPack(t *testing.T) {
 	if err := os.WriteFile(outside, []byte(mark), 0600); err != nil {
 		t.Fatal(err)
 	}
-	for name, target := range map[string]string{"escape.svg": outside, "escape": filepath.Dir(outside)} {
+	for name, target := range map[string]string{"escape.svg": outside, "escape": filepath.Dir(outside), "link.svg": "mark.svg", "local": "."} {
 		if err := os.Symlink(target, filepath.Join(dir, name)); err != nil {
 			t.Fatal(err)
 		}
@@ -41,12 +41,17 @@ func TestCheckPack(t *testing.T) {
 	if err != nil || !slices.Equal(warnings, []string{"new_12"}) {
 		t.Fatalf("warnings=%v err=%v", warnings, err)
 	}
+	write("pack.json", strings.ReplaceAll(example, "mark.svg", "local/link.svg"))
+	if _, err := CheckPack(dir, ratios); err != nil {
+		t.Fatalf("link to a regular file inside the pack: %v", err)
+	}
 	for _, c := range [][2]string{
 		{`"format":1`, `"format":2`}, {`"format":1`, `"format":1,"format":1`},
 		{`"unit":"pen"`, `"unit":"lost"`}, {`"unit":"pen"`, `"unit":""`},
 		{`["draw"]`, `[]`}, {`"draw"`, `"other"`}, {`["model 1"]`, "[]"},
 		{`"sources":[],`, ""}, {`"credits":[],`, ""}, {`"terms":"CC0-1.0"`, `"terms":""`},
 		{`"license":"CC0-1.0",`, ""}, {"Permission granted.", " "}, {"2026-02-01", "2026-02-30"},
+		{"CC0-1.0", " LicenseRef-Custom "},
 		{"https://example.org/pen", "javascript:bad"}, {"chr_012", "bg_park"},
 		{"mark.svg", "missing.svg"}, {"mark.svg", "escape.svg"}, {"mark.svg", "escape/out.svg"},
 		{"mark.svg", "../mark.svg"}, {"mark.svg", outside}, {"mark.svg", `..\\mark.svg`},

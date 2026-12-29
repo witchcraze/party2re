@@ -61,7 +61,7 @@ func (u unit) validate() error {
 	if err != nil || record.Scheme != "https" || record.Hostname() == "" || record.User != nil {
 		return fmt.Errorf("expected HTTPS production record")
 	}
-	if strings.HasPrefix(u.License, "LicenseRef-") && (blank(strings.TrimPrefix(u.License, "LicenseRef-")) || blank(u.LicenseText)) {
+	if name, custom := strings.CutPrefix(strings.TrimSpace(u.License), "LicenseRef-"); custom && (blank(name) || blank(u.LicenseText)) {
 		return fmt.Errorf("custom license needs a name and full text")
 	}
 	for _, m := range u.Methods {
