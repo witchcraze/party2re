@@ -3,11 +3,13 @@ import type { components } from "../api/schema.gen";
 import { element } from "../dom";
 import { t, translate, type Language, type MessageKey } from "../i18n";
 import { phraseWith, playerText } from "../presence";
-import type { SceneView } from "./index";
+import { deadline, facts, orNone } from "./facilities";
+import type { Entry, SceneView } from "./index";
 
 type Schemas = components["schemas"];
 type Home<L extends string> = SceneAt<"facility" | "subject", L>;
-type Cell = string | number | HTMLElement | undefined;
+/** Numbers and amounts (a price, a date, a count with its unit) are never broken and line up at their end. */
+type Cell = string | number | HTMLElement | { amount: string } | undefined;
 type MonsterEntry = Schemas["CollectionMonsterBookEntry"];
 type MonsterBookState = { column: number; descending: boolean; size: number; page: number };
 
@@ -44,7 +46,7 @@ const monsterColumns: [
   ["stat.agility", (e) => e.agility, (a, b) => a.agility - b.agility],
   ["record.exp", (e) => e.exp_reward, (a, b) => a.exp_reward - b.exp_reward],
   ["record.gold", (e) => e.gold_reward, (a, b) => a.gold_reward - b.gold_reward],
-  ["record.date", (e, language) => new Date(e.first_defeated_at).toLocaleDateString(language), (a, b) => monsterDate(a) - monsterDate(b)],
+  ["record.date", (e, language) => amount(new Date(e.first_defeated_at).toLocaleDateString(language)), (a, b) => monsterDate(a) - monsterDate(b)],
 ];
 
 function parseHttpUrl(raw: string): URL | undefined {
@@ -133,31 +135,76 @@ function heading(name: string, page: MessageKey, language: Language): HTMLElemen
   return node;
 }
 
+export const amount = (text: string): Cell => ({ amount: text });
+
 function tableRow(cells: Cell[]): HTMLTableRowElement {
   const line = element("tr");
   line.append(
     ...cells.map((value) => {
       const cell = element("td");
-      if (typeof value === "number") cell.className = "number";
-      cell.append(typeof value === "string" ? playerText(value) : typeof value === "object" ? value : String(value ?? ""));
+      const counted = typeof value === "object" && "amount" in value;
+      if (counted || typeof value === "number") cell.className = "number";
+      cell.append(counted ? value.amount : typeof value === "string" ? playerText(value) : typeof value === "object" ? value : String(value ?? ""));
       return cell;
     }),
   );
   return line;
 }
 
-/** A captioned table; numbers align right and an empty one says so. */
-export function table(caption: string, head: MessageKey[], rows: Cell[][], language: Language, none: MessageKey = "record.empty"): HTMLElement {
+function emptyRow(columns: number, language: Language): HTMLTableRowElement {
+  const line = element("tr");
+  line.append(Object.assign(element("td", t(language, "fact.none")), { colSpan: columns }));
+  return line;
+}
+
+/** A captioned table; an empty one says so. */
+export function table(caption: string, head: MessageKey[], rows: Cell[][], language: Language): HTMLElement {
   const node = element("table");
   const headRow = element("tr");
   headRow.append(...head.map((key) => Object.assign(element("th", t(language, key)), { scope: "col" })));
-  const emptyRow = element("tr");
-  emptyRow.append(Object.assign(element("td", t(language, none)), { colSpan: head.length }));
   const lines = rows.map(tableRow);
-  node.append(element("caption", caption), headRow, ...(lines.length ? lines : [emptyRow]));
+  [...headRow.cells].forEach((cell, i) => (cell.className = lines.some((line) => line.cells[i]?.className) ? "number" : "")); // a heading stands over its numbers
+  const top = element("thead");
+  top.append(headRow);
+  const body = element("tbody");
+  body.append(...(lines.length ? lines : [emptyRow(head.length, language)]));
+  node.append(element("caption", caption), top, body);
   const scroller = element("div");
   scroller.className = "scroll";
   scroller.append(node);
+  return scroller;
+}
+
+/** States the roles that some browsers drop where a narrow width changes how a table is displayed. */
+function keepRoles(node: HTMLTableElement): void {
+  const role = (selector: string, name: string) => node.querySelectorAll(selector).forEach((part) => part.setAttribute("role", name));
+  node.setAttribute("role", "table");
+  role("thead, tbody", "rowgroup");
+  role("tr", "row");
+  role("th", "columnheader");
+  role("tbody th", "rowheader");
+  role("td", "cell");
+}
+
+/** A table whose names stand over their values where its columns do not fit. */
+export function nameOver<T extends HTMLElement>(parent: T): T {
+  const node = parent.querySelector("table")!;
+  keepRoles(node);
+  parent.classList.add("over");
+  parent.style.setProperty("--values", String(node.tHead!.rows[0]!.cells.length - 1));
+  return parent;
+}
+
+/** A table whose rows become short blocks where its columns do not fit; each value then shows its heading. */
+export function stacked(scroller: HTMLElement): HTMLElement {
+  scroller.classList.add("stack");
+  const node = scroller.firstElementChild as HTMLTableElement;
+  keepRoles(node);
+  const [top, ...lines] = node.rows;
+  const heads = [...top!.cells];
+  for (const { cells } of lines) {
+    if (cells.length === heads.length) [...cells].forEach((cell, i) => (cell.dataset.label = heads[i]!.textContent!));
+  }
   return scroller;
 }
 
@@ -180,24 +227,25 @@ export function profileLines(fields: Schemas["ProfileField"][], language: Langua
     }),
   );
   if (hasLinks) confirm = linkConfirmation(language);
-  return [written.length ? list : element("p", t(language, "record.empty")), ...(confirm ? [confirm.dialog] : [])];
+  return [written.length ? list : element("p", t(language, "fact.none")), ...(confirm ? [confirm.dialog] : [])];
 }
 
 export const profile: SceneView<Home<"home_profile">> = {
+  first: [], // it is opened to be read; its long form waits behind its name
   details: ({ data }, language) => [heading(data.owner_name, "destination.home_profile", language), ...profileLines(data.fields, language)],
 };
 
 export const collection: SceneView<Home<"home_collection">> = {
   details({ data }, language) {
-    const price = (amount?: number) => (amount === undefined ? undefined : t(language, "unit.gold", { price: amount }));
-    const gear = ({ entries }: Schemas["CollectionSection"]) => entries.map((e) => [e.item_name, e.power, e.weight, price(e.price)]);
+    const cost = (price?: number) => (price === undefined ? undefined : amount(t(language, "unit.gold", { price })));
+    const gear = ({ entries }: Schemas["CollectionSection"]) => entries.map((e) => [e.item_name, e.power, e.weight, cost(e.price)]);
     const section = (title: MessageKey, { progress }: Schemas["CollectionSection"], head: MessageKey[], rows: Cell[][]) => table(`${t(language, title)} ${complete(progress, language)}`, head, rows, language);
     const columns: MessageKey[] = ["record.name", "record.power", "record.weight", "record.price"];
     return [
       heading(data.owner_name, "destination.home_collection", language),
-      section("record.weapons", data.weapons, columns, gear(data.weapons)),
-      section("record.armors", data.armors, columns, gear(data.armors)),
-      section("record.items", data.items, ["record.name", "record.price"], data.items.entries.map((e) => [e.item_name, price(e.price)])),
+      nameOver(section("record.weapons", data.weapons, columns, gear(data.weapons))),
+      nameOver(section("record.armors", data.armors, columns, gear(data.armors))),
+      section("record.items", data.items, ["record.name", "record.price"], data.items.entries.map((e) => [e.item_name, cost(e.price)])),
     ];
   },
 };
@@ -239,7 +287,7 @@ export function monsterTable(
   const tbody = element("tbody");
   node.append(element("caption", complete(progress, language)), thead, tbody);
   const scroller = element("div");
-  scroller.className = "scroll";
+  scroller.className = "scroll wide";
   scroller.append(node);
 
   const previous = element("button", t(language, "page.previous"));
@@ -286,9 +334,7 @@ export function monsterTable(
     if (slice.length) {
       tbody.replaceChildren(...slice.map((e) => tableRow(monsterColumns.map(([, value]) => value(e, language)))));
     } else {
-      const emptyRow = element("tr");
-      emptyRow.append(Object.assign(element("td", t(language, "record.empty")), { colSpan: monsterColumns.length }));
-      tbody.replaceChildren(emptyRow);
+      tbody.replaceChildren(emptyRow(monsterColumns.length, language));
     }
     previous.hidden = state.page === 0;
     next.hidden = start + state.size >= entries.length;
@@ -326,10 +372,23 @@ export const jobMaster: SceneView<Home<"home_job_master">> = {
 
 export const adventureRecord: SceneView<Home<"home_adventure_record">> = {
   details({ data }, language) {
-    const times = (count: number) => t(language, "record.times", { count });
+    const times = (count: number) => amount(t(language, "record.times", { count }));
     const stage = (s: (typeof data.stages)[number]) => [s.stage_name, s.season && translate(language, `season.${s.season}`, s.season)].filter(Boolean).join(" ");
     const rows = data.stages.map((s) => [stage(s), times(s.clear_count)]);
     if (rows.length) rows.push([t(language, "record.total"), times(data.total_clears)]);
     return [heading(data.owner_name, "destination.home_adventure_record", language), table(t(language, "record.clears"), ["record.stage", "record.clears"], rows, language)];
   },
 };
+
+/** The letters of one box, each with whom it is from or to, its words and when it was sent. */
+const mailbox = <L extends "home_inbox" | "home_outbox">(who: "sender_name" | "recipient_name"): SceneView<SceneAt<"facility", L>> => ({
+  bound: ["home_letter_read", "home_letter_delete"],
+  controls(scene, { language, choices }) {
+    const { letters, total } = scene.data as Schemas["HomeMailboxSceneData"];
+    const rows = letters.map((l): Entry => [[`${l[who]}${t(language, "mark.colon")}${l.content}`, deadline(l.created_at, language), who === "sender_name" && !l.is_read && t(language, "fact.unread")].filter(Boolean).join(" "), { letter_id: l.id }]);
+    return [...(letters.length && total !== undefined ? facts(t(language, "fact.letters", { count: total })) : orNone(letters, language)), choices("home_letter_read", rows), choices("home_letter_delete", rows)];
+  },
+});
+export const inbox = mailbox<"home_inbox">("sender_name");
+export const outbox = mailbox<"home_outbox">("recipient_name");
+export const notices: SceneView<SceneAt<"facility", "home_notices">> = { controls: ({ data }, { language }) => orNone(data.notices, language) };

@@ -3,13 +3,15 @@ import type { components } from "../api/schema.gen";
 import { element } from "../dom";
 import { t, translate, type Language, type MessageKey } from "../i18n";
 import type { SceneView } from "./index";
-import { table } from "./records";
+import { amount, stacked, table } from "./records";
 
 type Schemas = components["schemas"];
 type Facility<L extends string> = SceneAt<"facility", L>;
 
 /** The facts the original's header prints, above the commands. */
 export const facts = (...lines: (string | false | undefined)[]) => [element("p", lines.filter(Boolean).join(" / "))];
+/** Says that a place's list is empty, where its commands would otherwise just be missing. */
+export const orNone = (rows: unknown[], language: Language) => (rows.length ? [] : facts(t(language, "fact.none")));
 export const day = (at: string, language: Language) => new Date(at).toLocaleDateString(language);
 export const deadline = (at: string, language: Language) => new Date(at).toLocaleString(language, { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
 type Stats = { attack: number; defense: number; agility: number };
@@ -55,7 +57,7 @@ export const lottery: SceneView<Facility<"lottery">> = {
 export const takarakuji: SceneView<Facility<"takarakuji">> = {
   controls: ({ data }, { language }) => facts(t(language, "fact.ticketPrice", { gold: data.ticket_price })),
   details({ data }, language) {
-    const rows = (data.prizes ?? []).map((p) => [t(language, "fact.rank", { rank: p.rank }), p.item_name, t(language, "fact.winners", { count: p.winners_count })]);
+    const rows = (data.prizes ?? []).map((p) => [t(language, "fact.rank", { rank: p.rank }), p.item_name, amount(t(language, "fact.winners", { count: p.winners_count }))]);
     return [table(t(language, "fact.draw", { date: data.draw_date_label }), ["record.rank", "record.prize", "record.winners"], rows, language)];
   },
 };
@@ -80,6 +82,7 @@ export const medal: SceneView<Facility<"medal">> = {
 };
 
 export const helper: SceneView<Facility<"helper">> = {
+  controls: ({ data }, { language }) => orNone(data.quests, language),
   rowDetail(row, _price, language) {
     const q = row as Schemas["HelperQuest"];
     return [q.is_guild && t(language, "fact.guildOnly"), t(language, "fact.quest", { target: q.target_name, count: q.required_count, reward: q.reward_name, limit: deadline(q.expires_at, language) })].filter(Boolean).join(" ");
@@ -95,7 +98,7 @@ export const exile: SceneView<Facility<"exile">> = {
       return [t(language, "fact.votes", { count: names.length }), ...names].join(" ");
     };
     const rows = board.petitions.map((p) => [p.applicant_name, p.target_name, p.reason, votes(p, true), votes(p, false)]);
-    return [table(t(language, "fact.petitions"), ["record.applicant", "record.accused", "record.reason", "record.approve", "record.oppose"], rows, language)];
+    return [stacked(table(t(language, "fact.petitions"), ["record.applicant", "record.accused", "record.reason", "record.approve", "record.oppose"], rows, language))];
   },
 };
 
@@ -113,6 +116,7 @@ export const blackMarket: SceneView<Facility<"blackmarket">> = {
 
 export const fleaMarket: SceneView<Facility<"fleamarket">> = {
   first: ["fleamarket_purchase"],
+  controls: ({ data }, { language }) => orNone(data.listings, language),
   rowDetail(row, _price, language) {
     const { number, seller_name, created_at } = row as Partial<Schemas["FleaMarketListing"]>;
     return created_at && seller_name !== undefined ? `No.${number} ${seller_name} ${day(created_at, language)}` : undefined;

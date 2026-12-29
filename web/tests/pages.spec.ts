@@ -95,7 +95,7 @@ const pages: { menu: string; tab?: string; answers: Record<string, Answer>; show
     answers: { "/rankings/player-list": board([listed(markup, { guild_name: markup })]) },
     shows: [markup, "戦士(3)"],
     empty: { "/rankings/player-list": { ...board([]), is_snapshot: false } },
-    none: "Nothing recorded yet.",
+    none: "None yet.",
   },
   {
     menu: "Guild power",
@@ -109,7 +109,7 @@ const pages: { menu: string; tab?: string; answers: Record<string, Answer>; show
     answers: { "/challenges/tiers": challengeTiers, "/challenges/hall-of-fame": [record] },
     shows: ["【First】", `【Second】${markup} Lv.12`, "戦士 / 旧職"],
     empty: { "/challenges/tiers": challengeTiers, "/challenges/hall-of-fame": null },
-    none: "Nothing recorded yet.",
+    none: "None yet.",
   },
   {
     menu: "Rankings",
@@ -117,28 +117,28 @@ const pages: { menu: string; tab?: string; answers: Record<string, Answer>; show
     answers: { "/rankings/kill_p": board([]), "/rankings/mao_c": board([ranked(1, markup, { guild_name: "Knights", message: markup })]) },
     shows: [`${markup}＠Knights`],
     empty: { "/rankings/kill_p": board([]), "/rankings/mao_c": board([]) },
-    none: "Nothing recorded yet.",
+    none: "None yet.",
   },
   {
     menu: "Legendary players",
     answers: { "/legends/comp_job": { category: "comp_job", title: "", description: "", total: 1, entries: [{ id: 1, category: "comp_job", character_id: "c", character_name: markup, color: "#00ff00", inducted_at: at, message: "hi" }] } },
     shows: [markup, "hi"],
     empty: { "/legends/comp_job": { category: "comp_job", title: "", description: "", total: 0, entries: null } },
-    none: "Nothing recorded yet.",
+    none: "None yet.",
   },
   {
     menu: "Job ranking",
     answers: { "/rankings/job-popularity": board([{ rank: 1, job_id: "job-99", job_name: "謎の職", total_count: 3, male_count: 2, female_count: 1, percentage: 100 }]) },
     shows: ["謎の職", "67% male / 33% female"],
     empty: { "/rankings/job-popularity": { ...board([]), limit: 0 } },
-    none: "Nothing recorded yet.",
+    none: "None yet.",
   },
   {
     menu: "Weekly ranking",
     answers: { "/rankings/weekly-job-change": board([ranked(1, markup)]) },
     shows: [markup],
     empty: { "/rankings/weekly-job-change": board([]) },
-    none: "Nothing recorded yet.",
+    none: "None yet.",
   },
 ];
 

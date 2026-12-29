@@ -190,7 +190,7 @@ test.describe("Home records", () => {
       await expect(page.locator("#scene-details h4")).toHaveText(`${markup}'s Item Collection`);
       await expect(page.locator("#scene-details caption")).toHaveText(["Weapons (66% complete)", "Armor (0% complete)", "Items (33% complete)"]);
       expect(await rows(page)).toEqual([["Name", "Strength", "Weight", "Price"], ["こんぼう", "4", "2", "30G"], ["むかしの剣", "", "", ""]]);
-      expect(await rows(page, 1)).toEqual([["Name", "Strength", "Weight", "Price"], ["Nothing recorded yet."]]);
+      expect(await rows(page, 1)).toEqual([["Name", "Strength", "Weight", "Price"], ["None yet."]]);
       expect(await rows(page, 2)).toEqual([["Name", "Price"], ["やくそう", "8G"]]);
       await inert(page);
     });
@@ -351,7 +351,7 @@ test.describe("Home records", () => {
       for (const [i, [, , sections]] of empty.entries()) {
         if (i > 0) await page.locator("#play-reload").click();
         await expect(page.locator("#scene-details h4")).toHaveText(markup + ["のプロフィール", "のアイテム図鑑", "のモンスターブック", "のジョブマスター", "の冒険の記録"][i]);
-        await expect(page.getByText("記録はまだありません。")).toHaveCount(sections);
+        await expect(page.getByText("まだありません。")).toHaveCount(sections);
       }
     });
 
@@ -369,7 +369,7 @@ test.describe("Home records", () => {
 
     test("a season and a status use the original's words", async ({ page }) => {
       await playInJapanese(page, record("home_adventure_record", clears), { [contextKey]: { status: 200, json: record("home_job_master", jobs) } });
-      expect(await rows(page)).toEqual([["冒険場所", "クリア回数"], ["平原", "3 回"], ["四季のダンジョン 春", "2 回"], ["合計", "5 回"]]);
+      expect(await rows(page)).toEqual([["冒険場所", "クリア回数"], ["平原", "3回"], ["四季のダンジョン 春", "2回"], ["合計", "5回"]]);
       await page.locator("#play-reload").click();
       await expect(page.locator("#scene-details caption")).toHaveText("ジョブマスター率《17％》");
       expect(await rows(page)).toEqual([["職業", "状態"], ["戦士", "★SP120"], ["魔法使い", "修得中"], ["あたらしい職", "未修得"]]);

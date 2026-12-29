@@ -5,7 +5,7 @@ import { t, type Language, type MessageKey } from "../i18n";
 import { coloredName, phraseWith, playerText, screenshot } from "../presence";
 import { day, deadline, facts } from "./facilities";
 import type { SceneView } from "./index";
-import { table } from "./records";
+import { amount, stacked, table } from "./records";
 
 type Schemas = components["schemas"];
 type Town = "town1" | "town2" | "town3" | "town4";
@@ -29,7 +29,7 @@ function guild({ guild, members }: Schemas["GuildView"], language: Language): HT
 export const guildAssociation: SceneView<SceneAt<"facility" | "subject", "join_guild">> = {
   controls: ({ data }, { language }) => (data.affiliation ? [line(...phraseWith(t(language, "fact.guild"), data.affiliation.guild.name))] : []),
   details({ data: { guilds, selected } }, language) {
-    if (!selected) return [table(t(language, "fact.guilds"), ["record.name", "record.points", "record.message"], guilds.map((g) => [g.name, g.points, g.notice]), language, "fact.none")];
+    if (!selected) return [stacked(table(t(language, "fact.guilds"), ["record.name", "record.points", "record.message"], guilds.map((g) => [g.name, g.points, g.notice]), language))];
     const name = element("h4");
     name.append(coloredName(selected.guild.name, selected.guild.color));
     return [name, ...guild(selected, language)];
@@ -43,7 +43,7 @@ export const guildRoom: SceneView<SceneAt<"facility", "guild">> = {
 };
 
 /** Titled screenshots, or the line that says there are none. */
-function gallery(heading: MessageKey, none: MessageKey, shots: [title: (string | HTMLElement)[], capture: Schemas["ScreenshotCapture"]][], language: Language): HTMLElement[] {
+function gallery(heading: MessageKey, shots: [title: (string | HTMLElement)[], capture: Schemas["ScreenshotCapture"]][], language: Language): HTMLElement[] {
   const list = element("ul");
   list.className = "screenshots plain";
   list.append(
@@ -55,7 +55,7 @@ function gallery(heading: MessageKey, none: MessageKey, shots: [title: (string |
       return item;
     }),
   );
-  return [element("h4", t(language, heading)), shots.length ? list : element("p", t(language, none))];
+  return [element("h4", t(language, heading)), shots.length ? list : element("p", t(language, "fact.none"))];
 }
 
 export const contest: SceneView<SceneAt<"facility", "contest">> = {
@@ -65,7 +65,7 @@ export const contest: SceneView<SceneAt<"facility", "contest">> = {
   details({ data }, language) {
     const entries = (data.active_entries ?? []).map((e, i): [(string | HTMLElement)[], Schemas["ScreenshotCapture"]] => [phraseWith(t(language, "fact.entry", { number: i + 1 }), e.title), e.capture]);
     const photos = data.photos.map((p, i): [string[], Schemas["ScreenshotCapture"]] => [[t(language, "fact.photo", { number: i + 1 })], p.capture]);
-    return [...gallery("fact.entries", "fact.none", entries, language), ...gallery("fact.photos", "screenshots.empty", photos, language)];
+    return [...gallery("fact.entries", entries, language), ...gallery("fact.photos", photos, language)];
   },
   // Photos taken in one place share a title, so the original picks them by number.
   rowDetail(row, _price, language, { data }) {
@@ -84,11 +84,11 @@ export const town: SceneView<SceneAt<"facility", Town>> = {
     ];
   },
   details({ data }, language) {
-    const houses = data.houses.map((h) => [h.owner_name, deadline(h.expires_at, language)]);
-    const stores = data.stores.map((s) => [s.store_name, s.owner_name, deadline(s.expires_at, language)]);
+    const houses = data.houses.map((h) => [h.owner_name, amount(deadline(h.expires_at, language))]);
+    const stores = data.stores.map((s) => [s.store_name, s.owner_name, amount(deadline(s.expires_at, language))]);
     return [
-      table(t(language, "fact.houses"), ["record.owner", "record.lease"], houses, language, "fact.none"),
-      table(t(language, "fact.stores"), ["record.name", "record.owner", "record.lease"], stores, language, "fact.none"),
+      table(t(language, "fact.houses"), ["record.owner", "record.lease"], houses, language),
+      stacked(table(t(language, "fact.stores"), ["record.name", "record.owner", "record.lease"], stores, language)),
     ];
   },
 };
@@ -101,11 +101,11 @@ export const store: SceneView<SceneAt<"subject", Town>> = {
     return is_owner ? [lease, ...facts(t(language, "fact.listed", { count: listed, max: details.max_sales }))] : [lease];
   },
   details({ data: { details } }, language) {
-    const gold = details.gold_sales.map((s) => [s.slot_number, s.item_name, t(language, "unit.gold", { price: s.price }), day(s.created_at, language)]);
-    const barter = details.barter_sales.map((s) => [s.slot_number, s.item_name, s.wish_item_name, day(s.created_at, language)]);
+    const gold = details.gold_sales.map((s) => [s.slot_number, s.item_name, amount(t(language, "unit.gold", { price: s.price })), amount(day(s.created_at, language))]);
+    const barter = details.barter_sales.map((s) => [s.slot_number, s.item_name, s.wish_item_name, amount(day(s.created_at, language))]);
     return [
-      table(t(language, "fact.goldSales"), ["record.number", "record.item", "record.price", "record.listed"], gold, language, "fact.none"),
-      table(t(language, "fact.barterSales"), ["record.number", "record.offered", "record.wished", "record.listed"], barter, language, "fact.none"),
+      stacked(table(t(language, "fact.goldSales"), ["record.number", "record.item", "record.price", "record.listed"], gold, language)),
+      stacked(table(t(language, "fact.barterSales"), ["record.number", "record.offered", "record.wished", "record.listed"], barter, language)),
     ];
   },
   rowDetail(row, _price, language) {

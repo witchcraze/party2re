@@ -133,7 +133,7 @@ const challenge = reads(
     tiers.flatMap((tier) => {
       const record = records.find((r) => r.tier_id === tier.id);
       const stage = `【${tier.name}】`;
-      if (!record) return [title(stage), element("p", t(language, "record.empty"))];
+      if (!record) return [title(stage), element("p", t(language, "fact.none"))];
       const rows = (record.members ?? []).map((m) => [
         who(m.character_name, "", record.party_color),
         [m.job_name, m.old_job_name].filter(Boolean).join(" / "),

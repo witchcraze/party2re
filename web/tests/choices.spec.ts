@@ -93,6 +93,8 @@ test.describe("Listed choices", () => {
     const fields = [{ key: "hobby", label: "趣味", value: markup }, { key: "site", label: "お気に入りのサイト", value: "https://example.com" }, { key: "boast", label: "自慢", value: "" }, { key: "later", label: "あたらしい項目", value: "" }];
     const profile = at("home_profile", { parent: "home", owner_id: "char-1", fields }, update);
     const calls = await play(page, profile, { [actionKey]: [rejected("PROFILE_FIELD_INVALID", profile), ok(profile)], [contextKey]: { status: 200, json: profile } });
+    await expect(page.locator("#actions form")).toHaveCount(0); // the place opens on what is written
+    await page.locator("#names button").first().click();
     const form = page.getByRole("group", { name: "Profile" });
     await expect(form.locator("label span")).toHaveText(["Hobbies", "Recommended site", "Proud of", "あたらしい項目"]);
     await expect(form.getByLabel("Hobbies")).toHaveValue(markup);
@@ -123,7 +125,7 @@ test.describe("Listed choices", () => {
 
   test("a stored item is listed for a typed price", async ({ page }) => {
     const list = offer("fleamarket_list", "しゅっぴん", { item_id: text, price: { type: "integer" } }, ["item_id", "price"]);
-    const market = at("fleamarket", { depot_items: [{ id: "i-1", name: "やくそう", quantity: 3, payout: 5 }, { id: "i-2", name: "こんぼう", quantity: 1, payout: 25 }] }, list);
+    const market = at("fleamarket", { listings: [], depot_items: [{ id: "i-1", name: "やくそう", quantity: 3, payout: 5 }, { id: "i-2", name: "こんぼう", quantity: 1, payout: 25 }] }, list);
     const calls = await play(page, market, { [actionKey]: ok(market) });
     await expect(page.locator("#actions option")).toHaveText(["やくそう ×3", "こんぼう"]);
     await page.getByLabel("Item").selectOption({ label: "こんぼう" });

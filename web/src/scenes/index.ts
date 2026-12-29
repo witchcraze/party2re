@@ -6,7 +6,7 @@ import { depot } from "./depot";
 import * as facilities from "./facilities";
 import * as places from "./places";
 import { questBoard } from "./quest";
-import { adventureRecord, collection, jobMaster, monsterBook, profile } from "./records";
+import { adventureRecord, collection, inbox, jobMaster, monsterBook, notices, outbox, profile } from "./records";
 import { replay } from "./replay";
 import { gvg, party, pvp, run, spectate } from "./run";
 import { gearShop, shop } from "./shop";
@@ -22,7 +22,7 @@ export type SceneView<S = Scene> = {
   /** Commands whose rows say more than one listed value: controls draws them instead of the generic ones. */
   bound?: string[];
   controls?(scene: S, ui: { language: Language; choices: (action: string, entries: Entry[]) => HTMLElement | undefined }): (HTMLElement | undefined)[];
-  /** Commands named before the others, in this order; the place opens on the first that lists something. */
+  /** Commands named before the others, in this order; the place opens on the first that lists something, and on none where this is empty. */
   first?: string[];
   /** Two commands over one list, drawn as one table: a name buys or sells one, its last column several. */
   goods?: { one: string; many: string; columns?(row: unknown): [term: MessageKey, value: number][] };
@@ -83,11 +83,11 @@ const views: SceneViews = {
   "facility/home_collection": collection,
   "facility/home_custom_skill": controlsOnly,
   "facility/home_image": controlsOnly,
-  "facility/home_inbox": controlsOnly,
+  "facility/home_inbox": inbox,
   "facility/home_job_master": jobMaster,
   "facility/home_monster_book": monsterBook,
-  "facility/home_notices": controlsOnly,
-  "facility/home_outbox": controlsOnly,
+  "facility/home_notices": notices,
+  "facility/home_outbox": outbox,
   "facility/home_profile": profile,
   "facility/job": facilities.jobTemple,
   "facility/join_guild": places.guildAssociation,
