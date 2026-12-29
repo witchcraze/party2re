@@ -24,7 +24,8 @@ type Record struct {
 // Each recorded item is reported as newly registered.
 type Recorder struct {
 	Catalog coreitem.DefinitionProvider
-	Err     error
+	// Err fails every call. Set it directly only before calls can run concurrently; use SetErr afterwards.
+	Err error
 
 	mu      sync.Mutex
 	records []Record
