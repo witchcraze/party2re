@@ -17,8 +17,10 @@ catalogs.
 code, catalogs and saved data name an image by its asset ID**, `<category>_<subject>`
 such as `chr_012`, never by a path, file extension, theme or URL. Where the original
 numbers its images, the subject is that number, because some items draw one at random.
-Only the asset layer ([#654](https://github.com/witchcraze/party2re/issues/654),
-[#729](https://github.com/witchcraze/party2re/issues/729)) turns an ID into a URL.
+Facilities and wallpapers for homes, shops and guilds share one background ID,
+`bg_<name>` (for example `bg_farm`), so the same painting is supplied once.
+Only the asset layer turns an ID into a URL. The [pack contract](../assets/packs.md)
+defines how a server chooses the image.
 Identify a monster or job by its own ID, never by parsing an appearance; the image
 follows from the ID, as species `monster-190` shows `mon_190`.
 

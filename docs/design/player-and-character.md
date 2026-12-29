@@ -108,8 +108,8 @@ network data, credentials, biography, letters, inventory, bank balance and timer
 - `my2.cgi:39–47` reads the member file directly, so a visitor whose stay timed out remains on
   the card until the next command in that Home. Its phrase is independent of any speaker or
   member, unlike `＠はなす`.
-- No wallpaper or monster artwork exists yet ([#654](https://github.com/witchcraze/party2re/issues/654)):
-  the Home card uses legacy's fallback background color and a placeholder icon.
+- The Home card uses the fallback background color and a placeholder icon
+  pending [image delivery](https://github.com/witchcraze/party2re/issues/729).
 
 ### 2.14 Trajectory (軌跡)
 

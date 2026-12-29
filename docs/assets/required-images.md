@@ -1,35 +1,10 @@
 # Required Images
 
-> **Temporary Version 1 document**
->
-> This file is a work queue for images identified as necessary during the
-> Version 1 reconstruction process.
->
-> Images should not block implementation. When an implementation requires an
-> image that does not yet exist, record the requirement here and continue
-> implementation as far as practical.
->
-> After Version 1, this workflow may be replaced by a permanent asset
-> management process.
-
-## Asset type guidelines
-
-Observed legacy dimensions are starting points, not reproduction limits. Aspect
-ratios are flexible; document a concrete display/size override when needed.
-All final artwork must have known provenance and license; legacy artwork is not reused.
-
-| Type / use | Typical / observed upper size (px) | Transparency | Reserved placeholder names |
-| --- | --- | --- | --- |
-| Character / small player icons | 20×20 / 40×40 | Supported | `character-default`, `character-silhouette`, `character-unknown` |
-| Monster / enemy | 40×40 / 140×140 | Supported | `monster-default`, `monster-silhouette`, `monster-unknown` |
-| Effect / spells, impacts | 30×30 / 50×50 | Supported | `effect-default`, `effect-unknown` |
-| Mark / status indicators | 13×13 / 15×14 | Supported | `mark-default`, `mark-unknown` |
-| Background / map tiles | 40×40 / 180×180 | Per asset | `background-default`, `background-empty`, `background-unknown` |
-| UI / buttons, banners, logos | 50×16 / 468×60 | Per asset | `ui-default`, `ui-unknown` |
-
-The first/default name is the category fallback suggestion. Reserved names do
-not assert that files exist; the entries below identify actual files and size
-overrides. Missing art uses an available placeholder rather than a broken URL.
+See the [pack contract](packs.md) for production requirements and the
+[manifest](manifest.json) for image IDs. The following development
+placeholders were created in this repository without legacy artwork.
+Retain their references or supply aliases until replacements are in use.
+The character placeholder is opaque even though its brief requests transparency.
 
 ## Placeholder inventory
 
@@ -48,9 +23,6 @@ overrides. Missing art uses an available placeholder rather than a broken URL.
 - Notes:
   - No image from the original implementation was reused.
   - Use `character-default` until the final image is available.
-  - The default Character guideline is based on the observed original Party2
-    character icon size, but the final asset may use an explicit override when
-    the new implementation has a concrete requirement.
 
 ### IMG-002: Battle — Generic Encounter
 
@@ -95,7 +67,7 @@ overrides. Missing art uses an available placeholder rather than a broken URL.
 
 - Status: Placeholder available; **artwork will be replaced** during future image implementation.
 - Type: Character / Monster
-- Files: `assets/images/placeholders/battle/forms.svg` (128×128 sheet, four64×64 views),
+- Files: `assets/images/placeholders/battle/forms.svg` (128×128 sheet, four 64×64 views),
   `monster-default.svg`, `frog.svg` and `snowman.svg` (64×64 each) in the same directory.
 - Used by: Explicit Battle transformation appearance references; client integration remains pending.
 - Purpose: Distinguish mechanical/winged forms by requesting-player gender,
@@ -112,7 +84,6 @@ overrides. Missing art uses an available placeholder rather than a broken URL.
   existing references, or provide resolver
   aliases when replacing the art. Changing an illustration must not change
   job79's appearance-dependent callback or invalidate saved runs.
-- Follow-up: The asset manifest (#654, #729) will replace this art.
 
 ### IMG-006: Job — Temporary Gender-Specific Appearances
 
@@ -126,21 +97,7 @@ overrides. Missing art uses an available placeholder rather than a broken URL.
 - Provenance: Newly authored geometric drawing in this repository; no legacy
   artwork, third-party source or generated bitmap was reused.
 - License status: Project-created placeholder, not a final asset.
-- Follow-up: The image catalog/manifest/resolver (#140, #654, #729).
 
 ### IMG-007: Guild medals
 
 The SVGs in `assets/images/placeholders/guild/` are original project-created placeholders. Preserve their stored icon references or provide aliases in the replacement asset resolver.
-
-## Integration and final assets
-
-These files are original development placeholders, not completed production
-assets. A public client and production manifest/resolver are pending #140,
-#654, and #729. The character transparency brief describes the final target;
-its present placeholder has an opaque background.
-
-## Final artwork
-
-IMG-001 through IMG-004 form the first implementation batch. Final artwork for
-individual jobs, characters, monsters, stages, maps, effects, and UI elements
-is tracked separately and must receive its own provenance and license record.

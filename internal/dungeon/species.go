@@ -2,6 +2,17 @@ package dungeon
 
 import "github.com/witchcraze/party2re/internal/stagedata"
 
+// NativeBossSpecies identifies map-owned species that also need boss-sized art.
+func NativeBossSpecies() map[string]bool {
+	ids := make(map[string]bool)
+	for _, pool := range nativeMonsters.encounters {
+		for _, m := range pool.Bosses {
+			ids[m.SpeciesID] = true
+		}
+	}
+	return ids
+}
+
 // SpeciesEntries returns the icon-derived species definitions for every map-owned
 // monster. Shared stage monsters are already in the base species catalog.
 func SpeciesEntries() []stagedata.SpeciesEntry {
