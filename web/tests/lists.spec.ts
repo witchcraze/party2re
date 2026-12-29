@@ -29,12 +29,15 @@ const exile = here("exile", { parent: "town", board: { eligible: true, petitions
 
 // The weapon shop's own table, with both columns that only gear has.
 const goods = many(20, (n) => ({ id: `w${n}`, name: "いばらのむち", retail_price: 36000, power: 100 + n, weight: 10 }));
-const shop = here("shop_weapon", { items: goods, batch_items: goods }, offerAll("shop_purchase", "かう", { shop_type: "weapon" }), offerAll("shop_batch_purchase", "まとめてかう", { shop_type: "weapon" }));
+const selling = (type: string) => here(`shop_${type}`, { items: goods, batch_items: goods }, offerAll("shop_purchase", "かう", { shop_type: type }), offerAll("shop_batch_purchase", "まとめてかう", { shop_type: type }));
+const shop = selling("weapon");
+const stored = many(20, (n) => ({ id: `i${n}`, name: "いばらのむち", quantity: 2, payout: 18000 }));
+const depot = here("depot", { items: stored, item_count: 20, capacity: 50, ex_depot: 0, pending_remittances: [] }, offerAll("depot_sell", "うる"), offerAll("depot_sell_batch", "まとめてうる"));
 
 const panel = (page: Page) => page.locator("#commands");
 const spill = (page: Page) => panel(page).evaluate((node) => [node.scrollWidth - node.clientWidth, document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight]);
 
-for (const [name, context] of Object.entries({ shop, collection, book, guilds, store, district, exile })) {
+for (const [name, context] of Object.entries({ shop, depot, collection, book, guilds, store, district, exile })) {
   for (const width of [320, 360, 768, 1280]) {
     test(`${name} is read without moving it sideways, ${width} wide`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
@@ -75,6 +78,25 @@ test("a thing for sale keeps its name on one line on the narrowest phone", async
     return Math.round(x + width);
   };
   for (const nth of [0, 1, 2]) expect(await x("cell", nth)).toBe(await x("columnheader", nth + 1)); // the first heads the names
+});
+
+for (const [name, context, values] of [["weapon shop", shop, 4], ["item shop", selling("item"), 2], ["depot", depot, 2]] as const) {
+  test(`the values of the ${name} share the whole width on the narrowest phone`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await play(page, context);
+    const row = page.locator("#commands .goods tbody tr").first();
+    await expect(row.getByRole("cell")).toHaveCount(values);
+    const whole = (await row.boundingBox())!;
+    const last = (await row.getByRole("cell").last().boundingBox())!;
+    expect(Math.abs(last.x + last.width - whole.x - whole.width)).toBeLessThan(2);
+    expect(Math.abs(last.width - whole.width / values)).toBeLessThan(2);
+  });
+}
+
+test("a heading stands over its numbers though the first row has none", async ({ page }) => {
+  const unpriced = { entries: [{ ...gear.entries[0], price: undefined }, ...gear.entries.slice(1)], progress };
+  await play(page, here("home_collection", { ...home, weapons: unpriced, armors: gear, items: gear }));
+  await expect(page.getByRole("columnheader", { name: "Price" }).first()).toHaveCSS("text-align", "end");
 });
 
 for (const width of [360, 1280]) {

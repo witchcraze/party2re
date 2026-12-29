@@ -163,7 +163,7 @@ export function table(caption: string, head: MessageKey[], rows: Cell[][], langu
   const headRow = element("tr");
   headRow.append(...head.map((key) => Object.assign(element("th", t(language, key)), { scope: "col" })));
   const lines = rows.map(tableRow);
-  [...headRow.cells].forEach((cell, i) => (cell.className = lines[0]?.cells[i]?.className ?? "")); // a heading stands over its numbers
+  [...headRow.cells].forEach((cell, i) => (cell.className = lines.some((line) => line.cells[i]?.className) ? "number" : "")); // a heading stands over its numbers
   const top = element("thead");
   top.append(headRow);
   const body = element("tbody");

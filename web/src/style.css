@@ -916,7 +916,7 @@
 
     .goods tr {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(var(--values), minmax(0, 1fr));
       align-items: center;
     }
 

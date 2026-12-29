@@ -1127,6 +1127,7 @@ function goodsTable(one: Action, many: Action | undefined, columns: NonNullable<
   if (!batch) return table;
   const form = element("form");
   form.className = "action goods";
+  form.style.setProperty("--values", String(heads.length - 1)); // how many stand under each name where it is narrow
   form.append(table, button(actionLabel(many!)));
   form.addEventListener("submit", (event) => {
     event.preventDefault();
