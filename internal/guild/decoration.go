@@ -12,6 +12,9 @@ const GoldMedal = "gold_medal"
 
 var medalKinds = [...]string{"bronze_medal", "silver_medal", GoldMedal, "order", "trophy", "championship_cup", "champion_cup"}
 
+// MedalKinds lists the decoration catalog in promotion order.
+func MedalKinds() []string { return append([]string(nil), medalKinds[:]...) }
+
 // Decoration is a display record, never a player membership or authority.
 type Decoration struct {
 	ID        string    `json:"id"`

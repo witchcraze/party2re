@@ -1,0 +1,4374 @@
+{
+  "format": 1,
+  "displays": {
+    "aura": {
+      "below_64rem": "60",
+      "from_64rem": "72",
+      "ratio": "1:1",
+      "recommended_width_px": 240
+    },
+    "background": {
+      "below_64rem": "fill",
+      "from_64rem": "fill",
+      "ratio": "3:1",
+      "recommended_width_px": 1536
+    },
+    "curse": {
+      "below_64rem": "target",
+      "from_64rem": "target",
+      "ratio": "1:1",
+      "recommended_width_px": 320
+    },
+    "item": {
+      "below_64rem": "32",
+      "from_64rem": "32",
+      "ratio": "1:1",
+      "recommended_width_px": 128
+    },
+    "large": {
+      "below_64rem": "80",
+      "from_64rem": "96",
+      "ratio": "1:1",
+      "recommended_width_px": 320
+    },
+    "mark": {
+      "below_64rem": "16",
+      "from_64rem": "16",
+      "ratio": "1:1",
+      "recommended_width_px": 64
+    },
+    "medium": {
+      "below_64rem": "60",
+      "from_64rem": "72",
+      "ratio": "1:1",
+      "recommended_width_px": 240
+    },
+    "person": {
+      "below_64rem": "40",
+      "from_64rem": "48",
+      "ratio": "1:1",
+      "recommended_width_px": 160
+    },
+    "small": {
+      "below_64rem": "40",
+      "from_64rem": "48",
+      "ratio": "1:1",
+      "recommended_width_px": 160
+    }
+  },
+  "images": {
+    "bg_accessory": {
+      "kind": "background",
+      "name": "accessory",
+      "display": "background"
+    },
+    "bg_alchemy": {
+      "kind": "background",
+      "name": "alchemy",
+      "display": "background"
+    },
+    "bg_antlion": {
+      "kind": "background",
+      "name": "antlion",
+      "display": "background"
+    },
+    "bg_armor": {
+      "kind": "background",
+      "name": "armor",
+      "display": "background"
+    },
+    "bg_auction": {
+      "kind": "background",
+      "name": "auction",
+      "display": "background"
+    },
+    "bg_bank": {
+      "kind": "background",
+      "name": "bank",
+      "display": "background"
+    },
+    "bg_bar": {
+      "kind": "background",
+      "name": "bar",
+      "display": "background"
+    },
+    "bg_black_market": {
+      "kind": "background",
+      "name": "black market",
+      "display": "background"
+    },
+    "bg_burn": {
+      "kind": "background",
+      "name": "burn",
+      "display": "background"
+    },
+    "bg_casino": {
+      "kind": "background",
+      "name": "casino",
+      "display": "background"
+    },
+    "bg_challenge0": {
+      "kind": "background",
+      "name": "最弱逆襲",
+      "display": "background"
+    },
+    "bg_challenge1": {
+      "kind": "background",
+      "name": "怒羊牧場",
+      "display": "background"
+    },
+    "bg_challenge2": {
+      "kind": "background",
+      "name": "恐怖肝試",
+      "display": "background"
+    },
+    "bg_challenge3": {
+      "kind": "background",
+      "name": "幻覚猛毒",
+      "display": "background"
+    },
+    "bg_challenge4": {
+      "kind": "background",
+      "name": "即死博打",
+      "display": "background"
+    },
+    "bg_challenge5": {
+      "kind": "background",
+      "name": "花火大会",
+      "display": "background"
+    },
+    "bg_challenge6": {
+      "kind": "background",
+      "name": "鉄壁要塞",
+      "display": "background"
+    },
+    "bg_challenge7": {
+      "kind": "background",
+      "name": "最強王者",
+      "display": "background"
+    },
+    "bg_challenge8": {
+      "kind": "background",
+      "name": "真・最強王者",
+      "display": "background"
+    },
+    "bg_chapel": {
+      "kind": "background",
+      "name": "chapel",
+      "display": "background"
+    },
+    "bg_cosmic": {
+      "kind": "background",
+      "name": "cosmic",
+      "display": "background"
+    },
+    "bg_darkness": {
+      "kind": "background",
+      "name": "darkness",
+      "display": "background"
+    },
+    "bg_den": {
+      "kind": "background",
+      "name": "den",
+      "display": "background"
+    },
+    "bg_depot": {
+      "kind": "background",
+      "name": "depot",
+      "display": "background"
+    },
+    "bg_dungeon1": {
+      "kind": "background",
+      "name": "dungeon1",
+      "display": "background"
+    },
+    "bg_dungeon2": {
+      "kind": "background",
+      "name": "dungeon2",
+      "display": "background"
+    },
+    "bg_dungeon3": {
+      "kind": "background",
+      "name": "dungeon3",
+      "display": "background"
+    },
+    "bg_event": {
+      "kind": "background",
+      "name": "event",
+      "display": "background"
+    },
+    "bg_event1": {
+      "kind": "background",
+      "name": "event1",
+      "display": "background"
+    },
+    "bg_event2": {
+      "kind": "background",
+      "name": "event2",
+      "display": "background"
+    },
+    "bg_event3": {
+      "kind": "background",
+      "name": "event3",
+      "display": "background"
+    },
+    "bg_exile": {
+      "kind": "background",
+      "name": "exile",
+      "display": "background"
+    },
+    "bg_farm": {
+      "kind": "background",
+      "name": "farm",
+      "display": "background"
+    },
+    "bg_fortress": {
+      "kind": "background",
+      "name": "fortress",
+      "display": "background"
+    },
+    "bg_free": {
+      "kind": "background",
+      "name": "free",
+      "display": "background"
+    },
+    "bg_gem_store": {
+      "kind": "background",
+      "name": "gem store",
+      "display": "background"
+    },
+    "bg_god": {
+      "kind": "background",
+      "name": "god",
+      "display": "background"
+    },
+    "bg_goods": {
+      "kind": "background",
+      "name": "goods",
+      "display": "background"
+    },
+    "bg_grave": {
+      "kind": "background",
+      "name": "grave",
+      "display": "background"
+    },
+    "bg_helper": {
+      "kind": "background",
+      "name": "helper",
+      "display": "background"
+    },
+    "bg_item": {
+      "kind": "background",
+      "name": "item",
+      "display": "background"
+    },
+    "bg_job_change": {
+      "kind": "background",
+      "name": "job change",
+      "display": "background"
+    },
+    "bg_join_guild": {
+      "kind": "background",
+      "name": "join guild",
+      "display": "background"
+    },
+    "bg_library": {
+      "kind": "background",
+      "name": "library",
+      "display": "background"
+    },
+    "bg_lot": {
+      "kind": "background",
+      "name": "lot",
+      "display": "background"
+    },
+    "bg_map0": {
+      "kind": "background",
+      "name": "地下迷路",
+      "display": "background"
+    },
+    "bg_map1": {
+      "kind": "background",
+      "name": "封じの地下墓所",
+      "display": "background"
+    },
+    "bg_map10": {
+      "kind": "background",
+      "name": "封刃の魔塔",
+      "display": "background"
+    },
+    "bg_map11": {
+      "kind": "background",
+      "name": "試練の回廊",
+      "display": "background"
+    },
+    "bg_map12": {
+      "kind": "background",
+      "name": "深淵の回廊",
+      "display": "background"
+    },
+    "bg_map13": {
+      "kind": "background",
+      "name": "幻魔の広間",
+      "display": "background"
+    },
+    "bg_map14": {
+      "kind": "background",
+      "name": "沈没の海峡",
+      "display": "background"
+    },
+    "bg_map15": {
+      "kind": "background",
+      "name": "機兵の砦",
+      "display": "background"
+    },
+    "bg_map16": {
+      "kind": "background",
+      "name": "水晶鉱山",
+      "display": "background"
+    },
+    "bg_map16_amethyst": {
+      "kind": "background",
+      "name": "map16 amethyst",
+      "display": "background"
+    },
+    "bg_map16_emerald": {
+      "kind": "background",
+      "name": "map16 emerald",
+      "display": "background"
+    },
+    "bg_map16_gibeon": {
+      "kind": "background",
+      "name": "map16 gibeon",
+      "display": "background"
+    },
+    "bg_map16_ruby": {
+      "kind": "background",
+      "name": "map16 ruby",
+      "display": "background"
+    },
+    "bg_map16_sapphire": {
+      "kind": "background",
+      "name": "map16 sapphire",
+      "display": "background"
+    },
+    "bg_map16_topaz": {
+      "kind": "background",
+      "name": "map16 topaz",
+      "display": "background"
+    },
+    "bg_map17": {
+      "kind": "background",
+      "name": "王墓",
+      "display": "background"
+    },
+    "bg_map17_under": {
+      "kind": "background",
+      "name": "map17 under",
+      "display": "background"
+    },
+    "bg_map2": {
+      "kind": "background",
+      "name": "落穴の塔",
+      "display": "background"
+    },
+    "bg_map3": {
+      "kind": "background",
+      "name": "惑いの樹海",
+      "display": "background"
+    },
+    "bg_map4": {
+      "kind": "background",
+      "name": "命削りの大迷路",
+      "display": "background"
+    },
+    "bg_map5": {
+      "kind": "background",
+      "name": "仕掛けの神殿",
+      "display": "background"
+    },
+    "bg_map6": {
+      "kind": "background",
+      "name": "選択の回廊",
+      "display": "background"
+    },
+    "bg_map7": {
+      "kind": "background",
+      "name": "炎の岩窟",
+      "display": "background"
+    },
+    "bg_map8": {
+      "kind": "background",
+      "name": "惑わしの砂漠",
+      "display": "background"
+    },
+    "bg_map9": {
+      "kind": "background",
+      "name": "封魔の石窟",
+      "display": "background"
+    },
+    "bg_medal": {
+      "kind": "background",
+      "name": "medal",
+      "display": "background"
+    },
+    "bg_name_change": {
+      "kind": "background",
+      "name": "name change",
+      "display": "background"
+    },
+    "bg_none": {
+      "kind": "background",
+      "name": "none",
+      "display": "background"
+    },
+    "bg_park": {
+      "kind": "background",
+      "name": "park",
+      "display": "background"
+    },
+    "bg_phantom": {
+      "kind": "background",
+      "name": "phantom",
+      "display": "background"
+    },
+    "bg_photo": {
+      "kind": "background",
+      "name": "photo",
+      "display": "background"
+    },
+    "bg_plantation": {
+      "kind": "background",
+      "name": "plantation",
+      "display": "background"
+    },
+    "bg_quest": {
+      "kind": "background",
+      "name": "quest",
+      "display": "background"
+    },
+    "bg_reborn": {
+      "kind": "background",
+      "name": "reborn",
+      "display": "background"
+    },
+    "bg_sanctuary": {
+      "kind": "background",
+      "name": "sanctuary",
+      "display": "background"
+    },
+    "bg_sealed": {
+      "kind": "background",
+      "name": "sealed",
+      "display": "background"
+    },
+    "bg_snow": {
+      "kind": "background",
+      "name": "snow",
+      "display": "background"
+    },
+    "bg_sp_change": {
+      "kind": "background",
+      "name": "sp change",
+      "display": "background"
+    },
+    "bg_stage0": {
+      "kind": "background",
+      "name": "プニプニ平原",
+      "display": "background"
+    },
+    "bg_stage1": {
+      "kind": "background",
+      "name": "キノコの森",
+      "display": "background"
+    },
+    "bg_stage10": {
+      "kind": "background",
+      "name": "死霊の沼地",
+      "display": "background"
+    },
+    "bg_stage11": {
+      "kind": "background",
+      "name": "ドラゴンの谷",
+      "display": "background"
+    },
+    "bg_stage12": {
+      "kind": "background",
+      "name": "暗黒魔城",
+      "display": "background"
+    },
+    "bg_stage13": {
+      "kind": "background",
+      "name": "死の大地",
+      "display": "background"
+    },
+    "bg_stage14": {
+      "kind": "background",
+      "name": "魔界",
+      "display": "background"
+    },
+    "bg_stage15": {
+      "kind": "background",
+      "name": "鏡の世界",
+      "display": "background"
+    },
+    "bg_stage16": {
+      "kind": "background",
+      "name": "マダムガーデン",
+      "display": "background"
+    },
+    "bg_stage17": {
+      "kind": "background",
+      "name": "幻の秘境",
+      "display": "background"
+    },
+    "bg_stage18": {
+      "kind": "background",
+      "name": "闇のランプ",
+      "display": "background"
+    },
+    "bg_stage19": {
+      "kind": "background",
+      "name": "封印の地",
+      "display": "background"
+    },
+    "bg_stage2": {
+      "kind": "background",
+      "name": "幽霊城",
+      "display": "background"
+    },
+    "bg_stage20": {
+      "kind": "background",
+      "name": "天空城",
+      "display": "background"
+    },
+    "bg_stage21": {
+      "kind": "background",
+      "name": "カオスフィールド",
+      "display": "background"
+    },
+    "bg_stage22": {
+      "kind": "background",
+      "name": "ワイルドアピアリー",
+      "display": "background"
+    },
+    "bg_stage23": {
+      "kind": "background",
+      "name": "プニプニ雪原",
+      "display": "background"
+    },
+    "bg_stage24": {
+      "kind": "background",
+      "name": "白亜の宮殿",
+      "display": "background"
+    },
+    "bg_stage25": {
+      "kind": "background",
+      "name": "氷の彫刻館",
+      "display": "background"
+    },
+    "bg_stage26_1": {
+      "kind": "background",
+      "name": "四季のダンジョン spring",
+      "display": "background"
+    },
+    "bg_stage26_2": {
+      "kind": "background",
+      "name": "四季のダンジョン summer",
+      "display": "background"
+    },
+    "bg_stage26_3": {
+      "kind": "background",
+      "name": "四季のダンジョン autumn",
+      "display": "background"
+    },
+    "bg_stage26_4": {
+      "kind": "background",
+      "name": "四季のダンジョン winter",
+      "display": "background"
+    },
+    "bg_stage27": {
+      "kind": "background",
+      "name": "ハロウィンタウン",
+      "display": "background"
+    },
+    "bg_stage3": {
+      "kind": "background",
+      "name": "海辺の洞窟",
+      "display": "background"
+    },
+    "bg_stage4": {
+      "kind": "background",
+      "name": "地獄の砂浜",
+      "display": "background"
+    },
+    "bg_stage5": {
+      "kind": "background",
+      "name": "魔術師の塔",
+      "display": "background"
+    },
+    "bg_stage6": {
+      "kind": "background",
+      "name": "荒野の獣道",
+      "display": "background"
+    },
+    "bg_stage7": {
+      "kind": "background",
+      "name": "マグマ山",
+      "display": "background"
+    },
+    "bg_stage8": {
+      "kind": "background",
+      "name": "妖精の森",
+      "display": "background"
+    },
+    "bg_stage9": {
+      "kind": "background",
+      "name": "スライムランド",
+      "display": "background"
+    },
+    "bg_takarakuzi": {
+      "kind": "background",
+      "name": "takarakuzi",
+      "display": "background"
+    },
+    "bg_u_god": {
+      "kind": "background",
+      "name": "u god",
+      "display": "background"
+    },
+    "bg_weapon": {
+      "kind": "background",
+      "name": "weapon",
+      "display": "background"
+    },
+    "chr_001": {
+      "kind": "character",
+      "name": "ピンクスカート",
+      "display": "person"
+    },
+    "chr_002": {
+      "kind": "character",
+      "name": "王族の衣装",
+      "display": "person"
+    },
+    "chr_003": {
+      "kind": "character",
+      "name": "冒険家の衣装",
+      "display": "person"
+    },
+    "chr_004": {
+      "kind": "character",
+      "name": "ネコミミメイド",
+      "display": "person"
+    },
+    "chr_005": {
+      "kind": "character",
+      "name": "タンクトップハンマー",
+      "display": "person"
+    },
+    "chr_006": {
+      "kind": "character",
+      "name": "Character 006",
+      "display": "person"
+    },
+    "chr_007": {
+      "kind": "character",
+      "name": "チョビヒゲタクシード",
+      "display": "person"
+    },
+    "chr_008": {
+      "kind": "character",
+      "name": "Character 008",
+      "display": "person"
+    },
+    "chr_009": {
+      "kind": "character",
+      "name": "Character 009",
+      "display": "person"
+    },
+    "chr_010": {
+      "kind": "character",
+      "name": "Character 010",
+      "display": "person"
+    },
+    "chr_011": {
+      "kind": "character",
+      "name": "精霊の衣装",
+      "display": "person"
+    },
+    "chr_012": {
+      "kind": "character",
+      "name": "チョビヒゲタクシード",
+      "display": "person"
+    },
+    "chr_013": {
+      "kind": "character",
+      "name": "老人の衣装",
+      "display": "person"
+    },
+    "chr_014": {
+      "kind": "character",
+      "name": "ホビット",
+      "display": "person"
+    },
+    "chr_015": {
+      "kind": "character",
+      "name": "騎士団の衣装",
+      "display": "person"
+    },
+    "chr_016": {
+      "kind": "character",
+      "name": "聖職者の衣装",
+      "display": "person"
+    },
+    "chr_017": {
+      "kind": "character",
+      "name": "聖職者の衣装",
+      "display": "person"
+    },
+    "chr_018": {
+      "kind": "character",
+      "name": "王族の衣装",
+      "display": "person"
+    },
+    "chr_019": {
+      "kind": "character",
+      "name": "Sheep",
+      "display": "person"
+    },
+    "chr_020": {
+      "kind": "character",
+      "name": "Character 020",
+      "display": "person"
+    },
+    "chr_021": {
+      "kind": "character",
+      "name": "ハナメガネ",
+      "display": "person"
+    },
+    "chr_022": {
+      "kind": "character",
+      "name": "Frog",
+      "display": "person"
+    },
+    "chr_023": {
+      "kind": "character",
+      "name": "ぬいぐるみ",
+      "display": "person"
+    },
+    "chr_024": {
+      "kind": "character",
+      "name": "Travelling merchant",
+      "display": "person"
+    },
+    "chr_025": {
+      "kind": "character",
+      "name": "闇人の衣装",
+      "display": "person"
+    },
+    "chr_026": {
+      "kind": "character",
+      "name": "Maid",
+      "display": "person"
+    },
+    "chr_027": {
+      "kind": "character",
+      "name": "タクシード",
+      "display": "person"
+    },
+    "chr_028": {
+      "kind": "character",
+      "name": "英雄の衣装",
+      "display": "person"
+    },
+    "chr_029": {
+      "kind": "character",
+      "name": "Visitor",
+      "display": "person"
+    },
+    "chr_030": {
+      "kind": "character",
+      "name": "White cat",
+      "display": "person"
+    },
+    "chr_031": {
+      "kind": "character",
+      "name": "Black cat",
+      "display": "person"
+    },
+    "chr_032": {
+      "kind": "character",
+      "name": "Helper 32",
+      "display": "person"
+    },
+    "chr_033": {
+      "kind": "character",
+      "name": "Helper 33",
+      "display": "person"
+    },
+    "chr_034": {
+      "kind": "character",
+      "name": "英雄の衣装",
+      "display": "person"
+    },
+    "chr_035": {
+      "kind": "character",
+      "name": "Character 035",
+      "display": "person"
+    },
+    "chr_036": {
+      "kind": "character",
+      "name": "Character 036",
+      "display": "person"
+    },
+    "chr_037": {
+      "kind": "character",
+      "name": "Character 037",
+      "display": "person"
+    },
+    "chr_038": {
+      "kind": "character",
+      "name": "Missing monster disguise",
+      "display": "person"
+    },
+    "chr_051": {
+      "kind": "character",
+      "name": "Rebirth",
+      "display": "person"
+    },
+    "chr_052": {
+      "kind": "character",
+      "name": "Divine disguise",
+      "display": "person"
+    },
+    "chr_098": {
+      "kind": "character",
+      "name": "Unknown character",
+      "display": "person"
+    },
+    "chr_099": {
+      "kind": "character",
+      "name": "Fallen character",
+      "display": "person"
+    },
+    "effect_01": {
+      "kind": "effect",
+      "name": "Flame",
+      "display": "aura"
+    },
+    "effect_02": {
+      "kind": "effect",
+      "name": "Wings 1",
+      "display": "aura"
+    },
+    "effect_03": {
+      "kind": "effect",
+      "name": "Wings 2",
+      "display": "aura"
+    },
+    "effect_04": {
+      "kind": "effect",
+      "name": "Blue flame",
+      "display": "aura"
+    },
+    "effect_05": {
+      "kind": "effect",
+      "name": "Black flame",
+      "display": "aura"
+    },
+    "effect_06": {
+      "kind": "effect",
+      "name": "Wings 3",
+      "display": "aura"
+    },
+    "effect_07": {
+      "kind": "effect",
+      "name": "Ornament 1",
+      "display": "aura"
+    },
+    "effect_08": {
+      "kind": "effect",
+      "name": "Ornament 2",
+      "display": "aura"
+    },
+    "effect_901": {
+      "kind": "effect",
+      "name": "Curse foreground",
+      "display": "curse"
+    },
+    "effect_902": {
+      "kind": "effect",
+      "name": "Curse background",
+      "display": "curse"
+    },
+    "house_001": {
+      "kind": "house",
+      "name": "メケメケ村 001",
+      "display": "item"
+    },
+    "house_002": {
+      "kind": "house",
+      "name": "メケメケ村 002",
+      "display": "item"
+    },
+    "house_003": {
+      "kind": "house",
+      "name": "メケメケ村 003",
+      "display": "item"
+    },
+    "house_004": {
+      "kind": "house",
+      "name": "メケメケ村 004",
+      "display": "item"
+    },
+    "house_005": {
+      "kind": "house",
+      "name": "キノコ町 005",
+      "display": "item"
+    },
+    "house_006": {
+      "kind": "house",
+      "name": "キノコ町 006",
+      "display": "item"
+    },
+    "house_007": {
+      "kind": "house",
+      "name": "キノコ町 007",
+      "display": "item"
+    },
+    "house_008": {
+      "kind": "house",
+      "name": "キノコ町 008",
+      "display": "item"
+    },
+    "house_009": {
+      "kind": "house",
+      "name": "キノコ町 009",
+      "display": "item"
+    },
+    "house_010": {
+      "kind": "house",
+      "name": "キノコ町 010",
+      "display": "item"
+    },
+    "house_011": {
+      "kind": "house",
+      "name": "キノコ町 011",
+      "display": "item"
+    },
+    "house_012": {
+      "kind": "house",
+      "name": "キノコ町 012",
+      "display": "item"
+    },
+    "house_013": {
+      "kind": "house",
+      "name": "スライム町 013",
+      "display": "item"
+    },
+    "house_014": {
+      "kind": "house",
+      "name": "スライム町 014",
+      "display": "item"
+    },
+    "house_015": {
+      "kind": "house",
+      "name": "スライム町 015",
+      "display": "item"
+    },
+    "house_016": {
+      "kind": "house",
+      "name": "スライム町 016",
+      "display": "item"
+    },
+    "house_017": {
+      "kind": "house",
+      "name": "スライム町 017",
+      "display": "item"
+    },
+    "house_018": {
+      "kind": "house",
+      "name": "スライム町 018",
+      "display": "item"
+    },
+    "house_019": {
+      "kind": "house",
+      "name": "スライム町 019",
+      "display": "item"
+    },
+    "house_020": {
+      "kind": "house",
+      "name": "スライム町 020",
+      "display": "item"
+    },
+    "house_021": {
+      "kind": "house",
+      "name": "ガイア国 021",
+      "display": "item"
+    },
+    "house_022": {
+      "kind": "house",
+      "name": "ガイア国 022",
+      "display": "item"
+    },
+    "house_023": {
+      "kind": "house",
+      "name": "ガイア国 023",
+      "display": "item"
+    },
+    "house_024": {
+      "kind": "house",
+      "name": "ガイア国 024",
+      "display": "item"
+    },
+    "house_025": {
+      "kind": "house",
+      "name": "ガイア国 025",
+      "display": "item"
+    },
+    "house_026": {
+      "kind": "house",
+      "name": "ガイア国 026",
+      "display": "item"
+    },
+    "house_027": {
+      "kind": "house",
+      "name": "ガイア国 027",
+      "display": "item"
+    },
+    "house_028": {
+      "kind": "house",
+      "name": "ガイア国 028",
+      "display": "item"
+    },
+    "item_001": {
+      "kind": "item",
+      "name": "Dummy 1",
+      "display": "item"
+    },
+    "item_002": {
+      "kind": "item",
+      "name": "Dummy 2",
+      "display": "item"
+    },
+    "item_003": {
+      "kind": "item",
+      "name": "Dummy 3",
+      "display": "item"
+    },
+    "item_010": {
+      "kind": "item",
+      "name": "Soup",
+      "display": "item"
+    },
+    "item_011": {
+      "kind": "item",
+      "name": "Tea",
+      "display": "item"
+    },
+    "item_014": {
+      "kind": "item",
+      "name": "Interior 014",
+      "display": "item"
+    },
+    "item_015": {
+      "kind": "item",
+      "name": "Drink",
+      "display": "item"
+    },
+    "item_016": {
+      "kind": "item",
+      "name": "Juice",
+      "display": "item"
+    },
+    "item_017": {
+      "kind": "item",
+      "name": "Interior 017",
+      "display": "item"
+    },
+    "item_018": {
+      "kind": "item",
+      "name": "Interior 018",
+      "display": "item"
+    },
+    "item_019": {
+      "kind": "item",
+      "name": "Interior 019",
+      "display": "item"
+    },
+    "item_020": {
+      "kind": "item",
+      "name": "Meat",
+      "display": "item"
+    },
+    "item_021": {
+      "kind": "item",
+      "name": "Rice",
+      "display": "item"
+    },
+    "item_022": {
+      "kind": "item",
+      "name": "Pasta",
+      "display": "item"
+    },
+    "item_023": {
+      "kind": "item",
+      "name": "Curry",
+      "display": "item"
+    },
+    "item_090": {
+      "kind": "item",
+      "name": "Guardian pillar",
+      "display": "item"
+    },
+    "job_0": {
+      "kind": "job",
+      "name": "Merged helper",
+      "display": "person"
+    },
+    "job_0_f": {
+      "kind": "job",
+      "name": "----",
+      "display": "person"
+    },
+    "job_0_m": {
+      "kind": "job",
+      "name": "----",
+      "display": "person"
+    },
+    "job_10_f": {
+      "kind": "job",
+      "name": "羊飼い",
+      "display": "person"
+    },
+    "job_10_m": {
+      "kind": "job",
+      "name": "羊飼い",
+      "display": "person"
+    },
+    "job_11_f": {
+      "kind": "job",
+      "name": "弓使い",
+      "display": "person"
+    },
+    "job_11_m": {
+      "kind": "job",
+      "name": "弓使い",
+      "display": "person"
+    },
+    "job_12_f": {
+      "kind": "job",
+      "name": "魔物使い",
+      "display": "person"
+    },
+    "job_12_m": {
+      "kind": "job",
+      "name": "魔物使い",
+      "display": "person"
+    },
+    "job_13_m": {
+      "kind": "job",
+      "name": "吟遊詩人",
+      "display": "person"
+    },
+    "job_14_f": {
+      "kind": "job",
+      "name": "踊り子",
+      "display": "person"
+    },
+    "job_15_m": {
+      "kind": "job",
+      "name": "黒魔術師",
+      "display": "person"
+    },
+    "job_16_f": {
+      "kind": "job",
+      "name": "白魔術師",
+      "display": "person"
+    },
+    "job_17_m": {
+      "kind": "job",
+      "name": "聖騎士",
+      "display": "person"
+    },
+    "job_18_f": {
+      "kind": "job",
+      "name": "天使",
+      "display": "person"
+    },
+    "job_19_m": {
+      "kind": "job",
+      "name": "闇魔術師",
+      "display": "person"
+    },
+    "job_1_f": {
+      "kind": "job",
+      "name": "戦士",
+      "display": "person"
+    },
+    "job_1_m": {
+      "kind": "job",
+      "name": "戦士",
+      "display": "person"
+    },
+    "job_20_f": {
+      "kind": "job",
+      "name": "悪魔",
+      "display": "person"
+    },
+    "job_21_f": {
+      "kind": "job",
+      "name": "バーサーカー",
+      "display": "person"
+    },
+    "job_21_m": {
+      "kind": "job",
+      "name": "バーサーカー",
+      "display": "person"
+    },
+    "job_22_f": {
+      "kind": "job",
+      "name": "暗黒騎士",
+      "display": "person"
+    },
+    "job_22_m": {
+      "kind": "job",
+      "name": "暗黒騎士",
+      "display": "person"
+    },
+    "job_23_f": {
+      "kind": "job",
+      "name": "竜騎士",
+      "display": "person"
+    },
+    "job_23_m": {
+      "kind": "job",
+      "name": "竜騎士",
+      "display": "person"
+    },
+    "job_24_f": {
+      "kind": "job",
+      "name": "魔剣士",
+      "display": "person"
+    },
+    "job_24_m": {
+      "kind": "job",
+      "name": "魔剣士",
+      "display": "person"
+    },
+    "job_25_f": {
+      "kind": "job",
+      "name": "モンク",
+      "display": "person"
+    },
+    "job_25_m": {
+      "kind": "job",
+      "name": "モンク",
+      "display": "person"
+    },
+    "job_26_f": {
+      "kind": "job",
+      "name": "忍者",
+      "display": "person"
+    },
+    "job_26_m": {
+      "kind": "job",
+      "name": "忍者",
+      "display": "person"
+    },
+    "job_27_f": {
+      "kind": "job",
+      "name": "風水師",
+      "display": "person"
+    },
+    "job_27_m": {
+      "kind": "job",
+      "name": "風水師",
+      "display": "person"
+    },
+    "job_28_f": {
+      "kind": "job",
+      "name": "侍",
+      "display": "person"
+    },
+    "job_28_m": {
+      "kind": "job",
+      "name": "侍",
+      "display": "person"
+    },
+    "job_29_f": {
+      "kind": "job",
+      "name": "時空術士",
+      "display": "person"
+    },
+    "job_29_m": {
+      "kind": "job",
+      "name": "時空術士",
+      "display": "person"
+    },
+    "job_2_f": {
+      "kind": "job",
+      "name": "剣士",
+      "display": "person"
+    },
+    "job_2_m": {
+      "kind": "job",
+      "name": "剣士",
+      "display": "person"
+    },
+    "job_30_f": {
+      "kind": "job",
+      "name": "赤魔術師",
+      "display": "person"
+    },
+    "job_30_m": {
+      "kind": "job",
+      "name": "赤魔術師",
+      "display": "person"
+    },
+    "job_31_f": {
+      "kind": "job",
+      "name": "青魔術師",
+      "display": "person"
+    },
+    "job_31_m": {
+      "kind": "job",
+      "name": "青魔術師",
+      "display": "person"
+    },
+    "job_32_f": {
+      "kind": "job",
+      "name": "召喚士",
+      "display": "person"
+    },
+    "job_32_m": {
+      "kind": "job",
+      "name": "召喚士",
+      "display": "person"
+    },
+    "job_33_f": {
+      "kind": "job",
+      "name": "賢者",
+      "display": "person"
+    },
+    "job_33_m": {
+      "kind": "job",
+      "name": "賢者",
+      "display": "person"
+    },
+    "job_34_f": {
+      "kind": "job",
+      "name": "勇者",
+      "display": "person"
+    },
+    "job_34_m": {
+      "kind": "job",
+      "name": "勇者",
+      "display": "person"
+    },
+    "job_35_f": {
+      "kind": "job",
+      "name": "魔王",
+      "display": "person"
+    },
+    "job_35_m": {
+      "kind": "job",
+      "name": "魔王",
+      "display": "person"
+    },
+    "job_36_f": {
+      "kind": "job",
+      "name": "模倣師",
+      "display": "person"
+    },
+    "job_36_m": {
+      "kind": "job",
+      "name": "模倣師",
+      "display": "person"
+    },
+    "job_37_f": {
+      "kind": "job",
+      "name": "結界士",
+      "display": "person"
+    },
+    "job_37_m": {
+      "kind": "job",
+      "name": "結界士",
+      "display": "person"
+    },
+    "job_38_f": {
+      "kind": "job",
+      "name": "バンパイア",
+      "display": "person"
+    },
+    "job_38_m": {
+      "kind": "job",
+      "name": "バンパイア",
+      "display": "person"
+    },
+    "job_39_f": {
+      "kind": "job",
+      "name": "スライム",
+      "display": "person"
+    },
+    "job_39_m": {
+      "kind": "job",
+      "name": "スライム",
+      "display": "person"
+    },
+    "job_3_f": {
+      "kind": "job",
+      "name": "騎士",
+      "display": "person"
+    },
+    "job_3_m": {
+      "kind": "job",
+      "name": "騎士",
+      "display": "person"
+    },
+    "job_40_f": {
+      "kind": "job",
+      "name": "鋼のさすらい人",
+      "display": "person"
+    },
+    "job_40_m": {
+      "kind": "job",
+      "name": "鋼のさすらい人",
+      "display": "person"
+    },
+    "job_41_f": {
+      "kind": "job",
+      "name": "ドラゴン",
+      "display": "person"
+    },
+    "job_41_m": {
+      "kind": "job",
+      "name": "ドラゴン",
+      "display": "person"
+    },
+    "job_42_f": {
+      "kind": "job",
+      "name": "アサシン",
+      "display": "person"
+    },
+    "job_42_m": {
+      "kind": "job",
+      "name": "アサシン",
+      "display": "person"
+    },
+    "job_43_f": {
+      "kind": "job",
+      "name": "医術師",
+      "display": "person"
+    },
+    "job_43_m": {
+      "kind": "job",
+      "name": "医術師",
+      "display": "person"
+    },
+    "job_44_f": {
+      "kind": "job",
+      "name": "駆鳥使い",
+      "display": "person"
+    },
+    "job_44_m": {
+      "kind": "job",
+      "name": "駆鳥使い",
+      "display": "person"
+    },
+    "job_45_f": {
+      "kind": "job",
+      "name": "森の小人",
+      "display": "person"
+    },
+    "job_45_m": {
+      "kind": "job",
+      "name": "森の小人",
+      "display": "person"
+    },
+    "job_46_f": {
+      "kind": "job",
+      "name": "ギャンブラー",
+      "display": "person"
+    },
+    "job_46_m": {
+      "kind": "job",
+      "name": "ギャンブラー",
+      "display": "person"
+    },
+    "job_47_m": {
+      "kind": "job",
+      "name": "ソルジャー",
+      "display": "person"
+    },
+    "job_48_f": {
+      "kind": "job",
+      "name": "堕天使",
+      "display": "person"
+    },
+    "job_49_f": {
+      "kind": "job",
+      "name": "若芽剣士",
+      "display": "person"
+    },
+    "job_49_m": {
+      "kind": "job",
+      "name": "若芽剣士",
+      "display": "person"
+    },
+    "job_4_f": {
+      "kind": "job",
+      "name": "武闘家",
+      "display": "person"
+    },
+    "job_4_m": {
+      "kind": "job",
+      "name": "武闘家",
+      "display": "person"
+    },
+    "job_50_f": {
+      "kind": "job",
+      "name": "道具使い",
+      "display": "person"
+    },
+    "job_50_m": {
+      "kind": "job",
+      "name": "道具使い",
+      "display": "person"
+    },
+    "job_51_f": {
+      "kind": "job",
+      "name": "光魔術師",
+      "display": "person"
+    },
+    "job_51_m": {
+      "kind": "job",
+      "name": "光魔術師",
+      "display": "person"
+    },
+    "job_52_f": {
+      "kind": "job",
+      "name": "魔人",
+      "display": "person"
+    },
+    "job_52_m": {
+      "kind": "job",
+      "name": "魔人",
+      "display": "person"
+    },
+    "job_53_f": {
+      "kind": "job",
+      "name": "蟲師",
+      "display": "person"
+    },
+    "job_53_m": {
+      "kind": "job",
+      "name": "蟲師",
+      "display": "person"
+    },
+    "job_54_f": {
+      "kind": "job",
+      "name": "魔銃士",
+      "display": "person"
+    },
+    "job_54_m": {
+      "kind": "job",
+      "name": "魔銃士",
+      "display": "person"
+    },
+    "job_55_f": {
+      "kind": "job",
+      "name": "妖精",
+      "display": "person"
+    },
+    "job_55_m": {
+      "kind": "job",
+      "name": "妖精",
+      "display": "person"
+    },
+    "job_56_f": {
+      "kind": "job",
+      "name": "小悪魔",
+      "display": "person"
+    },
+    "job_56_m": {
+      "kind": "job",
+      "name": "小悪魔",
+      "display": "person"
+    },
+    "job_57_f": {
+      "kind": "job",
+      "name": "エルフ",
+      "display": "person"
+    },
+    "job_57_m": {
+      "kind": "job",
+      "name": "エルフ",
+      "display": "person"
+    },
+    "job_58_f": {
+      "kind": "job",
+      "name": "ダークエルフ",
+      "display": "person"
+    },
+    "job_58_m": {
+      "kind": "job",
+      "name": "ダークエルフ",
+      "display": "person"
+    },
+    "job_59_f": {
+      "kind": "job",
+      "name": "スライム騎手",
+      "display": "person"
+    },
+    "job_59_f_mix": {
+      "kind": "job",
+      "name": "スライム騎手 (mix)",
+      "display": "person"
+    },
+    "job_59_m": {
+      "kind": "job",
+      "name": "スライム騎手",
+      "display": "person"
+    },
+    "job_59_m_mix": {
+      "kind": "job",
+      "name": "スライム騎手 (mix)",
+      "display": "person"
+    },
+    "job_5_f": {
+      "kind": "job",
+      "name": "僧侶",
+      "display": "person"
+    },
+    "job_5_m": {
+      "kind": "job",
+      "name": "僧侶",
+      "display": "person"
+    },
+    "job_60_f": {
+      "kind": "job",
+      "name": "ドラゴンライダー",
+      "display": "person"
+    },
+    "job_60_f_mix": {
+      "kind": "job",
+      "name": "ドラゴンライダー (mix)",
+      "display": "person"
+    },
+    "job_60_m": {
+      "kind": "job",
+      "name": "ドラゴンライダー",
+      "display": "person"
+    },
+    "job_60_m_mix": {
+      "kind": "job",
+      "name": "ドラゴンライダー (mix)",
+      "display": "person"
+    },
+    "job_61_f": {
+      "kind": "job",
+      "name": "ネクロマンサー",
+      "display": "person"
+    },
+    "job_61_m": {
+      "kind": "job",
+      "name": "ネクロマンサー",
+      "display": "person"
+    },
+    "job_62_f": {
+      "kind": "job",
+      "name": "バットマスター",
+      "display": "person"
+    },
+    "job_62_m": {
+      "kind": "job",
+      "name": "バットマスター",
+      "display": "person"
+    },
+    "job_63_f": {
+      "kind": "job",
+      "name": "キノコマスター",
+      "display": "person"
+    },
+    "job_63_f_mix": {
+      "kind": "job",
+      "name": "キノコマスター (mix)",
+      "display": "person"
+    },
+    "job_63_m": {
+      "kind": "job",
+      "name": "キノコマスター",
+      "display": "person"
+    },
+    "job_63_m_mix": {
+      "kind": "job",
+      "name": "キノコマスター (mix)",
+      "display": "person"
+    },
+    "job_64_f": {
+      "kind": "job",
+      "name": "オバケマスター",
+      "display": "person"
+    },
+    "job_64_f_mix": {
+      "kind": "job",
+      "name": "オバケマスター (mix)",
+      "display": "person"
+    },
+    "job_64_m": {
+      "kind": "job",
+      "name": "オバケマスター",
+      "display": "person"
+    },
+    "job_64_m_mix": {
+      "kind": "job",
+      "name": "オバケマスター (mix)",
+      "display": "person"
+    },
+    "job_65_f": {
+      "kind": "job",
+      "name": "ケモノマスター",
+      "display": "person"
+    },
+    "job_65_m": {
+      "kind": "job",
+      "name": "ケモノマスター",
+      "display": "person"
+    },
+    "job_66_f": {
+      "kind": "job",
+      "name": "ドクロマスター",
+      "display": "person"
+    },
+    "job_66_m": {
+      "kind": "job",
+      "name": "ドクロマスター",
+      "display": "person"
+    },
+    "job_67_f": {
+      "kind": "job",
+      "name": "バブルマスター",
+      "display": "person"
+    },
+    "job_67_m": {
+      "kind": "job",
+      "name": "バブルマスター",
+      "display": "person"
+    },
+    "job_68_f": {
+      "kind": "job",
+      "name": "小玉戦士",
+      "display": "person"
+    },
+    "job_68_m": {
+      "kind": "job",
+      "name": "小玉戦士",
+      "display": "person"
+    },
+    "job_69_f": {
+      "kind": "job",
+      "name": "小型勇士",
+      "display": "person"
+    },
+    "job_69_m": {
+      "kind": "job",
+      "name": "小型勇士",
+      "display": "person"
+    },
+    "job_6_f": {
+      "kind": "job",
+      "name": "魔法使い",
+      "display": "person"
+    },
+    "job_6_m": {
+      "kind": "job",
+      "name": "魔法使い",
+      "display": "person"
+    },
+    "job_70_f": {
+      "kind": "job",
+      "name": "空竜の民",
+      "display": "person"
+    },
+    "job_70_m": {
+      "kind": "job",
+      "name": "空竜の民",
+      "display": "person"
+    },
+    "job_71_f": {
+      "kind": "job",
+      "name": "駆鳥騎手",
+      "display": "person"
+    },
+    "job_71_f_mix": {
+      "kind": "job",
+      "name": "駆鳥騎手 (mix)",
+      "display": "person"
+    },
+    "job_71_m": {
+      "kind": "job",
+      "name": "駆鳥騎手",
+      "display": "person"
+    },
+    "job_71_m_mix": {
+      "kind": "job",
+      "name": "駆鳥騎手 (mix)",
+      "display": "person"
+    },
+    "job_72_f": {
+      "kind": "job",
+      "name": "数理術士",
+      "display": "person"
+    },
+    "job_72_m": {
+      "kind": "job",
+      "name": "数理術士",
+      "display": "person"
+    },
+    "job_73_f": {
+      "kind": "job",
+      "name": "自在士",
+      "display": "person"
+    },
+    "job_73_m": {
+      "kind": "job",
+      "name": "自在士",
+      "display": "person"
+    },
+    "job_74_f": {
+      "kind": "job",
+      "name": "剣闘士",
+      "display": "person"
+    },
+    "job_74_m": {
+      "kind": "job",
+      "name": "剣闘士",
+      "display": "person"
+    },
+    "job_75_f": {
+      "kind": "job",
+      "name": "呪術師",
+      "display": "person"
+    },
+    "job_75_m": {
+      "kind": "job",
+      "name": "呪術師",
+      "display": "person"
+    },
+    "job_76_f": {
+      "kind": "job",
+      "name": "蓮華術師",
+      "display": "person"
+    },
+    "job_76_m": {
+      "kind": "job",
+      "name": "蓮華術師",
+      "display": "person"
+    },
+    "job_77_f": {
+      "kind": "job",
+      "name": "双剣士",
+      "display": "person"
+    },
+    "job_77_m": {
+      "kind": "job",
+      "name": "双剣士",
+      "display": "person"
+    },
+    "job_78_f": {
+      "kind": "job",
+      "name": "トレジャーハンター",
+      "display": "person"
+    },
+    "job_78_m": {
+      "kind": "job",
+      "name": "トレジャーハンター",
+      "display": "person"
+    },
+    "job_79_f": {
+      "kind": "job",
+      "name": "夜翼族",
+      "display": "person"
+    },
+    "job_79_f_change": {
+      "kind": "job",
+      "name": "夜翼族 (change)",
+      "display": "person"
+    },
+    "job_79_m": {
+      "kind": "job",
+      "name": "夜翼族",
+      "display": "person"
+    },
+    "job_79_m_change": {
+      "kind": "job",
+      "name": "夜翼族 (change)",
+      "display": "person"
+    },
+    "job_7_f": {
+      "kind": "job",
+      "name": "商人",
+      "display": "person"
+    },
+    "job_7_m": {
+      "kind": "job",
+      "name": "商人",
+      "display": "person"
+    },
+    "job_80_f": {
+      "kind": "job",
+      "name": "フェアリーマスター",
+      "display": "person"
+    },
+    "job_80_m": {
+      "kind": "job",
+      "name": "フェアリーマスター",
+      "display": "person"
+    },
+    "job_81_f": {
+      "kind": "job",
+      "name": "海賊",
+      "display": "person"
+    },
+    "job_81_m": {
+      "kind": "job",
+      "name": "海賊",
+      "display": "person"
+    },
+    "job_82_f": {
+      "kind": "job",
+      "name": "カラクリ使い",
+      "display": "person"
+    },
+    "job_82_f_ex": {
+      "kind": "job",
+      "name": "カラクリ使い (ex)",
+      "display": "person"
+    },
+    "job_82_m": {
+      "kind": "job",
+      "name": "カラクリ使い",
+      "display": "person"
+    },
+    "job_82_m_ex": {
+      "kind": "job",
+      "name": "カラクリ使い (ex)",
+      "display": "person"
+    },
+    "job_83_f": {
+      "kind": "job",
+      "name": "槍使い",
+      "display": "person"
+    },
+    "job_83_m": {
+      "kind": "job",
+      "name": "槍使い",
+      "display": "person"
+    },
+    "job_84_f": {
+      "kind": "job",
+      "name": "炎闘士",
+      "display": "person"
+    },
+    "job_84_f_ex": {
+      "kind": "job",
+      "name": "炎闘士 (ex)",
+      "display": "person"
+    },
+    "job_84_m": {
+      "kind": "job",
+      "name": "炎闘士",
+      "display": "person"
+    },
+    "job_84_m_ex": {
+      "kind": "job",
+      "name": "炎闘士 (ex)",
+      "display": "person"
+    },
+    "job_85_f": {
+      "kind": "job",
+      "name": "詠唱師",
+      "display": "person"
+    },
+    "job_85_m": {
+      "kind": "job",
+      "name": "詠唱師",
+      "display": "person"
+    },
+    "job_86_f": {
+      "kind": "job",
+      "name": "司書",
+      "display": "person"
+    },
+    "job_86_m": {
+      "kind": "job",
+      "name": "司書",
+      "display": "person"
+    },
+    "job_87_f": {
+      "kind": "job",
+      "name": "スネークマスター",
+      "display": "person"
+    },
+    "job_87_m": {
+      "kind": "job",
+      "name": "スネークマスター",
+      "display": "person"
+    },
+    "job_8_f": {
+      "kind": "job",
+      "name": "遊び人",
+      "display": "person"
+    },
+    "job_8_m": {
+      "kind": "job",
+      "name": "遊び人",
+      "display": "person"
+    },
+    "job_9_f": {
+      "kind": "job",
+      "name": "盗賊",
+      "display": "person"
+    },
+    "job_9_m": {
+      "kind": "job",
+      "name": "盗賊",
+      "display": "person"
+    },
+    "mark_000": {
+      "kind": "mark",
+      "name": "Guild mark 0",
+      "display": "mark"
+    },
+    "mark_001": {
+      "kind": "mark",
+      "name": "Guild mark 1",
+      "display": "mark"
+    },
+    "mark_002": {
+      "kind": "mark",
+      "name": "Guild mark 2",
+      "display": "mark"
+    },
+    "mark_003": {
+      "kind": "mark",
+      "name": "Guild mark 3",
+      "display": "mark"
+    },
+    "mark_004": {
+      "kind": "mark",
+      "name": "Guild mark 4",
+      "display": "mark"
+    },
+    "mark_005": {
+      "kind": "mark",
+      "name": "Guild mark 5",
+      "display": "mark"
+    },
+    "mark_006": {
+      "kind": "mark",
+      "name": "Guild mark 6",
+      "display": "mark"
+    },
+    "mark_007": {
+      "kind": "mark",
+      "name": "Guild mark 7",
+      "display": "mark"
+    },
+    "mark_008": {
+      "kind": "mark",
+      "name": "Guild mark 8",
+      "display": "mark"
+    },
+    "mark_009": {
+      "kind": "mark",
+      "name": "Guild mark 9",
+      "display": "mark"
+    },
+    "mark_010": {
+      "kind": "mark",
+      "name": "Guild mark 10",
+      "display": "mark"
+    },
+    "mark_011": {
+      "kind": "mark",
+      "name": "Guild mark 11",
+      "display": "mark"
+    },
+    "mark_012": {
+      "kind": "mark",
+      "name": "Guild mark 12",
+      "display": "mark"
+    },
+    "mark_013": {
+      "kind": "mark",
+      "name": "Guild mark 13",
+      "display": "mark"
+    },
+    "mark_014": {
+      "kind": "mark",
+      "name": "Guild mark 14",
+      "display": "mark"
+    },
+    "mark_015": {
+      "kind": "mark",
+      "name": "Guild mark 15",
+      "display": "mark"
+    },
+    "mark_016": {
+      "kind": "mark",
+      "name": "Guild mark 16",
+      "display": "mark"
+    },
+    "mark_017": {
+      "kind": "mark",
+      "name": "Guild mark 17",
+      "display": "mark"
+    },
+    "mark_018": {
+      "kind": "mark",
+      "name": "Guild mark 18",
+      "display": "mark"
+    },
+    "mark_019": {
+      "kind": "mark",
+      "name": "Guild mark 19",
+      "display": "mark"
+    },
+    "mark_020": {
+      "kind": "mark",
+      "name": "Guild mark 20",
+      "display": "mark"
+    },
+    "mark_021": {
+      "kind": "mark",
+      "name": "Guild mark 21",
+      "display": "mark"
+    },
+    "mark_022": {
+      "kind": "mark",
+      "name": "Guild mark 22",
+      "display": "mark"
+    },
+    "mark_023": {
+      "kind": "mark",
+      "name": "Guild mark 23",
+      "display": "mark"
+    },
+    "mark_024": {
+      "kind": "mark",
+      "name": "Guild mark 24",
+      "display": "mark"
+    },
+    "mark_025": {
+      "kind": "mark",
+      "name": "Guild mark 25",
+      "display": "mark"
+    },
+    "mark_026": {
+      "kind": "mark",
+      "name": "Guild mark 26",
+      "display": "mark"
+    },
+    "mark_027": {
+      "kind": "mark",
+      "name": "Guild mark 27",
+      "display": "mark"
+    },
+    "mark_028": {
+      "kind": "mark",
+      "name": "Guild mark 28",
+      "display": "mark"
+    },
+    "mark_029": {
+      "kind": "mark",
+      "name": "Guild mark 29",
+      "display": "mark"
+    },
+    "mark_030": {
+      "kind": "mark",
+      "name": "Guild mark 30",
+      "display": "mark"
+    },
+    "mark_031": {
+      "kind": "mark",
+      "name": "Guild mark 31",
+      "display": "mark"
+    },
+    "mark_032": {
+      "kind": "mark",
+      "name": "Guild mark 32",
+      "display": "mark"
+    },
+    "mark_033": {
+      "kind": "mark",
+      "name": "Guild mark 33",
+      "display": "mark"
+    },
+    "mark_034": {
+      "kind": "mark",
+      "name": "Guild mark 34",
+      "display": "mark"
+    },
+    "mark_035": {
+      "kind": "mark",
+      "name": "Guild mark 35",
+      "display": "mark"
+    },
+    "mark_036": {
+      "kind": "mark",
+      "name": "Guild mark 36",
+      "display": "mark"
+    },
+    "mark_037": {
+      "kind": "mark",
+      "name": "Guild mark 37",
+      "display": "mark"
+    },
+    "mark_038": {
+      "kind": "mark",
+      "name": "Guild mark 38",
+      "display": "mark"
+    },
+    "mark_039": {
+      "kind": "mark",
+      "name": "Guild mark 39",
+      "display": "mark"
+    },
+    "mark_040": {
+      "kind": "mark",
+      "name": "Guild mark 40",
+      "display": "mark"
+    },
+    "mark_041": {
+      "kind": "mark",
+      "name": "Guild mark 41",
+      "display": "mark"
+    },
+    "mark_042": {
+      "kind": "mark",
+      "name": "Guild mark 42",
+      "display": "mark"
+    },
+    "mark_043": {
+      "kind": "mark",
+      "name": "Guild mark 43",
+      "display": "mark"
+    },
+    "mark_044": {
+      "kind": "mark",
+      "name": "Guild mark 44",
+      "display": "mark"
+    },
+    "mark_045": {
+      "kind": "mark",
+      "name": "Guild mark 45",
+      "display": "mark"
+    },
+    "mark_046": {
+      "kind": "mark",
+      "name": "Guild mark 46",
+      "display": "mark"
+    },
+    "mark_047": {
+      "kind": "mark",
+      "name": "Guild mark 47",
+      "display": "mark"
+    },
+    "mark_048": {
+      "kind": "mark",
+      "name": "Guild mark 48",
+      "display": "mark"
+    },
+    "mark_049": {
+      "kind": "mark",
+      "name": "Guild mark 49",
+      "display": "mark"
+    },
+    "mark_050": {
+      "kind": "mark",
+      "name": "Guild mark 50",
+      "display": "mark"
+    },
+    "mark_051": {
+      "kind": "mark",
+      "name": "Guild mark 51",
+      "display": "mark"
+    },
+    "mark_052": {
+      "kind": "mark",
+      "name": "Guild mark 52",
+      "display": "mark"
+    },
+    "mark_053": {
+      "kind": "mark",
+      "name": "Guild mark 53",
+      "display": "mark"
+    },
+    "mark_054": {
+      "kind": "mark",
+      "name": "Guild mark 54",
+      "display": "mark"
+    },
+    "mark_055": {
+      "kind": "mark",
+      "name": "Guild mark 55",
+      "display": "mark"
+    },
+    "mark_056": {
+      "kind": "mark",
+      "name": "Guild mark 56",
+      "display": "mark"
+    },
+    "mark_057": {
+      "kind": "mark",
+      "name": "Guild mark 57",
+      "display": "mark"
+    },
+    "mark_058": {
+      "kind": "mark",
+      "name": "Guild mark 58",
+      "display": "mark"
+    },
+    "mark_059": {
+      "kind": "mark",
+      "name": "Guild mark 59",
+      "display": "mark"
+    },
+    "mark_060": {
+      "kind": "mark",
+      "name": "Guild mark 60",
+      "display": "mark"
+    },
+    "mark_061": {
+      "kind": "mark",
+      "name": "Guild mark 61",
+      "display": "mark"
+    },
+    "mark_062": {
+      "kind": "mark",
+      "name": "Guild mark 62",
+      "display": "mark"
+    },
+    "mark_063": {
+      "kind": "mark",
+      "name": "Guild mark 63",
+      "display": "mark"
+    },
+    "mark_064": {
+      "kind": "mark",
+      "name": "Guild mark 64",
+      "display": "mark"
+    },
+    "mark_065": {
+      "kind": "mark",
+      "name": "Guild mark 65",
+      "display": "mark"
+    },
+    "medal_bronze_medal": {
+      "kind": "medal",
+      "name": "bronze medal",
+      "display": "mark"
+    },
+    "medal_champion_cup": {
+      "kind": "medal",
+      "name": "champion cup",
+      "display": "mark"
+    },
+    "medal_championship_cup": {
+      "kind": "medal",
+      "name": "championship cup",
+      "display": "mark"
+    },
+    "medal_gold_medal": {
+      "kind": "medal",
+      "name": "gold medal",
+      "display": "mark"
+    },
+    "medal_order": {
+      "kind": "medal",
+      "name": "order",
+      "display": "mark"
+    },
+    "medal_silver_medal": {
+      "kind": "medal",
+      "name": "silver medal",
+      "display": "mark"
+    },
+    "medal_trophy": {
+      "kind": "medal",
+      "name": "trophy",
+      "display": "mark"
+    },
+    "mon_001": {
+      "kind": "monster",
+      "name": "ドットスライム",
+      "display": "small"
+    },
+    "mon_002": {
+      "kind": "monster",
+      "name": "スライム",
+      "display": "small",
+      "boss_display": "large"
+    },
+    "mon_003": {
+      "kind": "monster",
+      "name": "レッドスライム",
+      "display": "small"
+    },
+    "mon_004": {
+      "kind": "monster",
+      "name": "銀滴スライム",
+      "display": "small"
+    },
+    "mon_006": {
+      "kind": "monster",
+      "name": "ビックスライム",
+      "display": "small",
+      "boss_display": "large"
+    },
+    "mon_008": {
+      "kind": "monster",
+      "name": "ファイアースライム",
+      "display": "small"
+    },
+    "mon_010": {
+      "kind": "monster",
+      "name": "ヒーラースライム",
+      "display": "small"
+    },
+    "mon_011": {
+      "kind": "monster",
+      "name": "ハイヒーラースライム",
+      "display": "small"
+    },
+    "mon_012": {
+      "kind": "monster",
+      "name": "しびれクラゲ",
+      "display": "small"
+    },
+    "mon_013": {
+      "kind": "monster",
+      "name": "メイジスライム",
+      "display": "small",
+      "boss_display": "large"
+    },
+    "mon_015": {
+      "kind": "monster",
+      "name": "シェルスライム",
+      "display": "small"
+    },
+    "mon_020": {
+      "kind": "monster",
+      "name": "バブルスライム",
+      "display": "small"
+    },
+    "mon_021": {
+      "kind": "monster",
+      "name": "マグマスライム",
+      "display": "small"
+    },
+    "mon_022": {
+      "kind": "monster",
+      "name": "流銀スライム",
+      "display": "small"
+    },
+    "mon_025": {
+      "kind": "monster",
+      "name": "ナイトバット",
+      "display": "small"
+    },
+    "mon_026": {
+      "kind": "monster",
+      "name": "メイジバット",
+      "display": "small"
+    },
+    "mon_027": {
+      "kind": "monster",
+      "name": "バットスライム",
+      "display": "small"
+    },
+    "mon_030": {
+      "kind": "monster",
+      "name": "ゴーストマッシュ",
+      "display": "small"
+    },
+    "mon_031": {
+      "kind": "monster",
+      "name": "ポイズンマッシュ",
+      "display": "small",
+      "boss_display": "large"
+    },
+    "mon_032": {
+      "kind": "monster",
+      "name": "メイジマッシュ",
+      "display": "small"
+    },
+    "mon_035": {
+      "kind": "monster",
+      "name": "ゴースト",
+      "display": "small"
+    },
+    "mon_036": {
+      "kind": "monster",
+      "name": "メイジゴースト",
+      "display": "small"
+    },
+    "mon_038": {
+      "kind": "monster",
+      "name": "ジャックランタン",
+      "display": "small"
+    },
+    "mon_039": {
+      "kind": "monster",
+      "name": "パンプキン",
+      "display": "small"
+    },
+    "mon_040": {
+      "kind": "monster",
+      "name": "ミイラ男",
+      "display": "small"
+    },
+    "mon_041": {
+      "kind": "monster",
+      "name": "マミー",
+      "display": "small"
+    },
+    "mon_043": {
+      "kind": "monster",
+      "name": "ガイコツ剣士",
+      "display": "small"
+    },
+    "mon_044": {
+      "kind": "monster",
+      "name": "影の騎士",
+      "display": "small"
+    },
+    "mon_046": {
+      "kind": "monster",
+      "name": "シャドー",
+      "display": "small"
+    },
+    "mon_047": {
+      "kind": "monster",
+      "name": "あやしい影",
+      "display": "small"
+    },
+    "mon_050": {
+      "kind": "monster",
+      "name": "魔界ナス",
+      "display": "small"
+    },
+    "mon_052": {
+      "kind": "monster",
+      "name": "おおさそり",
+      "display": "small"
+    },
+    "mon_054": {
+      "kind": "monster",
+      "name": "キングコブラ",
+      "display": "small"
+    },
+    "mon_056": {
+      "kind": "monster",
+      "name": "スカルヘッド",
+      "display": "small"
+    },
+    "mon_058": {
+      "kind": "monster",
+      "name": "トゲサボテン",
+      "display": "small"
+    },
+    "mon_059": {
+      "kind": "monster",
+      "name": "紅トゲサボテン",
+      "display": "small"
+    },
+    "mon_060": {
+      "kind": "monster",
+      "name": "まどうし",
+      "display": "small"
+    },
+    "mon_061": {
+      "kind": "monster",
+      "name": "魔法使い",
+      "display": "small",
+      "boss_display": "large"
+    },
+    "mon_063": {
+      "kind": "monster",
+      "name": "泥の魔手",
+      "display": "small"
+    },
+    "mon_064": {
+      "kind": "monster",
+      "name": "血塗られた手",
+      "display": "small"
+    },
+    "mon_065": {
+      "kind": "monster",
+      "name": "デビルエッグ",
+      "display": "small"
+    },
+    "mon_066": {
+      "kind": "monster",
+      "name": "小悪魔インプ",
+      "display": "small"
+    },
+    "mon_068": {
+      "kind": "monster",
+      "name": "ものまね妖魔",
+      "display": "small"
+    },
+    "mon_070": {
+      "kind": "monster",
+      "name": "ナイトウィスプ",
+      "display": "small"
+    },
+    "mon_071": {
+      "kind": "monster",
+      "name": "ボム",
+      "display": "small",
+      "boss_display": "large"
+    },
+    "mon_072": {
+      "kind": "monster",
+      "name": "死霊",
+      "display": "small",
+      "boss_display": "large"
+    },
+    "mon_074": {
+      "kind": "monster",
+      "name": "レッドアイ",
+      "display": "small"
+    },
+    "mon_075": {
+      "kind": "monster",
+      "name": "ダークアイ",
+      "display": "small"
+    },
+    "mon_077": {
+      "kind": "monster",
+      "name": "巨大眼球",
+      "display": "small"
+    },
+    "mon_078": {
+      "kind": "monster",
+      "name": "浮遊眼",
+      "display": "small"
+    },
+    "mon_080": {
+      "kind": "monster",
+      "name": "爆弾岩",
+      "display": "small"
+    },
+    "mon_081": {
+      "kind": "monster",
+      "name": "守護の岩石",
+      "display": "small"
+    },
+    "mon_083": {
+      "kind": "monster",
+      "name": "チビドラゴン",
+      "display": "small"
+    },
+    "mon_084": {
+      "kind": "monster",
+      "name": "ブラックドラコ",
+      "display": "small"
+    },
+    "mon_090": {
+      "kind": "monster",
+      "name": "人食い箱",
+      "display": "small",
+      "boss_display": "large"
+    },
+    "mon_091": {
+      "kind": "monster",
+      "name": "ミミック",
+      "display": "small",
+      "boss_display": "large"
+    },
+    "mon_092": {
+      "kind": "monster",
+      "name": "パンドラの魔箱",
+      "display": "small",
+      "boss_display": "large"
+    },
+    "mon_100": {
+      "kind": "monster",
+      "name": "コボルト勇者",
+      "display": "small"
+    },
+    "mon_1000": {
+      "kind": "monster",
+      "name": "グラディザード",
+      "display": "large"
+    },
+    "mon_1001": {
+      "kind": "monster",
+      "name": "グレイブレーダー",
+      "display": "large"
+    },
+    "mon_1002": {
+      "kind": "monster",
+      "name": "ゴルドガーディアン",
+      "display": "large"
+    },
+    "mon_1004": {
+      "kind": "monster",
+      "name": "カラクリゴーレム",
+      "display": "large"
+    },
+    "mon_1006": {
+      "kind": "monster",
+      "name": "ヒューマンスライム",
+      "display": "large"
+    },
+    "mon_1007": {
+      "kind": "monster",
+      "name": "エレティックアンジェ",
+      "display": "large"
+    },
+    "mon_1008": {
+      "kind": "monster",
+      "name": "シエルアンジェ",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_1009": {
+      "kind": "monster",
+      "name": "ウラスナイト",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_1009_EX": {
+      "kind": "monster",
+      "name": "ウラスパラディン",
+      "display": "large"
+    },
+    "mon_101": {
+      "kind": "monster",
+      "name": "コボルト戦士",
+      "display": "small"
+    },
+    "mon_102": {
+      "kind": "monster",
+      "name": "コボルト魔道士",
+      "display": "small"
+    },
+    "mon_103": {
+      "kind": "monster",
+      "name": "コボルト僧侶",
+      "display": "small"
+    },
+    "mon_105": {
+      "kind": "monster",
+      "name": "ちび勇者",
+      "display": "small"
+    },
+    "mon_106": {
+      "kind": "monster",
+      "name": "ちび戦士",
+      "display": "small"
+    },
+    "mon_107": {
+      "kind": "monster",
+      "name": "ちび魔道士",
+      "display": "small"
+    },
+    "mon_108": {
+      "kind": "monster",
+      "name": "ちび僧侶",
+      "display": "small"
+    },
+    "mon_110": {
+      "kind": "monster",
+      "name": "イタズラ妖精",
+      "display": "small"
+    },
+    "mon_1101": {
+      "kind": "monster",
+      "name": "海原スライム",
+      "display": "small"
+    },
+    "mon_1102": {
+      "kind": "monster",
+      "name": "ヘルムフィッシュ",
+      "display": "small"
+    },
+    "mon_1103": {
+      "kind": "monster",
+      "name": "カイゾクガイコツ",
+      "display": "medium",
+      "boss_display": "large"
+    },
+    "mon_1104": {
+      "kind": "monster",
+      "name": "キャプテンガイコツ",
+      "display": "medium",
+      "boss_display": "large"
+    },
+    "mon_1105": {
+      "kind": "monster",
+      "name": "クレイオー",
+      "display": "small"
+    },
+    "mon_1106": {
+      "kind": "monster",
+      "name": "ルミナステンタクルス",
+      "display": "medium"
+    },
+    "mon_1107": {
+      "kind": "monster",
+      "name": "ダイバーピヨコ",
+      "display": "large"
+    },
+    "mon_1108": {
+      "kind": "monster",
+      "name": "ライトジョーズシェル",
+      "display": "medium"
+    },
+    "mon_1109": {
+      "kind": "monster",
+      "name": "エメラルドクラーケン",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_111": {
+      "kind": "monster",
+      "name": "ギャンブル妖精",
+      "display": "small"
+    },
+    "mon_1110": {
+      "kind": "monster",
+      "name": "リヴァイケル",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_114": {
+      "kind": "monster",
+      "name": "チビエッグ",
+      "display": "small"
+    },
+    "mon_115": {
+      "kind": "monster",
+      "name": "ミニタウルス",
+      "display": "small"
+    },
+    "mon_120": {
+      "kind": "monster",
+      "name": "ピヨコ",
+      "display": "small"
+    },
+    "mon_1300": {
+      "kind": "monster",
+      "name": "GA-10",
+      "display": "small"
+    },
+    "mon_1301": {
+      "kind": "monster",
+      "name": "PR-4",
+      "display": "small",
+      "boss_display": "large"
+    },
+    "mon_1302": {
+      "kind": "monster",
+      "name": "RA-28",
+      "display": "large"
+    },
+    "mon_1303": {
+      "kind": "monster",
+      "name": "GA-67",
+      "display": "large"
+    },
+    "mon_1304": {
+      "kind": "monster",
+      "name": "PO-45",
+      "display": "large"
+    },
+    "mon_1305": {
+      "kind": "monster",
+      "name": "BZ-13",
+      "display": "large"
+    },
+    "mon_1306": {
+      "kind": "monster",
+      "name": "IF-31",
+      "display": "large"
+    },
+    "mon_1307": {
+      "kind": "monster",
+      "name": "SK-51",
+      "display": "large"
+    },
+    "mon_1308": {
+      "kind": "monster",
+      "name": "CB-40",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_1309": {
+      "kind": "monster",
+      "name": "GN-2000",
+      "display": "large"
+    },
+    "mon_1310": {
+      "kind": "monster",
+      "name": "XS-0",
+      "display": "large"
+    },
+    "mon_1311": {
+      "kind": "monster",
+      "name": "TR-7",
+      "display": "large"
+    },
+    "mon_1312": {
+      "kind": "monster",
+      "name": "EV-9",
+      "display": "large"
+    },
+    "mon_1313": {
+      "kind": "monster",
+      "name": "TR-7",
+      "display": "large"
+    },
+    "mon_1401": {
+      "kind": "monster",
+      "name": "フェアリークイーン",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_1402": {
+      "kind": "monster",
+      "name": "パンサーボス",
+      "display": "medium",
+      "boss_display": "large"
+    },
+    "mon_1403": {
+      "kind": "monster",
+      "name": "トレント人面樹",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_1404": {
+      "kind": "monster",
+      "name": "カマクラＵＦＯ",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_1406": {
+      "kind": "monster",
+      "name": "ゴールドバット",
+      "display": "small"
+    },
+    "mon_1501": {
+      "kind": "monster",
+      "name": "クリスタルロック",
+      "display": "small"
+    },
+    "mon_1505": {
+      "kind": "monster",
+      "name": "プラチナキャバリア",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_1507": {
+      "kind": "monster",
+      "name": "イービルヒュドラ",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_1508": {
+      "kind": "monster",
+      "name": "イービルヒュドラ",
+      "display": "large"
+    },
+    "mon_1509": {
+      "kind": "monster",
+      "name": "デモンズヒュドラ",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_1511": {
+      "kind": "monster",
+      "name": "ギベオン゛デーモン",
+      "display": "large"
+    },
+    "mon_1512": {
+      "kind": "monster",
+      "name": "ルビーデーモン",
+      "display": "large"
+    },
+    "mon_1513": {
+      "kind": "monster",
+      "name": "サファイアデーモン",
+      "display": "large"
+    },
+    "mon_1514": {
+      "kind": "monster",
+      "name": "エメラルドデーモン",
+      "display": "large"
+    },
+    "mon_1515": {
+      "kind": "monster",
+      "name": "トパーズデーモン",
+      "display": "large"
+    },
+    "mon_1516": {
+      "kind": "monster",
+      "name": "アメジストデーモン",
+      "display": "large"
+    },
+    "mon_1517": {
+      "kind": "monster",
+      "name": "モリオンデーモン",
+      "display": "large"
+    },
+    "mon_160": {
+      "kind": "monster",
+      "name": "黒スライム",
+      "display": "small"
+    },
+    "mon_1601": {
+      "kind": "monster",
+      "name": "Ｎパンプキン",
+      "display": "small"
+    },
+    "mon_1602": {
+      "kind": "monster",
+      "name": "Ｎパンプキン",
+      "display": "small"
+    },
+    "mon_1604": {
+      "kind": "monster",
+      "name": "グリーンゴースト",
+      "display": "small"
+    },
+    "mon_1605": {
+      "kind": "monster",
+      "name": "レイススライム",
+      "display": "small"
+    },
+    "mon_1606": {
+      "kind": "monster",
+      "name": "ワーウルフ",
+      "display": "small"
+    },
+    "mon_1607": {
+      "kind": "monster",
+      "name": "魔女",
+      "display": "small"
+    },
+    "mon_1608": {
+      "kind": "monster",
+      "name": "トレント人面樹",
+      "display": "large"
+    },
+    "mon_1609": {
+      "kind": "monster",
+      "name": "パンパイア",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_161": {
+      "kind": "monster",
+      "name": "ダークバット",
+      "display": "small"
+    },
+    "mon_162": {
+      "kind": "monster",
+      "name": "漆黒のものまね妖魔",
+      "display": "small"
+    },
+    "mon_163": {
+      "kind": "monster",
+      "name": "黒ナイト",
+      "display": "small"
+    },
+    "mon_164": {
+      "kind": "monster",
+      "name": "黒ボム",
+      "display": "small"
+    },
+    "mon_165": {
+      "kind": "monster",
+      "name": "黒ドクロ",
+      "display": "small"
+    },
+    "mon_180": {
+      "kind": "monster",
+      "name": "封印石",
+      "display": "small"
+    },
+    "mon_1801": {
+      "kind": "monster",
+      "name": "ファラオのつかい",
+      "display": "small"
+    },
+    "mon_1802": {
+      "kind": "monster",
+      "name": "スティンガー",
+      "display": "small"
+    },
+    "mon_1806": {
+      "kind": "monster",
+      "name": "サンドゴーレム",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_1807": {
+      "kind": "monster",
+      "name": "スフィンクス",
+      "display": "small",
+      "boss_display": "large"
+    },
+    "mon_1808": {
+      "kind": "monster",
+      "name": "スフィンクス",
+      "display": "small",
+      "boss_display": "large"
+    },
+    "mon_1809": {
+      "kind": "monster",
+      "name": "ファラオの呪面",
+      "display": "small"
+    },
+    "mon_181": {
+      "kind": "monster",
+      "name": "封印石",
+      "display": "small"
+    },
+    "mon_1810": {
+      "kind": "monster",
+      "name": "ウァジェイダ",
+      "display": "medium",
+      "boss_display": "large"
+    },
+    "mon_1811": {
+      "kind": "monster",
+      "name": "ファラオ",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_1812": {
+      "kind": "monster",
+      "name": "ネクロファラオ",
+      "display": "large"
+    },
+    "mon_182": {
+      "kind": "monster",
+      "name": "封印石",
+      "display": "small"
+    },
+    "mon_1821": {
+      "kind": "monster",
+      "name": "墓荒らし",
+      "display": "small"
+    },
+    "mon_190": {
+      "kind": "monster",
+      "name": "レッドストーン",
+      "display": "small",
+      "boss_display": "large"
+    },
+    "mon_191": {
+      "kind": "monster",
+      "name": "ブルーストーン",
+      "display": "small",
+      "boss_display": "large"
+    },
+    "mon_192": {
+      "kind": "monster",
+      "name": "イエローストーン",
+      "display": "small",
+      "boss_display": "large"
+    },
+    "mon_193": {
+      "kind": "monster",
+      "name": "グリーンストーン",
+      "display": "small",
+      "boss_display": "large"
+    },
+    "mon_194": {
+      "kind": "monster",
+      "name": "パープルストーン",
+      "display": "small",
+      "boss_display": "large"
+    },
+    "mon_195": {
+      "kind": "monster",
+      "name": "ブラックストーン",
+      "display": "small",
+      "boss_display": "large"
+    },
+    "mon_196": {
+      "kind": "monster",
+      "name": "シルバーストーン",
+      "display": "small",
+      "boss_display": "large"
+    },
+    "mon_198": {
+      "kind": "monster",
+      "name": "チビベリー",
+      "display": "small"
+    },
+    "mon_199": {
+      "kind": "monster",
+      "name": "ベロロン",
+      "display": "small"
+    },
+    "mon_200": {
+      "kind": "monster",
+      "name": "チビイエティ",
+      "display": "small"
+    },
+    "mon_201": {
+      "kind": "monster",
+      "name": "イエティ",
+      "display": "small"
+    },
+    "mon_203": {
+      "kind": "monster",
+      "name": "チビベロス",
+      "display": "small",
+      "boss_display": "large"
+    },
+    "mon_204": {
+      "kind": "monster",
+      "name": "ケルベロス",
+      "display": "medium",
+      "boss_display": "large"
+    },
+    "mon_206": {
+      "kind": "monster",
+      "name": "ベビーレオ",
+      "display": "small",
+      "boss_display": "large"
+    },
+    "mon_207": {
+      "kind": "monster",
+      "name": "シャドウパンサー",
+      "display": "medium",
+      "boss_display": "large"
+    },
+    "mon_208": {
+      "kind": "monster",
+      "name": "チビボム",
+      "display": "small"
+    },
+    "mon_209": {
+      "kind": "monster",
+      "name": "キラーボム",
+      "display": "medium"
+    },
+    "mon_210": {
+      "kind": "monster",
+      "name": "ビーストマスター",
+      "display": "medium"
+    },
+    "mon_211": {
+      "kind": "monster",
+      "name": "チクリ",
+      "display": "medium"
+    },
+    "mon_212": {
+      "kind": "monster",
+      "name": "トゲボウズ",
+      "display": "medium"
+    },
+    "mon_215": {
+      "kind": "monster",
+      "name": "キラーシェル",
+      "display": "medium",
+      "boss_display": "large"
+    },
+    "mon_217": {
+      "kind": "monster",
+      "name": "亀戦士",
+      "display": "medium"
+    },
+    "mon_220": {
+      "kind": "monster",
+      "name": "闇の剣士",
+      "display": "medium"
+    },
+    "mon_222": {
+      "kind": "monster",
+      "name": "黒の騎士",
+      "display": "medium"
+    },
+    "mon_223": {
+      "kind": "monster",
+      "name": "地獄の騎士",
+      "display": "medium"
+    },
+    "mon_224": {
+      "kind": "monster",
+      "name": "ドラゴン",
+      "display": "medium"
+    },
+    "mon_226": {
+      "kind": "monster",
+      "name": "ブルードラゴン",
+      "display": "medium"
+    },
+    "mon_229": {
+      "kind": "monster",
+      "name": "ニョロロ",
+      "display": "medium"
+    },
+    "mon_230": {
+      "kind": "monster",
+      "name": "ラフレシア",
+      "display": "medium"
+    },
+    "mon_231": {
+      "kind": "monster",
+      "name": "デビルキャット",
+      "display": "medium"
+    },
+    "mon_232": {
+      "kind": "monster",
+      "name": "ハクリュウ",
+      "display": "medium"
+    },
+    "mon_234": {
+      "kind": "monster",
+      "name": "ファラオスライム",
+      "display": "small"
+    },
+    "mon_235": {
+      "kind": "monster",
+      "name": "サイクル",
+      "display": "large"
+    },
+    "mon_237": {
+      "kind": "monster",
+      "name": "バブルポイズン",
+      "display": "medium"
+    },
+    "mon_238": {
+      "kind": "monster",
+      "name": "流銀スライムキング",
+      "display": "medium"
+    },
+    "mon_240": {
+      "kind": "monster",
+      "name": "地獄の鎧",
+      "display": "medium"
+    },
+    "mon_245": {
+      "kind": "monster",
+      "name": "ミニモン",
+      "display": "medium"
+    },
+    "mon_250": {
+      "kind": "monster",
+      "name": "青魔",
+      "display": "medium"
+    },
+    "mon_254": {
+      "kind": "monster",
+      "name": "黒魔",
+      "display": "medium"
+    },
+    "mon_258": {
+      "kind": "monster",
+      "name": "ジャイアントバット",
+      "display": "medium"
+    },
+    "mon_260": {
+      "kind": "monster",
+      "name": "マウサギ",
+      "display": "medium"
+    },
+    "mon_500": {
+      "kind": "monster",
+      "name": "亡霊剣士",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_501": {
+      "kind": "monster",
+      "name": "白騎士",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_502": {
+      "kind": "monster",
+      "name": "幻騎士",
+      "display": "large"
+    },
+    "mon_503": {
+      "kind": "monster",
+      "name": "トレント人面樹",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_506": {
+      "kind": "monster",
+      "name": "デビルシェル",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_507": {
+      "kind": "monster",
+      "name": "二賢者",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_508": {
+      "kind": "monster",
+      "name": "一賢者",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_509": {
+      "kind": "monster",
+      "name": "三賢者",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_510": {
+      "kind": "monster",
+      "name": "闇の魔術士",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_511": {
+      "kind": "monster",
+      "name": "四賢者",
+      "display": "large"
+    },
+    "mon_512": {
+      "kind": "monster",
+      "name": "モサモサ",
+      "display": "large"
+    },
+    "mon_513": {
+      "kind": "monster",
+      "name": "サンダーシープ",
+      "display": "large"
+    },
+    "mon_514": {
+      "kind": "monster",
+      "name": "デスローパー",
+      "display": "large"
+    },
+    "mon_516": {
+      "kind": "monster",
+      "name": "キングスライム",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_517": {
+      "kind": "monster",
+      "name": "王様流銀スライム",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_519": {
+      "kind": "monster",
+      "name": "ブルーナイト",
+      "display": "large"
+    },
+    "mon_520": {
+      "kind": "monster",
+      "name": "ミラーナイト",
+      "display": "large"
+    },
+    "mon_521": {
+      "kind": "monster",
+      "name": "自動戦闘機械",
+      "display": "large"
+    },
+    "mon_522": {
+      "kind": "monster",
+      "name": "死神の魔導機械",
+      "display": "large"
+    },
+    "mon_523": {
+      "kind": "monster",
+      "name": "竜魔人",
+      "display": "large"
+    },
+    "mon_524": {
+      "kind": "monster",
+      "name": "ブラックナイト",
+      "display": "large"
+    },
+    "mon_526": {
+      "kind": "monster",
+      "name": "ビッグアイ",
+      "display": "large"
+    },
+    "mon_527": {
+      "kind": "monster",
+      "name": "魔王の影",
+      "display": "large"
+    },
+    "mon_528": {
+      "kind": "monster",
+      "name": "キリマ",
+      "display": "large"
+    },
+    "mon_530": {
+      "kind": "monster",
+      "name": "火炎鳥",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_531": {
+      "kind": "monster",
+      "name": "ブリザー",
+      "display": "large"
+    },
+    "mon_532": {
+      "kind": "monster",
+      "name": "業火の怪鳥",
+      "display": "large"
+    },
+    "mon_533": {
+      "kind": "monster",
+      "name": "サラマンダー",
+      "display": "large"
+    },
+    "mon_534": {
+      "kind": "monster",
+      "name": "黒竜",
+      "display": "large"
+    },
+    "mon_536": {
+      "kind": "monster",
+      "name": "ヤミ",
+      "display": "large"
+    },
+    "mon_538": {
+      "kind": "monster",
+      "name": "デスアイ",
+      "display": "large"
+    },
+    "mon_539": {
+      "kind": "monster",
+      "name": "デビルアイ",
+      "display": "large"
+    },
+    "mon_540": {
+      "kind": "monster",
+      "name": "深淵の巨魁",
+      "display": "large"
+    },
+    "mon_541": {
+      "kind": "monster",
+      "name": "死のつかい",
+      "display": "large"
+    },
+    "mon_542": {
+      "kind": "monster",
+      "name": "ノロイ",
+      "display": "large"
+    },
+    "mon_543": {
+      "kind": "monster",
+      "name": "デスサイズ",
+      "display": "large"
+    },
+    "mon_544": {
+      "kind": "monster",
+      "name": "クロ",
+      "display": "large"
+    },
+    "mon_546": {
+      "kind": "monster",
+      "name": "ゴーレム",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_547": {
+      "kind": "monster",
+      "name": "ストーンゴーレム",
+      "display": "large"
+    },
+    "mon_550": {
+      "kind": "monster",
+      "name": "マイマイ竜",
+      "display": "large"
+    },
+    "mon_553": {
+      "kind": "monster",
+      "name": "ベヒーモス",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_554": {
+      "kind": "monster",
+      "name": "ベヒーモスロード",
+      "display": "large"
+    },
+    "mon_555": {
+      "kind": "monster",
+      "name": "イフリート",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_556": {
+      "kind": "monster",
+      "name": "ドラゴンマット",
+      "display": "large"
+    },
+    "mon_557": {
+      "kind": "monster",
+      "name": "ドラゴンゾンビ",
+      "display": "large"
+    },
+    "mon_558": {
+      "kind": "monster",
+      "name": "バジリスク",
+      "display": "large"
+    },
+    "mon_559": {
+      "kind": "monster",
+      "name": "ダイジャ",
+      "display": "large"
+    },
+    "mon_560": {
+      "kind": "monster",
+      "name": "竜王",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_561": {
+      "kind": "monster",
+      "name": "火竜",
+      "display": "large"
+    },
+    "mon_562": {
+      "kind": "monster",
+      "name": "水竜",
+      "display": "large"
+    },
+    "mon_563": {
+      "kind": "monster",
+      "name": "一つ目の巨人",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_564": {
+      "kind": "monster",
+      "name": "イクロプス",
+      "display": "large"
+    },
+    "mon_565": {
+      "kind": "monster",
+      "name": "サイクロプス",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_566": {
+      "kind": "monster",
+      "name": "死霊の騎士",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_567": {
+      "kind": "monster",
+      "name": "スカルキング",
+      "display": "large"
+    },
+    "mon_568": {
+      "kind": "monster",
+      "name": "バンパイア",
+      "display": "large"
+    },
+    "mon_569": {
+      "kind": "monster",
+      "name": "隻翼の堕天使",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_570": {
+      "kind": "monster",
+      "name": "悪魔の鏡",
+      "display": "large"
+    },
+    "mon_571": {
+      "kind": "monster",
+      "name": "呪いの鏡",
+      "display": "large"
+    },
+    "mon_572": {
+      "kind": "monster",
+      "name": "暗黒の鏡",
+      "display": "large"
+    },
+    "mon_573": {
+      "kind": "monster",
+      "name": "月夜の鏡",
+      "display": "large"
+    },
+    "mon_575": {
+      "kind": "monster",
+      "name": "罠の小箱",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_576": {
+      "kind": "monster",
+      "name": "炎の戦士",
+      "display": "large"
+    },
+    "mon_577": {
+      "kind": "monster",
+      "name": "ビッグボム",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_579": {
+      "kind": "monster",
+      "name": "爆弾王",
+      "display": "large"
+    },
+    "mon_580": {
+      "kind": "monster",
+      "name": "悪の右目",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_581": {
+      "kind": "monster",
+      "name": "悪の左目",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_582": {
+      "kind": "monster",
+      "name": "悪の口",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_585": {
+      "kind": "monster",
+      "name": "封印のツボ",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_588": {
+      "kind": "monster",
+      "name": "竜の右目",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_589": {
+      "kind": "monster",
+      "name": "竜の左目",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_590": {
+      "kind": "monster",
+      "name": "金塊スライム",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_598": {
+      "kind": "monster",
+      "name": "炎魔",
+      "display": "large"
+    },
+    "mon_599": {
+      "kind": "monster",
+      "name": "ランタンの小鬼",
+      "display": "large"
+    },
+    "mon_600": {
+      "kind": "monster",
+      "name": "スライムボックス",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_603": {
+      "kind": "monster",
+      "name": "悪の城",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_605": {
+      "kind": "monster",
+      "name": "魔人のツボ",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_606": {
+      "kind": "monster",
+      "name": "青魔人",
+      "display": "large"
+    },
+    "mon_607": {
+      "kind": "monster",
+      "name": "赤魔人",
+      "display": "large"
+    },
+    "mon_608": {
+      "kind": "monster",
+      "name": "黒魔人",
+      "display": "large"
+    },
+    "mon_609": {
+      "kind": "monster",
+      "name": "白魔人",
+      "display": "large"
+    },
+    "mon_615": {
+      "kind": "monster",
+      "name": "悪魔の書",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_620": {
+      "kind": "monster",
+      "name": "悪魔の剣",
+      "display": "large"
+    },
+    "mon_621": {
+      "kind": "monster",
+      "name": "闇の剣",
+      "display": "large"
+    },
+    "mon_622": {
+      "kind": "monster",
+      "name": "呪の剣",
+      "display": "large"
+    },
+    "mon_623": {
+      "kind": "monster",
+      "name": "悪魔の盾",
+      "display": "large"
+    },
+    "mon_624": {
+      "kind": "monster",
+      "name": "呪の盾",
+      "display": "large"
+    },
+    "mon_625": {
+      "kind": "monster",
+      "name": "闇の盾",
+      "display": "large"
+    },
+    "mon_626": {
+      "kind": "monster",
+      "name": "魔王の剣",
+      "display": "large"
+    },
+    "mon_630": {
+      "kind": "monster",
+      "name": "天卵",
+      "display": "large"
+    },
+    "mon_640": {
+      "kind": "monster",
+      "name": "天猫青",
+      "display": "large"
+    },
+    "mon_641": {
+      "kind": "monster",
+      "name": "天猫赤",
+      "display": "large"
+    },
+    "mon_642": {
+      "kind": "monster",
+      "name": "天猫黄",
+      "display": "large"
+    },
+    "mon_650": {
+      "kind": "monster",
+      "name": "ディアボロス",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_651": {
+      "kind": "monster",
+      "name": "ディアボロス",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_652": {
+      "kind": "monster",
+      "name": "ボマー",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_660": {
+      "kind": "monster",
+      "name": "終焉の魔獣",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_661": {
+      "kind": "monster",
+      "name": "精霊",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_695": {
+      "kind": "monster",
+      "name": "死の炎",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_696": {
+      "kind": "monster",
+      "name": "イビルサンダー",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_697": {
+      "kind": "monster",
+      "name": "魔玉",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_700": {
+      "kind": "monster",
+      "name": "魔王",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_701": {
+      "kind": "monster",
+      "name": "ナイトゴーレム",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_702": {
+      "kind": "monster",
+      "name": "死神",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_704": {
+      "kind": "monster",
+      "name": "ルシファー",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_705": {
+      "kind": "monster",
+      "name": "ドールマスター",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_706": {
+      "kind": "monster",
+      "name": "闇のクリスタル",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_707": {
+      "kind": "monster",
+      "name": "暗黒の剣",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_708": {
+      "kind": "monster",
+      "name": "暗黒の盾",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_710": {
+      "kind": "monster",
+      "name": "暗黒竜",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_712": {
+      "kind": "monster",
+      "name": "Transformed boss",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_800": {
+      "kind": "monster",
+      "name": "サタン",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_801": {
+      "kind": "monster",
+      "name": "カタストロフィー",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_850": {
+      "kind": "monster",
+      "name": "破壊神",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_900": {
+      "kind": "monster",
+      "name": "Plain chest",
+      "display": "small"
+    },
+    "mon_901": {
+      "kind": "monster",
+      "name": "Large chest",
+      "display": "small"
+    },
+    "mon_902": {
+      "kind": "monster",
+      "name": "Small chest",
+      "display": "small"
+    },
+    "mon_903": {
+      "kind": "monster",
+      "name": "Black chest",
+      "display": "small"
+    },
+    "mon_904": {
+      "kind": "monster",
+      "name": "Blue chest",
+      "display": "small"
+    },
+    "mon_905": {
+      "kind": "monster",
+      "name": "Old chest",
+      "display": "small"
+    },
+    "mon_906": {
+      "kind": "monster",
+      "name": "Round chest",
+      "display": "small"
+    },
+    "mon_907": {
+      "kind": "monster",
+      "name": "Sooty chest",
+      "display": "small"
+    },
+    "mon_908": {
+      "kind": "monster",
+      "name": "Gold chest",
+      "display": "small"
+    },
+    "mon_910": {
+      "kind": "monster",
+      "name": "マジックドール",
+      "display": "large"
+    },
+    "mon_911": {
+      "kind": "monster",
+      "name": "ダークドール",
+      "display": "large"
+    },
+    "mon_912": {
+      "kind": "monster",
+      "name": "スカルクロウ",
+      "display": "small"
+    },
+    "mon_913": {
+      "kind": "monster",
+      "name": "エンプーサ",
+      "display": "small"
+    },
+    "mon_914": {
+      "kind": "monster",
+      "name": "呪いの書",
+      "display": "small"
+    },
+    "mon_915": {
+      "kind": "monster",
+      "name": "ガーゴイル",
+      "display": "large"
+    },
+    "mon_916": {
+      "kind": "monster",
+      "name": "フルメタルゴクアクキングデスピヨコ",
+      "display": "large"
+    },
+    "mon_917": {
+      "kind": "monster",
+      "name": "幻天使",
+      "display": "large"
+    },
+    "mon_918": {
+      "kind": "monster",
+      "name": "幻魔のつかい",
+      "display": "small"
+    },
+    "mon_919": {
+      "kind": "monster",
+      "name": "エクキュイス",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_919_EX": {
+      "kind": "monster",
+      "name": "ディスキュイス",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_919_EX_Phantom": {
+      "kind": "monster",
+      "name": "ディスキュイス@ファントム",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_919_Phantom": {
+      "kind": "monster",
+      "name": "エクキュイス@ファントム",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_920": {
+      "kind": "monster",
+      "name": "ビー",
+      "display": "small"
+    },
+    "mon_921": {
+      "kind": "monster",
+      "name": "ロイヤルビー",
+      "display": "small"
+    },
+    "mon_923": {
+      "kind": "monster",
+      "name": "ビネット",
+      "display": "medium"
+    },
+    "mon_924": {
+      "kind": "monster",
+      "name": "ポイズンビー",
+      "display": "medium"
+    },
+    "mon_926": {
+      "kind": "monster",
+      "name": "ビーポット",
+      "display": "medium"
+    },
+    "mon_927": {
+      "kind": "monster",
+      "name": "ホーネット",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_928": {
+      "kind": "monster",
+      "name": "ハイホーネット",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_929": {
+      "kind": "monster",
+      "name": "ヴァルネット",
+      "display": "large"
+    },
+    "mon_930": {
+      "kind": "monster",
+      "name": "雪だるま",
+      "display": "small"
+    },
+    "mon_931": {
+      "kind": "monster",
+      "name": "雪だるま",
+      "display": "small"
+    },
+    "mon_932": {
+      "kind": "monster",
+      "name": "雪だるま",
+      "display": "small"
+    },
+    "mon_934": {
+      "kind": "monster",
+      "name": "スノピヨ",
+      "display": "small"
+    },
+    "mon_935": {
+      "kind": "monster",
+      "name": "スノモ",
+      "display": "small"
+    },
+    "mon_937": {
+      "kind": "monster",
+      "name": "ヒョウ",
+      "display": "small"
+    },
+    "mon_938": {
+      "kind": "monster",
+      "name": "雪だるま将軍",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_939": {
+      "kind": "monster",
+      "name": "Ｓ・Ｇ雪だるま",
+      "display": "large"
+    },
+    "mon_940": {
+      "kind": "monster",
+      "name": "オブジェマスター",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_941": {
+      "kind": "monster",
+      "name": "アイスオブジェ",
+      "display": "small"
+    },
+    "mon_942": {
+      "kind": "monster",
+      "name": "アイスオブジェ",
+      "display": "large"
+    },
+    "mon_943": {
+      "kind": "monster",
+      "name": "アイスオブジェ",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_944": {
+      "kind": "monster",
+      "name": "アイスオブジェ",
+      "display": "large"
+    },
+    "mon_945": {
+      "kind": "monster",
+      "name": "アイスオブジェ",
+      "display": "large"
+    },
+    "mon_946": {
+      "kind": "monster",
+      "name": "アイスオブジェ",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_947": {
+      "kind": "monster",
+      "name": "アイスオブジェ",
+      "display": "small"
+    },
+    "mon_948": {
+      "kind": "monster",
+      "name": "アイスオブジェ",
+      "display": "medium"
+    },
+    "mon_949": {
+      "kind": "monster",
+      "name": "アイスオブジェ",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_950": {
+      "kind": "monster",
+      "name": "クロクター",
+      "display": "large"
+    },
+    "mon_951": {
+      "kind": "monster",
+      "name": "氷の女神像",
+      "display": "large"
+    },
+    "mon_951_EX": {
+      "kind": "monster",
+      "name": "氷の女神",
+      "display": "large",
+      "boss_display": "large"
+    },
+    "mon_952": {
+      "kind": "monster",
+      "name": "アイスオブジェ",
+      "display": "large"
+    },
+    "mon_953": {
+      "kind": "monster",
+      "name": "アイスオブジェ",
+      "display": "large"
+    },
+    "mon_954": {
+      "kind": "monster",
+      "name": "アイスオブジェ",
+      "display": "large"
+    },
+    "state_arena": {
+      "kind": "state",
+      "name": "arena",
+      "display": "mark"
+    },
+    "state_challenge": {
+      "kind": "state",
+      "name": "challenge",
+      "display": "mark"
+    },
+    "state_dungeon": {
+      "kind": "state",
+      "name": "dungeon",
+      "display": "mark"
+    },
+    "state_full": {
+      "kind": "state",
+      "name": "full",
+      "display": "mark"
+    },
+    "state_guild": {
+      "kind": "state",
+      "name": "guild",
+      "display": "mark"
+    },
+    "state_leader": {
+      "kind": "state",
+      "name": "leader",
+      "display": "mark"
+    },
+    "state_mode_calm": {
+      "kind": "state",
+      "name": "mode calm",
+      "display": "mark"
+    },
+    "state_mode_hard": {
+      "kind": "state",
+      "name": "mode hard",
+      "display": "mark"
+    },
+    "state_mode_normal": {
+      "kind": "state",
+      "name": "mode normal",
+      "display": "mark"
+    },
+    "state_mode_try": {
+      "kind": "state",
+      "name": "mode try",
+      "display": "mark"
+    },
+    "state_playing": {
+      "kind": "state",
+      "name": "playing",
+      "display": "mark"
+    },
+    "state_speed_jikkuri": {
+      "kind": "state",
+      "name": "speed jikkuri",
+      "display": "mark"
+    },
+    "state_speed_mattari": {
+      "kind": "state",
+      "name": "speed mattari",
+      "display": "mark"
+    },
+    "state_speed_sakusaku": {
+      "kind": "state",
+      "name": "speed sakusaku",
+      "display": "mark"
+    },
+    "state_vs_king": {
+      "kind": "state",
+      "name": "vs king",
+      "display": "mark"
+    },
+    "state_waiting": {
+      "kind": "state",
+      "name": "waiting",
+      "display": "mark"
+    }
+  }
+}
