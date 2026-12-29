@@ -8,9 +8,44 @@ import type { SceneView } from "./index";
 type Schemas = components["schemas"];
 type Home<L extends string> = SceneAt<"facility" | "subject", L>;
 type Cell = string | number | HTMLElement | undefined;
+type MonsterEntry = Schemas["CollectionMonsterBookEntry"];
+type MonsterBookState = { column: number; descending: boolean; size: number; page: number };
 
 const profileUrl = /https?:\/\/[A-Za-z0-9_.~/?&=@;#:%+-]+/gi;
 const trailingPunctuation = /[.,;:!?]+$/;
+const bookPageSizes = [30, 50, 100];
+
+const monsterNumber = (e: MonsterEntry) => Number(/^monster-(\d+)/.exec(e.monster_id)?.[1] ?? 0);
+const monsterDate = (e: MonsterEntry) => Date.parse(e.first_defeated_at) || 0;
+const defaultBookState = (): MonsterBookState => ({ column: 0, descending: false, size: 50, page: 0 });
+const bookStates = new WeakMap<object, MonsterBookState>();
+
+function bookStateFor(entries: object): MonsterBookState {
+  const existing = bookStates.get(entries);
+  if (existing) return existing;
+  const created = defaultBookState();
+  bookStates.set(entries, created);
+  return created;
+}
+
+const monsterColumns: [
+  label: MessageKey,
+  value: (e: MonsterEntry, language: Language) => Cell,
+  compare: (a: MonsterEntry, b: MonsterEntry, language: Language) => number,
+][] = [
+  ["record.number", (e) => monsterNumber(e) || undefined, (a, b) => monsterNumber(a) - monsterNumber(b)],
+  ["record.name", (e) => e.monster_name, (a, b, language) => a.monster_name.localeCompare(b.monster_name, language)],
+  ["record.habitat", (e) => e.habitat, (a, b, language) => a.habitat.localeCompare(b.habitat, language)],
+  ["record.power", (e) => e.strong, (a, b) => a.strong - b.strong],
+  ["stat.hp", (e) => e.hp, (a, b) => a.hp - b.hp],
+  ["stat.mp", (e) => e.mp, (a, b) => a.mp - b.mp],
+  ["stat.attack", (e) => e.attack, (a, b) => a.attack - b.attack],
+  ["stat.defense", (e) => e.defense, (a, b) => a.defense - b.defense],
+  ["stat.agility", (e) => e.agility, (a, b) => a.agility - b.agility],
+  ["record.exp", (e) => e.exp_reward, (a, b) => a.exp_reward - b.exp_reward],
+  ["record.gold", (e) => e.gold_reward, (a, b) => a.gold_reward - b.gold_reward],
+  ["record.date", (e, language) => new Date(e.first_defeated_at).toLocaleDateString(language), (a, b) => monsterDate(a) - monsterDate(b)],
+];
 
 function parseHttpUrl(raw: string): URL | undefined {
   try {
@@ -98,27 +133,28 @@ function heading(name: string, page: MessageKey, language: Language): HTMLElemen
   return node;
 }
 
+function tableRow(cells: Cell[]): HTMLTableRowElement {
+  const line = element("tr");
+  line.append(
+    ...cells.map((value) => {
+      const cell = element("td");
+      if (typeof value === "number") cell.className = "number";
+      cell.append(typeof value === "string" ? playerText(value) : typeof value === "object" ? value : String(value ?? ""));
+      return cell;
+    }),
+  );
+  return line;
+}
+
 /** A captioned table; numbers align right and an empty one says so. */
 export function table(caption: string, head: MessageKey[], rows: Cell[][], language: Language, none: MessageKey = "record.empty"): HTMLElement {
   const node = element("table");
-  const row = (cells: HTMLElement[]) => {
-    const line = element("tr");
-    line.append(...cells);
-    return line;
-  };
-  const titles = head.map((key) => Object.assign(element("th", t(language, key)), { scope: "col" }));
-  const empty = Object.assign(element("td", t(language, none)), { colSpan: head.length });
-  const lines = rows.map((cells) =>
-    row(
-      cells.map((value) => {
-        const cell = element("td");
-        if (typeof value === "number") cell.className = "number";
-        cell.append(typeof value === "string" ? playerText(value) : typeof value === "object" ? value : String(value ?? ""));
-        return cell;
-      }),
-    ),
-  );
-  node.append(element("caption", caption), row(titles), ...(lines.length ? lines : [row([empty])]));
+  const headRow = element("tr");
+  headRow.append(...head.map((key) => Object.assign(element("th", t(language, key)), { scope: "col" })));
+  const emptyRow = element("tr");
+  emptyRow.append(Object.assign(element("td", t(language, none)), { colSpan: head.length }));
+  const lines = rows.map(tableRow);
+  node.append(element("caption", caption), headRow, ...(lines.length ? lines : [emptyRow]));
   const scroller = element("div");
   scroller.className = "scroll";
   scroller.append(node);
@@ -166,18 +202,115 @@ export const collection: SceneView<Home<"home_collection">> = {
   },
 };
 
-/** The book's number is its species' (legacy: its icon's), and the page lists by it (_add_monster_book.cgi). */
-export function monsterTable({ entries, progress }: Pick<Schemas["HomeMonsterBookSceneData"], "entries" | "progress">, language: Language): HTMLElement {
-  const number = (e: Schemas["CollectionMonsterBookEntry"]) => Number(/^monster-(\d+)/.exec(e.monster_id)?.[1] ?? 0);
-  const rows = [...entries]
-    .sort((a, b) => number(a) - number(b))
-    .map((e) => [number(e) || undefined, e.monster_name, e.habitat, e.strong, e.hp, e.mp, e.attack, e.defense, e.agility, e.exp_reward, e.gold_reward, new Date(e.first_defeated_at).toLocaleDateString(language)]);
-  const head: MessageKey[] = ["record.number", "record.name", "record.habitat", "record.power", "stat.hp", "stat.mp", "stat.attack", "stat.defense", "stat.agility", "record.exp", "record.gold", "record.date"];
-  return table(complete(progress, language), head, rows, language);
+/** The book's number is its species' (legacy: its icon's), sorted and paged client-side (_add_monster_book.cgi:81-139). */
+export function monsterTable(
+  { entries, progress }: Pick<Schemas["HomeMonsterBookSceneData"], "entries" | "progress">,
+  language: Language,
+  state: MonsterBookState = bookStateFor(entries),
+): HTMLElement {
+  const wrap = element("div");
+  const size = element("select");
+  size.append(...bookPageSizes.map((n) => new Option(`${n}`, `${n}`, false, n === state.size)));
+  const sizeLabel = element("label");
+  sizeLabel.append(element("span", t(language, "page.size")), size);
+
+  const node = element("table");
+  const thead = element("thead");
+  const headRow = element("tr");
+  const headings = monsterColumns.map(([label], i) => {
+    const th = Object.assign(element("th"), { scope: "col" });
+    const button = element("button", t(language, label));
+    button.type = "button";
+    button.addEventListener("click", () => {
+      if (state.column === i) state.descending = !state.descending;
+      else {
+        state.column = i;
+        state.descending = false;
+      }
+      state.page = 0;
+      draw();
+    });
+    th.append(button);
+    return th;
+  });
+  headRow.append(...headings);
+  thead.append(headRow);
+
+  const tbody = element("tbody");
+  node.append(element("caption", complete(progress, language)), thead, tbody);
+  const scroller = element("div");
+  scroller.className = "scroll";
+  scroller.append(node);
+
+  const previous = element("button", t(language, "page.previous"));
+  previous.type = "button";
+  previous.addEventListener("click", () => {
+    if (state.page > 0) {
+      state.page--;
+      draw();
+    }
+  });
+  const next = element("button", t(language, "page.next"));
+  next.type = "button";
+  next.addEventListener("click", () => {
+    if ((state.page + 1) * state.size < entries.length) {
+      state.page++;
+      draw();
+    }
+  });
+  const pager = element("div");
+  pager.className = "row";
+  pager.append(previous, next);
+
+  size.addEventListener("change", () => {
+    const chosen = Number(size.value);
+    if (bookPageSizes.includes(chosen)) state.size = chosen;
+    state.page = 0;
+    draw();
+  });
+
+  const draw = () => {
+    const pages = Math.max(1, Math.ceil(entries.length / state.size));
+    state.page = Math.min(state.page, pages - 1);
+    const [, , compare] = monsterColumns[state.column]!;
+    const direction = state.descending ? -1 : 1;
+    const sorted = [...entries].sort((a, b) => compare(a, b, language) * direction || monsterNumber(a) - monsterNumber(b));
+    const start = state.page * state.size;
+    const slice = sorted.slice(start, start + state.size);
+
+    headings.forEach((th, i) => {
+      if (i === state.column) th.ariaSort = state.descending ? "descending" : "ascending";
+      else th.removeAttribute("aria-sort");
+    });
+
+    if (slice.length) {
+      tbody.replaceChildren(...slice.map((e) => tableRow(monsterColumns.map(([, value]) => value(e, language)))));
+    } else {
+      const emptyRow = element("tr");
+      emptyRow.append(Object.assign(element("td", t(language, "record.empty")), { colSpan: monsterColumns.length }));
+      tbody.replaceChildren(emptyRow);
+    }
+    previous.hidden = state.page === 0;
+    next.hidden = start + state.size >= entries.length;
+    pager.hidden = previous.hidden && next.hidden;
+  };
+
+  draw();
+  wrap.append(sizeLabel, scroller, pager);
+  return wrap;
 }
 
+let keptBook: { key: string; state: MonsterBookState; node: HTMLElement } | undefined;
+
 export const monsterBook: SceneView<Home<"home_monster_book">> = {
-  details: ({ data }, language) => [heading(data.owner_name, "destination.home_monster_book", language), monsterTable(data, language)],
+  details(scene, language) {
+    const { data } = scene;
+    const key = `${scene.kind}/${data.owner_id}`;
+    const state = keptBook?.key === key && keptBook.node.isConnected ? keptBook.state : defaultBookState();
+    const node = monsterTable(data, language, state);
+    keptBook = { key, state, node };
+    return [heading(data.owner_name, "destination.home_monster_book", language), node];
+  },
 };
 
 /** Only a mastered job shows its SP, as in the original. */

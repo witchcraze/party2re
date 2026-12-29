@@ -89,6 +89,17 @@ test("commands keep their own height beside a taller one", async ({ page }) => {
   expect((await page.getByRole("button", { name: "Talk" }).boundingBox())!.height).toBeLessThan(60);
 });
 
+test("goods row-header buttons keep button framing and wrap long names", async ({ page }) => {
+  await play(page, shop);
+  const style = await page.locator(".goods tbody th[scope='row'] > button").first().evaluate((node) => {
+    const s = getComputedStyle(node);
+    return { borderTopStyle: s.borderTopStyle, backgroundColor: s.backgroundColor, whiteSpace: s.whiteSpace };
+  });
+  expect(style.borderTopStyle).toBe("solid");
+  expect(style.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+  expect(style.whiteSpace).not.toBe("nowrap");
+});
+
 test("text, borders and gauges contrast with every ground", async ({ page }) => {
   await screens.top!(page);
   const low = await page.evaluate(() => {
