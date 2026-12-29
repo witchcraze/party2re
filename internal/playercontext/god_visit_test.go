@@ -14,7 +14,7 @@ func godVisitFixture(t *testing.T, visit string, forfeitErr error) (*Service, *n
 	r := &queryReaders{character: character.Character{ID: "hero", PlayerID: "owner", GodVisit: visit, Stats: character.Stats{HP: 10}}, ctx: context.Background()}
 	store := &navigationStore{selection: Selection{Destination: "home"}}
 	var forfeits []string
-	s := NewService(r, r, r, WithNavigation(store,
+	s := newTestService(r, r, r, WithNavigation(store,
 		SceneDefinition{ID: "town", Pageable: true}, SceneDefinition{ID: "home", Parent: "town"},
 		SceneDefinition{ID: "god", Parent: "town", Actions: []string{"god_wish"}},
 		SceneDefinition{ID: "u_god", Parent: "town", Actions: []string{"god_wish"}}),
@@ -103,7 +103,7 @@ func TestReenteringTheGodSceneKeepsTheSavedSelection(t *testing.T) {
 func TestLeavingAnUnregisteredGodSceneForfeitsNothing(t *testing.T) {
 	r := &queryReaders{character: character.Character{ID: "hero", PlayerID: "owner", GodVisit: character.GodVisitHeaven, Stats: character.Stats{HP: 10}}, ctx: context.Background()}
 	store := &navigationStore{selection: Selection{Destination: "god"}}
-	s := NewService(r, r, r, WithNavigation(store, SceneDefinition{ID: "town"}))
+	s := newTestService(r, r, r, WithNavigation(store, SceneDefinition{ID: "town"}))
 	if _, err := s.Enter(r.ctx, "owner", "hero", "town"); err != nil || store.selection.Destination != "town" {
 		t.Fatalf("selection=%+v err=%v", store.selection, err)
 	}

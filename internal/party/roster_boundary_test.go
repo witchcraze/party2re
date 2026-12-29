@@ -6,12 +6,16 @@ import (
 	"testing"
 )
 
+// LobbyBoundaryStub is a lobby that has not started, unless LiveErr is set.
 type LobbyBoundaryStub struct {
 	LiveErr, ReadErr error
 }
 
-func (b LobbyBoundaryStub) WithWaitingLobby(context.Context, string, func(context.Context) error) error {
-	return b.LiveErr
+func (b LobbyBoundaryStub) WithWaitingLobby(ctx context.Context, _ string, fn func(context.Context) error) error {
+	if b.LiveErr != nil {
+		return b.LiveErr
+	}
+	return fn(ctx)
 }
 
 func (b LobbyBoundaryStub) CheckWaitingLobby(context.Context, string) error {
@@ -36,7 +40,6 @@ func TestLobbyBoundaryDispatch(t *testing.T) {
 			t.Fatalf("kind %q: got %v, want %v", kind, err, want)
 		}
 	}
-	boundaries[KindChallenge] = nil
 	if _, err := svc.JoinParty(ctx, "missing", "actor", ""); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("missing lobby must skip all writers, got %v", err)
 	}

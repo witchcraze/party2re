@@ -35,6 +35,8 @@ var (
 	ErrSpeakerForbidden = errors.New("placelog: speaker is not owned by player")
 	// ErrUnknownInviteKind reports an unconfigured invitation room kind.
 	ErrUnknownInviteKind = errors.New("placelog: unknown invite kind")
+	// ErrMissingDependency rejects a speech service built without one of its dependencies.
+	ErrMissingDependency = errors.New("placelog: speech dependency is missing")
 )
 
 // RecipientNotFoundError reports that a command addressed a character who does
@@ -71,9 +73,6 @@ type CharacterNameLookup interface {
 // ResolveRecipient finds the character a command addresses by name, as legacy
 // ＠あいて> does. A malformed name belongs to nobody; a failed lookup is returned as is.
 func ResolveRecipient(ctx context.Context, names CharacterNameLookup, name string) (corecharacter.Character, error) {
-	if names == nil {
-		return corecharacter.Character{}, errors.New("placelog: character name lookup is required")
-	}
 	valid, err := validation.ValidateCharacterName(name)
 	if err != nil {
 		return corecharacter.Character{}, RecipientNotFoundError{Name: name}
@@ -166,10 +165,22 @@ type SpeechService struct {
 	now                    func() time.Time
 }
 
-// NewSpeechService builds a SpeechService with validated core dependencies.
+// NewSpeechService rejects a missing dependency. Only the Record of an invite
+// route is optional: a room kind without Replay scenes has none.
 func NewSpeechService(cfg SpeechConfig) (*SpeechService, error) {
-	if cfg.Log == nil || cfg.Members == nil || cfg.Speakers == nil || cfg.Names == nil {
-		return nil, errors.New("placelog: log, members, speakers and names are required")
+	if cfg.Log == nil || cfg.Members == nil || cfg.Speakers == nil || cfg.Names == nil || cfg.CasinoRenew == nil ||
+		cfg.RunSpeak == nil || cfg.RecordWaitingRoomScene == nil || len(cfg.WaitingRooms) == 0 || len(cfg.Invites) == 0 {
+		return nil, ErrMissingDependency
+	}
+	for _, room := range cfg.WaitingRooms {
+		if room.Renew == nil || room.NotFound == nil {
+			return nil, ErrMissingDependency
+		}
+	}
+	for _, route := range cfg.Invites {
+		if route.Admit == nil {
+			return nil, ErrMissingDependency
+		}
 	}
 	now := cfg.Now
 	if now == nil {
@@ -282,8 +293,7 @@ func (s *SpeechService) Whisper(ctx context.Context, req WhisperRequest) (Speech
 	if err != nil {
 		return SpeechResult{}, err
 	}
-	row := formatRow(req.Format, name, body)
-	return s.publish(ctx, speaker, req.Place, row, name)
+	return s.publish(ctx, speaker, req.Place, req.Format(name, body), name)
 }
 
 // Invite verifies actor ownership and read-only room admission, then either
@@ -293,9 +303,6 @@ func (s *SpeechService) Invite(ctx context.Context, req InviteRequest) (InviteRe
 	route, ok := s.invites[req.Kind]
 	if !ok {
 		return InviteResult{}, ErrUnknownInviteKind
-	}
-	if route.Admit == nil {
-		return InviteResult{}, errors.New("placelog: invite admission is required")
 	}
 	var name, body string
 	if req.RecipientName != "" {
@@ -318,7 +325,7 @@ func (s *SpeechService) Invite(ctx context.Context, req InviteRequest) (InviteRe
 		}
 		return InviteResult{Candidates: rows}, nil
 	}
-	row := formatRow(req.Format, name, body)
+	row := req.Format(name, body)
 	recipient, err := ResolveRecipient(ctx, s.names, name)
 	if err != nil {
 		return InviteResult{}, err
@@ -371,9 +378,6 @@ func (s *SpeechService) publish(ctx context.Context, speaker corecharacter.Chara
 		recipientID = recipient.ID
 	}
 	if place.Kind == KindRunRoom {
-		if s.runSpeak == nil {
-			return SpeechResult{}, errors.New("placelog: run speech handler is required")
-		}
 		if err := s.runSpeak(ctx, RunSpeech{
 			PlayerID:    speaker.PlayerID,
 			ActorID:     speaker.ID,
@@ -397,9 +401,6 @@ func (s *SpeechService) publish(ctx context.Context, speaker corecharacter.Chara
 	// Writing a room's log keeps the room alive (casino.cgi:124-129): admission
 	// runs first, then the log append, then the renewal under the room lock.
 	if place.Kind == KindCasinoRoom {
-		if s.casinoRenew == nil {
-			return SpeechResult{}, errors.New("placelog: casino room renewer is required")
-		}
 		if err := s.casinoRenew(ctx, place.ID, speaker.ID, func(ctx context.Context) error {
 			return s.log.Append(ctx, place, row)
 		}); err != nil {
@@ -415,13 +416,11 @@ func (s *SpeechService) publish(ctx context.Context, speaker corecharacter.Chara
 		}); err != nil {
 			return SpeechResult{}, err
 		}
-		if s.recordWaitingRoomScene != nil {
-			if recErr := s.recordWaitingRoomScene(ctx, speaker, place.ID, func(ctx context.Context) ([]Entry, error) {
-				return s.log.Read(ctx, place, "")
-			}); recErr != nil {
-				slog.WarnContext(ctx, "lobby replay scene not recorded",
-					slog.String("party_id", place.ID), slog.String("error", recErr.Error()))
-			}
+		if recErr := s.recordWaitingRoomScene(ctx, speaker, place.ID, func(ctx context.Context) ([]Entry, error) {
+			return s.log.Read(ctx, place, "")
+		}); recErr != nil {
+			slog.WarnContext(ctx, "lobby replay scene not recorded",
+				slog.String("party_id", place.ID), slog.String("error", recErr.Error()))
 		}
 		return SpeechResult{Text: row.Text, Private: recipientID != ""}, nil
 	}
@@ -436,32 +435,16 @@ func (s *SpeechService) publish(ctx context.Context, speaker corecharacter.Chara
 // speaker who is neither a member nor a spectator it admits. Once publish has
 // been invoked, no subsequent kind is tried so duplicate publication cannot occur.
 func (s *SpeechService) renewWaitingRoom(ctx context.Context, roomID, characterID string, publish func(context.Context) error) error {
-	if len(s.waitingRooms) == 0 {
-		return errors.New("placelog: waiting room renewer is required")
-	}
 	published := false
 	wrapped := func(ctx context.Context) error {
 		published = true
 		return publish(ctx)
 	}
 	for i, room := range s.waitingRooms {
-		if room.Renew == nil {
-			return errors.New("placelog: waiting room renewer is required")
-		}
 		err := room.Renew(ctx, roomID, characterID, wrapped)
-		if published || i == len(s.waitingRooms)-1 || room.NotFound == nil || !errors.Is(err, room.NotFound) {
+		if published || i == len(s.waitingRooms)-1 || !errors.Is(err, room.NotFound) {
 			return err
 		}
 	}
 	return nil
-}
-
-func formatRow(format RowFormatter, recipientName, body string) string {
-	if format != nil {
-		return format(recipientName, body)
-	}
-	if body == "" {
-		return recipientName
-	}
-	return recipientName + " " + body
 }

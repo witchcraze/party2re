@@ -13,9 +13,9 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/timer"
-	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/rescue"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
@@ -130,7 +130,7 @@ func (f *rescueGatewayFixture) router(timers timer.Service) http.Handler {
 	f.service = testutil.Must(rescue.NewService(f, f, f, timers, f))
 	f.service.SetActivityReader(f)
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
-		WithRescue(f), WithPlayerContext(playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, StandingIn("town"))),
+		WithRescue(f), WithPlayerContext(contexttest.NewService(f.gatewayFixture, f.gatewayFixture, timers, StandingIn("town"))),
 		WithHome(f.gatewayFixture))
 	if err != nil {
 		f.t.Fatal(err)

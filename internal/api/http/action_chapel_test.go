@@ -15,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
@@ -56,7 +57,7 @@ func chapelGatewayRouter(t *testing.T) (*chapelGatewayFixture, *gatewayNavigatio
 	f.char.Name = "Hero"
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "chapel"}}
 	timers := timertest.NewMemoryService()
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, playercontext.WithActionWait(timers, time.Minute), WithTestSleepStatus(f.gatewayFixture), testNavigation(store,
+	pc := contexttest.NewService(f.gatewayFixture, f.gatewayFixture, timers, playercontext.WithActionWait(timers, time.Minute), WithTestSleepStatus(f.gatewayFixture), testNavigation(store,
 		playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "chapel", Parent: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}))
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
 		WithChapel(f), WithPlaceLog(&f.log), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture })

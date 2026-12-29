@@ -13,6 +13,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/tavern"
+	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
@@ -58,7 +59,7 @@ func (f *tavernFixture) CancelDelivery(ctx context.Context, actor string) error 
 func (f *tavernFixture) router(t *testing.T, destination string, options ...Option) (*gatewayNavigationStore, http.Handler) {
 	t.Helper()
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: destination}}
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), testNavigation(store,
+	pc := contexttest.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), testNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true}, playercontext.SceneDefinition{ID: "bank", Parent: "town"},
 		playercontext.SceneDefinition{ID: "tavern", Parent: "town"}))
 	opts := append([]Option{WithTavern(f), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}, options...)

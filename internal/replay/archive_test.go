@@ -41,12 +41,25 @@ func (o replayOwners) FindByID(_ context.Context, id string) (corecharacter.Char
 
 var owners = replayOwners{"recipient": "owner", "ownerless": ""}
 
+func TestNewArchiveServiceRejectsAMissingDependency(t *testing.T) {
+	repo, lobby := &fakeArchiveRepo{}, replay.NewMemoryLobbySceneStore()
+	for name, build := range map[string]func() (*replay.ArchiveService, error){
+		"repository":   func() (*replay.ArchiveService, error) { return replay.NewArchiveService(nil, owners, lobby) },
+		"characters":   func() (*replay.ArchiveService, error) { return replay.NewArchiveService(repo, nil, lobby) },
+		"lobby scenes": func() (*replay.ArchiveService, error) { return replay.NewArchiveService(repo, owners, nil) },
+	} {
+		if svc, err := build(); err == nil || svc != nil {
+			t.Errorf("without %s: %v, %v", name, svc, err)
+		}
+	}
+}
+
 func TestArchiveAuthorizationPrecedesPayloadReads(t *testing.T) {
 	for _, tc := range []struct{ player, character string }{
 		{"participant", "recipient"}, {"", "recipient"}, {"", "ownerless"}, {"owner", "missing"},
 	} {
 		repo := &fakeArchiveRepo{}
-		svc, err := replay.NewArchiveService(repo, owners)
+		svc, err := replay.NewArchiveService(repo, owners, replay.NewMemoryLobbySceneStore())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -62,7 +75,7 @@ func TestArchiveAuthorizationPrecedesPayloadReads(t *testing.T) {
 func TestArchiveGetLatestDoesNotPublishAndRejectsUndecodableScenes(t *testing.T) {
 	ctx := context.Background()
 	repo := &fakeArchiveRepo{stored: replay.StoredArchive{CopyID: "c", Total: 7, Scenes: []string{`{"v":1,"title":"t","members":[],"comments":[]}`}, Pending: true}}
-	svc, err := replay.NewArchiveService(repo, owners)
+	svc, err := replay.NewArchiveService(repo, owners, replay.NewMemoryLobbySceneStore())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +92,7 @@ func TestArchiveGetLatestDoesNotPublishAndRejectsUndecodableScenes(t *testing.T)
 }
 
 func TestArchiveStagingRejectsMissingIdentities(t *testing.T) {
-	svc, err := replay.NewArchiveService(&fakeArchiveRepo{}, owners)
+	svc, err := replay.NewArchiveService(&fakeArchiveRepo{}, owners, replay.NewMemoryLobbySceneStore())
 	if err != nil {
 		t.Fatal(err)
 	}

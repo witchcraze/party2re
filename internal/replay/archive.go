@@ -63,23 +63,16 @@ type ArchiveService struct {
 	lobby      LobbySceneStore
 }
 
-func NewArchiveService(repo ArchiveRepository, characters CharacterRepository) (*ArchiveService, error) {
-	if repo == nil || characters == nil {
-		return nil, errors.New("replay archive repository and characters are required")
+// NewArchiveService builds the archive; lobby stores pre-run Adventure party scenes.
+func NewArchiveService(repo ArchiveRepository, characters CharacterRepository, lobby LobbySceneStore) (*ArchiveService, error) {
+	if repo == nil || characters == nil || lobby == nil {
+		return nil, errors.New("replay archive repository, characters and lobby scenes are required")
 	}
-	return &ArchiveService{repo: repo, characters: characters}, nil
-}
-
-// SetLobbyScenes connects the lobby-owned store for pre-run Adventure party scenes.
-func (s *ArchiveService) SetLobbyScenes(store LobbySceneStore) {
-	s.lobby = store
+	return &ArchiveService{repo: repo, characters: characters, lobby: lobby}, nil
 }
 
 // StageLobbyScene projects one waiting Adventure party lobby operation into the lobby's staging store.
 func (s *ArchiveService) StageLobbyScene(ctx context.Context, partyID string, f runhost.SceneFacts) error {
-	if s.lobby == nil {
-		return nil
-	}
 	if blank(partyID, f.CommandID, f.ActorID) {
 		return ErrInvalidScene
 	}
@@ -97,11 +90,8 @@ func (s *ArchiveService) StageLobbyScene(ctx context.Context, partyID string, f 
 // PrepareAdoptLobbyScenes reads staged pre-run scenes for partyID from the lobby store
 // (Valkey I/O only, outside SQL locks) and returns a closure that copies them into the
 // run's Replay source inside the caller's start transaction. Returns (nil, nil) when no
-// lobby store is configured or no scenes are staged.
+// scenes are staged.
 func (s *ArchiveService) PrepareAdoptLobbyScenes(ctx context.Context, partyID string) (func(context.Context, string) error, error) {
-	if s.lobby == nil {
-		return nil, nil
-	}
 	if blank(partyID) {
 		return nil, ErrInvalidReplay
 	}
@@ -127,7 +117,7 @@ func (s *ArchiveService) PrepareAdoptLobbyScenes(ctx context.Context, partyID st
 
 // DeleteLobbyScenes removes staged pre-run scenes on lobby disposal or post-handoff cleanup.
 func (s *ArchiveService) DeleteLobbyScenes(ctx context.Context, partyID string) error {
-	if s.lobby == nil || strings.TrimSpace(partyID) == "" {
+	if strings.TrimSpace(partyID) == "" {
 		return nil
 	}
 	return s.lobby.Delete(ctx, partyID)
@@ -136,11 +126,8 @@ func (s *ArchiveService) DeleteLobbyScenes(ctx context.Context, partyID string) 
 // PrepareLobbyExitCopy reads staged pre-run scenes for partyID from the lobby store
 // (Valkey I/O only, outside SQL locks) and returns a closure that stages them into SQL
 // as a pending personal Replay copy for recipientID inside the caller's ambient
-// transaction. Returns (nil, nil) when no lobby store is configured or no scenes are staged.
+// transaction. Returns (nil, nil) when no scenes are staged.
 func (s *ArchiveService) PrepareLobbyExitCopy(ctx context.Context, partyID string) (func(context.Context, string) (string, error), error) {
-	if s.lobby == nil {
-		return nil, nil
-	}
 	if blank(partyID) {
 		return nil, ErrInvalidReplay
 	}

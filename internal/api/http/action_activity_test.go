@@ -15,7 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/character"
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/logging"
-	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
@@ -114,7 +114,7 @@ func TestActionGatewayReportsUnrecordedSaveAsUnknown(t *testing.T) {
 func TestInvalidProfileInputRecordsNoSave(t *testing.T) {
 	for _, executionErr := range []error{character.ErrUnknownBioField, character.ErrBioValueTooLong, character.ErrBioValueInvalid} {
 		f, activity := newGatewayFixture(t), &activityTx{}
-		h := &Handler{logger: logging.Nop(), players: f, characters: f, homes: f, jobs: idleJobs{}, placeLog: idlePlaceLog{}, placeMembers: idlePlaceMembers{}, statusHeader: plainStatusHeader{}, playerContext: playercontext.NewService(f, f, timertest.NewMemoryService(), StandingIn("town"))}
+		h := &Handler{logger: logging.Nop(), players: f, characters: f, homes: f, jobs: idleJobs{}, placeLog: idlePlaceLog{}, placeMembers: idlePlaceMembers{}, statusHeader: plainStatusHeader{}, playerContext: contexttest.NewService(f, f, timertest.NewMemoryService(), StandingIn("town"))}
 		activity.option(t)(h)
 		status, detail := homeProfileRejection(executionErr)
 		w := httptest.NewRecorder()

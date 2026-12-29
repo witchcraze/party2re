@@ -72,16 +72,13 @@ func (room sealingRoom) Act(ctx context.Context, r *Run, cmd runhost.Command) (r
 	// delete_all_field(1) removes the temporary field only (_battle.cgi:1560–1566).
 	r.Battle.Fields.Temporary, r.Battle.Fields.Turns = "", 0
 	msg := fmt.Sprintf("%sが%sを再び封じ込めた！", strings.Join(names, "、"), stage.Name)
-	fx := runhost.Effects{NPCComment: true, ResponseDisabled: true,
-		Settled: func(ctx context.Context) error { return s.cfg.News.PublishNews(ctx, "boss", msg) }}
-	if s.banquet != nil {
-		fx.Committed = func(ctx context.Context) {
+	return runhost.Effects{NPCComment: true, ResponseDisabled: true,
+		Settled: func(ctx context.Context) error { return s.cfg.News.PublishNews(ctx, "boss", msg) },
+		Committed: func(ctx context.Context) {
 			if err := s.banquet(ctx); err != nil {
 				slog.WarnContext(ctx, "sealing celebration failed", "error_type", reflect.TypeOf(err).String())
 			}
-		}
-	}
-	return fx, nil
+		}}, nil
 }
 
 // partys is @partys: actor team's members in member order, fallen included.
@@ -108,7 +105,7 @@ func (room sealingRoom) addTreasure(ctx context.Context, r *Run, stage BossStage
 			fallen++
 		}
 	}
-	blessing, err := battle.ActiveBlessing(ctx, s.cfg.Blessings, actor.ID)
+	blessing, err := s.cfg.Blessings.GetActiveBlessing(ctx, actor.ID)
 	if err != nil {
 		return fmt.Errorf("treasure blessing: %w", err)
 	}

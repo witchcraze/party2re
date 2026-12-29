@@ -195,6 +195,15 @@ func (r cursorCombatRoom) Combat(context.Context, *testRun, string, *corebattle.
 	return r.combat, nil
 }
 
+// unadorned has no blessing and wears nothing.
+type unadorned struct{}
+
+func (unadorned) GetActiveBlessing(context.Context, string) (battle.Blessing, error) {
+	return battle.BlessingNone, nil
+}
+
+func (unadorned) GetActiveAppearance(context.Context, string) (string, error) { return "", nil }
+
 type cursorJobProvider struct{}
 
 func (cursorJobProvider) FindByID(id string) (job.Definition, error) {
@@ -288,7 +297,7 @@ func TestRunHostCarriesRequestCursorToNPCResponse(t *testing.T) {
 			}}
 			svc := &Service[testRun, *testRun]{cfg: Config[testRun]{
 				Common: Common{
-					Jobs:  cursorJobProvider{},
+					Jobs: cursorJobProvider{}, Blessings: unadorned{}, Appearances: unadorned{},
 					Clock: fixedClock{now: now},
 					RNG:   &fixedRNG{value: 0.5},
 				},
@@ -717,7 +726,7 @@ func TestRunHostNPCResponseStatAgilityItem201(t *testing.T) {
 	}}
 	svc := &Service[testRun, *testRun]{cfg: Config[testRun]{
 		Common: Common{
-			Jobs:  cursorJobProvider{},
+			Jobs: cursorJobProvider{}, Blessings: unadorned{}, Appearances: unadorned{},
 			Clock: fixedClock{now: now},
 			RNG:   &fixedRNG{value: 0.0},
 		},
@@ -803,7 +812,7 @@ func TestRunHostNPCIdleTailSpecterPharaohItem201(t *testing.T) {
 	room := cursorCombatRoom{combat: RoomCombat{}}
 	svc := &Service[testRun, *testRun]{cfg: Config[testRun]{
 		Common: Common{
-			Jobs:  cursorJobProvider{},
+			Jobs: cursorJobProvider{}, Blessings: unadorned{}, Appearances: unadorned{},
 			Clock: fixedClock{now: now},
 			// 0.9 picks specterStats[2] (StatAgility) during absorbSpecter.
 			RNG: &fixedRNG{value: 0.9},
@@ -928,7 +937,7 @@ func TestRunHostNPCResponseEffectDamageDarknessAndCursor(t *testing.T) {
 	}}
 	svc := &Service[testRun, *testRun]{cfg: Config[testRun]{
 		Common: Common{
-			Jobs:  cursorJobProvider{},
+			Jobs: cursorJobProvider{}, Blessings: unadorned{}, Appearances: unadorned{},
 			Clock: fixedClock{now: now},
 			RNG:   &fixedRNG{value: 0.0},
 		},

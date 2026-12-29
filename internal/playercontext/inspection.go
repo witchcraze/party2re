@@ -47,9 +47,6 @@ type PublicActivitySources []PublicActivitySource
 func (sources PublicActivitySources) HasPublicActivity(ctx context.Context, characterID string) (bool, error) {
 	active := false
 	for _, source := range sources {
-		if source == nil {
-			continue
-		}
 		ok, err := source.HasPublicActivity(ctx, characterID)
 		if err != nil {
 			return false, err
@@ -66,14 +63,11 @@ func WithPublicActivities(read PublicActivityReader) func(*Service) {
 	return func(s *Service) { s.publicActivities = read }
 }
 
-// InspectLocation requires WithPublicActivities. It never queries owned context, validates selected products, or writes.
+// InspectLocation never queries owned context, validates selected products, or writes.
 // A zero PublicLocation means the character has no publicly named whereabouts.
 func (s *Service) InspectLocation(ctx context.Context, characterID string) (PublicLocation, error) {
 	if err := ctx.Err(); err != nil {
 		return PublicLocation{}, err
-	}
-	if s.publicActivities == nil {
-		return PublicLocation{}, errors.New("playercontext: public activities reader is required")
 	}
 	activity, err := s.publicActivities(ctx, characterID)
 	if err != nil {

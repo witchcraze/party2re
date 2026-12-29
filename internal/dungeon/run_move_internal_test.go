@@ -11,6 +11,7 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
 )
 
 type zeroDraws struct{}
@@ -34,7 +35,7 @@ func (c rosterChars) FindByIDForUpdate(ctx context.Context, id string) (corechar
 func (rosterChars) Update(context.Context, corecharacter.Character) error { return nil }
 
 func adapterService(d Dungeon) *RunService {
-	return &RunService{cfg: RunConfig{Common: runhost.Common{Characters: rosterChars{}, RNG: zeroDraws{}, Clock: fixedClock{}}, LoginMessage: func(context.Context, string) (string, error) { return "", nil }}, dungeons: map[string]Dungeon{d.ID: d}}
+	return &RunService{cfg: RunConfig{Common: runhost.Common{Characters: rosterChars{}, RNG: zeroDraws{}, Clock: fixedClock{}, Blessings: runhosttest.Idle{}}, LoginMessage: func(context.Context, string) (string, error) { return "", nil }}, dungeons: map[string]Dungeon{d.ID: d}}
 }
 
 // adapterRun places members (HP, max HP) at (x, y) of d's first floor after the first advance.

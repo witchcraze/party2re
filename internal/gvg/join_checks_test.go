@@ -72,7 +72,7 @@ func TestJoinRoomLegacyChecks(t *testing.T) {
 			if tc.applicantColor != "" {
 				guilds.guilds[newGuild.ID], guilds.charGuilds[applicantID] = newGuild, newGuild.ID
 			}
-			svc, err := gvg.NewService(rooms, guilds, chars, gvgtest.WithStubs(), gvg.WithTransactionProvider(txtest.Passthrough{}))
+			svc, err := gvg.NewService(rooms, guilds, chars, gvgtest.WithStubs(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -113,7 +113,7 @@ func TestJoinRejectsARoomWithoutGuildColors(t *testing.T) {
 	}
 	chars.characters["applicant"] = createTestCharacter("applicant", "Applicant", 100, 0)
 	guilds.guilds["g"], guilds.charGuilds["applicant"] = guild.Guild{ID: "g", Color: "#33CCFF"}, "g"
-	svc, err := gvg.NewService(rooms, guilds, chars, gvgtest.WithStubs(), gvg.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := gvg.NewService(rooms, guilds, chars, gvgtest.WithStubs(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

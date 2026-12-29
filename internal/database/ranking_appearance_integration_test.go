@@ -39,7 +39,7 @@ func TestRankingRepository_WornAndUnwornAppearances(t *testing.T) {
 
 	ctx := context.Background()
 	costumeRepo := costume.NewValkeyCostumeRepository(client)
-	rankingRepo, err := NewRankingRepository(db, WithRankingCostumeReader(costumeRepo))
+	rankingRepo, err := NewRankingRepository(db, costumeRepo)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +159,7 @@ func TestRankingRepository_WornAndUnwornAppearances(t *testing.T) {
 
 	// 5. Costume reader errors are propagated, never silently discarded.
 	boom := errors.New("valkey unavailable")
-	errRepo, err := NewRankingRepository(db, WithRankingCostumeReader(failingCostumeReader{err: boom}))
+	errRepo, err := NewRankingRepository(db, failingCostumeReader{err: boom})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -19,6 +19,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 )
@@ -71,7 +72,7 @@ func (f *blacksmithGatewayFixture) WithdrawWeapon(ctx context.Context, actor str
 
 func (f *blacksmithGatewayFixture) router(t *testing.T, timers timer.Service, options ...Option) http.Handler {
 	t.Helper()
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, StandingIn("town", allDefaultSceneActions("blacksmith")...), WithTestSleepStatus(f.gatewayFixture),
+	pc := contexttest.NewService(f.gatewayFixture, f.gatewayFixture, timers, StandingIn("town", allDefaultSceneActions("blacksmith")...), WithTestSleepStatus(f.gatewayFixture),
 		playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return f.activities, nil }))
 	opts := []Option{WithBlacksmith(f), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, append(opts, options...)...)
@@ -123,7 +124,7 @@ func TestBlacksmithGatewayRejectsNameAliases(t *testing.T) {
 	f := newGatewayFixture(t)
 	log := &fakePlaceLog{}
 	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{},
-		WithBlacksmith(service), WithPlaceLog(log), WithPlayerContext(playercontext.NewService(f, f, timertest.NewMemoryService(), StandingIn("blacksmith"))),
+		WithBlacksmith(service), WithPlaceLog(log), WithPlayerContext(contexttest.NewService(f, f, timertest.NewMemoryService(), StandingIn("blacksmith"))),
 		func(h *Handler) { h.homes = f })
 	if err != nil {
 		t.Fatal(err)
@@ -288,7 +289,7 @@ func TestBlacksmithGatewayGuardsAndDiscovery(t *testing.T) {
 					f.sleepErr, want = errors.New("read"), 500
 				case "location":
 					store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "bank"}}
-					options = append(options, WithPlayerContext(playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, testNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}))))
+					options = append(options, WithPlayerContext(contexttest.NewService(f.gatewayFixture, f.gatewayFixture, timers, testNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}))))
 				}
 				status, got := gatewayRequest(t, f.router(t, timers, options...), path, token, "application/json", saleGatewayBody(input.action, input.params), nil)
 				if status != want || f.executions != 0 {

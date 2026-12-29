@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
@@ -149,7 +150,7 @@ func TestMovingLeavesThePlace(t *testing.T) {
 func TestActivitySceneOffersPresenceRefreshAndEmptyMembers(t *testing.T) {
 	f := newGatewayFixture(t)
 	facts := []playercontext.Activity{{Kind: "gvg", ID: "run", Role: "member", Phase: "in_progress", Actions: []string{}}}
-	pc := playercontext.NewService(f, f, timertest.NewMemoryService(), StandingIn("town"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return facts, nil }))
+	pc := contexttest.NewService(f, f, timertest.NewMemoryService(), StandingIn("town"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return facts, nil }))
 	router := f.router("rescue_request", timertest.NewMemoryService(), WithPlayerContext(pc), WithPlaceMembers(&fakePlaceMembers{}))
 	status, obs := navigationGET(t, router)
 	if status != 200 || obs.Scene.Kind != "activity" || obs.Scene.Members == nil || len(obs.Scene.Members) != 0 {

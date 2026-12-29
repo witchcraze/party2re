@@ -65,7 +65,7 @@ func TestFacilityAndTerminalWorkEligibility(t *testing.T) {
 	readers := &queryReaders{character: character.Character{ID: "hero", PlayerID: "owner", Money: 100}, ctx: context.Background()}
 	ctx := readers.ctx
 	store := &navigationStore{selection: Selection{Destination: "bank"}}
-	s := NewService(readers, readers, readers, WithNavigation(store,
+	s := newTestService(readers, readers, readers, WithNavigation(store,
 		SceneDefinition{ID: "town", Pageable: true},
 		SceneDefinition{ID: "bank", Parent: "town", Actions: []string{"bank_deposit"}},
 	))
@@ -290,7 +290,6 @@ func TestActivityHubCompositionAndErrorPropagation(t *testing.T) {
 			return &runhost.Observation{ActorRun: runhost.ActorRun{RunID: "run-1", Role: RoleLeader}}, nil
 		},
 		Sources: ActivitySources{
-			nil,
 			stubActivitySource{fact: nil},
 			stubActivitySource{fact: &Activity{Kind: "party", ID: "p1", Role: RoleMember}},
 			stubActivitySource{fact: &Activity{Kind: "casino", ID: "c1", Role: RoleSpectator}},
@@ -313,7 +312,6 @@ func TestActivityHubCompositionAndErrorPropagation(t *testing.T) {
 	}
 
 	sourceErr := errors.New("source down")
-	hub.Runs = nil
 	hub.Sources = ActivitySources{
 		stubActivitySource{fact: &Activity{Kind: "party", ID: "p1"}},
 		stubActivitySource{err: sourceErr},
@@ -329,7 +327,6 @@ func TestPublicActivitySourcesEvaluateEveryRequiredSource(t *testing.T) {
 	want := errors.New("later source failed")
 	hub := ActivityHub{
 		Public: PublicActivitySources{
-			nil,
 			PublicActivitySourceFunc(func(context.Context, string) (bool, error) { return true, nil }),
 			PublicActivitySourceFunc(func(context.Context, string) (bool, error) { return false, want }),
 		},

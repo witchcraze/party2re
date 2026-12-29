@@ -237,9 +237,7 @@ func (s *Service) applyExitSideEffects(ctx context.Context, roomID, charID strin
 		if _, err := s.settler.ApplyPostBattleResult(txCtx, req); err != nil {
 			return err
 		}
-		if s.postExitHook != nil {
-			delivery, err = s.postExitHook(txCtx, charID)
-		}
+		delivery, err = s.postExitHook(txCtx, charID)
 		return err
 	}); err != nil {
 		return nil, err

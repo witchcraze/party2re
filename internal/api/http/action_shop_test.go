@@ -16,6 +16,7 @@ import (
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/secretshop"
 	"github.com/witchcraze/party2re/internal/shop"
+	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
@@ -287,7 +288,7 @@ func TestShopSynthesizeHTTPUsesCleanRoomNamesOnly(t *testing.T) {
 	}
 	svc.SetHelperProvider(f)
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "shop_accessory"}}
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(),
+	pc := contexttest.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(),
 		testNavigation(store, playercontext.SceneDefinition{ID: "town", Pageable: true}, playercontext.SceneDefinition{
 			ID: "shop_accessory", Parent: "town", SubjectKind: "item", Pageable: true,
 			SubjectAvailable: func(context.Context, string, string) (bool, error) { return true, nil },

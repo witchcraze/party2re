@@ -9,6 +9,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
+	"github.com/witchcraze/party2re/internal/costume"
 	"github.com/witchcraze/party2re/internal/ranking"
 )
 
@@ -16,7 +17,7 @@ func TestRankingRepository_PlayerList(t *testing.T) {
 	db := CreateTestDatabase(t, "players", "characters", "character_depots", "guilds", "guild_members",
 		"casino_accounts", "inventory_items", "character_activity")
 	ctx := context.Background()
-	repo, err := NewRankingRepository(db)
+	repo, err := NewRankingRepository(db, costume.NewMemoryCostumeRepository())
 	if err != nil {
 		t.Fatal(err)
 	}

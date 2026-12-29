@@ -12,9 +12,10 @@ import (
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
-// WithStubs sets the exit, battle row and timing dependencies a test does not exercise.
+// WithStubs runs every transaction, including roster writes, in tx and sets the
+// other dependencies and hooks a test does not exercise.
 // Options passed after it replace them.
-func WithStubs() gvg.Option {
+func WithStubs(tx gvg.TransactionProvider) gvg.Option {
 	return func(s *gvg.Service) {
 		gvg.WithParticipantBuilder(battletest.RowBuilder{})(s)
 		gvg.WithPostBattleSettler(&battletest.Settler{})(s)
@@ -25,6 +26,10 @@ func WithStubs() gvg.Option {
 		gvg.WithKickLog(runhosttest.Idle{}.PublishKick)(s)
 		gvg.WithLeaveLog(runhosttest.Idle{}.PublishLeave)(s)
 		gvg.WithQuestNames(runhosttest.QuestNames())(s)
+		s.SetEntryCheck(func(context.Context, string) error { return nil })
+		s.SetPostExitHook(func(context.Context, string) (*gvg.DeliveryOutcome, error) { return nil, nil })
+		gvg.WithTransactionProvider(tx)(s)
+		s.SetHandoff(func(ctx context.Context, _ string, fn func(context.Context) error) error { return tx.RunInTx(ctx, fn) })
 	}
 }
 

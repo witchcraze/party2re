@@ -196,11 +196,10 @@ func newMiscServices(
 		return nil, err
 	}
 
-	lotteryRepo, err := database.NewLotteryRepository(db)
+	lotteryRepo, err := database.NewLotteryRepository(db, normalWriter(core).check)
 	if err != nil {
 		return nil, err
 	}
-	lotteryRepo.SetTicketPurchaseCheck(normalWriter(core).check)
 	lotteryService, err := lottery.NewService(
 		lotteryRepo,
 		lottery.WithCharacterRepository(normalWriter(core)),

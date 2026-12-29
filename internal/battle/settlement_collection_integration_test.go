@@ -12,6 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/collection"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/costume"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/monster"
@@ -146,7 +147,7 @@ func TestBattleCollectionSettlement_SingleCharacter_RealDB_FailureAndRecovery(t 
 	ctx := context.Background()
 	db := database.OpenTestDB(t)
 
-	rankingRepo, err := database.NewRankingRepository(db)
+	rankingRepo, err := database.NewRankingRepository(db, costume.NewMemoryCostumeRepository())
 	if err != nil {
 		t.Fatalf("NewRankingRepository failed: %v", err)
 	}
@@ -401,7 +402,7 @@ func TestBattleCollectionSettlement_MultiCharacter_RealDB_FailureAndRecovery(t *
 	ctx := context.Background()
 	db := database.OpenTestDB(t)
 
-	rankingRepo, err := database.NewRankingRepository(db)
+	rankingRepo, err := database.NewRankingRepository(db, costume.NewMemoryCostumeRepository())
 	if err != nil {
 		t.Fatalf("NewRankingRepository failed: %v", err)
 	}
@@ -577,7 +578,7 @@ func TestBattleCollectionSettlement_Concurrency_NoDeadlock(t *testing.T) {
 	ctx := context.Background()
 	db := database.OpenTestDB(t)
 
-	rankingRepo, err := database.NewRankingRepository(db)
+	rankingRepo, err := database.NewRankingRepository(db, costume.NewMemoryCostumeRepository())
 	if err != nil {
 		t.Fatalf("NewRankingRepository failed: %v", err)
 	}

@@ -33,6 +33,9 @@ func WithStubs() lottery.Option {
 	}
 }
 
+// AnyBuyer is a ticket purchase check that admits everyone.
+func AnyBuyer(context.Context, string) error { return nil }
+
 type inventories struct{}
 
 func (inventories) FindByCharacterID(_ context.Context, id string) (coreinventory.Inventory, error) {

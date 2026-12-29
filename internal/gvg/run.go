@@ -104,6 +104,6 @@ func NewRunService(cfg RunConfig) (*RunService, error) {
 		return nil, err
 	}
 	s.Service = host
-	cfg.Lobby.handoff = host.WithWaitingLobby
+	cfg.Lobby.SetHandoff(host.WithWaitingLobby)
 	return s, nil
 }

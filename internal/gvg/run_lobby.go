@@ -127,9 +127,6 @@ func (matchLobby) CheckSoloAdmission(context.Context, string) error { return run
 // handoff, even when the Valkey room lease expires. A committed first かいし
 // is published instead and reported as errHandedOff.
 func (s *Service) withWaitingLobby(ctx context.Context, roomID string, fn func(context.Context) error) error {
-	if s.handoff == nil {
-		return s.txProvider.RunInTx(ctx, fn)
-	}
 	ran := false
 	err := s.handoff(ctx, roomID, func(ctx context.Context) error {
 		ran = true

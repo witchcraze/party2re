@@ -119,7 +119,7 @@ func TestGvGKickRejoinedMember(t *testing.T) {
 	}
 	f := newMatchFixture(t, 1, 0, 0, 1)
 	leader, ally, target := f.actors[0].ID, f.actors[1].ID, f.actors[2].ID
-	svc, err := gvg.NewService(rooms, f.guilds, f.chars, gvgtest.WithStubs(), gvg.WithKickLog(kicks.publish), gvg.WithTransactionProvider(database.NewTransactionProvider(f.db)))
+	svc, err := gvg.NewService(rooms, f.guilds, f.chars, gvgtest.WithStubs(database.NewTransactionProvider(f.db)), gvg.WithKickLog(kicks.publish))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -424,7 +424,7 @@ func TestGvGKickRecoversAfterRenewAndRoomDeletion(t *testing.T) {
 		t.Fatal(err)
 	}
 	kicks := &kickRecorder{}
-	svc, err := gvg.NewService(rooms, newMockGuildRepo(), newMockCharRepo(), gvgtest.WithStubs(), gvg.WithKickLog(kicks.publish), gvg.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := gvg.NewService(rooms, newMockGuildRepo(), newMockCharRepo(), gvgtest.WithStubs(txtest.Passthrough{}), gvg.WithKickLog(kicks.publish))
 	if err != nil {
 		t.Fatal(err)
 	}

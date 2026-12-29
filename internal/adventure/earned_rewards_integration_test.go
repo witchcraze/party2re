@@ -10,6 +10,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/battletest"
 )
 
 func earnedRewardStorage(t *testing.T) (*sql.DB, *database.CharacterRepository, *database.InventoryRepository, *database.AdventureRepository, *battle.Service) {
@@ -32,7 +33,7 @@ func earnedRewardStorage(t *testing.T) (*sql.DB, *database.CharacterRepository, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	settler, err := battle.NewService(battle.WithCharacterRepository(chars), battle.WithInventoryRepository(invs), battle.WithTransactionProvider(tx), battle.WithTransactionRunner(runner))
+	settler, err := battle.NewService(battletest.WithStubs(), battle.WithCharacterRepository(chars), battle.WithInventoryRepository(invs), battle.WithTransactionProvider(tx), battle.WithTransactionRunner(runner))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -9,7 +9,7 @@ import (
 )
 
 // WithPlaceDeparture removes a character from the member list of the place it
-// leaves (legacy leave_member). Without it, entries only expire.
+// leaves (legacy leave_member).
 func WithPlaceDeparture(leave func(ctx context.Context, characterID string) error) func(*Service) {
 	return func(s *Service) { s.placeLeave = leave }
 }
@@ -32,9 +32,6 @@ func SelectionPlace(actorID string, n Selection) placelog.Place {
 // departPlace runs after the actor's departure committed, so a failure is
 // logged and the stale entry expires on its own.
 func (s *Service) departPlace(ctx context.Context, actorID string) {
-	if s.placeLeave == nil {
-		return
-	}
 	if err := s.placeLeave(ctx, actorID); err != nil {
 		slog.WarnContext(ctx, "place member not removed", slog.String("character_id", actorID), slog.String("error", err.Error()))
 	}

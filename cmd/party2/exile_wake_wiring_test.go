@@ -227,7 +227,7 @@ func TestExileVerdictWakeProductionWiring(t *testing.T) {
 		if run, err := f.cmbt.normal.ObserveRun(ctx, target.PlayerID, target.ID); err != nil || run == nil {
 			t.Fatalf("run cancelled unexpectedly: %+v %v", run, err)
 		}
-		pc := newPlayerContext(f.core, f.soc, f.econ, f.cmbt, f.misc)
+		pc := newPlayerContext(f.core, f.soc, f.econ, f.cmbt, f.misc, 0)
 		observed, err := pc.Query(ctx, target.ID, target.PlayerID)
 		if err != nil {
 			t.Fatal(err)

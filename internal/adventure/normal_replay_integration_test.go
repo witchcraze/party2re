@@ -55,12 +55,17 @@ type replayFixture struct {
 
 func newReplayFixture(t *testing.T, count int) *replayFixture {
 	t.Helper()
+	return newLobbyReplayFixture(t, count, replay.NewMemoryLobbySceneStore())
+}
+
+func newLobbyReplayFixture(t *testing.T, count int, lobby replay.LobbySceneStore) *replayFixture {
+	t.Helper()
 	f := combatFixture(t, count)
 	repo, err := database.NewReplayRepository(f.db)
 	if err != nil {
 		t.Fatal(err)
 	}
-	archive, err := replay.NewArchiveService(repo, f.chars)
+	archive, err := replay.NewArchiveService(repo, f.chars, lobby)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -546,9 +551,8 @@ func TestNormalRunReplayWaitingPartyLobbyLifecycle(t *testing.T) {
 	}
 	t.Cleanup(client.Close)
 
-	f := newReplayFixture(t, 2)
 	lobbyStore := replay.NewValkeyLobbySceneStore(client, timer.RoomIdle{})
-	f.scenes.SetLobbyScenes(lobbyStore)
+	f := newLobbyReplayFixture(t, 2, lobbyStore)
 
 	adm, lobbyID := f.waitingParty(t, "normal")
 	t.Cleanup(func() { _ = lobbyStore.Delete(context.Background(), lobbyID) })
@@ -652,9 +656,8 @@ func TestNormalRunReplayWaitingPartyLeaveCopiesScenes(t *testing.T) {
 	}
 	t.Cleanup(client.Close)
 
-	f := newReplayFixture(t, 2)
 	lobbyStore := replay.NewValkeyLobbySceneStore(client, timer.RoomIdle{})
-	f.scenes.SetLobbyScenes(lobbyStore)
+	f := newLobbyReplayFixture(t, 2, lobbyStore)
 
 	adm, lobbyID := f.waitingParty(t, "normal")
 	t.Cleanup(func() { _ = lobbyStore.Delete(context.Background(), lobbyID) })

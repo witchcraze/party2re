@@ -23,6 +23,7 @@ import (
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/battletest"
 	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
@@ -32,10 +33,12 @@ func TestMonsterTamerProductionHook(t *testing.T) {
 	// Leave Monster injection to wireHooks.
 	var err error
 	f.cmbt.battle, err = battle.NewService(
+		battletest.WithStubs(),
 		battle.WithCharacterRepository(f.core.charRepo),
 		battle.WithInventoryRepository(f.core.invRepo),
 		battle.WithEquipmentRepository(f.econ.equipRepo),
-		battle.WithTransactionProvider(f.core.txProvider))
+		battle.WithTransactionProvider(f.core.txProvider),
+		battle.WithTransactionRunner(f.core.economy))
 	if err != nil {
 		t.Fatal(err)
 	}

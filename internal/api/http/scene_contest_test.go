@@ -16,6 +16,7 @@ import (
 	"github.com/witchcraze/party2re/internal/pagination"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
@@ -81,7 +82,7 @@ func (f *contestFixture) router(t *testing.T, destination string, options ...Opt
 	t.Helper()
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: destination}}
 	timers := timertest.NewMemoryService()
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, playercontext.WithActionWait(timers, f.wait), testNavigation(store,
+	pc := contexttest.NewService(f.gatewayFixture, f.gatewayFixture, timers, playercontext.WithActionWait(timers, f.wait), testNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true}, playercontext.SceneDefinition{ID: "bank", Parent: "town"},
 		playercontext.SceneDefinition{ID: "contest", Parent: "town"}, playercontext.SceneDefinition{ID: "home", Parent: "town"},
 		playercontext.SceneDefinition{ID: "home_inbox", Parent: "home"}))
@@ -305,7 +306,7 @@ func TestPlaceScreenshotCapturesServerPlaceAndRejectsInvalidScenes(t *testing.T)
 // to capture: the screenshot is unavailable, not a server error.
 func TestPlaceScreenshotInVanishedPartyLobby(t *testing.T) {
 	f := newContestFixture(t)
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), StandingIn("contest"),
+	pc := contexttest.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), StandingIn("contest"),
 		playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 			return []playercontext.Activity{{Kind: "party", ID: "lobby-1", Phase: "recruiting", Role: "member", Actions: []string{"place_say", "place_whisper", "place_screenshot"}}}, nil
 		}))

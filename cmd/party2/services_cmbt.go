@@ -177,11 +177,10 @@ func newCmbtServices(
 	if err != nil {
 		return nil, err
 	}
-	replayArchive, err := replay.NewArchiveService(replayRepo, core.charRepo)
+	replayArchive, err := replay.NewArchiveService(replayRepo, core.charRepo, replay.NewValkeyLobbySceneStore(valkeyClient, soc.roomIdle))
 	if err != nil {
 		return nil, err
 	}
-	replayArchive.SetLobbyScenes(replay.NewValkeyLobbySceneStore(valkeyClient, soc.roomIdle))
 
 	gemCatalog, err := gemstore.DefaultCatalog()
 	if err != nil {

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/witchcraze/party2re/internal/alchemy"
 	"github.com/witchcraze/party2re/internal/blackmarket"
@@ -15,7 +16,7 @@ import (
 	"github.com/witchcraze/party2re/internal/town"
 )
 
-func newPlayerContext(core *coreServices, soc *socServices, econ *econServices, cmbt *cmbtServices, misc *miscServices, options ...func(*playercontext.Service)) *playercontext.Service {
+func newPlayerContext(core *coreServices, soc *socServices, econ *econServices, cmbt *cmbtServices, misc *miscServices, actionWait time.Duration) *playercontext.Service {
 	towns := town.AllTowns()
 	townIDs := make([]string, len(towns))
 	for i, t := range towns {
@@ -49,7 +50,8 @@ func newPlayerContext(core *coreServices, soc *socServices, econ *econServices, 
 		},
 	})
 	activities := newContextActivities(cmbt, misc)
-	base := []func(*playercontext.Service){
+	pc := playercontext.NewService(core.charRepo, soc.schedRepo, contextSleepReader{TimerReader: soc.timer, home: soc.home},
+		playercontext.WithActionWait(soc.timer, actionWait),
 		playercontext.WithNavigation(core.navigation, scenes...),
 		playercontext.WithCharacterNames(core.characterNames()),
 		playercontext.WithGodVisitForfeit(misc.god.ForfeitVisit),
@@ -94,9 +96,7 @@ func newPlayerContext(core *coreServices, soc *socServices, econ *econServices, 
 		playercontext.WithRunObserver(activities.ObserveRun),
 		playercontext.WithActivities(activities.ReadOther),
 		playercontext.WithPublicActivities(activities.PublicActivity),
-	}
-	if soc.home != nil {
-		base = append(base, playercontext.WithSleepStatus(func(ctx context.Context, characterID string) (playercontext.SleepStatus, error) {
+		playercontext.WithSleepStatus(func(ctx context.Context, characterID string) (playercontext.SleepStatus, error) {
 			status, err := soc.home.GetSleepStatus(ctx, characterID)
 			if err != nil {
 				return playercontext.SleepStatus{}, err
@@ -106,14 +106,11 @@ func newPlayerContext(core *coreServices, soc *socServices, econ *econServices, 
 				CanWake:          status.CanWake,
 				RemainingSeconds: status.RemainingSeconds,
 			}, nil
-		}))
-	}
-	pc := playercontext.NewService(core.charRepo, soc.schedRepo, contextSleepReader{TimerReader: soc.timer, home: soc.home}, append(base, options...)...)
-	if soc.guild != nil {
-		soc.guild.SetFounderMover(func(ctx context.Context, playerID, characterID string) error {
-			_, err := pc.Enter(ctx, playerID, characterID, "guild")
-			return err
-		})
-	}
+		}),
+	)
+	soc.guild.SetFounderMover(func(ctx context.Context, playerID, characterID string) error {
+		_, err := pc.Enter(ctx, playerID, characterID, "guild")
+		return err
+	})
 	return pc
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/shop"
+	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 	"github.com/witchcraze/party2re/internal/testutil/openapitest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
@@ -64,7 +65,7 @@ func (navigationShopService) GetSaleOffer(context.Context, shop.ShopType, string
 
 func navigationRouter(t *testing.T, f *gatewayFixture, store *gatewayNavigationStore, available *bool, readErr *error) http.Handler {
 	t.Helper()
-	service := playercontext.NewService(f, f, timertest.NewMemoryService(), WithTestSleepStatus(f), testNavigation(store,
+	service := contexttest.NewService(f, f, timertest.NewMemoryService(), WithTestSleepStatus(f), testNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true},
 		playercontext.SceneDefinition{ID: "bank", Parent: "town"},
 		playercontext.SceneDefinition{ID: "shop_weapon", Parent: "town", SubjectKind: "item", Pageable: true,

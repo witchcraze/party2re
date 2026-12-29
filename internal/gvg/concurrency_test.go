@@ -262,7 +262,7 @@ func testConcurrentGvGJoinRoomStress(t *testing.T, roomRepo gvg.RoomRepository) 
 	guildRepo := newMockGuildRepo()
 	charRepo := newMockCharRepo()
 
-	svc, err := gvg.NewService(roomRepo, guildRepo, charRepo, gvgtest.WithStubs(), gvg.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := gvg.NewService(roomRepo, guildRepo, charRepo, gvgtest.WithStubs(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("failed to create gvg service: %v", err)
 	}
@@ -373,7 +373,7 @@ func testConcurrentGvGColorLimitStress(t *testing.T, roomRepo gvg.RoomRepository
 	guildRepo := newMockGuildRepo()
 	charRepo := newMockCharRepo()
 
-	svc, err := gvg.NewService(roomRepo, guildRepo, charRepo, gvgtest.WithStubs(), gvg.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := gvg.NewService(roomRepo, guildRepo, charRepo, gvgtest.WithStubs(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("failed to create gvg service: %v", err)
 	}

@@ -9,6 +9,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
@@ -43,7 +44,7 @@ func TestSceneExceptionSupport(t *testing.T) {
 					want["gvg_start"] = offer{mode: "continuation"}
 				}
 			}
-			pc := playercontext.NewService(f, f, timers,
+			pc := contexttest.NewService(f, f, timers,
 				testNavigation(&gatewayNavigationStore{}, playercontext.SceneDefinition{ID: "town"}),
 				playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return facts, nil }))
 			status, observed := navigationGET(t, f.router("rescue_request", timers, WithPlayerContext(pc)))

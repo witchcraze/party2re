@@ -62,8 +62,8 @@ func (s *Service) ApplyPostBattleResult(ctx context.Context, req ApplyPostBattle
 		}
 	}
 
-	// Single character and TransactionRunner configured -> route through economy.TransactionRunner
-	if len(sortedIDs) == 1 && s.txRunner != nil {
+	// A single character goes through economy.TransactionRunner.
+	if len(sortedIDs) == 1 {
 		return s.applySingleCharacterWithRunner(ctx, sortedIDs[0], req)
 	}
 
@@ -78,15 +78,10 @@ func (s *Service) applySingleCharacterWithRunner(ctx context.Context, charID str
 	}
 
 	_, err := s.txRunner.ExecuteTransaction(ctx, txReq, func(tc *economy.TxContext) error {
-		// 1. Load equipment (Rank 3) if available
-		var equip coreequipment.Equipment
-		var equipModified bool
-		if s.equipRepo != nil {
-			loadedEquip, err := s.equipRepo.FindByCharacterID(tc.Context, charID)
-			if err != nil {
-				return err
-			}
-			equip = loadedEquip
+		// 1. Load equipment (Rank 3)
+		equip, err := s.equipRepo.FindByCharacterID(tc.Context, charID)
+		if err != nil {
+			return err
 		}
 
 		// 2. Apply HP, MP, fatigue
@@ -103,11 +98,10 @@ func (s *Service) applySingleCharacterWithRunner(ctx context.Context, charID str
 		if err := consumeBufferedItems(&tc.Inventory, &equip, req.BattleResult.ConsumedItems[charID]); err != nil {
 			return err
 		}
-		equipModified = !maps.Equal(slots, equip.Slots)
 		resp.ConsumedItems[charID] = req.BattleResult.ConsumedItems[charID]
 
 		// 4. Save equipment if modified
-		if equipModified && s.equipRepo != nil {
+		if !maps.Equal(slots, equip.Slots) {
 			if err := s.equipRepo.Save(tc.Context, equip); err != nil {
 				return err
 			}
@@ -138,7 +132,7 @@ func (s *Service) applySingleCharacterWithRunner(ctx context.Context, charID str
 			resp.InventoryDrops[charID] = invDrops
 
 			// Deliver overflow drops to Depot (Rank 5)
-			if err := s.deliverToDepot(tc.Context, charID, tc.Character, depotDrops, &resp); err != nil {
+			if err := s.deliverToDepot(tc.Context, tc.Character, depotDrops, &resp); err != nil {
 				return err
 			}
 		}
@@ -188,20 +182,16 @@ func (s *Service) applyMultiCharacterWithProvider(ctx context.Context, sortedIDs
 		equipsModified := make(map[string]bool, len(sortedIDs))
 
 		for _, id := range sortedIDs {
-			if s.invRepo != nil {
-				inv, err := s.invRepo.FindByCharacterIDForUpdate(txCtx, id)
-				if err != nil {
-					return err
-				}
-				invs[id] = inv
+			inv, err := s.invRepo.FindByCharacterIDForUpdate(txCtx, id)
+			if err != nil {
+				return err
 			}
-			if s.equipRepo != nil {
-				equip, err := s.equipRepo.FindByCharacterID(txCtx, id)
-				if err != nil {
-					return err
-				}
-				equips[id] = equip
+			invs[id] = inv
+			equip, err := s.equipRepo.FindByCharacterID(txCtx, id)
+			if err != nil {
+				return err
 			}
+			equips[id] = equip
 		}
 
 		// Staged depot deliveries per character
@@ -271,8 +261,7 @@ func (s *Service) applyMultiCharacterWithProvider(ctx context.Context, sortedIDs
 
 		// Phase 4: Lock & deliver to Depots in ascending order (Rank 5)
 		for _, id := range sortedIDs {
-			items := pendingDepotDeliveries[id]
-			if err := s.deliverToDepot(txCtx, id, chars[id], items, &resp); err != nil {
+			if err := s.deliverToDepot(txCtx, chars[id], pendingDepotDeliveries[id], &resp); err != nil {
 				return err
 			}
 		}
@@ -285,15 +274,13 @@ func (s *Service) applyMultiCharacterWithProvider(ctx context.Context, sortedIDs
 		}
 		for _, id := range sortedIDs {
 			// Remove equipped references before deleting consumed inventory rows.
-			if equipsModified[id] && s.equipRepo != nil {
+			if equipsModified[id] {
 				if err := s.equipRepo.Save(txCtx, equips[id]); err != nil {
 					return err
 				}
 			}
-			if s.invRepo != nil {
-				if err := s.invRepo.Save(txCtx, invs[id]); err != nil {
-					return err
-				}
+			if err := s.invRepo.Save(txCtx, invs[id]); err != nil {
+				return err
 			}
 		}
 

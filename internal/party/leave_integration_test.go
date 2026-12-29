@@ -15,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/tavern"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/battletest"
 	"github.com/witchcraze/party2re/internal/testutil/taverntest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
@@ -94,11 +95,13 @@ func TestLeavePartySQLAndValkeyIntegration(t *testing.T) {
 	}
 	tx := database.NewTransactionProvider(db)
 	adapter, err := battle.NewService(
+		battletest.WithStubs(),
 		battle.WithCharacterRepository(chars),
 		battle.WithInventoryRepository(invs),
 		battle.WithEquipmentRepository(equips),
 		battle.WithJobHistoryRepository(jobs),
 		battle.WithTransactionProvider(tx),
+		battle.WithTransactionRunner(txtest.NewEconomy(t, chars, invs, tx)),
 	)
 	if err != nil {
 		t.Fatal(err)

@@ -132,7 +132,7 @@ func (s *Service[R, P]) startTeamRound(ctx context.Context, r *State, requester 
 	// cast; terminal payouts and unrelated starts need no battle setup.
 	// The opening handoff admits only conscious players.
 	if fx != nil && reset.Deaths == nil && len(reset.EnemyIDs) > 0 && slices.ContainsFunc(r.Battle.Actors, corebattle.LifetimeActor.HasFallenBracelet) {
-		blessing, err := battle.ActiveBlessing(ctx, s.cfg.Blessings, requester.ID)
+		blessing, err := s.cfg.Blessings.GetActiveBlessing(ctx, requester.ID)
 		if err != nil {
 			return err
 		}

@@ -15,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/shop"
 	"github.com/witchcraze/party2re/internal/store"
 	"github.com/witchcraze/party2re/internal/tavern"
+	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 )
 
 // These vectors pin the presentation adjustments independently of facility reads.
@@ -60,7 +61,7 @@ func TestFacilityScenePresentation(t *testing.T) {
 			choices := append(allDefaultSceneActions(tc.destination), "scene_page")
 			result := playercontext.Result{Snapshot: playercontext.Snapshot{LocationID: tc.destination, SceneActions: choices}, AvailableActions: choices,
 				Navigation: &playercontext.NavigationObservation{Selection: playercontext.Selection{Destination: tc.destination}}}
-			service := playercontext.NewService(nil, nil, nil, playercontext.WithNavigation(&gatewayNavigationStore{}, playercontext.SceneDefinition{ID: "town"}))
+			service := contexttest.NewService(nil, nil, nil, playercontext.WithNavigation(&gatewayNavigationStore{}, playercontext.SceneDefinition{ID: "town"}))
 			h := &Handler{placeLog: idlePlaceLog{}, placeMembers: idlePlaceMembers{}, statusHeader: plainStatusHeader{}, playerContext: service, sceneAdapters: map[string]sceneAdapter{
 				tc.destination: {facility: f, read: func(context.Context, playercontext.Result) (any, error) { return tc.data, nil }},
 			}}

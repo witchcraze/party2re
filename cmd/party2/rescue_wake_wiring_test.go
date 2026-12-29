@@ -138,7 +138,7 @@ func TestRescuePenaltyWakeProductionWiring(t *testing.T) {
 		if err := f.misc.rescue.Unstuck(ctx, actor); err != nil {
 			t.Fatal(err)
 		}
-		observed, err := newPlayerContext(f.core, f.soc, f.econ, f.cmbt, f.misc).Query(ctx, actor, f.char.PlayerID)
+		observed, err := newPlayerContext(f.core, f.soc, f.econ, f.cmbt, f.misc, 0).Query(ctx, actor, f.char.PlayerID)
 		if err != nil || observed.Snapshot.LocationID != playercontext.LocationTown || observed.Snapshot.Sleeping || observed.Snapshot.Character.GodVisit != "" {
 			t.Fatalf("after unstuck: %+v %v", observed.Snapshot, err)
 		}
@@ -204,7 +204,7 @@ func TestRescuePenaltyWakeProductionWiring(t *testing.T) {
 			t.Fatalf("in-run resume must set PendingWake without early recovery: %+v %v", c, err)
 		}
 
-		pc := newPlayerContext(f.core, f.soc, f.econ, f.cmbt, f.misc)
+		pc := newPlayerContext(f.core, f.soc, f.econ, f.cmbt, f.misc, 0)
 		observed, err := pc.Query(ctx, actor, f.char.PlayerID)
 		if err != nil {
 			t.Fatalf("query sleeping context: %v", err)

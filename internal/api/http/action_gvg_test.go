@@ -23,6 +23,7 @@ import (
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
@@ -72,7 +73,7 @@ func TestGvGKickGateway(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newGatewayFixture(t)
-			pc := playercontext.NewService(f, f, timertest.NewMemoryService(), StandingIn("town"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+			pc := contexttest.NewService(f, f, timertest.NewMemoryService(), StandingIn("town"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 				return []playercontext.Activity{{Kind: "gvg", ID: "g1", Phase: gvg.StatusRecruiting, Role: "leader", Actions: []string{"gvg_leave", "gvg_kick"}}}, nil
 			}))
 			log := &fakePlaceLog{}
@@ -102,7 +103,7 @@ func TestGvGKickGatewayRecoversOwnedResultWithoutLobbyActivity(t *testing.T) {
 			return &gvg.KickResult{TargetName: "Ally"}, nil
 		},
 	}
-	pc := playercontext.NewService(f, f, timertest.NewMemoryService(), StandingIn("town"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+	pc := contexttest.NewService(f, f, timertest.NewMemoryService(), StandingIn("town"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 		if !hasLobby {
 			return nil, nil
 		}
@@ -160,7 +161,7 @@ func TestGvGLeaveGateway(t *testing.T) {
 				}
 				return tc.res, tc.err
 			}}
-			pc := playercontext.NewService(f, f, timertest.NewMemoryService(), StandingIn("town"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+			pc := contexttest.NewService(f, f, timertest.NewMemoryService(), StandingIn("town"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 				return []playercontext.Activity{{Kind: "gvg", ID: "g1", Phase: gvg.StatusRecruiting, Role: "member", Actions: []string{"gvg_leave"}}}, nil
 			}))
 			router := f.router("rescue_request", timertest.NewMemoryService(), WithGvG(stub), WithPlayerContext(pc))
@@ -186,7 +187,7 @@ func TestPvPLeaveResult(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newGatewayFixture(t)
-			pc := playercontext.NewService(f, f, timertest.NewMemoryService(), StandingIn("town"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+			pc := contexttest.NewService(f, f, timertest.NewMemoryService(), StandingIn("town"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 				return []playercontext.Activity{{Kind: "pvp", ID: "r1", Phase: pvp.StatusRecruiting, Role: "member", Actions: []string{"pvp_leave"}}}, nil
 			}))
 			router := f.router("rescue_request", timertest.NewMemoryService(), WithPvP(pvpLeaveStub{res: tc.res}), WithPlayerContext(pc))
@@ -298,7 +299,7 @@ func TestWaitingRoomLeaveWait(t *testing.T) {
 			t.Run(kind+" "+tc.name, func(t *testing.T) {
 				f := newBankGatewayFixture(t).gatewayFixture
 				waits := timertest.NewMemoryService()
-				pc := playercontext.NewService(f, f, waits, StandingIn("town"), playercontext.WithActionWait(waits, playercontext.DefaultActionWait), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+				pc := contexttest.NewService(f, f, waits, StandingIn("town"), playercontext.WithActionWait(waits, playercontext.DefaultActionWait), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 					return []playercontext.Activity{{Kind: kind, ID: "r1", Phase: "recruiting", Role: "member", Pace: 18 * time.Second, Actions: []string{kind + "_leave"}}}, nil
 				}))
 				service, param := setup()
@@ -374,15 +375,14 @@ func TestGvGLeaveRecoveryPlaceLog(t *testing.T) {
 			placeLog := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
 			svc, err := gvg.NewService(
 				rooms, guilds, store,
-				gvgtest.WithStubs(),
+				gvgtest.WithStubs(txtest.Passthrough{}),
 				gvg.WithLeaveLog(leavesTo(placeLog)),
-				gvg.WithTransactionProvider(txtest.Passthrough{}),
 			)
 			if err != nil {
 				t.Fatal(err)
 			}
 			nav := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "quest"}}
-			pc := playercontext.NewService(store, store, timertest.NewMemoryService(),
+			pc := contexttest.NewService(store, store, timertest.NewMemoryService(),
 				testNavigation(nav, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "quest", Parent: "town"}),
 				playercontext.WithActivities(func(ctx context.Context, _, actor string) ([]playercontext.Activity, error) {
 					detail, err := svc.GetCharacterRoom(ctx, actor)

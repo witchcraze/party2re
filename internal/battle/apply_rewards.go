@@ -25,7 +25,7 @@ func (s *Service) applyRewardsForCharacter(
 	var blessing Blessing
 	if !finalized {
 		var err error
-		blessing, err = ActiveBlessing(ctx, s.blessingProvider, char.ID)
+		blessing, err = s.blessingProvider.GetActiveBlessing(ctx, char.ID)
 		if err != nil {
 			return 0, 0, 0, nil, nil, err
 		}
@@ -55,7 +55,7 @@ func (s *Service) applyRewardsForCharacter(
 			StatOrbItems: map[string]bool{held: true},
 		}
 		var jobDef job.Definition
-		if s.jobProvider != nil && char.JobID != "" {
+		if char.JobID != "" {
 			if def, err := s.jobProvider.FindByID(char.JobID); err == nil {
 				jobDef = def
 			}
@@ -100,7 +100,7 @@ func (s *Service) applyRewardsForCharacter(
 // empty tool hand (_npc_action.cgi:66–71): every held hand item is registered.
 // Depot and lost deliveries register nothing.
 func (s *Service) recordHeldCollection(ctx context.Context, characterID string, inv coreinventory.Inventory, resp *ApplyPostBattleResponse) error {
-	if s.collectionRecorder == nil || len(resp.InventoryDrops[characterID]) == 0 {
+	if len(resp.InventoryDrops[characterID]) == 0 {
 		return nil
 	}
 	registered, err := s.collectionRecorder.RecordHeldItems(ctx, characterID, inv)
@@ -115,29 +115,16 @@ func (req ApplyPostBattleRequest) rewardForCharacter(charID string) corebattle.R
 	return req.BattleResult.TotalReward
 }
 
-func (s *Service) deliverToDepot(
-	ctx context.Context,
-	charID string,
-	char corecharacter.Character,
-	items []coreitem.Instance,
-	resp *ApplyPostBattleResponse,
-) error {
-	if len(items) == 0 {
-		return nil
-	}
-	if char.ID == "" {
-		char.ID = charID
-	}
-	results, err := depot.DeliverRewardItems(ctx, nil, s.depotRepo, char, items, depot.PolicyTreatOverflowAsLost)
+func (s *Service) deliverToDepot(ctx context.Context, char corecharacter.Character, items []coreitem.Instance, resp *ApplyPostBattleResponse) error {
+	stored, lost, err := depot.StoreTreasure(ctx, s.depotRepo, char, items)
 	if err != nil {
 		return err
 	}
-	for _, r := range results {
-		if r.DeliveredTo == depot.DeliveredToDepot {
-			resp.DepotDeliveries[charID] = append(resp.DepotDeliveries[charID], r.Item)
-		} else {
-			resp.LostDrops[charID] = append(resp.LostDrops[charID], r.Item)
-		}
+	if len(stored) > 0 {
+		resp.DepotDeliveries[char.ID] = stored
+	}
+	if len(lost) > 0 {
+		resp.LostDrops[char.ID] = lost
 	}
 	return nil
 }

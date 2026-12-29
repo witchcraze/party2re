@@ -19,6 +19,7 @@ import (
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/secretshop"
 	"github.com/witchcraze/party2re/internal/shop"
+	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
@@ -92,7 +93,7 @@ func shopSceneRouter(t *testing.T, options ...Option) (*shopSceneRepository, *ga
 			}})
 	}
 	scenes = append(scenes, playercontext.SceneDefinition{ID: "secretshop", Parent: "shop_item", ParentOnly: true, CanEnter: playercontext.ByCharacter(secretshop.CheckEligibility)})
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), testNavigation(store, scenes...))
+	pc := contexttest.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), testNavigation(store, scenes...))
 	opts := []Option{WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}
 	opts = append(opts, options...)
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, service, opts...)

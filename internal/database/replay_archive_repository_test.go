@@ -71,7 +71,7 @@ func newArchiveFixture(t *testing.T) *archiveFixture {
 }
 
 func (f *archiveFixture) service(repo replay.ArchiveRepository) *replay.ArchiveService {
-	svc, err := replay.NewArchiveService(repo, archiveIdentity{})
+	svc, err := replay.NewArchiveService(repo, archiveIdentity{}, replay.NewMemoryLobbySceneStore())
 	if err != nil {
 		f.t.Fatal(err)
 	}

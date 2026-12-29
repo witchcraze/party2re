@@ -17,7 +17,7 @@ import (
 func TestSceneEntryProductionWiring(t *testing.T) {
 	f := newHookWiringFixture(t, newIsolatedValkeyClient(t))
 	ctx := context.Background()
-	pc := newPlayerContext(f.core, f.soc, f.econ, f.cmbt, f.misc)
+	pc := newPlayerContext(f.core, f.soc, f.econ, f.cmbt, f.misc, 0)
 	enter := func(destination string) (playercontext.SceneEntry, error) {
 		return pc.EnterScene(ctx, f.char.PlayerID, f.char.ID, destination, func(delivered any) []placelog.Entry {
 			return []placelog.Entry{{Text: delivered.(alchemy.ClaimResult).Recipe.ID}}

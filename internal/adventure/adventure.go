@@ -34,7 +34,7 @@ type Service struct {
 }
 
 func NewServiceWithCatalogs(adventures Repository, characters CharacterRepository, stages *StageCatalog) (*Service, error) {
-	if adventures == nil || characters == nil {
+	if adventures == nil || characters == nil || stages == nil {
 		return nil, errors.New("adventure dependencies are nil")
 	}
 	return &Service{adventures: adventures, characters: characters, stages: stages}, nil

@@ -17,17 +17,6 @@ type ActiveCostumeReader interface {
 	GetActiveCostume(ctx context.Context, characterID string) (*costume.ActiveCostume, error)
 }
 
-// RankingRepositoryOption configures optional dependencies on RankingRepository.
-type RankingRepositoryOption func(*RankingRepository)
-
-// WithRankingCostumeReader wires the worn-appearance reader used for boards,
-// the player list, the Hall of Fame, and weekly job-change rows.
-func WithRankingCostumeReader(reader ActiveCostumeReader) RankingRepositoryOption {
-	return func(r *RankingRepository) {
-		r.costumes = reader
-	}
-}
-
 type RankingRepository struct {
 	db       *sql.DB
 	costumes ActiveCostumeReader
@@ -35,21 +24,17 @@ type RankingRepository struct {
 
 var _ ranking.Repository = (*RankingRepository)(nil)
 
-func NewRankingRepository(db *sql.DB, opts ...RankingRepositoryOption) (*RankingRepository, error) {
-	if db == nil {
-		return nil, errors.New("database is nil")
+// NewRankingRepository takes the reader of the appearance worn on boards, the
+// player list, the Hall of Fame and weekly job-change rows.
+func NewRankingRepository(db *sql.DB, costumes ActiveCostumeReader) (*RankingRepository, error) {
+	if db == nil || costumes == nil {
+		return nil, errors.New("ranking repository requires a database and a costume reader")
 	}
-	r := &RankingRepository{db: db}
-	for _, opt := range opts {
-		if opt != nil {
-			opt(r)
-		}
-	}
-	return r, nil
+	return &RankingRepository{db: db, costumes: costumes}, nil
 }
 
 func (r *RankingRepository) readWornAppearance(ctx context.Context, characterID string) (string, error) {
-	if r.costumes == nil || strings.TrimSpace(characterID) == "" {
+	if strings.TrimSpace(characterID) == "" {
 		return "", nil
 	}
 	active, err := r.costumes.GetActiveCostume(ctx, characterID)
@@ -134,15 +119,13 @@ func (r *RankingRepository) queryBoard(ctx context.Context, limit int, score, ex
 		return nil, err
 	}
 	_ = rows.Close()
-	if r.costumes != nil {
-		for i := range entries {
-			worn, err := r.readWornAppearance(ctx, entries[i].CharacterID)
-			if err != nil {
-				return nil, err
-			}
-			if worn != "" {
-				entries[i].Icon = worn
-			}
+	for i := range entries {
+		worn, err := r.readWornAppearance(ctx, entries[i].CharacterID)
+		if err != nil {
+			return nil, err
+		}
+		if worn != "" {
+			entries[i].Icon = worn
 		}
 	}
 	return entries, nil

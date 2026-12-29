@@ -12,6 +12,7 @@ import (
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
@@ -69,7 +70,7 @@ func playerInspectRouter(t *testing.T) (*playerInspectFixture, http.Handler) {
 	t.Helper()
 	f := &playerInspectFixture{gatewayFixture: newGatewayFixture(t)}
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
-		WithPlayerInspect(f), WithJob(&jobTempleFixture{}), WithPlayerContext(playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), StandingIn("town"))), func(h *Handler) { h.homes = f.gatewayFixture })
+		WithPlayerInspect(f), WithJob(&jobTempleFixture{}), WithPlayerContext(contexttest.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), StandingIn("town"))), func(h *Handler) { h.homes = f.gatewayFixture })
 	if err != nil {
 		t.Fatal(err)
 	}

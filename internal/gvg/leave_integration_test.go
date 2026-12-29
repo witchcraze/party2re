@@ -18,6 +18,7 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/tavern"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/battletest"
 	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
 	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 	"github.com/witchcraze/party2re/internal/testutil/taverntest"
@@ -80,6 +81,7 @@ func TestGvG_LeaveRoom_RejoinAfterPreStartExit_Integration(t *testing.T) {
 		t.Fatal(err)
 	}
 	battleSvc, err := battle.NewService(
+		battletest.WithStubs(),
 		battle.WithJobHistoryRepository(history),
 		battle.WithCharacterRepository(charRepo),
 		battle.WithInventoryRepository(invRepo),
@@ -135,10 +137,9 @@ func TestGvG_LeaveRoom_RejoinAfterPreStartExit_Integration(t *testing.T) {
 
 	svc, err := gvg.NewService(
 		roomRepo, guildRepo, charRepo,
-		gvgtest.WithStubs(),
+		gvgtest.WithStubs(txProv),
 		gvg.WithParticipantBuilder(battleSvc),
 		gvg.WithPostBattleSettler(battleSvc),
-		gvg.WithTransactionProvider(txProv),
 		gvg.WithExitClaimRepository(gvgRepo),
 	)
 	if err != nil {
@@ -303,6 +304,7 @@ func TestGvG_LeaveRoom_PartialPublicationRecoveryAndAdmissionGuard_Integration(t
 		t.Fatal(err)
 	}
 	battleSvc, err := battle.NewService(
+		battletest.WithStubs(),
 		battle.WithJobHistoryRepository(history),
 		battle.WithCharacterRepository(charRepo),
 		battle.WithInventoryRepository(invRepo),
@@ -344,10 +346,9 @@ func TestGvG_LeaveRoom_PartialPublicationRecoveryAndAdmissionGuard_Integration(t
 	claimRepo := &faultExitClaimRepo{ExitClaimRepository: gvgRepo}
 	svc, err := gvg.NewService(
 		roomRepo, guildRepo, charRepo,
-		gvgtest.WithStubs(),
+		gvgtest.WithStubs(txProv),
 		gvg.WithParticipantBuilder(battleSvc),
 		gvg.WithPostBattleSettler(battleSvc),
-		gvg.WithTransactionProvider(txProv),
 		gvg.WithExitClaimRepository(claimRepo),
 	)
 	if err != nil {
@@ -599,6 +600,7 @@ func TestGvG_LeaveRoom_AtomicDeliveryClaimAndRetry_Integration(t *testing.T) {
 		t.Fatal(err)
 	}
 	battleSvc, err := battle.NewService(
+		battletest.WithStubs(),
 		battle.WithJobHistoryRepository(history),
 		battle.WithCharacterRepository(charRepo),
 		battle.WithInventoryRepository(invRepo),
@@ -707,10 +709,9 @@ func TestGvG_LeaveRoom_AtomicDeliveryClaimAndRetry_Integration(t *testing.T) {
 
 	svc, err := gvg.NewService(
 		roomRepo, guildRepo, charRepo,
-		gvgtest.WithStubs(),
+		gvgtest.WithStubs(txProv),
 		gvg.WithParticipantBuilder(battleSvc),
 		gvg.WithPostBattleSettler(battleSvc),
-		gvg.WithTransactionProvider(txProv),
 		gvg.WithExitClaimRepository(gvgRepo),
 	)
 	if err != nil {

@@ -19,6 +19,7 @@ import (
 	"github.com/witchcraze/party2re/internal/pagination"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 )
 
 type homeSceneFixture struct {
@@ -222,7 +223,7 @@ func homeSceneRouterWith(t *testing.T, wait bool, options ...Option) (*homeScene
 		contextOptions = append(contextOptions, playercontext.WithActionWait(f.timers, playercontext.DefaultActionWait))
 	}
 	contextOptions = append(contextOptions, playercontext.WithEntryEffects(playercontext.EntryEffects{OpenOwnRecord: f.OpenOwnRecord}), playercontext.WithCharacterNames(f))
-	service := playercontext.NewService(f.homeGatewayFixture, f.gatewayFixture, f.timers, contextOptions...)
+	service := contexttest.NewService(f.homeGatewayFixture, f.gatewayFixture, f.timers, contextOptions...)
 	h, err := NewTestHandler(f.gatewayFixture, f, homeSceneAdventures{f: f}, &struct{ ShopService }{}, append([]Option{WithHome(f), WithPlayerContext(service)}, options...)...)
 	if err != nil {
 		t.Fatal(err)

@@ -77,9 +77,6 @@ type ActivitySources []ActivitySource
 func (sources ActivitySources) Read(ctx context.Context, playerID, characterID string) ([]Activity, error) {
 	facts := []Activity{}
 	for _, source := range sources {
-		if source == nil {
-			continue
-		}
 		fact, err := source.ReadActivity(ctx, playerID, characterID)
 		if err != nil {
 			return nil, err
@@ -102,9 +99,6 @@ type ActivityHub struct {
 
 // ObserveRun reads the character's active run of any routed kind.
 func (h ActivityHub) ObserveRun(ctx context.Context, playerID, characterID string) (*runhost.Observation, error) {
-	if h.Runs == nil {
-		return nil, nil
-	}
 	run, err := h.Runs(ctx, playerID, characterID)
 	if err != nil {
 		return nil, fmt.Errorf("run activity: %w", err)

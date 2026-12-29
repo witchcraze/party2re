@@ -85,7 +85,7 @@ func (a *scenarioApp) openSealingRooms() {
 			Builder: struct{ runhost.ActorBuilder }{}, Settler: struct{ runhost.Settler }{}, Penalty: struct{ runhost.Penalty }{},
 			ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
 		}),
-		Store: store, UnsealClock: clock,
+		Store: store, UnsealClock: clock, News: func(context.Context, string, string) error { return nil },
 	})
 	if err != nil {
 		a.t.Fatal(err)

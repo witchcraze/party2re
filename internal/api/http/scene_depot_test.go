@@ -18,6 +18,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
@@ -92,7 +93,7 @@ func depotSceneRouter(t *testing.T, options ...func(*playercontext.Service)) (*d
 	}
 	f.DepotService = service
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "depot"}}
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, f.timers, testNavigation(store,
+	pc := contexttest.NewService(f.gatewayFixture, f.gatewayFixture, f.timers, testNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true}, playercontext.SceneDefinition{ID: "depot", Parent: "town", Pageable: true}))
 	for _, option := range options {
 		option(pc)

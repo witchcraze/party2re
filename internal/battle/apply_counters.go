@@ -21,7 +21,7 @@ func (s *Service) applyMaoCount(char *corecharacter.Character, req ApplyPostBatt
 }
 
 func (s *Service) recordUnsealClock(ctx context.Context, req ApplyPostBattleRequest) error {
-	if !req.UnsealDemonKing || s.unsealClock == nil {
+	if !req.UnsealDemonKing {
 		return nil
 	}
 	if err := s.unsealClock.SaveUnsealedAt(ctx, s.now()); err != nil {

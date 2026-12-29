@@ -57,7 +57,7 @@ func (s *Service[R, P]) setupCombat(ctx context.Context, run *R, actor string, r
 
 func (s *Service[R, P]) setupTurn(ctx context.Context, run *R, actor string, requester *corecharacter.Character, assets *corebattle.JobAssets, fx *Effects) (*combatSetup, error) {
 	r := P(run).Host()
-	blessing, err := battle.ActiveBlessing(ctx, s.cfg.Blessings, actor)
+	blessing, err := s.cfg.Blessings.GetActiveBlessing(ctx, actor)
 	if err != nil {
 		return nil, err
 	}

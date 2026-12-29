@@ -40,9 +40,6 @@ func (s *Service) deliverExplicitCaptures(ctx context.Context, char corecharacte
 		if !defeat.Capture || defeat.PvP {
 			continue
 		}
-		if s.monsterTamer == nil {
-			return ErrMonsterTamerNotConfigured
-		}
 		m := defeat.Monster
 		tameID := cmp.Or(m.SpeciesID, m.MonsterID)
 		err := s.monsterTamer.TameMonster(ctx, char.ID, tameID, m.MonsterName)
@@ -51,7 +48,7 @@ func (s *Service) deliverExplicitCaptures(ctx context.Context, char corecharacte
 			return err
 		}
 		var added, completed bool
-		if !full && s.monsterRecorder != nil {
+		if !full {
 			if added, completed, err = s.monsterRecorder.RecordMonsterDefeat(ctx, char.ID, m); err != nil {
 				return err
 			}

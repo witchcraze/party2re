@@ -42,7 +42,7 @@ func TestQueryForCommandRecoversDepartures(t *testing.T) {
 				return err
 			}
 			r := &queryReaders{character: character.Character{ID: "hero", PlayerID: "owner"}, ctx: context.Background()}
-			s := NewService(r, r, r, inTown(),
+			s := newTestService(r, r, r, inTown(),
 				WithActivities(func(context.Context, string, string) ([]Activity, error) {
 					calls = append(calls, "query")
 					return nil, next(&tc.queryErrs)
@@ -90,13 +90,13 @@ func TestQueryForCommandRejectsViewersLikeQuery(t *testing.T) {
 		return nil
 	}})
 	r := &queryReaders{character: character.Character{ID: "hero", PlayerID: "owner"}, ctx: context.Background(), errAt: "character", err: errors.New("read failure")}
-	for _, s := range []*Service{NewService(r, r, r, inTown()), NewService(r, r, r, inTown(), recovery)} {
+	for _, s := range []*Service{newTestService(r, r, r, inTown()), newTestService(r, r, r, inTown(), recovery)} {
 		if _, err := s.QueryForCommand(r.ctx, "hero", ""); !errors.Is(err, ErrNavigationForbidden) || len(r.calls) != 0 {
 			t.Fatalf("no player: %v after %v", err, r.calls)
 		}
 	}
 	r.errAt = ""
-	for _, s := range []*Service{NewService(renamedReader{r}, r, r, inTown()), NewService(renamedReader{r}, r, r, inTown(), recovery)} {
+	for _, s := range []*Service{newTestService(renamedReader{r}, r, r, inTown()), newTestService(renamedReader{r}, r, r, inTown(), recovery)} {
 		if _, err := s.QueryForCommand(r.ctx, "hero", "owner"); !errors.Is(err, ErrNavigationForbidden) {
 			t.Fatalf("another character's row: %v", err)
 		}

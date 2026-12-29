@@ -21,9 +21,6 @@ func (s *Service) SetMemberActivityCheck(check func(context.Context, string) err
 // wrapping runhost.ErrBusy so HTTP keeps busy-actor rejections distinct from
 // handed-off or timed-out lobby rejections.
 func (s *Service) checkMemberActivity(ctx context.Context, characterID string) error {
-	if s.activityCheck == nil {
-		return nil
-	}
 	err := s.activityCheck(ctx, characterID)
 	if errors.Is(err, runhost.ErrBusy) {
 		return ErrMemberBusy
@@ -93,16 +90,10 @@ func (s *Service) SetLobbyBoundaries(boundaries map[string]LobbyBoundary) {
 }
 
 func (s *Service) withWaitingLobby(ctx context.Context, partyID string, fn func(context.Context) error) error {
-	if s.lobbyBoundaries == nil {
-		return fn(ctx)
-	}
 	p, err := s.repo.GetParty(ctx, partyID)
 	if errors.Is(err, ErrNotFound) {
 		// Cleanup removes the kind along with the lobby. Only consult existing records.
 		for _, boundary := range s.lobbyBoundaries {
-			if boundary == nil {
-				continue
-			}
 			if err := boundary.CheckWaitingLobby(ctx, partyID); err != nil {
 				return err
 			}

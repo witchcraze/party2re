@@ -32,14 +32,12 @@ func (s *Service) deductBet(ctx context.Context, characterID string, amount int)
 		return err
 	}
 	// Checked under the character lock that run admission also takes.
-	if s.entryCheck != nil {
-		err := s.entryCheck(ctx, characterID)
-		if errors.Is(err, runhost.ErrBusy) {
-			return errors.Join(ErrAlreadyInRoom, err)
-		}
-		if err != nil {
-			return err
-		}
+	err = s.entryCheck(ctx, characterID)
+	if errors.Is(err, runhost.ErrBusy) {
+		return errors.Join(ErrAlreadyInRoom, err)
+	}
+	if err != nil {
+		return err
 	}
 	if err := c.DeductMoney(amount); err != nil {
 		return ErrInsufficientBetFunds

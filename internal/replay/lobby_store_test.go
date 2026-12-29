@@ -117,20 +117,11 @@ func (r *recordingArchiveRepo) StageCopy(_ context.Context, runID, commandID, re
 
 func TestArchiveServiceStageAndAdoptLobbyScenes(t *testing.T) {
 	ctx := t.Context()
-	repo := &recordingArchiveRepo{}
-	svc, err := replay.NewArchiveService(repo, owners)
+	repo, lobby := &recordingArchiveRepo{}, replay.NewMemoryLobbySceneStore()
+	svc, err := replay.NewArchiveService(repo, owners, lobby)
 	if err != nil {
 		t.Fatal(err)
 	}
-
-	// Nil lobby store returns (nil, nil).
-	adoptFn, err := svc.PrepareAdoptLobbyScenes(ctx, "party-1")
-	if err != nil || adoptFn != nil {
-		t.Fatalf("nil lobby PrepareAdoptLobbyScenes = (%v, %v), want (nil, nil)", adoptFn != nil, err)
-	}
-
-	lobby := replay.NewMemoryLobbySceneStore()
-	svc.SetLobbyScenes(lobby)
 
 	// Blank partyID returns ErrInvalidReplay.
 	if _, err := svc.PrepareAdoptLobbyScenes(ctx, " "); !errors.Is(err, replay.ErrInvalidReplay) {
@@ -138,7 +129,7 @@ func TestArchiveServiceStageAndAdoptLobbyScenes(t *testing.T) {
 	}
 
 	// Empty lobby returns (nil, nil) without touching repo.
-	adoptFn, err = svc.PrepareAdoptLobbyScenes(ctx, "empty-party")
+	adoptFn, err := svc.PrepareAdoptLobbyScenes(ctx, "empty-party")
 	if err != nil || adoptFn != nil {
 		t.Fatalf("empty lobby PrepareAdoptLobbyScenes = (%v, %v), want (nil, nil)", adoptFn != nil, err)
 	}
@@ -183,19 +174,10 @@ func TestArchiveServiceStageAndAdoptLobbyScenes(t *testing.T) {
 func TestArchiveServicePrepareLobbyExitCopy(t *testing.T) {
 	ctx := t.Context()
 	repo := &recordingArchiveRepo{}
-	svc, err := replay.NewArchiveService(repo, owners)
+	svc, err := replay.NewArchiveService(repo, owners, replay.NewMemoryLobbySceneStore())
 	if err != nil {
 		t.Fatal(err)
 	}
-
-	// Nil lobby store returns (nil, nil).
-	stageFn, err := svc.PrepareLobbyExitCopy(ctx, "party-1")
-	if err != nil || stageFn != nil {
-		t.Fatalf("nil lobby PrepareLobbyExitCopy = (%v, %v), want (nil, nil)", stageFn != nil, err)
-	}
-
-	lobby := replay.NewMemoryLobbySceneStore()
-	svc.SetLobbyScenes(lobby)
 
 	// Blank partyID returns ErrInvalidReplay.
 	if _, err := svc.PrepareLobbyExitCopy(ctx, " "); !errors.Is(err, replay.ErrInvalidReplay) {
@@ -203,7 +185,7 @@ func TestArchiveServicePrepareLobbyExitCopy(t *testing.T) {
 	}
 
 	// Empty lobby returns (nil, nil) without touching repo.
-	stageFn, err = svc.PrepareLobbyExitCopy(ctx, "empty-party")
+	stageFn, err := svc.PrepareLobbyExitCopy(ctx, "empty-party")
 	if err != nil || stageFn != nil {
 		t.Fatalf("empty lobby PrepareLobbyExitCopy = (%v, %v), want (nil, nil)", stageFn != nil, err)
 	}

@@ -17,7 +17,7 @@ import (
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/home"
-	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
@@ -232,7 +232,7 @@ func setupRealHomeGuardTest(
 		&stubShopService{},
 		apihttp.WithHome(homeSvc),
 		apihttp.WithBank(bankSvc),
-		apihttp.WithPlayerContext(playercontext.NewService(readers, readers, timertest.NewMemoryService(), apihttp.StandingIn("town", "bank_deposit"), apihttp.WithTestSleepStatus(homeSvc))),
+		apihttp.WithPlayerContext(contexttest.NewService(readers, readers, timertest.NewMemoryService(), apihttp.StandingIn("town", "bank_deposit"), apihttp.WithTestSleepStatus(homeSvc))),
 	)
 	if err != nil {
 		t.Fatalf("apihttp.NewHandler failed: %v", err)

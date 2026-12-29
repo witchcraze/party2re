@@ -77,11 +77,11 @@ func TestGvGPasswordVerifierRoundTripIntegration(t *testing.T) {
 		}
 	})
 
-	svc1, err := gvg.NewService(repo1, guildRepo, charRepo, gvgtest.WithStubs(), gvg.WithTransactionProvider(txtest.Passthrough{}))
+	svc1, err := gvg.NewService(repo1, guildRepo, charRepo, gvgtest.WithStubs(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc2, err := gvg.NewService(repo2, guildRepo, charRepo, gvgtest.WithStubs(), gvg.WithTransactionProvider(txtest.Passthrough{}))
+	svc2, err := gvg.NewService(repo2, guildRepo, charRepo, gvgtest.WithStubs(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

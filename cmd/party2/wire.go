@@ -147,6 +147,24 @@ func wireProgressHooks(core *coreServices, econ *econServices, soc *socServices,
 	econ.alchemy.SetNewsPublisher(soc.notification.PublishLine)
 }
 
+// wireCombatHooks gives settlements, sealings and lobby exits the monster,
+// blessing, collection, plaza and tavern services.
+func wireCombatHooks(cmbt *cmbtServices, misc *miscServices) {
+	cmbt.battle.SetMonsterTamer(monsterTamerAdapter{misc.monster})
+	cmbt.battle.SetBlessingProvider(chapelBlessingAdapter{misc.chapel})
+	cmbt.battle.SetMonsterDefeatRecorder(battleMonsterDefeatAdapter{svc: misc.collection})
+	cmbt.battle.SetCollectionRecorder(misc.collection)
+
+	cmbt.boss.SetBanquet(buildVictoryBanquetHook(misc.eventplaza))
+	cmbt.party.SetTavernExitSettler(partyTavernExitAdapter{tavern: misc.tavern})
+	cmbt.gvg.SetPostExitHook(buildRoomExitHook(misc.tavern.SettleExit, func(itemName string, paid bool) *gvg.DeliveryOutcome {
+		return &gvg.DeliveryOutcome{ItemName: itemName, Paid: paid}
+	}))
+	cmbt.pvp.SetPostExitHook(buildRoomExitHook(misc.tavern.SettleExit, func(itemName string, paid bool) *pvp.DeliveryOutcome {
+		return &pvp.DeliveryOutcome{ItemName: itemName, Paid: paid}
+	}))
+}
+
 // wireHooks consolidates all domain event hook registrations across services.
 func wireHooks(
 	core *coreServices,
@@ -155,24 +173,12 @@ func wireHooks(
 	misc *miscServices,
 	soc *socServices,
 ) {
-	cmbt.boss.SetBanquet(buildVictoryBanquetHook(misc.eventplaza))
+	wireCombatHooks(cmbt, misc)
 	misc.rescue.SetActivityReader(newContextActivities(cmbt, misc))
 
 	wireTradeHooks(econ, misc)
 
-	cmbt.battle.SetMonsterTamer(monsterTamerAdapter{misc.monster})
-	cmbt.battle.SetBlessingProvider(chapelBlessingAdapter{misc.chapel})
-	cmbt.battle.SetMonsterDefeatRecorder(battleMonsterDefeatAdapter{svc: misc.collection})
-	cmbt.battle.SetCollectionRecorder(misc.collection)
-
 	soc.home.SetFullnessResetter(misc.tavern)
-	cmbt.party.SetTavernExitSettler(partyTavernExitAdapter{tavern: misc.tavern})
-	cmbt.gvg.SetPostExitHook(buildRoomExitHook(misc.tavern.SettleExit, func(itemName string, paid bool) *gvg.DeliveryOutcome {
-		return &gvg.DeliveryOutcome{ItemName: itemName, Paid: paid}
-	}))
-	cmbt.pvp.SetPostExitHook(buildRoomExitHook(misc.tavern.SettleExit, func(itemName string, paid bool) *pvp.DeliveryOutcome {
-		return &pvp.DeliveryOutcome{ItemName: itemName, Paid: paid}
-	}))
 
 	soc.home.SetHomePetReader(&homePetAdapter{monsters: misc.monster})
 	soc.home.SetBlessingCleaner(misc.chapel)
@@ -222,7 +228,7 @@ func newHTTPHandler(
 		opts = append(opts, http.WithTrustedProxies(prefixes...))
 	}
 	players := placeMemberLogout{PlayerService: core.playerService, characters: core.charService, members: soc.placeMembers}
-	pc := newPlayerContext(core, soc, econ, cmbt, misc, playercontext.WithActionWait(soc.timer, cfg.ActionWait))
+	pc := newPlayerContext(core, soc, econ, cmbt, misc, cfg.ActionWait)
 	speech, err := newSpeechService(core, soc, cmbt, misc)
 	if err != nil {
 		return nil, err

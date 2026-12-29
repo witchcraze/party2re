@@ -8,6 +8,7 @@ import (
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/costume"
 	"github.com/witchcraze/party2re/internal/ranking"
 )
 
@@ -15,7 +16,7 @@ func TestRankingExtraRepository_Integration(t *testing.T) {
 	db := CreateTestDatabase(t, "players", "characters", "character_depots", "character_alchemy",
 		"weekly_job_changes", "ranking_snapshots", "legend_records", "guilds", "guild_members", "character_profiles")
 
-	rankingRepo, err := NewRankingRepository(db)
+	rankingRepo, err := NewRankingRepository(db, costume.NewMemoryCostumeRepository())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -322,7 +323,7 @@ func TestRankingRepository_GetLegendInductees_NewestFirst(t *testing.T) {
 	t.Parallel()
 	db := CreateTestDatabase(t, "players", "characters", "character_depots", "legend_records", "guilds", "guild_members")
 
-	rankingRepo, err := NewRankingRepository(db)
+	rankingRepo, err := NewRankingRepository(db, costume.NewMemoryCostumeRepository())
 	if err != nil {
 		t.Fatal(err)
 	}

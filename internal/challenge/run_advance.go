@@ -135,7 +135,7 @@ func partys(r *Run, team string) (total, fallen int) {
 // addTreasure is add_treasure (_npc_action.cgi:498–549): it replaces the
 // chests with ones drawn from items plus the weekday orb.
 func (s *RunService) addTreasure(ctx context.Context, r *Run, actorID, team string, items []string) error {
-	blessing, err := battle.ActiveBlessing(ctx, s.cfg.Blessings, actorID)
+	blessing, err := s.cfg.Blessings.GetActiveBlessing(ctx, actorID)
 	if err != nil {
 		return fmt.Errorf("treasure blessing: %w", err)
 	}

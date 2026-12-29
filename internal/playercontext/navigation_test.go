@@ -14,19 +14,33 @@ func inTown() func(*Service) {
 	return WithNavigation(&navigationStore{}, SceneDefinition{ID: LocationTown})
 }
 
-func TestConstructorsRequireNavigation(t *testing.T) {
+func TestConstructorsRequireDependencies(t *testing.T) {
+	r := &queryReaders{}
 	for name, build := range map[string]func(){
-		"service":           func() { NewService(nil, nil, nil) },
-		"service nil store": func() { NewService(nil, nil, nil, WithNavigation(nil, SceneDefinition{ID: LocationTown})) },
+		"character reader":       func() { NewService(nil, r, r, append(stubOptions(), inTown())...) },
+		"action reader":          func() { NewService(r, nil, r, append(stubOptions(), inTown())...) },
+		"timer reader":           func() { NewService(r, r, nil, append(stubOptions(), inTown())...) },
+		"navigation":             func() { newTestService(r, r, r) },
+		"nil navigation store":   func() { newTestService(r, r, r, WithNavigation(nil, SceneDefinition{ID: LocationTown})) },
+		"options":                func() { NewService(r, r, r, inTown()) },
+		"character names":        func() { newTestService(r, r, r, inTown(), WithCharacterNames(nil)) },
+		"run observer":           func() { newTestService(r, r, r, inTown(), WithRunObserver(nil)) },
+		"activities":             func() { newTestService(r, r, r, inTown(), WithActivities(nil)) },
+		"public activities":      func() { newTestService(r, r, r, inTown(), WithPublicActivities(nil)) },
+		"action wait writer":     func() { newTestService(r, r, r, inTown(), WithActionWait(nil, DefaultActionWait)) },
+		"disabled wait's writer": func() { newTestService(r, r, r, inTown(), WithActionWait(nil, 0)) },
+		"sleep status":           func() { newTestService(r, r, r, inTown(), WithSleepStatus(nil)) },
+		"place departure":        func() { newTestService(r, r, r, inTown(), WithPlaceDeparture(nil)) },
+		"imposer's writer":       func() { NewActionWaitImposer(nil, DefaultActionWait) },
 		"god scene without forfeit": func() {
-			NewService(nil, nil, nil, WithNavigation(&navigationStore{}, SceneDefinition{ID: LocationTown}, SceneDefinition{ID: "god", Parent: LocationTown}))
+			newTestService(r, r, r, WithNavigation(&navigationStore{}, SceneDefinition{ID: LocationTown}, SceneDefinition{ID: "god", Parent: LocationTown}))
 		},
 		"valkey repository": func() { NewValkeyNavigationRepository(nil) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			defer func() {
 				if recover() == nil {
-					t.Fatal("built without its navigation dependency")
+					t.Fatal("built without a dependency")
 				}
 			}()
 			build()
@@ -65,7 +79,7 @@ func navigationFixture(t *testing.T) (*Service, *navigationStore, *queryReaders,
 	r := &queryReaders{character: character.Character{ID: "hero", PlayerID: "owner"}, ctx: context.Background()}
 	store := &navigationStore{}
 	available := true
-	s := NewService(r, r, r, WithNavigation(store,
+	s := newTestService(r, r, r, WithNavigation(store,
 		SceneDefinition{ID: "town", Pageable: true},
 		SceneDefinition{ID: "bank", Parent: "town"},
 		SceneDefinition{ID: "shop_weapon", Parent: "town", SubjectKind: "item", Pageable: true,

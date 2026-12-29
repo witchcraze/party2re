@@ -58,7 +58,7 @@ type treasureHolder interface {
 func (s *RunService) placeTreasure(ctx context.Context, r *Run, actorID string, t nativeTreasure, count int) error {
 	rng := s.cfg.RNG.Intn
 	if !t.fixed {
-		blessing, err := battle.ActiveBlessing(ctx, s.cfg.Blessings, actorID)
+		blessing, err := s.cfg.Blessings.GetActiveBlessing(ctx, actorID)
 		if err != nil {
 			return err
 		}

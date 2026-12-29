@@ -16,11 +16,13 @@ type LotteryRepository struct {
 	db                  *sql.DB
 }
 
-func NewLotteryRepository(db *sql.DB) (*LotteryRepository, error) {
-	if db == nil {
-		return nil, errors.New("database is nil")
+// NewLotteryRepository takes the buyer admission that a ticket purchase runs in
+// its transaction after locking the buyer. Draws and prize delivery skip it.
+func NewLotteryRepository(db *sql.DB, ticketPurchaseCheck func(context.Context, string) error) (*LotteryRepository, error) {
+	if db == nil || ticketPurchaseCheck == nil {
+		return nil, errors.New("lottery repository requires a database and a ticket purchase check")
 	}
-	return &LotteryRepository{db: db}, nil
+	return &LotteryRepository{db: db, ticketPurchaseCheck: ticketPurchaseCheck}, nil
 }
 
 func (r *LotteryRepository) GetRaffleTickets(ctx context.Context, characterID string) (int, error) {
@@ -251,10 +253,8 @@ func (r *LotteryRepository) PurchaseTakarakujiTicket(ctx context.Context, roundI
 			}
 			return err
 		}
-		if r.ticketPurchaseCheck != nil {
-			if err := r.ticketPurchaseCheck(txCtx, characterID); err != nil {
-				return err
-			}
+		if err := r.ticketPurchaseCheck(txCtx, characterID); err != nil {
+			return err
 		}
 
 		// 4. Deduct gold (Rank 2)
