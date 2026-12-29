@@ -17,7 +17,7 @@ Every scene, battles included, uses the same five regions, in this document orde
 | Region | Holds |
 | --- | --- |
 | Band | Name, job, HP, MP and gold always; other status where it fits, otherwise in the menu |
-| Place | The scene's name, its background and everyone present; in battle also HP and states, the field, the wins and the map |
+| Place | The scene's name, its background and everyone present; in battle also HP and states, the field, the wins and the map; at a casino table also cards, moves, the pot and whose move is awaited |
 | Log | Talk, command echoes and results, newest at the bottom |
 | Commands | The offered command names, and the choices of the current one |
 | Box | The input, the send button, the wait gauge and one status line |

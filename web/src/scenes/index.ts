@@ -14,6 +14,7 @@ import { gearShop, shop } from "./shop";
 /** One observed row as a button: its text and params, and a locked room's name to ask its password for. */
 export type Entry = [text: string, params: Record<string, unknown>, locked?: string];
 
+type Character = components["schemas"]["CharacterSnapshot"];
 type PageParams = components["schemas"]["GatewayActionParams"]["scene_page"];
 
 /** What a scene shows beyond the generic log, members and command controls. */
@@ -28,19 +29,19 @@ export type SceneView<S = Scene> = {
   /** Commands named by the value of one input, as a battle's moves: a button for each, and the whole form folded below. */
   each?: string[];
   /** What the place shows above everyone present. */
-  standing?(scene: S, language: Language): HTMLElement[];
+  standing?(scene: S, language: Language, character: Character): HTMLElement[];
   /** The scene's own facts, below its commands; readPage is for a view that chooses its page itself. */
   details?(scene: S, language: Language, readPage: (page: PageParams) => Promise<void>): HTMLElement[];
   /** What follows a listed row's name and price; priceField is the row field its list is priced by. */
   rowDetail?(row: unknown, priceField: string | undefined, language: Language, scene: S): string | undefined;
-  /** Who is here with their HP, in place of the scene's members. */
-  roster?(scene: S, language: Language): { foes: HTMLElement[]; members: HTMLElement[] } | undefined;
+  /** Who is here with their HP or cards, in place of the scene's members. */
+  roster?(scene: S, language: Language, character: Character): { foes: HTMLElement[]; members: HTMLElement[] } | undefined;
   /** Seconds the scene itself makes its viewer wait, from the observation. */
   wait?(scene: S): number;
   /** The vitality and battle stats the header shows instead of the character's. */
   vitality?(scene: S): components["schemas"]["RunVitalityView"] | undefined;
   /** Header rows only this scene shows. */
-  status?(scene: S, language: Language, character: components["schemas"]["CharacterSnapshot"]): [term: string, value: string][];
+  status?(scene: S, language: Language, character: Character): [term: string, value: string][];
 };
 
 type SceneKey<S> = S extends { kind: infer K extends string; location_id: infer L extends string } ? `${K}/${string extends L ? "*" : L}` : never;

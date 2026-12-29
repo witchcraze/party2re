@@ -283,7 +283,7 @@ function dealings({ name, value }: { name: string; value?: string }, kind: strin
   const first = listing.find((o) => (kind === "box" ? o.action === "run_chest" : o.fixed.operation === "attack")) ?? listing[0];
   const own = name === context!.character.name;
   const by = (...actions: string[]) => actions.flatMap((action) => commandsHere.find((o) => o.action === action) ?? []);
-  const offers = foe ? (first ? [first] : []) : kind === "npc" ? by("npc_talk", "npc_inspect") : own ? by("player_inspect") : by("place_whisper", "player_inspect", "scene_home");
+  const offers = foe ? (first ? [first] : []) : kind === "npc" ? by("npc_talk", "npc_inspect") : own ? by("player_inspect") : by("place_whisper", "player_inspect", "scene_home", "casino_room_kick");
   return offers.map((offer) => toward(offer, { name, value }));
 }
 
@@ -348,6 +348,9 @@ function pressWho({ name = "", value, kind = "" }: DOMStringMap): void {
   if (!replaceable()) return rest(false);
   const chosen = options[0];
   beside = chosen && { text: chosen.text, picks: options.map((option) => ({ text: `＠${option.offer.names[0]}`, name, bound: option })) };
+  const { kind: scene, location_id } = context!.scene;
+  // A Casino room takes no whispers, so its wait brings back nothing to write.
+  if (!chosen && (left(waitOf(context!)) === 0 || (scene === "activity" && location_id === "casino"))) return rest(false);
   // During the wait nothing is offered; the box then says so.
   const usual = { player: `＠ささやき>${name} `, npc: "＠はなす", box: `＠しらべる>${name}` }[kind] ?? `＠こうげき>${name}`;
   pressed = chosen?.text ?? usual;
@@ -399,7 +402,7 @@ function renderBox(): void {
   }
   // Whom the command is aimed at is marked where they stand.
   const aimed = read.kind === "ready" ? Object.values(read.params) : [];
-  for (const node of document.querySelectorAll<HTMLElement>(".place .fighter")) node.setAttribute("aria-pressed", String(aimed.includes(node.dataset.value)));
+  for (const node of document.querySelectorAll<HTMLElement>(".place .fighter.who")) node.setAttribute("aria-pressed", String(aimed.includes(node.dataset.value)));
   asked = read.kind === "form" ? sources.get(read.offer) : undefined;
   const form = asked && tabs.find((tab) => tab.actions.includes(asked!));
   if (form && form.key !== open) show(form.key);
@@ -962,7 +965,7 @@ function choices(bound: Map<string, HTMLElement>, id: string, entries: Entry[]):
   if (!action || entries.length === 0) return undefined;
   const send = (params: Record<string, unknown>) => void execute(id, { ...params, ...action.params_template, ...("command_id" in action.params_schema.properties && { command_id: mint() }) });
   const node = keep(`${id} rows`, [action, entries], () => group(
-    translate(language, `action.${id}`, action.label),
+    actionLabel(action),
     entries.map(([text, params, locked]) => {
       if (locked === undefined) return button(text, () => pressRow(action, params, text));
       // The original prefills ＠あいことば> after a locked room's name.
@@ -1232,7 +1235,7 @@ function renderScene(scene: Context["scene"]): void {
   const key = scene.kind === "selection_unavailable" ? "play.unavailable" : `destination.${scene.location_id}`;
   const generic = scene.kind === "selection_unavailable" || scene.title === translate("ja", key, "");
   byId("scene-title").replaceChildren(generic ? translate(language, key, scene.title) : playerText(scene.title));
-  const roster = view.roster?.(scene, language);
+  const roster = view.roster?.(scene, language, context!.character);
   const dialogue = byId("scene-dialogue");
   dialogue.replaceChildren();
   // Fighters stand where nobody has a line to say; the server's general words would only push them out of sight.
@@ -1287,7 +1290,7 @@ function renderScene(scene: Context["scene"]): void {
   show(open);
   if (moved) byId("commands").scrollTop = 0;
   byId("playing").classList.toggle("detailed", details.length > 0); // more to read than to say
-  byId("scene-standing").replaceChildren(...(view.standing?.(scene, language) ?? []));
+  byId("scene-standing").replaceChildren(...(view.standing?.(scene, language, context!.character) ?? []));
   byId("members").replaceChildren(...(roster?.members ?? scene.members.map(memberItem)));
   const foes = byId("foes");
   foes.className = byId("members").className = roster ? "plain fighters" : "plain row";

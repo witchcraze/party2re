@@ -468,6 +468,23 @@
     border-style: dashed;
   }
 
+  .fighter > .card {
+    justify-self: start;
+    min-width: 2em;
+    padding: 0 var(--s1);
+    border: var(--edge);
+    font-size: var(--text-part);
+    text-align: center;
+  }
+
+  .back {
+    background: var(--hover);
+  }
+
+  .notice {
+    color: var(--accent);
+  }
+
   .log .who {
     min-width: 0;
     min-height: 0; /* a name inside text */
@@ -579,6 +596,12 @@
   .commands summary {
     min-height: var(--tap);
     align-content: center;
+  }
+
+  /* A room's terms run over several lines. */
+  .commands fieldset > button,
+  .commands fieldset > form > button {
+    text-align: start;
   }
 
   /* The place where one already is. */
@@ -799,10 +822,11 @@
   }
 
   .talk > ul {
-    max-height: 50%;
+    max-height: 70%; /* a slot's whole reply */
     padding: 0 var(--s3);
     border-top: var(--edge-soft);
     overflow-y: auto;
+    white-space: pre-line;
   }
 
   .talk > ul:empty {
