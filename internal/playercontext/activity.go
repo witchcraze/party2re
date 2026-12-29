@@ -6,7 +6,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
@@ -236,11 +235,6 @@ func (s Snapshot) ActiveActivities() []Activity {
 			phase = PhaseRecoveryPending
 		}
 		facts = append(facts, Activity{Kind: "sleep", ID: "sleep", Role: RoleActor, Phase: phase, Actions: []string{}})
-	}
-	for _, a := range s.OngoingActions {
-		if a.State == scheduling.StatePending || a.State == scheduling.StateProcessing {
-			facts = append(facts, Activity{Kind: "scheduled", ID: a.ID, Role: RoleActor, Phase: string(a.State), Actions: []string{}})
-		}
 	}
 	return facts
 }

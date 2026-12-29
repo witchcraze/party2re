@@ -10,11 +10,9 @@ import (
 	"reflect"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/testutil/contexttest"
@@ -66,7 +64,7 @@ func newCommandLoopFixture(t *testing.T) *commandLoopFixture {
 	}
 	h, err := NewTestHandler(f.gatewayFixture, characters, &struct{ AdventureService }{}, &struct{ ShopService }{},
 		WithBank(f.bank), WithHome(homes), WithNormalRuns(f.adventure),
-		WithPlayerContext(contexttest.NewService(homes, f.gatewayFixture, f.timers, StandingIn("town", slices.Concat(allDefaultSceneActions("bank"), allDefaultSceneActions("home"), allDefaultSceneActions("quest"))...))))
+		WithPlayerContext(contexttest.NewService(homes, f.timers, StandingIn("town", slices.Concat(allDefaultSceneActions("bank"), allDefaultSceneActions("home"), allDefaultSceneActions("quest"))...))))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -247,54 +245,5 @@ func TestActionGatewayCommandLoop(t *testing.T) {
 			assertLoopRecovery(t, f.observation(got), false, false)
 			assertLoopRecovery(t, f.getContext(), false, false)
 		})
-	}
-}
-
-func TestActionGatewayCommandLoopUnfinishedWork(t *testing.T) {
-	f := newCommandLoopFixture(t)
-	deadline := time.Now().UTC().Add(time.Hour)
-	f.actions = []scheduling.ScheduledAction{
-		{ID: "pending", ActorID: "hero", ActionType: "training", State: scheduling.StatePending, ExecuteAt: deadline},
-		{ID: "processing", ActorID: "hero", ActionType: "training", State: scheduling.StateProcessing, ExecuteAt: deadline},
-	}
-	before := f.char
-	for _, elapsed := range []bool{false, true} {
-		if elapsed {
-			deadline = time.Now().UTC().Add(-time.Hour)
-			for i := range f.actions {
-				f.actions[i].ExecuteAt = deadline
-			}
-		}
-		assertWork := func(observation PlayerContextResponse) {
-			t.Helper()
-			if len(observation.OngoingActions) != 2 || hasHomeAction(observation, "adventure_start") || hasHomeAction(observation, "bank_deposit") {
-				t.Fatalf("lost unfinished work/guard: %+v", observation)
-			}
-			for i, a := range observation.OngoingActions {
-				if a.ID != f.actions[i].ID || a.ActionType != "training" || !a.ExecuteAt.Equal(deadline) || a.IsReady != elapsed ||
-					(elapsed && a.RemainingSeconds != 0) || (!elapsed && a.RemainingSeconds <= 0) {
-					t.Fatalf("wrong unfinished timer: %+v", a)
-				}
-			}
-		}
-		assertWork(f.getContext())
-		for _, command := range []struct{ action, params string }{
-			{"bank_deposit", `{"amount":1}`}, {"adventure_start", `{"name":"solo-quest","stage_id":"stage-01","speed":18,"command_id":"k"}`},
-		} {
-			got := f.command(command.action, command.params, http.StatusConflict)
-			assertGatewayError(t, got, "ACTION_UNAVAILABLE")
-			assertWork(f.observation(got))
-		}
-		if f.executions != 0 || len(f.adventure.enters) != 0 || f.char != before {
-			t.Fatal("deadline arrival settled work or allowed a guarded mutation")
-		}
-	}
-	// Model worker settlement: the reader now has no unfinished records.
-	f.actions = nil
-	assertLoopRecovery(t, f.getContext(), false, false)
-	got := f.command("bank_deposit", `{"amount":1}`, http.StatusOK)
-	assertLoopRecovery(t, f.observation(got), false, false)
-	if f.bank.depositCalls != 1 {
-		t.Fatal("settled work did not restore command eligibility")
 	}
 }

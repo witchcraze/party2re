@@ -226,39 +226,24 @@ test.describe("English", () => {
     expect(commands(calls)[1]).toEqual({ action: "home_wake", params: {} });
   });
 
-  test("generic waiting work and activity conflict titles localize while custom room titles stay verbatim", async ({ page }) => {
-    const waiting = town({
-      scene: { location_id: "scheduled", kind: "activity", title: "実行待ち", data: { activities: [] } },
-      ongoing_actions: [{ id: "w-1", action_type: "scheduled_job", label: "実行待ち", execute_at: "2026-12-16T00:00:00Z", remaining_seconds: 0, is_ready: true }],
+  test("sleep and activity conflict titles localize while custom room titles stay verbatim", async ({ page }) => {
+    const asleep = town({
+      scene: { location_id: "sleep", kind: "activity", title: "休息中", data: { activities: [] } },
+      ongoing_actions: [{ id: "sleep", action_type: "home_sleep", label: "休息中", execute_at: "2026-12-16T00:00:00Z", remaining_seconds: 0, is_ready: true }],
     });
     const conflict = town({ scene: { location_id: "activity_conflict", kind: "activity_conflict", title: "活動の状態を確認してください", data: { activities: [] } } });
     const customParty = town({ scene: { location_id: "party", kind: "activity", title: "ゆうしゃパーティー", data: { activities: [] } } });
-    await play(page, waiting, { [contextKey]: [{ status: 200, json: conflict }, { status: 200, json: customParty }] });
-    await expect(page.locator("#scene-title")).toHaveText("Waiting");
-    await expect(page.locator("#timers li").nth(1)).toHaveText("Waiting: time is up.");
+    await play(page, asleep, { [contextKey]: [{ status: 200, json: conflict }, { status: 200, json: customParty }] });
+    await expect(page.locator("#scene-title")).toHaveText("Sleeping");
+    await expect(page.locator("#timers li").nth(1)).toHaveText("Sleeping: time is up.");
     await speakIn(page, "日本語");
-    await expect(page.locator("#scene-title")).toHaveText("実行待ち");
-    await expect(page.locator("#timers li").nth(1)).toHaveText("実行待ち：時間になりました");
+    await expect(page.locator("#scene-title")).toHaveText("休息中");
+    await expect(page.locator("#timers li").nth(1)).toHaveText("休息中：時間になりました");
     await speakIn(page, "English");
     await page.locator("#play-reload").click();
     await expect(page.locator("#scene-title")).toHaveText("Check activity status");
     await page.locator("#play-reload").click();
     await expect(page.locator("#scene-title")).toHaveText("ゆうしゃパーティー");
-  });
-
-  test("overdue work stays visible and is re-read a bounded number of times", async ({ page }) => {
-    await page.clock.install();
-    const overdue = town({ ongoing_actions: [{ id: "job-1", action_type: "training", label: "修行", execute_at: "2026-12-16T00:00:00Z", remaining_seconds: 0, is_ready: true }] });
-    const calls = await play(page, overdue, { [contextKey]: { status: 200, json: overdue } });
-    await expect(page.locator("#timers li").nth(1)).toHaveText("修行: time is up.");
-    for (let i = 1; i <= 4; i++) {
-      await page.clock.fastForward(60_000);
-      await expect.poll(() => count(calls, contextKey)).toBe(i);
-      await expect(page.locator("#play-reload")).toBeEnabled(); // the next retry is scheduled once the response is handled
-    }
-    await page.clock.fastForward(600_000);
-    await expect(page.locator("#timers li").nth(1)).toHaveText("修行: time is up.");
-    expect(count(calls, contextKey)).toBe(4);
   });
 
   test("the end of the action wait is read by GET and its commands appear", async ({ page }) => {

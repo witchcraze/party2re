@@ -10,10 +10,8 @@ import (
 	"reflect"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/witchcraze/party2re/internal/bank"
-	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
@@ -39,7 +37,7 @@ func bankSceneRouter(t *testing.T, opts ...Option) (*bankGatewayFixture, *gatewa
 	f := newBankGatewayFixture(t)
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "bank"}}
 	reads := &bankSceneService{BankService: f, service: f.service}
-	pc := contexttest.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), testNavigation(store,
+	pc := contexttest.NewService(f.gatewayFixture, timertest.NewMemoryService(), testNavigation(store,
 		playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}))
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
 		append([]Option{WithBank(reads), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}, opts...)...)
@@ -71,7 +69,7 @@ func TestBankSceneOwnedStateAndSharedNavigation(t *testing.T) {
 					t.Fatalf("missing connected choice %s: %+v", action, observation.AvailableActions)
 				}
 			}
-			if status, again := navigationGET(t, router); status != 200 || !reflect.DeepEqual(observation.Scene, again.Scene) || reads.reads != 2 || store.writes != 0 || f.executions != 0 || f.char.Deposit != deposit || f.char.Money != 100 || len(f.actions) != 0 {
+			if status, again := navigationGET(t, router); status != 200 || !reflect.DeepEqual(observation.Scene, again.Scene) || reads.reads != 2 || store.writes != 0 || f.executions != 0 || f.char.Deposit != deposit || f.char.Money != 100 {
 				t.Fatalf("GET mutated or randomized state: %d %+v", status, again)
 			}
 			store.selection.Destination = "town"
@@ -171,7 +169,7 @@ func TestBankSceneRequiredReadOwnershipAndContext(t *testing.T) {
 }
 
 func TestBankSceneActualActivitySkipsBankRead(t *testing.T) {
-	for _, kind := range []string{"sleep", "work", "party"} {
+	for _, kind := range []string{"sleep", "party"} {
 		t.Run(kind, func(t *testing.T) {
 			f := newBankGatewayFixture(t)
 			store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "bank"}}
@@ -181,12 +179,10 @@ func TestBankSceneActualActivitySkipsBankRead(t *testing.T) {
 			switch kind {
 			case "sleep":
 				f.char.PendingWake = true
-			case "work":
-				f.actions = []scheduling.ScheduledAction{{ID: "work", ActorID: "hero", State: scheduling.StateProcessing, ExecuteAt: time.Now().Add(time.Hour)}}
 			case "party":
 				activities = []playercontext.Activity{{Kind: "party", ID: "room", Role: "member", Phase: "in_progress", Actions: []string{}}}
 			}
-			pc := contexttest.NewService(f.gatewayFixture, f.gatewayFixture, timers,
+			pc := contexttest.NewService(f.gatewayFixture, timers,
 				testNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}),
 				playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return activities, nil }))
 			h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithBank(reads), WithPlayerContext(pc))

@@ -130,7 +130,7 @@ func (f *rescueGatewayFixture) router(timers timer.Service) http.Handler {
 	f.service = testutil.Must(rescue.NewService(f, f, f, timers, f))
 	f.service.SetActivityReader(f)
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
-		WithRescue(f), WithPlayerContext(contexttest.NewService(f.gatewayFixture, f.gatewayFixture, timers, StandingIn("town"))),
+		WithRescue(f), WithPlayerContext(contexttest.NewService(f.gatewayFixture, timers, StandingIn("town"))),
 		WithHome(f.gatewayFixture))
 	if err != nil {
 		f.t.Fatal(err)
@@ -147,7 +147,7 @@ func (f *rescueGatewayFixture) request(router http.Handler, params string) (int,
 
 func TestRescueGatewaySuccessRecoveryAndRefresh(t *testing.T) {
 	for _, state := range []string{"town", "sleep", "cooldown", "facility", "sleeping facility"} {
-		for _, refresh := range []string{"", "scheduled", "profile"} {
+		for _, refresh := range []string{"", "query", "profile"} {
 			t.Run(state+"/"+refresh, func(t *testing.T) {
 				f := &rescueGatewayFixture{gatewayFixture: newGatewayFixture(t)}
 				f.expectedContext = context.WithValue(context.Background(), struct{}{}, "request")
@@ -162,8 +162,8 @@ func TestRescueGatewaySuccessRecoveryAndRefresh(t *testing.T) {
 				f.outside = outside
 				f.sleepErr = errors.New("ordinary sleep guard must be bypassed")
 				f.afterExecute = func() {
-					if refresh == "scheduled" {
-						f.queryErr = errors.New("secret scheduled store")
+					if refresh == "query" {
+						f.characterErr = errors.New("secret query store")
 					}
 					if refresh == "profile" {
 						f.profileErr = errors.New("secret profile store")
@@ -284,7 +284,7 @@ func TestRescueGatewayRejectionsAndUnknownFailures(t *testing.T) {
 					tc.setup(f)
 				}
 				if refreshFails {
-					f.afterExecute = func() { f.queryErr = errors.New("secret refresh store") }
+					f.afterExecute = func() { f.characterErr = errors.New("secret refresh store") }
 				}
 				status, got := f.request(f.router(timertest.NewMemoryService()), fmt.Sprintf(`,"params":{"reason":%q}`, tc.reason))
 				if status != tc.status || f.executions != 1 || strings.Contains(string(got["error"]), "secret") {

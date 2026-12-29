@@ -49,7 +49,7 @@ func depotSendMoneyRouterWith(t *testing.T, pcOpts []func(*playercontext.Service
 	f := &depotSendMoneyFixture{depotSaleFixture: &depotSaleFixture{depotExpansionFixture: &depotExpansionFixture{gatewayFixture: newGatewayFixture(t), dep: depot.Depot{CharacterID: "hero", Capacity: 10}}}}
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "depot"}}
 	timers := timertest.NewMemoryService()
-	pc := contexttest.NewService(f.gatewayFixture, f.gatewayFixture, timers, append([]func(*playercontext.Service){testNavigation(store,
+	pc := contexttest.NewService(f.gatewayFixture, timers, append([]func(*playercontext.Service){testNavigation(store,
 		playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "depot", Parent: "town", Pageable: true}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}, playercontext.SceneDefinition{ID: "auction", Parent: "town"})}, pcOpts...)...)
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, append([]Option{WithDepot(f), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}, opts...)...)
 	if err != nil {
@@ -81,7 +81,7 @@ func TestDepotSendMoneyGatewayDelegatesExplicitIntent(t *testing.T) {
 			f := depotSendMoneyRouter(t)
 			f.afterExecute = func() {
 				if failure == "query" {
-					f.queryErr = errors.New("private query")
+					f.characterErr = errors.New("private query")
 				}
 			}
 			status, got := f.send(`{"amount":40,"recipient_name":"Bob"}`)
@@ -98,7 +98,7 @@ func TestDepotSendMoneyGatewayDelegatesExplicitIntent(t *testing.T) {
 			} else {
 				assertLoopRefreshFailure(t, got)
 			}
-			f.queryErr = nil
+			f.characterErr = nil
 			if status, _ := navigationGET(t, f.router); status != 200 || f.executions != 1 || f.store.writes != 0 {
 				t.Fatal("GET replayed the remittance")
 			}

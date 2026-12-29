@@ -8,17 +8,14 @@ import (
 )
 
 // newTestService is contexttest.NewService for this package, which contexttest imports.
-func newTestService(characters CharacterReader, actions ActionReader, timers TimerReader, options ...func(*Service)) *Service {
+func newTestService(characters CharacterReader, timers TimerReader, options ...func(*Service)) *Service {
 	if characters == nil {
 		characters = struct{ CharacterReader }{}
-	}
-	if actions == nil {
-		actions = struct{ ActionReader }{}
 	}
 	if timers == nil {
 		timers = struct{ TimerReader }{}
 	}
-	return NewService(characters, actions, timers, append(stubOptions(), options...)...)
+	return NewService(characters, timers, append(stubOptions(), options...)...)
 }
 
 func stubOptions() []func(*Service) {

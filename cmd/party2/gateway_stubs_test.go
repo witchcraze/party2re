@@ -31,7 +31,7 @@ func gatewayStubs() map[string]apihttp.Option {
 		"placeLog":       apihttp.WithPlaceLog(idlePlaceLog{}),
 		"speech":         apihttp.WithSpeech(struct{ apihttp.SpeechService }{}),
 		"placeMembers":   apihttp.WithPlaceMembers(idlePlaceMembers{}),
-		"playerContext":  apihttp.WithPlayerContext(contexttest.NewService(nil, nil, nil, inTown())),
+		"playerContext":  apihttp.WithPlayerContext(contexttest.NewService(nil, nil, inTown())),
 		"statusHeader":   apihttp.WithStatusHeader(idleStatusHeader{}),
 		"activity":       apihttp.WithActivity(idleActivity{}),
 		"presence":       apihttp.WithPresence(struct{ apihttp.PresenceService }{}),

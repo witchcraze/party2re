@@ -17,7 +17,6 @@ import (
 // SHA-256 of each module's complete, ordered notice section (excluding version).
 var reviewed = map[string]string{
 	"github.com/go-sql-driver/mysql": "d0381f85639216a22f5010f64e5c98e0756a303efef923b44a3f9bb500f87867",
-	"github.com/google/uuid":         "d04a3724320a01c9099ddc0d03cf0fcec1ca309eaae724351c4d477086477357",
 	"github.com/valkey-io/valkey-go": "378106800dd50d39d7af377d2d291913358fefb837492662a35befbde86f91c8",
 	"golang.org/x/crypto":            "42eb367cb510cd0b8b319dbf83d1391232e334c12c58d23113b8dd811c793131",
 	"golang.org/x/text":              "42eb367cb510cd0b8b319dbf83d1391232e334c12c58d23113b8dd811c793131",

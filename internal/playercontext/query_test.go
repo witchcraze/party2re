@@ -8,14 +8,12 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/core/character"
-	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 type queryReaders struct {
 	character character.Character
-	actions   []scheduling.ScheduledAction
 	remaining time.Duration
 	errAt     string
 	err       error
@@ -38,10 +36,6 @@ func (r *queryReaders) FindByID(ctx context.Context, id string) (character.Chara
 	return r.character, r.read(ctx, id, "character")
 }
 
-func (r *queryReaders) FindPendingByActorID(ctx context.Context, id string) ([]scheduling.ScheduledAction, error) {
-	return r.actions, r.read(ctx, id, "actions")
-}
-
 func (r *queryReaders) GetRemainingLock(ctx context.Context, category, id string) (time.Duration, error) {
 	if category != timer.CategorySleep {
 		return 0, errors.New("wrong remaining timer category")
@@ -54,7 +48,6 @@ func TestQuery_ReadStateAndAvailability(t *testing.T) {
 		name         string
 		remaining    time.Duration
 		pending      bool
-		actions      []scheduling.ScheduledAction
 		wantSleeping bool
 		wantWake     bool
 		wantActions  []string
@@ -63,8 +56,6 @@ func TestQuery_ReadStateAndAvailability(t *testing.T) {
 		{name: "sleeping", remaining: time.Minute, pending: true, wantSleeping: true, wantActions: []string{"rescue_request", "presence_enter", "presence_refresh"}},
 		{name: "penalty timer without pending Wake", remaining: time.Minute, wantSleeping: true, wantActions: []string{"rescue_request", "presence_enter", "presence_refresh"}},
 		{name: "ready to wake", pending: true, wantSleeping: true, wantWake: true, wantActions: []string{"home_wake", "rescue_request", "presence_enter", "presence_refresh"}},
-		{name: "pending work", actions: []scheduling.ScheduledAction{{ID: "pending", ActorID: "character", State: scheduling.StatePending}}, wantActions: []string{"rescue_request", "presence_enter", "presence_refresh"}},
-		{name: "processing work", actions: []scheduling.ScheduledAction{{ID: "processing", ActorID: "character", State: scheduling.StateProcessing}}, wantActions: []string{"rescue_request", "presence_enter", "presence_refresh"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := context.WithValue(context.Background(), struct{}{}, tc.name)
@@ -72,12 +63,12 @@ func TestQuery_ReadStateAndAvailability(t *testing.T) {
 			char.ID = "character"
 			char.PlayerID = "owner"
 			char.PendingWake = tc.pending
-			readers := &queryReaders{character: char, actions: tc.actions, remaining: tc.remaining, ctx: ctx}
-			got, err := newTestService(readers, readers, readers, inTown()).Query(ctx, char.ID, "owner")
+			readers := &queryReaders{character: char, remaining: tc.remaining, ctx: ctx}
+			got, err := newTestService(readers, readers, inTown()).Query(ctx, char.ID, "owner")
 			if err != nil {
 				t.Fatal(err)
 			}
-			want := Snapshot{Character: char, OngoingActions: tc.actions, SleepRemaining: tc.remaining, Sleeping: tc.wantSleeping, CanWake: tc.wantWake, LocationID: LocationTown}
+			want := Snapshot{Character: char, SleepRemaining: tc.remaining, Sleeping: tc.wantSleeping, CanWake: tc.wantWake, LocationID: LocationTown}
 			if location := activityLocation(want.ActiveActivities()); location != "" {
 				want.LocationID = location
 			} else {
@@ -92,7 +83,7 @@ func TestQuery_ReadStateAndAvailability(t *testing.T) {
 			if !reflect.DeepEqual(got.AvailableActions, tc.wantActions) {
 				t.Fatalf("actions=%v, want %v", got.AvailableActions, tc.wantActions)
 			}
-			if !reflect.DeepEqual(readers.calls, []string{"character", "actions", "sleep"}) {
+			if !reflect.DeepEqual(readers.calls, []string{"character", "sleep"}) {
 				t.Fatalf("expected each read once, with the Wake marker before the deadline: %v", readers.calls)
 			}
 		})
@@ -100,13 +91,13 @@ func TestQuery_ReadStateAndAvailability(t *testing.T) {
 }
 
 func TestQuery_PropagatesReadErrors(t *testing.T) {
-	stages := []string{"character", "actions", "sleep"}
+	stages := []string{"character", "sleep"}
 	for i, stage := range stages {
 		t.Run(stage, func(t *testing.T) {
 			ctx := context.Background()
 			wantErr := errors.New(stage + " unavailable")
 			readers := &queryReaders{character: character.Character{ID: "character", PlayerID: "owner"}, ctx: ctx, errAt: stage, err: wantErr}
-			got, err := newTestService(readers, readers, readers, inTown()).Query(ctx, "character", "owner")
+			got, err := newTestService(readers, readers, inTown()).Query(ctx, "character", "owner")
 			if !errors.Is(err, wantErr) || !reflect.DeepEqual(got, Result{}) {
 				t.Fatalf("got %+v, %v; want zero result and %v", got, err, wantErr)
 			}
@@ -118,7 +109,7 @@ func TestQuery_PropagatesReadErrors(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	readers := &queryReaders{character: character.Character{ID: "character"}, ctx: ctx}
-	if _, err := newTestService(readers, readers, readers, inTown()).Query(ctx, "character", "owner"); !errors.Is(err, context.Canceled) {
+	if _, err := newTestService(readers, readers, inTown()).Query(ctx, "character", "owner"); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancellation: %v", err)
 	}
 }
@@ -131,7 +122,7 @@ func TestQuery_ExistingTimerLifecycle(t *testing.T) {
 	char.PendingWake = true
 	readers := &queryReaders{character: char, ctx: ctx}
 	timers := timertest.NewMemoryService()
-	service := newTestService(readers, readers, timers, inTown())
+	service := newTestService(readers, timers, inTown())
 	if err := timers.SetLock(ctx, timer.CategorySleep, char.ID, time.Minute); err != nil {
 		t.Fatal(err)
 	}

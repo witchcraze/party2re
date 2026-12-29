@@ -1142,7 +1142,7 @@
           "members"
         ],
         "additionalProperties": false,
-        "description": "Registered selected or feature-owned activity scene. Actual sleep, unfinished work, membership and runs override ordinary selection; conflicting exclusive facts are preserved. GET never joins, advances, settles or recovers gameplay.",
+        "description": "Registered selected or feature-owned activity scene. Actual sleep, membership and runs override ordinary selection; conflicting exclusive facts are preserved. GET never joins, advances, settles or recovers gameplay.",
         "allOf": [
           {
             "if": {
@@ -1832,8 +1832,7 @@
                     "pvp",
                     "gvg",
                     "adventure",
-                    "sleep",
-                    "scheduled"
+                    "sleep"
                   ]
                 },
                 "kind": {
@@ -3048,7 +3047,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Scheduled action ID, or sleep for the observed sleep/wake recovery timer."
+            "description": "Always `sleep`, the observed sleep/wake recovery timer."
           },
           "action_type": {
             "type": "string"
@@ -3066,7 +3065,7 @@
           },
           "is_ready": {
             "type": "boolean",
-            "description": "Deadline has elapsed. Pending/Processing work remains unfinished; this does not certify settlement."
+            "description": "Deadline has elapsed. Sleep lasts until the explicit wake."
           }
         },
         "required": [
@@ -15926,8 +15925,7 @@
               "dungeon",
               "challenge",
               "casino",
-              "sleep",
-              "scheduled"
+              "sleep"
             ]
           },
           "id": {

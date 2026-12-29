@@ -64,7 +64,7 @@ func TestActionGatewayRecordsGameplaySave(t *testing.T) {
 		{name: "domain rejection", path: "hero", token: "session", body: deposit, setup: func(f *gatewayFixture) { f.executionErr = gatewayRejected }, status: 422, saves: 1},
 		{name: "unavailable action", path: "hero", token: "session", body: deposit, setup: func(f *gatewayFixture) { f.sleep = home.SleepStatus{Sleeping: true, RemainingSeconds: 60} }, status: 409, saves: 1},
 		{name: "unknown outcome", path: "hero", token: "session", body: deposit, setup: func(f *gatewayFixture) { f.executionErr = errors.New("storage down") }, status: 500},
-		{name: "preflight failure", path: "hero", token: "session", body: deposit, setup: func(f *gatewayFixture) { f.queryErr = errors.New("storage down") }, status: 500},
+		{name: "preflight failure", path: "hero", token: "session", body: deposit, setup: func(f *gatewayFixture) { f.characterErr = errors.New("storage down") }, status: 500},
 		{name: "invalid params", path: "hero", token: "session", body: `{"action":"bank_deposit","params":{"amount":"x"}}`, status: 400},
 		{name: "unknown action", path: "hero", token: "session", body: `{"action":"nope","params":{}}`, status: 404},
 		{name: "unauthenticated", path: "hero", token: "bad", body: deposit, status: 401},
@@ -114,7 +114,7 @@ func TestActionGatewayReportsUnrecordedSaveAsUnknown(t *testing.T) {
 func TestInvalidProfileInputRecordsNoSave(t *testing.T) {
 	for _, executionErr := range []error{character.ErrUnknownBioField, character.ErrBioValueTooLong, character.ErrBioValueInvalid} {
 		f, activity := newGatewayFixture(t), &activityTx{}
-		h := &Handler{logger: logging.Nop(), players: f, characters: f, homes: f, jobs: idleJobs{}, placeLog: idlePlaceLog{}, placeMembers: idlePlaceMembers{}, statusHeader: plainStatusHeader{}, playerContext: contexttest.NewService(f, f, timertest.NewMemoryService(), StandingIn("town"))}
+		h := &Handler{logger: logging.Nop(), players: f, characters: f, homes: f, jobs: idleJobs{}, placeLog: idlePlaceLog{}, placeMembers: idlePlaceMembers{}, statusHeader: plainStatusHeader{}, playerContext: contexttest.NewService(f, timertest.NewMemoryService(), StandingIn("town"))}
 		activity.option(t)(h)
 		status, detail := homeProfileRejection(executionErr)
 		w := httptest.NewRecorder()

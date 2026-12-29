@@ -4,10 +4,9 @@ import (
 	"encoding/json"
 	"os"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
-
-	"github.com/witchcraze/party2re/internal/core/scheduling"
 )
 
 func TestEvaluate_CatalogExceptionSnapshots(t *testing.T) {
@@ -24,7 +23,7 @@ func TestEvaluate_CatalogExceptionSnapshots(t *testing.T) {
 	active.Activities = []Activity{{Kind: "gvg", ID: "room", Actions: []string{"gvg_start", "gvg_leave"}}}
 	cases["active"] = active
 	conflict := active
-	conflict.OngoingActions = []scheduling.ScheduledAction{{State: scheduling.StateProcessing}}
+	conflict.Activities = append(slices.Clone(active.Activities), Activity{Kind: "pvp", ID: "other"})
 	cases["conflict"] = conflict
 	var want map[string][]string
 	raw, err := os.ReadFile("testdata/catalog_exception_snapshots.json")

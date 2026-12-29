@@ -70,7 +70,7 @@ func setupFacilitySleepGuardTestWithError(t *testing.T, sleepStatus home.SleepSt
 		&stubShopService{},
 		apihttp.WithHome(mockHome),
 		apihttp.WithBank(&stubBankService{}),
-		apihttp.WithPlayerContext(contexttest.NewService(readers, readers, timertest.NewMemoryService(), apihttp.StandingIn("town", func() []string {
+		apihttp.WithPlayerContext(contexttest.NewService(readers, timertest.NewMemoryService(), apihttp.StandingIn("town", func() []string {
 			ids := make([]string, len(facilitySleepGuardCases))
 			for i, tc := range facilitySleepGuardCases {
 				ids[i] = tc.name

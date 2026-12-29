@@ -50,7 +50,6 @@ func newMatchRoomView(room *playercontext.MatchRoom, viewerID string) *MatchRoom
 
 var activitySceneTitles = map[string]string{
 	"sleep":             "休息中",
-	"scheduled":         "実行待ち",
 	"party":             "パーティー",
 	"adventure":         "冒険",
 	"pvp":               "対戦部屋",

@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/core/character"
-	"github.com/witchcraze/party2re/internal/core/scheduling"
 )
 
 func healthySnapshot() Snapshot {
@@ -28,10 +27,6 @@ func TestGates_BoundariesAndFlags(t *testing.T) {
 		{"fatigue above 100", FatigueGate{}, GateFatigueCheck, func(s *Snapshot) { s.Character.Tired = 101 }},
 		{"sleep", SleepGate{}, GateSleepCheck, func(s *Snapshot) { s.Sleeping = true }},
 		{"sleep timer", SleepGate{}, GateSleepCheck, func(s *Snapshot) { s.SleepRemaining = time.Second }},
-		{"pending", CooldownGate{}, GateCooldownCheck, func(s *Snapshot) { s.OngoingActions = []scheduling.ScheduledAction{{State: scheduling.StatePending}} }},
-		{"processing", CooldownGate{}, GateCooldownCheck, func(s *Snapshot) {
-			s.OngoingActions = []scheduling.ScheduledAction{{State: scheduling.StateProcessing}}
-		}},
 		{"scene without the action", LocationGate{}, GateLocationCheck, func(s *Snapshot) { s.SceneActions = []string{"other"} }},
 		{"scene without actions", LocationGate{}, GateLocationCheck, func(s *Snapshot) { s.SceneActions = []string{} }},
 	} {
@@ -55,13 +50,6 @@ func TestGates_BoundariesAndFlags(t *testing.T) {
 	belowLimit.Character.Tired = 99
 	if !((FatigueGate{}).Allows(ActionDefinition{RequiredGates: GateFatigueCheck}, &belowLimit)) {
 		t.Error("fatigue 99 must be allowed")
-	}
-	for _, terminal := range []scheduling.State{scheduling.StateCompleted, scheduling.StateFailed} {
-		state := healthy
-		state.OngoingActions = []scheduling.ScheduledAction{{State: terminal}}
-		if !((CooldownGate{}).Allows(ActionDefinition{RequiredGates: GateCooldownCheck}, &state)) {
-			t.Errorf("terminal state %s blocked an action", terminal)
-		}
 	}
 }
 
@@ -102,12 +90,6 @@ func TestEvaluate_RecoveryAndCatalogOrder(t *testing.T) {
 		{"sleeping", func(s *Snapshot) { s.Sleeping = true; s.SleepRemaining = time.Minute }, []string{"rescue_request", "presence_enter", "presence_refresh"}},
 		{"wakeable", func(s *Snapshot) { s.Sleeping = true; s.CanWake = true }, []string{"home_wake", "rescue_request", "presence_enter", "presence_refresh"}},
 		{"sleep timer only", func(s *Snapshot) { s.SleepRemaining = time.Minute }, []string{"rescue_request", "presence_enter", "presence_refresh"}},
-		{"overdue pending", func(s *Snapshot) {
-			s.OngoingActions = []scheduling.ScheduledAction{{State: scheduling.StatePending, ExecuteAt: time.Now().Add(-time.Hour)}}
-		}, []string{"rescue_request", "presence_enter", "presence_refresh"}},
-		{"processing", func(s *Snapshot) {
-			s.OngoingActions = []scheduling.ScheduledAction{{State: scheduling.StateProcessing}}
-		}, []string{"rescue_request", "presence_enter", "presence_refresh"}},
 		{"scene actions", func(s *Snapshot) { s.SceneActions = []string{"scene_back", "bank_deposit"} }, []string{"scene_back", "bank_deposit", "player_inspect", "rescue_request", "presence_enter", "presence_refresh"}},
 		{"all constraints", func(s *Snapshot) {
 			s.Character.Stats.HP = 0
@@ -173,7 +155,7 @@ func (g recordingGate) Allows(_ ActionDefinition, _ *Snapshot) bool {
 }
 
 func TestEvaluation_OrderAndShortCircuit(t *testing.T) {
-	wantOrder := []Evaluator{DeadGate{}, FatigueGate{}, SleepGate{}, CooldownGate{}, LocationGate{}}
+	wantOrder := []Evaluator{DeadGate{}, FatigueGate{}, SleepGate{}, LocationGate{}}
 	if !reflect.DeepEqual(defaultEvaluators(), wantOrder) {
 		t.Fatal("default gate order changed")
 	}
@@ -250,19 +232,12 @@ func TestEvaluate_LivingVsDeadCombatContrast(t *testing.T) {
 		})
 	}
 
-	// When dead, SleepGate and CooldownGate must still be enforced
+	// When dead, SleepGate must still be enforced
 	deadAsleep := dead
 	deadAsleep.Sleeping = true
 	deadAsleep.SleepRemaining = time.Minute
 	gotDeadAsleep := Evaluate(deadAsleep)
 	if !reflect.DeepEqual(gotDeadAsleep, []string{"rescue_request", "presence_enter", "presence_refresh"}) {
 		t.Errorf("dead and sleeping character should only have rescue_request, got %v", gotDeadAsleep)
-	}
-
-	deadPending := dead
-	deadPending.OngoingActions = []scheduling.ScheduledAction{{State: scheduling.StatePending}}
-	gotDeadPending := Evaluate(deadPending)
-	if !reflect.DeepEqual(gotDeadPending, []string{"rescue_request", "presence_enter", "presence_refresh"}) {
-		t.Errorf("dead character with pending action should only have rescue_request, got %v", gotDeadPending)
 	}
 }

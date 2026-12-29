@@ -57,10 +57,8 @@ type EnglishLabelled<K extends EnglishKey> = K;
 export type InputLabels = Labelled<`param.${InputNames<ActionInputs>}` | ChoiceKeys<ActionInputs>>;
 export type ActionLabels = EnglishLabelled<`action.${ActionID}`>;
 
-// GET-only retries for work past its deadline; afterwards the manual Reload remains.
 // The original's 更新 choices in seconds; 0 is なし, its default.
 const refreshChoices = [0, 10, 15, 20, 30, 60, 90];
-const overdueDelays = [5, 10, 30, 60];
 // The original forms' order (＠パーティー, then ＠operation>target); other inputs follow in schema order.
 const fieldOrder = ["name", "stage_id", "stage", "speed", "operation", "target_id", "input"];
 // One command identity per submission; the browser never resends one.
@@ -75,7 +73,6 @@ let held = false; // the account is signing out; background reads wait
 let missed = false; // a deadline read came due while held
 let ended = false; // a read found the session ended while held; the logout's own result decides whether that is reported
 let notice: Notice[] = [];
-let overdueAttempt = 0;
 let refreshEvery = 0; // the chosen 更新 interval in seconds
 let refreshAt = 0; // when the next automatic GET is due; each new context restarts it, as a page load did
 let poll: ReturnType<typeof setTimeout> | undefined;
@@ -114,15 +111,12 @@ function accept(next: Context): void {
   schedule();
 }
 
-/** Reads by GET at the next deadline or the action wait's end, then retries overdue work a bounded number of times. Sleep waits for an explicit Wake. */
+/** Reads by GET at the sleep deadline or the action wait's end. Sleep waits for an explicit Wake. */
 function schedule(): void {
   clearTimeout(poll);
-  const work = context!.ongoing_actions;
-  const delays = work.filter((a) => !a.is_ready).map((a) => a.remaining_seconds + 1);
+  const delays = context!.ongoing_actions.filter((a) => !a.is_ready).map((a) => a.remaining_seconds + 1);
   // The action wait hides gated commands; its end is read like any deadline.
   if (context!.character.action_wait_ms > 0) delays.push(context!.character.action_wait_ms / 1000 + 0.1);
-  if (!work.some((a) => a.is_ready && a.id !== "sleep")) overdueAttempt = 0;
-  else if (overdueAttempt < overdueDelays.length) delays.push(overdueDelays[overdueAttempt++]!);
   if (delays.length) poll = setTimeout(due, Math.min(...delays) * 1000);
 }
 
@@ -452,7 +446,6 @@ export function closePlay(): void {
   characterId = context = drawn = offered = outcome = undefined;
   busy = held = missed = ended = false;
   notice = [];
-  overdueAttempt = 0;
   refreshEvery = 0;
   byId<HTMLSelectElement>("play-refresh").value = "0";
   told = shownPlace = undefined;
@@ -546,8 +539,7 @@ function renderTimers(): void {
   gauge.value = gauge.max - Math.min(wait, gauge.max);
   const rows = [element("li", wait > 0 ? t(language, "play.waitFor", { seconds: wait }) : t(language, "play.ready"))];
   for (const work of context.ongoing_actions) {
-    const fallback = work.label === translate("ja", "ongoing.pending", "") ? t(language, "ongoing.pending") : work.label;
-    const label = translate(language, `ongoing.${work.action_type}`, fallback);
+    const label = translate(language, `ongoing.${work.action_type}`, work.label);
     const seconds = work.is_ready ? 0 : left(work.remaining_seconds);
     rows.push(element("li", seconds > 0 ? t(language, "play.timer", { label, seconds }) : t(language, "play.due", { label })));
   }
@@ -1003,7 +995,7 @@ const isAside = (a: Action) => asides.includes(a.action) || (a.action === "scene
 const moves = ["scene_back", "scene_enter", "scene_home"];
 
 /** Battle and Casino rooms replace the original's basic commands, for a spectator too; a sleeper keeps the logout button. */
-const mayLeave = ({ kind, location_id }: Context["scene"]) => location_id !== "spectate" && (kind !== "activity" || ["sleep", "scheduled"].includes(location_id));
+const mayLeave = ({ kind, location_id }: Context["scene"]) => location_id !== "spectate" && (kind !== "activity" || location_id === "sleep");
 
 /** The control drawn earlier, with what the player filled in, unless what it is drawn from changed. */
 function keep(key: string, from: unknown, build: () => HTMLElement | undefined): HTMLElement | undefined {

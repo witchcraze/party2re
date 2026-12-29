@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/core/character"
-	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
@@ -161,17 +160,11 @@ func (waitChars) FindByID(_ context.Context, id string) (character.Character, er
 	return character.Character{ID: id, PlayerID: "p", Stats: character.Stats{HP: 10}, Money: 10}, nil
 }
 
-type waitActions struct{}
-
-func (waitActions) FindPendingByActorID(context.Context, string) ([]scheduling.ScheduledAction, error) {
-	return nil, nil
-}
-
 func TestQueryReadsAndClaimsActionWait(t *testing.T) {
 	ctx := context.Background()
 	timers := &waitTimers{remaining: map[string]time.Duration{timer.CategoryActionWait: 3 * time.Second}}
 
-	disabled := newTestService(waitChars{}, waitActions{}, timers, inTown(), WithActionWait(timers, 0))
+	disabled := newTestService(waitChars{}, timers, inTown(), WithActionWait(timers, 0))
 	if r, err := disabled.Query(ctx, "c", "p"); err != nil || r.Snapshot.ActionWait != 0 {
 		t.Fatalf("disabled wait must not be read: %v %v", r.Snapshot.ActionWait, err)
 	}
@@ -179,7 +172,7 @@ func TestQueryReadsAndClaimsActionWait(t *testing.T) {
 		t.Fatalf("disabled wait must not be written: %v %v %v", ok, err, timers.claims)
 	}
 
-	enabled := newTestService(waitChars{}, waitActions{}, timers, WithNavigation(&navigationStore{}, SceneDefinition{ID: LocationTown, Actions: []string{"home_notice_ack", "place_say"}}), WithActionWait(timers, DefaultActionWait))
+	enabled := newTestService(waitChars{}, timers, WithNavigation(&navigationStore{}, SceneDefinition{ID: LocationTown, Actions: []string{"home_notice_ack", "place_say"}}), WithActionWait(timers, DefaultActionWait))
 	r, err := enabled.Query(ctx, "c", "p")
 	if err != nil || r.Snapshot.ActionWait != 3*time.Second || !slices.Equal(r.AvailableActions, []string{"home_notice_ack", "place_say", "rescue_request", "presence_enter", "presence_refresh"}) {
 		t.Fatalf("enabled read: %v %v %v", r.Snapshot.ActionWait, r.AvailableActions, err)
@@ -222,7 +215,7 @@ func TestQueryReadsAndClaimsActionWait(t *testing.T) {
 func TestActionWaitExpiresWithTimer(t *testing.T) {
 	ctx := context.Background()
 	timers := timertest.NewMemoryService()
-	s := newTestService(waitChars{}, waitActions{}, timers, inTown(), WithActionWait(timers, 300*time.Millisecond))
+	s := newTestService(waitChars{}, timers, inTown(), WithActionWait(timers, 300*time.Millisecond))
 	if _, ok, err := s.ClaimActionWait(ctx, "c", 0); err != nil || !ok {
 		t.Fatal(ok, err)
 	}
@@ -245,7 +238,7 @@ func TestConcurrentActionWaitClaimsAdmitOne(t *testing.T) {
 				t.Errorf("cleanup ReleaseLock action_wait %s: %v", charID, err)
 			}
 		})
-		s := newTestService(waitChars{}, waitActions{}, timers, inTown(), WithActionWait(timers, time.Minute))
+		s := newTestService(waitChars{}, timers, inTown(), WithActionWait(timers, time.Minute))
 		var wins atomic.Int32
 		fns := make([]func() error, 20)
 		for i := range fns {

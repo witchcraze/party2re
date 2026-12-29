@@ -91,7 +91,7 @@ func storeSceneRouter(t *testing.T, service *storeSceneService, selection player
 				return service.stores[target].CharacterID == actor, nil
 			}})
 	}
-	pc := contexttest.NewService(f, f, timertest.NewMemoryService(), testNavigation(nav, scenes...))
+	pc := contexttest.NewService(f, timertest.NewMemoryService(), testNavigation(nav, scenes...))
 	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, append([]Option{WithPlayerContext(pc), WithStore(service), WithDepot(storedDepot{items: storedRows()}), WithHome(districtHomes{f, service})}, options...)...)
 	if err != nil {
 		t.Fatal(err)

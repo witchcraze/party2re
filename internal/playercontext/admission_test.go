@@ -30,7 +30,7 @@ func TestAdmitCommandPrecedenceAndGuards(t *testing.T) {
 	t.Run("unknown action fails before wait or sleep checks", func(t *testing.T) {
 		sleepCalls := 0
 		timers := timertest.NewMemoryService()
-		s := newTestService(waitChars{}, waitActions{}, timers, inTown(),
+		s := newTestService(waitChars{}, timers, inTown(),
 			WithActionWait(timers, DefaultActionWait),
 			WithSleepStatus(func(context.Context, string) (SleepStatus, error) {
 				sleepCalls++
@@ -50,7 +50,7 @@ func TestAdmitCommandPrecedenceAndGuards(t *testing.T) {
 	t.Run("action wait precedes availability, bound selection and sleep", func(t *testing.T) {
 		sleepCalls := 0
 		timers := timertest.NewMemoryService()
-		s := newTestService(waitChars{}, waitActions{}, timers, inTown(),
+		s := newTestService(waitChars{}, timers, inTown(),
 			WithActionWait(timers, DefaultActionWait),
 			WithSleepStatus(func(context.Context, string) (SleepStatus, error) {
 				sleepCalls++
@@ -73,7 +73,7 @@ func TestAdmitCommandPrecedenceAndGuards(t *testing.T) {
 	t.Run("unavailable action precedes bound selection and sleep", func(t *testing.T) {
 		sleepCalls := 0
 		timers := timertest.NewMemoryService()
-		s := newTestService(waitChars{}, waitActions{}, timers, inTown(),
+		s := newTestService(waitChars{}, timers, inTown(),
 			WithActionWait(timers, DefaultActionWait),
 			WithSleepStatus(func(context.Context, string) (SleepStatus, error) {
 				sleepCalls++
@@ -98,7 +98,7 @@ func TestAdmitCommandPrecedenceAndGuards(t *testing.T) {
 	t.Run("bound selection mismatch precedes sleep and claims no wait", func(t *testing.T) {
 		sleepCalls := 0
 		timers := timertest.NewMemoryService()
-		s := newTestService(waitChars{}, waitActions{}, timers, inTown(),
+		s := newTestService(waitChars{}, timers, inTown(),
 			WithActionWait(timers, DefaultActionWait),
 			WithSleepStatus(func(context.Context, string) (SleepStatus, error) {
 				sleepCalls++
@@ -136,7 +136,7 @@ func TestAdmitCommandPrecedenceAndGuards(t *testing.T) {
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				timers := timertest.NewMemoryService()
-				s := newTestService(waitChars{}, waitActions{}, timers, inTown(),
+				s := newTestService(waitChars{}, timers, inTown(),
 					WithActionWait(timers, DefaultActionWait),
 					WithSleepStatus(func(context.Context, string) (SleepStatus, error) { return tc.status, tc.readErr }),
 				)
@@ -171,7 +171,7 @@ func TestAdmitCommandPrecedenceAndGuards(t *testing.T) {
 	t.Run("early wake and rescue bypass sleep and wait, while awake wake is rejected", func(t *testing.T) {
 		timers := timertest.NewMemoryService()
 		sleepCalls := 0
-		s := newTestService(waitChars{}, waitActions{}, timers, inTown(),
+		s := newTestService(waitChars{}, timers, inTown(),
 			WithActionWait(timers, DefaultActionWait),
 			WithSleepStatus(func(context.Context, string) (SleepStatus, error) {
 				sleepCalls++
@@ -234,7 +234,7 @@ func TestAdmitCommandClaimReleaseAndOutcomes(t *testing.T) {
 
 	t.Run("failed atomic claim maps to AdmissionActionWait and store error propagates", func(t *testing.T) {
 		wt := &waitTimers{held: true}
-		s := newTestService(waitChars{}, waitActions{}, wt, inTown(), WithActionWait(wt, DefaultActionWait))
+		s := newTestService(waitChars{}, wt, inTown(), WithActionWait(wt, DefaultActionWait))
 		req := CommandAdmissionRequest{
 			Action: "bank_deposit",
 			Current: Result{
@@ -350,7 +350,7 @@ func TestAdmitCommandClaimReleaseAndOutcomes(t *testing.T) {
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				timers := timertest.NewMemoryService()
-				s := newTestService(waitChars{}, waitActions{}, timers, inTown(), WithActionWait(timers, DefaultActionWait))
+				s := newTestService(waitChars{}, timers, inTown(), WithActionWait(timers, DefaultActionWait))
 				adm, err := s.AdmitCommand(ctx, CommandAdmissionRequest{
 					Action:        tc.action,
 					LoggedInspect: tc.logged,
@@ -392,7 +392,7 @@ func TestAdmitCommandClaimReleaseAndOutcomes(t *testing.T) {
 
 	t.Run("activity pacing replaces default wait duration", func(t *testing.T) {
 		wt := &waitTimers{}
-		s := newTestService(waitChars{}, waitActions{}, wt, inTown(), WithActionWait(wt, DefaultActionWait))
+		s := newTestService(waitChars{}, wt, inTown(), WithActionWait(wt, DefaultActionWait))
 		adm, err := s.AdmitCommand(ctx, CommandAdmissionRequest{
 			Action: "casino_room_action",
 			Current: Result{
@@ -427,7 +427,7 @@ func TestAdmitCommandTokenOwnershipAndConcurrentClaims(t *testing.T) {
 					t.Errorf("cleanup %s: %v", charID, err)
 				}
 			})
-			s := newTestService(waitChars{}, waitActions{}, timers, inTown(), WithActionWait(timers, time.Minute))
+			s := newTestService(waitChars{}, timers, inTown(), WithActionWait(timers, time.Minute))
 			req := CommandAdmissionRequest{
 				Action: "bank_deposit",
 				Current: Result{
@@ -460,7 +460,7 @@ func TestAdmitCommandTokenOwnershipAndConcurrentClaims(t *testing.T) {
 					t.Errorf("cleanup %s: %v", charID, err)
 				}
 			})
-			s := newTestService(waitChars{}, waitActions{}, timers, inTown(), WithActionWait(timers, time.Minute))
+			s := newTestService(waitChars{}, timers, inTown(), WithActionWait(timers, time.Minute))
 			req := CommandAdmissionRequest{
 				Action: "bank_deposit",
 				Current: Result{

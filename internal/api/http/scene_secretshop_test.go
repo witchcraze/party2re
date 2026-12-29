@@ -11,9 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
-	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/secretshop"
 	"github.com/witchcraze/party2re/internal/shop"
@@ -60,7 +58,7 @@ func secretShopSceneRouterWith(t *testing.T, handlerOptions []Option, options ..
 	f := newSecretShopGatewayFixture(t)
 	store := &gatewayNavigationStore{}
 	reads := &secretShopSceneService{SecretShopService: f}
-	pc := contexttest.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), testNavigation(store,
+	pc := contexttest.NewService(f.gatewayFixture, timertest.NewMemoryService(), testNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true},
 		playercontext.SceneDefinition{ID: "shop_item", Parent: "town"},
 		playercontext.SceneDefinition{ID: "secretshop", Parent: "shop_item", ParentOnly: true, SubjectKind: "item", Pageable: true, CanEnter: playercontext.ByCharacter(secretshop.CheckEligibility),
@@ -328,7 +326,7 @@ func TestSecretShopSceneOwnershipContextAndActivityPrecedence(t *testing.T) {
 			t.Fatalf("unauthorized reads: %d %s", w.Code, w.Body.String())
 		}
 	}
-	for _, kind := range []string{"sleep", "work", "party", "gvg"} {
+	for _, kind := range []string{"sleep", "party", "gvg"} {
 		t.Run(kind, func(t *testing.T) {
 			f, store, reads, router := secretShopSceneRouter(t, playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 				if kind == "party" || kind == "gvg" {
@@ -338,9 +336,6 @@ func TestSecretShopSceneOwnershipContextAndActivityPrecedence(t *testing.T) {
 			}))
 			if kind == "sleep" {
 				f.char.PendingWake = true
-			}
-			if kind == "work" {
-				f.actions = []scheduling.ScheduledAction{{ID: "work", ActorID: "hero", State: scheduling.StateProcessing, ExecuteAt: time.Now().Add(time.Hour)}}
 			}
 			store.selection.Destination, f.helperErr = "secretshop", errors.New("must skip ordinary reads")
 			if status, observed := navigationGET(t, router); status != 200 || observed.Scene.Kind != "activity" || reads.reads != 0 || store.writes != 0 || f.writes != 0 {

@@ -277,7 +277,7 @@ func TestPrivateNPCTalkReleasesActionWait(t *testing.T) {
 		}
 		f.viewService.SetHomePetReader(f)
 		store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "home"}}
-		pc := contexttest.NewService(f.homeGatewayFixture, f.gatewayFixture, f.timers,
+		pc := contexttest.NewService(f.homeGatewayFixture, f.timers,
 			testNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{
 				ID: "home", Parent: "town", SubjectKind: "home",
 				SubjectAvailable: func(context.Context, string, string) (bool, error) { return true, nil },
@@ -315,7 +315,7 @@ func TestPrivateNPCTalkReleasesActionWait(t *testing.T) {
 		f := &guildFixture{gatewayFixture: newGatewayFixture(t), g: guild.Guild{ID: "g1", Name: "銀の盾", LeaderCharacterID: "boss", Color: "#33CCFF", Notice: "集合"}, member: true, role: guild.RoleMember}
 		timers := timertest.NewMemoryService()
 		store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "guild"}}
-		pc := contexttest.NewService(f.gatewayFixture, f.gatewayFixture, timers,
+		pc := contexttest.NewService(f.gatewayFixture, timers,
 			testNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "guild", Parent: "town"}),
 			playercontext.WithActionWait(timers, playercontext.DefaultActionWait))
 		h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},

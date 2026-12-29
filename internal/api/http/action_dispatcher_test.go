@@ -17,7 +17,6 @@ import (
 	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
-	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/logging"
@@ -37,12 +36,11 @@ type gatewayFixture struct {
 	char                                             corecharacter.Character
 	queryCalls, profileCalls, executions, sleepCalls int
 	characterCalls                                   int
-	queryErr, profileErr, executionErr, sleepErr     error
+	profileErr, executionErr, sleepErr               error
 	queryOwner                                       string
 	profileOwner                                     string
 	bio                                              map[string]string
 	characterErr                                     error
-	actions                                          []scheduling.ScheduledAction
 	sleep                                            home.SleepStatus
 	afterExecute                                     func()
 	lastReason                                       string
@@ -146,14 +144,6 @@ func (f *gatewayFixture) FindByID(ctx context.Context, id string) (corecharacter
 	return c, ctx.Err()
 }
 
-func (f *gatewayFixture) FindPendingByActorID(ctx context.Context, id string) ([]scheduling.ScheduledAction, error) {
-	f.checkContext(ctx)
-	if id != f.char.ID {
-		f.t.Fatal("wrong query actor")
-	}
-	return f.actions, f.queryErr
-}
-
 func (f *gatewayFixture) GetSleepStatus(ctx context.Context, id string) (home.SleepStatus, error) {
 	f.checkContext(ctx)
 	f.sleepCalls++
@@ -220,7 +210,7 @@ func (f *gatewayFixture) router(action string, timers playercontext.TimerReader,
 	default:
 		command = withActionCommand(action, func(ctx context.Context, id string, p struct{}) (any, error) { return f.execute(ctx, id, 0) }, gatewayRejection)
 	}
-	opts := []Option{WithPlayerContext(contexttest.NewService(f, f, gatewayTimers{TimerReader: timers, check: f.checkContext}, StandingIn("town", action), WithTestSleepStatus(f))), command, func(h *Handler) { h.homes = f }}
+	opts := []Option{WithPlayerContext(contexttest.NewService(f, gatewayTimers{TimerReader: timers, check: f.checkContext}, StandingIn("town", action), WithTestSleepStatus(f))), command, func(h *Handler) { h.homes = f }}
 	opts = append(opts, options...)
 	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, opts...)
 	if err != nil {
@@ -368,7 +358,6 @@ func TestActionGatewayTextSafety(t *testing.T) {
 			if err := timers.SetLock(context.Background(), timer.CategorySleep, "hero", time.Hour); err != nil {
 				t.Fatal(err)
 			}
-			f.actions = []scheduling.ScheduledAction{{ID: "work", State: scheduling.StatePending}}
 			f.sleepErr = errors.New("shared sleep guard must be bypassed")
 			status, got := gatewayRequest(t, f.router("rescue_request", timers), "hero", "session", "application/json", `{"action":"rescue_request","params":{"reason":`+tc.reason+`}}`, nil)
 			if tc.ok {
@@ -402,7 +391,7 @@ func TestActionGatewayOutcomeAndRefresh(t *testing.T) {
 					}
 					switch failure {
 					case "query":
-						f.queryErr = errors.New("secret store failure")
+						f.characterErr = errors.New("secret store failure")
 					case "profile":
 						f.profileErr = errors.New("secret profile failure")
 					case "owner":
@@ -538,7 +527,7 @@ func TestActionGatewayUnknownAction(t *testing.T) {
 }
 
 func TestActionGatewayPreflightFailure(t *testing.T) {
-	for _, failure := range []string{"character", "scheduled", "sleep timer", "shared sleep guard", "owner", "cancellation"} {
+	for _, failure := range []string{"character", "sleep timer", "shared sleep guard", "owner", "cancellation"} {
 		t.Run(failure, func(t *testing.T) {
 			f := newGatewayFixture(t)
 			timers := gatewayTimers{TimerReader: timertest.NewMemoryService()}
@@ -547,8 +536,6 @@ func TestActionGatewayPreflightFailure(t *testing.T) {
 			switch failure {
 			case "character":
 				f.characterErr = errors.New("secret character store")
-			case "scheduled":
-				f.queryErr = errors.New("secret scheduled store")
 			case "sleep timer":
 				timers.durationErr = errors.New("secret sleep store")
 			case "shared sleep guard":
@@ -576,16 +563,12 @@ func TestActionGatewayPreflightFailure(t *testing.T) {
 }
 
 func TestActionGatewayEntryExclusionAndSharedGuard(t *testing.T) {
-	for _, condition := range []string{"pending", "overdue processing", "sleeping", "pending wake", "shared sleeping", "shared pending wake"} {
+	for _, condition := range []string{"sleeping", "pending wake", "shared sleeping", "shared pending wake"} {
 		for _, refreshFails := range []bool{false, true} {
 			t.Run(condition+map[bool]string{false: " refresh", true: " failed refresh"}[refreshFails], func(t *testing.T) {
 				f := newGatewayFixture(t)
 				timers := timertest.NewMemoryService()
 				switch condition {
-				case "pending":
-					f.actions = []scheduling.ScheduledAction{{ID: "work", State: scheduling.StatePending, ExecuteAt: time.Now().Add(time.Hour)}}
-				case "overdue processing":
-					f.actions = []scheduling.ScheduledAction{{ID: "work", State: scheduling.StateProcessing, ExecuteAt: time.Now().Add(-time.Hour)}}
 				case "sleeping":
 					if err := timers.SetLock(context.Background(), timer.CategorySleep, "hero", time.Hour); err != nil {
 						t.Fatal(err)
@@ -646,7 +629,6 @@ func TestActionGatewayNoInputAndRecoveryExceptions(t *testing.T) {
 					if err := timers.SetLock(context.Background(), timer.CategorySleep, "hero", time.Hour); err != nil {
 						t.Fatal(err)
 					}
-					f.actions = []scheduling.ScheduledAction{{ID: "work", State: scheduling.StatePending}}
 				}
 				if action != "home_sleep" {
 					f.sleepErr = errors.New("shared sleep guard must be bypassed")
@@ -742,7 +724,7 @@ func TestActionGatewayContextRefreshFailureLogsCause(t *testing.T) {
 				causeErr := errors.New("refresh read failed: Duplicate entry 'fixture-secret-value'")
 				f.afterExecute = func() {
 					if stage == "query" {
-						f.queryErr = causeErr
+						f.characterErr = causeErr
 					} else {
 						f.profileErr = causeErr
 					}
@@ -780,7 +762,7 @@ func TestActionGatewayContextRefreshFailureLogsCause(t *testing.T) {
 				}
 				wantCause := tc.cause
 				if stage == "query" {
-					wantCause = "load context scheduled actions: " + tc.cause
+					wantCause = "load context character: " + tc.cause
 				}
 				if record.Level != "ERROR" || record.Operation != "http.action.context_refresh" || record.Action != "bank_deposit" || record.CharacterID != "hero" || record.Error == "" || record.Cause != wantCause {
 					t.Fatalf("got log %+v, want cause %q", record, wantCause)

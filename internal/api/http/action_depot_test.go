@@ -14,7 +14,6 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/item"
-	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/playercontext"
@@ -68,7 +67,7 @@ func depotExpansionRouter(t *testing.T) (*depotExpansionFixture, *gatewayNavigat
 	f := &depotExpansionFixture{gatewayFixture: newGatewayFixture(t), dep: depot.Depot{CharacterID: "hero", Capacity: 10, ExDepot: 1, Items: []item.Instance{{ID: "held", DefinitionID: "weapon-01", Quantity: 2, EnhancementLevel: 6}}}}
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "depot"}}
 	timers := timertest.NewMemoryService()
-	pc := contexttest.NewService(f.gatewayFixture, f.gatewayFixture, timers, WithTestSleepStatus(f.gatewayFixture), testNavigation(store,
+	pc := contexttest.NewService(f.gatewayFixture, timers, WithTestSleepStatus(f.gatewayFixture), testNavigation(store,
 		playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "depot", Parent: "town", Pageable: true}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}))
 	opts := []Option{WithDepot(f), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, opts...)
@@ -92,7 +91,7 @@ func TestDepotExpansionGatewayOutcomeAndGETRecovery(t *testing.T) {
 					f.afterExecute = func() {
 						switch failure {
 						case "query":
-							f.queryErr = errors.New("private query")
+							f.characterErr = errors.New("private query")
 						case "profile":
 							f.profileErr = errors.New("private profile")
 						case "depot":
@@ -119,7 +118,7 @@ func TestDepotExpansionGatewayOutcomeAndGETRecovery(t *testing.T) {
 					} else {
 						assertLoopRefreshFailure(t, got)
 					}
-					f.queryErr, f.profileErr, f.readErr, f.expectedContext = nil, nil, nil, nil
+					f.characterErr, f.profileErr, f.readErr, f.expectedContext = nil, nil, nil, nil
 					status, observation := navigationGET(t, router)
 					if status != 200 || f.executions != 1 || store.writes != 0 {
 						t.Fatalf("GET replayed: %d %+v", status, observation)
@@ -185,7 +184,7 @@ func TestDepotExpansionGatewayGuards(t *testing.T) {
 		{"anonymous", "hero", "", 401, nil}, {"foreign", "other", "session", 403, nil}, {"missing", "missing", "session", 404, nil},
 		{"snapshot owner", "hero", "session", 403, func(f *depotExpansionFixture, _ *gatewayNavigationStore, _ timer.Service) { f.queryOwner = "other" }},
 		{"query", "hero", "session", 500, func(f *depotExpansionFixture, _ *gatewayNavigationStore, _ timer.Service) {
-			f.queryErr = errors.New("read failed")
+			f.characterErr = errors.New("read failed")
 		}},
 		{"wrong location", "hero", "session", 409, func(_ *depotExpansionFixture, s *gatewayNavigationStore, _ timer.Service) {
 			s.selection.Destination = "bank"
@@ -195,9 +194,6 @@ func TestDepotExpansionGatewayGuards(t *testing.T) {
 			if err := timerService.SetLock(context.Background(), timer.CategorySleep, "hero", time.Hour); err != nil {
 				t.Fatal(err)
 			}
-		}},
-		{"unfinished", "hero", "session", 409, func(f *depotExpansionFixture, _ *gatewayNavigationStore, _ timer.Service) {
-			f.actions = []scheduling.ScheduledAction{{ID: "work", ActorID: "hero", State: scheduling.StateProcessing, ActionType: "training", ExecuteAt: time.Now().Add(-time.Hour)}}
 		}},
 		{"sleep read", "hero", "session", 500, func(f *depotExpansionFixture, _ *gatewayNavigationStore, _ timer.Service) {
 			f.sleepErr = errors.New("sleep failed")

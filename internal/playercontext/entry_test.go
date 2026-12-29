@@ -37,7 +37,7 @@ func newEntryFixture(t *testing.T) *entryFixture {
 	t.Helper()
 	f := &entryFixture{store: &navigationStore{}}
 	r := &queryReaders{character: character.Character{ID: "hero", PlayerID: "owner"}, ctx: context.Background()}
-	f.Service = newTestService(r, r, r, WithNavigation(f.store,
+	f.Service = newTestService(r, r, WithNavigation(f.store,
 		SceneDefinition{ID: "town"},
 		SceneDefinition{ID: "bank", Parent: "town"},
 		SceneDefinition{ID: "alchemy", Parent: "town"},

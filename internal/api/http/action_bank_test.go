@@ -13,7 +13,6 @@ import (
 	"github.com/witchcraze/party2re/internal/bank"
 	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
@@ -112,7 +111,7 @@ func (r bankGatewayRepository) Withdraw(ctx context.Context, actorID string, amo
 
 func (f *bankGatewayFixture) router(timers playercontext.TimerReader) http.Handler {
 	opts := []Option{
-		WithPlayerContext(contexttest.NewService(f.gatewayFixture, f.gatewayFixture, timers, StandingIn("town", allDefaultSceneActions("bank")...), WithTestSleepStatus(f.gatewayFixture))),
+		WithPlayerContext(contexttest.NewService(f.gatewayFixture, timers, StandingIn("town", allDefaultSceneActions("bank")...), WithTestSleepStatus(f.gatewayFixture))),
 		WithBank(f), func(h *Handler) { h.homes = f.gatewayFixture },
 	}
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, opts...)
@@ -162,7 +161,7 @@ func TestBankGatewaySuccessAndRefreshFailure(t *testing.T) {
 				f.expectedContext = context.WithValue(context.Background(), struct{}{}, "bank request")
 				f.afterExecute = func() {
 					if failure == "query" {
-						f.queryErr = errors.New("secret query store")
+						f.characterErr = errors.New("secret query store")
 					}
 					if failure == "profile" {
 						f.profileErr = errors.New("secret profile store")
@@ -233,7 +232,7 @@ func TestBankGatewayServiceValidation(t *testing.T) {
 				f.char.Deposit = tc.deposit
 				before := f.char
 				if refreshFails {
-					f.afterExecute = func() { f.queryErr = errors.New("secret store") }
+					f.afterExecute = func() { f.characterErr = errors.New("secret store") }
 				}
 				status, got := f.request(f.router(timertest.NewMemoryService()), tc.action, fmt.Sprintf(`{"amount":%d}`, tc.amount))
 				if status != 400 || f.char.Money != before.Money || f.char.Deposit != before.Deposit {
@@ -280,7 +279,7 @@ func TestBankGatewayInvalidParamsAndOwnership(t *testing.T) {
 
 func TestBankGatewayGuardsAndReadFailures(t *testing.T) {
 	for _, action := range []string{"bank_deposit", "bank_withdraw"} {
-		for _, condition := range []string{"sleep", "pending wake", "pending", "overdue pending", "overdue processing", "shared sleep", "shared wake", "character read", "scheduled read", "sleep read", "shared sleep read"} {
+		for _, condition := range []string{"sleep", "pending wake", "shared sleep", "shared wake", "character read", "sleep read", "shared sleep read"} {
 			t.Run(action+"/"+condition, func(t *testing.T) {
 				f := newBankGatewayFixture(t)
 				timers := timertest.NewMemoryService()
@@ -293,24 +292,12 @@ func TestBankGatewayGuardsAndReadFailures(t *testing.T) {
 					if err := timers.SetLock(context.Background(), timer.CategorySleep, "hero", time.Hour); err != nil {
 						t.Fatal(err)
 					}
-				case "pending", "overdue pending", "overdue processing":
-					a := scheduling.ScheduledAction{ID: "work", State: scheduling.StatePending, ExecuteAt: time.Now().Add(time.Hour)}
-					if condition != "pending" {
-						a.ExecuteAt = time.Now().Add(-time.Hour)
-					}
-					if condition == "overdue processing" {
-						a.State = scheduling.StateProcessing
-					}
-					f.actions = []scheduling.ScheduledAction{a}
 				case "shared sleep":
 					f.sleep.Sleeping = true
 				case "shared wake":
 					f.sleep.CanWake = true
 				case "character read":
 					f.characterErr = errors.New("secret character store")
-					want = 500
-				case "scheduled read":
-					f.queryErr = errors.New("secret scheduled store")
 					want = 500
 				case "sleep read":
 					reader.durationErr = errors.New("secret sleep store")
@@ -501,12 +488,6 @@ func (r *realBankRepoForBankTest) Withdraw(ctx context.Context, actorID string, 
 	return c, actual, refunded, nil
 }
 
-type emptyActionsReader struct{}
-
-func (emptyActionsReader) FindPendingByActorID(context.Context, string) ([]scheduling.ScheduledAction, error) {
-	return nil, nil
-}
-
 func TestBankGatewayRealCharacterServiceProfileReadFailure(t *testing.T) {
 	charRepo := &realCharRepoForBankTest{
 		chars: map[string]corecharacter.Character{
@@ -550,7 +531,7 @@ func TestBankGatewayRealCharacterServiceProfileReadFailure(t *testing.T) {
 		realCharService,
 		&struct{ AdventureService }{},
 		&struct{ ShopService }{},
-		WithPlayerContext(contexttest.NewService(charRepo, emptyActionsReader{}, timertest.NewMemoryService(), StandingIn("bank"))),
+		WithPlayerContext(contexttest.NewService(charRepo, timertest.NewMemoryService(), StandingIn("bank"))),
 		WithBank(bankService),
 	)
 	if err != nil {

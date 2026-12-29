@@ -13,7 +13,6 @@ import (
 
 	"github.com/witchcraze/party2re/internal/alchemy"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil/contexttest"
@@ -45,7 +44,7 @@ func (f *alchemyGatewayFixture) ViewRecipes(ctx context.Context, actor string) (
 
 func (f *alchemyGatewayFixture) router(t *testing.T, timers timer.Service, options ...Option) nethttp.Handler {
 	t.Helper()
-	pc := contexttest.NewService(f.gatewayFixture, f.gatewayFixture, timers, StandingIn("town", allDefaultSceneActions("alchemy")...), WithTestSleepStatus(f.gatewayFixture))
+	pc := contexttest.NewService(f.gatewayFixture, timers, StandingIn("town", allDefaultSceneActions("alchemy")...), WithTestSleepStatus(f.gatewayFixture))
 	opts := []Option{WithAlchemy(f), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, append(opts, options...)...)
 	if err != nil {
@@ -137,7 +136,7 @@ func TestAlchemyGatewayErrors(t *testing.T) {
 }
 
 func TestAlchemyGatewayGuardsAndDiscovery(t *testing.T) {
-	for _, condition := range []string{"anonymous", "foreign", "missing", "owner", "query", "sleep", "wake", "unfinished", "sleep read", "location"} {
+	for _, condition := range []string{"anonymous", "foreign", "missing", "owner", "query", "sleep", "wake", "sleep read", "location"} {
 		t.Run(condition, func(t *testing.T) {
 			f := &alchemyGatewayFixture{gatewayFixture: newGatewayFixture(t)}
 			timers := timertest.NewMemoryService()
@@ -153,19 +152,17 @@ func TestAlchemyGatewayGuardsAndDiscovery(t *testing.T) {
 			case "owner":
 				f.queryOwner, want = "other", 403
 			case "query":
-				f.queryErr, want = errors.New("read"), 500
+				f.characterErr, want = errors.New("read"), 500
 			case "sleep":
 				if err := timers.SetLock(context.Background(), timer.CategorySleep, "hero", time.Hour); err != nil {
 					t.Fatal(err)
 				}
 			case "wake":
 				f.char.PendingWake = true
-			case "unfinished":
-				f.actions = []scheduling.ScheduledAction{{ID: "work", ActorID: "hero", State: scheduling.StateProcessing, ActionType: "training"}}
 			case "sleep read":
 				f.sleepErr, want = errors.New("read"), 500
 			case "location":
-				options = append(options, WithPlayerContext(contexttest.NewService(f.gatewayFixture, f.gatewayFixture, timers, testNavigation(&gatewayNavigationStore{selection: playercontext.Selection{Destination: "bank"}}, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}))))
+				options = append(options, WithPlayerContext(contexttest.NewService(f.gatewayFixture, timers, testNavigation(&gatewayNavigationStore{selection: playercontext.Selection{Destination: "bank"}}, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}))))
 			}
 			status, got := gatewayRequest(t, f.router(t, timers, options...), path, token, "application/json", saleGatewayBody("alchemy_synthesize", alchemySynthesizeParams), nil)
 			if status != want || f.executions != 0 {

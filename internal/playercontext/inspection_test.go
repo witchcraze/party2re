@@ -41,7 +41,7 @@ func TestInspectLocation(t *testing.T) {
 			}
 			chars := &queryReaders{character: owner, ctx: ctx}
 			nav := &navigationStore{selection: tc.selection}
-			s := newTestService(chars, nil, nil, WithNavigation(nav,
+			s := newTestService(chars, nil, WithNavigation(nav,
 				SceneDefinition{ID: "town"},
 				SceneDefinition{ID: "bank", Parent: "town"},
 				SceneDefinition{ID: "casino", Parent: "town"},
@@ -90,7 +90,7 @@ func TestInspectLocationDeletedVisitedHomeOwner(t *testing.T) {
 		t.Run(dest, func(t *testing.T) {
 			chars := &queryReaders{character: character.Character{ID: "deleted-host"}, ctx: ctx, errAt: "character", err: character.ErrNotFound}
 			nav := &navigationStore{selection: Selection{Destination: dest, Subject: Subject{Kind: "home", ID: "deleted-host"}}}
-			s := newTestService(chars, nil, nil, WithNavigation(nav,
+			s := newTestService(chars, nil, WithNavigation(nav,
 				SceneDefinition{ID: "town"},
 				SceneDefinition{ID: "home", Parent: "town", SubjectKind: "home", SubjectAvailable: func(context.Context, string, string) (bool, error) {
 					t.Fatal("public inspection validated home admission")

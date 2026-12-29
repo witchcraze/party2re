@@ -265,7 +265,6 @@ func newCmbtServices(
 	// Each match run's entry gate omits its own lobby, which the first かいし hands off.
 	baseBusySources := []runhost.BusySource{
 		{Kind: "home", Busy: soc.home.HasActiveSleep},
-		{Kind: "scheduling", Busy: soc.sched.HasPendingByActorID},
 		{Kind: "gvg", Busy: gvgService.HasLiveRoom},
 		{Kind: "pvp", Busy: pvpService.HasLiveRoom},
 	}

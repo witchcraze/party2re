@@ -27,8 +27,6 @@ govern service authorization. Route schemas and security requirements are in
   `429`, maintenance `503`, and optional `X-RateLimit-*` response headers its
   route can emit so generated clients see them
   ([`TestOpenAPIMiddlewareResponses`](../../internal/api/http/openapi_contract_test.go)).
-- **Registration capacity.** Account registration returns `409` at capacity. See the
-  [approved capacity policy](../design/player-and-character.md#28-registration-population-limit--capacity-reconciliation-1105).
 
 The [Client / Agent Gateway](client-agent-api.md) owns interactive observation
 and commands, including [normal-run commands and recovery](client-agent-api.md#normal-run-commands-and-recovery).

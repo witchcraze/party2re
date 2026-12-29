@@ -16,7 +16,6 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
-	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil/contexttest"
@@ -72,7 +71,7 @@ func (f *blacksmithGatewayFixture) WithdrawWeapon(ctx context.Context, actor str
 
 func (f *blacksmithGatewayFixture) router(t *testing.T, timers timer.Service, options ...Option) http.Handler {
 	t.Helper()
-	pc := contexttest.NewService(f.gatewayFixture, f.gatewayFixture, timers, StandingIn("town", allDefaultSceneActions("blacksmith")...), WithTestSleepStatus(f.gatewayFixture),
+	pc := contexttest.NewService(f.gatewayFixture, timers, StandingIn("town", allDefaultSceneActions("blacksmith")...), WithTestSleepStatus(f.gatewayFixture),
 		playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return f.activities, nil }))
 	opts := []Option{WithBlacksmith(f), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, append(opts, options...)...)
@@ -124,7 +123,7 @@ func TestBlacksmithGatewayRejectsNameAliases(t *testing.T) {
 	f := newGatewayFixture(t)
 	log := &fakePlaceLog{}
 	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{},
-		WithBlacksmith(service), WithPlaceLog(log), WithPlayerContext(contexttest.NewService(f, f, timertest.NewMemoryService(), StandingIn("blacksmith"))),
+		WithBlacksmith(service), WithPlaceLog(log), WithPlayerContext(contexttest.NewService(f, timertest.NewMemoryService(), StandingIn("blacksmith"))),
 		func(h *Handler) { h.homes = f })
 	if err != nil {
 		t.Fatal(err)
@@ -258,7 +257,7 @@ func TestBlacksmithGatewayErrors(t *testing.T) {
 
 func TestBlacksmithGatewayGuardsAndDiscovery(t *testing.T) {
 	for _, input := range blacksmithInputs {
-		for _, condition := range []string{"anonymous", "foreign", "missing", "owner", "query", "sleep", "wake", "unfinished", "activity", "sleep read", "location"} {
+		for _, condition := range []string{"anonymous", "foreign", "missing", "owner", "query", "sleep", "wake", "activity", "sleep read", "location"} {
 			t.Run(input.action+condition, func(t *testing.T) {
 				f := &blacksmithGatewayFixture{gatewayFixture: newGatewayFixture(t)}
 				timers := timertest.NewMemoryService()
@@ -274,22 +273,20 @@ func TestBlacksmithGatewayGuardsAndDiscovery(t *testing.T) {
 				case "owner":
 					f.queryOwner, want = "other", 403
 				case "query":
-					f.queryErr, want = errors.New("read"), 500
+					f.characterErr, want = errors.New("read"), 500
 				case "sleep":
 					if err := timers.SetLock(context.Background(), timer.CategorySleep, "hero", time.Hour); err != nil {
 						t.Fatal(err)
 					}
 				case "wake":
 					f.char.PendingWake = true
-				case "unfinished":
-					f.actions = []scheduling.ScheduledAction{{ID: "work", ActorID: "hero", State: scheduling.StateProcessing, ActionType: "training"}}
 				case "activity":
 					f.activities = []playercontext.Activity{{Kind: "casino", ID: "room", Phase: "playing"}}
 				case "sleep read":
 					f.sleepErr, want = errors.New("read"), 500
 				case "location":
 					store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "bank"}}
-					options = append(options, WithPlayerContext(contexttest.NewService(f.gatewayFixture, f.gatewayFixture, timers, testNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}))))
+					options = append(options, WithPlayerContext(contexttest.NewService(f.gatewayFixture, timers, testNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}))))
 				}
 				status, got := gatewayRequest(t, f.router(t, timers, options...), path, token, "application/json", saleGatewayBody(input.action, input.params), nil)
 				if status != want || f.executions != 0 {

@@ -43,7 +43,7 @@ func exileGatewayRouter(t *testing.T, destination string, options ...Option) (*e
 	t.Helper()
 	f := &exileGatewayFixture{gatewayFixture: newGatewayFixture(t), vote: exile.VoteResult{Withdrawn: []exile.Petition{}, Petition: &exile.Petition{TargetName: "Bad", Votes: []exile.Vote{}}, Approvals: 2}}
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: destination}}
-	pc := contexttest.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), testNavigation(store,
+	pc := contexttest.NewService(f.gatewayFixture, timertest.NewMemoryService(), testNavigation(store,
 		playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "exile", Parent: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}))
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
 		append([]Option{WithExile(f), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}, options...)...)

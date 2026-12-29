@@ -4,7 +4,6 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/core/character"
-	"github.com/witchcraze/party2re/internal/core/scheduling"
 )
 
 // LocationTown is the initial observation scene; facility scenes are added later.
@@ -14,7 +13,6 @@ const LocationTown = "town"
 // Sleeping includes pending wake recovery after the sleep duration has elapsed.
 type Snapshot struct {
 	Character      character.Character
-	OngoingActions []scheduling.ScheduledAction
 	Sleeping       bool
 	CanWake        bool
 	SleepRemaining time.Duration
@@ -33,7 +31,7 @@ type Evaluator interface {
 }
 
 func defaultEvaluators() []Evaluator {
-	return []Evaluator{DeadGate{}, FatigueGate{}, SleepGate{}, CooldownGate{}, LocationGate{}}
+	return []Evaluator{DeadGate{}, FatigueGate{}, SleepGate{}, LocationGate{}}
 }
 
 // Evaluate returns eligible top-level ActionIDs in catalog order. Execution

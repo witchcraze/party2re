@@ -13,7 +13,7 @@ func TestNavigationQualificationAndSafeBack(t *testing.T) {
 	r := &queryReaders{character: character.Character{ID: "hero", PlayerID: "owner", JobLevel: 6}, ctx: context.Background()}
 	store := &navigationStore{}
 	reads := 0
-	s := newTestService(r, r, r, WithNavigation(store,
+	s := newTestService(r, r, WithNavigation(store,
 		SceneDefinition{ID: "town"},
 		SceneDefinition{ID: "qualified", Parent: "town", Pageable: true, SubjectKind: "item",
 			CanEnter:         ByCharacter(func(c character.Character) bool { return c.JobLevel >= 7 }),
@@ -60,7 +60,7 @@ func TestNavigationQualificationAndSafeBack(t *testing.T) {
 func TestParentOnlySceneIsEnteredOnlyFromItsParent(t *testing.T) {
 	r := &queryReaders{character: character.Character{ID: "hero", PlayerID: "owner", JobLevel: 15}, ctx: context.Background()}
 	store := &navigationStore{}
-	s := newTestService(r, r, r, WithNavigation(store, SceneDefinition{ID: "town"}, SceneDefinition{ID: "oracle", Parent: "town"},
+	s := newTestService(r, r, WithNavigation(store, SceneDefinition{ID: "town"}, SceneDefinition{ID: "oracle", Parent: "town"},
 		SceneDefinition{ID: "hidden", Parent: "oracle", ParentOnly: true, CanEnter: ByCharacter(func(c character.Character) bool { return c.JobLevel >= 15 })}))
 	if _, err := s.Enter(r.ctx, "owner", "hero", "hidden"); !errors.Is(err, ErrSceneAccessDenied) || store.writes != 0 {
 		t.Fatalf("entry from town: %v writes=%d", err, store.writes)
@@ -84,7 +84,7 @@ func TestParentOnlySceneIsEnteredOnlyFromItsParent(t *testing.T) {
 func TestOwnedParentOnlySceneIsEnteredOnlyFromTheActorsOwnParent(t *testing.T) {
 	r := &queryReaders{character: character.Character{ID: "hero", PlayerID: "owner"}, ctx: context.Background()}
 	store := &navigationStore{}
-	s := newTestService(r, r, r, WithNavigation(store, SceneDefinition{ID: "town"},
+	s := newTestService(r, r, WithNavigation(store, SceneDefinition{ID: "town"},
 		SceneDefinition{ID: "home", Parent: "town", SubjectKind: "home",
 			SubjectAvailable: func(context.Context, string, string) (bool, error) { return true, nil },
 			SubjectOwned:     func(_ context.Context, actor, target string) (bool, error) { return actor == target, nil }},
@@ -115,7 +115,7 @@ func TestParentAndOwnedBoundaryCheckedBeforeQualificationRead(t *testing.T) {
 	store := &navigationStore{}
 	var reads int
 	var qualErr error
-	s := newTestService(r, r, r, WithNavigation(store, SceneDefinition{ID: "town"},
+	s := newTestService(r, r, WithNavigation(store, SceneDefinition{ID: "town"},
 		SceneDefinition{ID: "home", Parent: "town", SubjectKind: "home",
 			SubjectAvailable: func(context.Context, string, string) (bool, error) { return true, nil },
 			SubjectOwned:     func(_ context.Context, actor, target string) (bool, error) { return actor == target, nil }},
@@ -157,7 +157,7 @@ func TestOwnedSubjectAdmitsOwnerActionsAndPropagatesReadFailure(t *testing.T) {
 	r := &queryReaders{character: character.Character{ID: "hero", PlayerID: "owner", Money: 1}, ctx: context.Background()}
 	store := &navigationStore{selection: Selection{Destination: "district", Subject: Subject{Kind: "store", ID: "mine"}}}
 	var ownerErr error
-	s := newTestService(r, r, r, WithNavigation(store, SceneDefinition{ID: "town"},
+	s := newTestService(r, r, WithNavigation(store, SceneDefinition{ID: "town"},
 		SceneDefinition{ID: "district", Parent: "town", SubjectKind: "store",
 			SubjectAvailable:    func(context.Context, string, string) (bool, error) { return true, nil },
 			SubjectOwned:        func(_ context.Context, _, target string) (bool, error) { return target == "mine", ownerErr },
@@ -183,7 +183,7 @@ func TestInheritedSubjectSceneViewsTheParentSubject(t *testing.T) {
 		return target == "other" || target == "hero", nil
 	}
 	owned := func(_ context.Context, actor, target string) (bool, error) { return actor == target, nil }
-	s := newTestService(r, r, r, WithNavigation(store, SceneDefinition{ID: "town"},
+	s := newTestService(r, r, WithNavigation(store, SceneDefinition{ID: "town"},
 		SceneDefinition{ID: "home", Parent: "town", SubjectKind: "home", SubjectAvailable: available, SubjectOwned: owned},
 		SceneDefinition{ID: "record", Parent: "home", InheritsSubject: true}), WithCharacterNames(ownerNames{"other": "other"}))
 	visited := Subject{Kind: "home", ID: "other"}
@@ -228,7 +228,7 @@ func TestInheritedSubjectRequiresASubjectParent(t *testing.T) {
 		}
 	}()
 	r := &queryReaders{ctx: context.Background()}
-	newTestService(r, r, r, WithNavigation(&navigationStore{}, SceneDefinition{ID: "town"}, SceneDefinition{ID: "record", Parent: "town", InheritsSubject: true}))
+	newTestService(r, r, WithNavigation(&navigationStore{}, SceneDefinition{ID: "town"}, SceneDefinition{ID: "record", Parent: "town", InheritsSubject: true}))
 }
 
 // ownerNames resolves names to character IDs.
@@ -252,7 +252,7 @@ func TestEnterHomeChecksEntryBeforeTheOwnerName(t *testing.T) {
 	failure, lookups := errors.New("db down"), 0
 	denied := true
 	store := &navigationStore{selection: Selection{Destination: "town"}}
-	s := newTestService(r, r, r, WithNavigation(store, SceneDefinition{ID: "town"},
+	s := newTestService(r, r, WithNavigation(store, SceneDefinition{ID: "town"},
 		SceneDefinition{ID: "home", Parent: "town", CanEnter: func(context.Context, character.Character) (bool, error) { return !denied, nil }}),
 		WithCharacterNames(nameLookup(func() error { lookups++; return failure })))
 	if _, err := s.EnterHome(r.ctx, "owner", "hero", "Other"); !errors.Is(err, ErrSceneAccessDenied) || lookups != 0 {
@@ -268,7 +268,7 @@ func TestEnterHomeVisitsKnownAndFallsBackToOwn(t *testing.T) {
 	r := &queryReaders{character: character.Character{ID: "hero", PlayerID: "owner"}, ctx: context.Background()}
 	store := &navigationStore{selection: Selection{Destination: "town"}}
 	var readErr error
-	s := newTestService(r, r, r, WithNavigation(store, SceneDefinition{ID: "town"},
+	s := newTestService(r, r, WithNavigation(store, SceneDefinition{ID: "town"},
 		SceneDefinition{ID: "home", Parent: "town", SubjectKind: "home",
 			SubjectAvailable: func(_ context.Context, _, target string) (bool, error) {
 				return target == "other" || target == "hero", readErr

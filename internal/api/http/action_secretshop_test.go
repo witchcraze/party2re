@@ -13,7 +13,6 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
-	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/playercontext"
@@ -106,7 +105,7 @@ func (f *secretShopGatewayFixture) PurchaseItem(ctx context.Context, id, itemID 
 
 func (f *secretShopGatewayFixture) router(timers playercontext.TimerReader, options ...Option) http.Handler {
 	h, err := NewTestHandler(f.gatewayFixture, f, &struct{ AdventureService }{}, &struct{ ShopService }{},
-		append([]Option{WithPlayerContext(contexttest.NewService(f.gatewayFixture, f.gatewayFixture, timers, StandingIn("secretshop"), WithTestSleepStatus(f.gatewayFixture))), WithSecretShop(f), func(h *Handler) { h.homes = f.gatewayFixture }}, options...)...)
+		append([]Option{WithPlayerContext(contexttest.NewService(f.gatewayFixture, timers, StandingIn("secretshop"), WithTestSleepStatus(f.gatewayFixture))), WithSecretShop(f), func(h *Handler) { h.homes = f.gatewayFixture }}, options...)...)
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -129,7 +128,7 @@ func TestSecretShopGatewayPurchaseAndGETRecovery(t *testing.T) {
 				f.requestContext = context.WithValue(context.Background(), struct{}{}, "secret shop request")
 				f.afterExecute = func() {
 					if failure == "query" {
-						f.queryErr = errors.New("private query failure")
+						f.characterErr = errors.New("private query failure")
 					}
 					if failure == "profile" {
 						f.profileErr = errors.New("private profile failure")
@@ -164,7 +163,7 @@ func TestSecretShopGatewayPurchaseAndGETRecovery(t *testing.T) {
 				} else if string(got["context"]) != "null" || !strings.Contains(string(got["context_error"]), "CONTEXT_REFRESH_FAILED") {
 					t.Fatalf("lost refresh failure: %s", got)
 				}
-				f.queryErr, f.profileErr, f.requestContext = nil, nil, nil
+				f.characterErr, f.profileErr, f.requestContext = nil, nil, nil
 				if status, observation := navigationGET(t, router); status != 200 || observation.Character.Gold != result.RemainingGold || f.executions != 1 {
 					t.Fatalf("GET recovery replayed or lost purchase: %d %+v", status, observation)
 				}
@@ -248,7 +247,7 @@ func TestSecretShopGatewayInvalidParamsAndOwnership(t *testing.T) {
 }
 
 func TestSecretShopGatewayGuards(t *testing.T) {
-	for _, condition := range []string{"sleep", "wake", "shared sleep", "shared wake", "work", "overdue work", "processing", "query error", "sleep read error", "shared read error"} {
+	for _, condition := range []string{"sleep", "wake", "shared sleep", "shared wake", "query error", "sleep read error", "shared read error"} {
 		t.Run(condition, func(t *testing.T) {
 			f := newSecretShopGatewayFixture(t)
 			timers := timertest.NewMemoryService()
@@ -265,17 +264,8 @@ func TestSecretShopGatewayGuards(t *testing.T) {
 				f.sleep.Sleeping = true
 			case "shared wake":
 				f.sleep.CanWake = true
-			case "work", "overdue work", "processing":
-				a := scheduling.ScheduledAction{ID: "work", State: scheduling.StatePending, ExecuteAt: time.Now().Add(time.Hour)}
-				if condition != "work" {
-					a.ExecuteAt = time.Now().Add(-time.Hour)
-				}
-				if condition == "processing" {
-					a.State = scheduling.StateProcessing
-				}
-				f.actions = []scheduling.ScheduledAction{a}
 			case "query error":
-				f.queryErr = errors.New("private query failure")
+				f.characterErr = errors.New("private query failure")
 			case "sleep read error":
 				reader.durationErr = errors.New("private timer failure")
 			case "shared read error":
