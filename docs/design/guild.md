@@ -14,9 +14,13 @@ Letters go to every roster row in order, **including pending applicants** and th
 
 Only the current leader's role grants authority. Keep the title field's two legacy uses (`party2/lib/guild.cgi:165–177,197–247`). Exact `追放` rejects an applicant or expels a member. Exact `ギルマス` and `参加申請中` are reserved, but a title containing `ギルマス`, such as `副ギルマス`, gives succession priority in roster order (`party2/lib/system.cgi:1147–1168`).
 
+**Approved departure:** a title holds six full-width or twelve half-width characters, as the legacy help says. The legacy check counts bytes (`party2/lib/guild.cgi:178`), which stops UTF-8 titles at four full-width characters, so no accepted title reached that priority there; in Go it applies.
+
 Applicants count toward survival and can inherit. The pending filter in `lib/join_guild.cgi:340–347` belongs to renaming. Legacy succession leaves personal affiliation stale, unlike approval (`lib/guild.cgi:235`). Go uses membership as the sole affiliation record, so promotion activates an applicant without an approval letter and skips candidates active elsewhere.
 
 ## Decorations
+
+**Approved departure:** a guild wallpaper needs enough gold. The legacy check looks up the typed name among keys that end in `.gif`, so it never runs and the purchase can leave negative gold (`party2/lib/join_guild.cgi:95–98,103–112`); the store's own command checks correctly (`party2/lib/store.cgi:598–611`).
 
 **Reconstruction decision:** decorative NPC entries belong to guild display storage, separately from the player roster, because legacy `log_member.cgi` mixes players and display objects. Decorations confer no affiliation or authority and do not participate in player capacity or leadership succession.
 

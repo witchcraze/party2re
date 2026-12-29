@@ -2,10 +2,9 @@ import type { SceneAt } from "../api/client";
 import type { components } from "../api/schema.gen";
 import { element } from "../dom";
 import { t, translate, type Language } from "../i18n";
-import { playerText } from "../presence";
+import { playerText, whoButton } from "../presence";
 import { facts } from "./facilities";
 import type { Entry, SceneView } from "./index";
-import { table } from "./records";
 
 type Schemas = components["schemas"];
 type Room = Schemas["CasinoRoomSummary"];
@@ -31,6 +30,7 @@ function terms(room: Room, language: Language): string {
 }
 
 export const lobby: SceneView<SceneAt<"facility", "casino">> = {
+  first: ["casino_slot", "scene_select"],
   bound: ["scene_select", "casino_slot"],
   controls: ({ data }, { language, choices }) => [
     ...wallet(data, language),
@@ -53,32 +53,68 @@ export const selected: SceneView<SceneAt<"subject", "casino">> = {
   },
 };
 
-/** The table itself. The server hides what the viewer may not see. */
-export const casinoRoom: SceneView<SceneAt<"activity", "casino">> = {
-  status: ({ data }, language) => (data.casino ? [[t(language, "param.coins"), String(data.casino.coins)]] : []),
-  details({ data }, language) {
+type Table = SceneAt<"activity", "casino">;
+type Member = Schemas["CasinoMemberObservation"];
+
+/** One at the table: name, card and declared move. A card the server withholds lies face down. */
+function seat(m: Member, { data: { casino } }: Table, own: boolean, language: Language): HTMLElement {
+  const { view: { room }, controls } = casino!;
+  const name = m.character_name ?? "";
+  const cell = controls.kick_targets.some((target) => target.character_id === m.character_id) ? whoButton(name, "", "player", m.character_id) : element("div");
+  if (!cell.childElementCount) cell.append(playerText(name));
+  cell.classList.add("fighter");
+  cell.classList.toggle("own", own);
+  cell.classList.toggle("fallen", room.round > 0 && ["fold", "waiting"].includes(m.action));
+  if (m.character_id === room.leader_character_id) cell.append(" ", element("span", t(language, "record.leader")));
+  if (m.card_display) {
+    const card = Object.assign(element("b", m.card_display), { className: "card" });
+    if (m.card < 0) {
+      card.classList.add("back");
+      card.setAttribute("role", "img");
+      card.setAttribute("aria-label", t(language, "fact.faceDown"));
+    }
+    cell.append(" ", card);
+  }
+  // A mark chosen in Doppel is both the card and the move.
+  const declared = m.is_spectator ? t(language, "fact.spectating") : m.action ? m.action !== m.card_display && translate(language, `action.${m.action}`, m.action) : room.round > 0 && t(language, "fact.undecided");
+  if (declared) cell.append(" ", element("span", declared));
+  const item = element("li");
+  item.append(cell);
+  return item;
+}
+
+/** What a game asks of the viewer now; everyone at the table moves at once. */
+function turn(m: Member | undefined, language: Language): HTMLElement[] {
+  if (!m || m.is_spectator) return [];
+  if (m.action === "") return [Object.assign(element("p", t(language, "fact.yourMove")), { className: "notice" })];
+  return [element("p", t(language, m.action === "waiting" ? "fact.nextGame" : "fact.othersMove"))];
+}
+
+export const casinoRoom: SceneView<Table> = {
+  first: ["casino_room_action", "casino_room_start", "casino_room_invite"],
+  roster(scene, language, { id }) {
+    if (!scene.data.casino) return undefined;
+    const { members } = scene.data.casino.view;
+    const seats = (watching: boolean) => members.filter((m) => m.is_spectator === watching).map((m) => seat(m, scene, m.character_id === id, language));
+    return { foes: [], members: [...seats(false), ...seats(true)] };
+  },
+  standing({ data }, language, { id }) {
     if (!data.casino) return [];
-    const { room, members } = data.casino.view;
+    const { coins: held, view: { room, members } } = data.casino;
     const doppel = room.game_type === "doppel";
-    const name = (id: string) => members.find((m) => m.character_id === id)?.character_name;
-    const declared = (m: (typeof members)[number]) => {
-      if (m.is_spectator) return t(language, "fact.spectating");
-      if (m.action) return translate(language, `action.${m.action}`, m.action);
-      return room.round > 0 ? t(language, "fact.undecided") : "";
-    };
-    const rows = members.map((m) => [m.character_name ?? "", m.character_id === room.leader_character_id ? "★" : "", declared(m), m.card_display]);
-    const winners = (room.winner_character_ids ?? []).map(name).filter((winner) => winner !== undefined);
+    const winners = members.filter((m) => room.winner_character_ids?.includes(m.character_id)).map((m) => m.character_name ?? "");
     const result = element("p");
     if (winners.length) result.append(t(language, "fact.casinoWinners"), t(language, "mark.colon"), ...winners.flatMap((winner, i) => [i ? " / " : "", playerText(winner)]));
     return [
       ...facts(
+        room.round > 0 ? t(language, "fact.round", { round: room.round }) : t(language, "fact.beforeGame"),
+        room.round > 0 && t(language, "fact.pot", { coins: room.pot }),
+        t(language, "fact.held", { coins: held }),
+        doppel ? t(language, "fact.wager", { coins: room.rate }) : t(language, "fact.currentRate", { coins: room.current_bet, max: room.max_bet }),
         t(language, `game_type.${room.game_type}`),
         t(language, `speed.${room.speed}`),
-        t(language, doppel ? "fact.wager" : "fact.rate", { coins: room.rate }),
-        !doppel && t(language, "fact.currentRate", { coins: room.current_bet, max: room.max_bet }),
-        room.round > 0 && t(language, "fact.pot", { coins: room.pot }),
       ),
-      table(room.round > 0 ? t(language, "fact.round", { round: room.round }) : t(language, "fact.beforeGame"), ["record.name", "record.leader", "record.declared", "record.card"], rows, language),
+      ...(room.round > 0 ? turn(members.find((m) => m.character_id === id), language) : []),
       ...(winners.length ? [result] : []),
     ];
   },
