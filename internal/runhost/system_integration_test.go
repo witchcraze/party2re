@@ -248,7 +248,7 @@ func newSysFixture(t *testing.T, capacity int) *sysFixture {
 		t.Fatal(err)
 	}
 	room := sysRoom{capacity: capacity, retain: &f.retain}
-	f.cfg = runhost.Config[sysRun]{
+	f.cfg = runhost.Config[sysRun]{CombatRoom: runhost.PlainRoom[sysRun]{}, ObserveRoom: runhost.ObserveNothing[sysRun],
 		Common: runhosttest.WithStubs(runhost.Common{
 			Characters: f.chars, Inventories: invs, Builder: adapter, Settler: adapter,
 			Jobs: struct{ job.DefinitionProvider }{}, Penalty: sysPenalty{}, Clock: f.clock,
@@ -761,7 +761,7 @@ func TestSystemRunSweepDeadlineAdvancesPastContendedRoomIntegration(t *testing.T
 	var retain atomic.Bool
 	retain.Store(true)
 	room := sysRoom{capacity: 6, retain: &retain}
-	svc, err := runhost.NewService[sysRun](runhost.Config[sysRun]{
+	svc, err := runhost.NewService[sysRun](runhost.Config[sysRun]{CombatRoom: runhost.PlainRoom[sysRun]{}, ObserveRoom: runhost.ObserveNothing[sysRun],
 		Common:     noopCommon(clock),
 		Kind:       "system-deadline-test",
 		MaxMembers: 6,

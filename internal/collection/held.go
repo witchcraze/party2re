@@ -11,11 +11,9 @@ import (
 // RecordHeldItems mirrors legacy add_collection (_add_collection.cgi):
 // registers every item currently held in the character's hand inventory
 // ($m{wea}, $m{arm}, $m{ite}) inside the caller's transaction. Item names
-// and categories come from the item catalog, falling back to optional
-// caller-supplied names (e.g. Oracle costume prizes) when absent from the
-// configured catalog. It returns the names of the items that were not yet
+// and categories come from the item catalog. It returns the names of the items that were not yet
 // registered, in legacy hand order: weapon, armor, tool.
-func (s *Service) RecordHeldItems(ctx context.Context, characterID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) ([]string, error) {
+func (s *Service) RecordHeldItems(ctx context.Context, characterID string, inv coreinventory.Inventory) ([]string, error) {
 	if characterID == "" {
 		return nil, ErrInvalidCharacterID
 	}
@@ -32,13 +30,6 @@ func (s *Service) RecordHeldItems(ctx context.Context, characterID string, inv c
 		if def, err := s.itemDefs.FindByID(held.DefinitionID); err == nil {
 			itemName = def.Name
 			handKind = def.LegacyHandKind()
-		} else {
-			for _, names := range fallbackNames {
-				if name, ok := names[held.DefinitionID]; ok && name != "" {
-					itemName = name
-					break
-				}
-			}
 		}
 		isNew, err := s.recordItem(ctx, characterID, held.DefinitionID, itemName, handKind)
 		if err != nil {

@@ -172,7 +172,7 @@ func newSummaryFixture(t *testing.T, enabled, conditional bool, exitBonus runhos
 		runs:     map[string]summaryRun{"run-1": run},
 		receipts: map[string]runhost.Receipt{},
 	}
-	svc, err := runhost.NewService[summaryRun, *summaryRun](runhost.Config[summaryRun]{
+	svc, err := runhost.NewService[summaryRun, *summaryRun](runhost.Config[summaryRun]{CombatRoom: runhost.PlainRoom[summaryRun]{}, ObserveRoom: runhost.ObserveNothing[summaryRun],
 		Common: runhosttest.WithStubs(runhost.Common{
 			Characters:     chars,
 			Inventories:    runhost.EmptyInventories{},

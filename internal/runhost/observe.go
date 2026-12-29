@@ -81,12 +81,10 @@ func (s *Service[R, P]) setupTurn(ctx context.Context, run *R, actor string, req
 		return nil, err
 	}
 	ctx = context.WithValue(ctx, roomResetKey{}, &su.reset)
-	if s.cfg.CombatRoom != nil {
-		if su.room, err = s.cfg.CombatRoom.Combat(ctx, run, actor, &su.reset, assets != nil); err != nil {
-			return nil, err
-		}
-		su.choices = s.cfg.CombatRoom.Choices(run, actor)
+	if su.room, err = s.cfg.CombatRoom.Combat(ctx, run, actor, &su.reset, assets != nil); err != nil {
+		return nil, err
 	}
+	su.choices = s.cfg.CombatRoom.Choices(run, actor)
 	su.rewards = defeatRewards(r, su.room, *requester, blessing, s.cfg.Room.Conditional(run), s.cfg.RNG, fx)
 	su.ports = newRunPorts(frame, &su.level, &su.seals, su.state.Fields.Current(), su.rewards, false, s.cfg.RNG)
 	su.reset.Deaths, su.reset.Seals = su.ports.status, &su.seals
@@ -164,9 +162,7 @@ func (s *Service[R, P]) ObserveRun(ctx context.Context, player, actor string) (*
 	if r.LastActions[actor].IsZero() {
 		obs.ReadyAt = now // not acted yet: ready now, not at year 1 plus the speed
 	}
-	if s.cfg.ObserveRoom != nil {
-		obs.Room = s.cfg.ObserveRoom(run, actor)
-	}
+	obs.Room = s.cfg.ObserveRoom(run, actor)
 	obs.Actors, obs.Boxes, obs.Log = observedActors(r), observedBoxes(r), r.visibleLog(actor)
 	if r.TimedOut {
 		return obs, nil

@@ -114,9 +114,7 @@ func (s *Service[R, P]) SpectateRoom(ctx context.Context, spectator, roomID stri
 	a := r.Admission
 	view := &Spectation{RunID: r.ID, Kind: r.Kind, Name: a.Name, StageID: r.stageID(), Mode: r.Mode, Round: r.Round, Speed: a.Speed, Field: observedField(r.Battle.Fields),
 		Actors: observedActors(r), Boxes: observedBoxes(r), Choices: []OperationChoice{}, Log: r.visibleLog(spectator)}
-	if s.cfg.ObserveRoom != nil {
-		view.Room = s.cfg.ObserveRoom(run, "")
-	}
+	view.Room = s.cfg.ObserveRoom(run, "")
 	if !r.TimedOut {
 		if view.Choices, err = r.DiscoverOperations(Command{ActorID: spectator}, OperationContext{}, nil); err != nil {
 			return nil, err

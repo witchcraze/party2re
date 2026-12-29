@@ -209,6 +209,7 @@ func TestPlayerTailReloadFrozenInputAndReceiptRetryContract(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
+		run.state.actor("self").AdvanceCMP(run.context.Completion.CMPAmount, run.context.Completion.NextCMPThreshold)
 		run.context.Completion.Tail.DamageCalls, run.context.Completion.End = run.context.DamageCalls, run.context.End
 		if _, err := run.state.CompleteOperation(run.context.Completion, run.context.PartyIDs); err != nil {
 			t.Fatal(err)

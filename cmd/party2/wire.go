@@ -165,7 +165,7 @@ func wireCombatHooks(cmbt *cmbtServices, misc *miscServices) {
 	}))
 }
 
-// wireHooks consolidates all domain event hook registrations across services.
+// wireHooks consolidates the hook registrations across services.
 func wireHooks(
 	core *coreServices,
 	cmbt *cmbtServices,

@@ -58,7 +58,8 @@ func TestCasinoIdleSweepProductionWiring(t *testing.T) {
 	t.Cleanup(client.Close)
 	fault := &valkeyCommandFault{Client: client}
 	f := newHookWiringFixture(t, fault)
-	ctx := t.Context()
+	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
+	defer cancel()
 	rooms, err := casino.NewValkeyRoomRepository(client, casinotest.Nameless{})
 	if err != nil {
 		t.Fatal(err)
@@ -158,13 +159,11 @@ func TestCasinoIdleSweepProductionWiring(t *testing.T) {
 	}()
 
 	// The worker must complete without a lobby or character observation.
-	watchCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
 	tick := time.NewTicker(20 * time.Millisecond)
 	defer tick.Stop()
 	roomKey := casino.DefaultRoomKeyPrefix + roomID
 	for {
-		exists, err := client.Do(watchCtx, client.B().Exists().Key(roomKey).Build()).ToInt64()
+		exists, err := client.Do(ctx, client.B().Exists().Key(roomKey).Build()).ToInt64()
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -172,7 +171,7 @@ func TestCasinoIdleSweepProductionWiring(t *testing.T) {
 			break
 		}
 		select {
-		case <-watchCtx.Done():
+		case <-ctx.Done():
 			t.Fatal("worker did not remove the idle room")
 		case <-tick.C:
 		}

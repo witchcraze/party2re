@@ -51,7 +51,7 @@ func TestListQuestRoomsPublicRows(t *testing.T) {
 		{Retained: true, Roster: []string{"x"}, StartedAt: t0.Add(time.Hour)}, // a system room (vs_king) is not listed here
 		{StartedAt: t0.Add(time.Hour)},                                        // no members left
 	}}
-	s := &Service[testRun, *testRun]{cfg: Config[testRun]{Kind: "normal", Store: store}}
+	s := &Service[testRun, *testRun]{cfg: Config[testRun]{Kind: "normal", Store: store, ObserveRoom: ObserveNothing[testRun]}}
 	got, err := s.ListQuestRooms(context.Background())
 	want := []QuestRoom{
 		{RoomID: "lobby", HasPassword: true, Name: "New", Speed: 3, StageID: "stage-01", Mode: "normal", NeedJoin: "hp_100_o", Round: 3, LeaderName: "Cid", MemberNames: []string{"Cid", "Bob"}, MaxMembers: 4, Bet: 500},
@@ -72,7 +72,7 @@ func TestSpectatingKeepsPlayerRoomAdmission(t *testing.T) {
 		{ID: "solo", Kind: "normal", Roster: []string{"member"}},
 		{ID: "empty", Kind: "normal", Admission: Admission{AllowSpectators: true}},
 	}}
-	s := &Service[testRun, *testRun]{cfg: Config[testRun]{Kind: "normal", Store: store}}
+	s := &Service[testRun, *testRun]{cfg: Config[testRun]{Kind: "normal", Store: store, ObserveRoom: ObserveNothing[testRun]}}
 	store.runs = append(store.runs, State{
 		ID: s.ID("party:lobby"), Kind: "normal", Roster: []string{"member"},
 		Admission: Admission{PartyID: "lobby", AllowSpectators: true, PasswordHash: pwHash},
@@ -117,7 +117,7 @@ func TestPublicViewsPreferCurrentStageOverAdmission(t *testing.T) {
 		Battle: corebattle.LifetimeState{Actors: []corebattle.LifetimeActor{roomActor("b", "Bob")}},
 	}
 	store := &roomRunStore{runs: []State{untraveled, traveled}}
-	s := &Service[testRun, *testRun]{cfg: Config[testRun]{Kind: "normal", Store: store}}
+	s := &Service[testRun, *testRun]{cfg: Config[testRun]{Kind: "normal", Store: store, ObserveRoom: ObserveNothing[testRun]}}
 	rooms, err := s.ListQuestRooms(ctx)
 	if err != nil || len(rooms) != 2 || rooms[0].StageID != "stage-15" || rooms[1].StageID != "stage-00" {
 		t.Fatalf("quest rooms: %+v err=%v", rooms, err)

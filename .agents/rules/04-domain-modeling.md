@@ -1,6 +1,6 @@
 ---
 name: Domain Modeling Principles
-description: Rules for modeling characters, items, jobs, battle, scheduled actions, events and core invariants.
+description: Rules for modeling characters, items, jobs, battle, scheduled actions, hooks and core invariants.
 ---
 
 # Domain Modeling Principles
@@ -12,10 +12,10 @@ description: Rules for modeling characters, items, jobs, battle, scheduled actio
 - Battle is an independent component (participants, state, actions, effects, results) with no feature-specific assumptions; features supply context.
 - Time-based actions use a reusable `ScheduledAction` (actor, type, start, execution time, state). The scheduler MUST NOT contain feature rules.
 
-## 2. Domain events and hooks
-- Use events or explicit hooks only for meaningful cross-module decoupling; same-context operations sharing transactional invariants use direct calls.
-- Producers emit through `internal/core/event.Dispatcher` (`tc.EmitEvent`) and define hook/event types at their own boundary; registrations are wired in `cmd/party2/wire.go`. Semantics: [`cross-domain-primitives.md`](../../docs/architecture/cross-domain-primitives.md).
-- Sync handlers that mutate records MUST follow the lock order in `05-database-and-caching.md`.
+## 2. Hooks
+- Use explicit hooks only for meaningful cross-module decoupling; same-context operations sharing transactional invariants use direct calls.
+- Producers define hook types at their own boundary; hooks are registered in `cmd/party2/`.
+- Hooks that mutate records MUST follow the lock order in `05-database-and-caching.md`.
 
 ## 3. Core invariants
 Feature modules MUST NOT mutate core fields directly. Use:

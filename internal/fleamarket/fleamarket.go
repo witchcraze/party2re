@@ -89,7 +89,7 @@ type InventoryRepository interface {
 }
 
 type CollectionRecorder interface {
-	RecordHeldItems(ctx context.Context, characterID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) ([]string, error)
+	RecordHeldItems(ctx context.Context, characterID string, inv coreinventory.Inventory) ([]string, error)
 }
 
 // PaymentHolder holds a Flea Market sale payment for the seller at the Depot

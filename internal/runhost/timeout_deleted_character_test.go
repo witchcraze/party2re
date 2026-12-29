@@ -86,7 +86,7 @@ func newDeletedTimeoutService(t *testing.T, chars runhost.Characters, clock *sys
 	owned := map[string]bool{}
 	wrappedStore := lossyStore{Store: store, lose: &atomic.Bool{}, failSave: &atomic.Bool{}, failRecoveryReceipt: &atomic.Bool{}, failReceipt: &atomic.Bool{}, saved: &atomic.Pointer[sysRun]{}, owned: owned}
 	room := sysRoom{capacity: 4, retain: &retain}
-	svc, err := runhost.NewService[sysRun](runhost.Config[sysRun]{
+	svc, err := runhost.NewService[sysRun](runhost.Config[sysRun]{CombatRoom: runhost.PlainRoom[sysRun]{}, ObserveRoom: runhost.ObserveNothing[sysRun],
 		Common: runhosttest.WithStubs(runhost.Common{
 			Characters:  chars,
 			Inventories: invs,

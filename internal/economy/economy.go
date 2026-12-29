@@ -7,7 +7,6 @@ import (
 	"math"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	"github.com/witchcraze/party2re/internal/core/event"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 )
 
@@ -80,7 +79,6 @@ type Service struct {
 	characters    CharacterRepository
 	inventories   InventoryRepository
 	txProvider    TransactionProvider
-	dispatcher    *event.Dispatcher
 }
 
 // NewService requires WithTransactionProvider.

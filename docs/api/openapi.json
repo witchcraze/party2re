@@ -22404,30 +22404,6 @@
         ],
         "type": "object"
       },
-      "SceneOpponent": {
-        "additionalProperties": false,
-        "properties": {
-          "hp": {
-            "type": "integer"
-          },
-          "icon_url": {
-            "type": "string"
-          },
-          "max_hp": {
-            "type": "integer"
-          },
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "icon_url",
-          "hp",
-          "max_hp"
-        ],
-        "type": "object"
-      },
       "ScenePage": {
         "additionalProperties": false,
         "properties": {
@@ -24435,9 +24411,6 @@
               "$ref": "#/components/schemas/PlaceMember"
             },
             "type": "array"
-          },
-          "opponent": {
-            "$ref": "#/components/schemas/SceneOpponent"
           },
           "place_log": {
             "description": "Viewer-filtered shared log of the current place, newest first (docs/architecture/place-log.md), including an owned run's room log. Empty outside places with a log; a required read failure fails the observation.",

@@ -3,24 +3,13 @@ package economy_test
 import (
 	"context"
 	"errors"
-	"sync/atomic"
 	"testing"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	"github.com/witchcraze/party2re/internal/core/event"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/economy"
 )
-
-type runnerTestEvent struct {
-	name        string
-	characterID string
-}
-
-func (e runnerTestEvent) EventName() string {
-	return e.name
-}
 
 func TestExecuteTransaction_InvalidInputs(t *testing.T) {
 	t.Parallel()
@@ -298,57 +287,6 @@ func TestExecuteTransaction_CallbackMutationAndRollback(t *testing.T) {
 	savedChar, _ := charRepo.FindByID(context.Background(), "char-sleepy")
 	if savedChar.Money != 30 {
 		t.Errorf("expected money to remain 30 after rollback, got %d", savedChar.Money)
-	}
-}
-
-func TestExecuteTransaction_TwoPhaseEventDispatching(t *testing.T) {
-	t.Parallel()
-
-	charRepo := newMockCharRepo()
-	invRepo := newMockInvRepo()
-	dispatcher := &event.Dispatcher{}
-	svc, _ := economy.NewService(charRepo, invRepo, economy.WithTransactionProvider(&mockTxProvider{}), economy.WithEventDispatcher(dispatcher))
-
-	char := corecharacter.Character{ID: "char-event", Money: 100}
-	_ = charRepo.Update(context.Background(), char)
-
-	var syncHandled int64
-	var asyncHandled int64
-
-	dispatcher.SubscribeSync("test.action", func(ctx context.Context, evt event.Event) error {
-		atomic.AddInt64(&syncHandled, 1)
-		return nil
-	})
-	dispatcher.SubscribeAsync("test.action", func(ctx context.Context, evt event.Event) error {
-		atomic.AddInt64(&asyncHandled, 1)
-		return nil
-	})
-
-	res, err := svc.ExecuteTransaction(context.Background(), economy.TransactionRequest{
-		CharacterID: "char-event",
-		Cost:        economy.ResourceCost{Gold: 25},
-	}, func(tc *economy.TxContext) error {
-		tc.EmitEvent(runnerTestEvent{name: "test.action", characterID: tc.Character.ID})
-		if len(tc.Events()) != 1 {
-			t.Errorf("expected 1 event in tc.Events(), got %d", len(tc.Events()))
-		}
-		return nil
-	})
-
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if res.Character.Money != 75 {
-		t.Errorf("expected 75 money, got %d", res.Character.Money)
-	}
-
-	dispatcher.WaitAsync()
-
-	if atomic.LoadInt64(&syncHandled) != 1 {
-		t.Errorf("expected syncHandled 1, got %d", atomic.LoadInt64(&syncHandled))
-	}
-	if atomic.LoadInt64(&asyncHandled) != 1 {
-		t.Errorf("expected asyncHandled 1, got %d", atomic.LoadInt64(&asyncHandled))
 	}
 }
 

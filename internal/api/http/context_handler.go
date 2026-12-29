@@ -82,7 +82,6 @@ type SceneSnapshot struct {
 	BgimgURL   string                 `json:"bgimg_url"`
 	Dialogue   string                 `json:"dialogue"`
 	Speaker    *SceneSpeaker          `json:"speaker,omitempty"`
-	Opponent   *SceneOpponent         `json:"opponent,omitempty"`
 	PlaceLog   []PlaceLogEntry        `json:"place_log"`
 	Members    []PlaceMember          `json:"members"`
 }
@@ -90,14 +89,6 @@ type SceneSnapshot struct {
 type SceneSpeaker struct {
 	Name    string `json:"name"`
 	IconURL string `json:"icon_url"`
-}
-
-// SceneOpponent reserves structured opponent facts for the combat migration.
-type SceneOpponent struct {
-	Name    string `json:"name"`
-	IconURL string `json:"icon_url"`
-	HP      int    `json:"hp"`
-	MaxHP   int    `json:"max_hp"`
 }
 
 type OngoingActionSnapshot struct {

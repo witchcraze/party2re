@@ -63,10 +63,6 @@ Scheduling owns delayed dispatch to registered feature handlers. Feature service
 own eligibility and settlement. Every reservation belongs to a system actor, never
 to a character. See the [scheduled work lifecycle](valkey-keyspace.md#scheduled-work-lifecycle).
 
-### Domain Events
-
-**Responsibility:** Publish meaningful domain facts to decouple optional consumers via a two-phase in-memory dispatcher (`internal/core/event`). Async publication has no durable delivery guarantee and no ambient outer-commit hook; see [runtime primitives](cross-domain-primitives.md).
-
 ---
 
 ## Shared Components
@@ -121,8 +117,7 @@ and are enforced by [`package_boundary_lint_test.go`](../../internal/architectur
 
 A feature owns its rules, state, persistence and public application contract.
 Choose only the layers needed by that feature; feature modules do not imply a
-runtime plugin framework. Optional reactions can use domain events; mandatory
-cross-feature work uses an explicit public contract or application orchestrator.
+runtime plugin framework. Cross-feature work uses an explicit public contract or application orchestrator.
 Delayed feature rewards require one atomic claim-and-apply persistence operation.
 Costume owns rented appearance state independently of player-store transactions.
 

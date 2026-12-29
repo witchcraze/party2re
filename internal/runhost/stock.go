@@ -13,11 +13,7 @@ import (
 // stockLevel applies saved-EXP stock levels as an operation (system.cgi:49–67).
 func (s *Service[R, P]) stockLevel(ctx context.Context, run *R, cmd Command, requester corecharacter.Character, now time.Time, fx *Effects) error {
 	r := P(run).Host()
-	var room []Choice
-	if s.cfg.CombatRoom != nil {
-		room = s.cfg.CombatRoom.Choices(run, cmd.ActorID)
-	}
-	ops, err := r.operations(cmd, OperationContext{Requester: &requester}, room)
+	ops, err := r.operations(cmd, OperationContext{Requester: &requester}, s.cfg.CombatRoom.Choices(run, cmd.ActorID))
 	if err != nil {
 		return err
 	}

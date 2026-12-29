@@ -186,7 +186,7 @@ func (s *Service) SetBlessingProvider(provider BlessingProvider) {
 
 // CollectionRecorder registers held hand items in the item collection.
 type CollectionRecorder interface {
-	RecordHeldItems(ctx context.Context, characterID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) ([]string, error)
+	RecordHeldItems(ctx context.Context, characterID string, inv coreinventory.Inventory) ([]string, error)
 }
 
 // SetCollectionRecorder sets the CollectionRecorder dependency.

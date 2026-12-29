@@ -14,15 +14,11 @@ type LifetimeCompletion struct {
 	Tail             LifetimeTail
 	CMPAmount        int
 	NextCMPThreshold int
-	// CMPRecharged carries a pre-applied AdvanceCMP outcome from
-	// finishPlayerOperation so CompleteOperation does not advance CMP twice.
-	CMPRecharged *bool
-	End          EndProcessing
+	End              EndProcessing
 }
 
 type LifetimeResult struct {
 	ExtendedExpired bool
-	CMPRecharged    bool
 	IncenseHolder   string
 }
 
@@ -50,20 +46,10 @@ func (s *LifetimeState) CompleteOperation(c LifetimeCompletion, partyIDs []strin
 				return result, ErrInvalidParticipant
 			}
 		}
-		if c.CMPRecharged == nil && actor.CMPCharge >= actor.CMPNeedCharge && (c.CMPAmount < 1 || c.NextCMPThreshold < 3 || c.NextCMPThreshold > 9) {
-			return result, ErrInvalidRequest
-		}
 	}
 	if c.NPC || playerTail {
 		facts := c.Tail
 		facts.NPC = c.NPC
-		if playerTail {
-			if c.CMPRecharged != nil {
-				result.CMPRecharged = *c.CMPRecharged
-			} else {
-				result.CMPRecharged = actor.AdvanceCMP(c.CMPAmount, c.NextCMPThreshold)
-			}
-		}
 		result.ExtendedExpired = actor.FinishExtended(facts)
 		if playerTail {
 			result.IncenseHolder = s.TickIncense(partyIDs)

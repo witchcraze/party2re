@@ -39,17 +39,10 @@ even at `READ COMMITTED`.
 Set `LockInventory` up front if a callback can grant an item after acquiring a
 later-rank lock. Lazy acquisition through `AddGrant` would invert lock order.
 
-## Domain events and commit limitations
+## Commit limitations
 
-`SubscribeSync` handlers execute in the supplied transaction context; the
-runner propagates their errors. `SubscribeAsync` handlers run in goroutines
-without durable delivery or retry guarantees. Their errors are currently
-discarded by the dispatcher, so they must not carry indispensable settlement.
-
-The runner calls `PublishAsync` after its transaction function succeeds.
-Inside an ambient transaction this can precede the outer commit, even if
-that transaction later rolls back. The dispatcher has no commit hook or
-atomic outbox.
+The runner has no outer-commit hook. Inside an ambient transaction it returns
+before the outer commit, which can still roll back.
 
 Auxiliary progression hooks may be best-effort when their owning service
 explicitly accepts missing records during failures. Their

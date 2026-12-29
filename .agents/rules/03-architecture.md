@@ -17,7 +17,7 @@ One repository, one process. Microservices are banned without a concrete require
 Core holds only shared concepts (Player, Character, Stats, Progression, Items, Time). Core MUST NOT import feature packages.
 
 ## 4. Feature Boundaries
-Features own their rules and state and MAY use public contracts of core and domain components (e.g. Battle). Feature packages MUST NOT import peer features or `internal/database`; communicate through public contracts, `core/event.Dispatcher` or the composition root (`cmd/party2/`), and persist through repository interfaces. Enforced by `package_boundary_lint_test.go`.
+Features own their rules and state and MAY use public contracts of core and domain components (e.g. Battle). Feature packages MUST NOT import peer features or `internal/database`; communicate through public contracts or hooks wired in the composition root (`cmd/party2/`), and persist through repository interfaces. Enforced by `package_boundary_lint_test.go`.
 
 ## 5. UI and API Layer Boundary
 - Scenes MUST take game choices from the domain that validates them. HTTP may label and order them. Keep intentional differences between offered and accepted values explicit in the domain and test both boundaries.
@@ -47,7 +47,6 @@ Create an Issue before changing core responsibilities, component boundaries, dep
 - Single-character wallet (`Money`) or medal (`SmallMedals`) mutations—including when the same operation writes that character's own feature or depot rows inside the callback—MUST use `economy.TransactionRunner` (`ExecuteTransaction`).
 - Multi-character (P2P), shared-aggregate (e.g. `guilds`, Rank-0 shared locks), and multi-aggregate dispatcher (`god`) operations MUST take an injected `TransactionProvider` (`RunInTx(ctx, fn)`) following `05-database-and-caching.md` (Rank-0 operations MAY nest `ExecuteTransaction` inside `RunInTx` after taking the Rank-0 lock). Operations that do not mutate wallet or medals (e.g. inventory-plus-feature writes) MAY use either `TransactionProvider` or `TransactionRunner`.
 - Feature packages MUST NOT call raw `database.RunInTx` or hold `*sql.DB` (`tx_runner_lint_test.go`, `lock_hierarchy_lint_test.go`).
-- Domain events use `internal/core/event.Dispatcher` two-phase dispatch ([`cross-domain-primitives.md`](../../docs/architecture/cross-domain-primitives.md)).
 
 ## 11. Battle Adapter
 Combat features MUST build participants through `battle.ParticipantBuilder` (`internal/battle.Service`) or `battle.BuildParticipantFromDataWithRNG`, never `corebattle.ParticipantBuilder.FromCharacter`, which skips equipment, combat items, passives and orbs (`battle_adapter_lint_test.go`).
