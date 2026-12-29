@@ -145,7 +145,7 @@ func TestReplayArchiveStopsAtSceneLimit(t *testing.T) {
 		command string
 		want    bool
 	}{{"first", true}, {"last", true}, {"over", false}} {
-		if got, err := repo.AppendScene(ctx, run, tc.command, "actor", raw, 2); err != nil || got != tc.want {
+		if got, err := repo.AppendScene(ctx, run, tc.command, raw, 2); err != nil || got != tc.want {
 			t.Fatalf("append %s = %v, %v, want %v", tc.command, got, err, tc.want)
 		}
 	}

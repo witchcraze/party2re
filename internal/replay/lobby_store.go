@@ -24,7 +24,6 @@ const (
 // LobbyScene is one encoded pre-run scene staged for a waiting Adventure party lobby.
 type LobbyScene struct {
 	CommandID string `json:"command_id"`
-	ActorID   string `json:"actor_id"`
 	SceneJSON string `json:"scene_json"`
 }
 
