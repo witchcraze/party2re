@@ -18,6 +18,7 @@ import (
 	"github.com/witchcraze/party2re/internal/testutil"
 	"github.com/witchcraze/party2re/internal/testutil/battletest"
 	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
+	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -432,7 +433,7 @@ func TestGvGKickRecoversAfterRenewAndRoomDeletion(t *testing.T) {
 		t.Fatalf("interrupted kick err = %v, want %v", err, errKickStore)
 	}
 	rooms.clear = nil
-	if err := svc.RenewRoom(ctx, room.ID, "hero", nil); err != nil {
+	if err := svc.RenewRoom(ctx, room.ID, "hero", runhosttest.Idle{}.PublishRow); err != nil {
 		t.Fatalf("RenewRoom: %v", err)
 	}
 	if err := base.DeleteRoom(ctx, room.ID); err != nil {

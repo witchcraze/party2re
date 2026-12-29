@@ -9,6 +9,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/testutil/pvptest"
+	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
@@ -80,7 +81,7 @@ func TestPvPInactivity_SleepDeadlineAnchoredToLastSave(t *testing.T) {
 
 	// Advance to t0+10m and renew room activity.
 	now = t0.Add(10 * time.Minute)
-	if err := svc.RenewRoom(ctx, room.Room.ID, alice.ID, nil); err != nil {
+	if err := svc.RenewRoom(ctx, room.Room.ID, alice.ID, runhosttest.Idle{}.PublishRow); err != nil {
 		t.Fatal(err)
 	}
 

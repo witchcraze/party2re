@@ -15,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/testutil"
 	"github.com/witchcraze/party2re/internal/testutil/battletest"
 	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
+	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -53,7 +54,9 @@ func TestSweepIdleBoundary(t *testing.T) {
 		{name: "within a configured timeout", age: 3*time.Hour - time.Minute, idle: timer.RoomIdle{Timeout: 3 * time.Hour}},
 		{name: "over a configured timeout", age: 3*time.Hour + time.Minute, idle: timer.RoomIdle{Timeout: 3 * time.Hour, Sleep: 5 * time.Hour}, swept: true},
 		{name: "over 30 minutes", age: 31 * time.Minute, swept: true},
-		{name: "renewed", age: 31 * time.Minute, act: func(ctx context.Context, s *gvg.Service, id string) error { return s.RenewRoom(ctx, id, "c2", nil) }},
+		{name: "renewed", age: 31 * time.Minute, act: func(ctx context.Context, s *gvg.Service, id string) error {
+			return s.RenewRoom(ctx, id, "c2", runhosttest.Idle{}.PublishRow)
+		}},
 		{name: "joined", age: 31 * time.Minute, swept: true, act: func(ctx context.Context, s *gvg.Service, id string) error {
 			_, err := s.JoinRoom(ctx, "c4", id, "")
 			return err
@@ -235,7 +238,7 @@ func TestGvGRoomAndMappingsShareOneLifetime(t *testing.T) {
 	if got := expiry(); got != joined {
 		t.Fatalf("reads moved the deadline from %d to %d", joined, got)
 	}
-	if err := svc.RenewRoom(t.Context(), roomID, joiner, nil); err != nil {
+	if err := svc.RenewRoom(t.Context(), roomID, joiner, runhosttest.Idle{}.PublishRow); err != nil {
 		t.Fatal(err)
 	}
 	if renewed := expiry(); renewed < joined+(24*time.Minute).Milliseconds() {
@@ -266,7 +269,7 @@ func TestGvGRenewalKeepsANewerMembership(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.RenewRoom(ctx, old, leader, nil); err != nil {
+	if err := svc.RenewRoom(ctx, old, leader, runhosttest.Idle{}.PublishRow); err != nil {
 		t.Fatal(err)
 	}
 	if mapped, err := rooms.GetCharacterRoom(ctx, moved); err != nil || mapped != newer {

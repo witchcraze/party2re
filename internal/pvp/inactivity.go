@@ -180,9 +180,8 @@ func (s *Service) checkInactiveLocked(lockedCtx context.Context, roomID string) 
 }
 
 // RenewRoom validates waiting-room admission under the room lock, runs publish
-// (when provided) to append the room log, and then commits and publishes the
-// activity transition: legacy times rooms out by their log's last write
-// (quest.cgi:86–91). A failed publish leaves the transition deadline unchanged;
+// to append the room log, and then commits and publishes the activity
+// transition: legacy times rooms out by their log's last write (quest.cgi:86–91). A failed publish leaves the transition deadline unchanged;
 // after a committed publish, renewal or acknowledgement failure uses bounded
 // recovery so callers do not blindly resubmit the same chat row.
 func (s *Service) RenewRoom(ctx context.Context, roomID, characterID string, publish func(context.Context) error) error {
@@ -197,18 +196,12 @@ func (s *Service) RenewRoom(ctx context.Context, roomID, characterID string, pub
 		if !detail.Room.AllowSpectators && !slices.ContainsFunc(detail.Members, func(m RoomMember) bool { return m.CharacterID == characterID }) {
 			return ErrCharacterNotInRoom
 		}
-		if publish != nil {
-			if err := publish(lockedCtx); err != nil {
-				return err
-			}
+		if err := publish(lockedCtx); err != nil {
+			return err
 		}
 		now := s.now()
 		detail.Room.UpdatedAt, detail.Room.LastActivityAt = now, now
-		last := lastTransitionFromContext(lockedCtx)
 		t := Transition{Kind: TransitionRenew, ActorID: characterID, Detail: detail, LastActivityAt: now}
-		if publish == nil {
-			return s.commitActivityTransition(lockedCtx, last, t)
-		}
 		committed, err := s.commitSQL(lockedCtx, t, nil)
 		if err != nil && !errors.Is(err, ErrTransitionConflict) && !errors.Is(err, ErrRoomInactive) && lockedCtx.Err() == nil {
 			committed, err = s.commitSQL(lockedCtx, t, nil)

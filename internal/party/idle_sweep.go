@@ -188,9 +188,8 @@ func (s *Service) sleepTimedOutMembers(ctx context.Context, members []Member, de
 }
 
 // RenewLobby validates waiting-lobby admission under the handoff boundary,
-// runs publish (when provided) to append the room log, and then extends the
-// lobby's idle deadline: legacy times rooms out by their log's last write
-// (quest.cgi:86–91). A failed publish leaves the deadline unchanged; after a
+// runs publish to append the room log, and then extends the lobby's idle
+// deadline: legacy times rooms out by their log's last write (quest.cgi:86–91). A failed publish leaves the deadline unchanged; after a
 // committed publish, renewal retries once and falls back to a bounded warning
 // so callers do not blindly resubmit the same chat row.
 func (s *Service) RenewLobby(ctx context.Context, partyID, characterID string, publish func(context.Context) error) error {
@@ -209,17 +208,12 @@ func (s *Service) RenewLobby(ctx context.Context, partyID, characterID string, p
 			if !detail.Party.AllowSpectators && !slices.ContainsFunc(detail.Members, func(m Member) bool { return m.CharacterID == characterID }) {
 				return ErrCharacterNotInParty
 			}
-			if publish != nil {
-				if err := publish(ctx); err != nil {
-					return err
-				}
+			if err := publish(ctx); err != nil {
+				return err
 			}
 			err = s.idleStore.RenewLobby(ctx, partyID, characterID, s.now())
 			if err == nil {
 				return nil
-			}
-			if publish == nil {
-				return err
 			}
 			if !errors.Is(err, ErrNotFound) && !errors.Is(err, ErrPartyNotRecruiting) && !errors.Is(err, ErrCharacterNotInParty) && ctx.Err() == nil {
 				err = s.idleStore.RenewLobby(ctx, partyID, characterID, s.now())

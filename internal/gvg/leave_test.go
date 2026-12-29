@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/testutil/battletest"
 	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
+	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -601,7 +602,7 @@ func TestGvGLeavePublication(t *testing.T) {
 		if !slices.Equal(*published, want) {
 			t.Fatalf("published = %+v, want %+v", *published, want)
 		}
-		if err := svc.RenewRoom(ctx, roomID, "c3", nil); err != nil || len(*published) != 2 {
+		if err := svc.RenewRoom(ctx, roomID, "c3", runhosttest.Idle{}.PublishRow); err != nil || len(*published) != 2 {
 			t.Fatalf("RenewRoom after recovery: err=%v published=%+v", err, *published)
 		}
 	})
@@ -615,7 +616,7 @@ func TestGvGLeavePublication(t *testing.T) {
 		}
 		repo.saveErr = nil
 
-		if err := svc.RenewRoom(ctx, roomID, "c1", nil); err != nil {
+		if err := svc.RenewRoom(ctx, roomID, "c1", runhosttest.Idle{}.PublishRow); err != nil {
 			t.Fatalf("RenewRoom: %v", err)
 		}
 		want := []placelog.Leave{left(roomID, "c2", "", now)}

@@ -20,6 +20,9 @@ func (Idle) LastSave(context.Context, string) (time.Time, error) { return time.T
 
 func (Idle) ImposeActionWaitUntil(context.Context, string, time.Time) error { return nil }
 
+// PublishRow stands for a room log row that was written.
+func (Idle) PublishRow(context.Context) error { return nil }
+
 func (Idle) PublishKick(context.Context, placelog.Kick) {}
 
 func (Idle) PublishLeave(context.Context, placelog.Leave) {}

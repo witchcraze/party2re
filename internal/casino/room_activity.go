@@ -162,9 +162,9 @@ func (s *Service) HasPublicActivity(ctx context.Context, characterID string) (bo
 	return active, nil
 }
 
-// RenewRoom validates room admission under the room lock, runs publish (when
-// provided) to append the room log, and then restarts the member's room idle
-// lifetime: legacy measures idleness by the log's mtime (casino.cgi:124-129).
+// RenewRoom validates room admission under the room lock, runs publish to
+// append the room log, and then restarts the member's room idle lifetime:
+// legacy measures idleness by the log's mtime (casino.cgi:124-129).
 // A failed publish leaves UpdatedAt and LastActionAt unchanged; after a
 // committed publish, renewal retries once and falls back to a warning so
 // callers do not blindly resubmit the same chat row.
@@ -186,10 +186,8 @@ func (s *Service) RenewRoom(ctx context.Context, roomID, characterID string, pub
 		if index < 0 {
 			return ErrMemberNotFound
 		}
-		if publish != nil {
-			if err := publish(lockedCtx); err != nil {
-				return err
-			}
+		if err := publish(lockedCtx); err != nil {
+			return err
 		}
 		now = time.Now().UTC()
 		members[index].LastActionAt = now
@@ -198,9 +196,6 @@ func (s *Service) RenewRoom(ctx context.Context, roomID, characterID string, pub
 		err = s.roomRepo.UpdateRoomDetail(lockedCtx, detail)
 		if err == nil {
 			return nil
-		}
-		if publish == nil {
-			return err
 		}
 		if lockedCtx.Err() == nil {
 			err = s.roomRepo.UpdateRoomDetail(lockedCtx, detail)
