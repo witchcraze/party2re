@@ -110,11 +110,11 @@ func newEconServices(db *sql.DB, core *coreServices) (*econServices, error) {
 		recipeCatalog,
 		core.itemCatalog,
 		alchemy.WithTransactionProvider(core.txProvider),
+		alchemy.WithMemoryRecorder(core.memories.AppendMemory),
 	)
 	if err != nil {
 		return nil, err
 	}
-	alchemyService.SetMemoryRecorder(core.memories.AppendMemory)
 
 	plantationRepo, err := database.NewPlantationRepository(db)
 	if err != nil {

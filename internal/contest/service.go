@@ -87,7 +87,7 @@ func NewService(
 	for _, opt := range opts {
 		opt(s)
 	}
-	if s.characters == nil || s.contests == nil || s.txProvider == nil || s.guilds == nil || s.prizes == nil || s.scheduler == nil {
+	if s.characters == nil || s.contests == nil || s.txProvider == nil || s.guilds == nil || s.prizes == nil || s.scheduler == nil || s.news == nil || s.memories == nil {
 		return nil, ErrMissingDependency
 	}
 	return s, nil

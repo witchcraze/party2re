@@ -11,6 +11,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/exile"
+	"github.com/witchcraze/party2re/internal/testutil"
 )
 
 type memRepo struct {
@@ -172,8 +173,25 @@ func newFixture(t *testing.T, voters int) *fixture {
 		return nil
 	}
 	f.sleeps.now = f.now
-	f.svc = exile.NewService(f.repo, f.chars, f.sleeps, memTx{f.repo, &f.commit}, news)
+	f.svc = testutil.Must(exile.NewService(f.repo, f.chars, f.sleeps, memTx{f.repo, &f.commit}, news))
 	return f
+}
+
+func dropNews(context.Context, string, string) error { return nil }
+
+func TestNewServiceRejectsAMissingDependency(t *testing.T) {
+	repo, people, timer, tx := &memRepo{}, chars{}, &sleeps{}, memTx{}
+	for name, build := range map[string]func() (*exile.Service, error){
+		"repository":   func() (*exile.Service, error) { return exile.NewService(nil, people, timer, tx, dropNews) },
+		"characters":   func() (*exile.Service, error) { return exile.NewService(repo, nil, timer, tx, dropNews) },
+		"sleep timer":  func() (*exile.Service, error) { return exile.NewService(repo, people, nil, tx, dropNews) },
+		"transactions": func() (*exile.Service, error) { return exile.NewService(repo, people, timer, nil, dropNews) },
+		"news":         func() (*exile.Service, error) { return exile.NewService(repo, people, timer, tx, nil) },
+	} {
+		if svc, err := build(); !errors.Is(err, exile.ErrMissingDependency) || svc != nil {
+			t.Errorf("without %s: %v, %v", name, svc, err)
+		}
+	}
 }
 
 func (f *fixture) petition(t *testing.T, actor, target string) {
@@ -434,7 +452,7 @@ func (c renamingChars) FindByName(ctx context.Context, name string) (corecharact
 
 func TestPetitionRejectsTargetRenamedBeforeLock(t *testing.T) {
 	f := newFixture(t, 0)
-	svc := exile.NewService(f.repo, renamingChars{f.chars}, f.sleeps, memTx{f.repo, &f.commit}, nil)
+	svc := testutil.Must(exile.NewService(f.repo, renamingChars{f.chars}, f.sleeps, memTx{f.repo, &f.commit}, dropNews))
 	if _, err := svc.Petition(context.Background(), "app", "bad", "x", f.now); !errors.Is(err, exile.ErrTargetNotFound) || len(f.repo.petitions) != 0 {
 		t.Fatalf("petition kept a stale name: %v %+v", err, f.repo.petitions)
 	}

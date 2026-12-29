@@ -173,8 +173,11 @@ func newSocServices(
 		CharacterRepository: core.charRepo,
 		names:               core.characterNames(),
 	}
-	exileService := exile.NewService(exileRepo, exileChars, timerService, database.NewTransactionProvider(db),
+	exileService, err := exile.NewService(exileRepo, exileChars, timerService, database.NewTransactionProvider(db),
 		notificationService.PublishLine)
+	if err != nil {
+		return nil, err
+	}
 
 	return &socServices{
 		delivery:     delivery,

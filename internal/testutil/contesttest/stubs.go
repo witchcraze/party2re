@@ -13,7 +13,7 @@ import (
 )
 
 // WithStubs sets the dependencies a test does not exercise. No character is in
-// a guild, reservations are accepted, and prizes fail until the test supplies a
+// a guild, reservations are accepted, news and records are dropped, and prizes fail until the test supplies a
 // delivery. Options passed after it replace them.
 func WithStubs() contest.Option {
 	return func(s *contest.Service) {
@@ -21,6 +21,8 @@ func WithStubs() contest.Option {
 		contest.WithGuildService(stub{})(s)
 		contest.WithPrizeDelivery(stub{})(s)
 		contest.WithServiceScheduler(stub{})(s)
+		contest.WithNewsPublisher(func(context.Context, string, string) error { return nil })(s)
+		contest.WithMemoryRecorder(func(context.Context, string, corecharacter.MemoryKind, string) error { return nil })(s)
 	}
 }
 

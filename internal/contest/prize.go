@@ -130,11 +130,11 @@ func (s *Service) awardPrizes(ctx context.Context, round int, entries []ContestE
 		if _, ok := recipients[e.CharacterID]; !ok {
 			continue
 		}
-		if err := s.memories.Record(ctx, e.CharacterID, corecharacter.MemoryContestPrize,
+		if err := s.memories(ctx, e.CharacterID, corecharacter.MemoryContestPrize,
 			fmt.Sprintf("フォトコンテスト第%d回で%d位に輝きました。", round, i+1)); err != nil {
 			return 0, err
 		}
-		if err := s.news.PublishNews(ctx, "contest", fmt.Sprintf("第%d回フォトコンテストの%d位は「%s」さんです。", round, i+1, e.CharacterName)); err != nil {
+		if err := s.news(ctx, "contest", fmt.Sprintf("第%d回フォトコンテストの%d位は「%s」さんです。", round, i+1, e.CharacterName)); err != nil {
 			return 0, err
 		}
 	}

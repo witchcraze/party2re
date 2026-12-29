@@ -20,7 +20,7 @@ type Service struct {
 	repo          Repository
 	charReader    CharacterReader
 	letterSender  LetterSender
-	newsPub       notification.Publisher
+	news          notification.Publisher
 	memories      corecharacter.MemoryRecorder
 	txProvider    TransactionProvider
 	moveFounder   FounderMover
@@ -42,7 +42,7 @@ func NewService(repo Repository, opts ...ServiceOption) (*Service, error) {
 	for _, opt := range opts {
 		opt(s)
 	}
-	if s.repo == nil || s.txProvider == nil || s.charReader == nil || s.letterSender == nil {
+	if s.repo == nil || s.txProvider == nil || s.charReader == nil || s.letterSender == nil || s.news == nil || s.memories == nil {
 		return nil, ErrMissingDependency
 	}
 	return s, nil
@@ -111,10 +111,10 @@ func (s *Service) Create(ctx context.Context, creatorCharID string, name string)
 		if cErr != nil {
 			return cErr
 		}
-		if err := s.memories.Record(txCtx, creatorCharID, corecharacter.MemoryGuildFound, "ギルド「"+validName+"」の初代マスターになりました。"); err != nil {
+		if err := s.memories(txCtx, creatorCharID, corecharacter.MemoryGuildFound, "ギルド「"+validName+"」の初代マスターになりました。"); err != nil {
 			return err
 		}
-		return s.newsPub.PublishNews(txCtx, newsCategory, updatedChar.Name+"がギルド『"+validName+"』を立ち上げました")
+		return s.news(txCtx, newsCategory, updatedChar.Name+"がギルド『"+validName+"』を立ち上げました")
 	})
 	if err != nil {
 		return Guild{}, Member{}, corecharacter.Character{}, err

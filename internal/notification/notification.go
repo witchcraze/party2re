@@ -47,14 +47,6 @@ type NewsArticle struct {
 // transaction, so a failed write fails the action it reports.
 type Publisher func(ctx context.Context, category, line string) error
 
-// PublishNews calls the publisher; a nil publisher publishes nothing.
-func (p Publisher) PublishNews(ctx context.Context, category, line string) error {
-	if p == nil {
-		return nil
-	}
-	return p(ctx, category, line)
-}
-
 func validateOptionalSingleLine(input string, maxRunes int, fallback string, tooLongErr error) (string, error) {
 	cleaned, err := validation.ValidateSingleLine(input, maxRunes)
 	if err != nil {

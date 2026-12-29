@@ -97,7 +97,7 @@ func NewService(characters CharacterRepository, opts ...Option) (*Service, error
 		opt(s)
 	}
 	if s.characters == nil || s.txProvider == nil || s.depots == nil || s.casino == nil ||
-		s.lottery == nil || s.guilds == nil || s.homeMembers == nil || s.appearance == nil || s.homes == nil || s.jobs == nil {
+		s.lottery == nil || s.guilds == nil || s.homeMembers == nil || s.appearance == nil || s.homes == nil || s.jobs == nil || s.memories == nil {
 		return nil, ErrNilDependency
 	}
 	return s, nil
@@ -171,7 +171,7 @@ func (s *Service) GrantWish(ctx context.Context, characterID, wishID string) (Wi
 		if err != nil || char.GodVisit != "" {
 			return err // rejected, or refused with the visit continuing
 		}
-		return s.memories.Record(txCtx, characterID, corecharacter.MemoryWish,
+		return s.memories(txCtx, characterID, corecharacter.MemoryWish,
 			char.Name+"は神に「"+res.Wish.Name+"」と願い、聞き届けられた。")
 	})
 

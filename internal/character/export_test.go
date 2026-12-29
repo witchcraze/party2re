@@ -18,6 +18,7 @@ func WithStubs(s *Service) {
 	}
 	s.guildChecker, s.fleaChecker, s.exileChecker, s.cleanup = stubs{}, stubs{}, stubs{}, stubs{}
 	s.memories, s.imageUnlocks, s.costume, s.players, s.jobProvider = stubs{}, stubs{}, stubs{}, StubPlayers{}, catalog
+	s.news = func(context.Context, string, string) error { return nil }
 	s.referralDelivery = func(context.Context, string, corecharacter.Character) error {
 		return errors.New("unexpected referral delivery on character stubs")
 	}

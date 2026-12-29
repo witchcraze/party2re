@@ -1079,6 +1079,8 @@ func TestNewServiceRequiresDependencies(t *testing.T) {
 		"transactions": guild.WithTransactionProvider(nil),
 		"characters":   guild.WithCharacterReader(nil),
 		"letters":      guild.WithLetterSender(nil),
+		"news":         guild.WithNewsPublisher(nil),
+		"memories":     guild.WithMemoryRecorder(nil),
 	} {
 		_, err := guild.NewService(&mockGuildRepo{}, socialtest.Guild(), drop)
 		if want := name != ""; errors.Is(err, guild.ErrMissingDependency) != want || !want && err != nil {

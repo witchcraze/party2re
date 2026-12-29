@@ -114,7 +114,7 @@ func (s *Service) Assign(ctx context.Context, guildID, leaderID, targetID, title
 			if err := s.repo.ApproveMember(txCtx, guildID, targetID, title); err != nil {
 				return err
 			}
-			if err := s.memories.Record(txCtx, targetID, corecharacter.MemoryGuildJoin, lockedGuild.Name+"の一員になりました。"); err != nil {
+			if err := s.memories(txCtx, targetID, corecharacter.MemoryGuildJoin, lockedGuild.Name+"の一員になりました。"); err != nil {
 				return err
 			}
 		case AssignRetitled:

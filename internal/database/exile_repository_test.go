@@ -22,6 +22,8 @@ import (
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
+func dropNews(context.Context, string, string) error { return nil }
+
 func TestExileBoard_Integration(t *testing.T) {
 	ctx := context.Background()
 	db := database.OpenTestDB(t)
@@ -46,7 +48,7 @@ func TestExileBoard_Integration(t *testing.T) {
 		cs = append(cs, c)
 	}
 	sleeps := timertest.NewMemoryService()
-	svc := exile.NewService(repo, charRepo, sleeps, database.NewTransactionProvider(db), nil)
+	svc := testutil.Must(exile.NewService(repo, charRepo, sleeps, database.NewTransactionProvider(db), dropNews))
 	applicant, target, voters := cs[0], cs[1], cs[2:]
 	now := time.Now().UTC().Truncate(time.Microsecond)
 
@@ -124,7 +126,7 @@ func TestExileRenameAndPetitionRace_Integration(t *testing.T) {
 		t.Fatal(err)
 	}
 	tx := database.NewTransactionProvider(db)
-	exiles := exile.NewService(repo, charRepo, timertest.NewMemoryService(), tx, nil)
+	exiles := testutil.Must(exile.NewService(repo, charRepo, timertest.NewMemoryService(), tx, dropNews))
 	names, err := character.NewService(charRepo, socialtest.Character(), character.WithTransactionProvider(tx), character.WithTransactionRunner(txtest.NewEconomy(t, charRepo, invRepo, tx)), character.WithExileChecker(repo))
 	if err != nil {
 		t.Fatal(err)
@@ -223,7 +225,7 @@ func TestExileSelfPetitionAfterApplicantRename_Integration(t *testing.T) {
 		_, err := names.ChangeName(ctx, applicant.ID, newName)
 		return err
 	}}
-	svc := exile.NewService(repo, reader, timertest.NewMemoryService(), tx, news)
+	svc := testutil.Must(exile.NewService(repo, reader, timertest.NewMemoryService(), tx, news))
 	if _, err := svc.Petition(ctx, applicant.ID, newName, "self rename race", now); !errors.Is(err, exile.ErrSelfPetition) {
 		t.Errorf("petition error = %v, want ErrSelfPetition", err)
 	}

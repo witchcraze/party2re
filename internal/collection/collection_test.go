@@ -369,6 +369,8 @@ func TestNewServiceRequiresDependencies(t *testing.T) {
 		"":                 func(*collection.Service) {},
 		"characters":       collection.WithCharacterRepository(nil),
 		"item definitions": collection.WithItemDefinitionProvider(nil),
+		"news":             collection.WithNewsPublisher(nil),
+		"memories":         collection.WithMemoryRecorder(nil),
 	} {
 		_, err := collection.NewService(&mockCollectionRepo{}, 1, 0, socialtest.Collection(), drop)
 		if want := name != ""; errors.Is(err, collection.ErrMissingDependency) != want || !want && err != nil {

@@ -79,7 +79,8 @@ func isStateMutationMethod(method string) bool {
 
 func isCriticalCall(receiver string, method string) bool {
 	return isRepoReceiver(receiver) || isStorageMutation(receiver, method) || isStateMutationMethod(method) ||
-		(strings.HasSuffix(strings.ToLower(method), "hook") && !strings.HasPrefix(method, "Set") && !strings.HasPrefix(method, "With")) || method == "PublishNews"
+		(strings.HasSuffix(strings.ToLower(method), "hook") && !strings.HasPrefix(method, "Set") && !strings.HasPrefix(method, "With")) || method == "PublishNews" ||
+		strings.EqualFold(method, "news") || method == "memories"
 }
 
 func exprToString(e ast.Expr) string {
@@ -291,17 +292,18 @@ func foo(s *Service) {
 			name: "discarded publisher error",
 			code: `package testpkg
 func foo(s *Service) {
-	_ = s.newsPub.PublishNews(ctx, news)
+	_ = s.news(ctx, category, line)
 }`,
 			expectCount: 1,
 		},
 		{
-			name: "bare publisher call",
+			name: "bare publisher and recorder calls",
 			code: `package testpkg
 func foo(s *Service) {
-	s.newsPub.PublishNews(ctx, news)
+	s.cfg.News(ctx, category, line)
+	s.memories(ctx, id, kind, content)
 }`,
-			expectCount: 1,
+			expectCount: 2,
 		},
 		{
 			name: "annotated hook and publisher",
@@ -309,7 +311,7 @@ func foo(s *Service) {
 func foo(s *Service) {
 	//lint:ignore error-swallow best-effort post-commit effect
 	_, _ = s.postAdventureHook(ctx, id)
-	s.newsPub.PublishNews(ctx, news) //lint:ignore error-swallow informational news
+	s.news(ctx, category, line) //lint:ignore error-swallow informational news
 }`,
 			expectCount: 0,
 		},
@@ -318,7 +320,7 @@ func foo(s *Service) {
 			code: `package testpkg
 func foo(s *Service) {
 	if _, err := s.postAdventureHook(ctx, id); err != nil { warn(err) }
-	if err := s.newsPub.PublishNews(ctx, news); err != nil { warn(err) }
+	if err := s.news(ctx, category, line); err != nil { warn(err) }
 }`,
 			expectCount: 0,
 		},

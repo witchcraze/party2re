@@ -1634,6 +1634,8 @@ func TestNewService_RequiresDependencies(t *testing.T) {
 		"guild":        contest.WithGuildService(nil),
 		"prizes":       contest.WithPrizeDelivery(nil),
 		"scheduler":    contest.WithServiceScheduler(nil),
+		"news":         contest.WithNewsPublisher(nil),
+		"memories":     contest.WithMemoryRecorder(nil),
 	} {
 		if _, err := contest.NewService(newMockCharRepo(), newMockContestRepo(), contesttest.WithStubs(), drop); !errors.Is(err, contest.ErrMissingDependency) {
 			t.Errorf("without %s: err = %v, want %v", name, err, contest.ErrMissingDependency)
