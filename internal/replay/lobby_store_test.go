@@ -48,7 +48,7 @@ func TestLobbySceneStoreBehavior(t *testing.T) {
 		}
 		got, err := store.Read(t.Context(), partyID)
 		if err != nil || len(got) != replay.MaxWaitingScenes || got[0].CommandID != "c1" || got[0].SceneJSON != `{"v":1}` {
-			t.Fatalf("overlong legacy lobby read %d scenes (first=%+v), err=%v, want the newest %d", len(got), got[0], err, replay.MaxWaitingScenes)
+			t.Fatalf("overlong legacy lobby read %d scenes (first=%+v), err=%v, want the newest %d", len(got), got[:min(1, len(got))], err, replay.MaxWaitingScenes)
 		}
 		repo := &recordingArchiveRepo{}
 		svc, err := replay.NewArchiveService(repo, owners, store)
@@ -63,7 +63,7 @@ func TestLobbySceneStoreBehavior(t *testing.T) {
 			t.Fatalf("adopt legacy scenes: %v", err)
 		}
 		if len(repo.appended) != replay.MaxWaitingScenes || repo.appended[0] != "run-legacy:c1" {
-			t.Fatalf("adopted legacy scenes = %d (first=%q), want %d starting with run-legacy:c1", len(repo.appended), repo.appended[0], replay.MaxWaitingScenes)
+			t.Fatalf("adopted legacy scenes = %d (first=%q), want %d starting with run-legacy:c1", len(repo.appended), repo.appended[:min(1, len(repo.appended))], replay.MaxWaitingScenes)
 		}
 	})
 }
@@ -91,7 +91,7 @@ func runLobbySceneStoreContract(t *testing.T, store replay.LobbySceneStore, part
 		t.Fatalf("Read: %v", err)
 	}
 	if !slices.Equal(got, want[1:]) {
-		t.Fatalf("Read = %d scenes from %+v, want the newest %d in order", len(got), got[0], replay.MaxWaitingScenes)
+		t.Fatalf("Read = %d scenes from %+v, want the newest %d in order", len(got), got[:min(1, len(got))], replay.MaxWaitingScenes)
 	}
 
 	if err := store.Delete(ctx, partyID); err != nil {
