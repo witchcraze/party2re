@@ -11,6 +11,7 @@ import (
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil/battletest"
+	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
 )
 
 type recordedWaits map[string]time.Time
@@ -76,7 +77,7 @@ func TestKickMember(t *testing.T) {
 func TestRenewRoom(t *testing.T) {
 	ctx := context.Background()
 	svc, rooms, _, roomID := setupTwoGuildRoom(t)
-	if err := svc.RenewRoom(ctx, roomID, "outsider", nil); !errors.Is(err, gvg.ErrCharacterNotInRoom) {
+	if err := svc.RenewRoom(ctx, roomID, "outsider", runhosttest.Idle{}.PublishRow); !errors.Is(err, gvg.ErrCharacterNotInRoom) {
 		t.Fatalf("outsider renewed a closed room: %v", err)
 	}
 	d, err := rooms.GetRoom(ctx, roomID)
@@ -89,7 +90,7 @@ func TestRenewRoom(t *testing.T) {
 	}
 	for _, actor := range []string{"c2", "outsider"} {
 		before := time.Now().UTC().Add(-time.Second)
-		if err := svc.RenewRoom(ctx, roomID, actor, nil); err != nil {
+		if err := svc.RenewRoom(ctx, roomID, actor, runhosttest.Idle{}.PublishRow); err != nil {
 			t.Fatalf("renew by %s: %v", actor, err)
 		}
 		if after, err := rooms.GetRoom(ctx, roomID); err != nil || after.Room.UpdatedAt.Before(before) || len(after.Members) != len(d.Members) {

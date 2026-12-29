@@ -17,6 +17,7 @@ import (
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil"
 	"github.com/witchcraze/party2re/internal/testutil/casinotest"
+	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -142,7 +143,7 @@ func TestRenewRoomRejectsOutsidersAndPreservesConcurrentAdmissions(t *testing.T)
 	if err := repo.CreateRoom(ctx, room, casino.RoomMember{RoomID: "room", CharacterID: "leader"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.RenewRoom(ctx, "room", "outsider", nil); !errors.Is(err, casino.ErrMemberNotFound) {
+	if err := svc.RenewRoom(ctx, "room", "outsider", runhosttest.Idle{}.PublishRow); !errors.Is(err, casino.ErrMemberNotFound) {
 		t.Fatalf("outsider renewal: %v", err)
 	}
 
@@ -151,7 +152,7 @@ func TestRenewRoomRejectsOutsidersAndPreservesConcurrentAdmissions(t *testing.T)
 			_, err := svc.JoinRoom(ctx, "room", fmt.Sprintf("joiner-%d", worker), "")
 			return err
 		}
-		return svc.RenewRoom(ctx, "room", "leader", nil)
+		return svc.RenewRoom(ctx, "room", "leader", runhosttest.Idle{}.PublishRow)
 	})
 	if res.Failures != 0 {
 		t.Fatalf("stress failures: %+v", res)
@@ -174,7 +175,7 @@ func TestRenewRoomRejectsOutsidersAndPreservesConcurrentAdmissions(t *testing.T)
 	if err := repo.UpdateRoom(ctx, *got); err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.RenewRoom(ctx, "room", "leader", nil); !errors.Is(err, casino.ErrRoomNotFound) {
+	if err := svc.RenewRoom(ctx, "room", "leader", runhosttest.Idle{}.PublishRow); !errors.Is(err, casino.ErrRoomNotFound) {
 		t.Fatalf("expired renewal: %v", err)
 	}
 }
@@ -267,17 +268,7 @@ func TestRenewRoomSpeechPublishAndBoundedRecovery(t *testing.T) {
 		t.Fatalf("persistent update retry count = %d, want 2", repo.updateCalls)
 	}
 
-	// 5. Direct renewal without publish propagates UpdateRoomDetail failure without swallowing.
-	repo.updateCalls = 0
-	repo.failUpdateRemaining = 1
-	if err := svc.RenewRoom(ctx, "room", "leader", nil); !errors.Is(err, repo.updateErr) {
-		t.Fatalf("nil-publish update failure = %v, want %v", err, repo.updateErr)
-	}
-	if repo.updateCalls != 1 {
-		t.Fatalf("nil-publish update calls = %d, want 1", repo.updateCalls)
-	}
-
-	// 6. Expired and disbanded rooms reject without calling publish.
+	// 5. Expired and disbanded rooms reject without calling publish.
 	repo.failUpdateRemaining = 0
 	snapshot, err := base.GetRoom(ctx, "room")
 	if err != nil {

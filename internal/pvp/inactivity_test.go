@@ -16,6 +16,7 @@ import (
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil/pvptest"
+	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
@@ -669,11 +670,11 @@ func TestPvPRenewRoom(t *testing.T) {
 	}
 
 	*now = t0.Add(10 * time.Minute)
-	if err := svc.RenewRoom(ctx, closed.Room.ID, "outsider", nil); !errors.Is(err, pvp.ErrCharacterNotInRoom) {
+	if err := svc.RenewRoom(ctx, closed.Room.ID, "outsider", runhosttest.Idle{}.PublishRow); !errors.Is(err, pvp.ErrCharacterNotInRoom) {
 		t.Fatalf("outsider renewed a closed room: %v", err)
 	}
 	for _, tc := range []struct{ room, actor string }{{closed.Room.ID, alice.ID}, {open.Room.ID, "outsider"}} {
-		if err := svc.RenewRoom(ctx, tc.room, tc.actor, nil); err != nil {
+		if err := svc.RenewRoom(ctx, tc.room, tc.actor, runhosttest.Idle{}.PublishRow); err != nil {
 			t.Fatalf("renew %s by %s: %v", tc.room, tc.actor, err)
 		}
 		if tr, err := trans.LastTransition(ctx, tc.room); err != nil || !tr.LastActivityAt.Equal(*now) {

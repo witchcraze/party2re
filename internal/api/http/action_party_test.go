@@ -99,10 +99,7 @@ func (s *partyLobbyStub) RenewLobby(ctx context.Context, partyID, actor string, 
 	if s.err != nil {
 		return s.err
 	}
-	if publish != nil {
-		return publish(ctx)
-	}
-	return nil
+	return publish(ctx)
 }
 
 func (s *partyLobbyStub) GetParty(context.Context, string) (party.PartyDetail, error) {

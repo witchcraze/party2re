@@ -16,6 +16,7 @@ import (
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
 )
 
 type idleRooms struct {
@@ -120,7 +121,7 @@ func TestShortRoomIdleProductionWiring(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The PvP sweep reads the shared database, so time out only this test's room.
-	if err := f.cmbt.pvp.RenewRoom(ctx, f.arena, f.members["pvp"], nil); !errors.Is(err, pvp.ErrRoomNotFound) {
+	if err := f.cmbt.pvp.RenewRoom(ctx, f.arena, f.members["pvp"], runhosttest.Idle{}.PublishRow); !errors.Is(err, pvp.ErrRoomNotFound) {
 		t.Fatalf("renewed an idle arena: %v", err)
 	}
 	for kind, actor := range f.members {

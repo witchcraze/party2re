@@ -15,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/scheduling"
+	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
 )
 
 // An idle GvG waiting room puts its members to sleep once (quest.cgi:172–184),
@@ -97,7 +98,7 @@ func TestGvGIdleTimeoutProductionWiring(t *testing.T) {
 			t.Fatalf("%s owes a wake before every sleep was published", actor)
 		}
 	}
-	if err := f.cmbt.gvg.RenewRoom(ctx, room.ID, actors[0], nil); !errors.Is(err, gvg.ErrRoomNotFound) {
+	if err := f.cmbt.gvg.RenewRoom(ctx, room.ID, actors[0], runhosttest.Idle{}.PublishRow); !errors.Is(err, gvg.ErrRoomNotFound) {
 		t.Fatalf("renewed a room being removed: %v", err)
 	}
 	until := deadline(actors[0])

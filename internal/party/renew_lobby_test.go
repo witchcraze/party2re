@@ -11,6 +11,7 @@ import (
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
 )
 
 type lobbyStore interface {
@@ -63,7 +64,7 @@ func TestRenewLobbyAdmitsMembersAndVisitors(t *testing.T) {
 				{closed.ID, ally, nil},
 				{open.ID, outsider, nil},
 			} {
-				if err := svc.RenewLobby(ctx, tc.lobby, tc.actor, nil); !errors.Is(err, tc.want) {
+				if err := svc.RenewLobby(ctx, tc.lobby, tc.actor, runhosttest.Idle{}.PublishRow); !errors.Is(err, tc.want) {
 					t.Fatalf("renew %s by %s = %v, want %v", tc.lobby, tc.actor, err, tc.want)
 				}
 			}
@@ -87,7 +88,7 @@ func TestRenewLobbyAdmitsMembersAndVisitors(t *testing.T) {
 			if err := svc.SweepIdle(ctx); err != nil {
 				t.Fatal(err)
 			}
-			if err := svc.RenewLobby(ctx, closed.ID, ally, nil); !errors.Is(err, party.ErrNotFound) && !errors.Is(err, party.ErrPartyNotRecruiting) {
+			if err := svc.RenewLobby(ctx, closed.ID, ally, runhosttest.Idle{}.PublishRow); !errors.Is(err, party.ErrNotFound) && !errors.Is(err, party.ErrPartyNotRecruiting) {
 				t.Fatalf("renew after timeout = %v", err)
 			}
 		})

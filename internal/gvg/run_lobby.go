@@ -168,9 +168,8 @@ func (s *Service) removeHandedOffRoom(ctx context.Context, roomID string, ids []
 }
 
 // RenewRoom validates waiting-room admission under the room lock and handoff
-// guard, runs publish (when provided) to append the room log, and then extends
-// the room deadline: legacy times rooms out by their log's last write
-// (quest.cgi:86–91). A failed publish leaves the deadline unchanged; after a
+// guard, runs publish to append the room log, and then extends the room
+// deadline: legacy times rooms out by their log's last write (quest.cgi:86–91). A failed publish leaves the deadline unchanged; after a
 // committed publish, renewal retries once and falls back to a bounded warning
 // so callers do not blindly resubmit the same chat row.
 // Transaction: WithWaitingLobby. Lock Order: runs(0) -> gvg_exit_claims(0) -> characters(2).
@@ -193,18 +192,13 @@ func (s *Service) RenewRoom(ctx context.Context, roomID, characterID string, pub
 			if _, member := findMember(detail.Members, characterID); !member && !detail.Room.AllowSpectators {
 				return ErrCharacterNotInRoom
 			}
-			if publish != nil {
-				if err := publish(ctx); err != nil {
-					return err
-				}
+			if err := publish(ctx); err != nil {
+				return err
 			}
 			detail.Room.UpdatedAt = s.now()
 			err = s.repo.SaveRoom(ctx, detail.Room, detail.Members)
 			if err == nil {
 				return nil
-			}
-			if publish == nil {
-				return err
 			}
 			if ctx.Err() == nil {
 				err = s.repo.SaveRoom(ctx, detail.Room, detail.Members)
