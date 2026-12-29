@@ -57,7 +57,6 @@ type EnglishLabelled<K extends EnglishKey> = K;
 export type InputLabels = Labelled<`param.${InputNames<ActionInputs>}` | ChoiceKeys<ActionInputs>>;
 export type ActionLabels = EnglishLabelled<`action.${ActionID}`>;
 
-// GET-only retries for work past its deadline; afterwards the manual Reload remains.
 // The original's 更新 choices in seconds; 0 is なし, its default.
 const refreshChoices = [0, 10, 15, 20, 30, 60, 90];
 // The original forms' order (＠パーティー, then ＠operation>target); other inputs follow in schema order.
