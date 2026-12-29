@@ -171,7 +171,7 @@ func TestTakarakujiScheduleRecoveryIntegration(t *testing.T) {
 			}
 			queue.fail, queue.committed = tc.scheduleFail, tc.committed
 			faults.fail, faults.originalID = tc.partial, action.ID
-			handler := lottery.NewDrawHandler(svc, scheduling.NewService(queue))
+			handler := testutil.Must(lottery.NewDrawHandler(svc, scheduling.NewService(queue)))
 			// Each tick gives the reconciler one interval for SQL and Valkey I/O.
 			worker := scheduling.NewWorker(queue, time.Second, logging.Nop())
 			worker.RegisterHandler(lottery.ActionTypeTakarakujiDraw, handler)
@@ -374,7 +374,7 @@ func TestTakarakujiDrawResumesAfterKill(t *testing.T) {
 				}
 			}
 
-			handler := lottery.NewDrawHandler(svc, scheduling.NewService(queue))
+			handler := testutil.Must(lottery.NewDrawHandler(svc, scheduling.NewService(queue)))
 			for range 3 { // later ticks change nothing more
 				if err := handler.Reconcile(ctx); err != nil {
 					t.Fatal(err)

@@ -11,6 +11,7 @@ import (
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/lottery"
 	"github.com/witchcraze/party2re/internal/scheduling"
+	"github.com/witchcraze/party2re/internal/testutil"
 	"github.com/witchcraze/party2re/internal/testutil/lotterytest"
 	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
@@ -126,7 +127,7 @@ func TestDrawHandler_OverdueAndSameIDCollision(t *testing.T) {
 	}
 
 	worker := scheduling.NewWorker(schedRepo, time.Second, logging.Nop())
-	worker.RegisterHandler(lottery.ActionTypeTakarakujiDraw, lottery.NewDrawHandler(svc, schedSvc))
+	worker.RegisterHandler(lottery.ActionTypeTakarakujiDraw, testutil.Must(lottery.NewDrawHandler(svc, schedSvc)))
 	worker.ProcessAction(context.Background(), overdueAction)
 
 	if !createdRound.DrawDate.Equal(expectedNext) {
@@ -177,7 +178,7 @@ func TestDrawHandler_FutureExecuteAt(t *testing.T) {
 
 	schedRepo := newMemScheduledRepo()
 	schedSvc := scheduling.NewService(schedRepo)
-	h := lottery.NewDrawHandler(svc, schedSvc)
+	h := testutil.Must(lottery.NewDrawHandler(svc, schedSvc))
 
 	action := core_scheduling.ScheduledAction{
 		ID:         lottery.DrawActionID(futureDraw),
@@ -220,12 +221,27 @@ func TestDrawHandler_PropagatesScheduleError(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	h := lottery.NewDrawHandler(svc, failingScheduler{err: schedErr})
+	h := testutil.Must(lottery.NewDrawHandler(svc, failingScheduler{err: schedErr}))
 	err = h.Handle(context.Background(), core_scheduling.ScheduledAction{
 		ID:        lottery.DrawActionID(drawTime),
 		ExecuteAt: drawTime,
 	})
 	if !errors.Is(err, schedErr) {
 		t.Fatalf("expected schedule error %v, got %v", schedErr, err)
+	}
+}
+
+func TestNewDrawHandler_RejectsNilDependencies(t *testing.T) {
+	svc, err := lottery.NewService(&mockLotteryRepo{}, lotterytest.WithStubs())
+	if err != nil {
+		t.Fatal(err)
+	}
+	sched := scheduling.NewService(newMemScheduledRepo())
+
+	if _, err := lottery.NewDrawHandler(nil, sched); !errors.Is(err, lottery.ErrMissingDependency) {
+		t.Errorf("nil service: err = %v, want %v", err, lottery.ErrMissingDependency)
+	}
+	if _, err := lottery.NewDrawHandler(svc, nil); !errors.Is(err, lottery.ErrMissingDependency) {
+		t.Errorf("nil scheduler: err = %v, want %v", err, lottery.ErrMissingDependency)
 	}
 }
