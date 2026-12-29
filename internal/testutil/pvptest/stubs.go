@@ -1,6 +1,8 @@
 package pvptest
 
 import (
+	"context"
+
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/testutil/battletest"
 	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
@@ -19,5 +21,7 @@ func WithStubs() pvp.Option {
 		pvp.WithKickLog(runhosttest.Idle{}.PublishKick)(s)
 		pvp.WithLeaveLog(runhosttest.Idle{}.PublishLeave)(s)
 		pvp.WithQuestNames(runhosttest.QuestNames())(s)
+		s.SetEntryCheck(func(context.Context, string) error { return nil })
+		s.SetPostExitHook(func(context.Context, string) (*pvp.DeliveryOutcome, error) { return nil, nil })
 	}
 }

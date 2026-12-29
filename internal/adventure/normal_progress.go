@@ -29,7 +29,7 @@ func (s *NormalRunService) advance(ctx context.Context, r *NormalRun, actorID st
 		return corebattle.ErrChoiceUnavailable
 	}
 	// Required reads precede reset, random draws, consumption and publication.
-	blessing, err := battle.ActiveBlessing(ctx, s.cfg.Blessings, actorID)
+	blessing, err := s.cfg.Blessings.GetActiveBlessing(ctx, actorID)
 	if err != nil {
 		return fmt.Errorf("advance blessing: %w", err)
 	}

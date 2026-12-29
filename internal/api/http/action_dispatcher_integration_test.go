@@ -17,7 +17,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/home"
-	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
@@ -66,7 +66,7 @@ func newCommandLoopFixture(t *testing.T) *commandLoopFixture {
 	}
 	h, err := NewTestHandler(f.gatewayFixture, characters, &struct{ AdventureService }{}, &struct{ ShopService }{},
 		WithBank(f.bank), WithHome(homes), WithNormalRuns(f.adventure),
-		WithPlayerContext(playercontext.NewService(homes, f.gatewayFixture, f.timers, StandingIn("town", slices.Concat(allDefaultSceneActions("bank"), allDefaultSceneActions("home"), allDefaultSceneActions("quest"))...))))
+		WithPlayerContext(contexttest.NewService(homes, f.gatewayFixture, f.timers, StandingIn("town", slices.Concat(allDefaultSceneActions("bank"), allDefaultSceneActions("home"), allDefaultSceneActions("quest"))...))))
 	if err != nil {
 		t.Fatal(err)
 	}

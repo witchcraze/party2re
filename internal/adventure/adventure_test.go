@@ -77,6 +77,9 @@ func TestAdventureNewServiceWithCatalogsNilDependencies(t *testing.T) {
 	if _, err := NewServiceWithCatalogs(adventures, nil, stages); err == nil {
 		t.Fatal("NewServiceWithCatalogs(..., nil, ...) expected error, got nil")
 	}
+	if _, err := NewServiceWithCatalogs(adventures, characters, nil); err == nil {
+		t.Fatal("NewServiceWithCatalogs(..., nil) expected error, got nil")
+	}
 	if svc, err := NewServiceWithCatalogs(adventures, characters, stages); err != nil || svc == nil {
 		t.Fatalf("NewServiceWithCatalogs() = %v, %v", svc, err)
 	}

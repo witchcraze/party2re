@@ -3,7 +3,6 @@ package battle
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
@@ -18,12 +17,10 @@ import (
 )
 
 var (
-	ErrCharacterNotFound         = errors.New("character not found")
-	ErrInvalidRequest            = errors.New("battle request is invalid")
-	ErrMonsterTamerNotConfigured = fmt.Errorf("%w: monster tamer is not configured", ErrInvalidRequest)
-	ErrNilRequest                = errors.New("request is nil")
-	ErrEquipmentNotFound         = errors.New("equipment not found")
-	ErrInsufficientResources     = errors.New("insufficient character resources")
+	ErrCharacterNotFound = errors.New("character not found")
+	ErrInvalidRequest    = errors.New("battle request is invalid")
+	// ErrMissingDependency rejects a service built without one of its dependencies.
+	ErrMissingDependency = errors.New("battle dependency is missing")
 )
 
 // CharacterRepository defines persistence operations on Character (Rank 2).
@@ -202,14 +199,16 @@ func (s *Service) SetMonsterDefeatRecorder(recorder MonsterDefeatRecorder) {
 	s.monsterRecorder = recorder
 }
 
-// NewService creates a new battle adapter Service.
+// NewService creates a new battle adapter Service. The Set hooks are due
+// before the first settlement.
 func NewService(opts ...Option) (*Service, error) {
 	s := &Service{}
 	for _, opt := range opts {
 		opt(s)
 	}
-	if s.txProvider == nil {
-		return nil, errors.New("transaction provider is nil")
+	if s.charRepo == nil || s.invRepo == nil || s.equipRepo == nil || s.depotRepo == nil || s.jobProvider == nil || s.customSkills == nil ||
+		s.jobHistory == nil || s.appearances == nil || s.txRunner == nil || s.txProvider == nil || s.unsealClock == nil {
+		return nil, ErrMissingDependency
 	}
 	return s, nil
 }

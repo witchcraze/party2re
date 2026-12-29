@@ -93,9 +93,7 @@ func newSocServices(
 		return nil, err
 	}
 
-	rankingRepo, err := database.NewRankingRepository(db,
-		database.WithRankingCostumeReader(costume.NewValkeyCostumeRepository(valkeyClient)),
-	)
+	rankingRepo, err := database.NewRankingRepository(db, costume.NewValkeyCostumeRepository(valkeyClient))
 	if err != nil {
 		return nil, err
 	}

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/costume"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/ranking"
 )
@@ -18,7 +19,7 @@ func TestRankingServiceIntegration(t *testing.T) {
 
 	ctx := context.Background()
 
-	rankingRepo, err := database.NewRankingRepository(db)
+	rankingRepo, err := database.NewRankingRepository(db, costume.NewMemoryCostumeRepository())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -14,6 +14,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/item"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
+	"github.com/witchcraze/party2re/internal/costume"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/exile"
 	"github.com/witchcraze/party2re/internal/id"
@@ -402,7 +403,7 @@ func TestSoftBannedAccounts_ProductionWiring_Integration(t *testing.T) {
 	}
 
 	// 9. #4732: active weekly job-change ranking excludes soft-banned accounts from entries and total.
-	rankingRepo, err := database.NewRankingRepository(db)
+	rankingRepo, err := database.NewRankingRepository(db, costume.NewMemoryCostumeRepository())
 	if err != nil {
 		t.Fatal(err)
 	}

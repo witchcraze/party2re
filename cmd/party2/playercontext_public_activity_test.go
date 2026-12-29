@@ -117,7 +117,7 @@ func TestNewContextActivitiesPublicWiring(t *testing.T) {
 				t.Fatal(err)
 			}
 			gvgRooms := gvgtest.NewMemoryRoomRepository()
-			gvgSvc, err := gvg.NewService(gvgRooms, &struct{ gvg.GuildRepository }{}, chars, gvgtest.WithStubs(), gvg.WithTransactionProvider(txtest.Passthrough{}))
+			gvgSvc, err := gvg.NewService(gvgRooms, &struct{ gvg.GuildRepository }{}, chars, gvgtest.WithStubs(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}

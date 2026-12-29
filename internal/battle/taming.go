@@ -37,13 +37,6 @@ const (
 	BlessingTreasure
 )
 
-func ActiveBlessing(ctx context.Context, provider BlessingProvider, characterID string) (Blessing, error) {
-	if provider == nil {
-		return BlessingNone, nil
-	}
-	return provider.GetActiveBlessing(ctx, characterID)
-}
-
 // BlessingProvider queries active chapel blessings for a character.
 type BlessingProvider interface {
 	GetActiveBlessing(ctx context.Context, characterID string) (Blessing, error)

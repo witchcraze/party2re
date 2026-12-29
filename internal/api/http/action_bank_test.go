@@ -17,6 +17,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 	"github.com/witchcraze/party2re/internal/testutil/socialtest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
@@ -111,7 +112,7 @@ func (r bankGatewayRepository) Withdraw(ctx context.Context, actorID string, amo
 
 func (f *bankGatewayFixture) router(timers playercontext.TimerReader) http.Handler {
 	opts := []Option{
-		WithPlayerContext(playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, StandingIn("town", allDefaultSceneActions("bank")...), WithTestSleepStatus(f.gatewayFixture))),
+		WithPlayerContext(contexttest.NewService(f.gatewayFixture, f.gatewayFixture, timers, StandingIn("town", allDefaultSceneActions("bank")...), WithTestSleepStatus(f.gatewayFixture))),
 		WithBank(f), func(h *Handler) { h.homes = f.gatewayFixture },
 	}
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, opts...)
@@ -549,7 +550,7 @@ func TestBankGatewayRealCharacterServiceProfileReadFailure(t *testing.T) {
 		realCharService,
 		&struct{ AdventureService }{},
 		&struct{ ShopService }{},
-		WithPlayerContext(playercontext.NewService(charRepo, emptyActionsReader{}, timertest.NewMemoryService(), StandingIn("bank"))),
+		WithPlayerContext(contexttest.NewService(charRepo, emptyActionsReader{}, timertest.NewMemoryService(), StandingIn("bank"))),
 		WithBank(bankService),
 	)
 	if err != nil {

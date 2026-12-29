@@ -130,6 +130,8 @@ func (s *Service) SetEntryCheck(check func(context.Context, string) error) {
 	s.entryCheck = check
 }
 
+// NewService constructs the arena service. The Set hooks are due before the
+// first request.
 func NewService(
 	repo RoomRepository,
 	characters CharacterRepository,

@@ -59,8 +59,8 @@ func TestRunFinishesAHandoffInterruptedAtAMapping(t *testing.T) {
 	if !ok {
 		t.Fatal("fixture builder cannot capture lobby rows")
 	}
-	lobby, err := gvg.NewService(rooms, f.guilds, f.chars, gvgtest.WithStubs(),
-		gvg.WithTransactionProvider(database.NewTransactionProvider(f.db)), gvg.WithExitClaimRepository(f.gvgDB),
+	lobby, err := gvg.NewService(rooms, f.guilds, f.chars, gvgtest.WithStubs(database.NewTransactionProvider(f.db)),
+		gvg.WithExitClaimRepository(f.gvgDB),
 		gvg.WithPostBattleSettler(settler), gvg.WithParticipantBuilder(builder))
 	if err != nil {
 		t.Fatal(err)

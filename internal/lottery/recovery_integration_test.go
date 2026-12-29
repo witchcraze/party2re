@@ -124,7 +124,7 @@ func TestTakarakujiScheduleRecoveryIntegration(t *testing.T) {
 			client := testutil.OpenIsolatedValkey(t, "party2:test:lottery:")
 			faults := &partialScheduleClient{Client: client}
 			queue := &recoveryQueue{ScheduledActionRepository: scheduling.NewValkeyRepository(faults), actor: "lottery-test:" + id.New()}
-			lotRepo, err := database.NewLotteryRepository(db)
+			lotRepo, err := database.NewLotteryRepository(db, lotterytest.AnyBuyer)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -347,7 +347,7 @@ func TestTakarakujiDrawResumesAfterKill(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 			defer cancel()
 			queue := scheduling.NewValkeyRepository(testutil.OpenIsolatedValkey(t, "party2:test:lottery:"))
-			lotRepo, err := database.NewLotteryRepository(db)
+			lotRepo, err := database.NewLotteryRepository(db, lotterytest.AnyBuyer)
 			if err != nil {
 				t.Fatal(err)
 			}

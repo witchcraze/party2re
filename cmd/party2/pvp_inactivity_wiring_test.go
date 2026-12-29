@@ -61,7 +61,7 @@ func TestPvPInactivityProductionWiring(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	pc := newPlayerContext(f.core, f.soc, f.econ, f.cmbt, f.misc)
+	pc := newPlayerContext(f.core, f.soc, f.econ, f.cmbt, f.misc, 0)
 	before, err := pc.Query(ctx, f.char.ID, f.char.PlayerID)
 	if err != nil {
 		t.Fatalf("Query before leave: %v", err)

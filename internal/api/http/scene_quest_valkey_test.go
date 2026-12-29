@@ -74,7 +74,7 @@ func TestQuestValkeyRoomReadFailures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	gvgService, err := gvg.NewService(battles, &struct{ gvg.GuildRepository }{}, chars, gvgtest.WithStubs(), gvg.WithTransactionProvider(txtest.Passthrough{}))
+	gvgService, err := gvg.NewService(battles, &struct{ gvg.GuildRepository }{}, chars, gvgtest.WithStubs(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

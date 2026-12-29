@@ -572,7 +572,7 @@ func TestPostBattleExplicitCaptureBoxFullFollowedBySuccess(t *testing.T) {
 	}
 }
 
-func TestExplicitCaptureWithoutMonsterTamer(t *testing.T) {
+func TestExplicitCaptureCallsTheMonsterTamer(t *testing.T) {
 	setup := func(t *testing.T, multi bool) (*battle.Service, *markingTxProvider, []string) {
 		t.Helper()
 		ctx := context.Background()
@@ -634,17 +634,7 @@ func TestExplicitCaptureWithoutMonsterTamer(t *testing.T) {
 		if multi {
 			name = "multi"
 		}
-		t.Run(name+"/missing_tamer_rejects_capture", func(t *testing.T) {
-			svc, txProv, ids := setup(t, multi)
-			_, err := svc.ApplyPostBattleResult(context.Background(), captureReq(ids, true))
-			if !errors.Is(err, battle.ErrMonsterTamerNotConfigured) || !errors.Is(err, battle.ErrInvalidRequest) {
-				t.Fatalf("error = %v, want ErrMonsterTamerNotConfigured wrapping ErrInvalidRequest", err)
-			}
-			if txProv.committed != 0 || txProv.rolledBack != 1 {
-				t.Fatalf("expected rollback, got committed=%d rolledBack=%d", txProv.committed, txProv.rolledBack)
-			}
-		})
-		t.Run(name+"/missing_tamer_allows_non_capture", func(t *testing.T) {
+		t.Run(name+"/no_capture", func(t *testing.T) {
 			svc, txProv, ids := setup(t, multi)
 			if _, err := svc.ApplyPostBattleResult(context.Background(), captureReq(ids, false)); err != nil {
 				t.Fatalf("unexpected error without capture: %v", err)
@@ -653,7 +643,7 @@ func TestExplicitCaptureWithoutMonsterTamer(t *testing.T) {
 				t.Fatalf("expected commit, got committed=%d rolledBack=%d", txProv.committed, txProv.rolledBack)
 			}
 		})
-		t.Run(name+"/configured_tamer_succeeds", func(t *testing.T) {
+		t.Run(name+"/capture", func(t *testing.T) {
 			svc, txProv, ids := setup(t, multi)
 			tamer := &mockMonsterTamer{}
 			svc.SetMonsterTamer(tamer)

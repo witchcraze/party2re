@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/costume"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/ranking"
 )
@@ -65,7 +66,7 @@ func syntheticPlayerList(b *testing.B) ranking.RankingSnapshot {
 func BenchmarkPublishedBoards(b *testing.B) {
 	ctx := context.Background()
 	db := database.CreateTestDatabase(b, "ranking_snapshots")
-	sqlRepo, err := database.NewRankingRepository(db)
+	sqlRepo, err := database.NewRankingRepository(db, costume.NewMemoryCostumeRepository())
 	if err != nil {
 		b.Fatal(err)
 	}

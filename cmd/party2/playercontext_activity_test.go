@@ -26,6 +26,7 @@ import (
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil/casinotest"
+	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
 	"github.com/witchcraze/party2re/internal/testutil/partytest"
 	"github.com/witchcraze/party2re/internal/testutil/pvptest"
@@ -131,12 +132,12 @@ func TestWaitingRoomSceneShowsMembersWithoutVerifier(t *testing.T) {
 				t.Fatal(err)
 			}
 			gvgRooms := gvgtest.NewMemoryRoomRepository()
-			gvgSvc, err := gvg.NewService(gvgRooms, &struct{ gvg.GuildRepository }{}, chars, gvgtest.WithStubs(), gvg.WithTransactionProvider(txtest.Passthrough{}))
+			gvgSvc, err := gvg.NewService(gvgRooms, &struct{ gvg.GuildRepository }{}, chars, gvgtest.WithStubs(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}
 			activities := playercontext.ActivityHub{Sources: playercontext.ActivitySources{partySvc, pvpSvc, gvgSvc}}
-			pc := playercontext.NewService(chars, depotGatewayObservation{}, timertest.NewMemoryService(), playercontext.WithActivities(activities.ReadOther), inTown())
+			pc := contexttest.NewService(chars, depotGatewayObservation{}, timertest.NewMemoryService(), playercontext.WithActivities(activities.ReadOther), inTown())
 			h := newStubGateway(t, depotGatewayPlayer{owner: "owner"}, gvgGatewayChars{chars: chars}, map[string]apihttp.Option{"playerContext": apihttp.WithPlayerContext(pc)})
 			observe := func() (string, string, apihttp.ActivitySceneData) {
 				t.Helper()
@@ -351,7 +352,7 @@ func TestCasinoActivityReaderPreservesDiscoveryAcrossRoomRenewal(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	activities := playercontext.ActivityHub{Sources: playercontext.ActivitySources{casinoSvc}}
+	activities := playercontext.ActivityHub{Runs: runhost.Hosts{}.ObserveRun, Sources: playercontext.ActivitySources{casinoSvc}}
 
 	for _, actor := range []string{leader, peer, spec} {
 		charKey := casino.DefaultCharacterKeyPrefix + actor
@@ -427,7 +428,7 @@ func TestContextActivityReadersShareRunObservation(t *testing.T) {
 	}
 	activities := playercontext.ActivityHub{Runs: runs.ObserveRun}
 
-	pc := playercontext.NewService(chars, depotGatewayObservation{}, timertest.NewMemoryService(), inTown(),
+	pc := contexttest.NewService(chars, depotGatewayObservation{}, timertest.NewMemoryService(), inTown(),
 		playercontext.WithRunObserver(activities.ObserveRun),
 		playercontext.WithActivities(activities.ReadOther),
 	)

@@ -14,7 +14,6 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/database"
-	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/logging"
@@ -53,6 +52,7 @@ func TestNormalRunAssetMutationProduction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	wireCombatHooks(combat, misc)
 	// Exercise the later production Store reconfiguration too.
 	if err := econ.initStore(core, soc.guild, client, storeDelivery{soc.delivery}); err != nil {
 		t.Fatal(err)
@@ -322,24 +322,24 @@ func TestNormalRunAssetMutationProduction(t *testing.T) {
 	if _, err := misc.secretshop.PurchaseItem(ctx, actor.ID, "secret_item_herbal_root"); !errors.Is(err, runhost.ErrBusy) {
 		t.Fatal("empty hand purchase bypassed enrollment", err)
 	}
-	var granted depot.DeliveryResult
+	var granted coreitem.Instance
 	if err := database.RunInTx(ctx, db, func(txCtx context.Context) error {
-		locked, err := core.charRepo.FindByIDForUpdate(txCtx, actor.ID)
+		if _, err := core.charRepo.FindByIDForUpdate(txCtx, actor.ID); err != nil {
+			return err
+		}
+		held, err := core.invRepo.FindByCharacterIDForUpdate(txCtx, actor.ID)
 		if err != nil {
 			return err
 		}
-		inst, instErr := coreitem.NewInstance("item-002", 1)
-		if instErr != nil {
-			return instErr
-		}
-		results, err := depot.DeliverRewardItems(txCtx, core.invRepo, econ.depotRepo, locked, []coreitem.Instance{inst}, depot.PolicyTreatOverflowAsLost)
-		if err != nil {
+		if granted, err = coreitem.NewInstance("item-002", 1); err != nil {
 			return err
 		}
-		granted = results[0]
-		return nil
-	}); err != nil || granted.DeliveredTo != depot.DeliveredToInventory {
-		t.Fatal("passive item reward did not reach the hand", granted, err)
+		if err := held.Add(granted); err != nil {
+			return err
+		}
+		return core.invRepo.Save(txCtx, held)
+	}); err != nil {
+		t.Fatal("passive item reward did not reach the hand", err)
 	}
 	beforeActor, err := core.charRepo.FindByID(ctx, actor.ID)
 	if err != nil {
@@ -380,7 +380,7 @@ func TestNormalRunAssetMutationProduction(t *testing.T) {
 		t.Fatal(err)
 	}
 	finalInv, err := core.invRepo.FindByCharacterID(ctx, actor.ID)
-	if err != nil || len(finalInv.Items) != 1 || finalInv.Items[0].ID != granted.Item.ID {
+	if err != nil || len(finalInv.Items) != 1 || finalInv.Items[0].ID != granted.ID {
 		t.Fatal("exit lost passive item reward", finalInv, err)
 	}
 

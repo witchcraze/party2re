@@ -12,6 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/store"
+	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"github.com/witchcraze/party2re/internal/wallpaper"
 )
@@ -90,7 +91,7 @@ func storeSceneRouter(t *testing.T, service *storeSceneService, selection player
 				return service.stores[target].CharacterID == actor, nil
 			}})
 	}
-	pc := playercontext.NewService(f, f, timertest.NewMemoryService(), testNavigation(nav, scenes...))
+	pc := contexttest.NewService(f, f, timertest.NewMemoryService(), testNavigation(nav, scenes...))
 	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, append([]Option{WithPlayerContext(pc), WithStore(service), WithDepot(storedDepot{items: storedRows()}), WithHome(districtHomes{f, service})}, options...)...)
 	if err != nil {
 		t.Fatal(err)

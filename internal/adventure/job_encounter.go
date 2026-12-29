@@ -44,7 +44,7 @@ func (s *NormalRunService) prepareJobEncounters(ctx context.Context, r *NormalRu
 		var blessing battle.Blessing
 		if isTreasureFloor(r.Round) {
 			var err error
-			blessing, err = battle.ActiveBlessing(ctx, s.cfg.Blessings, actor)
+			blessing, err = s.cfg.Blessings.GetActiveBlessing(ctx, actor)
 			if err != nil {
 				return err
 			}

@@ -103,7 +103,7 @@ func (h *Handler) registerNavigation(service *playercontext.Service) {
 	})
 	navigationCommand(h, "scene_back", func(ctx context.Context, owner, actor string, _ struct{}, current playercontext.Result) (sceneBackResult, error) {
 		var result sceneBackResult
-		if n := current.Navigation; n != nil && n.Selection.Destination == "spectate" && h.spectatedRooms != nil {
+		if n := current.Navigation; n != nil && n.Selection.Destination == "spectate" {
 			delivery, err := h.spectatedRooms.LeaveRoom(ctx, owner, actor, n.Selection.Subject.ID)
 			if err != nil {
 				return result, err

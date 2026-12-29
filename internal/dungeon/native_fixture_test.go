@@ -14,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
@@ -101,7 +102,7 @@ func newNativeFixture(t *testing.T, hero corecharacter.Character, opts ...func(*
 		items: map[string][]string{},
 	}
 	f.cfg = dungeon.RunConfig{
-		Common:       runhost.Common{Characters: f.chars, RNG: f.rng, Clock: fixtureClock{}},
+		Common:       runhost.Common{Characters: f.chars, RNG: f.rng, Clock: fixtureClock{}, Blessings: runhosttest.Idle{}},
 		Quota:        timer.NewOnceQuota(timertest.NewMemoryService()),
 		LoginMessage: noLoginMessage,
 	}

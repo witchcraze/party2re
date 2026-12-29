@@ -127,19 +127,67 @@ func defaultSpeechFixture(t *testing.T) (*memoryLogStore, *memoryMemberReader, *
 		&memoryNames{byName: map[string]corecharacter.Character{"Hero": hero, "Bob": bob, "Carol": carol}}
 }
 
-func TestNewSpeechServiceRequiresDependencies(t *testing.T) {
+func plainRow(name, body string) string { return name + " " + body }
+
+// newSpeechService fills each unset room hook with one that fails the speech.
+func newSpeechService(cfg placelog.SpeechConfig) (*placelog.SpeechService, error) {
+	unexpected := errors.New("unexpected room hook")
+	renew := func(context.Context, string, string, func(context.Context) error) error { return unexpected }
+	if cfg.CasinoRenew == nil {
+		cfg.CasinoRenew = renew
+	}
+	if cfg.WaitingRooms == nil {
+		cfg.WaitingRooms = []placelog.WaitingRoom{{Renew: renew, NotFound: errors.New("room not found")}}
+	}
+	if cfg.RunSpeak == nil {
+		cfg.RunSpeak = func(context.Context, placelog.RunSpeech) error { return unexpected }
+	}
+	if cfg.RecordWaitingRoomScene == nil {
+		cfg.RecordWaitingRoomScene = func(context.Context, corecharacter.Character, string, func(context.Context) ([]placelog.Entry, error)) error {
+			return unexpected
+		}
+	}
+	if cfg.Invites == nil {
+		cfg.Invites = map[placelog.InviteKind]placelog.InviteRoute{placelog.InvitePvP: {Admit: func(context.Context, string, string, string) error { return unexpected }}}
+	}
+	return placelog.NewSpeechService(cfg)
+}
+
+func TestNewSpeechServiceRejectsAMissingDependency(t *testing.T) {
 	log, members, speakers, names := defaultSpeechFixture(t)
-	for _, tc := range []struct {
-		name string
-		cfg  placelog.SpeechConfig
-	}{
-		{"missing log", placelog.SpeechConfig{Members: members, Speakers: speakers, Names: names}},
-		{"missing members", placelog.SpeechConfig{Log: log, Speakers: speakers, Names: names}},
-		{"missing speakers", placelog.SpeechConfig{Log: log, Members: members, Names: names}},
-		{"missing names", placelog.SpeechConfig{Log: log, Members: members, Speakers: speakers}},
+	renew := func(context.Context, string, string, func(context.Context) error) error { return nil }
+	for name, remove := range map[string]func(*placelog.SpeechConfig){
+		"":               func(*placelog.SpeechConfig) {},
+		"log":            func(c *placelog.SpeechConfig) { c.Log = nil },
+		"members":        func(c *placelog.SpeechConfig) { c.Members = nil },
+		"speakers":       func(c *placelog.SpeechConfig) { c.Speakers = nil },
+		"names":          func(c *placelog.SpeechConfig) { c.Names = nil },
+		"casino renewer": func(c *placelog.SpeechConfig) { c.CasinoRenew = nil },
+		"waiting rooms":  func(c *placelog.SpeechConfig) { c.WaitingRooms = nil },
+		"waiting room renewer": func(c *placelog.SpeechConfig) {
+			c.WaitingRooms = []placelog.WaitingRoom{{NotFound: errors.New("miss")}}
+		},
+		"waiting room miss": func(c *placelog.SpeechConfig) { c.WaitingRooms = []placelog.WaitingRoom{{Renew: renew}} },
+		"run speaker":       func(c *placelog.SpeechConfig) { c.RunSpeak = nil },
+		"scene recorder":    func(c *placelog.SpeechConfig) { c.RecordWaitingRoomScene = nil },
+		"invites":           func(c *placelog.SpeechConfig) { c.Invites = nil },
+		"invite admission": func(c *placelog.SpeechConfig) {
+			c.Invites = map[placelog.InviteKind]placelog.InviteRoute{placelog.InvitePvP: {}}
+		},
 	} {
-		if _, err := placelog.NewSpeechService(tc.cfg); err == nil {
-			t.Errorf("%s: expected error", tc.name)
+		cfg := placelog.SpeechConfig{
+			Log: log, Members: members, Speakers: speakers, Names: names, CasinoRenew: renew,
+			WaitingRooms: []placelog.WaitingRoom{{Renew: renew, NotFound: errors.New("miss")}},
+			RunSpeak:     func(context.Context, placelog.RunSpeech) error { return nil },
+			RecordWaitingRoomScene: func(context.Context, corecharacter.Character, string, func(context.Context) ([]placelog.Entry, error)) error {
+				return nil
+			},
+			Invites: map[placelog.InviteKind]placelog.InviteRoute{placelog.InvitePvP: {Admit: func(context.Context, string, string, string) error { return nil }}},
+		}
+		remove(&cfg)
+		_, err := placelog.NewSpeechService(cfg)
+		if want := name != ""; errors.Is(err, placelog.ErrMissingDependency) != want {
+			t.Errorf("without %q: %v", name, err)
 		}
 	}
 }
@@ -148,7 +196,7 @@ func TestSpeechServicePublicAndPrivateDelivery(t *testing.T) {
 	ctx := t.Context()
 	log, members, speakers, names := defaultSpeechFixture(t)
 	fixed := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
-	svc, err := placelog.NewSpeechService(placelog.SpeechConfig{
+	svc, err := newSpeechService(placelog.SpeechConfig{
 		Log: log, Members: members, Speakers: speakers, Names: names, Now: func() time.Time { return fixed },
 	})
 	if err != nil {
@@ -185,15 +233,7 @@ func TestSpeechServicePublicAndPrivateDelivery(t *testing.T) {
 		t.Fatalf("bare Whisper = %+v, %v", bareOut, err)
 	}
 
-	// Nil formatter falls back to a neutral text format.
-	neutralOut, err := svc.Whisper(ctx, placelog.WhisperRequest{
-		PlayerID: "p-hero", ActorID: "hero", Place: bank, RecipientName: "Bob", Text: "plain",
-	})
-	if err != nil || neutralOut != (placelog.SpeechResult{Text: "Bob plain", Private: true}) {
-		t.Fatalf("neutral Whisper = %+v, %v", neutralOut, err)
-	}
-
-	for viewer, want := range map[string]int{"hero": 4, "bob": 4, "carol": 1, "": 1} {
+	for viewer, want := range map[string]int{"hero": 3, "bob": 3, "carol": 1, "": 1} {
 		rows, err := log.Read(ctx, bank, viewer)
 		if err != nil {
 			t.Fatal(err)
@@ -214,11 +254,11 @@ func TestSpeechServicePublicAndPrivateDelivery(t *testing.T) {
 			return err
 		}(),
 		func() error {
-			_, err := svc.Whisper(ctx, placelog.WhisperRequest{PlayerID: "p-hero", ActorID: "hero", Place: bank, RecipientName: "B o b", Text: "hi"})
+			_, err := svc.Whisper(ctx, placelog.WhisperRequest{PlayerID: "p-hero", ActorID: "hero", Place: bank, RecipientName: "B o b", Text: "hi", Format: plainRow})
 			return err
 		}(),
 		func() error {
-			_, err := svc.Whisper(ctx, placelog.WhisperRequest{PlayerID: "p-hero", ActorID: "hero", Place: bank, RecipientName: "Bob", Text: strings.Repeat(" ", placelog.MaxSpeechLength+1)})
+			_, err := svc.Whisper(ctx, placelog.WhisperRequest{PlayerID: "p-hero", ActorID: "hero", Place: bank, RecipientName: "Bob", Text: strings.Repeat(" ", placelog.MaxSpeechLength+1), Format: plainRow})
 			return err
 		}(),
 	} {
@@ -226,7 +266,7 @@ func TestSpeechServicePublicAndPrivateDelivery(t *testing.T) {
 			t.Fatal("expected validation error")
 		}
 	}
-	if log.writes != 4 {
+	if log.writes != 3 {
 		t.Fatalf("invalid inputs wrote rows: %d", log.writes)
 	}
 }
@@ -235,7 +275,7 @@ func TestSpeechServiceMissingRecipientAndForbiddenSpeaker(t *testing.T) {
 	ctx := t.Context()
 	log, members, speakers, names := defaultSpeechFixture(t)
 	roomCalls := 0
-	svc, err := placelog.NewSpeechService(placelog.SpeechConfig{
+	svc, err := newSpeechService(placelog.SpeechConfig{
 		Log: log, Members: members, Speakers: speakers, Names: names,
 		CasinoRenew: func(context.Context, string, string, func(context.Context) error) error {
 			roomCalls++
@@ -255,7 +295,7 @@ func TestSpeechServiceMissingRecipientAndForbiddenSpeaker(t *testing.T) {
 	// Missing recipient returns RecipientNotFoundError without touching room admission or writing.
 	_, err = svc.Whisper(ctx, placelog.WhisperRequest{
 		PlayerID: "p-hero", ActorID: "hero", Place: placelog.Place{Kind: placelog.KindCasinoRoom, ID: "room-1"},
-		RecipientName: "Nobody", Text: "hi",
+		RecipientName: "Nobody", Text: "hi", Format: plainRow,
 	})
 	var missing placelog.RecipientNotFoundError
 	if !errors.As(err, &missing) || missing.Name != "Nobody" || roomCalls != 0 || log.writes != 0 {
@@ -266,7 +306,7 @@ func TestSpeechServiceMissingRecipientAndForbiddenSpeaker(t *testing.T) {
 	names.err = errors.New("db down")
 	if _, err := svc.Whisper(ctx, placelog.WhisperRequest{
 		PlayerID: "p-hero", ActorID: "hero", Place: placelog.Place{Kind: placelog.KindFacility, ID: "bank"},
-		RecipientName: "Bob", Text: "hi",
+		RecipientName: "Bob", Text: "hi", Format: plainRow,
 	}); err == nil || errors.As(err, &missing) || log.writes != 0 {
 		t.Fatalf("lookup failure = %v, writes=%d", err, log.writes)
 	}
@@ -283,10 +323,10 @@ func TestSpeechServiceMissingRecipientAndForbiddenSpeaker(t *testing.T) {
 		if _, err := svc.Say(ctx, placelog.SayRequest{PlayerID: tc.playerID, ActorID: tc.actorID, Place: placelog.Place{Kind: placelog.KindFacility, ID: "bank"}, Text: "hi"}); !errors.Is(err, placelog.ErrSpeakerForbidden) {
 			t.Fatalf("Say(%+v) = %v, want ErrSpeakerForbidden", tc, err)
 		}
-		if _, err := svc.Whisper(ctx, placelog.WhisperRequest{PlayerID: tc.playerID, ActorID: tc.actorID, Place: placelog.Place{Kind: placelog.KindFacility, ID: "bank"}, RecipientName: "Bob", Text: "hi"}); !errors.Is(err, placelog.ErrSpeakerForbidden) {
+		if _, err := svc.Whisper(ctx, placelog.WhisperRequest{PlayerID: tc.playerID, ActorID: tc.actorID, Place: placelog.Place{Kind: placelog.KindFacility, ID: "bank"}, RecipientName: "Bob", Text: "hi", Format: plainRow}); !errors.Is(err, placelog.ErrSpeakerForbidden) {
 			t.Fatalf("Whisper(%+v) = %v, want ErrSpeakerForbidden", tc, err)
 		}
-		if _, err := svc.Invite(ctx, placelog.InviteRequest{PlayerID: tc.playerID, ActorID: tc.actorID, Kind: placelog.InvitePvP, RoomID: "room-1", RecipientName: "Bob"}); !errors.Is(err, placelog.ErrSpeakerForbidden) {
+		if _, err := svc.Invite(ctx, placelog.InviteRequest{PlayerID: tc.playerID, ActorID: tc.actorID, Kind: placelog.InvitePvP, RoomID: "room-1", RecipientName: "Bob", Format: plainRow}); !errors.Is(err, placelog.ErrSpeakerForbidden) {
 			t.Fatalf("Invite(%+v) = %v, want ErrSpeakerForbidden", tc, err)
 		}
 	}
@@ -309,7 +349,7 @@ func TestSpeechServiceRoomAdmissionPublishBeforeRenewAndNoDuplicate(t *testing.T
 		var events []string
 		renewErr := error(nil)
 		admitErr := error(nil)
-		svc, err := placelog.NewSpeechService(placelog.SpeechConfig{
+		svc, err := newSpeechService(placelog.SpeechConfig{
 			Log: log, Members: members, Speakers: speakers, Names: names,
 			CasinoRenew: func(ctx context.Context, roomID, characterID string, publish func(context.Context) error) error {
 				events = append(events, "admit:"+roomID+":"+characterID)
@@ -404,7 +444,7 @@ func TestSpeechServiceRoomAdmissionPublishBeforeRenewAndNoDuplicate(t *testing.T
 			}
 		}
 
-		svc, err := placelog.NewSpeechService(placelog.SpeechConfig{
+		svc, err := newSpeechService(placelog.SpeechConfig{
 			Log: log, Members: members, Speakers: speakers, Names: names,
 			WaitingRooms: []placelog.WaitingRoom{
 				makeRenewer("party", &partyMode, errPartyNotFound),
@@ -450,7 +490,7 @@ func TestSpeechServiceRoomAdmissionPublishBeforeRenewAndNoDuplicate(t *testing.T
 
 		// 3. Party miss -> PvP miss -> GvG hit.
 		calls, partyMode, pvpMode, gvgMode = nil, "miss", "miss", "hit"
-		if _, err := svc.Whisper(ctx, placelog.WhisperRequest{PlayerID: "p-hero", ActorID: "hero", Place: room, RecipientName: "Bob", Text: "psst"}); err != nil {
+		if _, err := svc.Whisper(ctx, placelog.WhisperRequest{PlayerID: "p-hero", ActorID: "hero", Place: room, RecipientName: "Bob", Text: "psst", Format: plainRow}); err != nil {
 			t.Fatalf("gvg hit: %v", err)
 		}
 		if !slices.Equal(calls, []string{"party", "pvp", "gvg"}) || len(log.rows(room)) != 2 {
@@ -503,7 +543,7 @@ func TestSpeechServiceRoomAdmissionPublishBeforeRenewAndNoDuplicate(t *testing.T
 		log, members, speakers, names := defaultSpeechFixture(t)
 		var got []placelog.RunSpeech
 		runErr := error(nil)
-		svc, err := placelog.NewSpeechService(placelog.SpeechConfig{
+		svc, err := newSpeechService(placelog.SpeechConfig{
 			Log: log, Members: members, Speakers: speakers, Names: names,
 			RunSpeak: func(_ context.Context, speech placelog.RunSpeech) error {
 				if runErr != nil {
@@ -547,7 +587,7 @@ func TestSpeechServiceInviteWorkflowsAndRecording(t *testing.T) {
 	var recordedLog []placelog.Entry
 	recordErr := error(nil)
 
-	svc, err := placelog.NewSpeechService(placelog.SpeechConfig{
+	svc, err := newSpeechService(placelog.SpeechConfig{
 		Log: log, Members: members, Speakers: speakers, Names: names,
 		CasinoRenew: func(context.Context, string, string, func(context.Context) error) error {
 			roomTouches++
@@ -558,6 +598,7 @@ func TestSpeechServiceInviteWorkflowsAndRecording(t *testing.T) {
 				roomTouches++
 				return nil
 			},
+			NotFound: errors.New("room not found"),
 		}},
 		Invites: map[placelog.InviteKind]placelog.InviteRoute{
 			placelog.InviteParty: {
@@ -596,7 +637,7 @@ func TestSpeechServiceInviteWorkflowsAndRecording(t *testing.T) {
 	if _, err := svc.Invite(ctx, placelog.InviteRequest{PlayerID: "p-hero", ActorID: "hero", Kind: placelog.InviteParty, RoomID: "STALE"}); !errors.Is(err, errNotMember) || members.reads.Load() != 0 {
 		t.Fatalf("denied list = %v, member reads = %d", err, members.reads.Load())
 	}
-	if _, err := svc.Invite(ctx, placelog.InviteRequest{PlayerID: "p-hero", ActorID: "hero", Kind: placelog.InviteParty, RoomID: "STALE", RecipientName: "Bob"}); !errors.Is(err, errNotMember) || len(log.rows(placelog.QuestLobbyPlace)) != 1 {
+	if _, err := svc.Invite(ctx, placelog.InviteRequest{PlayerID: "p-hero", ActorID: "hero", Kind: placelog.InviteParty, RoomID: "STALE", RecipientName: "Bob", Format: plainRow}); !errors.Is(err, errNotMember) || len(log.rows(placelog.QuestLobbyPlace)) != 1 {
 		t.Fatalf("denied send = %v, lobby rows = %d", err, len(log.rows(placelog.QuestLobbyPlace)))
 	}
 
@@ -608,7 +649,7 @@ func TestSpeechServiceInviteWorkflowsAndRecording(t *testing.T) {
 
 	// Named invite with missing recipient writes nothing and skips recording.
 	var missing placelog.RecipientNotFoundError
-	if _, err := svc.Invite(ctx, placelog.InviteRequest{PlayerID: "p-hero", ActorID: "hero", Kind: placelog.InviteParty, RoomID: "ROOM", RecipientName: "Nobody"}); !errors.As(err, &missing) || recordedRoom != "" || len(log.rows(placelog.QuestLobbyPlace)) != 1 {
+	if _, err := svc.Invite(ctx, placelog.InviteRequest{PlayerID: "p-hero", ActorID: "hero", Kind: placelog.InviteParty, RoomID: "ROOM", RecipientName: "Nobody", Format: plainRow}); !errors.As(err, &missing) || recordedRoom != "" || len(log.rows(placelog.QuestLobbyPlace)) != 1 {
 		t.Fatalf("missing invite recipient = %v, rows=%d", err, len(log.rows(placelog.QuestLobbyPlace)))
 	}
 
@@ -631,13 +672,13 @@ func TestSpeechServiceInviteWorkflowsAndRecording(t *testing.T) {
 
 	// Failed append returns error and skips recording.
 	recordedRoom, log.err = "", errors.New("valkey down")
-	if _, err := svc.Invite(ctx, placelog.InviteRequest{PlayerID: "p-hero", ActorID: "hero", Kind: placelog.InviteParty, RoomID: "ROOM", RecipientName: "Bob", Text: "come"}); err == nil || recordedRoom != "" {
+	if _, err := svc.Invite(ctx, placelog.InviteRequest{PlayerID: "p-hero", ActorID: "hero", Kind: placelog.InviteParty, RoomID: "ROOM", RecipientName: "Bob", Text: "come", Format: plainRow}); err == nil || recordedRoom != "" {
 		t.Fatalf("failed invite append: err=%v recorded=%q", err, recordedRoom)
 	}
 
 	// Recording failure after committed invite preserves success.
 	log.err, recordErr = nil, errors.New("replay down")
-	if out, err := svc.Invite(ctx, placelog.InviteRequest{PlayerID: "p-hero", ActorID: "hero", Kind: placelog.InviteParty, RoomID: "ROOM", RecipientName: "Bob"}); err != nil || out.Speech == nil || !out.Speech.Private {
+	if out, err := svc.Invite(ctx, placelog.InviteRequest{PlayerID: "p-hero", ActorID: "hero", Kind: placelog.InviteParty, RoomID: "ROOM", RecipientName: "Bob", Format: plainRow}); err != nil || out.Speech == nil || !out.Speech.Private {
 		t.Fatalf("invite on record failure = %+v, %v", out, err)
 	}
 	if len(log.rows(placelog.QuestLobbyPlace)) != 3 {
@@ -655,7 +696,7 @@ func TestSpeechServiceConcurrentRoomAccess(t *testing.T) {
 	renewCount := 0
 	var publishedCount atomic.Int64
 
-	svc, err := placelog.NewSpeechService(placelog.SpeechConfig{
+	svc, err := newSpeechService(placelog.SpeechConfig{
 		Log: log, Members: members, Speakers: speakers, Names: names,
 		CasinoRenew: func(ctx context.Context, _, _ string, publish func(context.Context) error) error {
 			roomMu.Lock()
@@ -689,7 +730,7 @@ func TestSpeechServiceConcurrentRoomAccess(t *testing.T) {
 			if i%2 == 0 {
 				_, err = svc.Say(ctx, placelog.SayRequest{PlayerID: "p-hero", ActorID: "hero", Place: room, Text: fmt.Sprintf("say-%d", i)})
 			} else {
-				_, err = svc.Whisper(ctx, placelog.WhisperRequest{PlayerID: "p-bob", ActorID: "bob", Place: room, RecipientName: "Hero", Text: fmt.Sprintf("whisp-%d", i)})
+				_, err = svc.Whisper(ctx, placelog.WhisperRequest{PlayerID: "p-bob", ActorID: "bob", Place: room, RecipientName: "Hero", Text: fmt.Sprintf("whisp-%d", i), Format: plainRow})
 			}
 			if err == nil {
 				publishedCount.Add(1)

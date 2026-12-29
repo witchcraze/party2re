@@ -2,6 +2,7 @@ package http
 
 import (
 	"context"
+	"errors"
 	"io/fs"
 	"slices"
 	"testing/fstest"
@@ -28,6 +29,7 @@ import (
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/secretshop"
+	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 )
 
 // OpenAPISpec returns the embedded OpenAPI 3.1 JSON specification bytes for package http_test.
@@ -46,7 +48,7 @@ func NewTestHandler(players PlayerService, characters CharacterService, adventur
 		h.runs = runs
 	}
 	if h.playerContext == nil {
-		h.playerContext = playercontext.NewService(nil, nil, nil, StandingIn("town"))
+		h.playerContext = contexttest.NewService(nil, nil, nil, StandingIn("town"))
 	}
 	setDefault[ActivityRecorder](&h.activity, idleActivity{})
 	setDefault[PlaceLog](&h.placeLog, idlePlaceLog{})
@@ -76,6 +78,7 @@ func NewTestHandler(players PlayerService, characters CharacterService, adventur
 	setDefault[PvPService](&h.pvp, idlePvP{})
 	setDefault[GvGService](&h.gvg, idleGvG{})
 	setDefault[QuestStageLister](&h.questStages, idleStages{})
+	setDefault[runhost.Spectating](&h.spectatedRooms, runhost.SpectatedRooms{})
 	setDefault[ReplayArchive](&h.replay, idleReplay{})
 	setDefault[fs.FS](&h.webClient, fstest.MapFS{})
 	if h.speech == nil {
@@ -310,7 +313,10 @@ func (l testSpeakerLookup) FindByID(ctx context.Context, id string) (corecharact
 }
 
 func newTestSpeechService(h *Handler, names placelog.CharacterNameLookup) *placelog.SpeechService {
-	var casinoRenew placelog.RoomRenewer
+	renewNone := func(context.Context, string, string, func(context.Context) error) error {
+		return errors.New("test handler has no room to renew")
+	}
+	casinoRenew := placelog.RoomRenewer(renewNone)
 	if r, ok := h.casino.(interface {
 		RenewRoom(context.Context, string, string, func(context.Context) error) error
 	}); ok {
@@ -332,7 +338,12 @@ func newTestSpeechService(h *Handler, names placelog.CharacterNameLookup) *place
 	}); ok {
 		waiting = append(waiting, placelog.WaitingRoom{Renew: r.RenewRoom, NotFound: gvg.ErrRoomNotFound})
 	}
-	var runSpeak placelog.RunSpeaker
+	if len(waiting) == 0 {
+		waiting = []placelog.WaitingRoom{{Renew: renewNone, NotFound: party.ErrNotFound}}
+	}
+	runSpeak := placelog.RunSpeaker(func(context.Context, placelog.RunSpeech) error {
+		return errors.New("test handler has no run to speak in")
+	})
 	if r, ok := h.runs.(interface {
 		Speak(context.Context, runhost.Speech) error
 	}); ok {
@@ -376,6 +387,9 @@ func newTestSpeechService(h *Handler, names placelog.CharacterNameLookup) *place
 		CasinoRenew:  casinoRenew,
 		WaitingRooms: waiting,
 		RunSpeak:     runSpeak,
+		RecordWaitingRoomScene: func(context.Context, corecharacter.Character, string, func(context.Context) ([]placelog.Entry, error)) error {
+			return nil
+		},
 		Invites: map[placelog.InviteKind]placelog.InviteRoute{
 			placelog.InviteParty: {
 				Lobby: placelog.QuestLobbyPlace,

@@ -25,6 +25,7 @@ import (
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/rescue"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 	"github.com/witchcraze/party2re/internal/testutil/openapitest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
@@ -219,7 +220,7 @@ func (f *gatewayFixture) router(action string, timers playercontext.TimerReader,
 	default:
 		command = withActionCommand(action, func(ctx context.Context, id string, p struct{}) (any, error) { return f.execute(ctx, id, 0) }, gatewayRejection)
 	}
-	opts := []Option{WithPlayerContext(playercontext.NewService(f, f, gatewayTimers{TimerReader: timers, check: f.checkContext}, StandingIn("town", action), WithTestSleepStatus(f))), command, func(h *Handler) { h.homes = f }}
+	opts := []Option{WithPlayerContext(contexttest.NewService(f, f, gatewayTimers{TimerReader: timers, check: f.checkContext}, StandingIn("town", action), WithTestSleepStatus(f))), command, func(h *Handler) { h.homes = f }}
 	opts = append(opts, options...)
 	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, opts...)
 	if err != nil {

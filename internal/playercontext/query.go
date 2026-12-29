@@ -58,15 +58,16 @@ type Service struct {
 	placeLeave       func(ctx context.Context, characterID string) error
 }
 
-// NewService requires character, scheduled-action and sleep-timer readers and
-// WithNavigation; it panics without the latter.
+// NewService panics when a reader or an option is missing. Entry effects and the
+// god visit forfeit are required only with the scenes that use them.
 func NewService(characters CharacterReader, actions ActionReader, timers TimerReader, options ...func(*Service)) *Service {
 	s := &Service{characters: characters, actions: actions, timers: timers}
 	for _, option := range options {
 		option(s)
 	}
-	if s.navigation == nil {
-		panic("playercontext: navigation repository is required")
+	if s.characters == nil || s.actions == nil || s.timers == nil || s.navigation == nil || s.names == nil || s.observeRun == nil || s.readActivities == nil ||
+		s.publicActivities == nil || s.waitWriter == nil || s.sleepStatus == nil || s.placeLeave == nil {
+		panic("playercontext: a required reader or option is missing")
 	}
 	for _, scene := range godVisitScenes {
 		if _, ok := s.scenes[scene]; ok && s.forfeitGodVisit == nil {
@@ -113,7 +114,7 @@ func (s *Service) query(ctx context.Context, charID, ownerID string) (Result, er
 		return Result{}, fmt.Errorf("load context sleep timer: %w", err)
 	}
 	var wait time.Duration
-	if s.waitWriter != nil {
+	if s.waitDuration > 0 {
 		if wait, err = s.timers.GetRemainingLock(ctx, timer.CategoryActionWait, charID); err != nil {
 			return Result{}, fmt.Errorf("load context action wait: %w", err)
 		}
@@ -127,23 +128,18 @@ func (s *Service) query(ctx context.Context, charID, ownerID string) (Result, er
 		CanWake:        remaining <= 0 && char.PendingWake,
 		LocationID:     LocationTown,
 	}
-	var run *runhost.Observation
-	if s.observeRun != nil {
-		run, err = s.observeRun(ctx, char.PlayerID, charID)
-		if err != nil {
-			return Result{}, fmt.Errorf("load context run activity: %w", err)
-		}
-		if run != nil {
-			snapshot.Activities = append(snapshot.Activities, RunActivity(run))
-		}
+	run, err := s.observeRun(ctx, char.PlayerID, charID)
+	if err != nil {
+		return Result{}, fmt.Errorf("load context run activity: %w", err)
 	}
-	if s.readActivities != nil {
-		activities, err := s.readActivities(ctx, char.PlayerID, charID)
-		if err != nil {
-			return Result{}, fmt.Errorf("load context activities: %w", err)
-		}
-		snapshot.Activities = append(snapshot.Activities, activities...)
+	if run != nil {
+		snapshot.Activities = append(snapshot.Activities, RunActivity(run))
 	}
+	activities, err := s.readActivities(ctx, char.PlayerID, charID)
+	if err != nil {
+		return Result{}, fmt.Errorf("load context activities: %w", err)
+	}
+	snapshot.Activities = append(snapshot.Activities, activities...)
 	if slices.ContainsFunc(snapshot.Activities, func(a Activity) bool { return a.BlocksWake }) {
 		snapshot.CanWake = false
 	}

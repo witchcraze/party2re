@@ -58,14 +58,13 @@ func (s *Service) SetLobbyReplayCopier(copier LobbyReplayCopier) {
 }
 
 func (s *Service) disposeLobby(ctx context.Context, partyID string) {
-	if s.onLobbyDispose == nil {
-		return
-	}
 	if err := s.onLobbyDispose(ctx, partyID); err != nil {
 		slog.WarnContext(ctx, "waiting lobby staging cleanup failed", slog.String("party_id", partyID), slog.String("error", err.Error()))
 	}
 }
 
+// NewService builds the lobby service. The Set hooks are due before the first
+// request.
 func NewService(
 	repo Repository,
 	charRepo CharacterRepository,
@@ -316,26 +315,23 @@ func (s *Service) LeaveParty(ctx context.Context, partyID, characterID string) (
 	var publishReplay bool
 	err := s.repo.WithPartyAdventureLock(ctx, partyID, func(lockCtx context.Context) error {
 		var stageCopy func(context.Context, string) (string, error)
-		if s.lobbyReplay != nil {
-			p, err := s.repo.GetParty(lockCtx, partyID)
-			if err != nil && !errors.Is(err, ErrNotFound) {
-				return err
+		p, err := s.repo.GetParty(lockCtx, partyID)
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return err
+		}
+		if err == nil && p.Kind == "" && p.sleepUntil == 0 {
+			members, mErr := s.repo.GetMembers(lockCtx, partyID)
+			if mErr != nil && !errors.Is(mErr, ErrNotFound) {
+				return mErr
 			}
-			if err == nil && p.Kind == "" && p.sleepUntil == 0 {
-				members, mErr := s.repo.GetMembers(lockCtx, partyID)
-				if mErr != nil && !errors.Is(mErr, ErrNotFound) {
-					return mErr
-				}
-				if mErr == nil && slices.ContainsFunc(members, func(m Member) bool { return m.CharacterID == characterID }) {
-					stageCopy, err = s.lobbyReplay.PrepareLobbyExitCopy(lockCtx, partyID)
-					if err != nil {
-						return err
-					}
+			if mErr == nil && slices.ContainsFunc(members, func(m Member) bool { return m.CharacterID == characterID }) {
+				stageCopy, err = s.lobbyReplay.PrepareLobbyExitCopy(lockCtx, partyID)
+				if err != nil {
+					return err
 				}
 			}
 		}
 
-		var isAdventure bool
 		var disposed bool
 		if err := s.withWaitingLobbyTx(lockCtx, partyID, func(txCtx context.Context) error {
 			p, err := s.repo.GetPartyForUpdate(txCtx, partyID)
@@ -363,19 +359,16 @@ func (s *Service) LeaveParty(ctx context.Context, partyID, characterID string) (
 				return err
 			}
 
-			if s.tavernExit != nil {
-				if err := s.tavernExit.ResetFullness(txCtx, characterID); err != nil {
-					return err
-				}
-				delivery, err := s.tavernExit.SettleDelivery(txCtx, characterID)
-				if err != nil {
-					return err
-				}
-				result.Delivery = delivery
+			if err := s.tavernExit.ResetFullness(txCtx, characterID); err != nil {
+				return err
+			}
+			result.Delivery, err = s.tavernExit.SettleDelivery(txCtx, characterID)
+			if err != nil {
+				return err
 			}
 
 			if p.Kind == "" {
-				isAdventure = true
+				publishReplay = true
 				if stageCopy != nil {
 					if _, err := stageCopy(txCtx, characterID); err != nil {
 						return err
@@ -408,9 +401,6 @@ func (s *Service) LeaveParty(ctx context.Context, partyID, characterID string) (
 		}
 		if disposed {
 			s.disposeLobby(lockCtx, partyID)
-		}
-		if isAdventure && s.lobbyReplay != nil {
-			publishReplay = true
 		}
 		return nil
 	})

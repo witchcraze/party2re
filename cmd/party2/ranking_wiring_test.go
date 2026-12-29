@@ -30,7 +30,7 @@ func TestRankingDailyPublicationAndSnapshotOnlyHTTPWiring(t *testing.T) {
 	ctx := context.Background()
 
 	// 1. Startup reconciliation publishes all 8 daily snapshots and schedules ranking:daily.
-	repo, err := database.NewRankingRepository(app.db)
+	repo, err := database.NewRankingRepository(app.db, costume.NewMemoryCostumeRepository())
 	if err != nil {
 		t.Fatal(err)
 	}

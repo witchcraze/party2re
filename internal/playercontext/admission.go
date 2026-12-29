@@ -95,7 +95,7 @@ func (s *Service) AdmitCommand(ctx context.Context, req CommandAdmissionRequest)
 	if !matchesBoundParams(req.Params, BoundParams(req.Current)[req.Action]) {
 		return CommandAdmission{}, &AdmissionError{Reason: AdmissionSelectionMismatch}
 	}
-	if s.sleepStatus != nil && !snap.AllowsSleepRecovery(def, snap.LocationID) {
+	if !snap.AllowsSleepRecovery(def, snap.LocationID) {
 		status, err := s.sleepStatus(ctx, snap.Character.ID)
 		if err != nil {
 			return CommandAdmission{}, fmt.Errorf("check sleep status: %w", err)

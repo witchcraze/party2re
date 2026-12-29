@@ -41,7 +41,7 @@ const DefaultActorIcon = "assets/images/placeholders/character/character-default
 // ResolveActorAppearance returns char's worn appearance asset ID when active,
 // otherwise its job appearance asset ID, falling back to DefaultActorIcon.
 func ResolveActorAppearance(ctx context.Context, provider AppearanceProvider, char corecharacter.Character) (string, error) {
-	if provider != nil && strings.TrimSpace(char.ID) != "" {
+	if strings.TrimSpace(char.ID) != "" {
 		worn, err := provider.GetActiveAppearance(ctx, char.ID)
 		if err != nil {
 			return "", err
@@ -60,11 +60,8 @@ func ResolveActorAppearance(ctx context.Context, provider AppearanceProvider, ch
 // consumer supplies the original appearance identity reference, and retains
 // transaction/snapshot ownership. Run reloads use saved state, not this builder.
 func (s *Service) BuildLifetimeActor(ctx context.Context, characterID, icon string) (corebattle.LifetimeActor, error) {
-	if s.charRepo == nil || strings.TrimSpace(characterID) == "" {
+	if strings.TrimSpace(characterID) == "" {
 		return corebattle.LifetimeActor{}, ErrCharacterNotFound
-	}
-	if s.jobHistory == nil {
-		return corebattle.LifetimeActor{}, ErrInvalidRequest
 	}
 	char, err := s.charRepo.FindByID(ctx, strings.TrimSpace(characterID))
 	if err != nil {
@@ -75,9 +72,6 @@ func (s *Service) BuildLifetimeActor(ctx context.Context, characterID, icon stri
 
 // BuildLifetimeActorFromCharacter uses the same character record used to admit the player.
 func (s *Service) BuildLifetimeActorFromCharacter(ctx context.Context, char corecharacter.Character, icon string) (corebattle.LifetimeActor, error) {
-	if s.jobHistory == nil {
-		return corebattle.LifetimeActor{}, ErrInvalidRequest
-	}
 	p, inv, err := s.buildParticipantFromCharacter(ctx, char)
 	if err != nil {
 		return corebattle.LifetimeActor{}, err
@@ -113,19 +107,12 @@ func (s *Service) BuildLifetimeActorFromCharacter(ctx context.Context, char core
 	p.ExperienceReward, p.GoldReward = char.BattleRowRewards()
 	jobs := corebattle.BattleJobs{JobID: char.JobID, SP: char.SP, OldJobID: char.OldJobID, OldSP: char.OldSP}
 	a := corebattle.LifetimeActor{Participant: p, Jobs: jobs, OriginalJobs: jobs, WeaponSeal: char.WeaponSeal, Tension: 1, Hit: 95}
-	provider := s.jobProvider
-	if provider == nil {
-		provider, err = corejob.InitialCatalog()
-		if err != nil {
-			return corebattle.LifetimeActor{}, err
-		}
-	}
 	var tiers [2]int
 	for i, id := range []string{char.JobID, char.OldJobID} {
 		if id == "" {
 			continue
 		}
-		job, err := provider.FindByID(id)
+		job, err := s.jobProvider.FindByID(id)
 		if err != nil {
 			return corebattle.LifetimeActor{}, err
 		}
@@ -135,18 +122,14 @@ func (s *Service) BuildLifetimeActorFromCharacter(ctx context.Context, char core
 	a.MaxCMP = char.CMP(tiers[0], tiers[1])
 	a.CMP = a.MaxCMP
 	a.CMPNeedCharge = s.rollIntn(7) + 3
-	if s.customSkills != nil {
-		custom, err := s.customSkills.FindCustomSkill(ctx, char.ID)
-		if err != nil {
-			return corebattle.LifetimeActor{}, err
-		}
-		if custom != nil {
-			a.Custom = &corebattle.CustomLoadout{Name: custom.Name, Gems: custom.Gems, Cost: custom.CMP}
-		}
+	custom, err := s.customSkills.FindCustomSkill(ctx, char.ID)
+	if err != nil {
+		return corebattle.LifetimeActor{}, err
 	}
-	if s.invRepo != nil {
-		a.HeldToolID = inv.HeldToolID()
+	if custom != nil {
+		a.Custom = &corebattle.CustomLoadout{Name: custom.Name, Gems: custom.Gems, Cost: custom.CMP}
 	}
+	a.HeldToolID = inv.HeldToolID()
 	a.JobHistory = make(map[string]*int)
 	for _, ids := range [][]string{history.MasteredJobs, slices.Collect(maps.Keys(history.RecordedJobSP))} {
 		for _, id := range ids {

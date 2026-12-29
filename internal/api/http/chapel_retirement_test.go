@@ -16,6 +16,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
@@ -48,7 +49,7 @@ func chapelReadRouter(t *testing.T) (*gatewayFixture, *chapelReadRepository, *ga
 		t.Fatal(err)
 	}
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "chapel"}}
-	pc := playercontext.NewService(f, f, timertest.NewMemoryService(), testNavigation(store,
+	pc := contexttest.NewService(f, f, timertest.NewMemoryService(), testNavigation(store,
 		playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "chapel", Parent: "town"}))
 	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithChapel(service), WithPlayerContext(pc))
 	if err != nil {

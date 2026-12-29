@@ -13,7 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/bank"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
-	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
@@ -87,7 +87,7 @@ func TestBankHTTPHandlers(t *testing.T) {
 
 	readers := &contextReaders{char: char}
 	h, err := apihttp.NewTestHandler(pService, cService, &stubAdventureService{}, &stubShopService{}, apihttp.WithBank(bankSvc),
-		apihttp.WithPlayerContext(playercontext.NewService(readers, readers, timertest.NewMemoryService(), apihttp.StandingIn("bank"))))
+		apihttp.WithPlayerContext(contexttest.NewService(readers, readers, timertest.NewMemoryService(), apihttp.StandingIn("bank"))))
 	if err != nil {
 		t.Fatalf("failed to create handler: %v", err)
 	}

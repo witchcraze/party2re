@@ -80,7 +80,7 @@ func TestDepartureRecoveryProductionWiring(t *testing.T) {
 			}
 			fault.before = nil
 
-			pc := newPlayerContext(f.core, f.soc, f.econ, f.cmbt, f.misc, playercontext.WithActionWait(f.soc.timer, playercontext.DefaultActionWait))
+			pc := newPlayerContext(f.core, f.soc, f.econ, f.cmbt, f.misc, playercontext.DefaultActionWait)
 			if got, err := pc.Query(ctx, peer.ID, peer.PlayerID); err == nil && got.Snapshot.ActionWait != 0 {
 				t.Fatalf("observation finished the kick: %+v", got.Snapshot)
 			}

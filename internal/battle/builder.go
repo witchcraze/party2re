@@ -38,9 +38,6 @@ func (s *Service) BuildParticipant(ctx context.Context, characterID string) (cor
 	if charID == "" {
 		return corebattle.Participant{}, ErrCharacterNotFound
 	}
-	if s.charRepo == nil {
-		return corebattle.Participant{}, ErrCharacterNotFound
-	}
 
 	char, err := s.charRepo.FindByID(ctx, charID)
 	if err != nil {
@@ -56,24 +53,13 @@ func (s *Service) BuildParticipant(ctx context.Context, characterID string) (cor
 // buildParticipantFromCharacter also returns the inventory it read,
 // so callers derive further facts from the same read.
 func (s *Service) buildParticipantFromCharacter(ctx context.Context, char corecharacter.Character) (corebattle.Participant, coreinventory.Inventory, error) {
-	charID := char.ID
-
-	var inv coreinventory.Inventory
-	if s.invRepo != nil {
-		loadedInv, err := s.invRepo.FindByCharacterID(ctx, charID)
-		if err != nil {
-			return corebattle.Participant{}, coreinventory.Inventory{}, err
-		}
-		inv = loadedInv
+	inv, err := s.invRepo.FindByCharacterID(ctx, char.ID)
+	if err != nil {
+		return corebattle.Participant{}, coreinventory.Inventory{}, err
 	}
-
-	var equip coreequipment.Equipment
-	if s.equipRepo != nil {
-		loadedEquip, err := s.equipRepo.FindByCharacterID(ctx, charID)
-		if err != nil {
-			return corebattle.Participant{}, coreinventory.Inventory{}, err
-		}
-		equip = loadedEquip
+	equip, err := s.equipRepo.FindByCharacterID(ctx, char.ID)
+	if err != nil {
+		return corebattle.Participant{}, coreinventory.Inventory{}, err
 	}
 
 	p, err := BuildParticipantFromDataWithRNG(char, inv, equip, s.rng)

@@ -16,6 +16,7 @@ import (
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil/battletest"
+	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
@@ -63,7 +64,7 @@ func TestGvGInterruptedDepartureRecoversThroughGateway(t *testing.T) {
 			}}
 			rooms := &gvgMappingFailure{MemoryRoomRepository: gvgtest.NewMemoryRoomRepository(), fail: true}
 			settler := &battletest.Settler{}
-			service, err := gvg.NewService(rooms, &struct{ gvg.GuildRepository }{}, chars, gvgtest.WithStubs(), gvg.WithPostBattleSettler(settler), gvg.WithTransactionProvider(txtest.Passthrough{}))
+			service, err := gvg.NewService(rooms, &struct{ gvg.GuildRepository }{}, chars, gvgtest.WithStubs(txtest.Passthrough{}), gvg.WithPostBattleSettler(settler))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -76,7 +77,7 @@ func TestGvGInterruptedDepartureRecoversThroughGateway(t *testing.T) {
 			}
 
 			activities := playercontext.ActivityHub{Sources: playercontext.ActivitySources{service}}
-			pc := playercontext.NewService(chars, depotGatewayObservation{}, timertest.NewMemoryService(), playercontext.WithActivities(activities.ReadAll), inTown())
+			pc := contexttest.NewService(chars, depotGatewayObservation{}, timertest.NewMemoryService(), playercontext.WithActivities(activities.ReadOther), inTown())
 			router := newStubGateway(t, depotGatewayPlayer{owner: "owner"}, gvgGatewayChars{chars: chars}, map[string]apihttp.Option{
 				"gvg": apihttp.WithGvG(service), "playerContext": apihttp.WithPlayerContext(pc),
 			}).Router()

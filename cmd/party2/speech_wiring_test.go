@@ -50,7 +50,7 @@ func TestSpeechServiceProductionWiringWithoutHTTP(t *testing.T) {
 	}
 	var missing placelog.RecipientNotFoundError
 	if _, err := speech.Whisper(ctx, placelog.WhisperRequest{
-		PlayerID: f.char.PlayerID, ActorID: f.char.ID, Place: bank, RecipientName: "Nobody", Text: "hi",
+		PlayerID: f.char.PlayerID, ActorID: f.char.ID, Place: bank, RecipientName: "Nobody", Text: "hi", Format: func(name, body string) string { return name + " " + body },
 	}); !errors.As(err, &missing) {
 		t.Fatalf("missing recipient err = %v", err)
 	}
@@ -87,7 +87,7 @@ func TestSpeechServiceProductionWiringWithoutHTTP(t *testing.T) {
 		t.Fatalf("member Say: %v", err)
 	}
 	if _, err := speech.Invite(ctx, placelog.InviteRequest{
-		PlayerID: f.char.PlayerID, ActorID: f.char.ID, Kind: placelog.InviteParty, RoomID: "stale-room", RecipientName: peer.Name,
+		PlayerID: f.char.PlayerID, ActorID: f.char.ID, Kind: placelog.InviteParty, RoomID: "stale-room", RecipientName: peer.Name, Format: func(name, body string) string { return name + " " + body },
 	}); !errors.Is(err, party.ErrCharacterNotInParty) {
 		t.Fatalf("stale room invite err = %v", err)
 	}
@@ -132,7 +132,7 @@ func TestSpeechServiceProductionWiringWithoutHTTP(t *testing.T) {
 		go func(i int) {
 			defer wg.Done()
 			_, err := speech.Whisper(ctx, placelog.WhisperRequest{
-				PlayerID: peer.PlayerID, ActorID: peer.ID, Place: roomPlace, RecipientName: f.char.Name, Text: fmt.Sprintf("peer-%d", i),
+				PlayerID: peer.PlayerID, ActorID: peer.ID, Place: roomPlace, RecipientName: f.char.Name, Text: fmt.Sprintf("peer-%d", i), Format: func(name, body string) string { return name + " " + body },
 			})
 			if err == nil {
 				succeeded.Add(1)

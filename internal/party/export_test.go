@@ -25,8 +25,27 @@ func WithStubs() Option {
 		s.publishKick = runhosttest.Idle{}.PublishKick
 		s.publishLeave = runhosttest.Idle{}.PublishLeave
 		s.names = runhosttest.QuestNames()
+		s.SetMemberActivityCheck(func(context.Context, string) error { return nil })
+		s.SetLobbyBoundaries(map[string]LobbyBoundary{"": LobbyBoundaryStub{}, KindChallenge: LobbyBoundaryStub{}, KindDungeon: LobbyBoundaryStub{}})
+		s.SetLobbyDisposeHook(func(context.Context, string) error { return nil })
+		s.SetLobbyReplayCopier(noReplay{})
+		s.SetTavernExitSettler(noTavern{})
 	}
 }
+
+type noReplay struct{}
+
+func (noReplay) PrepareLobbyExitCopy(context.Context, string) (func(context.Context, string) (string, error), error) {
+	return nil, nil
+}
+
+func (noReplay) Publish(context.Context, string) error { return nil }
+
+type noTavern struct{}
+
+func (noTavern) ResetFullness(context.Context, string) error { return nil }
+
+func (noTavern) SettleDelivery(context.Context, string) (*DeliveryOutcome, error) { return nil, nil }
 
 // WithClock overrides the clock used for lobby timeout and action wait deadlines in tests.
 func WithClock(clock func() time.Time) Option {

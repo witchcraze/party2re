@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
@@ -137,7 +138,7 @@ func TestTownNextInputsDriveSharedSceneComposition(t *testing.T) {
 
 func TestSceneAdapterFailure(t *testing.T) {
 	f, store := newGatewayFixture(t), &gatewayNavigationStore{selection: playercontext.Selection{Destination: "bank"}}
-	service := playercontext.NewService(f, f, timertest.NewMemoryService(), testNavigation(store,
+	service := contexttest.NewService(f, f, timertest.NewMemoryService(), testNavigation(store,
 		playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}))
 	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPlayerContext(service), WithBank(newBankGatewayFixture(t).service))
 	if err != nil {

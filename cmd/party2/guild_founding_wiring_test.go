@@ -19,7 +19,7 @@ func TestGuildFoundingProductionWiring(t *testing.T) {
 	fault := &valkeyCommandFault{Client: newIsolatedValkeyClient(t)}
 	f := newHookWiringFixture(t, fault)
 	ctx := context.Background()
-	pc := newPlayerContext(f.core, f.soc, f.econ, f.cmbt, f.misc)
+	pc := newPlayerContext(f.core, f.soc, f.econ, f.cmbt, f.misc, 0)
 	lobby := placelog.Place{Kind: placelog.KindFacility, ID: "join_guild"}
 
 	const purse = guild.CreationFee + 500

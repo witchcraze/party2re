@@ -7,6 +7,7 @@ import (
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
 )
 
 func choiceActions(choices []runhost.Choice) []string {
@@ -90,7 +91,7 @@ func TestStageRoomExitBonusAndFatigue(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rng := &ordinaryRNG{value: tc.draw}
-			room := stageRoom{s: &NormalRunService{cfg: NormalRunConfig{Common: runhost.Common{RNG: rng}}}}
+			room := stageRoom{s: &NormalRunService{cfg: NormalRunConfig{Common: runhost.Common{RNG: rng, Blessings: runhosttest.Idle{}}}}}
 			r := &NormalRun{
 				State: runhost.State{
 					Mode:  tc.mode,

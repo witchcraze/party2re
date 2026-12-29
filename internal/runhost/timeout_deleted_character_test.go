@@ -14,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/battletest"
 	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
 )
 
@@ -67,6 +68,7 @@ func newDeletedTimeoutService(t *testing.T, chars runhost.Characters, clock *sys
 		t.Fatal(err)
 	}
 	adapter, err := battle.NewService(
+		battletest.WithStubs(),
 		battle.WithCharacterRepository(dbChars),
 		battle.WithCustomSkillRepository(customs),
 		battle.WithInventoryRepository(invs),

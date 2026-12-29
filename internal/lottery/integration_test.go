@@ -40,7 +40,7 @@ func takarakujiIsolatedDB(t *testing.T) *sql.DB {
 func TestTakarakujiDatabaseIntegration(t *testing.T) {
 	db := takarakujiIsolatedDB(t)
 
-	lotteryRepo, err := database.NewLotteryRepository(db)
+	lotteryRepo, err := database.NewLotteryRepository(db, lotterytest.AnyBuyer)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -305,7 +305,7 @@ func TestTakarakujiDatabaseIsolation_SharedDataPreserved(t *testing.T) {
 	}
 
 	// Run Takarakuji service operations in the isolated DB.
-	isoLotteryRepo, err := database.NewLotteryRepository(isolatedDB)
+	isoLotteryRepo, err := database.NewLotteryRepository(isolatedDB, lotterytest.AnyBuyer)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -363,7 +363,7 @@ func TestTakarakujiDatabaseIsolation_SharedDataPreserved(t *testing.T) {
 func TestRaffleDatabaseIntegration(t *testing.T) {
 	db := database.OpenTestDB(t)
 
-	lotteryRepo, err := database.NewLotteryRepository(db)
+	lotteryRepo, err := database.NewLotteryRepository(db, lotterytest.AnyBuyer)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -723,7 +723,7 @@ func TestTakarakujiDraw_SettlementConflictRollsBack_DatabaseIntegration(t *testi
 	db := takarakujiIsolatedDB(t)
 	ctx := context.Background()
 
-	baseRepo, err := database.NewLotteryRepository(db)
+	baseRepo, err := database.NewLotteryRepository(db, lotterytest.AnyBuyer)
 	if err != nil {
 		t.Fatal(err)
 	}

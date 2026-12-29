@@ -171,35 +171,29 @@ func TestPostBattleCharacterReadErrors(t *testing.T) {
 		{"canceled", context.Canceled, context.Canceled, false},
 	}
 
-	for _, ids := range [][]string{{"hero"}, {"hero", "member"}} {
-		route := "single provider"
-		if len(ids) > 1 {
-			route = "multi provider"
-		}
-		for _, tc := range cases {
-			t.Run(route+"/"+tc.name, func(t *testing.T) {
-				chars := newMockCharRepo()
-				chars.characters["hero"] = corecharacter.Character{ID: "hero", Stats: corecharacter.Stats{HP: 100, MaxHP: 100}}
-				svc := newService(t,
-					battle.WithCharacterRepository(failingCharacterRead{chars, tc.repoErr}),
-					battle.WithInventoryRepository(newMockInvRepo()),
-					battle.WithTransactionProvider(&mockTxProvider{}),
-				)
-				_, err := svc.ApplyPostBattleResult(context.Background(), battle.ApplyPostBattleRequest{
-					CharacterIDs: ids,
-					BattleResult: corebattle.PartyBattleResult{RemainingHP: map[string]int{"hero": 5, "member": 10}},
-				})
-				if !errors.Is(err, tc.wantErr) {
-					t.Fatalf("error=%v, want %v", err, tc.wantErr)
-				}
-				if errors.Is(err, battle.ErrCharacterNotFound) != tc.wantNotFound {
-					t.Fatalf("errors.Is(err, ErrCharacterNotFound)=%v, want %v (err=%v)", errors.Is(err, battle.ErrCharacterNotFound), tc.wantNotFound, err)
-				}
-				if chars.characters["hero"].Stats.HP != 100 {
-					t.Fatalf("HP=%d, want 100", chars.characters["hero"].Stats.HP)
-				}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			chars := newMockCharRepo()
+			chars.characters["hero"] = corecharacter.Character{ID: "hero", Stats: corecharacter.Stats{HP: 100, MaxHP: 100}}
+			svc := newService(t,
+				battle.WithCharacterRepository(failingCharacterRead{chars, tc.repoErr}),
+				battle.WithInventoryRepository(newMockInvRepo()),
+				battle.WithTransactionProvider(&mockTxProvider{}),
+			)
+			_, err := svc.ApplyPostBattleResult(context.Background(), battle.ApplyPostBattleRequest{
+				CharacterIDs: []string{"hero", "member"},
+				BattleResult: corebattle.PartyBattleResult{RemainingHP: map[string]int{"hero": 5, "member": 10}},
 			})
-		}
+			if !errors.Is(err, tc.wantErr) {
+				t.Fatalf("error=%v, want %v", err, tc.wantErr)
+			}
+			if errors.Is(err, battle.ErrCharacterNotFound) != tc.wantNotFound {
+				t.Fatalf("errors.Is(err, ErrCharacterNotFound)=%v, want %v (err=%v)", errors.Is(err, battle.ErrCharacterNotFound), tc.wantNotFound, err)
+			}
+			if chars.characters["hero"].Stats.HP != 100 {
+				t.Fatalf("HP=%d, want 100", chars.characters["hero"].Stats.HP)
+			}
+		})
 	}
 }
 
@@ -237,7 +231,7 @@ func TestPostBattleInventoryReadErrors(t *testing.T) {
 
 func TestPostBattleEquipmentReads(t *testing.T) {
 	for _, route := range []string{"single runner", "multi provider"} {
-		for _, scenario := range []string{"optional omitted", "empty", "error", "canceled"} {
+		for _, scenario := range []string{"empty", "error", "canceled"} {
 			t.Run(route+"/"+scenario, func(t *testing.T) {
 				chars, invs, equips := newMockCharRepo(), newMockInvRepo(), newMockEquipRepo()
 				ids := []string{"hero"}

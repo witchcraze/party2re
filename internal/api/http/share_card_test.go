@@ -48,7 +48,7 @@ func shareCard() character.CharacterCard {
 
 func getShare(t *testing.T, cards ShareCardReader, base, path string) *httptest.ResponseRecorder {
 	t.Helper()
-	h := &Handler{jobs: shareJobs{}, logger: logging.Nop()}
+	h := &Handler{jobs: shareJobs{}, maintenance: idleMaintenance{}, logger: logging.Nop()}
 	WithShareCards(cards, base)(h)
 	r := httptest.NewRequest(http.MethodGet, path, nil)
 	r.Host = "attacker.example"

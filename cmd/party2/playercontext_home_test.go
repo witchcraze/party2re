@@ -37,7 +37,9 @@ func TestPlayerContextHomeAvailabilityReadsOnlyTheOwner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	scenes := newPlayerContext(&coreServices{charRepo: chars}, &socServices{home: homeSvc}, &econServices{}, &cmbtServices{normal: &adventure.NormalRunService{}}, &miscServices{}).SceneDefinitions()
+	soc := contextSocServices()
+	soc.home = homeSvc
+	scenes := newPlayerContext(&coreServices{charRepo: chars}, soc, &econServices{}, &cmbtServices{normal: &adventure.NormalRunService{}}, &miscServices{}, 0).SceneDefinitions()
 	cancelled, cancel := context.WithCancel(ctx)
 	cancel()
 	for _, sceneID := range []string{"home", "home_collection", "home_monster_book", "home_job_master", "home_profile", "home_adventure_record"} {
@@ -77,12 +79,15 @@ func TestNewPlayerContextWiresLiveSleepStatusForAdmission(t *testing.T) {
 	if err := timers.SetLock(ctx, timer.CategorySleep, char.ID, 5*time.Minute); err != nil {
 		t.Fatal(err)
 	}
+	soc := contextSocServices()
+	soc.home, soc.timer = homeSvc, timers
 	pc := newPlayerContext(
 		&coreServices{navigation: &playercontext.ValkeyNavigationRepository{}},
-		&socServices{home: homeSvc, timer: timers},
+		soc,
 		&econServices{},
 		&cmbtServices{normal: &adventure.NormalRunService{}},
 		&miscServices{},
+		0,
 	)
 	_, err = pc.AdmitCommand(ctx, playercontext.CommandAdmissionRequest{
 		Action: "bank_deposit",

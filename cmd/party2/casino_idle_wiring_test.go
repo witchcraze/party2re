@@ -187,7 +187,7 @@ func TestCasinoIdleSweepProductionWiring(t *testing.T) {
 	if err != nil || peerDeadline != longerSleep.UnixMilli() {
 		t.Fatalf("peer deadline=%d, err=%v, want %d", peerDeadline, err, longerSleep.UnixMilli())
 	}
-	pc := newPlayerContext(f.core, f.soc, f.econ, f.cmbt, f.misc)
+	pc := newPlayerContext(f.core, f.soc, f.econ, f.cmbt, f.misc, 0)
 	after, err := pc.Query(ctx, actor, actorChar.PlayerID)
 	if err != nil || !after.Snapshot.Sleeping || after.Snapshot.CanWake || len(after.Snapshot.Activities) != 0 {
 		t.Fatalf("post-timeout player context: %+v, %v", after, err)

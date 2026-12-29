@@ -95,12 +95,11 @@ func TestSweepIdle_LastSaveDeadlinesAndRetry(t *testing.T) {
 			rooms,
 			guilds,
 			chars,
-			gvgtest.WithStubs(),
+			gvgtest.WithStubs(claims),
 			gvg.WithSleepTimer(timers),
 			gvg.WithActivityReader(activity),
 			gvg.WithClock(func() time.Time { return now }),
 			gvg.WithExitClaimRepository(claims),
-			gvg.WithTransactionProvider(claims),
 		)
 		if err != nil {
 			t.Fatal(err)

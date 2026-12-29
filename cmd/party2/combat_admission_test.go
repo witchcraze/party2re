@@ -23,10 +23,6 @@ import (
 	"github.com/witchcraze/party2re/internal/testutil"
 )
 
-type noopMonsterTamer struct{}
-
-func (noopMonsterTamer) TameMonster(context.Context, string, string, string) error { return nil }
-
 func TestCombatAdmissionProduction(t *testing.T) {
 	if os.Getenv("PARTY2_DB_DSN") == "" || os.Getenv("PARTY2_VALKEY_ADDR") == "" {
 		t.Skip("requires MariaDB and Valkey")
@@ -54,8 +50,7 @@ func TestCombatAdmissionProduction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Map0 moves settle defeat credits under production RNG without wireHooks.
-	combat.battle.SetMonsterTamer(noopMonsterTamer{})
+	wireCombatHooks(combat, misc)
 	newRosterChar := func(t *testing.T) corecharacter.Character {
 		t.Helper()
 		char, err := database.CreateTestCharacterWithFunds(ctx, db, "Roster_"+id.New()[:8], 1000)
@@ -283,6 +278,7 @@ func stage26Fixture(t *testing.T, names ...string) (*coreServices, *socServices,
 	if err != nil {
 		t.Fatal(err)
 	}
+	wireCombatHooks(combat, misc)
 	chars := make([]corecharacter.Character, len(names))
 	for i, name := range names {
 		c, err := database.CreateTestCharacterWithFunds(ctx, db, name+id.New()[:8], 1000)

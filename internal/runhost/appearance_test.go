@@ -11,6 +11,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/battletest"
 	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
@@ -139,11 +140,14 @@ func TestRunHost_WornAndUnwornAppearanceAndJob79Form(t *testing.T) {
 		wornChar.ID: "chr_012",
 	}}
 	battleSvc, err := battle.NewService(
+		battletest.WithStubs(),
 		battle.WithCharacterRepository(chars),
 		battle.WithJobDefinitionProvider(jobs),
 		battle.WithJobHistoryRepository(appearanceJobHistory{}),
 		battle.WithAppearanceProvider(appearances),
+		battle.WithInventoryRepository(runhost.EmptyInventories{}),
 		battle.WithTransactionProvider(txtest.Passthrough{}),
+		battle.WithTransactionRunner(txtest.UnusedRunner{}),
 	)
 	if err != nil {
 		t.Fatal(err)

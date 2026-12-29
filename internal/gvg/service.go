@@ -129,7 +129,14 @@ func (s *Service) SetPostExitHook(hook PostExitHook) {
 // The check returns runhost.ErrBusy when it confirms enrollment.
 func (s *Service) SetEntryCheck(check func(context.Context, string) error) { s.entryCheck = check }
 
-// NewService constructs a new GvG service.
+// SetHandoff binds roster writes to the run host's waiting-admission boundary,
+// which opens their transaction.
+func (s *Service) SetHandoff(handoff func(context.Context, string, func(context.Context) error) error) {
+	s.handoff = handoff
+}
+
+// NewService constructs a new GvG service. The Set hooks are due before the
+// first request.
 func NewService(
 	repo RoomRepository,
 	guilds GuildRepository,
@@ -170,16 +177,11 @@ func (s *Service) roomActor(ctx context.Context, charID string) (corecharacter.C
 	if char.Tired >= 100 {
 		return char, ErrCharacterExhausted
 	}
-	if s.entryCheck != nil {
-		err := s.entryCheck(ctx, charID)
-		if errors.Is(err, runhost.ErrBusy) {
-			return char, errors.Join(ErrAlreadyInRoom, err)
-		}
-		if err != nil {
-			return char, err
-		}
+	err = s.entryCheck(ctx, charID)
+	if errors.Is(err, runhost.ErrBusy) {
+		return char, errors.Join(ErrAlreadyInRoom, err)
 	}
-	return char, nil
+	return char, err
 }
 
 func (s *Service) battleGuild(ctx context.Context, charID string) (guild.Guild, error) {

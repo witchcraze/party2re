@@ -10,6 +10,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/tavern"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/lotterytest"
 	"github.com/witchcraze/party2re/internal/testutil/taverntest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
@@ -638,7 +639,7 @@ func TestTavern_RealDatabase_OrderMealRewards(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	realLottery, err := database.NewLotteryRepository(db)
+	realLottery, err := database.NewLotteryRepository(db, lotterytest.AnyBuyer)
 	if err != nil {
 		t.Fatal(err)
 	}

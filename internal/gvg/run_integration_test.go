@@ -24,6 +24,7 @@ import (
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/battletest"
 	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
 	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
 )
@@ -155,7 +156,7 @@ func newRoomFixtureWithOptions(t *testing.T, req gvg.CreateRoomRequest, lobbyOpt
 	if err != nil {
 		t.Fatal(err)
 	}
-	adapter, err := battle.NewService(battle.WithCharacterRepository(f.chars), battle.WithCustomSkillRepository(customs), battle.WithInventoryRepository(invs), battle.WithDepotRepository(depots), battle.WithEquipmentRepository(equips), battle.WithJobHistoryRepository(history), battle.WithTransactionProvider(tx), battle.WithTransactionRunner(runner))
+	adapter, err := battle.NewService(battletest.WithStubs(), battle.WithCharacterRepository(f.chars), battle.WithCustomSkillRepository(customs), battle.WithInventoryRepository(invs), battle.WithDepotRepository(depots), battle.WithEquipmentRepository(equips), battle.WithJobHistoryRepository(history), battle.WithTransactionProvider(tx), battle.WithTransactionRunner(runner))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +166,7 @@ func newRoomFixtureWithOptions(t *testing.T, req gvg.CreateRoomRequest, lobbyOpt
 	}
 	f.hooks = &hookedRooms{RoomRepository: f.rooms}
 	opts := append([]gvg.Option{
-		gvgtest.WithStubs(), gvg.WithTransactionProvider(tx), gvg.WithExitClaimRepository(f.gvgDB), gvg.WithPostBattleSettler(adapter), gvg.WithParticipantBuilder(adapter),
+		gvgtest.WithStubs(tx), gvg.WithExitClaimRepository(f.gvgDB), gvg.WithPostBattleSettler(adapter), gvg.WithParticipantBuilder(adapter),
 	}, lobbyOpts...)
 	if f.lobby, err = gvg.NewService(f.hooks, f.guilds, f.chars, opts...); err != nil {
 		t.Fatal(err)

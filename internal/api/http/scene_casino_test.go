@@ -22,6 +22,7 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil/casinotest"
+	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 	vk "github.com/witchcraze/party2re/internal/valkey"
@@ -256,11 +257,11 @@ func (f *casinoSceneFixture) router(options ...Option) http.Handler {
 		return slices.ContainsFunc(rows, func(r casino.RoomSummary) bool { return r.ID == id }), err
 	}}
 	var timers timer.Service = timertest.NewMemoryService()
-	wait := playercontext.WithActionWait(nil, 0)
+	wait := playercontext.WithActionWait(timers, 0)
 	if f.waits != nil {
 		timers, wait = *f.waits, playercontext.WithActionWait(*f.waits, playercontext.DefaultActionWait)
 	}
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, testNavigation(f.store, playercontext.SceneDefinition{ID: "town"}, scene), playercontext.WithActivities(f.readActivities), wait,
+	pc := contexttest.NewService(f.gatewayFixture, f.gatewayFixture, timers, testNavigation(f.store, playercontext.SceneDefinition{ID: "town"}, scene), playercontext.WithActivities(f.readActivities), wait,
 		casinoDepartureRecovery(f.reads.RecoverCharacterDeparture))
 	opts := []Option{WithPlayerContext(pc), WithCasino(f.reads)}
 	opts = append(opts, options...)

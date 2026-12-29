@@ -83,7 +83,7 @@ func isSystemPath(path string) bool {
 // paths and authorized administrator requests. An unreadable status fails the request.
 func (h *Handler) maintenanceMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if h.maintenance == nil || isSystemPath(r.URL.Path) {
+		if isSystemPath(r.URL.Path) {
 			next.ServeHTTP(w, r)
 			return
 		}

@@ -19,6 +19,7 @@ import (
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/ratelimit"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 )
 
 // gatewayStubs supplies every service the Gateway requires, by Handler field.
@@ -30,7 +31,7 @@ func gatewayStubs() map[string]apihttp.Option {
 		"placeLog":       apihttp.WithPlaceLog(idlePlaceLog{}),
 		"speech":         apihttp.WithSpeech(struct{ apihttp.SpeechService }{}),
 		"placeMembers":   apihttp.WithPlaceMembers(idlePlaceMembers{}),
-		"playerContext":  apihttp.WithPlayerContext(playercontext.NewService(nil, nil, nil, inTown())),
+		"playerContext":  apihttp.WithPlayerContext(contexttest.NewService(nil, nil, nil, inTown())),
 		"statusHeader":   apihttp.WithStatusHeader(idleStatusHeader{}),
 		"activity":       apihttp.WithActivity(idleActivity{}),
 		"presence":       apihttp.WithPresence(struct{ apihttp.PresenceService }{}),

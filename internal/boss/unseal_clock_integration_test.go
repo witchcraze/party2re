@@ -20,6 +20,7 @@ import (
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/battletest"
 	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
@@ -112,6 +113,7 @@ func TestUnsealClock_Stage19AllPaths_SQLIntegration(t *testing.T) {
 	}
 
 	adapter, err := battle.NewService(
+		battletest.WithStubs(),
 		battle.WithCharacterRepository(chars),
 		battle.WithInventoryRepository(invs),
 		battle.WithEquipmentRepository(equips),

@@ -18,6 +18,7 @@ import (
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/secretshop"
+	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
@@ -105,7 +106,7 @@ func (f *secretShopGatewayFixture) PurchaseItem(ctx context.Context, id, itemID 
 
 func (f *secretShopGatewayFixture) router(timers playercontext.TimerReader, options ...Option) http.Handler {
 	h, err := NewTestHandler(f.gatewayFixture, f, &struct{ AdventureService }{}, &struct{ ShopService }{},
-		append([]Option{WithPlayerContext(playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, StandingIn("secretshop"), WithTestSleepStatus(f.gatewayFixture))), WithSecretShop(f), func(h *Handler) { h.homes = f.gatewayFixture }}, options...)...)
+		append([]Option{WithPlayerContext(contexttest.NewService(f.gatewayFixture, f.gatewayFixture, timers, StandingIn("secretshop"), WithTestSleepStatus(f.gatewayFixture))), WithSecretShop(f), func(h *Handler) { h.homes = f.gatewayFixture }}, options...)...)
 	if err != nil {
 		f.t.Fatal(err)
 	}

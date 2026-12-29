@@ -288,7 +288,7 @@ func TestFallenHeadEnemyPreservesNPCHeadRotation(t *testing.T) {
 		}}
 		svc := &Service[testRun, *testRun]{cfg: Config[testRun]{
 			Common: Common{
-				Jobs:  cursorJobProvider{},
+				Jobs: cursorJobProvider{}, Blessings: unadorned{}, Appearances: unadorned{},
 				Clock: fixedClock{now: now},
 				RNG:   &fixedRNG{value: 0.5},
 			},
@@ -371,7 +371,7 @@ func TestFallenHeadEnemyPreservesNPCHeadRotation(t *testing.T) {
 		}}
 		svc := &Service[testRun, *testRun]{cfg: Config[testRun]{
 			Common: Common{
-				Jobs:  cursorJobProvider{},
+				Jobs: cursorJobProvider{}, Blessings: unadorned{}, Appearances: unadorned{},
 				Clock: fixedClock{now: now},
 				RNG:   &fixedRNG{value: 0.5},
 			},

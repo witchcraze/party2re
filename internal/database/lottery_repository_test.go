@@ -11,6 +11,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/database/testutil"
 	"github.com/witchcraze/party2re/internal/lottery"
+	"github.com/witchcraze/party2re/internal/testutil/lotterytest"
 )
 
 func lotteryIsolatedDB(t *testing.T) *sql.DB {
@@ -28,7 +29,7 @@ func lotteryIsolatedDB(t *testing.T) *sql.DB {
 func TestLotteryRepository_Integration(t *testing.T) {
 	db := lotteryIsolatedDB(t)
 
-	repo, err := database.NewLotteryRepository(db)
+	repo, err := database.NewLotteryRepository(db, lotterytest.AnyBuyer)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +155,7 @@ func TestLotteryRepository_Integration(t *testing.T) {
 
 func TestLotteryRepository_DeleteTakarakujiRound_ConcurrencyStress_Database(t *testing.T) {
 	db := lotteryIsolatedDB(t)
-	repo, err := database.NewLotteryRepository(db)
+	repo, err := database.NewLotteryRepository(db, lotterytest.AnyBuyer)
 	if err != nil {
 		t.Fatal(err)
 	}

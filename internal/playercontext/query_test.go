@@ -73,7 +73,7 @@ func TestQuery_ReadStateAndAvailability(t *testing.T) {
 			char.PlayerID = "owner"
 			char.PendingWake = tc.pending
 			readers := &queryReaders{character: char, actions: tc.actions, remaining: tc.remaining, ctx: ctx}
-			got, err := NewService(readers, readers, readers, inTown()).Query(ctx, char.ID, "owner")
+			got, err := newTestService(readers, readers, readers, inTown()).Query(ctx, char.ID, "owner")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -106,7 +106,7 @@ func TestQuery_PropagatesReadErrors(t *testing.T) {
 			ctx := context.Background()
 			wantErr := errors.New(stage + " unavailable")
 			readers := &queryReaders{character: character.Character{ID: "character", PlayerID: "owner"}, ctx: ctx, errAt: stage, err: wantErr}
-			got, err := NewService(readers, readers, readers, inTown()).Query(ctx, "character", "owner")
+			got, err := newTestService(readers, readers, readers, inTown()).Query(ctx, "character", "owner")
 			if !errors.Is(err, wantErr) || !reflect.DeepEqual(got, Result{}) {
 				t.Fatalf("got %+v, %v; want zero result and %v", got, err, wantErr)
 			}
@@ -118,7 +118,7 @@ func TestQuery_PropagatesReadErrors(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	readers := &queryReaders{character: character.Character{ID: "character"}, ctx: ctx}
-	if _, err := NewService(readers, readers, readers, inTown()).Query(ctx, "character", "owner"); !errors.Is(err, context.Canceled) {
+	if _, err := newTestService(readers, readers, readers, inTown()).Query(ctx, "character", "owner"); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancellation: %v", err)
 	}
 }
@@ -131,7 +131,7 @@ func TestQuery_ExistingTimerLifecycle(t *testing.T) {
 	char.PendingWake = true
 	readers := &queryReaders{character: char, ctx: ctx}
 	timers := timertest.NewMemoryService()
-	service := NewService(readers, readers, timers, inTown())
+	service := newTestService(readers, readers, timers, inTown())
 	if err := timers.SetLock(ctx, timer.CategorySleep, char.ID, time.Minute); err != nil {
 		t.Fatal(err)
 	}

@@ -45,10 +45,8 @@ func (s *Service) GetChronicle(ctx context.Context, characterID string) (Adventu
 	stages := make([]StageClearStat, 0, len(rawStats))
 	for _, ss := range rawStats {
 		stageName := ss.StageID
-		if s.stages != nil {
-			if st, err := s.stages.FindByID(ss.StageID); err == nil {
-				stageName = st.Name
-			}
+		if st, err := s.stages.FindByID(ss.StageID); err == nil {
+			stageName = st.Name
 		}
 		stages = append(stages, StageClearStat{
 			StageID:       ss.StageID,

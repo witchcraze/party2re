@@ -65,7 +65,7 @@ type RunService struct {
 }
 
 func NewRunService(cfg RunConfig) (*RunService, error) {
-	if cfg.UnsealClock == nil {
+	if cfg.UnsealClock == nil || cfg.News == nil {
 		return nil, runhost.ErrMissingDependency
 	}
 	if cfg.Stages == nil {
@@ -101,5 +101,6 @@ func NewRunService(cfg RunConfig) (*RunService, error) {
 	return s, nil
 }
 
-// SetBanquet sets the celebration hook run after a sealing commits.
+// SetBanquet sets the celebration hook run after a sealing commits. It is due
+// before the first command.
 func (s *RunService) SetBanquet(hook VictoryBanquetHook) { s.banquet = hook }

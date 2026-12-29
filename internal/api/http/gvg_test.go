@@ -127,8 +127,7 @@ func TestGvGRoomListHidesVerifier(t *testing.T) {
 		gvgtest.NewMemoryRoomRepository(),
 		guildRepo,
 		gvgHTTPCharRepo{chars: chars},
-		gvgtest.WithStubs(),
-		gvg.WithTransactionProvider(txtest.Passthrough{}),
+		gvgtest.WithStubs(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatal(err)

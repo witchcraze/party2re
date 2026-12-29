@@ -171,7 +171,7 @@ func TestQueryReadsAndClaimsActionWait(t *testing.T) {
 	ctx := context.Background()
 	timers := &waitTimers{remaining: map[string]time.Duration{timer.CategoryActionWait: 3 * time.Second}}
 
-	disabled := NewService(waitChars{}, waitActions{}, timers, inTown())
+	disabled := newTestService(waitChars{}, waitActions{}, timers, inTown(), WithActionWait(timers, 0))
 	if r, err := disabled.Query(ctx, "c", "p"); err != nil || r.Snapshot.ActionWait != 0 {
 		t.Fatalf("disabled wait must not be read: %v %v", r.Snapshot.ActionWait, err)
 	}
@@ -179,7 +179,7 @@ func TestQueryReadsAndClaimsActionWait(t *testing.T) {
 		t.Fatalf("disabled wait must not be written: %v %v %v", ok, err, timers.claims)
 	}
 
-	enabled := NewService(waitChars{}, waitActions{}, timers, WithNavigation(&navigationStore{}, SceneDefinition{ID: LocationTown, Actions: []string{"home_notice_ack", "place_say"}}), WithActionWait(timers, DefaultActionWait))
+	enabled := newTestService(waitChars{}, waitActions{}, timers, WithNavigation(&navigationStore{}, SceneDefinition{ID: LocationTown, Actions: []string{"home_notice_ack", "place_say"}}), WithActionWait(timers, DefaultActionWait))
 	r, err := enabled.Query(ctx, "c", "p")
 	if err != nil || r.Snapshot.ActionWait != 3*time.Second || !slices.Equal(r.AvailableActions, []string{"home_notice_ack", "place_say", "rescue_request", "presence_enter", "presence_refresh"}) {
 		t.Fatalf("enabled read: %v %v %v", r.Snapshot.ActionWait, r.AvailableActions, err)
@@ -202,7 +202,7 @@ func TestQueryReadsAndClaimsActionWait(t *testing.T) {
 	if err := imposer.ImposeActionWaitUntil(ctx, "k", until); err != nil || timers.claims[2] != "impose:action_wait:k:2026-11-16T12:00:00Z" {
 		t.Fatalf("impose: %v %v", err, timers.claims)
 	}
-	for _, disabledImposer := range []ActionWaitImposer{{}, NewActionWaitImposer(timers, 0), NewActionWaitImposer(nil, DefaultActionWait)} {
+	for _, disabledImposer := range []ActionWaitImposer{{}, NewActionWaitImposer(timers, 0)} {
 		if err := disabledImposer.ImposeActionWaitUntil(ctx, "k", until); err != nil || len(timers.claims) != 3 {
 			t.Fatalf("disabled wait must not be imposed: %v %v", err, timers.claims)
 		}
@@ -222,7 +222,7 @@ func TestQueryReadsAndClaimsActionWait(t *testing.T) {
 func TestActionWaitExpiresWithTimer(t *testing.T) {
 	ctx := context.Background()
 	timers := timertest.NewMemoryService()
-	s := NewService(waitChars{}, waitActions{}, timers, inTown(), WithActionWait(timers, 300*time.Millisecond))
+	s := newTestService(waitChars{}, waitActions{}, timers, inTown(), WithActionWait(timers, 300*time.Millisecond))
 	if _, ok, err := s.ClaimActionWait(ctx, "c", 0); err != nil || !ok {
 		t.Fatal(ok, err)
 	}
@@ -245,7 +245,7 @@ func TestConcurrentActionWaitClaimsAdmitOne(t *testing.T) {
 				t.Errorf("cleanup ReleaseLock action_wait %s: %v", charID, err)
 			}
 		})
-		s := NewService(waitChars{}, waitActions{}, timers, inTown(), WithActionWait(timers, time.Minute))
+		s := newTestService(waitChars{}, waitActions{}, timers, inTown(), WithActionWait(timers, time.Minute))
 		var wins atomic.Int32
 		fns := make([]func() error, 20)
 		for i := range fns {

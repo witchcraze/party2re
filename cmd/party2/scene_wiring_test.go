@@ -6,12 +6,18 @@ import (
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/adventure"
+	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 func sceneTestContext(core *coreServices, misc *miscServices) *playercontext.Service {
-	combat := &cmbtServices{normal: &adventure.NormalRunService{}}
-	return newPlayerContext(core, &socServices{}, &econServices{}, combat, misc)
+	return newPlayerContext(core, contextSocServices(), &econServices{}, &cmbtServices{normal: &adventure.NormalRunService{}}, misc, 0)
+}
+
+// contextSocServices has the social services newPlayerContext needs while it wires.
+func contextSocServices() *socServices {
+	return &socServices{timer: timertest.NewMemoryService(), guild: &guild.Service{}}
 }
 
 // TestCompositionEveryOfferedSceneObservesThroughProductionServices enters every

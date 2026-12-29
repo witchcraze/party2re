@@ -9,13 +9,14 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
+	"github.com/witchcraze/party2re/internal/costume"
 	"github.com/witchcraze/party2re/internal/ranking"
 )
 
 func TestRankingRepository_Integration(t *testing.T) {
 	db := CreateTestDatabase(t, "players", "characters", "character_depots", "job_popularity_stats", "ranking_snapshots", "guilds", "guild_members")
 
-	rankingRepo, err := NewRankingRepository(db)
+	rankingRepo, err := NewRankingRepository(db, costume.NewMemoryCostumeRepository())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +228,7 @@ func TestRankingRepository_Integration(t *testing.T) {
 func TestRankingRepository_GetActiveWeeklyJobChangeRanking_ExcludesBannedAndSystem_Integration(t *testing.T) {
 	db := CreateTestDatabase(t, "players", "characters", "character_depots", "weekly_job_changes", "ranking_snapshots", "guilds", "guild_members")
 
-	rankingRepo, err := NewRankingRepository(db)
+	rankingRepo, err := NewRankingRepository(db, costume.NewMemoryCostumeRepository())
 	if err != nil {
 		t.Fatal(err)
 	}

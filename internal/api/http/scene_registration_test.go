@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 )
 
 // A location-bound Gateway command no facility registers is admitted nowhere.
@@ -19,7 +20,7 @@ func TestEveryLocationBoundGatewayCommandBelongsToAFacility(t *testing.T) {
 		}
 		definitions = append(definitions, d)
 	}
-	service := playercontext.NewService(nil, nil, nil, playercontext.WithNavigation(&gatewayNavigationStore{}, definitions...),
+	service := contexttest.NewService(nil, nil, nil, playercontext.WithNavigation(&gatewayNavigationStore{}, definitions...),
 		playercontext.WithGodVisitForfeit(func(context.Context, string) error { return nil }),
 		playercontext.WithEntryEffects(playercontext.EntryEffects{
 			ClaimAlchemy:  func(context.Context, string) (any, error) { return nil, nil },

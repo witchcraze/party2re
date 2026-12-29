@@ -11,6 +11,7 @@ import (
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/rescue"
+	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
 	"github.com/witchcraze/party2re/internal/testutil/pvptest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
@@ -50,7 +51,7 @@ func TestPvPRecoveryClearsContextAndRescueActivity(t *testing.T) {
 	if err := rooms.DeleteRoom(ctx, room.Room.ID); err != nil {
 		t.Fatal(err)
 	}
-	activities := playercontext.ActivityHub{Sources: playercontext.ActivitySources{service}}
+	activities := playercontext.ActivityHub{Runs: runhost.Hosts{}.ObserveRun, Sources: playercontext.ActivitySources{service}}
 	state := pvpRecoveryRescueState{}
 	rescues := testutil.Must(rescue.NewService(state, chars, state, timertest.NewMemoryService(), state))
 	rescues.SetActivityReader(activities)

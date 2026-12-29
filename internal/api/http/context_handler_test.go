@@ -20,6 +20,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
@@ -90,7 +91,7 @@ func contextRouter(t *testing.T, readers *contextReaders, timers timer.Service, 
 		return coreplayer.Player{ID: "player-1"}, nil
 	}}
 	h := newTestHandler(t, players, chars, &stubAdventureService{}, &stubShopService{},
-		apihttp.WithPlayerContext(playercontext.NewService(readers, readers, timers, apihttp.StandingIn("town", "adventure_start", "bank_deposit"))), apihttp.WithStatusHeader(readers),
+		apihttp.WithPlayerContext(contexttest.NewService(readers, readers, timers, apihttp.StandingIn("town", "adventure_start", "bank_deposit"))), apihttp.WithStatusHeader(readers),
 		apihttp.WithHome(&mockHomeService{}), apihttp.WithRescue(&mockRescueService{}),
 		apihttp.WithJob(&stubJobService{listDefinitionsFn: func() []corejob.Definition { return []corejob.Definition{{ID: "job-01", Name: "戦士"}} }}))
 	return h.Router()

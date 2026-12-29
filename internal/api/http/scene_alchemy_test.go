@@ -15,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
@@ -67,7 +68,7 @@ func alchemySceneRouter(t *testing.T, service *alchemySceneService, destination 
 	t.Helper()
 	f := newGatewayFixture(t)
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: destination}}
-	pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithEntryEffects(playercontext.EntryEffects{ClaimAlchemy: service.claimOnEntry, Log: log}), testNavigation(store,
+	pc := contexttest.NewService(f, f, timertest.NewMemoryService(), playercontext.WithEntryEffects(playercontext.EntryEffects{ClaimAlchemy: service.claimOnEntry, Log: log}), testNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true},
 		playercontext.SceneDefinition{ID: "bank", Parent: "town"},
 		playercontext.SceneDefinition{ID: "alchemy", Parent: "town", Pageable: true}))
@@ -232,7 +233,7 @@ func TestAlchemyEntryOnlyClaimsForAcceptedAlchemyEntry(t *testing.T) {
 
 	store := &gatewayNavigationStore{saveErr: errors.New("private selection failure"), selection: playercontext.Selection{Destination: "town"}}
 	g := newGatewayFixture(t)
-	pc := playercontext.NewService(g, g, timertest.NewMemoryService(), playercontext.WithEntryEffects(playercontext.EntryEffects{ClaimAlchemy: service.claimOnEntry, Log: idlePlaceLog{}}), testNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "alchemy", Parent: "town"}))
+	pc := contexttest.NewService(g, g, timertest.NewMemoryService(), playercontext.WithEntryEffects(playercontext.EntryEffects{ClaimAlchemy: service.claimOnEntry, Log: idlePlaceLog{}}), testNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "alchemy", Parent: "town"}))
 	h, err := NewTestHandler(g, g, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPlayerContext(pc), WithAlchemy(service), func(h *Handler) { h.homes = g })
 	if err != nil {
 		t.Fatal(err)

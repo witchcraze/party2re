@@ -90,9 +90,10 @@ func buildEntryActor(
 		battle.WithEquipmentRepository(equipRepo),
 		battle.WithJobHistoryRepository(&historyReadStub{err: corejob.ErrCharacterJobNotFound}),
 	}
-	if rng != nil {
-		opts = append(opts, rng)
+	if rng == nil {
+		rng = battle.WithRandomSource(nil) // table draws take their midpoint
 	}
+	opts = append(opts, rng)
 	svc := newService(t, opts...)
 	actor, err := svc.BuildLifetimeActor(ctx, char.ID, "")
 	if err != nil {

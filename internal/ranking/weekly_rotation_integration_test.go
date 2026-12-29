@@ -11,6 +11,7 @@ import (
 	"github.com/valkey-io/valkey-go"
 	corescheduling "github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
+	"github.com/witchcraze/party2re/internal/costume"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/logging"
@@ -27,7 +28,7 @@ func weeklyIntegrationClock() time.Time {
 func weeklyRotationDB(t *testing.T) (*sql.DB, *database.RankingRepository) {
 	t.Helper()
 	db := database.CreateTestDatabase(t, []string{"players", "characters", "character_depots", "ranking_snapshots", "weekly_job_changes", "guilds", "guild_members"}...)
-	repo, err := database.NewRankingRepository(db)
+	repo, err := database.NewRankingRepository(db, costume.NewMemoryCostumeRepository())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -409,7 +410,7 @@ func TestRankingReconcile_RealValkey_MissingQueueEntryRepair_Integration(t *test
 
 	t.Run("daily_refresh", func(t *testing.T) {
 		dailyDB := database.CreateTestDatabase(t, []string{"players", "characters", "character_depots", "character_alchemy", "guilds", "guild_members", "job_popularity_stats", "ranking_snapshots", "weekly_job_changes", "casino_accounts", "inventory_items", "character_activity"}...)
-		dailyRepo, err := database.NewRankingRepository(dailyDB)
+		dailyRepo, err := database.NewRankingRepository(dailyDB, costume.NewMemoryCostumeRepository())
 		if err != nil {
 			t.Fatal(err)
 		}

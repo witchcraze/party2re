@@ -54,7 +54,7 @@ func setupTwoGuildRoomWithRepo(t *testing.T, roomRepo gvg.RoomRepository, opts .
 	guilds.guilds["g2"] = guild.Guild{ID: "g2", Name: "Azure", Color: "#33CCFF"}
 	guilds.charGuilds["c1"], guilds.charGuilds["c2"], guilds.charGuilds["c3"] = "g1", "g1", "g2"
 
-	svc, err := gvg.NewService(roomRepo, guilds, chars, append([]gvg.Option{gvgtest.WithStubs(), gvg.WithTransactionProvider(txtest.Passthrough{})}, opts...)...)
+	svc, err := gvg.NewService(roomRepo, guilds, chars, append([]gvg.Option{gvgtest.WithStubs(txtest.Passthrough{})}, opts...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,10 +215,9 @@ func TestLeaveRoom_RejoinSameRoomAppliesNewExitSideEffectsAndRetryIdempotency(t 
 
 	svc, err := gvg.NewService(
 		roomRepo, guilds, chars,
-		gvgtest.WithStubs(),
+		gvgtest.WithStubs(txtest.Passthrough{}),
 		gvg.WithPostBattleSettler(settler),
 		gvg.WithExitClaimRepository(claims),
-		gvg.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -329,7 +328,7 @@ func TestAdmissionAbortsOnGetCharacterRoomError(t *testing.T) {
 	guilds.guilds["g2"] = guild.Guild{ID: "g2", Name: "Azure", Color: "#33CCFF"}
 	guilds.charGuilds["c1"], guilds.charGuilds["c2"] = "g1", "g2"
 
-	svc, err := gvg.NewService(repo, guilds, chars, gvgtest.WithStubs(), gvg.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := gvg.NewService(repo, guilds, chars, gvgtest.WithStubs(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -373,10 +372,9 @@ func TestLeaveRoom_SaveFailurePreservesMappingAndBlocksSecondRoom(t *testing.T) 
 
 	svc, err := gvg.NewService(
 		repo, guilds, chars,
-		gvgtest.WithStubs(),
+		gvgtest.WithStubs(txtest.Passthrough{}),
 		gvg.WithPostBattleSettler(settler),
 		gvg.WithExitClaimRepository(claims),
-		gvg.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -442,10 +440,9 @@ func TestLeaveRoom_DeleteFailureAndMappingRetrySafety(t *testing.T) {
 
 	svc, err := gvg.NewService(
 		repo, guilds, chars,
-		gvgtest.WithStubs(),
+		gvgtest.WithStubs(txtest.Passthrough{}),
 		gvg.WithPostBattleSettler(settler),
 		gvg.WithExitClaimRepository(claims),
-		gvg.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -543,10 +540,9 @@ func TestGvGLeavePublication(t *testing.T) {
 		var published []placelog.Leave
 		svc, err := gvg.NewService(
 			repo, guilds, chars,
-			gvgtest.WithStubs(),
+			gvgtest.WithStubs(txtest.Passthrough{}),
 			gvg.WithLeaveLog(func(_ context.Context, l placelog.Leave) { published = append(published, l) }),
 			gvg.WithClock(func() time.Time { return now }),
-			gvg.WithTransactionProvider(txtest.Passthrough{}),
 		)
 		if err != nil {
 			t.Fatal(err)
