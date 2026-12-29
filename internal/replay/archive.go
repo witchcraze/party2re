@@ -26,7 +26,7 @@ var (
 type ArchiveRepository interface {
 	// AppendScene stores the encoded scene unless the run already holds commandID or limit scenes;
 	// it reports whether this call appended.
-	AppendScene(ctx context.Context, runID, commandID, actorID, encoded string, limit int) (bool, error)
+	AppendScene(ctx context.Context, runID, commandID, encoded string, limit int) (bool, error)
 	// StageCopy freezes the run's current scene prefix for recipientID; "" means an empty source.
 	StageCopy(ctx context.Context, runID, commandID, recipientID string) (string, error)
 	// PublishPending moves the slot to the newest pending copy newer than it whose frozen scenes all
@@ -84,7 +84,7 @@ func (s *ArchiveService) StageLobbyScene(ctx context.Context, partyID string, f 
 	if err != nil {
 		return err
 	}
-	return s.lobby.Append(ctx, partyID, LobbyScene{CommandID: f.CommandID, ActorID: f.ActorID, SceneJSON: encoded})
+	return s.lobby.Append(ctx, partyID, LobbyScene{CommandID: f.CommandID, SceneJSON: encoded})
 }
 
 // PrepareAdoptLobbyScenes reads staged pre-run scenes for partyID from the lobby store
@@ -107,7 +107,7 @@ func (s *ArchiveService) PrepareAdoptLobbyScenes(ctx context.Context, partyID st
 			return ErrInvalidReplay
 		}
 		for _, sc := range scenes {
-			if _, err := s.repo.AppendScene(txCtx, runID, sc.CommandID, sc.ActorID, sc.SceneJSON, MaxSourceScenes); err != nil {
+			if _, err := s.repo.AppendScene(txCtx, runID, sc.CommandID, sc.SceneJSON, MaxSourceScenes); err != nil {
 				return err
 			}
 		}
@@ -144,7 +144,7 @@ func (s *ArchiveService) PrepareLobbyExitCopy(ctx context.Context, partyID strin
 		}
 		sourceID := "party-exit:" + id.New()
 		for _, sc := range scenes {
-			if _, err := s.repo.AppendScene(txCtx, sourceID, sc.CommandID, sc.ActorID, sc.SceneJSON, MaxSourceScenes); err != nil {
+			if _, err := s.repo.AppendScene(txCtx, sourceID, sc.CommandID, sc.SceneJSON, MaxSourceScenes); err != nil {
 				return "", err
 			}
 		}
@@ -165,7 +165,7 @@ func (s *ArchiveService) StageScene(ctx context.Context, f runhost.SceneFacts) (
 	if err != nil {
 		return false, err
 	}
-	return s.repo.AppendScene(ctx, f.RunID, f.CommandID, f.ActorID, encoded, MaxSourceScenes)
+	return s.repo.AppendScene(ctx, f.RunID, f.CommandID, encoded, MaxSourceScenes)
 }
 
 // StageExitCopy freezes the exiting participant's prefix; call it before that exit's own scene.

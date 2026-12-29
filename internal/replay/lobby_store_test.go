@@ -38,17 +38,32 @@ func TestLobbySceneStoreBehavior(t *testing.T) {
 		t.Cleanup(func() { _ = store.Delete(context.Background(), partyID) })
 		runLobbySceneStoreContract(t, store, partyID)
 
-		// A lobby staged before the limit existed can hold more scenes.
+		// A lobby staged by an earlier version can hold more scenes and include actor_id.
 		rows := make([]string, replay.MaxWaitingScenes+1)
 		for i := range rows {
-			rows[i] = fmt.Sprintf(`{"command_id":"c%d"}`, i)
+			rows[i] = fmt.Sprintf(`{"command_id":"c%d","actor_id":"legacy-actor","scene_json":"{\"v\":1}"}`, i)
 		}
 		if err := client.Do(t.Context(), client.B().Rpush().Key("party2:party:replay:{"+partyID+"}:scenes").Element(rows...).Build()).Error(); err != nil {
 			t.Fatal(err)
 		}
 		got, err := store.Read(t.Context(), partyID)
-		if err != nil || len(got) != replay.MaxWaitingScenes || got[0].CommandID != "c1" {
-			t.Fatalf("overlong lobby read %d scenes, err=%v, want the newest %d", len(got), err, replay.MaxWaitingScenes)
+		if err != nil || len(got) != replay.MaxWaitingScenes || got[0].CommandID != "c1" || got[0].SceneJSON != `{"v":1}` {
+			t.Fatalf("overlong legacy lobby read %d scenes (first=%+v), err=%v, want the newest %d", len(got), got[0], err, replay.MaxWaitingScenes)
+		}
+		repo := &recordingArchiveRepo{}
+		svc, err := replay.NewArchiveService(repo, owners, store)
+		if err != nil {
+			t.Fatal(err)
+		}
+		adoptFn, err := svc.PrepareAdoptLobbyScenes(t.Context(), partyID)
+		if err != nil || adoptFn == nil {
+			t.Fatalf("PrepareAdoptLobbyScenes legacy = (%v, %v), want non-nil", adoptFn != nil, err)
+		}
+		if err := adoptFn(t.Context(), "run-legacy"); err != nil {
+			t.Fatalf("adopt legacy scenes: %v", err)
+		}
+		if len(repo.appended) != replay.MaxWaitingScenes || repo.appended[0] != "run-legacy:c1" {
+			t.Fatalf("adopted legacy scenes = %d (first=%q), want %d starting with run-legacy:c1", len(repo.appended), repo.appended[0], replay.MaxWaitingScenes)
 		}
 	})
 }
@@ -65,7 +80,7 @@ func runLobbySceneStoreContract(t *testing.T, store replay.LobbySceneStore, part
 	// One scene past the limit drops the oldest, so the talk nearest the start remains.
 	var want []replay.LobbyScene
 	for i := range replay.MaxWaitingScenes + 1 {
-		scene := replay.LobbyScene{CommandID: fmt.Sprintf("c%d", i), ActorID: "a", SceneJSON: "{}"}
+		scene := replay.LobbyScene{CommandID: fmt.Sprintf("c%d", i), SceneJSON: "{}"}
 		if err := store.Append(ctx, partyID, scene); err != nil {
 			t.Fatalf("Append %d: %v", i, err)
 		}
@@ -96,7 +111,7 @@ type recordingArchiveRepo struct {
 	stageEr  error
 }
 
-func (r *recordingArchiveRepo) AppendScene(_ context.Context, runID, commandID, _, _ string, limit int) (bool, error) {
+func (r *recordingArchiveRepo) AppendScene(_ context.Context, runID, commandID, _ string, limit int) (bool, error) {
 	if r.appendEr != nil {
 		return false, r.appendEr
 	}

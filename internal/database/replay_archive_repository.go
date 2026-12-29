@@ -25,7 +25,7 @@ func NewReplayRepository(db *sql.DB) (*ReplayRepository, error) {
 	return &ReplayRepository{db: db}, nil
 }
 
-func (r *ReplayRepository) AppendScene(ctx context.Context, runID, commandID, actorID, encoded string, limit int) (bool, error) {
+func (r *ReplayRepository) AppendScene(ctx context.Context, runID, commandID, encoded string, limit int) (bool, error) {
 	appended := false
 	err := RunInTx(ctx, r.db, func(txCtx context.Context) error {
 		exec := ExecutorFromContext(txCtx, r.db)
@@ -45,8 +45,8 @@ func (r *ReplayRepository) AppendScene(ctx context.Context, runID, commandID, ac
 			return nil
 		}
 		if _, err := exec.ExecContext(txCtx,
-			`INSERT INTO replay_scenes (run_id, seq, command_id, actor_id, scene_json) VALUES (?, ?, ?, ?, ?)`,
-			runID, count+1, commandID, actorID, encoded); err != nil {
+			`INSERT INTO replay_scenes (run_id, seq, command_id, scene_json) VALUES (?, ?, ?, ?)`,
+			runID, count+1, commandID, encoded); err != nil {
 			return err
 		}
 		if _, err := exec.ExecContext(txCtx,

@@ -213,7 +213,7 @@ func appendRetentionScene(ctx context.Context, archive *ReplayRepository, run, c
 	if err != nil {
 		return err
 	}
-	if appended, err := archive.AppendScene(ctx, run, command, "actor", raw, replay.MaxSourceScenes); err != nil || !appended {
+	if appended, err := archive.AppendScene(ctx, run, command, raw, replay.MaxSourceScenes); err != nil || !appended {
 		return fmt.Errorf("append %s/%s: appended=%v err=%v", run, command, appended, err)
 	}
 	return nil
