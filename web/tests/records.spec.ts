@@ -207,6 +207,111 @@ test.describe("Home records", () => {
       ]);
     });
 
+    test("a monster book sorts every entry by any column, pages by 30/50/100, and keeps its sort across Home refreshes", async ({ page }) => {
+      const entries = Array.from({ length: 55 }, (_, i) => {
+        const n = 55 - i;
+        const day = String(1 + (n % 28)).padStart(2, "0");
+        const month = n <= 28 ? "01" : "02";
+        return {
+          ...monster(`monster-${String(n).padStart(3, "0")}`, `Mob ${String(56 - n).padStart(2, "0")}`),
+          habitat: n % 2 === 0 ? "Cave" : "Plains",
+          strong: n === 55 ? 9999 : n === 54 ? 1 : 100 + n,
+          hp: 200 - n,
+          first_defeated_at: `2026-${month}-${day}T12:00:00Z`,
+        };
+      });
+      const bigBook: Schemas["HomeMonsterBookSceneData"] = { ...home, entries, progress: progress(55) };
+      const scene = record("home_monster_book", bigBook, visited);
+      await play(page, scene, {
+        [contextKey]: [{ status: 200, json: scene }, { status: 200, json: scene }],
+        [actionKey]: { status: 200, json: { success: true, action: "scene_back", result: {}, context: plaza } },
+      });
+
+      const details = page.locator("#scene-details");
+      const bodyRows = details.locator("tbody tr");
+      const firstRow = () => bodyRows.first().locator("td");
+      const heading = (name: string) => details.getByRole("columnheader", { name, exact: true });
+      const sizeSelect = details.getByLabel("Rows per page");
+      const prev = details.getByRole("button", { name: "Previous page" });
+      const next = details.getByRole("button", { name: "Next page" });
+
+      // Default: number order ascending, 50 rows per page.
+      await expect(heading("No.")).toHaveAttribute("aria-sort", "ascending");
+      await expect(details.locator("th[aria-sort]")).toHaveCount(1);
+      await expect(sizeSelect).toHaveValue("50");
+      await expect(bodyRows).toHaveCount(50);
+      await expect(firstRow().first()).toHaveText("1");
+      await expect(prev).toBeHidden();
+      await expect(next).toBeVisible();
+
+      // Page 2 shows the remaining 5 entries.
+      await next.click();
+      await expect(bodyRows).toHaveCount(5);
+      await expect(firstRow().first()).toHaveText("51");
+      await expect(prev).toBeVisible();
+      await expect(next).toBeHidden();
+
+      // Sorting from page 2 sorts the whole book ascending (entry #54 has lowest strength 1) and returns to page 1.
+      await heading("Strength").getByRole("button").click();
+      await expect(heading("Strength")).toHaveAttribute("aria-sort", "ascending");
+      await expect(details.locator("th[aria-sort]")).toHaveCount(1);
+      await expect(bodyRows).toHaveCount(50);
+      await expect(firstRow().first()).toHaveText("54");
+      await expect(firstRow().nth(3)).toHaveText("1");
+      await expect(heading("Strength").getByRole("button")).toBeFocused();
+
+      // Keyboard activation reverses the sort (entry #55 has highest strength 9999).
+      await page.keyboard.press("Enter");
+      await expect(heading("Strength")).toHaveAttribute("aria-sort", "descending");
+      await expect(firstRow().first()).toHaveText("55");
+      await expect(firstRow().nth(3)).toHaveText("9999");
+
+      // Text and date columns also sort across the whole book.
+      await heading("Name").getByRole("button").click();
+      await expect(heading("Name")).toHaveAttribute("aria-sort", "ascending");
+      await expect(firstRow().nth(1)).toHaveText("Mob 01");
+      await heading("Registered").getByRole("button").click();
+      await expect(heading("Registered")).toHaveAttribute("aria-sort", "ascending");
+      await expect(firstRow().first()).toHaveText("28");
+
+      // Move to page 2, then change page size to 30: keeps sort and returns to page 1.
+      await heading("Strength").getByRole("button").click();
+      await heading("Strength").getByRole("button").click();
+      await next.click();
+      await expect(bodyRows).toHaveCount(5);
+      await sizeSelect.selectOption("30");
+      await expect(heading("Strength")).toHaveAttribute("aria-sort", "descending");
+      await expect(sizeSelect).toHaveValue("30");
+      await expect(bodyRows).toHaveCount(30);
+      await expect(firstRow().first()).toHaveText("55");
+      await expect(prev).toBeHidden();
+      await expect(next).toBeVisible();
+
+      // Refreshing the same Home view keeps the sort, page size, and current page.
+      await next.click();
+      await expect(bodyRows).toHaveCount(25);
+      await page.locator("#play-reload").click();
+      await expect(heading("Strength")).toHaveAttribute("aria-sort", "descending");
+      await expect(sizeSelect).toHaveValue("30");
+      await expect(bodyRows).toHaveCount(25);
+      await expect(prev).toBeVisible();
+      await expect(next).toBeHidden();
+
+      // Page size 100 shows all 55 entries and hides both pager buttons.
+      await sizeSelect.selectOption("100");
+      await expect(bodyRows).toHaveCount(55);
+      await expect(prev).toBeHidden();
+      await expect(next).toBeHidden();
+
+      // Leaving the monster book and re-entering resets to default.
+      await page.getByRole("button", { name: "Back" }).click();
+      await expect(details).toBeEmpty();
+      await page.locator("#play-reload").click();
+      await expect(heading("No.")).toHaveAttribute("aria-sort", "ascending");
+      await expect(sizeSelect).toHaveValue("50");
+      await expect(bodyRows).toHaveCount(50);
+    });
+
     test("a job master record shows the SP of mastered jobs only", async ({ page }) => {
       await play(page, record("home_job_master", jobs, visited));
       await expect(page.locator("#scene-details caption")).toHaveText("Mastery (17%)");

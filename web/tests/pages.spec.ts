@@ -330,6 +330,81 @@ test("a trajectory links the character's profile, monster book, cards and referr
   await expect(page.getByRole("heading", { level: 2, name: "Trajectory" })).toBeVisible();
 });
 
+test("the public monster book sorts every entry by any column, also by keyboard, and pages by 30/50/100", async ({ page }) => {
+  await stubApi(page, { "GET /api/v1/presence": presence(0) });
+  const entries: Schemas["CollectionMonsterBookEntry"][] = Array.from({ length: 55 }, (_, i) => {
+    const n = 55 - i;
+    return {
+      character_id: "char-9",
+      monster_id: `monster-${String(n).padStart(3, "0")}`,
+      monster_name: `Mob ${String(56 - n).padStart(2, "0")}`,
+      habitat: "Plains",
+      defeated_count: 1,
+      first_defeated_at: at,
+      last_defeated_at: at,
+      icon: "",
+      strong: n === 55 ? 9999 : n === 54 ? 1 : 100 + n,
+      hp: 10,
+      mp: 20,
+      attack: 30,
+      defense: 40,
+      agility: 50,
+      exp_reward: 60,
+      gold_reward: 70,
+    };
+  });
+  const asked = await serve(page, {
+    "/characters/char-9/monster-book": {
+      name: "アリス",
+      entries,
+      progress: { discovered_count: 55, total_catalog_count: 100, completion_percentage: 55, is_completed: false },
+    },
+  });
+
+  await page.goto("/#monster-book/char-9");
+  const content = page.locator("#page-content");
+  const bodyRows = content.locator("tbody tr");
+  const firstRow = () => bodyRows.first().locator("td");
+  const heading = (name: string) => content.getByRole("columnheader", { name, exact: true });
+  const sizeSelect = content.getByLabel("Rows per page");
+  const prev = content.getByRole("button", { name: "Previous page" });
+  const next = content.getByRole("button", { name: "Next page" });
+
+  await expect(heading("No.")).toHaveAttribute("aria-sort", "ascending");
+  await expect(sizeSelect).toHaveValue("50");
+  await expect(bodyRows).toHaveCount(50);
+  await expect(firstRow().first()).toHaveText("1");
+  await expect(prev).toBeHidden();
+  await expect(next).toBeVisible();
+
+  await next.click();
+  await expect(bodyRows).toHaveCount(5);
+  await expect(firstRow().first()).toHaveText("51");
+
+  await heading("Strength").getByRole("button").click();
+  await expect(heading("Strength")).toHaveAttribute("aria-sort", "ascending");
+  await expect(bodyRows).toHaveCount(50);
+  await expect(firstRow().first()).toHaveText("54");
+  await expect(heading("Strength").getByRole("button")).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await expect(heading("Strength")).toHaveAttribute("aria-sort", "descending");
+  await expect(firstRow().first()).toHaveText("55");
+
+  await next.click();
+  await expect(bodyRows).toHaveCount(5);
+  await sizeSelect.selectOption("30");
+  await expect(heading("Strength")).toHaveAttribute("aria-sort", "descending");
+  await expect(bodyRows).toHaveCount(30);
+  await expect(firstRow().first()).toHaveText("55");
+
+  await sizeSelect.selectOption("100");
+  await expect(bodyRows).toHaveCount(55);
+  await expect(prev).toBeHidden();
+  await expect(next).toBeHidden();
+  expect(asked).toEqual(["/characters/char-9/monster-book"]);
+});
+
 test("a page opens during play and returns to the same play without a new entry", async ({ page }) => {
   const calls = await play(page, town(), { [contextKey]: { status: 200, json: town() } });
   await serve(page, { "/guilds": { generated_at: null, guilds: [] } });

@@ -295,7 +295,7 @@
     color: var(--ink-soft);
   }
 
-  th a {
+  th :is(a, button) {
     display: inline-flex;
     align-items: center;
     min-width: var(--tap);
@@ -303,11 +303,18 @@
     color: inherit;
   }
 
-  [aria-sort="ascending"] a::after {
+  th button {
+    padding: 0;
+    border: 0;
+    background: none;
+    white-space: nowrap;
+  }
+
+  [aria-sort="ascending"] :is(a, button)::after {
     content: " ▲" / "";
   }
 
-  [aria-sort="descending"] a::after {
+  [aria-sort="descending"] :is(a, button)::after {
     content: " ▼" / "";
   }
 
