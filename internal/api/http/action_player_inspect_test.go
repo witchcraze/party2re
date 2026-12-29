@@ -70,7 +70,7 @@ func playerInspectRouter(t *testing.T) (*playerInspectFixture, http.Handler) {
 	t.Helper()
 	f := &playerInspectFixture{gatewayFixture: newGatewayFixture(t)}
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
-		WithPlayerInspect(f), WithJob(&jobTempleFixture{}), WithPlayerContext(contexttest.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), StandingIn("town"))), func(h *Handler) { h.homes = f.gatewayFixture })
+		WithPlayerInspect(f), WithJob(&jobTempleFixture{}), WithPlayerContext(contexttest.NewService(f.gatewayFixture, timertest.NewMemoryService(), StandingIn("town"))), func(h *Handler) { h.homes = f.gatewayFixture })
 	if err != nil {
 		t.Fatal(err)
 	}

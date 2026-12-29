@@ -584,8 +584,6 @@ test("logging out is offered beside the scene's commands, asleep or waiting too,
     [true, { character: { is_sleeping: true }, scene: { kind: "activity", location_id: "sleep", data: { activities: [] } } }],
     [false, { scene: { kind: "subject", location_id: "spectate", data: { operations: [], lobby } } }],
     [true, { character: { action_wait_ms: 60_000 } }],
-    [false, { scene: { kind: "activity", location_id: "casino" } }],
-    [true, { scene: { kind: "activity", location_id: "scheduled", data: { activities: [] } } }],
   ];
   await stubApi(page, { ...signedIn, "GET /api/v1/characters/char-1/context": observed.map(([, o]) => ({ status: 200, json: town({ ...o, scene: { title: "", ...o.scene } }) })) });
   await page.goto("/");

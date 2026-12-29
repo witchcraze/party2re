@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/depot"
 )
@@ -30,7 +29,7 @@ func TestDepotSortGatewayOutcomeAndRecovery(t *testing.T) {
 					f.afterExecute = func() {
 						switch failure {
 						case "query":
-							f.queryErr = errors.New("private query")
+							f.characterErr = errors.New("private query")
 						case "profile":
 							f.profileErr = errors.New("private profile")
 						case "depot":
@@ -57,7 +56,7 @@ func TestDepotSortGatewayOutcomeAndRecovery(t *testing.T) {
 					} else {
 						assertLoopRefreshFailure(t, got)
 					}
-					f.queryErr, f.profileErr, f.readErr, f.expectedContext = nil, nil, nil, nil
+					f.characterErr, f.profileErr, f.readErr, f.expectedContext = nil, nil, nil, nil
 					status, observation := navigationGET(t, router)
 					if status != 200 || f.executions != 1 || f.sorts != 1 || store.writes != 0 || decodeSceneData[DepotSceneData](t, observation).Items[0].EnhancementLevel != 6 {
 						t.Fatalf("GET recovery: %d %+v", status, observation)
@@ -126,15 +125,12 @@ func TestDepotSortGatewayGuards(t *testing.T) {
 		{"missing", "missing", "session", 404, nil},
 		{"snapshot owner", "hero", "session", 403, func(f *depotExpansionFixture, _ *gatewayNavigationStore, _ timer.Service) { f.queryOwner = "other" }},
 		{"query", "hero", "session", 500, func(f *depotExpansionFixture, _ *gatewayNavigationStore, _ timer.Service) {
-			f.queryErr = errors.New("read failed")
+			f.characterErr = errors.New("read failed")
 		}},
 		{"location", "hero", "session", 409, func(_ *depotExpansionFixture, s *gatewayNavigationStore, _ timer.Service) {
 			s.selection.Destination = "bank"
 		}},
 		{"wake", "hero", "session", 409, func(f *depotExpansionFixture, _ *gatewayNavigationStore, _ timer.Service) { f.char.PendingWake = true }},
-		{"unfinished", "hero", "session", 409, func(f *depotExpansionFixture, _ *gatewayNavigationStore, _ timer.Service) {
-			f.actions = []scheduling.ScheduledAction{{ID: "work", ActorID: "hero", State: scheduling.StateProcessing, ActionType: "training"}}
-		}},
 		{"sleep read", "hero", "session", 500, func(f *depotExpansionFixture, _ *gatewayNavigationStore, _ timer.Service) {
 			f.sleepErr = errors.New("sleep read failed")
 		}},

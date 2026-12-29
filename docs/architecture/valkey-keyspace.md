@@ -30,7 +30,7 @@ A new Cache row must meet the [adoption criteria](../development/testing.md#71-v
 | `party2:scheduled:pending` | Master | `internal/scheduling` | None | [Scheduled work lifecycle](#scheduled-work-lifecycle). |
 | `party2:scheduled:action:<id>` | Master | `internal/scheduling` | None while unfinished, then normally 24 hours | |
 | `party2:scheduled:lock:<id>` | Coordination | `internal/scheduling` | 5-minute safety TTL | Removed by finalization. |
-| `party2:scheduled:actor:<actor_id>` | Master | `internal/scheduling` | Membership ends at finalization | Finds unfinished work for an actor. |
+| `party2:scheduled:actor:<actor_id>` | Master | `internal/scheduling` | Membership ends at finalization | Finds a system actor's unfinished work. |
 | `party2:ratelimit:<key>` | Coordination | `internal/ratelimit` | The rate limit window | |
 | `party2:party:lobby:<party_id>` | Master | `internal/party` | Room safety expiry | [Waiting lobby lifecycle](transient-run-state.md#party-waiting-lobbies). |
 | `party2:party:character:<character_id>` | Master | `internal/party` | Room safety expiry, renewed with the lobby | |
@@ -51,8 +51,8 @@ A new Cache row must meet the [adoption criteria](../development/testing.md#71-v
 
 ## Scheduled work lifecycle
 
-- **Discovery.** Registration indexes actor-owned work before enqueueing it.
-  The actor Set supports read-only discovery of Pending and Processing work,
+- **Discovery.** Registration indexes work by its system actor before enqueueing it.
+  The actor Set lets reservation reconciliation find Pending and Processing work,
   including overdue actions. It skips missing or terminal records and propagates
   invalid payloads and storage errors. The separate worker lock coordinates dispatch.
 - **Processing.** An unfinished payload stays discoverable by actor even when

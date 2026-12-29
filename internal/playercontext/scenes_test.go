@@ -60,7 +60,7 @@ func TestDefaultScenesBuildsGraphFromCatalogs(t *testing.T) {
 	}
 
 	r := &queryReaders{ctx: context.Background()}
-	svc := newTestService(r, r, r,
+	svc := newTestService(r, r,
 		WithNavigation(&navigationStore{}, DefaultScenes(p)...),
 		WithGodVisitForfeit(func(context.Context, string) error { return nil }),
 		WithEntryEffects(EntryEffects{
@@ -148,7 +148,7 @@ func TestDefaultScenesAdmitCommandsViaQueryAndAdmitCommandWithoutHTTP(t *testing
 		ctx:       ctx,
 	}
 	store := &navigationStore{}
-	svc := newTestService(r, r, r,
+	svc := newTestService(r, r,
 		WithNavigation(store, DefaultScenes(p)...),
 		WithGodVisitForfeit(func(context.Context, string) error { return nil }),
 		WithEntryEffects(EntryEffects{
@@ -293,7 +293,7 @@ func TestWithNavigationPanicsOnInvalidSceneAction(t *testing.T) {
 					t.Fatalf("expected panic for %s", name)
 				}
 			}()
-			newTestService(nil, nil, nil, WithNavigation(&navigationStore{}, def))
+			newTestService(nil, nil, WithNavigation(&navigationStore{}, def))
 		})
 	}
 }

@@ -11,7 +11,6 @@ import (
 
 	"github.com/witchcraze/party2re/internal/bank"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/shop"
 	"github.com/witchcraze/party2re/internal/testutil/contexttest"
@@ -65,7 +64,7 @@ func (navigationShopService) GetSaleOffer(context.Context, shop.ShopType, string
 
 func navigationRouter(t *testing.T, f *gatewayFixture, store *gatewayNavigationStore, available *bool, readErr *error) http.Handler {
 	t.Helper()
-	service := contexttest.NewService(f, f, timertest.NewMemoryService(), WithTestSleepStatus(f), testNavigation(store,
+	service := contexttest.NewService(f, timertest.NewMemoryService(), WithTestSleepStatus(f), testNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true},
 		playercontext.SceneDefinition{ID: "bank", Parent: "town"},
 		playercontext.SceneDefinition{ID: "shop_weapon", Parent: "town", SubjectKind: "item", Pageable: true,
@@ -136,7 +135,7 @@ func TestNavigationGatewayAndGETShareSelection(t *testing.T) {
 			t.Fatalf("GET differs: %+v / %+v", observed, refreshed)
 		}
 	}
-	if store.writes != 5 || f.char.Money != 100 || f.char.Tired != 0 || len(f.actions) != 0 {
+	if store.writes != 5 || f.char.Money != 100 || f.char.Tired != 0 {
 		t.Fatal("GET wrote or navigation changed gameplay")
 	}
 }
@@ -178,7 +177,7 @@ func TestNavigationGatewayRejectsSpoofedAndMalformedInput(t *testing.T) {
 }
 
 func TestNavigationGatewayFailuresAndGETOnlyRecovery(t *testing.T) {
-	for _, failure := range []string{"load", "save", "profile refresh", "store refresh", "required subject read", "sleep", "run", "canceled"} {
+	for _, failure := range []string{"load", "save", "profile refresh", "store refresh", "required subject read", "sleep", "canceled"} {
 		t.Run(failure, func(t *testing.T) {
 			f, store, available := newGatewayFixture(t), &gatewayNavigationStore{}, true
 			var readErr error
@@ -200,9 +199,6 @@ func TestNavigationGatewayFailuresAndGETOnlyRecovery(t *testing.T) {
 				readErr = errors.New("secret subject failure")
 			case "sleep":
 				f.sleep.CanWake = true
-				wantStatus = 409
-			case "run":
-				f.actions = []scheduling.ScheduledAction{{ActorID: "hero", State: scheduling.StateProcessing}}
 				wantStatus = 409
 			case "canceled":
 				var cancel context.CancelFunc

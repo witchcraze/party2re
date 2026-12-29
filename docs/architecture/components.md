@@ -60,8 +60,8 @@ game rules and persistence.
 ### Game Time / Scheduling
 
 Scheduling owns delayed dispatch to registered feature handlers. Feature services
-own eligibility and settlement. PlayerContext uses scheduling's read-only actor
-query to observe unfinished actions. See the [scheduled work lifecycle](valkey-keyspace.md#scheduled-work-lifecycle).
+own eligibility and settlement. Every reservation belongs to a system actor, never
+to a character. See the [scheduled work lifecycle](valkey-keyspace.md#scheduled-work-lifecycle).
 
 ### Domain Events
 

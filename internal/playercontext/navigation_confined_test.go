@@ -15,7 +15,7 @@ func TestConfinedSceneEntryAndExit(t *testing.T) {
 	r := &queryReaders{character: character.Character{ID: "hero", PlayerID: "owner"}, ctx: context.Background()}
 	store := &navigationStore{}
 	live := true
-	s := newTestService(r, r, r, WithNavigation(store,
+	s := newTestService(r, r, WithNavigation(store,
 		SceneDefinition{ID: "town"},
 		SceneDefinition{ID: "bank", Parent: "town"},
 		SceneDefinition{ID: "quest", Parent: "town"},

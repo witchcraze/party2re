@@ -160,8 +160,7 @@
               "dungeon",
               "challenge",
               "casino",
-              "sleep",
-              "scheduled"
+              "sleep"
             ],
             "type": "string"
           },
@@ -18856,11 +18855,11 @@
             "type": "string"
           },
           "id": {
-            "description": "Scheduled action ID, or sleep for the observed sleep/wake recovery timer.",
+            "description": "Always `sleep`, the observed sleep/wake recovery timer.",
             "type": "string"
           },
           "is_ready": {
-            "description": "Deadline has elapsed. Pending/Processing work remains unfinished; this does not certify settlement.",
+            "description": "Deadline has elapsed. Sleep lasts until the explicit wake.",
             "type": "boolean"
           },
           "label": {
@@ -23266,8 +23265,7 @@
                     "pvp",
                     "gvg",
                     "adventure",
-                    "sleep",
-                    "scheduled"
+                    "sleep"
                   ]
                 }
               },
@@ -24400,7 +24398,7 @@
             }
           }
         ],
-        "description": "Registered selected or feature-owned activity scene. Actual sleep, unfinished work, membership and runs override ordinary selection; conflicting exclusive facts are preserved. GET never joins, advances, settles or recovers gameplay.",
+        "description": "Registered selected or feature-owned activity scene. Actual sleep, membership and runs override ordinary selection; conflicting exclusive facts are preserved. GET never joins, advances, settles or recovers gameplay.",
         "properties": {
           "bgimg": {
             "maxLength": 128,
@@ -27401,7 +27399,7 @@
     },
     "/api/v1/characters/{id}/context": {
       "get": {
-        "description": "Observes the authenticated owner character, selected scene, unfinished work/sleep recovery and eligible commands with typed parameter metadata. Reads do not execute commands, renew navigation or claim rewards. Deadlines indicate readiness rather than completed settlement. Commands revalidate state; observations are not a cross-store transaction. Failed required reads return an error without partial context.",
+        "description": "Observes the authenticated owner character, selected scene, sleep recovery and eligible commands with typed parameter metadata. Reads do not execute commands, renew navigation or claim rewards. Commands revalidate state; observations are not a cross-store transaction. Failed required reads return an error without partial context.",
         "operationId": "getCharacterContext",
         "parameters": [
           {
@@ -27468,7 +27466,7 @@
             "BearerAuth": []
           }
         ],
-        "summary": "Observe character, selected scene, unfinished work and available choices",
+        "summary": "Observe character, selected scene, sleep recovery and available choices",
         "tags": [
           "Character"
         ]

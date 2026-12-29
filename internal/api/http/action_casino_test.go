@@ -19,7 +19,6 @@ import (
 	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
-	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/placelog"
@@ -342,13 +341,6 @@ func (g *multiActorGateway) FindByID(ctx context.Context, id string) (corecharac
 	return g.gatewayFixture.FindByID(ctx, id)
 }
 
-func (g *multiActorGateway) FindPendingByActorID(ctx context.Context, id string) ([]scheduling.ScheduledAction, error) {
-	if id == g.peer.ID {
-		return nil, nil
-	}
-	return g.gatewayFixture.FindPendingByActorID(ctx, id)
-}
-
 type multiActorCasinoChars struct {
 	*casinoSceneCharacters
 	peer  corecharacter.Character
@@ -400,7 +392,7 @@ func newMultiActorKickFixture(t *testing.T) (f *casinoSceneFixture, waits *fault
 		rows, err := f.service.ListRooms(ctx)
 		return slices.ContainsFunc(rows, func(r casino.RoomSummary) bool { return r.ID == id }), err
 	}}
-	pc := contexttest.NewService(gw, gw, waits, testNavigation(f.store, playercontext.SceneDefinition{ID: "town"}, scene), playercontext.WithActivities(f.readActivities), casinoDepartureRecovery(f.reads.RecoverCharacterDeparture), playercontext.WithActionWait(waits, playercontext.DefaultActionWait))
+	pc := contexttest.NewService(gw, waits, testNavigation(f.store, playercontext.SceneDefinition{ID: "town"}, scene), playercontext.WithActivities(f.readActivities), casinoDepartureRecovery(f.reads.RecoverCharacterDeparture), playercontext.WithActionWait(waits, playercontext.DefaultActionWait))
 	rescueCmd := withActionCommand("rescue_request", func(ctx context.Context, id string, p rescueActionParams) (any, error) {
 		return f.execute(ctx, id, 0)
 	}, gatewayRejection)
@@ -672,10 +664,6 @@ func (r *raceSafeGatewayChars) Update(_ context.Context, c corecharacter.Charact
 	return nil
 }
 
-func (r *raceSafeGatewayChars) FindPendingByActorID(context.Context, string) ([]scheduling.ScheduledAction, error) {
-	return nil, nil
-}
-
 func (r *raceSafeGatewayChars) GetAccount(_ context.Context, id string) (casino.Account, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -815,7 +803,7 @@ func newRaceSafeKickLeaveSetup(t *testing.T, useValkey bool, wrap func(CasinoSer
 	}
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "casino"}}
 	scene := playercontext.SceneDefinition{ID: "casino", Parent: "town"}
-	pc := contexttest.NewService(chars, chars, waits, testNavigation(store, playercontext.SceneDefinition{ID: "town"}, scene), playercontext.WithActivities(readActivities), casinoDepartureRecovery(svc.RecoverCharacterDeparture), playercontext.WithActionWait(waits, playercontext.DefaultActionWait))
+	pc := contexttest.NewService(chars, waits, testNavigation(store, playercontext.SceneDefinition{ID: "town"}, scene), playercontext.WithActivities(readActivities), casinoDepartureRecovery(svc.RecoverCharacterDeparture), playercontext.WithActionWait(waits, playercontext.DefaultActionWait))
 
 	var casinoHandler CasinoService = svc
 	if wrap != nil {
@@ -1000,13 +988,6 @@ func (g *casinoKickLogGateway) GetPresentations(ctx context.Context, ids []strin
 	return out, nil
 }
 
-func (g *casinoKickLogGateway) FindPendingByActorID(ctx context.Context, id string) ([]scheduling.ScheduledAction, error) {
-	if id == g.other.ID {
-		return nil, nil
-	}
-	return g.multiActorGateway.FindPendingByActorID(ctx, id)
-}
-
 func TestCasinoKickPlaceLog(t *testing.T) {
 	ctx := context.Background()
 	setup := func(t *testing.T) (*casinoSceneFixture, *faultyKickWaitService, *fakePlaceLog, http.Handler, string) {
@@ -1030,7 +1011,7 @@ func TestCasinoKickPlaceLog(t *testing.T) {
 			rows, err := f.service.ListRooms(ctx)
 			return slices.ContainsFunc(rows, func(r casino.RoomSummary) bool { return r.ID == id }), err
 		}}
-		pc := contexttest.NewService(gw, gw, waits, testNavigation(f.store, playercontext.SceneDefinition{ID: "town"}, scene), playercontext.WithActivities(f.readActivities), casinoDepartureRecovery(f.service.RecoverCharacterDeparture), playercontext.WithActionWait(waits, playercontext.DefaultActionWait))
+		pc := contexttest.NewService(gw, waits, testNavigation(f.store, playercontext.SceneDefinition{ID: "town"}, scene), playercontext.WithActivities(f.readActivities), casinoDepartureRecovery(f.service.RecoverCharacterDeparture), playercontext.WithActionWait(waits, playercontext.DefaultActionWait))
 		h, err := NewTestHandler(gw, gw, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPlayerContext(pc), WithCasino(f.service), WithPlaceLog(placeLog))
 		if err != nil {
 			t.Fatal(err)

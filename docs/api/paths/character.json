@@ -265,7 +265,7 @@
   },
   "/api/v1/characters/{id}/context": {
     "get": {
-      "description": "Observes the authenticated owner character, selected scene, unfinished work/sleep recovery and eligible commands with typed parameter metadata. Reads do not execute commands, renew navigation or claim rewards. Deadlines indicate readiness rather than completed settlement. Commands revalidate state; observations are not a cross-store transaction. Failed required reads return an error without partial context.",
+      "description": "Observes the authenticated owner character, selected scene, sleep recovery and eligible commands with typed parameter metadata. Reads do not execute commands, renew navigation or claim rewards. Commands revalidate state; observations are not a cross-store transaction. Failed required reads return an error without partial context.",
       "operationId": "getCharacterContext",
       "parameters": [
         {
@@ -332,7 +332,7 @@
           "BearerAuth": []
         }
       ],
-      "summary": "Observe character, selected scene, unfinished work and available choices",
+      "summary": "Observe character, selected scene, sleep recovery and available choices",
       "tags": [
         "Character"
       ]

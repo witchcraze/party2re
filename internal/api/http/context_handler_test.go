@@ -17,7 +17,6 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
-	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil/contexttest"
@@ -26,7 +25,6 @@ import (
 
 type contextReaders struct {
 	char       corecharacter.Character
-	actions    []scheduling.ScheduledAction
 	err        error
 	calls      int
 	noAvatar   bool
@@ -51,14 +49,7 @@ func (s *contextReaders) FindByID(ctx context.Context, id string) (corecharacter
 	if s.queryOwner != "" {
 		char.PlayerID = s.queryOwner
 	}
-	return char, ctx.Err()
-}
-
-func (s *contextReaders) FindPendingByActorID(ctx context.Context, id string) ([]scheduling.ScheduledAction, error) {
-	if id != s.char.ID {
-		return nil, errors.New("wrong actor")
-	}
-	return s.actions, s.err
+	return char, errors.Join(s.err, ctx.Err())
 }
 
 func contextRouter(t *testing.T, readers *contextReaders, timers timer.Service, profileErr error) http.Handler {
@@ -91,7 +82,7 @@ func contextRouter(t *testing.T, readers *contextReaders, timers timer.Service, 
 		return coreplayer.Player{ID: "player-1"}, nil
 	}}
 	h := newTestHandler(t, players, chars, &stubAdventureService{}, &stubShopService{},
-		apihttp.WithPlayerContext(contexttest.NewService(readers, readers, timers, apihttp.StandingIn("town", "adventure_start", "bank_deposit"))), apihttp.WithStatusHeader(readers),
+		apihttp.WithPlayerContext(contexttest.NewService(readers, timers, apihttp.StandingIn("town", "adventure_start", "bank_deposit"))), apihttp.WithStatusHeader(readers),
 		apihttp.WithHome(&mockHomeService{}), apihttp.WithRescue(&mockRescueService{}),
 		apihttp.WithJob(&stubJobService{listDefinitionsFn: func() []corejob.Definition { return []corejob.Definition{{ID: "job-01", Name: "戦士"}} }}))
 	return h.Router()
@@ -177,32 +168,6 @@ func contextActionIDs(response apihttp.PlayerContextResponse) []string {
 		ids = append(ids, action.Action)
 	}
 	return ids
-}
-
-func TestPlayerContextHTTP_MultipleTimers(t *testing.T) {
-	now := time.Now().UTC()
-	readers := &contextReaders{char: corecharacter.Character{ID: "hero", PlayerID: "player-1"}, actions: []scheduling.ScheduledAction{
-		{ID: "future", ActionType: "activity:training_complete", State: scheduling.StatePending, ExecuteAt: now.Add(time.Hour)},
-		{ID: "overdue", ActionType: "alchemy:complete", State: scheduling.StateProcessing, ExecuteAt: now.Add(-time.Hour)},
-	}}
-	got := fetchContext(t, contextRouter(t, readers, timertest.NewMemoryService(), nil))
-	if len(got.OngoingActions) != 2 {
-		t.Fatalf("dropped timers: %+v", got.OngoingActions)
-	}
-	for _, a := range got.OngoingActions {
-		if a.Label == "" || a.ActionType == "" {
-			t.Fatalf("missing timer metadata: %+v", a)
-		}
-		if a.ID == "future" && (a.IsReady || a.RemainingSeconds <= 0) {
-			t.Fatalf("future timer: %+v", a)
-		}
-		if a.ID == "overdue" && (!a.IsReady || a.RemainingSeconds != 0) {
-			t.Fatalf("overdue timer: %+v", a)
-		}
-	}
-	if ids := contextActionIDs(got); !slices.Equal(ids, []string{"rescue_request", "presence_enter", "presence_refresh"}) {
-		t.Fatalf("unfinished work unblocked actions: %+v", got.AvailableActions)
-	}
 }
 
 func TestPlayerContextHTTP_SleepLifecycle(t *testing.T) {

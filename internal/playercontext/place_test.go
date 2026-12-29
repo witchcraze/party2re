@@ -24,7 +24,7 @@ func newPlaceFixture(t *testing.T, from Selection) *placeFixture {
 	f := &placeFixture{store: &navigationStore{selection: from}}
 	r := &queryReaders{character: character.Character{ID: "hero", PlayerID: "owner"}, ctx: context.Background()}
 	available := func(context.Context, string, string) (bool, error) { return true, nil }
-	f.Service = newTestService(r, r, r, WithNavigation(f.store,
+	f.Service = newTestService(r, r, WithNavigation(f.store,
 		SceneDefinition{ID: "town"},
 		SceneDefinition{ID: "bank", Parent: "town"},
 		SceneDefinition{ID: "town1", Parent: "town", SubjectKind: "store", SubjectAvailable: available},
@@ -158,7 +158,7 @@ func TestEntryEffectFailureStillLeavesTheOldPlace(t *testing.T) {
 func TestFailedGodVisitForfeitKeepsTheEntry(t *testing.T) {
 	r := &queryReaders{character: character.Character{ID: "hero", PlayerID: "owner", GodVisit: character.GodVisitHeaven}, ctx: context.Background()}
 	left, forfeitErr := 0, errors.New("forfeit failure")
-	s := newTestService(r, r, r, WithNavigation(&navigationStore{}, SceneDefinition{ID: "town"}, SceneDefinition{ID: "god", Parent: "town"}),
+	s := newTestService(r, r, WithNavigation(&navigationStore{}, SceneDefinition{ID: "town"}, SceneDefinition{ID: "god", Parent: "town"}),
 		WithGodVisitForfeit(func(context.Context, string) error { return forfeitErr }),
 		WithPlaceDeparture(func(context.Context, string) error { left++; return nil }))
 	if _, err := s.Back(context.Background(), "owner", "hero"); !errors.Is(err, forfeitErr) || left != 0 {
@@ -202,7 +202,7 @@ func TestCompleteLeavesThePlaceOnlyOnSuccess(t *testing.T) {
 		{"bank_deposit", CommandOutcome{Succeeded: true}, 0},
 	} {
 		timers, left := timertest.NewMemoryService(), 0
-		s := newTestService(waitChars{}, waitActions{}, timers, inTown(), WithActionWait(timers, DefaultActionWait),
+		s := newTestService(waitChars{}, timers, inTown(), WithActionWait(timers, DefaultActionWait),
 			WithPlaceDeparture(func(_ context.Context, id string) error {
 				if id != "c" {
 					t.Fatalf("removed %q", id)

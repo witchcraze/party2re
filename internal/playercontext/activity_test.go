@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/core/character"
-	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
@@ -17,11 +16,12 @@ func TestActivityAuthorityAndContinuationGates(t *testing.T) {
 	ctx := readers.ctx
 	store.selection = Selection{Destination: "bank"}
 	activity := Activity{Kind: "pvp", ID: "room", Role: "leader", Phase: "recruiting", Actions: []string{"pvp_kick"}}
+	var other []Activity
 	s.readActivities = func(got context.Context, owner, actor string) ([]Activity, error) {
 		if got != ctx || owner != "owner" || actor != "hero" {
 			t.Fatal("lost owned identity/context")
 		}
-		return []Activity{activity}, nil
+		return append([]Activity{activity}, other...), nil
 	}
 	r, err := s.Query(ctx, "hero", "owner")
 	if err != nil || r.Snapshot.LocationID != "pvp" || r.Navigation != nil || store.reads != 0 {
@@ -30,8 +30,8 @@ func TestActivityAuthorityAndContinuationGates(t *testing.T) {
 	if !slices.Contains(r.AvailableActions, "pvp_kick") || slices.Contains(r.AvailableActions, "bank_deposit") || slices.Contains(r.AvailableActions, "pvp_leave") {
 		t.Fatalf("role/phase eligibility: %v", r.AvailableActions)
 	}
-	// Unfinished work conflicts with the room; only verified recovery is allowed.
-	readers.actions = []scheduling.ScheduledAction{{ID: "work", State: scheduling.StateProcessing}}
+	// A second room conflicts with the first; only verified recovery is allowed.
+	other = []Activity{{Kind: "casino", ID: "other"}}
 	activity.Actions = []string{"pvp_kick", "gvg_leave"}
 	r, err = s.Query(ctx, "hero", "owner")
 	if err != nil || r.Snapshot.LocationID != "activity_conflict" || slices.Contains(r.AvailableActions, "pvp_kick") || slices.Contains(r.AvailableActions, "gvg_leave") {
@@ -39,7 +39,7 @@ func TestActivityAuthorityAndContinuationGates(t *testing.T) {
 	}
 	activity.Kind, activity.Actions = "gvg", []string{"gvg_start", "gvg_leave"}
 	r, err = s.Query(ctx, "hero", "owner")
-	if err != nil || !slices.Contains(r.AvailableActions, "gvg_leave") || !slices.Contains(r.AvailableActions, "rescue_request") || len(r.Snapshot.OngoingActions) != 1 {
+	if err != nil || !slices.Contains(r.AvailableActions, "gvg_leave") || !slices.Contains(r.AvailableActions, "rescue_request") {
 		t.Fatalf("verified recovery: %+v %v", r, err)
 	}
 	if _, err := s.Enter(ctx, "owner", "hero", "bank"); !errors.Is(err, ErrNavigationUnavailable) {
@@ -61,18 +61,17 @@ func TestActivityReadFailuresAndOwnership(t *testing.T) {
 	}
 }
 
-func TestFacilityAndTerminalWorkEligibility(t *testing.T) {
+func TestFacilityEligibility(t *testing.T) {
 	readers := &queryReaders{character: character.Character{ID: "hero", PlayerID: "owner", Money: 100}, ctx: context.Background()}
 	ctx := readers.ctx
 	store := &navigationStore{selection: Selection{Destination: "bank"}}
-	s := newTestService(readers, readers, readers, WithNavigation(store,
+	s := newTestService(readers, readers, WithNavigation(store,
 		SceneDefinition{ID: "town", Pageable: true},
 		SceneDefinition{ID: "bank", Parent: "town", Actions: []string{"bank_deposit"}},
 	))
-	readers.actions = []scheduling.ScheduledAction{{ID: "completed", State: scheduling.StateCompleted}, {ID: "failed", State: scheduling.StateFailed}}
 	r, err := s.Query(ctx, "hero", "owner")
-	if err != nil || r.Snapshot.LocationID != "bank" || len(r.Snapshot.OngoingActions) != 0 || !slices.Contains(r.AvailableActions, "bank_deposit") || slices.Contains(r.AvailableActions, "home_sleep") || slices.Contains(r.AvailableActions, "adventure_start") {
-		t.Fatalf("facility and terminal work: %+v %v", r, err)
+	if err != nil || r.Snapshot.LocationID != "bank" || !slices.Contains(r.AvailableActions, "bank_deposit") || slices.Contains(r.AvailableActions, "home_sleep") || slices.Contains(r.AvailableActions, "adventure_start") {
+		t.Fatalf("facility: %+v %v", r, err)
 	}
 }
 

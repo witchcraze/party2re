@@ -17,7 +17,6 @@ import (
 	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/player"
-	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/pagination"
@@ -129,7 +128,7 @@ func TestPartyLobbyGateway(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newGatewayFixture(t)
 			stub := &partyLobbyStub{err: tc.err}
-			pc := contexttest.NewService(f, f, timertest.NewMemoryService(), StandingIn("town"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+			pc := contexttest.NewService(f, timertest.NewMemoryService(), StandingIn("town"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 				return []playercontext.Activity{{Kind: "party", ID: "p1", Phase: party.StatusRecruiting, Role: "leader", Actions: tc.facts}}, nil
 			}))
 			router := f.router("rescue_request", timertest.NewMemoryService(), WithParty(stub), WithPlayerContext(pc))
@@ -202,10 +201,6 @@ func (f *multiPartyGatewayFixture) Update(_ context.Context, c corecharacter.Cha
 	return nil
 }
 
-func (f *multiPartyGatewayFixture) FindPendingByActorID(context.Context, string) ([]scheduling.ScheduledAction, error) {
-	return nil, nil
-}
-
 func (f *multiPartyGatewayFixture) GetSleepStatus(context.Context, string) (home.SleepStatus, error) {
 	return home.SleepStatus{}, nil
 }
@@ -253,7 +248,7 @@ func TestPartyKickSetsActionWaitAndQuestPlaceLog(t *testing.T) {
 		t.Fatal(err)
 	}
 	nav := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "quest"}}
-	pc := contexttest.NewService(f, f, waits,
+	pc := contexttest.NewService(f, waits,
 		playercontext.WithActionWait(waits, playercontext.DefaultActionWait),
 		testNavigation(nav,
 			playercontext.SceneDefinition{ID: "town", Pageable: true},
@@ -382,7 +377,7 @@ func TestPartyLeaveDeliveryNotice(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newGatewayFixture(t)
 			stub := &partyLobbyStub{leaveRes: party.LeaveResult{Delivery: tc.delivery}}
-			pc := contexttest.NewService(f, f, timertest.NewMemoryService(), StandingIn("town"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+			pc := contexttest.NewService(f, timertest.NewMemoryService(), StandingIn("town"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 				return []playercontext.Activity{{Kind: "party", ID: "p1", Phase: party.StatusRecruiting, Role: "leader", Actions: []string{"party_leave"}}}, nil
 			}))
 			router := f.router("rescue_request", timertest.NewMemoryService(), WithParty(stub), WithPlayerContext(pc))
@@ -478,7 +473,7 @@ func TestPartyJoinPreservesAppliedMembershipWhenRosterRefreshFails(t *testing.T)
 			Subject:     playercontext.Subject{Kind: "party", ID: created.Party.ID},
 		},
 	}
-	pc := contexttest.NewService(f, f, waits,
+	pc := contexttest.NewService(f, waits,
 		playercontext.WithActionWait(waits, playercontext.DefaultActionWait),
 		testNavigation(nav,
 			playercontext.SceneDefinition{ID: "town", Pageable: true},
@@ -870,7 +865,7 @@ func TestPartyCreateAndJoinBusyActorVsHandedOffLobby(t *testing.T) {
 	partySvc.SetLobbyBoundaries(map[string]party.LobbyBoundary{"": handedOffLobbyBoundary{handedOff: handedLobby.ID}})
 
 	nav := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "quest"}}
-	pc := contexttest.NewService(f, f, waits,
+	pc := contexttest.NewService(f, waits,
 		testNavigation(nav,
 			playercontext.SceneDefinition{ID: "town", Pageable: true},
 			playercontext.SceneDefinition{ID: "quest", Parent: "town", SubjectKind: "party", Pageable: true,

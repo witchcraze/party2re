@@ -7,8 +7,6 @@ import (
 	"math"
 	"net/http"
 	"net/url"
-	"slices"
-	"strings"
 	"time"
 
 	"github.com/witchcraze/party2re/internal/character"
@@ -163,7 +161,7 @@ func (h *Handler) playerContextResponse(ctx context.Context, result playercontex
 		Scene: SceneSnapshot{LocationID: s.LocationID, Title: "交流広場", Bgimg: "bg_town",
 			BgimgURL: "data:image/svg+xml," + url.PathEscape(townBackgroundPlaceholder),
 			Dialogue: "広場へようこそ。次の行動を選んでください。", Speaker: &SceneSpeaker{Name: parkNPCName}, PlaceLog: []PlaceLogEntry{}, Members: []PlaceMember{}},
-		OngoingActions:   make([]OngoingActionSnapshot, 0, len(s.OngoingActions)+1),
+		OngoingActions:   []OngoingActionSnapshot{},
 		AvailableActions: make([]ContextAction, 0, len(result.AvailableActions)),
 	}
 	response.Character.JobName = h.jobName(c.JobID)
@@ -175,42 +173,17 @@ func (h *Handler) playerContextResponse(ctx context.Context, result playercontex
 		return PlayerContextResponse{}, err
 	}
 	response.Character.Held, response.Character.Attack, response.Character.Defense, response.Character.Agility = header.Held, header.Attack, header.Defense, header.Agility
-	for _, action := range s.OngoingActions {
-		response.OngoingActions = append(response.OngoingActions, ongoingAction(action.ID, action.ActionType, ongoingActionLabel(action.ActionType), action.ExecuteAt, now))
-	}
 	if s.Sleeping {
-		// Sleep locks are not ScheduledActions. Include pending wake recovery even
-		// after the duration lock expires; waking remains an explicit command.
-		response.OngoingActions = append(response.OngoingActions, ongoingAction("sleep", "home_sleep", ongoingActionLabel("home_sleep"), now.Add(max(s.SleepRemaining, 0)), now))
+		// Include pending wake recovery even after the duration lock expires;
+		// waking remains an explicit command.
+		remaining := max(s.SleepRemaining, 0)
+		response.OngoingActions = append(response.OngoingActions, OngoingActionSnapshot{ID: "sleep", ActionType: "home_sleep", Label: activitySceneTitles["sleep"],
+			ExecuteAt: now.Add(remaining), RemainingSeconds: int64(math.Ceil(remaining.Seconds())), IsReady: remaining == 0})
 	}
-	slices.SortFunc(response.OngoingActions, func(a, b OngoingActionSnapshot) int {
-		if cmp := a.ExecuteAt.Compare(b.ExecuteAt); cmp != 0 {
-			return cmp
-		}
-		return strings.Compare(a.ID, b.ID)
-	})
 	if err := h.composeSelectedScene(ctx, result, &response); err != nil {
 		return PlayerContextResponse{}, err
 	}
 	return response, nil
-}
-
-const defaultOngoingActionLabel = "実行待ち"
-
-var ongoingActionLabels = map[string]string{
-	"home_sleep": "休息中",
-}
-
-func ongoingActionLabel(actionType string) string {
-	if label, ok := ongoingActionLabels[actionType]; ok {
-		return label
-	}
-	return defaultOngoingActionLabel
-}
-
-func ongoingAction(id, actionType, label string, deadline, now time.Time) OngoingActionSnapshot {
-	return OngoingActionSnapshot{ID: id, ActionType: actionType, Label: label, ExecuteAt: deadline,
-		RemainingSeconds: int64(math.Ceil(max(deadline.Sub(now).Seconds(), 0))), IsReady: !deadline.After(now)}
 }
 
 // Self-authored neutral placeholder; production art resolution belongs to

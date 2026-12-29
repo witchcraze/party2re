@@ -50,7 +50,7 @@ func newPlayerContext(core *coreServices, soc *socServices, econ *econServices, 
 		},
 	})
 	activities := newContextActivities(cmbt, misc)
-	pc := playercontext.NewService(core.charRepo, soc.schedRepo, contextSleepReader{TimerReader: soc.timer, home: soc.home},
+	pc := playercontext.NewService(core.charRepo, contextSleepReader{TimerReader: soc.timer, home: soc.home},
 		playercontext.WithActionWait(soc.timer, actionWait),
 		playercontext.WithNavigation(core.navigation, scenes...),
 		playercontext.WithCharacterNames(core.characterNames()),

@@ -48,7 +48,7 @@ func NewTestHandler(players PlayerService, characters CharacterService, adventur
 		h.runs = runs
 	}
 	if h.playerContext == nil {
-		h.playerContext = contexttest.NewService(nil, nil, nil, StandingIn("town"))
+		h.playerContext = contexttest.NewService(nil, nil, StandingIn("town"))
 	}
 	setDefault[ActivityRecorder](&h.activity, idleActivity{})
 	setDefault[PlaceLog](&h.placeLog, idlePlaceLog{})

@@ -4,7 +4,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/google/uuid"
 	core_scheduling "github.com/witchcraze/party2re/internal/core/scheduling"
 )
 
@@ -17,15 +16,6 @@ func NewService(repo core_scheduling.ScheduledActionRepository) *Service {
 	return &Service{
 		repo: repo,
 	}
-}
-
-// Schedule adds a new action to be executed at a specific time.
-func (s *Service) Schedule(ctx context.Context, actionType, actorID string, params map[string]string, executeAt time.Time) (string, error) {
-	id := uuid.New().String()
-	if err := s.ScheduleWithID(ctx, id, actionType, actorID, params, executeAt); err != nil {
-		return "", err
-	}
-	return id, nil
 }
 
 // ScheduleWithID adds an action with an explicit ID to be executed at a specific time.
@@ -47,15 +37,6 @@ func (s *Service) ScheduleWithID(ctx context.Context, id, actionType, actorID st
 // delegating to the underlying scheduled action repository.
 func (s *Service) FindPendingByActorID(ctx context.Context, actorID string) ([]core_scheduling.ScheduledAction, error) {
 	return s.repo.FindPendingByActorID(ctx, actorID)
-}
-
-// HasPendingByActorID reports whether the actor has any unfinished scheduled action.
-func (s *Service) HasPendingByActorID(ctx context.Context, actorID string) (bool, error) {
-	pending, err := s.FindPendingByActorID(ctx, actorID)
-	if err != nil {
-		return false, err
-	}
-	return len(pending) > 0, nil
 }
 
 func (s *Service) RequeuePending(ctx context.Context, action core_scheduling.ScheduledAction) error {

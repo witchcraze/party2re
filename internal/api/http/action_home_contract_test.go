@@ -8,7 +8,6 @@ import (
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/home"
 )
@@ -58,21 +57,20 @@ func TestHomeGatewayNoInputWakeAndGuardException(t *testing.T) {
 		f := newHomeGatewayFixture(t)
 		setHomeWakeReady(f)
 		f.sleepErr = errors.New("ordinary sleep guard must be bypassed")
-		f.actions = []scheduling.ScheduledAction{{ID: "work", ActorID: "hero", State: scheduling.StateProcessing, ExecuteAt: time.Now().Add(-time.Hour)}}
 		status, got := f.request(f.router(f.timers), "home_wake", params)
 		if status != 200 || f.executions != 1 || f.sleepCalls != 0 || f.updates != 2 {
 			t.Fatalf("Wake used ordinary guard: %d %s", status, got)
 		}
 		observation := homeObservation(t, got)
-		if len(observation.OngoingActions) != 1 || observation.OngoingActions[0].ID != "work" || !observation.OngoingActions[0].IsReady {
-			t.Fatalf("Wake cleared unrelated work: %+v", observation)
+		if len(observation.OngoingActions) != 0 {
+			t.Fatalf("Wake left its timer: %+v", observation)
 		}
 	}
 }
 
 func TestHomeGatewayGuardAndQueryFailures(t *testing.T) {
 	for _, action := range []string{"home_sleep", "home_wake"} {
-		for _, failure := range []string{"character", "scheduled", "sleep timer", "owner", "shared sleep guard"} {
+		for _, failure := range []string{"character", "sleep timer", "owner", "shared sleep guard"} {
 			if action == "home_wake" && failure == "shared sleep guard" {
 				continue
 			}
@@ -86,8 +84,6 @@ func TestHomeGatewayGuardAndQueryFailures(t *testing.T) {
 				switch failure {
 				case "character":
 					f.characterErr = errors.New("secret character store")
-				case "scheduled":
-					f.queryErr = errors.New("secret scheduled store")
 				case "sleep timer":
 					reader.durationErr = errors.New("secret sleep store")
 				case "owner":
@@ -113,15 +109,15 @@ func TestHomeGatewayGuardAndQueryFailures(t *testing.T) {
 
 func TestHomeGatewaySuccessSurvivesRefreshFailure(t *testing.T) {
 	for _, action := range []string{"home_sleep", "home_wake"} {
-		for _, failure := range []string{"scheduled", "profile"} {
+		for _, failure := range []string{"query", "profile"} {
 			t.Run(action+failure, func(t *testing.T) {
 				f := newHomeGatewayFixture(t)
 				if action == "home_wake" {
 					setHomeWakeReady(f)
 				}
 				f.afterExecute = func() {
-					if failure == "scheduled" {
-						f.queryErr = errors.New("secret query store")
+					if failure == "query" {
+						f.characterErr = errors.New("secret query store")
 					} else {
 						f.profileErr = errors.New("secret profile store")
 					}

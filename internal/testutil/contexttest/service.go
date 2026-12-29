@@ -12,17 +12,14 @@ import (
 // NewService builds a player context for an awake character without activities
 // or an action wait; options replace these. A nil reader and the unset name
 // lookup panic when called.
-func NewService(characters playercontext.CharacterReader, actions playercontext.ActionReader, timers playercontext.TimerReader, options ...func(*playercontext.Service)) *playercontext.Service {
+func NewService(characters playercontext.CharacterReader, timers playercontext.TimerReader, options ...func(*playercontext.Service)) *playercontext.Service {
 	if characters == nil {
 		characters = struct{ playercontext.CharacterReader }{}
-	}
-	if actions == nil {
-		actions = struct{ playercontext.ActionReader }{}
 	}
 	if timers == nil {
 		timers = struct{ playercontext.TimerReader }{}
 	}
-	return playercontext.NewService(characters, actions, timers, append([]func(*playercontext.Service){
+	return playercontext.NewService(characters, timers, append([]func(*playercontext.Service){
 		playercontext.WithCharacterNames(struct{ placelog.CharacterNameLookup }{}),
 		playercontext.WithRunObserver(func(context.Context, string, string) (*runhost.Observation, error) { return nil, nil }),
 		playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return nil, nil }),

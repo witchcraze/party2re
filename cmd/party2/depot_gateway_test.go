@@ -16,7 +16,6 @@ import (
 	"github.com/witchcraze/party2re/internal/character"
 	"github.com/witchcraze/party2re/internal/core/item"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
-	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil"
@@ -46,16 +45,12 @@ func (depotGatewayObservation) Load(context.Context, string) (playercontext.Sele
 	return playercontext.Selection{Destination: "depot"}, nil
 }
 
-func (depotGatewayObservation) FindPendingByActorID(context.Context, string) ([]scheduling.ScheduledAction, error) {
-	return []scheduling.ScheduledAction{}, nil
-}
-
 func (f depotEquipmentFixture) gateway(t *testing.T) http.Handler {
 	t.Helper()
 	observation := depotGatewayObservation{}
 	townActions, _, _ := playercontext.DefaultSceneActions("town")
 	depotActions, _, _ := playercontext.DefaultSceneActions("depot")
-	pc := contexttest.NewService(f.core.charRepo, observation, timertest.NewMemoryService(),
+	pc := contexttest.NewService(f.core.charRepo, timertest.NewMemoryService(),
 		playercontext.WithNavigation(observation,
 			playercontext.SceneDefinition{ID: "town", Actions: townActions},
 			playercontext.SceneDefinition{ID: "depot", Parent: "town", Pageable: true, Actions: depotActions}))

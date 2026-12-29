@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/chapel"
-	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil/contexttest"
@@ -57,7 +56,7 @@ func chapelGatewayRouter(t *testing.T) (*chapelGatewayFixture, *gatewayNavigatio
 	f.char.Name = "Hero"
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "chapel"}}
 	timers := timertest.NewMemoryService()
-	pc := contexttest.NewService(f.gatewayFixture, f.gatewayFixture, timers, playercontext.WithActionWait(timers, time.Minute), WithTestSleepStatus(f.gatewayFixture), testNavigation(store,
+	pc := contexttest.NewService(f.gatewayFixture, timers, playercontext.WithActionWait(timers, time.Minute), WithTestSleepStatus(f.gatewayFixture), testNavigation(store,
 		playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "chapel", Parent: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}))
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
 		WithChapel(f), WithPlaceLog(&f.log), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture })
@@ -180,7 +179,7 @@ func TestChapelGatewayInputsAndGuards(t *testing.T) {
 		}
 		assertGatewayError(t, got, "CHAPEL_INVALID_BLESSING")
 	}
-	for _, condition := range []string{"anonymous", "foreign", "wrong location", "sleep", "wake", "work", "shared sleep", "shared wake", "sleep read error"} {
+	for _, condition := range []string{"anonymous", "foreign", "wrong location", "sleep", "wake", "shared sleep", "shared wake", "sleep read error"} {
 		t.Run(condition, func(t *testing.T) {
 			f, store, timers, router := chapelGatewayRouter(t)
 			actor, token, want := "hero", "session", 409
@@ -197,8 +196,6 @@ func TestChapelGatewayInputsAndGuards(t *testing.T) {
 				}
 			case "wake":
 				f.char.PendingWake = true
-			case "work":
-				f.actions = []scheduling.ScheduledAction{{ID: "work", State: scheduling.StateProcessing, ExecuteAt: time.Now().Add(-time.Hour)}}
 			case "shared sleep":
 				f.sleep.Sleeping = true
 			case "shared wake":
@@ -229,7 +226,7 @@ func TestChapelGatewayOutcomeAndReadRecovery(t *testing.T) {
 					f.char.Name = "Renamed after prayer"
 					switch failure {
 					case "query":
-						f.queryErr = errors.New("private query")
+						f.characterErr = errors.New("private query")
 					case "blessing":
 						f.blessingErr = errors.New("private blessing")
 					}
@@ -257,7 +254,7 @@ func TestChapelGatewayOutcomeAndReadRecovery(t *testing.T) {
 				} else {
 					assertLoopRefreshFailure(t, got)
 				}
-				f.queryErr, f.blessingErr = nil, nil
+				f.characterErr, f.blessingErr = nil, nil
 				status, observed := navigationGET(t, router)
 				data := decodeSceneData[ChapelSceneData](t, observed)
 				if status != 200 || f.executions != 1 || store.writes != 0 || data.Blessing.ActiveBlessing != f.blessing.ActiveBlessing {

@@ -137,7 +137,7 @@ func TestWaitingRoomSceneShowsMembersWithoutVerifier(t *testing.T) {
 				t.Fatal(err)
 			}
 			activities := playercontext.ActivityHub{Sources: playercontext.ActivitySources{partySvc, pvpSvc, gvgSvc}}
-			pc := contexttest.NewService(chars, depotGatewayObservation{}, timertest.NewMemoryService(), playercontext.WithActivities(activities.ReadOther), inTown())
+			pc := contexttest.NewService(chars, timertest.NewMemoryService(), playercontext.WithActivities(activities.ReadOther), inTown())
 			h := newStubGateway(t, depotGatewayPlayer{owner: "owner"}, gvgGatewayChars{chars: chars}, map[string]apihttp.Option{"playerContext": apihttp.WithPlayerContext(pc)})
 			observe := func() (string, string, apihttp.ActivitySceneData) {
 				t.Helper()
@@ -428,7 +428,7 @@ func TestContextActivityReadersShareRunObservation(t *testing.T) {
 	}
 	activities := playercontext.ActivityHub{Runs: runs.ObserveRun}
 
-	pc := contexttest.NewService(chars, depotGatewayObservation{}, timertest.NewMemoryService(), inTown(),
+	pc := contexttest.NewService(chars, timertest.NewMemoryService(), inTown(),
 		playercontext.WithRunObserver(activities.ObserveRun),
 		playercontext.WithActivities(activities.ReadOther),
 	)

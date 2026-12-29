@@ -76,7 +76,7 @@ func newPlazaFixture(t *testing.T, tier, nextTier int) *plazaFixture {
 func (f *plazaFixture) router(t *testing.T, destination string, options ...Option) (*gatewayNavigationStore, http.Handler) {
 	t.Helper()
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: destination}}
-	pc := contexttest.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), testNavigation(store,
+	pc := contexttest.NewService(f.gatewayFixture, timertest.NewMemoryService(), testNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true}, playercontext.SceneDefinition{ID: "eventplaza", Parent: "town"}))
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
 		append([]Option{WithPlayerContext(pc), WithPlaceLog(f.log), WithPlaceMembers(f.members), WithEventPlaza(f),

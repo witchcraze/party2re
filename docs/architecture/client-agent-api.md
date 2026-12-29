@@ -30,9 +30,9 @@ offered commands it sends only `scene_page` offsets: the previous page's and the
 Each submission mints its own `command_id`; the browser never resends one, so
 an unknown outcome is only read by GET and a run's version check rejects a
 repeat. It follows the
-[outcome table](#outcome-responses), reads by GET when the action wait or
-[unfinished work](#invariants) comes due or at the original's optional refresh
-interval, and never wakes a character automatically.
+[outcome table](#outcome-responses), reads by GET when the action wait or sleep
+comes due or at the original's optional refresh interval, and never wakes a
+character automatically.
 
 Account controls follow the original's pages. Logout stands beside the scene's commands,
 asleep (`lib/sleep.cgi`) or waiting included, and is absent in battle and Casino rooms, which
@@ -40,7 +40,7 @@ replace the basic commands for members and spectators (`set_action` in `lib/syst
 `lib/_skill.cgi` and `lib/_casino.cgi`). The browser offers no account deletion, because no
 page of the original links to `delete.cgi`.
 
-Unless the schema fixes the choices, [declare each input's source](https://github.com/witchcraze/party2re/issues/4030).
+Unless the schema fixes the choices, declare each input's source.
 Submit the server's choice value and accept typed input only where declared. The
 [input box](browser-client.md#commands-and-the-input-box) resolves typed commands to those same
 values, by the `verb` each offer publishes: the name its log echo shows. [Browser client](browser-client.md) owns the page structure and its conventions.
@@ -55,7 +55,6 @@ The authenticated discovery endpoint verifies character ownership via the standa
 
 ### Invariants
 
-- **Unfinished work**: Pending/Processing entries remain visible and block applicable actions after ExecuteAt. `is_ready` denotes deadline arrival, never successful settlement. Refresh context with bounded retry delays for overdue work; do not infer completed mutations from a countdown.
 - **Sleep recovery**: active sleep exposes rescue; expired sleep with recovery pending exposes wake and rescue. The sleep observation remains until explicit wake recovery clears it, with `is_ready: true` and zero remaining seconds.
 - **Failure boundary**: session and ownership errors return 401/403 (missing characters return 404). Query, profile and carried-hand read errors return 500 without partial context. Query rechecks the owned viewer before selection or facility reads; enrichment checks profile ownership again.
 - **Read consistency**: authorization, query facts and enrichment reads are not a cross-store transaction. No observation/result cache is introduced; command execution must revalidate current state. Character facts come from the query snapshot, not the separate profile view's character projection.
@@ -72,8 +71,7 @@ The authenticated discovery endpoint verifies character ownership via the standa
 
 ### Approved navigation and progressive observation contract
 
-**Decision (2026-12-20, [#4090](https://github.com/witchcraze/party2re/issues/4090))**
-Assign the scene graph to `playercontext`. Features provide read-only checks for entry,
+**Decision:** Assign the scene graph to `playercontext`. Features provide read-only checks for entry,
 subject availability and ownership. `cmd/party2` only wires these checks and catalogs.
 Per-feature registration would scatter cross-facility transitions, while keeping the
 graph in `cmd/party2` would require wiring edits for navigation changes alone.
@@ -81,7 +79,7 @@ graph in `cmd/party2` would require wiring edits for navigation changes alone.
 - **Two client operations**. GET observes the current interaction without a view selector. POST navigates or executes a command.
 - **Read-only GET guarantee**: GET and post-command refresh share the HTTP selected-scene composer and never advance pages, navigate, renew selection, invoke NPC talk/inspect, acknowledge notices, claim deliveries, or mutate gameplay. They never expire rooms or clean lobby indexes either; the owners' sweeps do, so a failed cleanup never affects an observation. Narrow owner-defined lifecycle effects (projection population, lottery current-round provisioning) must be documented and tested individually with errors propagated; they are not gameplay settlement.
 - **Valkey selection storage**: `playercontext` owns ephemeral facility/subject/page selection in Valkey ([keyspace](valkey-keyspace.md#current-key-inventory)); selection loss does not terminate an activity.
-- **Activity authority**: sleep, unfinished scheduling, and Party/PvP/GvG/Casino/run-host activity remain authoritative in their owning services/stores and override ordinary selection before any facility read. `scene.location_id` identifies the observed interaction, not an invented character location.
+- **Activity authority**: sleep and Party/PvP/GvG/Casino/run-host activity remain authoritative in their owning services/stores and override ordinary selection before any facility read. `scene.location_id` identifies the observed interaction, not an invented character location.
 - **Activities and conflicts**: conflicting exclusive activities stay explicit with only verified leave/recovery choices rather than picking an arbitrary winner. Sleep blocks ordinary play and leave until wake; an explicitly linked live Party roster and its run act as one activity. An enrolled follower never gains authorization to execute the controlling actor's commands.
 - **Continuation eligibility**: comes from actual membership, role, and phase rather than entry gates.
 - **Unavailable selections**: a disappeared or disallowed saved selection triggers no facility/subject read or guessed fallback, exposing only safe back/reselect choices.
@@ -109,7 +107,7 @@ Instead of legacy room-library dispatch, the Gateway dispatches by the actor's s
 
 #### Route retirement and deliberate exceptions
 
-An operation stays outside the owned-character Gateway only when it must not depend on the character's scene, sleep and action wait, which the Gateway enforces: registration, login and the owned-character lookup run before a character is known; logout, account deletion (the original's separate `delete.cgi`) and [API token](interfaces.md#personal-access-tokens-and-dual-authentication) revocation end access; system and admin routes and approved anonymous projections serve no acting character. Anything else the original offers in the game is a Gateway command, even when it changes the account, such as the Naming Hall's `password_change`. Logout keeps `＠ろぐあうと`'s departure from the place's member list (`lib/system.cgi:944–946`) without its gates, because ending a session never waits for gameplay. The public guild list is one such projection. Guild medal displays are read through the authenticated Gateway. [OpenAPI](../api/openapi.json) owns the route inventory.
+An operation stays outside the owned-character Gateway only when it must not depend on the character's scene, sleep and action wait, which the Gateway enforces: registration, login and the owned-character lookup run before a character is known; logout, account deletion (the original's separate `delete.cgi`) and [API token](interfaces.md#personal-access-tokens-and-dual-authentication) revocation end access; system and admin routes and approved anonymous projections serve no acting character. Anything else the original offers in the game is a Gateway command, even when it changes the account, such as the Naming Hall's `password_change`. Logout keeps `＠ろぐあうと`'s departure from the place's member list (`lib/system.cgi:944–946`) without its gates, because ending a session never waits for gameplay. [OpenAPI](../api/openapi.json) owns the route inventory.
 
 ---
 
@@ -117,9 +115,8 @@ An operation stays outside the owned-character Gateway only when it must not dep
 
 ### Input and execution boundary
 
-Give each command [one UI-independent service operation](https://github.com/witchcraze/party2re/issues/4091)
-so commit and recovery have one owner. Keep [name resolution](https://github.com/witchcraze/party2re/issues/4092)
-inside that operation because valid choices can depend on the actor's history.
+Give each command one UI-independent service operation so commit and recovery
+have one owner. Keep name resolution inside that operation because valid choices can depend on the actor's history.
 Where an input accepts IDs and names, the feature resolves names explicitly on entry.
 Never retry a failed ID lookup as a display name. Through Version 1.0, core battle
 still interprets embedded command text because matching it affects skill execution.

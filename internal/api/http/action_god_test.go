@@ -51,7 +51,7 @@ func (f *godGatewayFixture) router(t *testing.T, options ...Option) (*gatewayNav
 		return func(c corecharacter.Character) bool { return c.GodVisit == realm }
 	}
 	timers := timertest.NewMemoryService()
-	pc := contexttest.NewService(f.gatewayFixture, f.gatewayFixture, timers, playercontext.WithActionWait(timers, f.wait), testNavigation(store,
+	pc := contexttest.NewService(f.gatewayFixture, timers, playercontext.WithActionWait(timers, f.wait), testNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true}, playercontext.SceneDefinition{ID: "bank", Parent: "town"},
 		playercontext.SceneDefinition{ID: "god", Parent: "town", CanEnter: playercontext.ByCharacter(visit(corecharacter.GodVisitHeaven))},
 		playercontext.SceneDefinition{ID: "u_god", Parent: "town", CanEnter: playercontext.ByCharacter(visit(corecharacter.GodVisitUnderworld))}),

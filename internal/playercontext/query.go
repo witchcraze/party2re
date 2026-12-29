@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/core/character"
-	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/runhost"
@@ -16,11 +15,6 @@ import (
 // CharacterReader provides the persisted character state used by the query.
 type CharacterReader interface {
 	FindByID(ctx context.Context, id string) (character.Character, error)
-}
-
-// ActionReader provides unfinished work without depending on queue implementation.
-type ActionReader interface {
-	FindPendingByActorID(ctx context.Context, actorID string) ([]scheduling.ScheduledAction, error)
 }
 
 // TimerReader observes sleep duration and pending wake recovery without writes.
@@ -41,7 +35,6 @@ type Result struct {
 // Service builds uncached player observations using existing read contracts.
 type Service struct {
 	characters       CharacterReader
-	actions          ActionReader
 	timers           TimerReader
 	navigation       NavigationRepository
 	names            placelog.CharacterNameLookup
@@ -60,12 +53,12 @@ type Service struct {
 
 // NewService panics when a reader or an option is missing. Entry effects and the
 // god visit forfeit are required only with the scenes that use them.
-func NewService(characters CharacterReader, actions ActionReader, timers TimerReader, options ...func(*Service)) *Service {
-	s := &Service{characters: characters, actions: actions, timers: timers}
+func NewService(characters CharacterReader, timers TimerReader, options ...func(*Service)) *Service {
+	s := &Service{characters: characters, timers: timers}
 	for _, option := range options {
 		option(s)
 	}
-	if s.characters == nil || s.actions == nil || s.timers == nil || s.navigation == nil || s.names == nil || s.observeRun == nil || s.readActivities == nil ||
+	if s.characters == nil || s.timers == nil || s.navigation == nil || s.names == nil || s.observeRun == nil || s.readActivities == nil ||
 		s.publicActivities == nil || s.waitWriter == nil || s.sleepStatus == nil || s.placeLeave == nil {
 		panic("playercontext: a required reader or option is missing")
 	}
@@ -101,13 +94,6 @@ func (s *Service) query(ctx context.Context, charID, ownerID string) (Result, er
 	if ownerID != "" && (char.PlayerID != ownerID || char.ID != charID) {
 		return Result{}, ErrNavigationForbidden
 	}
-	actions, err := s.actions.FindPendingByActorID(ctx, charID)
-	if err != nil {
-		return Result{}, fmt.Errorf("load context scheduled actions: %w", err)
-	}
-	actions = slices.DeleteFunc(slices.Clone(actions), func(a scheduling.ScheduledAction) bool {
-		return a.State != scheduling.StatePending && a.State != scheduling.StateProcessing
-	})
 	// The character's pending Wake is read before its deadline so a concurrent publication cannot show Wake early.
 	remaining, err := s.timers.GetRemainingLock(ctx, timer.CategorySleep, charID)
 	if err != nil {
@@ -122,7 +108,6 @@ func (s *Service) query(ctx context.Context, charID, ownerID string) (Result, er
 	snapshot := Snapshot{
 		ActionWait:     wait,
 		Character:      char,
-		OngoingActions: actions,
 		SleepRemaining: remaining,
 		Sleeping:       remaining > 0 || char.PendingWake,
 		CanWake:        remaining <= 0 && char.PendingWake,

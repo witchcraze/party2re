@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil/contexttest"
@@ -39,12 +38,12 @@ func TestSceneExceptionSupport(t *testing.T) {
 				facts = []playercontext.Activity{{Kind: "gvg", ID: "room", Role: "leader", Phase: "recruiting", Actions: []string{"gvg_start", "gvg_leave"}}}
 				want = map[string]offer{"rescue_request": {mode: "recovery"}, "presence_enter": {entry: true}, "presence_refresh": {entry: true}, "gvg_leave": {mode: "recovery"}}
 				if state == "conflict" {
-					f.actions = []scheduling.ScheduledAction{{State: scheduling.StateProcessing}}
+					facts = append(facts, playercontext.Activity{Kind: "pvp", ID: "other", Role: "member", Actions: []string{}})
 				} else {
 					want["gvg_start"] = offer{mode: "continuation"}
 				}
 			}
-			pc := contexttest.NewService(f, f, timers,
+			pc := contexttest.NewService(f, timers,
 				testNavigation(&gatewayNavigationStore{}, playercontext.SceneDefinition{ID: "town"}),
 				playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return facts, nil }))
 			status, observed := navigationGET(t, f.router("rescue_request", timers, WithPlayerContext(pc)))

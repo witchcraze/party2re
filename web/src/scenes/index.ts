@@ -53,7 +53,6 @@ const views: SceneViews = {
   "activity/gvg": gvg,
   "activity/party": party,
   "activity/pvp": pvp,
-  "activity/scheduled": controlsOnly,
   "activity/sleep": controlsOnly,
   "activity_conflict/*": controlsOnly,
   "facility/*": controlsOnly,

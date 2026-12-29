@@ -65,7 +65,7 @@ func fleaMarketSceneRouter(t *testing.T, service FleaMarketService, selection pl
 	t.Helper()
 	f := newGatewayFixture(t)
 	store := &gatewayNavigationStore{selection: selection}
-	pc := contexttest.NewService(f, f, timertest.NewMemoryService(), testNavigation(store,
+	pc := contexttest.NewService(f, timertest.NewMemoryService(), testNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true},
 		playercontext.SceneDefinition{ID: "fleamarket", Parent: "town", Pageable: true}))
 	options := []Option{WithPlayerContext(pc), func(h *Handler) { h.homes = f }}

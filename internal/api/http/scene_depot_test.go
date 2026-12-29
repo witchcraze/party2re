@@ -10,11 +10,9 @@ import (
 	"reflect"
 	"slices"
 	"testing"
-	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/item"
-	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/playercontext"
@@ -93,7 +91,7 @@ func depotSceneRouter(t *testing.T, options ...func(*playercontext.Service)) (*d
 	}
 	f.DepotService = service
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "depot"}}
-	pc := contexttest.NewService(f.gatewayFixture, f.gatewayFixture, f.timers, testNavigation(store,
+	pc := contexttest.NewService(f.gatewayFixture, f.timers, testNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true}, playercontext.SceneDefinition{ID: "depot", Parent: "town", Pageable: true}))
 	for _, option := range options {
 		option(pc)
@@ -138,7 +136,7 @@ func TestDepotSceneOwnedFactsAndReadOnlyNavigation(t *testing.T) {
 			if !slices.ContainsFunc(observation.Scene.Support.Actions, func(a SceneActionSupport) bool { return a.Action == "depot_withdraw" }) {
 				t.Fatalf("withdrawal not supported: %+v", observation.Scene.Support)
 			}
-			if status, again := navigationGET(t, router); status != 200 || !reflect.DeepEqual(again.Scene, observation.Scene) || store.writes != 0 || f.writes != 0 || f.executions != 0 || f.dep.Capacity != 5 || f.char.Money != 100 || len(f.actions) != 0 {
+			if status, again := navigationGET(t, router); status != 200 || !reflect.DeepEqual(again.Scene, observation.Scene) || store.writes != 0 || f.writes != 0 || f.executions != 0 || f.dep.Capacity != 5 || f.char.Money != 100 {
 				t.Fatalf("GET wrote or changed state: %d %+v", status, again)
 			}
 			store.selection.Destination = "town"
@@ -250,7 +248,7 @@ func TestDepotSceneNavigationRefreshFailureAndGETRecovery(t *testing.T) {
 }
 
 func TestDepotSceneActualActivitySkipsDepotReads(t *testing.T) {
-	for _, kind := range []string{"sleep", "work", "party", "gvg", "conflict"} {
+	for _, kind := range []string{"sleep", "party", "gvg", "conflict"} {
 		t.Run(kind, func(t *testing.T) {
 			activities := []playercontext.Activity{}
 			f, store, router := depotSceneRouter(t, playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return activities, nil }))
@@ -258,8 +256,6 @@ func TestDepotSceneActualActivitySkipsDepotReads(t *testing.T) {
 			switch kind {
 			case "sleep":
 				f.char.PendingWake = true
-			case "work":
-				f.actions = []scheduling.ScheduledAction{{ID: "work", ActorID: "hero", State: scheduling.StateProcessing, ExecuteAt: time.Now().Add(time.Hour)}}
 			case "party", "gvg":
 				activities = []playercontext.Activity{{Kind: kind, ID: "active", Role: "member", Phase: "in_progress", Actions: []string{}}}
 			case "conflict":

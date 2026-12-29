@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/chapel"
-	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil/contexttest"
@@ -49,7 +48,7 @@ func chapelReadRouter(t *testing.T) (*gatewayFixture, *chapelReadRepository, *ga
 		t.Fatal(err)
 	}
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "chapel"}}
-	pc := contexttest.NewService(f, f, timertest.NewMemoryService(), testNavigation(store,
+	pc := contexttest.NewService(f, timertest.NewMemoryService(), testNavigation(store,
 		playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "chapel", Parent: "town"}))
 	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithChapel(service), WithPlayerContext(pc))
 	if err != nil {
@@ -116,7 +115,7 @@ func TestChapelContextPreservesBlessingWithoutMutation(t *testing.T) {
 }
 
 func TestChapelContextReadBoundary(t *testing.T) {
-	for _, condition := range []string{"anonymous", "foreign", "missing", "snapshot owner", "profile owner", "blessing error", "sleep", "work"} {
+	for _, condition := range []string{"anonymous", "foreign", "missing", "snapshot owner", "profile owner", "blessing error", "sleep"} {
 		t.Run(condition, func(t *testing.T) {
 			f, repo, store, router := chapelReadRouter(t)
 			actor, token, want, reads := "hero", "session", 403, 0
@@ -136,9 +135,6 @@ func TestChapelContextReadBoundary(t *testing.T) {
 				repo.failAt, want, reads = 1, 500, 1
 			case "sleep":
 				f.char.PendingWake = true
-				want = 200
-			case "work":
-				f.actions = []scheduling.ScheduledAction{{ID: "work", State: scheduling.StateProcessing, ExecuteAt: time.Now().Add(-time.Hour)}}
 				want = 200
 			}
 			r := httptest.NewRequest(http.MethodGet, "/api/v1/characters/"+actor+"/context", nil)

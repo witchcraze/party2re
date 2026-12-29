@@ -16,7 +16,6 @@ import (
 	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
-	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil"
@@ -33,7 +32,7 @@ func actionWaitRouterWith(t *testing.T, destination string, timers timer.Service
 	t.Helper()
 	f := newBankGatewayFixture(t)
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: destination}}
-	pc := contexttest.NewService(f.gatewayFixture, f.gatewayFixture, timers,
+	pc := contexttest.NewService(f.gatewayFixture, timers,
 		testNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}),
 		playercontext.WithActionWait(timers, wait))
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
@@ -155,7 +154,7 @@ func TestNavigationActionWaitMatrix(t *testing.T) {
 		{ID: "home_outbox", Parent: "home", OwnedParentOnly: true, Pageable: true, CursorPageable: true},
 		{ID: "home_notices", Parent: "home", OwnedParentOnly: true, Pageable: true, CursorPageable: true},
 	}
-	pc := contexttest.NewService(f.gatewayFixture, f.gatewayFixture, timers,
+	pc := contexttest.NewService(f.gatewayFixture, timers,
 		testNavigation(store, scenes...),
 		playercontext.WithEntryEffects(playercontext.EntryEffects{OpenOwnRecord: func(context.Context, string, string) (any, error) {
 			return adventure.RecordEntryResult{NewlyUnlocked: []string{}}, nil
@@ -463,7 +462,7 @@ func TestGatewayActionWaitUnknownOutcomeFailedClaimTokenOwnershipAndConcurrency(
 	t.Run("concurrent gateway commands race on atomic claim and admit one", func(t *testing.T) {
 		f := &concurrentWaitFixture{char: corecharacter.Character{ID: "hero", PlayerID: "owner", Name: "Hero", Money: 100, Stats: corecharacter.Stats{HP: 50}}}
 		timers := timertest.NewMemoryService()
-		pc := contexttest.NewService(f, f, timers,
+		pc := contexttest.NewService(f, timers,
 			testNavigation(f, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}),
 			playercontext.WithActionWait(timers, playercontext.DefaultActionWait))
 		h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithBank(f), WithPlayerContext(pc))
@@ -525,9 +524,6 @@ func (f *concurrentWaitFixture) Get(context.Context, string) (corecharacter.Char
 }
 func (f *concurrentWaitFixture) FindByID(context.Context, string) (corecharacter.Character, error) {
 	return f.char, nil
-}
-func (f *concurrentWaitFixture) FindPendingByActorID(context.Context, string) ([]scheduling.ScheduledAction, error) {
-	return nil, nil
 }
 func (f *concurrentWaitFixture) GetProfile(context.Context, string) (character.ProfileView, error) {
 	return character.ProfileView{Character: f.char, Profile: character.Profile{AvatarURL: "avatar"}}, nil
