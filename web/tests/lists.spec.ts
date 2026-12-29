@@ -44,8 +44,8 @@ for (const [name, context] of Object.entries({ shop, depot, collection, book, gu
       await play(page, context);
       await expect(page.locator("#commands table").first()).toBeVisible();
       expect(await spill(page)).toEqual([0, 0, 0]);
-      // Other fonts are wider, and WCAG 1.4.12 lets a reader space the letters out this far.
-      await page.evaluate(() => (document.body.style.letterSpacing = "0.12em"));
+      // A device may have a much wider font than the one here.
+      await page.evaluate(() => (document.body.style.fontFamily = '"DejaVu Sans", Verdana'));
       expect(await spill(page)).toEqual([0, 0, 0]);
       // A number, a price or a date is never broken over two lines.
       const broken = await page.locator("#commands .number").evaluateAll((cells) => cells.filter((cell) => {
