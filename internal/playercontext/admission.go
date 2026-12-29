@@ -120,13 +120,15 @@ func (s *Service) AdmitCommand(ctx context.Context, req CommandAdmissionRequest)
 	return admission, nil
 }
 
-// Complete applies the admitted command's outcome to the member list and the
-// wait claim. A successful command that leaves the place removes the actor's
-// entry. Rejected, unknown, private-reply and non-reloading navigation outcomes
-// release only this admission's token.
+// Complete applies the admitted command's outcome to the member list, the saved
+// selection and the wait claim. A successful command that leaves the place removes
+// the actor's entry and returns the selection to the list. Rejected, unknown,
+// private-reply and non-reloading navigation outcomes release only this
+// admission's token.
 func (a CommandAdmission) Complete(ctx context.Context, outcome CommandOutcome) error {
 	if outcome.Succeeded && a.Action.LeavesPlace {
 		a.s.departPlace(ctx, a.Current.Snapshot.Character.ID)
+		a.s.deselect(ctx, a.Current.Snapshot.Character.ID, a.Current.Navigation)
 	}
 	if !a.shouldRelease(outcome) {
 		return nil

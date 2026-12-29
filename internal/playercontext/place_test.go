@@ -221,6 +221,37 @@ func TestCompleteLeavesThePlaceOnlyOnSuccess(t *testing.T) {
 	}
 }
 
+func TestCompleteReturnsTheSelectionToItsListOnlyOnEntry(t *testing.T) {
+	chosen := Selection{Destination: "casino", Subject: Subject{Kind: "room", ID: "r1"}}
+	list := Selection{Destination: "casino"}
+	for name, tc := range map[string]struct {
+		action  string
+		outcome CommandOutcome
+		saveErr error
+		want    Selection
+	}{
+		"joined":        {"casino_room_join", CommandOutcome{Succeeded: true}, nil, list},
+		"watched":       {"casino_room_spectate", CommandOutcome{Succeeded: true, PrivateReply: true}, nil, list},
+		"refused":       {"casino_room_join", CommandOutcome{}, nil, chosen},
+		"stayed":        {"place_say", CommandOutcome{Succeeded: true}, nil, chosen},
+		"store failure": {"casino_room_join", CommandOutcome{Succeeded: true}, errors.New("save failure"), chosen},
+	} {
+		t.Run(name, func(t *testing.T) {
+			timers, store := timertest.NewMemoryService(), &navigationStore{selection: chosen, saveErr: tc.saveErr}
+			s := newTestService(waitChars{}, timers, WithNavigation(store, SceneDefinition{ID: LocationTown}), WithActionWait(timers, DefaultActionWait))
+			admission, err := s.AdmitCommand(context.Background(), CommandAdmissionRequest{Action: tc.action, Current: Result{
+				Snapshot: Snapshot{Character: character.Character{ID: "c"}}, AvailableActions: []string{tc.action}, Navigation: &NavigationObservation{Selection: chosen}},
+				Params: map[string]any{"room_id": "r1"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := admission.Complete(context.Background(), tc.outcome); err != nil || store.selection != tc.want {
+				t.Fatalf("err=%v selection=%+v, want %+v", err, store.selection, tc.want)
+			}
+		})
+	}
+}
+
 func TestSelectionPlace(t *testing.T) {
 	for _, tc := range []struct {
 		n    Selection
