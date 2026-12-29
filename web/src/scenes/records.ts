@@ -176,7 +176,7 @@ export function table(caption: string, head: MessageKey[], rows: Cell[][], langu
 }
 
 /** States the roles that some browsers drop where a narrow width changes how a table is displayed. */
-export function keepRoles(node: HTMLTableElement): void {
+function keepRoles(node: HTMLTableElement): void {
   const role = (selector: string, name: string) => node.querySelectorAll(selector).forEach((part) => part.setAttribute("role", name));
   node.setAttribute("role", "table");
   role("thead, tbody", "rowgroup");
@@ -184,6 +184,15 @@ export function keepRoles(node: HTMLTableElement): void {
   role("th", "columnheader");
   role("tbody th", "rowheader");
   role("td", "cell");
+}
+
+/** A table whose names stand over their values where its columns do not fit. */
+export function nameOver<T extends HTMLElement>(parent: T): T {
+  const node = parent.querySelector("table")!;
+  keepRoles(node);
+  parent.classList.add("over");
+  parent.style.setProperty("--values", String(node.tHead!.rows[0]!.cells.length - 1));
+  return parent;
 }
 
 /** A table whose rows become short blocks where its columns do not fit; each value then shows its heading. */
@@ -234,8 +243,8 @@ export const collection: SceneView<Home<"home_collection">> = {
     const columns: MessageKey[] = ["record.name", "record.power", "record.weight", "record.price"];
     return [
       heading(data.owner_name, "destination.home_collection", language),
-      section("record.weapons", data.weapons, columns, gear(data.weapons)),
-      section("record.armors", data.armors, columns, gear(data.armors)),
+      nameOver(section("record.weapons", data.weapons, columns, gear(data.weapons))),
+      nameOver(section("record.armors", data.armors, columns, gear(data.armors))),
       section("record.items", data.items, ["record.name", "record.price"], data.items.entries.map((e) => [e.item_name, cost(e.price)])),
     ];
   },

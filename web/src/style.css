@@ -908,27 +908,33 @@
     }
   }
 
-  /* Each thing for sale over its values, which keep their columns. */
+  /* Each name over its values, which keep their columns. */
   @container (width < 19rem) {
-    .goods :is(table, caption, thead, tbody) {
+    .over :is(table, caption, thead, tbody) {
       display: block;
     }
 
-    .goods tr {
+    .over tr {
       display: grid;
       grid-template-columns: repeat(var(--values), minmax(0, 1fr));
       align-items: center;
     }
 
-    .goods :is(th, td) {
+    .over tbody > tr {
+      padding: var(--s1) 0;
+      border-bottom: var(--edge-soft);
+    }
+
+    .over :is(th, td) {
+      padding-block: 0;
       border: 0;
     }
 
-    .goods tr > :first-child {
+    .over tr > :first-child {
       grid-column: 1 / -1;
     }
 
-    .goods thead {
+    .over thead {
       position: sticky;
       top: var(--names, 0);
       z-index: 1;

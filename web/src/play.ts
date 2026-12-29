@@ -7,7 +7,7 @@ import { followLog, initLog, renderLog, resetLog } from "./log";
 import { characterItem, playerText, whoButton } from "./presence";
 import { viewOf, type Entry, type SceneView } from "./scenes";
 import { byKind } from "./scenes/moves";
-import { keepRoles } from "./scenes/records";
+import { nameOver } from "./scenes/records";
 import { offeredActionOf, resultLines, type Outcome } from "./scenes/run";
 import { tokenIssued } from "./tokens";
 
@@ -1123,12 +1123,11 @@ function goodsTable(one: Action, many: Action | undefined, columns: NonNullable<
     }),
   );
   table.append(element("caption", actionLabel(input ? one : many!)), top, body);
-  keepRoles(table);
   if (!batch) return table;
   const form = element("form");
   form.className = "action goods";
-  form.style.setProperty("--values", String(heads.length - 1)); // how many stand under each name where it is narrow
-  form.append(table, button(actionLabel(many!)));
+  form.append(table);
+  nameOver(form).append(button(actionLabel(many!)));
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const chosen = lines.map((read) => read()).filter((value) => value !== undefined);
