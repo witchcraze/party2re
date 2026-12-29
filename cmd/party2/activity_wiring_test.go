@@ -16,17 +16,17 @@ func TestGameplayActivityProductionWiring(t *testing.T) {
 	_, _, token, hero := a.registerAccountViaHTTP(true)
 	_, peerName, peerToken, peer := a.registerAccountViaHTTP(true)
 
-	stored := func(id string) (at int64, baseline bool) {
+	stored := func(id string) (at int64) {
 		t.Helper()
-		if err := a.db.QueryRowContext(t.Context(), `SELECT last_gameplay_at, is_baseline FROM character_activity WHERE character_id = ?`, id).Scan(&at, &baseline); err != nil {
+		if err := a.db.QueryRowContext(t.Context(), `SELECT last_gameplay_at FROM character_activity WHERE character_id = ?`, id).Scan(&at); err != nil {
 			t.Fatal(err)
 		}
-		return at, baseline
+		return at
 	}
-	const rollout = int64(1000)
+	const old = int64(1000)
 	reset := func() {
 		t.Helper()
-		if _, err := a.db.ExecContext(t.Context(), `UPDATE character_activity SET last_gameplay_at = ?, is_baseline = TRUE WHERE character_id IN (?, ?)`, rollout, hero, peer); err != nil {
+		if _, err := a.db.ExecContext(t.Context(), `UPDATE character_activity SET last_gameplay_at = ? WHERE character_id IN (?, ?)`, old, hero, peer); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -34,9 +34,8 @@ func TestGameplayActivityProductionWiring(t *testing.T) {
 	assert := func(step string, heroSaved, peerSaved bool) {
 		t.Helper()
 		for id, want := range map[string]bool{hero: heroSaved, peer: peerSaved} {
-			at, baseline := stored(id)
-			if saved := at > rollout && !baseline; saved != want || (!want && at != rollout) {
-				t.Fatalf("%s: saved=%t (at=%d baseline=%t), want %t", step, saved, at, baseline, want)
+			if at := stored(id); (at > old) != want || (!want && at != old) {
+				t.Fatalf("%s: saved at %d, want a new save: %t", step, at, want)
 			}
 		}
 		reset()
@@ -65,7 +64,7 @@ func TestGameplayActivityProductionWiring(t *testing.T) {
 	a.offered(token, hero, depot, "depot_send_money", map[string]any{"amount": 1, "recipient_name": peerName}, http.StatusOK)
 	assert("transfer", true, false)
 
-	// しらべる shows the target's actual last save and no date for a baseline.
+	// しらべる shows the target's last save.
 	inspect := func() *time.Time {
 		t.Helper()
 		var out struct {
@@ -77,11 +76,11 @@ func TestGameplayActivityProductionWiring(t *testing.T) {
 		a.call(token, http.MethodPost, "/api/v1/characters/"+hero+"/actions", `{"action":"player_inspect","params":{"target_character_name":"`+peerName+`"}}`, http.StatusOK, &out)
 		return out.Result.LastUpdatedAt
 	}
-	if at := inspect(); at != nil {
-		t.Fatalf("rollout baseline shown as a save: %v", at)
+	if at := inspect(); at == nil || at.Unix() != old {
+		t.Fatalf("last update = %v, want %d", at, old)
 	}
 	a.command(peerToken, peer, "presence_refresh", map[string]any{}, http.StatusOK)
-	want, _ := stored(peer)
+	want := stored(peer)
 	if at := inspect(); at == nil || at.Unix() != want {
 		t.Fatalf("last update = %v, want %d", at, want)
 	}
@@ -108,7 +107,7 @@ func TestGameplayActivityGuildRoomAtomicity(t *testing.T) {
 	}
 	state := func() (notice string, saved, touched bool) {
 		t.Helper()
-		if err := a.db.QueryRowContext(t.Context(), `SELECT g.notice, NOT c.is_baseline, g.last_active_at > '2001-01-01'
+		if err := a.db.QueryRowContext(t.Context(), `SELECT g.notice, c.last_gameplay_at > 1000, g.last_active_at > '2001-01-01'
 			FROM guilds g, character_activity c WHERE g.leader_character_id = ? AND c.character_id = ?`, master, master).Scan(&notice, &saved, &touched); err != nil {
 			t.Fatal(err)
 		}
@@ -118,7 +117,7 @@ func TestGameplayActivityGuildRoomAtomicity(t *testing.T) {
 	announce := func(step string, status int, wantNotice string, wantSaved bool) {
 		t.Helper()
 		a.elapseActionWait(master)
-		exec(`UPDATE character_activity SET last_gameplay_at = 1000, is_baseline = TRUE WHERE character_id = ?`, master)
+		exec(`UPDATE character_activity SET last_gameplay_at = 1000 WHERE character_id = ?`, master)
 		exec(`UPDATE guilds SET last_active_at = '2000-01-01' WHERE leader_character_id = ?`, master)
 		a.offered(token, master, a.context(token, master), "guild_message", map[string]any{"message": "新しいお知らせ"}, status)
 		notice, saved, touched := state()
@@ -133,7 +132,7 @@ func TestGameplayActivityGuildRoomAtomicity(t *testing.T) {
 	exec(`DROP TRIGGER fail_notice`)
 
 	exec(`CREATE TRIGGER fail_save BEFORE UPDATE ON character_activity FOR EACH ROW
-		IF NOT NEW.is_baseline THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'save failure'; END IF`)
+		IF NEW.last_gameplay_at > 1000 THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'save failure'; END IF`)
 	announce("failed save", http.StatusInternalServerError, initial, false)
 	exec(`DROP TRIGGER fail_save`)
 

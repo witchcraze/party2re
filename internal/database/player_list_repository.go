@@ -26,7 +26,7 @@ func (r *RankingRepository) GetPlayerList(ctx context.Context) ([]ranking.Player
 		LEFT JOIN guild_members gm ON c.id = gm.character_id AND gm.is_pending = FALSE
 		LEFT JOIN guilds g ON gm.guild_id = g.id
 		LEFT JOIN casino_accounts ca ON ca.character_id = c.id
-		LEFT JOIN character_activity a ON a.character_id = c.id AND NOT a.is_baseline
+		LEFT JOIN character_activity a ON a.character_id = c.id
 		ORDER BY c.job_level DESC, c.level DESC, c.id ASC`, coreplayer.SystemPlayerID)
 	if err != nil {
 		return nil, err

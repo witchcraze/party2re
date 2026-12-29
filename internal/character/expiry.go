@@ -32,8 +32,6 @@ type RetentionEvidence struct {
 	JobLevel    int
 	// LastSave is the gameplay save clock in UTC epoch seconds, zero when missing.
 	LastSave int64
-	// Baseline marks LastSave as the rollout instant instead of an actual save.
-	Baseline bool
 }
 
 // expired reports whether either legacy period has strictly passed (login.cgi:214-218).
@@ -111,23 +109,6 @@ func (x *InactivityExpiry) Handle(ctx context.Context, _ corescheduling.Schedule
 	}
 	// Read after the list, so a save later than now means a faulty clock.
 	now := x.now().Unix()
-	// Every baseline must be valid before any wait is reported: without one the grace
-	// period cannot be verified, so nothing is deleted.
-	var rollout int64
-	for _, e := range evidence {
-		if !e.Baseline {
-			continue
-		}
-		if !e.valid(now) {
-			return fmt.Errorf("character %s has no valid rollout baseline (%d)", e.CharacterID, e.LastSave)
-		}
-		rollout = max(rollout, e.LastSave)
-	}
-	if grace := max(x.retention, BeginnerRetention); rollout > 0 && now-rollout <= seconds(grace) {
-		x.logger.Info(ctx, "Inactivity deletion waits for the rollout grace period",
-			slog.Time("until", time.Unix(rollout, 0).UTC().Add(grace)))
-		return nil
-	}
 	var errs []error
 	for _, e := range evidence {
 		if err := ctx.Err(); err != nil {

@@ -46,7 +46,7 @@ func (f *expiryFixture) sweep() error {
 func (f *expiryFixture) idle(t *testing.T, playerID string, days int) corecharacter.Character {
 	t.Helper()
 	c := f.character(t, playerID)
-	if _, err := f.db.ExecContext(t.Context(), `INSERT INTO character_activity (character_id, last_gameplay_at, is_baseline) VALUES (?, ?, FALSE)`,
+	if _, err := f.db.ExecContext(t.Context(), `INSERT INTO character_activity (character_id, last_gameplay_at) VALUES (?, ?)`,
 		c.ID, time.Now().AddDate(0, 0, -days).Unix()); err != nil {
 		t.Fatal(err)
 	}

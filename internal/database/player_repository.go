@@ -112,7 +112,7 @@ func (r *PlayerRepository) List(ctx context.Context, sort string) ([]coreplayer.
 		SELECT p.id, COALESCE(c.name, '') AS username, p.password_hash, p.banned_at, p.created_at, p.updated_at, p.last_ip, a.last_gameplay_at
 		FROM players p
 		LEFT JOIN characters c ON c.player_id = p.id
-		LEFT JOIN character_activity a ON a.character_id = c.id AND NOT a.is_baseline
+		LEFT JOIN character_activity a ON a.character_id = c.id
 		WHERE p.id <> ?
 		ORDER BY %s`, orderBy)
 	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, query, coreplayer.SystemPlayerID)

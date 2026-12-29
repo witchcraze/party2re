@@ -4,9 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"os"
-	"path/filepath"
-	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -246,43 +243,4 @@ func TestGameplaySaveOfDeletedCharacter(t *testing.T) {
 	if err := db.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM character_activity WHERE character_id = ?`, hero.ID).Scan(&rows); err != nil || rows != 0 {
 		t.Fatalf("activity rows after deletion: %d, %v", rows, err)
 	}
-}
-
-func TestCharacterActivityMigrationBaseline(t *testing.T) {
-	db := database.CreateTestDatabase(t, "players", "characters", "character_depots", "guilds", "guild_members", "character_profiles", "schema_migrations")
-	f := newActivityFixture(t, db)
-	hero := f.character("activity_old")
-	apply := func(version string) {
-		t.Helper()
-		script, err := os.ReadFile(filepath.Join("..", "..", "migrations", version+".sql"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		for statement := range strings.SplitSeq(string(script), ";") {
-			if query := strings.TrimSpace(statement); query != "" {
-				if _, err := db.ExecContext(t.Context(), query); err != nil {
-					t.Fatalf("%s: %v", query, err)
-				}
-			}
-		}
-	}
-	apply("169_character_activity")
-	apply("170_presence_save_clock")
-	var age int64
-	var baseline bool
-	if err := db.QueryRowContext(t.Context(), `SELECT UNIX_TIMESTAMP() - last_gameplay_at, is_baseline FROM character_activity WHERE character_id = ?`, hero.ID).Scan(&age, &baseline); err != nil {
-		t.Fatal(err)
-	}
-	if !baseline || age < 0 || age > 600 {
-		t.Fatalf("baseline=%t, age=%ds; want the rollout instant", baseline, age)
-	}
-	f.want("baseline is not an actual save", hero.ID, 0)
-
-	saved := time.Now().Unix() + 60
-	f.clock.Store(saved)
-	if err := f.svc.Save(t.Context(), hero.ID); err != nil {
-		t.Fatal(err)
-	}
-	apply("169_character_activity")
-	f.want("first save replaces the baseline for good", hero.ID, saved)
 }

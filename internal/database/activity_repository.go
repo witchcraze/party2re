@@ -30,7 +30,7 @@ func NewActivityRepository(db *sql.DB) (*ActivityRepository, error) {
 func (r *ActivityRepository) LastSave(ctx context.Context, characterID string) (time.Time, error) {
 	var at int64
 	err := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx,
-		`SELECT last_gameplay_at FROM character_activity WHERE character_id = ? AND NOT is_baseline`, characterID).Scan(&at)
+		`SELECT last_gameplay_at FROM character_activity WHERE character_id = ?`, characterID).Scan(&at)
 	if errors.Is(err, sql.ErrNoRows) {
 		return time.Time{}, nil
 	}
@@ -63,7 +63,7 @@ func recordSave(ctx context.Context, exec sqlContextExecutor, characterID string
 // it owns rank after every other lock, so it must not lock the characters row.
 func saveActivity(ctx context.Context, exec sqlContextExecutor, characterID string, at int64) error {
 	res, err := exec.ExecContext(ctx, `
-		UPDATE character_activity SET last_gameplay_at = GREATEST(last_gameplay_at, ?), is_baseline = FALSE
+		UPDATE character_activity SET last_gameplay_at = GREATEST(last_gameplay_at, ?)
 		WHERE character_id = ?`, at, characterID)
 	if err != nil {
 		return err
@@ -86,8 +86,8 @@ func saveActivity(ctx context.Context, exec sqlContextExecutor, characterID stri
 	}
 	// Not INSERT ... SELECT: its read view makes MariaDB fail a concurrent first save (1020).
 	_, err = exec.ExecContext(ctx, `
-		INSERT INTO character_activity (character_id, last_gameplay_at, is_baseline) VALUES (?, ?, FALSE)
-		ON DUPLICATE KEY UPDATE last_gameplay_at = GREATEST(last_gameplay_at, VALUES(last_gameplay_at)), is_baseline = FALSE`,
+		INSERT INTO character_activity (character_id, last_gameplay_at) VALUES (?, ?)
+		ON DUPLICATE KEY UPDATE last_gameplay_at = GREATEST(last_gameplay_at, VALUES(last_gameplay_at))`,
 		characterID, at)
 	return err
 }

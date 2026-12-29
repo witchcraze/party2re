@@ -174,7 +174,7 @@ func TestPartyIdleTimeoutWakeProductionWiring(t *testing.T) {
 		t.Fatal(err)
 	}
 	elapsedSave := time.Now().UTC().Add(-2 * time.Hour)
-	if _, err := f.db.ExecContext(ctx, `INSERT INTO character_activity (character_id, last_gameplay_at, is_baseline) VALUES (?, ?, FALSE) ON DUPLICATE KEY UPDATE last_gameplay_at = VALUES(last_gameplay_at), is_baseline = FALSE`, actor, elapsedSave.Unix()); err != nil {
+	if _, err := f.db.ExecContext(ctx, `INSERT INTO character_activity (character_id, last_gameplay_at) VALUES (?, ?) ON DUPLICATE KEY UPDATE last_gameplay_at = VALUES(last_gameplay_at)`, actor, elapsedSave.Unix()); err != nil {
 		t.Fatal(err)
 	}
 	afterLobby := party.Party{ID: id.New(), LeaderCharacterID: actor, Name: "AfterDelete", StageID: "stage-00", Speed: 3, MaxMembers: 4, Status: party.StatusRecruiting, CreatedAt: createdAt, UpdatedAt: createdAt}

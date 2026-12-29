@@ -11,7 +11,7 @@ import (
 )
 
 const selectRetentionEvidence = `
-	SELECT c.player_id, c.id, c.level, c.job_level, COALESCE(a.last_gameplay_at, 0), COALESCE(a.is_baseline, FALSE)
+	SELECT c.player_id, c.id, c.level, c.job_level, COALESCE(a.last_gameplay_at, 0)
 	FROM characters c LEFT JOIN character_activity a ON a.character_id = c.id`
 
 // ListRetentionEvidence returns every playable character, including those without a save clock.
@@ -23,7 +23,7 @@ func (r *CharacterRepository) ListRetentionEvidence(ctx context.Context) (list [
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
 		var e character.RetentionEvidence
-		if err := rows.Scan(&e.PlayerID, &e.CharacterID, &e.Level, &e.JobLevel, &e.LastSave, &e.Baseline); err != nil {
+		if err := rows.Scan(&e.PlayerID, &e.CharacterID, &e.Level, &e.JobLevel, &e.LastSave); err != nil {
 			return nil, err
 		}
 		list = append(list, e)
@@ -35,7 +35,7 @@ func (r *CharacterRepository) ListRetentionEvidence(ctx context.Context) (list [
 // save clock that ranks after every other row.
 func (r *CharacterRepository) LockRetentionEvidence(ctx context.Context, characterID string) (e character.RetentionEvidence, err error) {
 	err = ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, selectRetentionEvidence+` WHERE c.id = ? FOR UPDATE`, characterID).
-		Scan(&e.PlayerID, &e.CharacterID, &e.Level, &e.JobLevel, &e.LastSave, &e.Baseline)
+		Scan(&e.PlayerID, &e.CharacterID, &e.Level, &e.JobLevel, &e.LastSave)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = corecharacter.ErrNotFound
 	}
