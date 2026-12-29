@@ -6,10 +6,10 @@ import (
 
 	"github.com/witchcraze/party2re/internal/battle"
 	coreequipment "github.com/witchcraze/party2re/internal/core/equipment"
-	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/customskill"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/collectiontest"
 	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
@@ -30,7 +30,7 @@ func WithStubs() battle.Option {
 		s.SetMonsterTamer(struct{ battle.MonsterTamer }{})
 		s.SetMonsterDefeatRecorder(nothing{})
 		s.SetBlessingProvider(nothing{})
-		s.SetCollectionRecorder(nothing{})
+		s.SetCollectionRecorder(collectiontest.Nop{})
 	}
 }
 
@@ -62,8 +62,4 @@ func (nothing) RecordMonsterDefeat(context.Context, string, battle.DefeatedMonst
 
 func (nothing) GetActiveBlessing(context.Context, string) (battle.Blessing, error) {
 	return battle.BlessingNone, nil
-}
-
-func (nothing) RecordHeldItems(context.Context, string, coreinventory.Inventory, ...map[string]string) ([]string, error) {
-	return nil, nil
 }

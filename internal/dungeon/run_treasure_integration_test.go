@@ -6,84 +6,23 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/witchcraze/party2re/internal/battle"
-	"github.com/witchcraze/party2re/internal/collection"
-	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/stagedata"
 	"github.com/witchcraze/party2re/internal/testutil"
-	"github.com/witchcraze/party2re/internal/testutil/socialtest"
+	"github.com/witchcraze/party2re/internal/testutil/collectiontest"
 )
-
-// collectionLog records add_collection calls and fails while armed.
-type collectionLog struct {
-	mu    sync.Mutex
-	items map[string][]string
-	fail  bool
-}
 
 var errCollection = errors.New("collection unavailable")
 
-func (c *collectionLog) RecordMonsterDefeat(context.Context, string, collection.DefeatedMonsterRecord) (bool, error) {
-	return false, nil
-}
-
-func (c *collectionLog) GetMonsterBook(context.Context, string) ([]collection.MonsterBookEntry, error) {
-	return nil, nil
-}
-
-func (c *collectionLog) GetMonsterBookCount(context.Context, string) (int, error) {
-	return 0, nil
-}
-
-func (c *collectionLog) GetItemCollection(context.Context, string, string) ([]collection.ItemCollectionEntry, error) {
-	return nil, nil
-}
-
-func (c *collectionLog) MarkCompleted(context.Context, string, collection.CompletionKind) (bool, error) {
-	return false, nil
-}
-
-func (c *collectionLog) IsCompleted(context.Context, string, collection.CompletionKind) (bool, error) {
-	return false, nil
-}
-
-func (c *collectionLog) RecordHeldItems(ctx context.Context, charID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) ([]string, error) {
-	svc, err := collection.NewService(c, 0, 0, socialtest.Collection())
-	if err != nil {
-		return nil, err
-	}
-	return svc.RecordHeldItems(ctx, charID, inv, fallbackNames...)
-}
-
-func (c *collectionLog) RecordItemDiscovered(_ context.Context, characterID, itemID, _ string, _ item.CollectionCategory) (bool, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.fail {
-		return false, errCollection
-	}
-	if c.items == nil {
-		c.items = map[string][]string{}
-	}
-	c.items[characterID] = append(c.items[characterID], itemID)
-	return true, nil
-}
-
-func (c *collectionLog) of(id string) []string {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.items[id]
-}
-
 // enterTreasure is reachTreasure with staged contents: a tool, a weapon, a tool.
-func enterTreasure(t *testing.T, count int, mapID string, variant, x, y int, dir string) (*runFixture, string, *collectionLog) {
+func enterTreasure(t *testing.T, count int, mapID string, variant, x, y int, dir string) (*runFixture, string, *collectiontest.Recorder) {
 	t.Helper()
 	f, runID, log := reachTreasure(t, count, mapDef(t, mapID), variant, x, y, dir)
 	f.stage(t, runID, func(r *dungeon.Run) {
@@ -97,12 +36,12 @@ func enterTreasure(t *testing.T, count int, mapID string, variant, x, y int, dir
 
 // reachTreasure starts a party run on d (under the lobby's stage ID) and
 // moves from (x, y) of variant onto a chest.
-func reachTreasure(t *testing.T, count int, d dungeon.Dungeon, variant, x, y int, dir string) (*runFixture, string, *collectionLog) {
+func reachTreasure(t *testing.T, count int, d dungeon.Dungeon, variant, x, y int, dir string) (*runFixture, string, *collectiontest.Recorder) {
 	t.Helper()
 	f := newRunFixture(t, count)
 	d.ID = testDungeonID
 	f.cfg.Dungeons = []dungeon.Dungeon{d}
-	log := &collectionLog{}
+	log := &collectiontest.Recorder{Catalog: testutil.Must(item.DefaultCatalog())}
 	f.cfg.Settler.(*battle.Service).SetCollectionRecorder(log)
 	f.restart(t)
 	leader := f.character(t, 0)
@@ -155,10 +94,10 @@ func TestRunMap0TreasureDeliversOnce(t *testing.T) {
 	ctx := context.Background()
 
 	// A failed registration rolls back the item, the receipt and the opening.
-	log.fail = true
+	log.SetErr(errCollection)
 	f.clock.add(3 * time.Second)
 	failed, err := f.command(t, runID, 0, "chest", "box-1")
-	log.fail = false
+	log.SetErr(nil)
 	if !errors.Is(err, errCollection) || f.run(t, runID).Boxes[0].OpenedBy != "" || len(f.handItems(t, 0)) != 0 {
 		t.Fatal("failed registration committed", err)
 	}
@@ -167,8 +106,8 @@ func TestRunMap0TreasureDeliversOnce(t *testing.T) {
 	if err != nil || first.Box == nil || first.Box.DeliveredTo != "inventory" {
 		t.Fatal(first, err)
 	}
-	if got := f.handItems(t, 0); !reflect.DeepEqual(got, []string{"item-001"}) || !reflect.DeepEqual(log.of(f.actors[0].ID), []string{"item-001"}) {
-		t.Fatal("hand or collection", got, log.of(f.actors[0].ID))
+	if got := f.handItems(t, 0); !reflect.DeepEqual(got, []string{"item-001"}) || !reflect.DeepEqual(log.ItemIDsFor(f.actors[0].ID), []string{"item-001"}) {
+		t.Fatal("hand or collection", got, log.ItemIDsFor(f.actors[0].ID))
 	}
 	rows := f.run(t, runID).Log
 	if got := rows[len(rows)-1].Treasure; got == nil || !reflect.DeepEqual(got.Registered, []string{first.Box.ItemName}) {
@@ -192,8 +131,8 @@ func TestRunMap0TreasureDeliversOnce(t *testing.T) {
 
 	depot := f.depotItems(t, 1)
 	f.send(t, runID, 1, "chest", "box-2")
-	if f.depotItems(t, 1) != depot+1 || len(log.of(f.actors[1].ID)) != 0 {
-		t.Fatal("weapon delivery", f.depotItems(t, 1), log.of(f.actors[1].ID))
+	if f.depotItems(t, 1) != depot+1 || len(log.ItemIDsFor(f.actors[1].ID)) != 0 {
+		t.Fatal("weapon delivery", f.depotItems(t, 1), log.ItemIDsFor(f.actors[1].ID))
 	}
 	f.clock.add(3 * time.Second)
 	if _, err := f.command(t, runID, 1, "chest", "box-1"); !errors.Is(err, runhost.ErrNoUnopenedTreasure) {
@@ -231,14 +170,14 @@ func TestRunMap0ExtraChestReplacesCombatHand(t *testing.T) {
 	}
 	f.send(t, runID, 0, "chest", boxes[0].ID)
 	assertHand(runhost.ItemTreasurePocket)
-	if got := log.of(c.ID); !slices.Equal(got, []string{runhost.ItemTreasurePocket}) {
+	if got := log.ItemIDsFor(c.ID); !slices.Equal(got, []string{runhost.ItemTreasurePocket}) {
 		t.Fatal("first chest collection", got)
 	}
 	before := f.run(t, runID)
 	f.clock.add(3 * time.Second)
-	log.fail = true
+	log.SetErr(errCollection)
 	cmd, err := f.command(t, runID, 0, "chest", boxes[1].ID)
-	log.fail = false
+	log.SetErr(nil)
 	if !errors.Is(err, errCollection) || !reflect.DeepEqual(f.run(t, runID), before) {
 		t.Fatal("second chest did not roll back", err)
 	}
@@ -252,7 +191,7 @@ func TestRunMap0ExtraChestReplacesCombatHand(t *testing.T) {
 		t.Fatal("receipt replay", again, err)
 	}
 	assertHand("item-001")
-	if got := log.of(c.ID); !slices.Equal(got, []string{runhost.ItemTreasurePocket, "item-001"}) {
+	if got := log.ItemIDsFor(c.ID); !slices.Equal(got, []string{runhost.ItemTreasurePocket, "item-001"}) {
 		t.Fatal("replacement collection", got)
 	}
 	if slices.Contains(f.run(t, runID).Actor(c.ID).ItemDefinitionIDs, runhost.ItemTreasurePocket) {

@@ -18,6 +18,7 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/store"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/collectiontest"
 	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
@@ -74,7 +75,7 @@ type storeDBFixture struct {
 	catalog     *item.Catalog
 	guildPoints *testStoreGuildPoints
 	delivery    *testStoreDelivery
-	collection  *mockCollectionRecorder
+	collection  *collectiontest.Recorder
 }
 
 func isolatedStoreDB(t *testing.T) *sql.DB {
@@ -129,7 +130,7 @@ func newStoreDBFixture(t *testing.T) *storeDBFixture {
 		catalog:     catalog,
 		guildPoints: &testStoreGuildPoints{},
 		delivery:    &testStoreDelivery{depots: depots},
-		collection:  &mockCollectionRecorder{},
+		collection:  &collectiontest.Recorder{Catalog: catalog},
 	}
 }
 
@@ -237,24 +238,25 @@ func TestStoreBuildBuyAndTrade_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListBarterItem failed: %v", err)
 	}
-	if len(f.collection.calls) != 4 {
-		t.Fatalf("expected 4 listing collection calls (2 listings × 2 held items), got %+v", f.collection.calls)
+	calls := f.collection.Records()
+	if len(calls) != 4 {
+		t.Fatalf("expected 4 listing collection calls (2 listings × 2 held items), got %+v", calls)
 	}
 	var seenArmor, seenShield bool
-	for _, call := range f.collection.calls {
+	for _, call := range calls {
 		switch {
-		case call.CharacterID == owner.ID && call.ItemID == "armor-01" && call.Category == "armor":
+		case call.CharacterID == owner.ID && call.ItemID == "armor-01" && call.Category == item.CollectionArmor:
 			seenArmor = true
-		case call.CharacterID == owner.ID && call.ItemID == "item-071" && call.Category == "item":
+		case call.CharacterID == owner.ID && call.ItemID == "item-071" && call.Category == item.CollectionItem:
 			seenShield = true
 		default:
 			t.Fatalf("unexpected listing collection call: %+v (listed weapon-01 must not be registered; shield must be item)", call)
 		}
 	}
 	if !seenArmor || !seenShield {
-		t.Fatalf("expected both armor and shield recorded, got %+v", f.collection.calls)
+		t.Fatalf("expected both armor and shield recorded, got %+v", calls)
 	}
-	f.collection.calls = nil
+	f.collection.Reset()
 
 	if _, err := svc.BuyItem(ctx, buyer.ID, goldSale.StoreID, goldSale.ID); err != nil {
 		t.Fatalf("BuyItem failed: %v", err)
@@ -350,8 +352,8 @@ func TestStoreBuildBuyAndTrade_Integration(t *testing.T) {
 	if len(f.delivery.notices) == 0 {
 		t.Fatal("expected trade item notification recorded")
 	}
-	if len(f.collection.calls) != 0 {
-		t.Fatalf("expected no collection calls on buyer purchase/barter, got %+v", f.collection.calls)
+	if calls := f.collection.Records(); len(calls) != 0 {
+		t.Fatalf("expected no collection calls on buyer purchase/barter, got %+v", calls)
 	}
 }
 
@@ -455,7 +457,7 @@ func TestStoreFailedListingRollsBackDepot_Integration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	f.collection.err = errors.New("simulated collection failure")
+	f.collection.SetErr(errors.New("simulated collection failure"))
 	if _, err := svc.ListGoldItem(ctx, owner.ID, wpn.ID, 400); err == nil {
 		t.Fatal("expected ListGoldItem to fail when collection fails")
 	}
@@ -650,7 +652,7 @@ func TestStoreSingleCharWalletRollback_Integration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		failingCol := &mockCollectionRecorder{catalog: f.catalog, err: sentinel}
+		failingCol := &collectiontest.Recorder{Catalog: f.catalog, Err: sentinel}
 		svc, err := store.NewService(f.repo, f.chars, f.depots, f.catalog, tx, tradetest.Store(),
 			store.WithInventoryRepository(f.invs),
 			store.WithTransactionRunner(runner),

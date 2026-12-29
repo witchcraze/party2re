@@ -12,10 +12,11 @@ import (
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/shop"
+	"github.com/witchcraze/party2re/internal/testutil/collectiontest"
 	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 )
 
-func setupAccessoryTestService(t *testing.T) (*shop.Service, *characterRepoStub, *inventoryRepoStub, *depotRepoStub, *mockCollectionRecorder) {
+func setupAccessoryTestService(t *testing.T) (*shop.Service, *characterRepoStub, *inventoryRepoStub, *depotRepoStub, *collectiontest.Recorder) {
 	t.Helper()
 	cat, err := item.InitialCatalog()
 	if err != nil {
@@ -25,7 +26,7 @@ func setupAccessoryTestService(t *testing.T) (*shop.Service, *characterRepoStub,
 	charRepo := newCharacterRepoStub()
 	invRepo := newInventoryRepoStub()
 	depotRepo := newDepotRepoStub()
-	recorder := &mockCollectionRecorder{}
+	recorder := &collectiontest.Recorder{}
 
 	svc, err := shop.NewService(
 		charRepo,
@@ -106,8 +107,8 @@ func TestAccessoryPurchase_InventoryRoutingAndDiscovery(t *testing.T) {
 		t.Errorf("character money = %d, want 9500", res.Character.Money)
 	}
 	// Verify collection recorder was triggered
-	if len(recorder.recorded) != 1 || recorder.recorded[0] != "item-147" {
-		t.Errorf("recorded discovered items = %v, want [item-147]", recorder.recorded)
+	if got := recorder.ItemIDs(); len(got) != 1 || got[0] != "item-147" {
+		t.Errorf("recorded discovered items = %v, want [item-147]", got)
 	}
 
 	// Purchase second accessory item when accessory slot is occupied -> routes to depot

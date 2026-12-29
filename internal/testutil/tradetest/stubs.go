@@ -26,6 +26,7 @@ import (
 	"github.com/witchcraze/party2re/internal/secretshop"
 	"github.com/witchcraze/party2re/internal/shop"
 	"github.com/witchcraze/party2re/internal/store"
+	"github.com/witchcraze/party2re/internal/testutil/collectiontest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -35,7 +36,7 @@ func Shop() shop.Option {
 		shop.WithDepotRepository(depots{})(s)
 		shop.WithEquipmentRepository(equipment{})(s)
 		s.SetHelperProvider(helpers{})
-		s.SetCollectionRecorder(collection{})
+		s.SetCollectionRecorder(collectiontest.Nop{})
 	}
 }
 
@@ -48,7 +49,7 @@ func Store() store.Option {
 		store.WithInventoryRepository(inventories{})(s)
 		store.WithCostumeRepository(costume.NewMemoryCostumeRepository())(s)
 		s.SetHelperProvider(helpers{})
-		s.SetCollectionRecorder(collection{})
+		s.SetCollectionRecorder(collectiontest.Nop{})
 		s.SetMutationCheck(allow)
 	}
 }
@@ -81,7 +82,7 @@ func Depot() depot.Option {
 		depot.WithItemDefinitionProvider(catalog{})(s)
 		depot.WithEquipmentRepository(equipment{})(s)
 		depot.WithRemittanceRepository(stub{})(s)
-		s.SetCollectionRecorder(collection{})
+		s.SetCollectionRecorder(collectiontest.Nop{})
 		s.SetDeliveryNotifier(stub{})
 		s.SetMutationCheck(allow)
 	}
@@ -114,7 +115,7 @@ func FleaMarket() fleamarket.Option {
 		fleamarket.WithInventoryRepository(inventories{})(s)
 		fleamarket.WithItemDefinitionProvider(catalog{})(s)
 		s.SetPaymentHolder(stub{})
-		s.SetCollectionRecorder(collection{})
+		s.SetCollectionRecorder(collectiontest.Nop{})
 		s.SetMutationCheck(allow)
 	}
 }
@@ -124,7 +125,7 @@ func SecretShop() secretshop.Option {
 		secretshop.WithTransactionProvider(txtest.Passthrough{})(s)
 		secretshop.WithDepotRepository(depots{})(s)
 		secretshop.WithHelperFilter(helperFilter{})(s)
-		s.SetCollectionRecorder(collection{})
+		s.SetCollectionRecorder(collectiontest.Nop{})
 	}
 }
 
@@ -133,7 +134,7 @@ func EventPlaza() eventplaza.Option {
 		eventplaza.WithTransactionProvider(txtest.Passthrough{})(s)
 		eventplaza.WithDepotRepository(depots{})(s)
 		s.SetHelperProvider(helpers{})
-		s.SetCollectionRecorder(collection{})
+		s.SetCollectionRecorder(collectiontest.Nop{})
 	}
 }
 
@@ -157,12 +158,6 @@ func (helpers) GetActiveHelperItemIDs(context.Context, time.Time) ([]string, err
 type helperFilter struct{}
 
 func (helperFilter) GetActiveHelperItemIDs(context.Context) ([]string, error) { return nil, nil }
-
-type collection struct{}
-
-func (collection) RecordHeldItems(context.Context, string, coreinventory.Inventory, ...map[string]string) ([]string, error) {
-	return nil, nil
-}
 
 type depots struct{}
 

@@ -8,13 +8,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/witchcraze/party2re/internal/collection"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/fleamarket"
-	"github.com/witchcraze/party2re/internal/testutil/socialtest"
+	"github.com/witchcraze/party2re/internal/testutil/collectiontest"
 	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
@@ -201,74 +200,6 @@ func (m *mockInvRepo) FindByCharacterIDForUpdate(_ context.Context, charID strin
 	return coreinventory.New(charID)
 }
 
-type noopCollectionRepo struct{}
-
-func (noopCollectionRepo) RecordMonsterDefeat(context.Context, string, collection.DefeatedMonsterRecord) (bool, error) {
-	return false, nil
-}
-
-func (noopCollectionRepo) GetMonsterBook(context.Context, string) ([]collection.MonsterBookEntry, error) {
-	return nil, nil
-}
-
-func (noopCollectionRepo) GetMonsterBookCount(context.Context, string) (int, error) {
-	return 0, nil
-}
-
-func (noopCollectionRepo) GetItemCollection(context.Context, string, string) ([]collection.ItemCollectionEntry, error) {
-	return nil, nil
-}
-
-func (noopCollectionRepo) MarkCompleted(context.Context, string, collection.CompletionKind) (bool, error) {
-	return false, nil
-}
-
-func (noopCollectionRepo) IsCompleted(context.Context, string, collection.CompletionKind) (bool, error) {
-	return false, nil
-}
-
-type mockCollectionRecorder struct {
-	noopCollectionRepo
-	catalog coreitem.DefinitionProvider
-	calls   []struct {
-		charID   string
-		itemID   string
-		itemName string
-		category string
-	}
-	err error
-}
-
-func (m *mockCollectionRecorder) RecordHeldItems(ctx context.Context, charID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) ([]string, error) {
-	opts := []collection.Option{socialtest.Collection()}
-	if m.catalog != nil {
-		opts = append(opts, collection.WithItemDefinitionProvider(m.catalog))
-	}
-	svc, err := collection.NewService(m, 0, 0, opts...)
-	if err != nil {
-		return nil, err
-	}
-	return svc.RecordHeldItems(ctx, charID, inv, fallbackNames...)
-}
-
-func (m *mockCollectionRecorder) RecordItemDiscovered(ctx context.Context, characterID, itemID, itemName string, category coreitem.CollectionCategory) (bool, error) {
-	if m.err != nil {
-		return false, m.err
-	}
-	m.calls = append(m.calls, struct {
-		charID   string
-		itemID   string
-		itemName string
-		category string
-	}{
-		charID:   characterID,
-		itemID:   itemID,
-		itemName: itemName,
-		category: string(category),
-	})
-	return true, nil
-}
-
 type heldPayment struct {
 	recipientID string
 	buyerName   string
@@ -413,7 +344,7 @@ func TestFleaMarketService_CreateListing_CollectionDiscovery(t *testing.T) {
 	depotRepo := newMockDepotRepo()
 	invRepo := newMockInvRepo()
 	itemDefs := &mockItemDefs{}
-	recorder := &mockCollectionRecorder{catalog: itemDefs}
+	recorder := &collectiontest.Recorder{Catalog: itemDefs}
 
 	svc, err := fleamarket.NewService(
 		repo,
@@ -467,24 +398,25 @@ func TestFleaMarketService_CreateListing_CollectionDiscovery(t *testing.T) {
 		t.Fatalf("registered = %v, want the 3 held items", listing.Registered)
 	}
 
-	if len(recorder.calls) != 3 {
-		t.Fatalf("expected 3 calls to RecordItemDiscovered for held items, got %d (%+v)", len(recorder.calls), recorder.calls)
+	calls := recorder.Records()
+	if len(calls) != 3 {
+		t.Fatalf("expected 3 calls to RecordItemDiscovered for held items, got %d (%+v)", len(calls), calls)
 	}
-	if recorder.calls[0].charID != sellerID || recorder.calls[0].itemID != "weapon-01" ||
-		recorder.calls[0].itemName != "銅の剣" || recorder.calls[0].category != "weapon" {
-		t.Errorf("unexpected first collection call: %+v", recorder.calls[0])
+	if calls[0].CharacterID != sellerID || calls[0].ItemID != "weapon-01" ||
+		calls[0].ItemName != "銅の剣" || calls[0].Category != coreitem.CollectionWeapon {
+		t.Errorf("unexpected first collection call: %+v", calls[0])
 	}
-	if recorder.calls[1].charID != sellerID || recorder.calls[1].itemID != "armor-01" ||
-		recorder.calls[1].itemName != "皮の鎧" || recorder.calls[1].category != "armor" {
-		t.Errorf("unexpected second collection call: %+v", recorder.calls[1])
+	if calls[1].CharacterID != sellerID || calls[1].ItemID != "armor-01" ||
+		calls[1].ItemName != "皮の鎧" || calls[1].Category != coreitem.CollectionArmor {
+		t.Errorf("unexpected second collection call: %+v", calls[1])
 	}
-	if recorder.calls[2].charID != sellerID || recorder.calls[2].itemID != "item-071" ||
-		recorder.calls[2].itemName != "天上の盾と兜" || recorder.calls[2].category != "item" {
-		t.Errorf("unexpected shield collection call: %+v", recorder.calls[2])
+	if calls[2].CharacterID != sellerID || calls[2].ItemID != "item-071" ||
+		calls[2].ItemName != "天上の盾と兜" || calls[2].Category != coreitem.CollectionItem {
+		t.Errorf("unexpected shield collection call: %+v", calls[2])
 	}
 
 	// Accessory in tool hand also classifies as "item"
-	recorder.calls = nil
+	recorder.Reset()
 	accInv, _ := coreinventory.New(sellerID)
 	heldAcc, _ := coreitem.NewInstance("item-012", 1)
 	if err := accInv.Add(heldAcc); err != nil {
@@ -498,19 +430,19 @@ func TestFleaMarketService_CreateListing_CollectionDiscovery(t *testing.T) {
 	if _, err := svc.CreateListing(ctx, sellerID, "item-herb", 280, now); err != nil {
 		t.Fatalf("CreateListing with accessory failed: %v", err)
 	}
-	if len(recorder.calls) != 1 || recorder.calls[0].itemID != "item-012" || recorder.calls[0].category != "item" {
-		t.Fatalf("expected accessory classified as item, got %+v", recorder.calls)
+	if calls := recorder.Records(); len(calls) != 1 || calls[0].ItemID != "item-012" || calls[0].Category != coreitem.CollectionItem {
+		t.Fatalf("expected accessory classified as item, got %+v", calls)
 	}
 
 	// 2. Empty hand records nothing even when listing a Depot item
-	recorder.calls = nil
+	recorder.Reset()
 	emptyInv, _ := coreinventory.New(sellerID)
 	invRepo.inventories[sellerID] = emptyInv
 	if _, err := svc.CreateListing(ctx, sellerID, "item-herb", 250, now); err != nil {
 		t.Fatalf("CreateListing with empty hand failed: %v", err)
 	}
-	if len(recorder.calls) != 0 {
-		t.Fatalf("expected 0 collection calls for empty hand, got %+v", recorder.calls)
+	if calls := recorder.Records(); len(calls) != 0 {
+		t.Fatalf("expected 0 collection calls for empty hand, got %+v", calls)
 	}
 
 	// 3. Verify nil collection recorder functions cleanly
@@ -529,7 +461,7 @@ func TestFleaMarketService_CreateListing_CollectionDiscovery(t *testing.T) {
 
 	// 4. Verify collection recorder error is propagated when a held item is present
 	colErr := errors.New("fleamarket collection failure")
-	recorder.err = colErr
+	recorder.Err = colErr
 	invRepo.inventories[sellerID] = heldInv
 
 	inst3, _ := coreitem.NewInstance("wea-sword", 1)

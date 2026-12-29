@@ -11,6 +11,7 @@ import (
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
+	"github.com/witchcraze/party2re/internal/testutil/collectiontest"
 )
 
 type mockCharRepo struct {
@@ -104,31 +105,12 @@ func (m *mockItemDefProvider) FindByID(id string) (coreitem.Definition, error) {
 	return def, nil
 }
 
-type mockCollector struct {
-	recorded []string
-	calls    []string
-	err      error
-}
-
-func (m *mockCollector) RecordHeldItems(_ context.Context, _ string, inv coreinventory.Inventory, _ ...map[string]string) ([]string, error) {
-	if m.err != nil {
-		return nil, m.err
-	}
-	var added []string
-	for _, held := range inv.Items {
-		added = append(added, held.DefinitionID)
-		m.recorded = append(m.recorded, held.DefinitionID)
-		m.calls = append(m.calls, held.DefinitionID)
-	}
-	return added, nil
-}
-
-func setupTestService(t *testing.T) (*Service, *mockCharRepo, *mockInvRepo, *mockDepotRepo, *mockAltarRepo, *mockCollector) {
+func setupTestService(t *testing.T) (*Service, *mockCharRepo, *mockInvRepo, *mockDepotRepo, *mockAltarRepo, *collectiontest.Recorder) {
 	charRepo := &mockCharRepo{chars: make(map[string]corecharacter.Character)}
 	invRepo := &mockInvRepo{invs: make(map[string]coreinventory.Inventory)}
 	depotRepo := &mockDepotRepo{depots: make(map[string]depot.Depot)}
 	altarRepo := &mockAltarRepo{}
-	collector := &mockCollector{}
+	collector := &collectiontest.Recorder{}
 	itemDefs := &mockItemDefProvider{
 		defs: map[string]coreitem.Definition{
 			ItemMirrorOfTruth:  {ID: ItemMirrorOfTruth, Name: "真実の鏡"},
@@ -330,8 +312,8 @@ func TestWishDeliveredToInventory(t *testing.T) {
 	}
 
 	// Verify collector recorded
-	if len(collector.recorded) != 1 || collector.recorded[0] != ItemMirrorOfTruth {
-		t.Fatalf("expected collector to record %s, got %+v", ItemMirrorOfTruth, collector.recorded)
+	if got := collector.ItemIDs(); !slices.Equal(got, []string{ItemMirrorOfTruth}) {
+		t.Fatalf("expected collector to record %s, got %+v", ItemMirrorOfTruth, got)
 	}
 
 	// Verify orbs cleared
@@ -531,7 +513,7 @@ func TestWish_PropagatesCollectionError(t *testing.T) {
 	ctx := context.Background()
 
 	colErr := errors.New("altar collection failure")
-	collector.err = colErr
+	collector.Err = colErr
 
 	charRepo.chars["char-1"] = corecharacter.Character{
 		ID:   "char-1",
@@ -558,8 +540,8 @@ func TestWish_RecordsItemID(t *testing.T) {
 	if _, err := svc.Wish(ctx, "char-1", ItemMirrorOfTruth); err != nil {
 		t.Fatalf("Wish failed: %v", err)
 	}
-	if len(collector.calls) != 1 || collector.calls[0] != ItemMirrorOfTruth {
-		t.Fatalf("recorded = %+v, want itemID=%s", collector.calls, ItemMirrorOfTruth)
+	if got := collector.ItemIDs(); !slices.Equal(got, []string{ItemMirrorOfTruth}) {
+		t.Fatalf("recorded = %+v, want itemID=%s", got, ItemMirrorOfTruth)
 	}
 }
 
@@ -593,12 +575,12 @@ func TestWish_RegistersAllHeldItemsAndSkipsDepotDelivery(t *testing.T) {
 		t.Fatalf("DeliveredTo = %q, want inventory", res.DeliveredTo)
 	}
 	want := []string{"weapon-01", ItemMirrorOfTruth}
-	if !slices.Equal(collector.calls, want) {
-		t.Fatalf("recorded = %v, want %v", collector.calls, want)
+	if got := collector.ItemIDs(); !slices.Equal(got, want) {
+		t.Fatalf("recorded = %v, want %v", got, want)
 	}
 
 	// With tool hand occupied, wish delivers to Depot and registers nothing.
-	collector.calls = nil
+	collector.Reset()
 	char := charRepo.chars["char-held"]
 	char.Orb = "G"
 	charRepo.chars["char-held"] = char
@@ -609,7 +591,7 @@ func TestWish_RegistersAllHeldItemsAndSkipsDepotDelivery(t *testing.T) {
 	if res2.DeliveredTo != "depot" {
 		t.Fatalf("DeliveredTo = %q, want depot", res2.DeliveredTo)
 	}
-	if len(collector.calls) != 0 {
-		t.Fatalf("depot delivery must register nothing, got %v", collector.calls)
+	if got := collector.ItemIDs(); len(got) != 0 {
+		t.Fatalf("depot delivery must register nothing, got %v", got)
 	}
 }

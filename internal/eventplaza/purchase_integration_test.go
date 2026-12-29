@@ -5,22 +5,16 @@ import (
 	"errors"
 	"testing"
 
-	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/eventplaza"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/collectiontest"
 	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 )
 
 type emptyPresenceTracker struct{ eventplaza.PresenceTracker }
 
 func (emptyPresenceTracker) Rows(context.Context) ([]eventplaza.Presence, error) { return nil, nil }
-
-type failingRecorder struct{ err error }
-
-func (r failingRecorder) RecordHeldItems(context.Context, string, coreinventory.Inventory, ...map[string]string) ([]string, error) {
-	return nil, r.err
-}
 
 // newPurchaseFixture returns a service, the buyer and a gold/bought-item reader.
 func newPurchaseFixture(t *testing.T, money int, opts ...eventplaza.Option) (*eventplaza.Service, string, func() (int, int)) {
@@ -89,7 +83,7 @@ func TestPurchaseBazaarItemConcurrentConservesAssets(t *testing.T) {
 
 func TestPurchaseBazaarItemRollsBack(t *testing.T) {
 	recordErr := errors.New("collection unavailable")
-	svc, charID, assets := newPurchaseFixture(t, bazaarPrice, eventplaza.WithCollectionRecorder(failingRecorder{recordErr}))
+	svc, charID, assets := newPurchaseFixture(t, bazaarPrice, eventplaza.WithCollectionRecorder(&collectiontest.Recorder{Err: recordErr}))
 	if _, err := svc.PurchaseBazaarItem(context.Background(), charID, bazaarItem); !errors.Is(err, recordErr) {
 		t.Fatalf("purchase error = %v, want %v", err, recordErr)
 	}

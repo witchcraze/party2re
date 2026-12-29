@@ -10,14 +10,13 @@ import (
 	"time"
 
 	"github.com/valkey-io/valkey-go"
-	"github.com/witchcraze/party2re/internal/collection"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/costume"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/store"
-	"github.com/witchcraze/party2re/internal/testutil/socialtest"
+	"github.com/witchcraze/party2re/internal/testutil/collectiontest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
@@ -46,67 +45,6 @@ func (m *mockInvRepo) Save(_ context.Context, inv coreinventory.Inventory) error
 	}
 	m.inventories[inv.CharacterID] = inv
 	return nil
-}
-
-type mockCollectionRecorder struct {
-	catalog coreitem.DefinitionProvider
-	records []string
-	calls   []collectionRecordCall
-	err     error
-}
-
-type collectionRecordCall struct {
-	CharacterID string
-	ItemID      string
-	ItemName    string
-	Category    string
-}
-
-func (m *mockCollectionRecorder) RecordMonsterDefeat(context.Context, string, collection.DefeatedMonsterRecord) (bool, error) {
-	return false, nil
-}
-
-func (m *mockCollectionRecorder) GetMonsterBook(context.Context, string) ([]collection.MonsterBookEntry, error) {
-	return nil, nil
-}
-
-func (m *mockCollectionRecorder) GetMonsterBookCount(context.Context, string) (int, error) {
-	return 0, nil
-}
-
-func (m *mockCollectionRecorder) GetItemCollection(context.Context, string, string) ([]collection.ItemCollectionEntry, error) {
-	return nil, nil
-}
-
-func (m *mockCollectionRecorder) MarkCompleted(context.Context, string, collection.CompletionKind) (bool, error) {
-	return false, nil
-}
-
-func (m *mockCollectionRecorder) IsCompleted(context.Context, string, collection.CompletionKind) (bool, error) {
-	return false, nil
-}
-
-func (m *mockCollectionRecorder) RecordHeldItems(ctx context.Context, charID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) ([]string, error) {
-	opts := []collection.Option{socialtest.Collection()}
-	if m.catalog != nil {
-		opts = append(opts, collection.WithItemDefinitionProvider(m.catalog))
-	}
-	svc, err := collection.NewService(m, 0, 0, opts...)
-	if err != nil {
-		return nil, err
-	}
-	return svc.RecordHeldItems(ctx, charID, inv, fallbackNames...)
-}
-
-func (m *mockCollectionRecorder) RecordItemDiscovered(_ context.Context, charID, itemID, itemName string, category coreitem.CollectionCategory) (bool, error) {
-	m.records = append(m.records, fmt.Sprintf("%s:%s:%s", charID, itemID, category))
-	m.calls = append(m.calls, collectionRecordCall{
-		CharacterID: charID,
-		ItemID:      itemID,
-		ItemName:    itemName,
-		Category:    string(category),
-	})
-	return m.err == nil, m.err
 }
 
 type mockHelperProvider struct {
@@ -420,7 +358,7 @@ func TestOracleService_BuyCostumeItem(t *testing.T) {
 	invRepo := &mockInvRepo{inventories: make(map[string]coreinventory.Inventory)}
 	depotRepo := &mockDepotRepo{depots: make(map[string]depot.Depot)}
 	catalog := oracleCatalog(t)
-	collector := &mockCollectionRecorder{catalog: catalog}
+	collector := &collectiontest.Recorder{Catalog: catalog}
 	helper := &mockHelperProvider{activeItemIDs: []string{"item-045"}}
 
 	tx := &mockTxProvider{}
@@ -457,8 +395,8 @@ func TestOracleService_BuyCostumeItem(t *testing.T) {
 	if len(depotRepo.depots) != 0 {
 		t.Errorf("expected depot to remain empty, got %d depots", len(depotRepo.depots))
 	}
-	if len(collector.records) != 0 {
-		t.Errorf("expected collection to remain empty, got %d records", len(collector.records))
+	if len(collector.Records()) != 0 {
+		t.Errorf("expected collection to remain empty, got %d records", len(collector.Records()))
 	}
 	helper.err = nil
 
@@ -498,19 +436,18 @@ func TestOracleService_BuyCostumeItem(t *testing.T) {
 	if updatedChar.Money != 700 {
 		t.Errorf("expected money 700, got %d", updatedChar.Money)
 	}
-	wantCall := collectionRecordCall{
+	wantCall := collectiontest.Record{
 		CharacterID: "char-1",
 		ItemID:      "item-044",
 		ItemName:    "ピンクスカート",
-		Category:    "item",
+		Category:    coreitem.CollectionItem,
 	}
-	if len(collector.calls) != 1 || collector.calls[0] != wantCall {
-		t.Errorf("unexpected collection calls: %+v, want [%+v]", collector.calls, wantCall)
+	if calls := collector.Records(); len(calls) != 1 || calls[0] != wantCall {
+		t.Errorf("unexpected collection calls: %+v, want [%+v]", calls, wantCall)
 	}
 
 	// 5. Occupied tool hand -> Overflow to depot without collection discovery
-	collector.records = nil
-	collector.calls = nil
+	collector.Reset()
 	resOverflow, err := svc.BuyCostumeItem(ctx, "char-1", 44)
 	if err != nil {
 		t.Fatalf("BuyCostumeItem overflow failed: %v", err)
@@ -518,20 +455,20 @@ func TestOracleService_BuyCostumeItem(t *testing.T) {
 	if resOverflow.DeliveredTo != "depot" {
 		t.Errorf("expected delivered to depot, got %s", resOverflow.DeliveredTo)
 	}
-	if len(collector.calls) != 0 {
-		t.Errorf("expected no collection calls on depot overflow, got %+v", collector.calls)
+	if calls := collector.Records(); len(calls) != 0 {
+		t.Errorf("expected no collection calls on depot overflow, got %+v", calls)
 	}
 
 	// Depot overflow does not consult collection recorder even if recorder would fail
 	colErr := errors.New("oracle collection failure")
-	collector.err = colErr
+	collector.Err = colErr
 	if resOverflowWithErr, err := svc.BuyCostumeItem(ctx, "char-1", 44); err != nil {
 		t.Fatalf("expected depot overflow to skip collection recorder, got %v", err)
 	} else if resOverflowWithErr.DeliveredTo != "depot" {
 		t.Errorf("expected delivered to depot, got %s", resOverflowWithErr.DeliveredTo)
 	}
-	if len(collector.calls) != 0 {
-		t.Errorf("expected no collection calls on depot overflow, got %+v", collector.calls)
+	if calls := collector.Records(); len(calls) != 0 {
+		t.Errorf("expected no collection calls on depot overflow, got %+v", calls)
 	}
 
 	// 6. Collection error propagates when delivered to empty tool hand
@@ -543,7 +480,7 @@ func TestOracleService_BuyCostumeItem(t *testing.T) {
 	if !errors.Is(err, colErr) {
 		t.Fatalf("expected collection error %v, got %v", colErr, err)
 	}
-	collector.err = nil
+	collector.Err = nil
 
 	// Replenish money for subsequent helper scenarios
 	char.Money = 1000
@@ -605,7 +542,7 @@ func TestOracleService_BuyCostumeItem_CollectionAddSemantics(t *testing.T) {
 	invRepo.inventories["char-occupied"] = occupiedInv
 
 	depotRepo := &mockDepotRepo{depots: make(map[string]depot.Depot)}
-	collector := &mockCollectionRecorder{catalog: catalog}
+	collector := &collectiontest.Recorder{Catalog: catalog}
 	tx := &mockTxProvider{}
 	svc, err := store.NewService(
 		newMockStoreRepo(),
@@ -629,22 +566,23 @@ func TestOracleService_BuyCostumeItem_CollectionAddSemantics(t *testing.T) {
 	if resHand.DeliveredTo != string(depot.DeliveredToInventory) {
 		t.Fatalf("expected inventory delivery, got %s", resHand.DeliveredTo)
 	}
-	wantCalls := []collectionRecordCall{
-		{CharacterID: "char-held", ItemID: "weapon-02", ItemName: "どうのつるぎ", Category: "weapon"},
-		{CharacterID: "char-held", ItemID: "armor-01", ItemName: "ぬののふく", Category: "armor"},
-		{CharacterID: "char-held", ItemID: "item-044", ItemName: "ピンクスカート", Category: "item"},
+	wantCalls := []collectiontest.Record{
+		{CharacterID: "char-held", ItemID: "weapon-02", ItemName: "どうのつるぎ", Category: coreitem.CollectionWeapon},
+		{CharacterID: "char-held", ItemID: "armor-01", ItemName: "ぬののふく", Category: coreitem.CollectionArmor},
+		{CharacterID: "char-held", ItemID: "item-044", ItemName: "ピンクスカート", Category: coreitem.CollectionItem},
 	}
-	if len(collector.calls) != len(wantCalls) {
-		t.Fatalf("collection calls = %+v, want %+v", collector.calls, wantCalls)
+	calls := collector.Records()
+	if len(calls) != len(wantCalls) {
+		t.Fatalf("collection calls = %+v, want %+v", calls, wantCalls)
 	}
 	for i, want := range wantCalls {
-		if collector.calls[i] != want {
-			t.Errorf("call[%d] = %+v, want %+v", i, collector.calls[i], want)
+		if calls[i] != want {
+			t.Errorf("call[%d] = %+v, want %+v", i, calls[i], want)
 		}
 	}
 
 	// Occupied tool hand routes to Depot and skips add_collection altogether.
-	collector.calls = nil
+	collector.Reset()
 	resDepot, err := svc.BuyCostumeItem(ctx, "char-occupied", 44)
 	if err != nil {
 		t.Fatalf("BuyCostumeItem depot delivery failed: %v", err)
@@ -652,8 +590,8 @@ func TestOracleService_BuyCostumeItem_CollectionAddSemantics(t *testing.T) {
 	if resDepot.DeliveredTo != string(depot.DeliveredToDepot) {
 		t.Fatalf("expected depot delivery, got %s", resDepot.DeliveredTo)
 	}
-	if len(collector.calls) != 0 {
-		t.Fatalf("expected no collection calls when tool hand is occupied, got %+v", collector.calls)
+	if calls := collector.Records(); len(calls) != 0 {
+		t.Fatalf("expected no collection calls when tool hand is occupied, got %+v", calls)
 	}
 	dep := depotRepo.depots["char-occupied"]
 	if len(dep.Items) != 1 || dep.Items[0].DefinitionID != "item-044" {

@@ -10,23 +10,16 @@ import (
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/shop"
+	"github.com/witchcraze/party2re/internal/testutil/collectiontest"
 	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 )
-
-type errCollectionRecorder struct {
-	err error
-}
-
-func (m *errCollectionRecorder) RecordHeldItems(_ context.Context, _ string, _ coreinventory.Inventory, _ ...map[string]string) ([]string, error) {
-	return nil, m.err
-}
 
 func TestPurchase_PropagatesCollectionError(t *testing.T) {
 	ctx := context.Background()
 	svc, charRepo, _, _, _, _ := setupParityTest(t)
 
 	colErr := errors.New("shop collection failure")
-	recorder := &errCollectionRecorder{err: colErr}
+	recorder := &collectiontest.Recorder{Err: colErr}
 	svc.SetCollectionRecorder(recorder)
 
 	char := character.Character{
@@ -53,7 +46,7 @@ func TestPurchase_RecordsItemID(t *testing.T) {
 	charRepo := newCharacterRepoStub()
 	invRepo := newInventoryRepoStub()
 	depotRepo := newDepotRepoStub()
-	recorder := &mockCollectionRecorder{}
+	recorder := &collectiontest.Recorder{}
 
 	svc, err := shop.NewService(
 		charRepo,
@@ -99,12 +92,13 @@ func TestPurchase_RecordsItemID(t *testing.T) {
 		"weapon-01", "armor-01",
 		"weapon-01", "armor-01", "item-145",
 	}
-	if len(recorder.recorded) != len(want) {
-		t.Fatalf("recorded = %+v, want %+v", recorder.recorded, want)
+	recorded := recorder.ItemIDs()
+	if len(recorded) != len(want) {
+		t.Fatalf("recorded = %+v, want %+v", recorded, want)
 	}
 	for i, w := range want {
-		if recorder.recorded[i] != w {
-			t.Errorf("recorded[%d] = %s, want %s", i, recorder.recorded[i], w)
+		if recorded[i] != w {
+			t.Errorf("recorded[%d] = %s, want %s", i, recorded[i], w)
 		}
 	}
 }
@@ -147,12 +141,12 @@ func TestPurchase_RegistersAllHeldItemsAndSkipsDepotDelivery(t *testing.T) {
 		t.Fatal("expected weapon-01 in hand, got depot delivery")
 	}
 	want := []string{"item-001", "weapon-01"}
-	if !slices.Equal(recorder.recorded, want) {
-		t.Fatalf("recorded = %v, want %v", recorder.recorded, want)
+	if got := recorder.ItemIDs(); !slices.Equal(got, want) {
+		t.Fatalf("recorded = %v, want %v", got, want)
 	}
 
 	// Buying a second weapon delivers to Depot and must register nothing.
-	recorder.recorded = nil
+	recorder.Reset()
 	res2, err := svc.PurchaseInShop(ctx, char.ID, shop.ShopTypeWeapon, "weapon-02")
 	if err != nil {
 		t.Fatalf("PurchaseInShop(weapon-02) failed: %v", err)
@@ -160,7 +154,7 @@ func TestPurchase_RegistersAllHeldItemsAndSkipsDepotDelivery(t *testing.T) {
 	if !res2.TransferredToDepot {
 		t.Fatal("expected weapon-02 to transfer to depot")
 	}
-	if len(recorder.recorded) != 0 {
-		t.Fatalf("depot delivery must register nothing, got %v", recorder.recorded)
+	if got := recorder.ItemIDs(); len(got) != 0 {
+		t.Fatalf("depot delivery must register nothing, got %v", got)
 	}
 }

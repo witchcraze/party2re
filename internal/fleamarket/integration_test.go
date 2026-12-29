@@ -6,11 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"github.com/witchcraze/party2re/internal/testutil/hometest"
-	"sync"
 	"testing"
 	"time"
 
-	"github.com/witchcraze/party2re/internal/collection"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
@@ -20,34 +18,9 @@ import (
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
-	"github.com/witchcraze/party2re/internal/testutil/socialtest"
+	"github.com/witchcraze/party2re/internal/testutil/collectiontest"
 	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 )
-
-type testFleaCollectionRecorder struct {
-	noopCollectionRepo
-	mu      sync.Mutex
-	err     error
-	records []string
-}
-
-func (r *testFleaCollectionRecorder) RecordHeldItems(ctx context.Context, charID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) ([]string, error) {
-	svc, err := collection.NewService(r, 0, 0, socialtest.Collection())
-	if err != nil {
-		return nil, err
-	}
-	return svc.RecordHeldItems(ctx, charID, inv, fallbackNames...)
-}
-
-func (r *testFleaCollectionRecorder) RecordItemDiscovered(_ context.Context, characterID, itemID, itemName string, category item.CollectionCategory) (bool, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.err != nil {
-		return false, r.err
-	}
-	r.records = append(r.records, fmt.Sprintf("%s:%s:%s:%s", characterID, itemID, itemName, category))
-	return true, nil
-}
 
 type sqlFleaPaymentHolder struct {
 	depots *database.DepotRepository
@@ -75,7 +48,7 @@ type fleaMarketDBFixture struct {
 	invs     *database.InventoryRepository
 	homes    *home.Service
 	catalog  *item.Catalog
-	recorder *testFleaCollectionRecorder
+	recorder *collectiontest.Recorder
 }
 
 func newFleaMarketDBFixture(t *testing.T) *fleaMarketDBFixture {
@@ -128,7 +101,7 @@ func newFleaMarketDBFixture(t *testing.T) *fleaMarketDBFixture {
 		invs:     invs,
 		homes:    homes,
 		catalog:  catalog,
-		recorder: &testFleaCollectionRecorder{},
+		recorder: &collectiontest.Recorder{Catalog: catalog},
 	}
 }
 
@@ -266,24 +239,25 @@ func TestFleaMarketListPurchaseCancel_Integration(t *testing.T) {
 	if len(buyerDepot.Items) != 1 || buyerDepot.Items[0].DefinitionID != "weapon-01" || buyerDepot.Items[0].EnhancementLevel != 7 {
 		t.Fatalf("buyer depot = %+v", buyerDepot.Items)
 	}
-	if len(f.recorder.records) != 4 {
-		t.Fatalf("expected 4 collection discovery records (2 listings × 2 held items), got %+v", f.recorder.records)
+	records := f.recorder.Records()
+	if len(records) != 4 {
+		t.Fatalf("expected 4 collection discovery records (2 listings × 2 held items), got %+v", records)
 	}
-	wantArmor := fmt.Sprintf("%s:armor-01:布の服:armor", seller.ID)
-	wantAcc := fmt.Sprintf("%s:item-012:祈りの指輪:item", seller.ID)
+	wantArmor := collectiontest.Record{CharacterID: seller.ID, ItemID: "armor-01", ItemName: "布の服", Category: item.CollectionArmor}
+	wantAcc := collectiontest.Record{CharacterID: seller.ID, ItemID: "item-012", ItemName: "祈りの指輪", Category: item.CollectionItem}
 	var seenArmor, seenAcc bool
-	for _, rec := range f.recorder.records {
+	for _, rec := range records {
 		switch rec {
 		case wantArmor:
 			seenArmor = true
 		case wantAcc:
 			seenAcc = true
 		default:
-			t.Fatalf("unexpected collection record %q (listed weapon-01 must not be registered; accessory must be item)", rec)
+			t.Fatalf("unexpected collection record %+v (listed weapon-01 must not be registered; accessory must be item)", rec)
 		}
 	}
 	if !seenArmor || !seenAcc {
-		t.Fatalf("expected both armor and accessory recorded, got %+v", f.recorder.records)
+		t.Fatalf("expected both armor and accessory recorded, got %+v", records)
 	}
 
 	if _, err := svc.CancelListing(ctx, stranger.ID, listing2.ID); !errors.Is(err, fleamarket.ErrUnauthorizedSeller) {
@@ -346,7 +320,7 @@ func TestFleaMarketFailedListingRollsBackDepot_Integration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	f.recorder.err = errors.New("simulated collection recorder failure")
+	f.recorder.SetErr(errors.New("simulated collection recorder failure"))
 	svc := f.service(t)
 	now := time.Now().UTC()
 
@@ -369,7 +343,7 @@ func TestFleaMarketFailedListingRollsBackDepot_Integration(t *testing.T) {
 		t.Fatalf("listing persisted after rollback: %+v", owned)
 	}
 
-	f.recorder.err = nil
+	f.recorder.SetErr(nil)
 	if _, err := svc.CreateListing(ctx, seller.ID, wpn.ID, 500, now); err != nil {
 		t.Fatalf("retry CreateListing failed: %v", err)
 	}

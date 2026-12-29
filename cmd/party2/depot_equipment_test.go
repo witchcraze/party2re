@@ -15,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/collectiontest"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
 
@@ -44,8 +45,8 @@ func newDepotEquipmentFixture(t *testing.T, slot item.Slot, equipped bool) depot
 		t.Fatal(err)
 	}
 	econ.depot.SetDeliveryNotifier(silentNotifier{})
-	econ.depot.SetCollectionRecorder(noCollection{})
-	econ.fleamarket.SetCollectionRecorder(noCollection{})
+	econ.depot.SetCollectionRecorder(collectiontest.Nop{})
+	econ.fleamarket.SetCollectionRecorder(collectiontest.Nop{})
 	ctx := context.Background()
 	sender, err := database.CreateTestCharacterWithFunds(ctx, db, "Depot equipped sender", 1000)
 	if err != nil {

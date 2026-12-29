@@ -14,6 +14,7 @@ import (
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/testutil/collectiontest"
 )
 
 type mockClock struct {
@@ -152,28 +153,6 @@ func (m *mockHelperProvider) GetActiveHelperItemIDs(ctx context.Context, now tim
 	return m.activeIDs, nil
 }
 
-type mockCollectionRecorder struct {
-	mu       sync.Mutex
-	recorded []string
-	calls    []string
-	err      error
-}
-
-func (m *mockCollectionRecorder) RecordHeldItems(_ context.Context, _ string, inv coreinventory.Inventory, _ ...map[string]string) ([]string, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.err != nil {
-		return nil, m.err
-	}
-	var added []string
-	for _, held := range inv.Items {
-		added = append(added, held.DefinitionID)
-		m.recorded = append(m.recorded, held.DefinitionID)
-		m.calls = append(m.calls, held.DefinitionID)
-	}
-	return added, nil
-}
-
 func TestCatalogLoading_ParityWithLegacyCGI(t *testing.T) {
 	catalog, err := LoadDefaultBazaarCatalog()
 	if err != nil {
@@ -288,7 +267,7 @@ func TestPurchaseBazaarItem_InventoryAndDepotRouting(t *testing.T) {
 	invRepo := newMemoryInventoryRepo()
 	depotRepo := newMemoryDepotRepo()
 	helperMock := &mockHelperProvider{}
-	recorderMock := &mockCollectionRecorder{}
+	recorderMock := &collectiontest.Recorder{}
 
 	charID := id.New()
 	char, _ := corecharacter.NewWithOptions("Hero", "job-01", "m", nil)
@@ -329,8 +308,8 @@ func TestPurchaseBazaarItem_InventoryAndDepotRouting(t *testing.T) {
 		t.Fatalf("expected item-072 in inventory, got %+v", inv.Items)
 	}
 
-	if len(recorderMock.calls) != 1 || recorderMock.calls[0] != "item-072" {
-		t.Errorf("expected item-072 recorded, got %+v", recorderMock.calls)
+	if got := recorderMock.ItemIDs(); !slices.Equal(got, []string{"item-072"}) {
+		t.Errorf("expected item-072 recorded, got %+v", got)
 	}
 	if !slices.Equal(res.Registered, []string{"item-072"}) {
 		t.Errorf("registered = %v", res.Registered)
@@ -348,8 +327,8 @@ func TestPurchaseBazaarItem_InventoryAndDepotRouting(t *testing.T) {
 	if !res.TransferredToDepot {
 		t.Errorf("expected transferred to depot = true when inventory slot occupied")
 	}
-	if len(recorderMock.calls) != 1 {
-		t.Errorf("expected Depot delivery not to record collection, got %+v", recorderMock.calls)
+	if got := recorderMock.ItemIDs(); len(got) != 1 {
+		t.Errorf("expected Depot delivery not to record collection, got %+v", got)
 	}
 
 	dep, err := depotRepo.FindByCharacterID(ctx, charID)
@@ -415,7 +394,7 @@ func TestPurchaseBazaarItem_InventoryAndDepotRouting(t *testing.T) {
 	charRepo.characters[emptyCharID] = emptyChar
 
 	colErr := errors.New("bazaar collection error")
-	recorderMock.err = colErr
+	recorderMock.Err = colErr
 
 	_, err = svc.PurchaseBazaarItem(ctx, emptyCharID, "item-072")
 	if !errors.Is(err, colErr) {
@@ -435,7 +414,7 @@ func TestPurchaseBazaarItem_InventoryAndDepotRouting(t *testing.T) {
 		t.Errorf("expected occupied-hand depot delivery to succeed without calling recorder, got res=%+v err=%v", res, err)
 	}
 
-	recorderMock.err = nil
+	recorderMock.Err = nil
 }
 
 func TestPurchaseBazaarItem_RecordsAccessoryID(t *testing.T) {
@@ -448,7 +427,7 @@ func TestPurchaseBazaarItem_RecordsAccessoryID(t *testing.T) {
 	charRepo := newMemoryCharacterRepo()
 	invRepo := newMemoryInventoryRepo()
 	depotRepo := newMemoryDepotRepo()
-	recorder := &mockCollectionRecorder{}
+	recorder := &collectiontest.Recorder{}
 
 	charID := id.New()
 	char, _ := corecharacter.NewWithOptions("Tier3Hero", "job-01", "m", nil)
@@ -475,8 +454,8 @@ func TestPurchaseBazaarItem_RecordsAccessoryID(t *testing.T) {
 	if res.TransferredToDepot {
 		t.Fatalf("expected inventory delivery, got depot")
 	}
-	if len(recorder.calls) != 1 || recorder.calls[0] != "item-090" {
-		t.Fatalf("recorded = %+v, want item-090", recorder.calls)
+	if got := recorder.ItemIDs(); !slices.Equal(got, []string{"item-090"}) {
+		t.Fatalf("recorded = %+v, want item-090", got)
 	}
 }
 
@@ -644,7 +623,7 @@ func TestPurchaseBazaarItem_RegistersAllHeldItemsAndSkipsDepotDelivery(t *testin
 	charRepo := newMemoryCharacterRepo()
 	invRepo := newMemoryInventoryRepo()
 	depotRepo := newMemoryDepotRepo()
-	recorder := &mockCollectionRecorder{}
+	recorder := &collectiontest.Recorder{}
 
 	charID := id.New()
 	char, _ := corecharacter.NewWithOptions("BazaarHeldHero", "job-01", "m", nil)
@@ -685,12 +664,12 @@ func TestPurchaseBazaarItem_RegistersAllHeldItemsAndSkipsDepotDelivery(t *testin
 		t.Fatal("expected inventory delivery, got depot")
 	}
 	want := []string{"weapon-01", "item-090"}
-	if !slices.Equal(recorder.calls, want) {
-		t.Fatalf("recorded = %v, want %v", recorder.calls, want)
+	if got := recorder.ItemIDs(); !slices.Equal(got, want) {
+		t.Fatalf("recorded = %v, want %v", got, want)
 	}
 
 	// Buying a second tool delivers to Depot and must register nothing.
-	recorder.calls = nil
+	recorder.Reset()
 	res2, err := svc.PurchaseBazaarItem(ctx, charID, "item-090")
 	if err != nil {
 		t.Fatalf("second PurchaseBazaarItem failed: %v", err)
@@ -698,7 +677,7 @@ func TestPurchaseBazaarItem_RegistersAllHeldItemsAndSkipsDepotDelivery(t *testin
 	if !res2.TransferredToDepot {
 		t.Fatal("expected second purchase to transfer to depot")
 	}
-	if len(recorder.calls) != 0 {
-		t.Fatalf("depot delivery must register nothing, got %v", recorder.calls)
+	if got := recorder.ItemIDs(); len(got) != 0 {
+		t.Fatalf("depot delivery must register nothing, got %v", got)
 	}
 }
