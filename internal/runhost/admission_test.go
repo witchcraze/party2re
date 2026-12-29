@@ -66,9 +66,10 @@ func TestObserveRunUsesSingleActorReadAndChecksOwnership(t *testing.T) {
 	now := time.Date(2026, 2, 1, 1, 0, 0, 0, time.UTC)
 	svc := func(run *testRun, err error) *Service[testRun, *testRun] {
 		return &Service[testRun, *testRun]{cfg: Config[testRun]{
-			Common: Common{Characters: stubChars{player: "owner"}, Clock: fixedClock{now: now}},
-			Kind:   "normal",
-			Store:  publicRunStore{run: run, err: err},
+			Common:      Common{Characters: stubChars{player: "owner"}, Clock: fixedClock{now: now}},
+			Kind:        "normal",
+			Store:       publicRunStore{run: run, err: err},
+			ObserveRoom: ObserveNothing[testRun],
 		}}
 	}
 
@@ -154,7 +155,7 @@ func TestBanishRequiresSystemRoom(t *testing.T) {
 func TestReplaySoloSpectatorFlag(t *testing.T) {
 	ctx := context.Background()
 	svc := func(receipt *Receipt) *Service[testRun, *testRun] {
-		return &Service[testRun, *testRun]{cfg: Config[testRun]{
+		return &Service[testRun, *testRun]{cfg: Config[testRun]{CombatRoom: PlainRoom[testRun]{}, ObserveRoom: ObserveNothing[testRun],
 			Common: Common{Characters: stubChars{player: "owner"}},
 			Kind:   "normal",
 			Store:  &receiptStore{receipt: receipt},
@@ -429,7 +430,7 @@ func TestEnterPartyPreReadsWaitingScenesBeforeSQLTransaction(t *testing.T) {
 		store := &waitingScenesStore{events: &events}
 		var adoptedRunID string
 		var adoptedInTx bool
-		svc := &Service[testRun, *testRun]{cfg: Config[testRun]{
+		svc := &Service[testRun, *testRun]{cfg: Config[testRun]{CombatRoom: PlainRoom[testRun]{}, ObserveRoom: ObserveNothing[testRun],
 			Common: waitingScenesCommon(now),
 			Kind:   "normal",
 			Store:  store,
@@ -473,7 +474,7 @@ func TestEnterPartyPreReadsWaitingScenesBeforeSQLTransaction(t *testing.T) {
 	t.Run("nil closure from WaitingScenes is a no-op", func(t *testing.T) {
 		var events []string
 		store := &waitingScenesStore{events: &events}
-		svc := &Service[testRun, *testRun]{cfg: Config[testRun]{
+		svc := &Service[testRun, *testRun]{cfg: Config[testRun]{CombatRoom: PlainRoom[testRun]{}, ObserveRoom: ObserveNothing[testRun],
 			Common: waitingScenesCommon(now),
 			Kind:   "normal",
 			Store:  store,
@@ -493,7 +494,7 @@ func TestEnterPartyPreReadsWaitingScenesBeforeSQLTransaction(t *testing.T) {
 		var events []string
 		store := &waitingScenesStore{events: &events}
 		readErr := errors.New("valkey unavailable")
-		svc := &Service[testRun, *testRun]{cfg: Config[testRun]{
+		svc := &Service[testRun, *testRun]{cfg: Config[testRun]{CombatRoom: PlainRoom[testRun]{}, ObserveRoom: ObserveNothing[testRun],
 			Common: waitingScenesCommon(now),
 			Kind:   "normal",
 			Store:  store,
@@ -516,7 +517,7 @@ func TestEnterPartyPreReadsWaitingScenesBeforeSQLTransaction(t *testing.T) {
 		var events []string
 		store := &waitingScenesStore{events: &events}
 		preReadCalls := 0
-		svc := &Service[testRun, *testRun]{cfg: Config[testRun]{
+		svc := &Service[testRun, *testRun]{cfg: Config[testRun]{CombatRoom: PlainRoom[testRun]{}, ObserveRoom: ObserveNothing[testRun],
 			Common: waitingScenesCommon(now),
 			Kind:   "normal",
 			Store:  store,
@@ -546,7 +547,7 @@ func TestEnterPartyPreReadsWaitingScenesBeforeSQLTransaction(t *testing.T) {
 	t.Run("WithRoster failure recovery with committed admission skips adoptScenes", func(t *testing.T) {
 		var events []string
 		store := &waitingScenesStore{events: &events}
-		seedSvc := &Service[testRun, *testRun]{cfg: Config[testRun]{
+		seedSvc := &Service[testRun, *testRun]{cfg: Config[testRun]{CombatRoom: PlainRoom[testRun]{}, ObserveRoom: ObserveNothing[testRun],
 			Common: waitingScenesCommon(now),
 			Kind:   "normal",
 			Store:  store,
@@ -561,7 +562,7 @@ func TestEnterPartyPreReadsWaitingScenesBeforeSQLTransaction(t *testing.T) {
 		savedAdmission := store.admission
 		store.admission = nil
 		adoptCalls := 0
-		recoverySvc := &Service[testRun, *testRun]{cfg: Config[testRun]{
+		recoverySvc := &Service[testRun, *testRun]{cfg: Config[testRun]{CombatRoom: PlainRoom[testRun]{}, ObserveRoom: ObserveNothing[testRun],
 			Common: waitingScenesCommon(now),
 			Kind:   "normal",
 			Store:  store,

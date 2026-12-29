@@ -239,8 +239,10 @@ func TestNewServiceRequiresDependencies(t *testing.T) {
 		"check entry":  func(c *runhost.Config[sysRun]) { c.CheckEntry = nil },
 		"blessings":    func(c *runhost.Config[sysRun]) { c.Blessings = nil },
 		"appearances":  func(c *runhost.Config[sysRun]) { c.Appearances = nil },
+		"combat room":  func(c *runhost.Config[sysRun]) { c.CombatRoom = nil },
+		"observation":  func(c *runhost.Config[sysRun]) { c.ObserveRoom = nil },
 	} {
-		cfg := runhost.Config[sysRun]{Common: noopCommon(&sysClock{}), Kind: "normal", Store: &cancelSweepStore{}, Room: sysRoom{}}
+		cfg := runhost.Config[sysRun]{CombatRoom: runhost.PlainRoom[sysRun]{}, ObserveRoom: runhost.ObserveNothing[sysRun], Common: noopCommon(&sysClock{}), Kind: "normal", Store: &cancelSweepStore{}, Room: sysRoom{}}
 		if _, err := runhost.NewService[sysRun](cfg); err != nil {
 			t.Fatalf("complete config: %v", err)
 		}
@@ -253,7 +255,7 @@ func TestNewServiceRequiresDependencies(t *testing.T) {
 
 // Join and Open need the kind's SystemRoom; a kind without one is miswired.
 func TestSystemRunsRequireSystemRoom(t *testing.T) {
-	svc, err := runhost.NewService[sysRun](runhost.Config[sysRun]{Common: noopCommon(&sysClock{}), Kind: "normal", Store: &cancelSweepStore{}, Room: sysRoom{}})
+	svc, err := runhost.NewService[sysRun](runhost.Config[sysRun]{CombatRoom: runhost.PlainRoom[sysRun]{}, ObserveRoom: runhost.ObserveNothing[sysRun], Common: noopCommon(&sysClock{}), Kind: "normal", Store: &cancelSweepStore{}, Room: sysRoom{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -276,7 +278,7 @@ func TestSweepIdleStopsOnCancel(t *testing.T) {
 		},
 		cancel: cancel,
 	}
-	svc, err := runhost.NewService[sysRun, *sysRun](runhost.Config[sysRun]{
+	svc, err := runhost.NewService[sysRun, *sysRun](runhost.Config[sysRun]{CombatRoom: runhost.PlainRoom[sysRun]{}, ObserveRoom: runhost.ObserveNothing[sysRun],
 		Common: noopCommon(clock),
 		Kind:   "normal",
 		Store:  store,
@@ -314,7 +316,7 @@ func (s *retireStore) RetireDisposedRuns(_ context.Context, retention time.Durat
 // Each tick retires one bounded batch after the 24-hour window (decision #2891) and reports store errors.
 func TestSweepIdleRetiresDisposedRuns(t *testing.T) {
 	store := &retireStore{err: errors.New("store down")}
-	svc, err := runhost.NewService[sysRun, *sysRun](runhost.Config[sysRun]{
+	svc, err := runhost.NewService[sysRun, *sysRun](runhost.Config[sysRun]{CombatRoom: runhost.PlainRoom[sysRun]{}, ObserveRoom: runhost.ObserveNothing[sysRun],
 		Common: noopCommon(&sysClock{}),
 		Kind:   "normal", Store: store, Room: sysRoom{},
 	})
@@ -376,7 +378,7 @@ func TestSweepIdleCursorProgressesPastFailingBatch(t *testing.T) {
 			Retained:   i == 55,
 		})
 	}
-	svc, err := runhost.NewService[sysRun, *sysRun](runhost.Config[sysRun]{
+	svc, err := runhost.NewService[sysRun, *sysRun](runhost.Config[sysRun]{CombatRoom: runhost.PlainRoom[sysRun]{}, ObserveRoom: runhost.ObserveNothing[sysRun],
 		Common: noopCommon(&sysClock{}),
 		Kind:   "normal", Store: store, Room: sysRoom{},
 	})
@@ -469,7 +471,7 @@ func TestSweepIdleDeadlineAdvancesCursor(t *testing.T) {
 		},
 		deadline: map[string]bool{"run-1": true},
 	}
-	svc, err := runhost.NewService[sysRun, *sysRun](runhost.Config[sysRun]{
+	svc, err := runhost.NewService[sysRun, *sysRun](runhost.Config[sysRun]{CombatRoom: runhost.PlainRoom[sysRun]{}, ObserveRoom: runhost.ObserveNothing[sysRun],
 		Common: noopCommon(&sysClock{}),
 		Kind:   "normal", Store: store, Room: sysRoom{},
 	})

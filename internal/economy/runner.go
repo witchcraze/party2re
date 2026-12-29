@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	"github.com/witchcraze/party2re/internal/core/event"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 )
@@ -37,24 +36,11 @@ type TxContext struct {
 	Character corecharacter.Character
 	Inventory coreinventory.Inventory
 	grants    []ResourceGrant
-	events    []event.Event
 }
 
 // AddGrant stages an additional resource grant to be applied before transaction commit.
 func (tc *TxContext) AddGrant(grant ResourceGrant) {
 	tc.grants = append(tc.grants, grant)
-}
-
-// EmitEvent records a domain event to be dispatched upon transaction completion.
-func (tc *TxContext) EmitEvent(evt event.Event) {
-	if evt != nil {
-		tc.events = append(tc.events, evt)
-	}
-}
-
-// Events returns a copy of all domain events emitted within this transaction context.
-func (tc *TxContext) Events() []event.Event {
-	return append([]event.Event(nil), tc.events...)
 }
 
 // TransactionRequest describes the parameters for a cross-domain atomic transaction.
@@ -160,7 +146,6 @@ func (s *Service) ExecuteTransaction(ctx context.Context, req TransactionRequest
 	}
 
 	var result *TransactionResult
-	var committedEvents []event.Event
 
 	err := s.runInTx(ctx, func(txCtx context.Context) error {
 		// 1. Lock Character first (Rank 2: Deterministic lock order)
@@ -334,16 +319,6 @@ func (s *Service) ExecuteTransaction(ctx context.Context, req TransactionRequest
 			}
 		}
 
-		// 9. Dispatch synchronous in-tx domain events
-		if s.dispatcher != nil && len(tc.events) > 0 {
-			for _, evt := range tc.events {
-				if err := s.dispatcher.PublishSync(txCtx, evt); err != nil {
-					return err
-				}
-			}
-		}
-
-		committedEvents = tc.events
 		result = &TransactionResult{
 			Character:   tc.Character,
 			Inventory:   tc.Inventory,
@@ -353,13 +328,6 @@ func (s *Service) ExecuteTransaction(ctx context.Context, req TransactionRequest
 	})
 	if err != nil {
 		return nil, err
-	}
-
-	// 10. Dispatch asynchronous events. An ambient transaction may still be open.
-	if s.dispatcher != nil && len(committedEvents) > 0 {
-		for _, evt := range committedEvents {
-			s.dispatcher.PublishAsync(ctx, evt)
-		}
 	}
 
 	return result, nil

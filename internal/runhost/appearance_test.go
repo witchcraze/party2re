@@ -175,7 +175,7 @@ func TestRunHost_WornAndUnwornAppearanceAndJob79Form(t *testing.T) {
 		NPC:     true,
 	}
 	clock := &fixedClock{now: now}
-	svc, err := runhost.NewService[summaryRun](runhost.Config[summaryRun]{
+	svc, err := runhost.NewService[summaryRun](runhost.Config[summaryRun]{ObserveRoom: runhost.ObserveNothing[summaryRun],
 		Common: runhosttest.WithStubs(runhost.Common{
 			Characters:     chars,
 			Inventories:    runhost.EmptyInventories{},

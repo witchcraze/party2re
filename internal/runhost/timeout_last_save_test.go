@@ -113,7 +113,7 @@ func TestRunHostTimeout_AnchoredToLastSaveAndFixedAcrossRetry(t *testing.T) {
 	penalty := &recordingPenalty{}
 	room := sysRoom{capacity: 4, retain: &retain}
 
-	svc, err := runhost.NewService[sysRun](runhost.Config[sysRun]{
+	svc, err := runhost.NewService[sysRun](runhost.Config[sysRun]{CombatRoom: runhost.PlainRoom[sysRun]{}, ObserveRoom: runhost.ObserveNothing[sysRun],
 		Common: runhosttest.WithStubs(runhost.Common{
 			Characters:  chars,
 			Inventories: invs,

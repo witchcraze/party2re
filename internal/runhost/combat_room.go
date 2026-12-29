@@ -25,10 +25,7 @@ type Choice struct {
 var ChestChoice = Choice{Action: "chest", Source: "しらべる"}
 
 // CombatRoom supplies a room library's branches of the shared battle routines
-// (legacy `$m{lib}`). Without one the host keeps legacy's non-vs_monster
-// branch: NPCs respond, job78 finds no passage or chest room, nothing travels
-// or summons from a pool, defeat rewards are unmodified and the room records
-// nothing.
+// (legacy `$m{lib}`).
 type CombatRoom[R any] interface {
 	// Choices are add_battle_action's entries for actor, after the shared ones.
 	Choices(r *R, actor string) []Choice

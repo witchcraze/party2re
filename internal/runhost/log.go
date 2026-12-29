@@ -118,10 +118,8 @@ func loggedNarration(state *corebattle.LifetimeState, before map[string]LoggedNa
 		}
 		if f.Job != "" {
 			out[i].Name = f.Job
-			if jobs != nil {
-				if def, err := jobs.FindByID(f.Job); err == nil {
-					out[i].Name = def.Name
-				}
+			if def, err := jobs.FindByID(f.Job); err == nil {
+				out[i].Name = def.Name
 			}
 		}
 	}
@@ -351,11 +349,9 @@ func (s *Service[R, P]) roomLabel(run *R, actor, action string) string {
 	case StockLevelAction:
 		return stockLabel
 	}
-	if s.cfg.CombatRoom != nil {
-		for _, c := range s.cfg.CombatRoom.Choices(run, actor) {
-			if c.Action == action {
-				return c.Source
-			}
+	for _, c := range s.cfg.CombatRoom.Choices(run, actor) {
+		if c.Action == action {
+			return c.Source
 		}
 	}
 	return action

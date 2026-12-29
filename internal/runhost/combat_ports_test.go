@@ -295,7 +295,7 @@ func TestRunHostCarriesRequestCursorToNPCResponse(t *testing.T) {
 					}
 				},
 			}}
-			svc := &Service[testRun, *testRun]{cfg: Config[testRun]{
+			svc := &Service[testRun, *testRun]{cfg: Config[testRun]{ObserveRoom: ObserveNothing[testRun],
 				Common: Common{
 					Jobs: cursorJobProvider{}, Blessings: unadorned{}, Appearances: unadorned{},
 					Clock: fixedClock{now: now},
@@ -724,7 +724,7 @@ func TestRunHostNPCResponseStatAgilityItem201(t *testing.T) {
 			Invocation:    corebattle.CallbackInvocation{Kind: "entry", EntryID: "npc-job-402-position-1"},
 		}},
 	}}
-	svc := &Service[testRun, *testRun]{cfg: Config[testRun]{
+	svc := &Service[testRun, *testRun]{cfg: Config[testRun]{ObserveRoom: ObserveNothing[testRun],
 		Common: Common{
 			Jobs: cursorJobProvider{}, Blessings: unadorned{}, Appearances: unadorned{},
 			Clock: fixedClock{now: now},
@@ -810,7 +810,7 @@ func TestRunHostNPCIdleTailSpecterPharaohItem201(t *testing.T) {
 		},
 	}}
 	room := cursorCombatRoom{combat: RoomCombat{}}
-	svc := &Service[testRun, *testRun]{cfg: Config[testRun]{
+	svc := &Service[testRun, *testRun]{cfg: Config[testRun]{ObserveRoom: ObserveNothing[testRun],
 		Common: Common{
 			Jobs: cursorJobProvider{}, Blessings: unadorned{}, Appearances: unadorned{},
 			Clock: fixedClock{now: now},
@@ -935,7 +935,7 @@ func TestRunHostNPCResponseEffectDamageDarknessAndCursor(t *testing.T) {
 			},
 		},
 	}}
-	svc := &Service[testRun, *testRun]{cfg: Config[testRun]{
+	svc := &Service[testRun, *testRun]{cfg: Config[testRun]{ObserveRoom: ObserveNothing[testRun],
 		Common: Common{
 			Jobs: cursorJobProvider{}, Blessings: unadorned{}, Appearances: unadorned{},
 			Clock: fixedClock{now: now},

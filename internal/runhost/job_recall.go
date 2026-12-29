@@ -22,11 +22,9 @@ func (*JobRecallSelectionError) Error() string { return "no job selected for hel
 
 func recordedJobs(a *corebattle.LifetimeActor, catalog job.DefinitionProvider) []job.Definition {
 	var jobs []job.Definition
-	if catalog != nil {
-		for _, id := range slices.Sorted(maps.Keys(a.JobHistory)) {
-			if def, err := catalog.FindByID(id); err == nil {
-				jobs = append(jobs, def)
-			}
+	for _, id := range slices.Sorted(maps.Keys(a.JobHistory)) {
+		if def, err := catalog.FindByID(id); err == nil {
+			jobs = append(jobs, def)
 		}
 	}
 	return jobs

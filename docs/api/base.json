@@ -1042,30 +1042,6 @@
         ],
         "additionalProperties": false
       },
-      "SceneOpponent": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "icon_url": {
-            "type": "string"
-          },
-          "hp": {
-            "type": "integer"
-          },
-          "max_hp": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "name",
-          "icon_url",
-          "hp",
-          "max_hp"
-        ],
-        "additionalProperties": false
-      },
       "SceneSnapshot": {
         "type": "object",
         "properties": {
@@ -1092,9 +1068,6 @@
           },
           "speaker": {
             "$ref": "#/components/schemas/SceneSpeaker"
-          },
-          "opponent": {
-            "$ref": "#/components/schemas/SceneOpponent"
           },
           "kind": {
             "type": "string",

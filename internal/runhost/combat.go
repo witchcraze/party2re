@@ -40,7 +40,7 @@ func (r *State) ResetContext(ctx context.Context, actorID string, requesterLevel
 }
 
 func (s *Service[R, P]) responds(run *R) bool {
-	return s.cfg.CombatRoom == nil || s.cfg.CombatRoom.Responds(run)
+	return s.cfg.CombatRoom.Responds(run)
 }
 
 // executeCombat runs one parsed submission through the source-ordered player

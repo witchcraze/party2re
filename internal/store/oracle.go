@@ -224,7 +224,7 @@ func (s *Service) BuyCostumeItem(ctx context.Context, characterID string, itemNo
 		var registered []string
 		// Legacy goods.cgi:70-80 only calls add_collection when the item enters an empty tool hand.
 		if deliveredTo == depot.DeliveredToInventory {
-			if registered, err = s.collection.RecordHeldItems(tc, characterID, tc.Inventory, map[string]string{defID: selected.Name}); err != nil {
+			if registered, err = s.collection.RecordHeldItems(tc, characterID, tc.Inventory); err != nil {
 				return err
 			}
 		}

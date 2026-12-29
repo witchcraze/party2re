@@ -220,7 +220,7 @@ func TestPlayerTailWeaponSetAndInvocationFacts(t *testing.T) {
 	}
 }
 
-func TestPlayerTailCMPRequesterBoundaryAndLifetimeCompletion(t *testing.T) {
+func TestPlayerTailCMPRequesterBoundary(t *testing.T) {
 	for _, tc := range []struct {
 		charge            int
 		item              bool
@@ -245,9 +245,7 @@ func TestPlayerTailCMPRequesterBoundaryAndLifetimeCompletion(t *testing.T) {
 		if err := s.ApplyPlayerTail(&c, "cmp-recharge-tail", rng); err != nil || c.Completion.CMPAmount != tc.amount || c.Completion.NextCMPThreshold != tc.threshold || a.CMP != 9 {
 			t.Fatal(a, c, err)
 		}
-		if _, err := s.CompleteOperation(c.Completion, c.PartyIDs); err != nil {
-			t.Fatal(err)
-		}
+		a.AdvanceCMP(c.Completion.CMPAmount, c.Completion.NextCMPThreshold)
 		if a.CMP != min(20, 9+tc.amount) || (tc.amount == 0 && a.CMPCharge != 5) || (tc.amount > 0 && (a.CMPCharge != 0 || a.CMPNeedCharge != tc.threshold)) {
 			t.Fatal(a)
 		}

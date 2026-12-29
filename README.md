@@ -65,7 +65,6 @@ Core
 - Adventure / Quest
 - Scheduled Action
 - Guild
-- Domain Event
 - その他のFeature Modules
 
 これらは開発を進めながら詳細化します。

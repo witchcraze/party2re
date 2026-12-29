@@ -139,7 +139,7 @@ func TestArithmeticOrderedContinuationAndEndProcessing(t *testing.T) {
 		end.RecordDarkness(40)
 		// Arithmetic writes do not record _damage/_risk or retroactively change
 		// its queued darkness debit. Flush uses the surviving revived actor.
-		if _, err := s.CompleteOperation(LifetimeCompletion{Accepted: true, ActorID: "self", EnemiesRemain: true, CMPAmount: 1, NextCMPThreshold: 3, End: end}, c.PartyIDs); err != nil || s.actor("self").HP != 80 {
+		if _, err := s.CompleteOperation(LifetimeCompletion{Accepted: true, ActorID: "self", EnemiesRemain: true, End: end}, c.PartyIDs); err != nil || s.actor("self").HP != 80 {
 			t.Fatal(s, err)
 		}
 		if reload {

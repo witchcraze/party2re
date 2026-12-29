@@ -58,7 +58,7 @@ func TestActiveScenesOverrideSelectionAndNeverMutate(t *testing.T) {
 			}
 			router := f.router("rescue_request", timertest.NewMemoryService(), opts...)
 			status, observed := navigationGET(t, router)
-			if status != 200 || observed.Scene.Kind != "activity" || observed.Scene.LocationID != kind || observed.Scene.Title != tc.title || observed.Scene.Subject != nil || observed.Scene.Speaker != nil || observed.Scene.Opponent != nil || observed.Scene.BgimgURL != "" || observed.AvailableActions == nil || observed.OngoingActions == nil || store.writes != 0 || f.executions != 0 {
+			if status != 200 || observed.Scene.Kind != "activity" || observed.Scene.LocationID != kind || observed.Scene.Title != tc.title || observed.Scene.Subject != nil || observed.Scene.Speaker != nil || observed.Scene.BgimgURL != "" || observed.AvailableActions == nil || observed.OngoingActions == nil || store.writes != 0 || f.executions != 0 {
 				t.Fatalf("active GET: %d %+v", status, observed)
 			}
 			status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"rescue_request","params":{"reason":"stuck"}}`, nil)

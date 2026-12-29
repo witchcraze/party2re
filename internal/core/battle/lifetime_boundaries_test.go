@@ -40,21 +40,10 @@ func TestLifetimeOperationAdmissionAndTails(t *testing.T) {
 				t.Fatalf("field: %+v", s.Fields)
 			}
 			playerTail := reason == "incapacitated"
-			if (s.Actors[0].ExtendedTurns == 1) != playerTail || (s.SkillBans["skill"] == 1) != playerTail || (s.Actors[0].CMPCharge == 1) != playerTail {
+			if (s.Actors[0].ExtendedTurns == 1) != playerTail || (s.SkillBans["skill"] == 1) != playerTail {
 				t.Fatal(s)
 			}
 		})
-	}
-
-	recharged := true
-	s := LifetimeState{Actors: []LifetimeActor{{Participant: Participant{ID: "actor", HP: 100, CMP: 2, MaxCMP: 10}, CMPCharge: 3, CMPNeedCharge: 3}}}
-	result, err := s.CompleteOperation(LifetimeCompletion{ActorID: "actor", Accepted: true, EnemiesRemain: true, CMPRecharged: &recharged}, nil)
-	if err != nil || !result.CMPRecharged || s.Actors[0].CMP != 2 || s.Actors[0].CMPCharge != 3 || s.Actors[0].CMPNeedCharge != 3 {
-		t.Fatal(result, err, s.Actors[0])
-	}
-	npcResult, err := s.CompleteOperation(LifetimeCompletion{ActorID: "actor", Accepted: true, NPC: true, EnemiesRemain: true, CMPRecharged: &recharged}, nil)
-	if err != nil || npcResult.CMPRecharged || s.Actors[0].CMP != 2 || s.Actors[0].CMPCharge != 3 {
-		t.Fatal(npcResult, err, s.Actors[0])
 	}
 }
 
@@ -223,7 +212,7 @@ func TestLifetimeResumedSequence(t *testing.T) {
 			if reload {
 				s = reloadLifetime(t, s)
 			}
-			_, err := s.CompleteOperation(LifetimeCompletion{Accepted: true, ActorID: "a", EnemiesRemain: true, Tail: LifetimeTail{DamageCalls: damageCalls}, CMPAmount: 3, NextCMPThreshold: 3}, nil)
+			_, err := s.CompleteOperation(LifetimeCompletion{Accepted: true, ActorID: "a", EnemiesRemain: true, Tail: LifetimeTail{DamageCalls: damageCalls}}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

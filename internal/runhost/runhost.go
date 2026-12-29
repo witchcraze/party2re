@@ -29,7 +29,7 @@ var (
 	ErrConflict             = errors.New("run command conflicts with committed state")
 	ErrForbidden            = errors.New("run actor is not authorized")
 	ErrBusy                 = errors.New("character has unfinished run work")
-	ErrUnavailable          = errors.New("run command implementation unavailable")
+	ErrUnavailable          = errors.New("run operation is unavailable")
 	ErrCooldown             = errors.New("run actor interval has not elapsed")
 	ErrRecovery             = errors.New("run requires recovery")
 	ErrNotFound             = errors.New("run not found")
@@ -427,7 +427,7 @@ type Config[R any] struct {
 	// ObserveRoom projects mode-specific facts from the owned snapshot for the
 	// observing actor.
 	ObserveRoom func(r *R, actor string) any
-	// CombatRoom is Room's part of explicit combat; nil keeps the host defaults.
+	// CombatRoom is Room's part of explicit combat.
 	CombatRoom CombatRoom[R]
 	// SystemRoom enables Open, Join and retained empty runs; nil disables them.
 	SystemRoom SystemRoom[R]
@@ -449,7 +449,7 @@ type Service[R any, P Snapshot[R]] struct {
 }
 
 func NewService[R any, P Snapshot[R]](cfg Config[R]) (*Service[R, P], error) {
-	if cfg.Kind == "" || cfg.Store == nil || cfg.Characters == nil || cfg.Inventories == nil || cfg.Builder == nil || cfg.Settler == nil || cfg.Jobs == nil || cfg.ExitEffects == nil || cfg.Clock == nil || cfg.Penalty == nil || cfg.Room == nil ||
+	if cfg.Kind == "" || cfg.Store == nil || cfg.Characters == nil || cfg.Inventories == nil || cfg.Builder == nil || cfg.Settler == nil || cfg.Jobs == nil || cfg.ExitEffects == nil || cfg.Clock == nil || cfg.Penalty == nil || cfg.Room == nil || cfg.CombatRoom == nil || cfg.ObserveRoom == nil ||
 		cfg.JobAssetRunner == nil || cfg.JobAssetHelpers == nil || cfg.JobAssetDepots == nil || cfg.JobAssetEquipment == nil ||
 		cfg.Activity == nil || cfg.ActionWait == nil || cfg.PublishKick == nil || cfg.Names == nil || cfg.WaitingLog == nil || cfg.CheckEntry == nil || cfg.Blessings == nil || cfg.Appearances == nil {
 		return nil, ErrMissingDependency

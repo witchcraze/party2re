@@ -321,9 +321,6 @@ func (s *Service[R, P]) dispatchCommand(ctx context.Context, run *R, cmd Command
 // actor, which legacy's dispatcher refuses (_battle.cgi:640), and applies the
 // choice's target check.
 func (s *Service[R, P]) offered(run *R, cmd Command) error {
-	if s.cfg.CombatRoom == nil {
-		return nil
-	}
 	for _, c := range s.cfg.CombatRoom.Choices(run, cmd.ActorID) {
 		if c.Action != cmd.Action {
 			continue

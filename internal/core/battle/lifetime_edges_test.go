@@ -134,8 +134,6 @@ func TestLifetimePartyPoisonAndSuppressedPoison(t *testing.T) {
 func TestLifetimeInvalidCompletionIsAtomic(t *testing.T) {
 	for _, c := range []LifetimeCompletion{
 		{Accepted: true, ActorID: "foreign", EnemiesRemain: true},
-		{Accepted: true, ActorID: "a", EnemiesRemain: true}, // missing recharge outcome
-		{Accepted: true, ActorID: "a", EnemiesRemain: true, CMPAmount: 2, NextCMPThreshold: 10},
 		{Accepted: true, ActorID: "a", End: EndProcessing{ImmediateRiskCalls: -1}},
 	} {
 		s := LifetimeState{Actors: []LifetimeActor{{Participant: Participant{ID: "a", HP: 5}, CMPCharge: 3, CMPNeedCharge: 3}}, Fields: LifetimeFields{Temporary: "field", Turns: 1}}

@@ -19,8 +19,8 @@ type Record struct {
 }
 
 // Recorder records RecordHeldItems calls for tests.
-// When Catalog is set, item names and categories come from it (with fallbackNames as fallback);
-// otherwise ItemName defaults to the item ID (or fallbackNames) and Category comes from LegacyHandKindByID.
+// Item names and categories come from Catalog when it knows the item;
+// otherwise ItemName is the item ID and Category comes from LegacyHandKindByID.
 // Each recorded item is reported as newly registered.
 type Recorder struct {
 	Catalog coreitem.DefinitionProvider
@@ -31,7 +31,7 @@ type Recorder struct {
 	records []Record
 }
 
-func (r *Recorder) RecordHeldItems(_ context.Context, characterID string, inv coreinventory.Inventory, fallbackNames ...map[string]string) ([]string, error) {
+func (r *Recorder) RecordHeldItems(_ context.Context, characterID string, inv coreinventory.Inventory) ([]string, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.Err != nil {
@@ -48,11 +48,7 @@ func (r *Recorder) RecordHeldItems(_ context.Context, characterID string, inv co
 			if def, err := r.Catalog.FindByID(held.DefinitionID); err == nil {
 				itemName = def.Name
 				handKind = def.LegacyHandKind()
-			} else {
-				itemName = fallbackName(held.DefinitionID, fallbackNames)
 			}
-		} else {
-			itemName = fallbackName(held.DefinitionID, fallbackNames)
 		}
 		category := coreitem.LegacyCollectionCategory(handKind)
 		r.records = append(r.records, Record{
@@ -64,15 +60,6 @@ func (r *Recorder) RecordHeldItems(_ context.Context, characterID string, inv co
 		added[handKind] = append(added[handKind], itemName)
 	}
 	return slices.Concat(added[:]...), nil
-}
-
-func fallbackName(id string, fallbackNames []map[string]string) string {
-	for _, names := range fallbackNames {
-		if name, ok := names[id]; ok && name != "" {
-			return name
-		}
-	}
-	return id
 }
 
 // Records returns a snapshot of all recorded items.
@@ -123,6 +110,6 @@ func (r *Recorder) SetErr(err error) {
 // Nop is a no-op collection recorder that reports no newly registered items.
 type Nop struct{}
 
-func (Nop) RecordHeldItems(context.Context, string, coreinventory.Inventory, ...map[string]string) ([]string, error) {
+func (Nop) RecordHeldItems(context.Context, string, coreinventory.Inventory) ([]string, error) {
 	return nil, nil
 }

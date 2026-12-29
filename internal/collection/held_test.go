@@ -108,7 +108,7 @@ func TestRecordHeldItems_DefaultCatalog(t *testing.T) {
 	}
 }
 
-func TestRecordHeldItems_CustomCatalogAndFallbacks(t *testing.T) {
+func TestRecordHeldItems_CustomCatalogAndUnknownItem(t *testing.T) {
 	ctx := context.Background()
 	repo := &heldMockRepo{}
 	custom := mapCatalog{
@@ -133,15 +133,10 @@ func TestRecordHeldItems_CustomCatalogAndFallbacks(t *testing.T) {
 		{ID: "3", DefinitionID: "syn-shd", Quantity: 1},
 		{ID: "4", DefinitionID: "syn-acc", Quantity: 1},
 		{ID: "5", DefinitionID: "weapon-01", Quantity: 1},
-		{ID: "6", DefinitionID: "item-044", Quantity: 1},
 		{ID: "7", DefinitionID: "armor-99", Quantity: 1},
 	}
 
-	fallback := map[string]string{
-		"weapon-01": "上書きされない名前",
-		"item-044":  "ピンクスカート",
-	}
-	if _, err := svc.RecordHeldItems(ctx, "char-2", inv, fallback); err != nil {
+	if _, err := svc.RecordHeldItems(ctx, "char-2", inv); err != nil {
 		t.Fatalf("RecordHeldItems failed: %v", err)
 	}
 
@@ -151,7 +146,6 @@ func TestRecordHeldItems_CustomCatalogAndFallbacks(t *testing.T) {
 		{CharacterID: "char-2", ItemID: "syn-shd", ItemName: "試作盾", Category: "item"},
 		{CharacterID: "char-2", ItemID: "syn-acc", ItemName: "試作指輪", Category: "item"},
 		{CharacterID: "char-2", ItemID: "weapon-01", ItemName: "カスタム剣", Category: "weapon"},
-		{CharacterID: "char-2", ItemID: "item-044", ItemName: "ピンクスカート", Category: "item"},
 		{CharacterID: "char-2", ItemID: "armor-99", ItemName: "armor-99", Category: "armor"},
 	}
 	if !slices.Equal(repo.calls, want) {

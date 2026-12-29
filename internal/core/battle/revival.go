@@ -4,7 +4,6 @@ import "github.com/witchcraze/party2re/internal/core/random"
 
 // RevivalContext shares the defeat owner with damage. A sacrifice's defeat
 // includes automatic revival, reset and rewards, even for a living sacrifice.
-// Missing owners retain whole-entry gates; no fallback damage/reset is invented.
 type RevivalContext struct {
 	TargetContext
 	Defeat *DefeatContext
