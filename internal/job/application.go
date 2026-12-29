@@ -141,7 +141,7 @@ func NewService(repository Repository, opts ...Option) (*Service, error) {
 		opt(s)
 	}
 	if s.repository == nil || s.catalog == nil || s.characters == nil || s.inventories == nil || s.equipment == nil || s.economy == nil ||
-		s.futureMemories == nil || s.guildPoints == nil {
+		s.futureMemories == nil || s.guildPoints == nil || s.news == nil || s.memories == nil {
 		return nil, ErrMissingDependency
 	}
 	return s, nil
@@ -182,10 +182,10 @@ func (s *Service) checkAndNotifyCompletion(ctx context.Context, charName string,
 		return nil
 	}
 	if state.CheckAndSetAllJobsMastered() {
-		if err := s.memories.Record(ctx, state.CharacterID, corecharacter.MemoryCompletion, "All Job Complete!!"); err != nil {
+		if err := s.memories(ctx, state.CharacterID, corecharacter.MemoryCompletion, "All Job Complete!!"); err != nil {
 			return err
 		}
-		if err := s.news.PublishNews(ctx, "job", fmt.Sprintf("%sがすべての職を極めました。", charName)); err != nil {
+		if err := s.news(ctx, "job", fmt.Sprintf("%sがすべての職を極めました。", charName)); err != nil {
 			return err
 		}
 		return s.legend.RecordLegend(ctx, "comp_job", state.CharacterID)

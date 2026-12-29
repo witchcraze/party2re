@@ -721,10 +721,10 @@ func TestViewRecipes_AwardsCompAlcOnceOnFirstCompleteView(t *testing.T) {
 	svc.SetLegendInductor(legend)
 	svc.SetNewsPublisher(news.PublishNews)
 	var memories []string
-	svc.SetMemoryRecorder(func(_ context.Context, id string, kind corecharacter.MemoryKind, content string) error {
+	WithMemoryRecorder(func(_ context.Context, id string, kind corecharacter.MemoryKind, content string) error {
 		memories = append(memories, id+"|"+string(kind)+"|"+content)
 		return nil
-	})
+	})(svc)
 
 	_ = svc.repo.SaveDiscoveredRecipe(ctx, char.ID, "rec-super-herb", false)
 	partial, err := svc.ViewRecipes(ctx, char.ID)

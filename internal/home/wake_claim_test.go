@@ -449,6 +449,26 @@ func TestSleep_RollbackSucceedsOnCanceledContextAndSurfacesRollbackError(t *test
 	})
 }
 
+// awaitWakingClaimRenewals waits until the held claim's expiry has moved twice.
+// It never lets the lease run out, which a loaded machine could do early.
+func awaitWakingClaimRenewals(t *testing.T, tm *timertest.MemoryService, characterID string) {
+	t.Helper()
+	key := timer.PrefixTimer + timer.CategoryWaking + ":" + characterID
+	last, held := tm.Entry(key)
+	deadline := time.Now().Add(5 * time.Second)
+	for renewals := 0; renewals < 2; {
+		if !held || time.Now().After(deadline) {
+			t.Fatalf("claim held=%v after %d renewals, want 2", held, renewals)
+		}
+		time.Sleep(5 * time.Millisecond)
+		var next timertest.Entry
+		if next, held = tm.Entry(key); next.ExpiresAt.After(last.ExpiresAt) {
+			last = next
+			renewals++
+		}
+	}
+}
+
 // Issue #1228: Keep-alive renewal extends the wake claim lease during slow recovery hooks.
 func TestWake_KeepAliveRenewsLeaseDuringSlowHook(t *testing.T) {
 	t.Parallel()
@@ -459,13 +479,12 @@ func TestWake_KeepAliveRenewsLeaseDuringSlowHook(t *testing.T) {
 			"c1": {ID: "c1", Name: "Hero", Tired: 80, Stats: corecharacter.Stats{HP: 10, MaxHP: 100, MP: 5, MaxMP: 50}, PendingWake: true},
 		},
 	}
-	// Configure short TTL (60ms) and renewal interval (20ms)
 	svc, err := newHomeTestService(
 		newMockHomeRepo(),
 		repo,
 		WithOnlineCounter(&mockOnlineCounter{}), WithTimer(tm),
 		WithCharacterUpdater(repo),
-		WithWakeClaimTTL(60*time.Millisecond, 20*time.Millisecond),
+		WithWakeClaimTTL(time.Minute, 15*time.Millisecond),
 	)
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
@@ -494,18 +513,7 @@ func TestWake_KeepAliveRenewsLeaseDuringSlowHook(t *testing.T) {
 		t.Fatal("hook never entered")
 	}
 
-	// Sleep for 150ms (> 2x TTL of 60ms) while hook is blocked.
-	// The keeper background goroutine must actively renew the lock.
-	time.Sleep(150 * time.Millisecond)
-
-	// Claim must still be active and held
-	locked, err := tm.IsLocked(ctx, timer.CategoryWaking, "c1")
-	if err != nil {
-		t.Fatalf("IsLocked: %v", err)
-	}
-	if !locked {
-		t.Fatalf("expected waking claim still locked via keep-alive renewal")
-	}
+	awaitWakingClaimRenewals(t, tm, "c1")
 
 	// Concurrent Wake must still receive ErrWakeInProgress
 	if _, err := svc.Wake(ctx, "c1"); !errors.Is(err, ErrWakeInProgress) {
@@ -549,7 +557,7 @@ func TestWake_AbortsImmediatelyWhenClaimOwnershipLost(t *testing.T) {
 		repo,
 		WithOnlineCounter(&mockOnlineCounter{}), WithTimer(tm),
 		WithCharacterUpdater(repo),
-		WithWakeClaimTTL(50*time.Millisecond, 15*time.Millisecond),
+		WithWakeClaimTTL(time.Minute, 15*time.Millisecond),
 	)
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
@@ -820,7 +828,7 @@ func TestWake_HookPaused_OwnershipLossDoesNotCorruptSuccessorState(t *testing.T)
 		repo,
 		WithOnlineCounter(&mockOnlineCounter{}), WithTimer(tm),
 		WithCharacterUpdater(repo),
-		WithWakeClaimTTL(50*time.Millisecond, 15*time.Millisecond),
+		WithWakeClaimTTL(time.Minute, 15*time.Millisecond),
 	)
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
@@ -1004,7 +1012,7 @@ func TestWake_PauseImmediatelyAfterOwnershipVerification_PreservesSuccessorNewCo
 		repo,
 		WithOnlineCounter(&mockOnlineCounter{}), WithTimer(tm),
 		WithCharacterUpdater(repo),
-		WithWakeClaimTTL(50*time.Millisecond, 15*time.Millisecond),
+		WithWakeClaimTTL(time.Minute, 15*time.Millisecond),
 	)
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
@@ -1141,7 +1149,7 @@ func TestSleep_KeepAliveRenewsLeaseDuringSlowStartup(t *testing.T) {
 		repo,
 		WithOnlineCounter(&mockOnlineCounter{}), WithTimer(it),
 		WithCharacterUpdater(repo),
-		WithWakeClaimTTL(60*time.Millisecond, 20*time.Millisecond),
+		WithWakeClaimTTL(time.Minute, 15*time.Millisecond),
 	)
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
@@ -1159,12 +1167,7 @@ func TestSleep_KeepAliveRenewsLeaseDuringSlowStartup(t *testing.T) {
 		t.Fatal("Sleep never reached SetLock(CategorySleep)")
 	}
 
-	// Wait > 2x TTL while Sleep is paused
-	time.Sleep(150 * time.Millisecond)
-
-	if locked, err := tm.IsLocked(ctx, timer.CategoryWaking, "c1"); err != nil || !locked {
-		t.Fatalf("expected CategoryWaking still locked via Sleep keep-alive renewal, got %v err=%v", locked, err)
-	}
+	awaitWakingClaimRenewals(t, tm, "c1")
 
 	// Concurrent Wake or Sleep must be rejected with ErrWakeInProgress
 	if _, err := svc.Wake(ctx, "c1"); !errors.Is(err, ErrWakeInProgress) {

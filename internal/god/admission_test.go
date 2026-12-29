@@ -144,6 +144,7 @@ func TestNewService_RequiresDependencies(t *testing.T) {
 		"home":         god.WithHomeRepository(nil),
 		"costume":      god.WithCostumeApplier(nil),
 		"jobs":         god.WithJobChanger(nil),
+		"memories":     god.WithMemoryRecorder(nil),
 	} {
 		if _, err := god.NewService(newMockCharacterRepo(), godtest.WithStubs(), drop); !errors.Is(err, god.ErrNilDependency) {
 			t.Errorf("without %s: err = %v, want %v", name, err, god.ErrNilDependency)

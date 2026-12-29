@@ -111,7 +111,7 @@ func (s *Service) ChangeJob(ctx context.Context, characterID string, targetJobID
 			}
 		}
 		// Legacy order: the change, then the departing job's mastery, then completion.
-		if err := s.memories.Record(tc.Context, characterID, corecharacter.MemoryJobChange,
+		if err := s.memories(tc.Context, characterID, corecharacter.MemoryJobChange,
 			s.jobName(tc.Character.JobID)+"から"+targetDef.Name+"に転職"); err != nil {
 			return err
 		}
@@ -210,7 +210,7 @@ func (s *Service) resetCostume(ctx context.Context, characterID string) error {
 func (s *Service) recordDeparture(ctx context.Context, state *corejob.CharacterJob, sp int) error {
 	jobID := state.CurrentJobID
 	if def, err := s.GetDefinition(jobID); err == nil && state.RecordMastery(jobID, sp, def.MasterySP) {
-		if err := s.memories.Record(ctx, state.CharacterID, corecharacter.MemoryJobMaster, "★ "+def.Name+" Job Master! ★"); err != nil {
+		if err := s.memories(ctx, state.CharacterID, corecharacter.MemoryJobMaster, "★ "+def.Name+" Job Master! ★"); err != nil {
 			return err
 		}
 	}

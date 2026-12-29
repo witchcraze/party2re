@@ -27,6 +27,7 @@ func WithStubs() god.Option {
 		god.WithHomeRepository(stub{})(s)
 		god.WithCostumeApplier(stub{})(s)
 		god.WithJobChanger(stub{})(s)
+		god.WithMemoryRecorder(func(context.Context, string, corecharacter.MemoryKind, string) error { return nil })(s)
 	}
 }
 

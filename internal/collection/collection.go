@@ -113,7 +113,7 @@ type Option func(*Service)
 // WithNewsPublisher announces completions by character name.
 func WithNewsPublisher(pub notification.Publisher) Option {
 	return func(s *Service) {
-		s.newsPub = pub
+		s.news = pub
 	}
 }
 
@@ -144,7 +144,7 @@ type Service struct {
 	totalWeapons  int
 	totalArmors   int
 	itemDefs      item.DefinitionProvider
-	newsPub       notification.Publisher
+	news          notification.Publisher
 	charRepo      CharacterRepository
 	legend        LegendInductor
 	memories      corecharacter.MemoryRecorder
@@ -171,7 +171,7 @@ func NewService(repo Repository, totalMonsters, totalItems int, opts ...Option) 
 	for _, opt := range opts {
 		opt(s)
 	}
-	if s.repo == nil || s.itemDefs == nil || s.charRepo == nil {
+	if s.repo == nil || s.itemDefs == nil || s.charRepo == nil || s.news == nil || s.memories == nil {
 		return nil, ErrMissingDependency
 	}
 	if s.totalWeapons <= 0 {

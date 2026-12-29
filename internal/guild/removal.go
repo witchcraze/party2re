@@ -187,7 +187,7 @@ func (s *Service) departOne(ctx context.Context, guildID, characterID string, lo
 	}
 	if strict && !self.IsPending {
 		// Only an explicit ＠だったい is a milestone; recorded while still a member so the entry shows the guild.
-		if err := s.memories.Record(ctx, characterID, corecharacter.MemoryGuildLeave, g.Name+"のメンバーを辞めました。"); err != nil {
+		if err := s.memories(ctx, characterID, corecharacter.MemoryGuildLeave, g.Name+"のメンバーを辞めました。"); err != nil {
 			return err
 		}
 	}

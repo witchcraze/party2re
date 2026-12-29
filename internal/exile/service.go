@@ -64,8 +64,14 @@ type Service struct {
 	waits      Waits
 }
 
-func NewService(repo Repository, characters CharacterReader, sleep SleepTimer, tx TransactionProvider, news notification.Publisher) *Service {
-	return &Service{repo: repo, characters: characters, timer: sleep, tx: tx, news: news, waits: DefaultWaits()}
+// ErrMissingDependency rejects a service built without one of its dependencies.
+var ErrMissingDependency = errors.New("exile dependency is missing")
+
+func NewService(repo Repository, characters CharacterReader, sleep SleepTimer, tx TransactionProvider, news notification.Publisher) (*Service, error) {
+	if repo == nil || characters == nil || sleep == nil || tx == nil || news == nil {
+		return nil, ErrMissingDependency
+	}
+	return &Service{repo: repo, characters: characters, timer: sleep, tx: tx, news: news, waits: DefaultWaits()}, nil
 }
 
 // SetWaits replaces the periods for new verdicts and withdrawals; recorded
@@ -171,7 +177,7 @@ func (s *Service) Petition(ctx context.Context, actorID, targetName, reason stri
 		if err := s.repo.TouchBoard(ctx, now); err != nil {
 			return err
 		}
-		return s.news.PublishNews(ctx, newsCategory, fmt.Sprintf("%sから%sに対する追放申請がありました。理由は「%s」です。", applicant.Name, target.Name, reason))
+		return s.news(ctx, newsCategory, fmt.Sprintf("%sから%sに対する追放申請がありました。理由は「%s」です。", applicant.Name, target.Name, reason))
 	})
 	if err != nil {
 		return Petition{}, err
@@ -315,7 +321,7 @@ func (s *Service) apply(ctx context.Context, actor corecharacter.Character, r Vo
 		if err := s.repo.DeletePetition(ctx, p.ID); err != nil {
 			return err
 		}
-		if err := s.news.PublishNews(ctx, newsCategory, fmt.Sprintf("%sが%sに対する追放申請を取り下げました。", actor.Name, p.TargetName)); err != nil {
+		if err := s.news(ctx, newsCategory, fmt.Sprintf("%sが%sに対する追放申請を取り下げました。", actor.Name, p.TargetName)); err != nil {
 			return err
 		}
 	}
@@ -341,12 +347,12 @@ func (s *Service) resolve(ctx context.Context, p Petition, r VoteResult, now tim
 	}
 	tally := fmt.Sprintf("賛成 %d 票、反対 %d 票", r.Approvals, r.Oppositions)
 	if r.Verdict != VerdictAcquitted {
-		if err := s.news.PublishNews(ctx, newsCategory, fmt.Sprintf("【追放投票】%sに有罪の判決が下り、追放が決まりました。（%s）", p.TargetName, tally)); err != nil {
+		if err := s.news(ctx, newsCategory, fmt.Sprintf("【追放投票】%sに有罪の判決が下り、追放が決まりました。（%s）", p.TargetName, tally)); err != nil {
 			return err
 		}
 		return s.repo.SaveSentence(ctx, Sentence{CharacterID: p.TargetID, SleepUntil: now.Add(s.waits.GuiltySleep)})
 	}
-	if err := s.news.PublishNews(ctx, newsCategory, fmt.Sprintf("【追放投票】%sに無罪の判決が下りました。（%s）", p.TargetName, tally)); err != nil {
+	if err := s.news(ctx, newsCategory, fmt.Sprintf("【追放投票】%sに無罪の判決が下りました。（%s）", p.TargetName, tally)); err != nil {
 		return err
 	}
 	if _, err := s.characters.FindByID(ctx, p.ApplicantID); errors.Is(err, corecharacter.ErrNotFound) {
@@ -354,7 +360,7 @@ func (s *Service) resolve(ctx context.Context, p Petition, r VoteResult, now tim
 	} else if err != nil {
 		return err
 	}
-	if err := s.news.PublishNews(ctx, newsCategory, fmt.Sprintf("追放を申請した%sへの判決は、%sの眠りです。", p.ApplicantName, SleepText(r.ApplicantSleep))); err != nil {
+	if err := s.news(ctx, newsCategory, fmt.Sprintf("追放を申請した%sへの判決は、%sの眠りです。", p.ApplicantName, SleepText(r.ApplicantSleep))); err != nil {
 		return err
 	}
 	return s.repo.SaveSentence(ctx, Sentence{CharacterID: p.ApplicantID, SleepUntil: now.Add(r.ApplicantSleep)})

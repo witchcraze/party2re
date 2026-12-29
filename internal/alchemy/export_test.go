@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/random"
 )
 
@@ -25,7 +26,9 @@ func WithRNG(rng random.Generator) Option {
 	}
 }
 
-// withStubs answers the hook production registers after construction.
+// withStubs answers the hooks and drops the records a test does not exercise.
 func withStubs(s *Service) {
 	s.legend = LegendInductorFunc(func(context.Context, string, string) error { return nil })
+	s.news = func(context.Context, string, string) error { return nil }
+	s.memories = func(context.Context, string, corecharacter.MemoryKind, string) error { return nil }
 }

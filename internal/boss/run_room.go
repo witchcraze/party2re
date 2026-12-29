@@ -73,7 +73,7 @@ func (room sealingRoom) Act(ctx context.Context, r *Run, cmd runhost.Command) (r
 	r.Battle.Fields.Temporary, r.Battle.Fields.Turns = "", 0
 	msg := fmt.Sprintf("%sが%sを再び封じ込めた！", strings.Join(names, "、"), stage.Name)
 	return runhost.Effects{NPCComment: true, ResponseDisabled: true,
-		Settled: func(ctx context.Context) error { return s.cfg.News.PublishNews(ctx, "boss", msg) },
+		Settled: func(ctx context.Context) error { return s.cfg.News(ctx, "boss", msg) },
 		Committed: func(ctx context.Context) {
 			if err := s.banquet(ctx); err != nil {
 				slog.WarnContext(ctx, "sealing celebration failed", "error_type", reflect.TypeOf(err).String())

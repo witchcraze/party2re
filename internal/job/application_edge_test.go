@@ -986,6 +986,8 @@ func TestNewServiceRequiresDependencies(t *testing.T) {
 		"economy":         WithEconomy(nil),
 		"future memories": WithFutureMemoryRepository(nil),
 		"guild points":    WithGuildPointAwarder(nil),
+		"news":            WithNewsPublisher(nil),
+		"memories":        WithMemoryRecorder(nil),
 	} {
 		_, err := NewService(&repositoryStub{}, WithStubs, drop)
 		if want := name != ""; errors.Is(err, ErrMissingDependency) != want || !want && err != nil {

@@ -140,6 +140,8 @@ func EventPlaza() eventplaza.Option {
 func Alchemy() alchemy.Option {
 	return func(s *alchemy.Service) {
 		alchemy.WithTransactionProvider(txtest.Passthrough{})(s)
+		alchemy.WithMemoryRecorder(func(context.Context, string, corecharacter.MemoryKind, string) error { return nil })(s)
+		s.SetNewsPublisher(func(context.Context, string, string) error { return nil })
 		s.SetLegendInductor(stub{})
 	}
 }

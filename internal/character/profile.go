@@ -130,7 +130,7 @@ func (s *Service) SetPersonality(ctx context.Context, characterID, personality s
 		if err := s.repository.SaveProfile(ctx, profile); err != nil {
 			return err
 		}
-		return s.news.PublishNews(ctx, "character", fmt.Sprintf("%sの性格が「%s」に変わりました。", char.Name, personality))
+		return s.news(ctx, "character", fmt.Sprintf("%sの性格が「%s」に変わりました。", char.Name, personality))
 	})
 }
 

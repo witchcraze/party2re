@@ -2,7 +2,7 @@
 // helper quest and collection services for tests.
 //
 // Each option sets what a test does not exercise: nobody is banned or belongs to a
-// guild, characters hold nothing, and records, letters and points are dropped. Asset
+// guild, characters hold nothing, and records, news, letters and points are dropped. Asset
 // writes fail until the test supplies their repository. Options passed after it replace them.
 package socialtest
 
@@ -40,6 +40,7 @@ func Character() character.Option {
 		character.WithMemoryRepository(stub{})(s)
 		character.WithImageUnlocks(stub{})(s)
 		character.WithPlayerReader(players{})(s)
+		character.WithNewsPublisher(dropNews)(s)
 		s.SetCostumeResetter(stub{})
 	}
 }
@@ -53,6 +54,8 @@ func Job() job.Option {
 		job.WithEconomy(txtest.UnusedRunner{})(s)
 		job.WithFutureMemoryRepository(futureMemories{})(s)
 		job.WithGuildPointAwarder(stub{})(s)
+		job.WithNewsPublisher(dropNews)(s)
+		job.WithMemoryRecorder(stub{}.AppendMemory)(s)
 		s.SetCostumeResetter(stub{})
 		s.SetJobChangeTracker(stub{})
 		s.SetJobPopularityTracker(stub{})
@@ -65,6 +68,8 @@ func Guild() guild.ServiceOption {
 		guild.WithTransactionProvider(txtest.Passthrough{})(s)
 		guild.WithCharacterReader(Characters{})(s)
 		guild.WithLetterSender(stub{})(s)
+		guild.WithNewsPublisher(dropNews)(s)
+		guild.WithMemoryRecorder(stub{}.AppendMemory)(s)
 		s.SetMutationCheck(allow)
 		s.SetFounderMover(func(context.Context, string, string) error { return nil })
 	}
@@ -101,6 +106,8 @@ func Collection() collection.Option {
 		}
 		collection.WithItemDefinitionProvider(items)(s)
 		collection.WithCharacterRepository(Characters{})(s)
+		collection.WithNewsPublisher(dropNews)(s)
+		collection.WithMemoryRecorder(stub{}.AppendMemory)(s)
 		s.SetLegendInductor(stub{})
 	}
 }
@@ -108,6 +115,8 @@ func Collection() collection.Option {
 var errUnused = errors.New("unexpected write on socialtest stubs")
 
 func allow(context.Context, string) error { return nil }
+
+func dropNews(context.Context, string, string) error { return nil }
 
 func jobCatalog() *corejob.Catalog {
 	catalog, err := corejob.InitialCatalog()

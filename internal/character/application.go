@@ -170,7 +170,7 @@ func NewService(repository Repository, opts ...Option) (*Service, error) {
 		opt(s)
 	}
 	if s.repository == nil || s.txProvider == nil || s.txRunner == nil || s.guildChecker == nil || s.fleaChecker == nil || s.exileChecker == nil ||
-		s.cleanup == nil || s.jobProvider == nil || s.referralDelivery == nil || s.memories == nil || s.imageUnlocks == nil || s.players == nil {
+		s.cleanup == nil || s.jobProvider == nil || s.referralDelivery == nil || s.memories == nil || s.imageUnlocks == nil || s.players == nil || s.news == nil {
 		return nil, ErrMissingDependency
 	}
 	return s, nil
@@ -221,7 +221,7 @@ func (s *Service) CreateWithOptions(ctx context.Context, playerID, name string, 
 		if err := s.recordMemory(txCtx, value.ID, corecharacter.MemoryBirth, value.Name+"の冒険が始まった。"); err != nil {
 			return err
 		}
-		if err := s.news.PublishNews(txCtx, "character", fmt.Sprintf("新しい冒険者「%s」さんが旅立ちました。", value.Name)); err != nil {
+		if err := s.news(txCtx, "character", fmt.Sprintf("新しい冒険者「%s」さんが旅立ちました。", value.Name)); err != nil {
 			return err
 		}
 		// Registration is a save even inside the account transaction (new_entry.cgi:204).
@@ -351,7 +351,7 @@ func (s *Service) ChangeName(ctx context.Context, characterID, newName string) (
 		if err := s.recordMemory(tc, characterID, corecharacter.MemoryNameChange, newName+"と名乗ることにした。"); err != nil {
 			return err
 		}
-		if err := s.news.PublishNews(tc, "character", fmt.Sprintf("冒険者 %s が新しい名『%s』を授かりました", oldName, newName)); err != nil {
+		if err := s.news(tc, "character", fmt.Sprintf("冒険者 %s が新しい名『%s』を授かりました", oldName, newName)); err != nil {
 			return err
 		}
 		return nil

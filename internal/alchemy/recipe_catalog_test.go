@@ -22,16 +22,17 @@ func TestNewServiceRequiresDependencies(t *testing.T) {
 		t.Fatal(err)
 	}
 	chars, depots, repo, tx := newMemoryCharRepo(), newMemoryDepotRepo(), newMemoryAlchemyRepo(), WithTransactionProvider(txtest.Passthrough{})
-	if _, err := NewService(chars, depots, repo, recipes, items, tx); err != nil {
+	if _, err := NewService(chars, depots, repo, recipes, items, withStubs, tx); err != nil {
 		t.Fatal(err)
 	}
 	for name, build := range map[string]func() (*Service, error){
-		"characters":   func() (*Service, error) { return NewService(nil, depots, repo, recipes, items, tx) },
-		"depots":       func() (*Service, error) { return NewService(chars, nil, repo, recipes, items, tx) },
-		"repository":   func() (*Service, error) { return NewService(chars, depots, nil, recipes, items, tx) },
-		"recipes":      func() (*Service, error) { return NewService(chars, depots, repo, nil, items, tx) },
-		"items":        func() (*Service, error) { return NewService(chars, depots, repo, recipes, nil, tx) },
-		"transactions": func() (*Service, error) { return NewService(chars, depots, repo, recipes, items) },
+		"characters":   func() (*Service, error) { return NewService(nil, depots, repo, recipes, items, withStubs, tx) },
+		"depots":       func() (*Service, error) { return NewService(chars, nil, repo, recipes, items, withStubs, tx) },
+		"repository":   func() (*Service, error) { return NewService(chars, depots, nil, recipes, items, withStubs, tx) },
+		"recipes":      func() (*Service, error) { return NewService(chars, depots, repo, nil, items, withStubs, tx) },
+		"items":        func() (*Service, error) { return NewService(chars, depots, repo, recipes, nil, withStubs, tx) },
+		"transactions": func() (*Service, error) { return NewService(chars, depots, repo, recipes, items, withStubs) },
+		"memories":     func() (*Service, error) { return NewService(chars, depots, repo, recipes, items, tx) },
 	} {
 		if _, err := build(); err == nil {
 			t.Errorf("accepted a service without %s", name)

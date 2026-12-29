@@ -100,6 +100,13 @@ func WithTransactionProvider(txProvider TransactionProvider) Option {
 	}
 }
 
+// WithMemoryRecorder records the recipe completion in the character's trajectory.
+func WithMemoryRecorder(recorder corecharacter.MemoryRecorder) Option {
+	return func(s *Service) {
+		s.memories = recorder
+	}
+}
+
 type Service struct {
 	characters CharacterRepository
 	depots     DepotRepository
@@ -137,8 +144,8 @@ func NewService(
 	for _, opt := range opts {
 		opt(s)
 	}
-	if s.txProvider == nil {
-		return nil, errors.New("transaction provider is required")
+	if s.txProvider == nil || s.memories == nil {
+		return nil, errors.New("transaction provider and memory recorder are required")
 	}
 	return s, nil
 }
@@ -149,11 +156,6 @@ func (s *Service) SetNewsPublisher(news notification.Publisher) {
 
 func (s *Service) SetLegendInductor(inductor LegendInductor) {
 	s.legend = inductor
-}
-
-// SetMemoryRecorder records the recipe completion in the character's trajectory.
-func (s *Service) SetMemoryRecorder(recorder corecharacter.MemoryRecorder) {
-	s.memories = recorder
 }
 
 func (s *Service) now() time.Time {

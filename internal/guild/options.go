@@ -50,7 +50,7 @@ func WithLetterSender(ls LetterSender) ServiceOption {
 
 func WithNewsPublisher(np notification.Publisher) ServiceOption {
 	return func(s *Service) {
-		s.newsPub = np
+		s.news = np
 	}
 }
 

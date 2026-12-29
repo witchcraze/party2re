@@ -1241,6 +1241,7 @@ func TestNewServiceRequiresDependencies(t *testing.T) {
 		"memories":      WithMemoryRepository(nil),
 		"image unlocks": WithImageUnlocks(nil),
 		"players":       WithPlayerReader(nil),
+		"news":          WithNewsPublisher(nil),
 	} {
 		_, err := NewService(newMockRepository(), append(base[:len(base):len(base)], drop)...)
 		if want := name != ""; errors.Is(err, ErrMissingDependency) != want || !want && err != nil {

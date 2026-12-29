@@ -40,14 +40,14 @@ func (s *Service) completeMilestone(ctx context.Context, characterID string, kin
 		return false, fmt.Errorf("mark %s completed: %w", kind, err)
 	}
 	if newlyCompleted {
-		if err := s.memories.Record(ctx, characterID, corecharacter.MemoryCompletion, completionMemories[kind]); err != nil {
+		if err := s.memories(ctx, characterID, corecharacter.MemoryCompletion, completionMemories[kind]); err != nil {
 			return false, fmt.Errorf("record %s memory: %w", kind, err)
 		}
 		char, err := s.charRepo.FindByID(ctx, characterID)
 		if err != nil {
 			return false, fmt.Errorf("find character for %s news: %w", kind, err)
 		}
-		if err := s.newsPub.PublishNews(ctx, "collection", fmt.Sprintf(formatMsg, char.Name)); err != nil {
+		if err := s.news(ctx, "collection", fmt.Sprintf(formatMsg, char.Name)); err != nil {
 			return false, fmt.Errorf("publish %s news: %w", kind, err)
 		}
 	}

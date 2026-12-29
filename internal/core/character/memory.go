@@ -26,11 +26,3 @@ const (
 // caller's transaction. The entry keeps the character's name, guild, level and
 // job as stored at that moment, so callers choose the moment by where they call.
 type MemoryRecorder func(ctx context.Context, characterID string, kind MemoryKind, content string) error
-
-// Record calls the recorder; a nil recorder records nothing.
-func (r MemoryRecorder) Record(ctx context.Context, characterID string, kind MemoryKind, content string) error {
-	if r == nil {
-		return nil
-	}
-	return r(ctx, characterID, kind, content)
-}

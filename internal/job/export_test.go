@@ -23,6 +23,8 @@ func WithStubs(s *Service) {
 	}
 	s.catalog, s.characters, s.inventories, s.equipment = catalog, stubCharacters{}, stubInventories{}, stubEquipment{}
 	s.economy, s.futureMemories, s.guildPoints = txtest.UnusedRunner{}, stubFutureMemories{}, stubs{}
+	s.news = func(context.Context, string, string) error { return nil }
+	s.memories = func(context.Context, string, corecharacter.MemoryKind, string) error { return nil }
 	s.costume, s.jobTracker, s.jobPopularity, s.legend = stubs{}, stubs{}, stubs{}, stubs{}
 }
 

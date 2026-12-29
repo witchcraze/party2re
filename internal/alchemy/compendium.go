@@ -251,10 +251,10 @@ func (s *Service) ViewRecipes(ctx context.Context, characterID string) (RecipeLi
 			if err := s.legend.RecordLegend(txCtx, "comp_alc", characterID); err != nil {
 				return fmt.Errorf("record legend: %w", err)
 			}
-			if err := s.memories.Record(txCtx, characterID, corecharacter.MemoryCompletion, "Alchemy Complete!!"); err != nil {
+			if err := s.memories(txCtx, characterID, corecharacter.MemoryCompletion, "Alchemy Complete!!"); err != nil {
 				return fmt.Errorf("record memory: %w", err)
 			}
-			if err := s.news.PublishNews(txCtx, "alchemy", char.Name+"がすべての錬金レシピで品を作り上げました。"); err != nil {
+			if err := s.news(txCtx, "alchemy", char.Name+"がすべての錬金レシピで品を作り上げました。"); err != nil {
 				return fmt.Errorf("publish news: %w", err)
 			}
 			res.CompAlcAwarded = true
