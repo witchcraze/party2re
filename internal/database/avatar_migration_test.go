@@ -33,7 +33,7 @@ func TestAvatarImgurOnlyMigrationClearsOnlyNonCanonical(t *testing.T) {
 		if _, err := db.Exec(`INSERT INTO character_profiles (character_id, avatar_url, aura_effect) VALUES (?, ?, 4)`, c.ID, in); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := db.Exec(`INSERT INTO character_activity (character_id, last_gameplay_at, is_baseline) VALUES (?, 1, FALSE)`, c.ID); err != nil {
+		if _, err := db.Exec(`INSERT INTO character_activity (character_id, last_gameplay_at) VALUES (?, 1)`, c.ID); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := db.Exec(`INSERT INTO character_presence_snapshots (character_id, kind, recorded_at, name, color, icon_url) VALUES (?, 'entry', 1, ?, '#ffffff', ?)`, c.ID, c.Name, in); err != nil {

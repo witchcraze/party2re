@@ -112,11 +112,6 @@ func TestInactivityExpiryPredicates(t *testing.T) {
 func TestInactivityExpiryGuards(t *testing.T) {
 	const general = 30 * expiryDay
 	old := idleFor("old", 50, 3, 40*expiryDay)
-	baseline := func(idle time.Duration) RetentionEvidence {
-		e := idleFor("baseline", 50, 3, idle)
-		e.Baseline = true
-		return e
-	}
 	injected := errors.New("injected")
 	for _, tc := range []struct {
 		name      string
@@ -127,13 +122,6 @@ func TestInactivityExpiryGuards(t *testing.T) {
 		fails     bool
 	}{
 		{"disabled", expiryRepo{listed: []RetentionEvidence{old}}, 0, expiryNow, nil, false},
-		{"rollout general grace", expiryRepo{listed: []RetentionEvidence{old, baseline(general)}}, general, expiryNow, nil, false},
-		{"rollout beginner grace", expiryRepo{listed: []RetentionEvidence{old, baseline(7 * expiryDay)}}, 3 * expiryDay, expiryNow, nil, false},
-		{"rollout grace over", expiryRepo{listed: []RetentionEvidence{old, baseline(general + time.Second)}}, general, expiryNow, []string{"old", "baseline"}, false},
-		{"zero baseline", expiryRepo{listed: []RetentionEvidence{old, {CharacterID: "baseline", Baseline: true}}}, general, expiryNow, nil, true},
-		{"future baseline", expiryRepo{listed: []RetentionEvidence{old, baseline(-time.Second)}}, general, expiryNow, nil, true},
-		{"unset system clock with a baseline", expiryRepo{listed: []RetentionEvidence{old, baseline(40 * expiryDay)}}, general, time.Unix(0, 0), nil, true},
-		{"invalid baseline behind a waiting one", expiryRepo{listed: []RetentionEvidence{baseline(expiryDay), {CharacterID: "zero", Baseline: true}, old}}, general, expiryNow, nil, true},
 		{"missing and future clocks are kept and reported", expiryRepo{listed: []RetentionEvidence{{CharacterID: "missing"}, idleFor("future", 1, 0, -time.Second), old}}, general, expiryNow, []string{"old"}, true},
 		{"unset system clock", expiryRepo{listed: []RetentionEvidence{old}}, general, time.Unix(0, 0), nil, true},
 		{"ownership changed", expiryRepo{listed: []RetentionEvidence{old}, current: map[string]RetentionEvidence{"old": {CharacterID: "old", PlayerID: "other", LastSave: old.LastSave}}}, general, expiryNow, nil, false},

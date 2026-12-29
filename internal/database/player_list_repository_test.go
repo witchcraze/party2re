@@ -65,8 +65,7 @@ func TestRankingRepository_PlayerList(t *testing.T) {
 		t.Fatal(err)
 	}
 	saved := time.Date(2026, 12, 1, 2, 3, 4, 0, time.UTC)
-	exec(`REPLACE INTO character_activity (character_id, last_gameplay_at, is_baseline) VALUES (?, ?, FALSE), (?, ?, TRUE)`,
-		full.ID, saved.Unix(), low.ID, saved.Unix())
+	exec(`REPLACE INTO character_activity (character_id, last_gameplay_at) VALUES (?, ?)`, full.ID, saved.Unix())
 
 	list, err := repo.GetPlayerList(ctx)
 	if err != nil {

@@ -75,8 +75,7 @@ entry snapshot never resets a running clock. Session and PAT play are the same. 
   discards a newer sample hidden by a valid entry for good, while the sampled clock
   stays, so the character can drop off the list until its next sample is due.
 - Logout or token expiry does not remove a snapshot, and sleeping or dead characters
-  stay eligible. Banned accounts leave at once; unban alone records no activity. A
-  rollout baseline is not activity.
+  stay eligible. Banned accounts leave at once; unban alone records no activity.
 
 **Message and safety.** The explicitly approved departure in #1104 permits spaces and
 the punctuation legacy forbids and keeps safe combining marks, so the message is stored

@@ -87,7 +87,7 @@ func TestChallengeIdleSweepProductionWiring(t *testing.T) {
 		return nil
 	}}
 	var lastSaveSec int64
-	if err := a.db.QueryRowContext(ctx, `SELECT last_gameplay_at FROM character_activity WHERE character_id = ? AND NOT is_baseline`, actor).Scan(&lastSaveSec); err != nil {
+	if err := a.db.QueryRowContext(ctx, `SELECT last_gameplay_at FROM character_activity WHERE character_id = ?`, actor).Scan(&lastSaveSec); err != nil {
 		t.Fatalf("read character_activity: %v", err)
 	}
 	wantUntil := time.Unix(lastSaveSec, 0).UTC().Add(time.Hour)

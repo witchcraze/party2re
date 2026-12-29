@@ -43,7 +43,7 @@ func PendingActivity(ctx context.Context) *Activity {
 
 // ActivityReader reads the gameplay save clock.
 type ActivityReader interface {
-	// LastSave returns the zero time when only a rollout baseline, or nothing, is stored.
+	// LastSave returns the zero time when no save is stored.
 	LastSave(ctx context.Context, characterID string) (time.Time, error)
 }
 

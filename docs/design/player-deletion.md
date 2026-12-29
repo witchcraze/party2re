@@ -24,8 +24,6 @@ The [approved policy](https://github.com/witchcraze/party2re/issues/1103) keeps
 the legacy conditions with these safeguards.
 
 - A daily run replaces the login trigger and requires [explicit opt-in and a retention period](../development/environment-variables.md#optional-variables).
-- While any character still has its rollout baseline, nothing is deleted until both the
-  retention and the beginner period have passed since that baseline.
 - A character without a valid save clock is kept and reported as an error.
 
 A future retention change requires an explicit decision and a migration/disable plan
@@ -43,6 +41,3 @@ individual characters:
   before the game rules run, unknown outcomes, account login, incoming transfers and
   background settlement record nothing.
 - Administrator unstuck records nothing: another person's action is not owner activity.
-- A character that existed at rollout starts from a recorded baseline. The baseline
-  counts for retention but is never shown as an actual save and never publishes
-  [presence](player-and-character.md#212-public-presence-and-login-message).

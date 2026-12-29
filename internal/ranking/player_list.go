@@ -47,7 +47,7 @@ type PlayerListEntry struct {
 	SealCount     int    `json:"seal_count"`    // 封印, hero_c
 	ReleaseCount  int    `json:"release_count"` // 解放, mao_c
 	CasinoWins    int    `json:"casino_wins"`
-	// LastSavedAt is nil while only a migration has dated the character.
+	// LastSavedAt is nil when no gameplay save is stored.
 	LastSavedAt *time.Time `json:"last_saved_at,omitempty"`
 }
 
