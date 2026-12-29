@@ -6,10 +6,10 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreequipment "github.com/witchcraze/party2re/internal/core/equipment"
-	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/placelog"
+	"github.com/witchcraze/party2re/internal/testutil/collectiontest"
 )
 
 func WithCollectionRecorder(recorder CollectionRecorder) Option {
@@ -32,7 +32,7 @@ func newDepotTestService(repo Repository, chars CharacterRepository, inv Invento
 // result. Gold held for another character fails until the test stores it.
 func withStubs(s *Service) {
 	s.names, s.itemDefs, s.equipment, s.remittances = stubs{}, stubCatalog{}, stubs{}, stubs{}
-	s.collector, s.notifier = stubs{}, stubs{}
+	s.collector, s.notifier = collectiontest.Nop{}, stubs{}
 	s.mutationCheck = func(context.Context, string) error { return nil }
 }
 
@@ -52,9 +52,6 @@ func (stubs) ListRemittances(context.Context, string) ([]Remittance, error)   { 
 func (stubs) SetRemittanceAmount(context.Context, string, string, int) error  { return nil }
 func (stubs) AddDeliveryNotice(context.Context, string, string, string) error { return nil }
 func (stubs) AddDeliveryFlag(context.Context, string, string, string) error   { return nil }
-func (stubs) RecordHeldItems(context.Context, string, coreinventory.Inventory, ...map[string]string) ([]string, error) {
-	return nil, nil
-}
 
 type stubCatalog struct{}
 

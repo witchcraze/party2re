@@ -16,6 +16,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/shop"
+	"github.com/witchcraze/party2re/internal/testutil/collectiontest"
 	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
@@ -42,7 +43,7 @@ func newShopFixture(t *testing.T, money int) shopFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	econ.shop.SetCollectionRecorder(noCollection{})
+	econ.shop.SetCollectionRecorder(collectiontest.Nop{})
 	econ.shop.SetHelperProvider(noHelpers{})
 	ctx := context.Background()
 	char, err := database.CreateTestCharacterWithFunds(ctx, db, "Shop hero", money)

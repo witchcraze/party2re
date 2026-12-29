@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/shop"
+	"github.com/witchcraze/party2re/internal/testutil/collectiontest"
 	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 )
 
@@ -23,20 +23,7 @@ func (m *mockHelperProvider) GetActiveHelperItemIDs(_ context.Context, _ time.Ti
 	return m.activeIDs, m.err
 }
 
-type mockCollectionRecorder struct {
-	recorded []string
-}
-
-func (m *mockCollectionRecorder) RecordHeldItems(_ context.Context, _ string, inv coreinventory.Inventory, _ ...map[string]string) ([]string, error) {
-	var added []string
-	for _, held := range inv.Items {
-		added = append(added, held.DefinitionID)
-		m.recorded = append(m.recorded, held.DefinitionID)
-	}
-	return added, nil
-}
-
-func setupParityTest(t *testing.T) (*shop.Service, *characterRepoStub, *inventoryRepoStub, *depotRepoStub, *mockHelperProvider, *mockCollectionRecorder) {
+func setupParityTest(t *testing.T) (*shop.Service, *characterRepoStub, *inventoryRepoStub, *depotRepoStub, *mockHelperProvider, *collectiontest.Recorder) {
 	t.Helper()
 	w1 := item.Definition{ID: "weapon-01", Name: "Club", Price: 50, Slot: item.SlotMainHand}
 	w2 := item.Definition{ID: "weapon-02", Name: "Copper Sword", Price: 120, Slot: item.SlotMainHand}
@@ -57,7 +44,7 @@ func setupParityTest(t *testing.T) (*shop.Service, *characterRepoStub, *inventor
 	invRepo := newInventoryRepoStub()
 	depotRepo := newDepotRepoStub()
 	helperMock := &mockHelperProvider{}
-	recorderMock := &mockCollectionRecorder{}
+	recorderMock := &collectiontest.Recorder{}
 
 	svc, err := shop.NewService(
 		charRepo,
@@ -138,8 +125,8 @@ func TestPurchase_SlotOccupied_AutoTransferToDepot(t *testing.T) {
 	if res1.TotalPrice != 100 { // 50 * 2
 		t.Errorf("res1 TotalPrice = %d, want 100", res1.TotalPrice)
 	}
-	if len(recorder.recorded) != 1 || recorder.recorded[0] != "weapon-01" {
-		t.Errorf("expected weapon-01 to be recorded to collection, got %v", recorder.recorded)
+	if got := recorder.ItemIDs(); len(got) != 1 || got[0] != "weapon-01" {
+		t.Errorf("expected weapon-01 to be recorded to collection, got %v", got)
 	}
 
 	inv, _ := invRepo.FindByCharacterID(context.Background(), char.ID)

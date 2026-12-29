@@ -13,7 +13,6 @@ import (
 	"github.com/witchcraze/party2re/internal/chapel"
 	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	"github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/costume"
@@ -81,13 +80,6 @@ func newTestMiscServices(db *sql.DB, core *coreServices, soc *socServices, econ 
 	}
 	wireTradeHooks(econ, misc)
 	return misc, nil
-}
-
-// noCollection serves fixtures wired without the collection service.
-type noCollection struct{}
-
-func (noCollection) RecordHeldItems(context.Context, string, inventory.Inventory, ...map[string]string) ([]string, error) {
-	return nil, nil
 }
 
 // noHelpers serves fixtures wired without the helper service.

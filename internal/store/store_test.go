@@ -13,6 +13,7 @@ import (
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/store"
+	"github.com/witchcraze/party2re/internal/testutil/collectiontest"
 	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
@@ -1065,7 +1066,7 @@ func TestStoreService_TradeItem_HighJobLevel_ExceedsInitialCapacity(t *testing.T
 func TestStoreService_BuyAndTradeDoNotRecordCollection(t *testing.T) {
 	ctx := context.Background()
 	svc, _, _, depotRepo, _ := setupTestService(t)
-	collector := &mockCollectionRecorder{}
+	collector := &collectiontest.Recorder{}
 	svc.SetCollectionRecorder(collector)
 	if _, err := svc.BuildStore(ctx, "c1", "town1", "001"); err != nil {
 		t.Fatalf("BuildStore failed: %v", err)
@@ -1087,8 +1088,8 @@ func TestStoreService_BuyAndTradeDoNotRecordCollection(t *testing.T) {
 	if _, err := svc.TradeItem(ctx, "c2", barter.StoreID, barter.ID); err != nil {
 		t.Fatalf("TradeItem failed: %v", err)
 	}
-	if len(collector.calls) != 0 {
-		t.Fatalf("collection calls = %+v, want none", collector.calls)
+	if calls := collector.Records(); len(calls) != 0 {
+		t.Fatalf("collection calls = %+v, want none", calls)
 	}
 }
 
@@ -1105,7 +1106,7 @@ func TestStoreService_ListingCollectionDiscovery(t *testing.T) {
 		"item-071":  {ID: "item-071", Name: "天上の盾と兜", Price: 5000, Slot: coreitem.SlotOffHand},
 		"item-012":  {ID: "item-012", Name: "祈りの指輪", Price: 2000, Slot: coreitem.SlotAccessory},
 	}}
-	collector := &mockCollectionRecorder{catalog: catalog}
+	collector := &collectiontest.Recorder{Catalog: catalog}
 
 	c1, _ := corecharacter.NewWithOptions("Seller", "job-01", "m", nil)
 	c1.ID = "c1"
@@ -1157,12 +1158,13 @@ func TestStoreService_ListingCollectionDiscovery(t *testing.T) {
 	if want := []string{"どうのつるぎ", "天上の盾と兜"}; !slices.Equal(sale.Registered, want) {
 		t.Fatalf("registered = %v, want %v", sale.Registered, want)
 	}
-	if len(collector.calls) != 2 {
-		t.Fatalf("gold listing collection calls = %+v, want 2 held items", collector.calls)
+	calls := collector.Records()
+	if len(calls) != 2 {
+		t.Fatalf("gold listing collection calls = %+v, want 2 held items", calls)
 	}
-	if collector.calls[0] != (collectionRecordCall{CharacterID: "c1", ItemID: "weapon-02", ItemName: "どうのつるぎ", Category: "weapon"}) ||
-		collector.calls[1] != (collectionRecordCall{CharacterID: "c1", ItemID: "item-071", ItemName: "天上の盾と兜", Category: "item"}) {
-		t.Fatalf("unexpected gold listing collection calls: %+v", collector.calls)
+	if calls[0] != (collectiontest.Record{CharacterID: "c1", ItemID: "weapon-02", ItemName: "どうのつるぎ", Category: coreitem.CollectionWeapon}) ||
+		calls[1] != (collectiontest.Record{CharacterID: "c1", ItemID: "item-071", ItemName: "天上の盾と兜", Category: coreitem.CollectionItem}) {
+		t.Fatalf("unexpected gold listing collection calls: %+v", calls)
 	}
 
 	accInv, _ := coreinventory.New("c1")
@@ -1174,20 +1176,21 @@ func TestStoreService_ListingCollectionDiscovery(t *testing.T) {
 	}
 	invRepo.inventories["c1"] = accInv
 
-	collector.calls = nil
+	collector.Reset()
 	if _, err := svc.ListBarterItem(ctx, "c1", "dep_2", "やくそう"); err != nil {
 		t.Fatalf("ListBarterItem failed: %v", err)
 	}
-	if len(collector.calls) != 2 {
-		t.Fatalf("barter listing collection calls = %+v, want 2 held items", collector.calls)
+	calls = collector.Records()
+	if len(calls) != 2 {
+		t.Fatalf("barter listing collection calls = %+v, want 2 held items", calls)
 	}
-	if collector.calls[0] != (collectionRecordCall{CharacterID: "c1", ItemID: "weapon-02", ItemName: "どうのつるぎ", Category: "weapon"}) ||
-		collector.calls[1] != (collectionRecordCall{CharacterID: "c1", ItemID: "item-012", ItemName: "祈りの指輪", Category: "item"}) {
-		t.Fatalf("unexpected barter listing collection calls: %+v", collector.calls)
+	if calls[0] != (collectiontest.Record{CharacterID: "c1", ItemID: "weapon-02", ItemName: "どうのつるぎ", Category: coreitem.CollectionWeapon}) ||
+		calls[1] != (collectiontest.Record{CharacterID: "c1", ItemID: "item-012", ItemName: "祈りの指輪", Category: coreitem.CollectionItem}) {
+		t.Fatalf("unexpected barter listing collection calls: %+v", calls)
 	}
 
 	// 2. Empty hand records nothing
-	collector.calls = nil
+	collector.Reset()
 	emptyInv, _ := coreinventory.New("c1")
 	invRepo.inventories["c1"] = emptyInv
 	_ = depotRepo.Save(ctx, depot.Depot{
@@ -1198,13 +1201,13 @@ func TestStoreService_ListingCollectionDiscovery(t *testing.T) {
 	if _, err := svc.ListGoldItem(ctx, "c1", "dep_3", 500); err != nil {
 		t.Fatalf("ListGoldItem empty hand failed: %v", err)
 	}
-	if len(collector.calls) != 0 {
-		t.Fatalf("expected 0 calls for empty hand, got %+v", collector.calls)
+	if calls := collector.Records(); len(calls) != 0 {
+		t.Fatalf("expected 0 calls for empty hand, got %+v", calls)
 	}
 
 	// 3. Collection failure propagates
 	colErr := errors.New("store collection failure")
-	collector.err = colErr
+	collector.Err = colErr
 	invRepo.inventories["c1"] = heldInv
 	_ = depotRepo.Save(ctx, depot.Depot{
 		CharacterID: "c1",

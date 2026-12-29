@@ -17,6 +17,7 @@ import (
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/store"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/collectiontest"
 )
 
 type storeDeliveryFixture struct {
@@ -39,7 +40,7 @@ func newStoreDeliveryFixture(t *testing.T, barter bool) storeDeliveryFixture {
 	if err := f.econ.initStore(f.core, soc.guildRepo, valkeyClient, storeDelivery{soc.delivery}); err != nil {
 		t.Fatal(err)
 	}
-	f.econ.store.SetCollectionRecorder(noCollection{})
+	f.econ.store.SetCollectionRecorder(collectiontest.Nop{})
 	if err := f.sender.AddMoney(corecharacter.MaxMoney); err != nil {
 		t.Fatal(err)
 	}
@@ -223,7 +224,7 @@ func TestStoreDeliveryRollbackAndRetry_Integration(t *testing.T) {
 			if err := f.econ.initStore(f.core, f.soc.guildRepo, f.valkeyClient, bad); err != nil {
 				t.Fatal(err)
 			}
-			f.econ.store.SetCollectionRecorder(noCollection{})
+			f.econ.store.SetCollectionRecorder(collectiontest.Nop{})
 			before := f.snapshot(t)
 			if err := f.claim(context.Background()); !errors.Is(err, errNoticeAfterWrite) {
 				t.Fatalf("injected failure = %v", err)
@@ -234,7 +235,7 @@ func TestStoreDeliveryRollbackAndRetry_Integration(t *testing.T) {
 			if err := f.econ.initStore(f.core, f.soc.guildRepo, f.valkeyClient, good); err != nil {
 				t.Fatal(err)
 			}
-			f.econ.store.SetCollectionRecorder(noCollection{})
+			f.econ.store.SetCollectionRecorder(collectiontest.Nop{})
 			if err := f.claim(context.Background()); err != nil {
 				t.Fatal(err)
 			}

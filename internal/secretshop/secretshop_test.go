@@ -12,6 +12,7 @@ import (
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/secretshop"
+	"github.com/witchcraze/party2re/internal/testutil/collectiontest"
 	"github.com/witchcraze/party2re/internal/testutil/tradetest"
 )
 
@@ -112,31 +113,6 @@ type mockTxProvider struct{}
 
 func (m *mockTxProvider) RunInTx(ctx context.Context, fn func(ctx context.Context) error) error {
 	return fn(ctx)
-}
-
-type mockCollectionRecorder struct {
-	calls []recordedItem
-	err   error
-}
-
-type recordedItem struct {
-	CharacterID string
-	ItemID      string
-}
-
-func (m *mockCollectionRecorder) RecordHeldItems(_ context.Context, characterID string, inv coreinventory.Inventory, _ ...map[string]string) ([]string, error) {
-	if m.err != nil {
-		return nil, m.err
-	}
-	var added []string
-	for _, held := range inv.Items {
-		added = append(added, held.DefinitionID)
-		m.calls = append(m.calls, recordedItem{
-			CharacterID: characterID,
-			ItemID:      held.DefinitionID,
-		})
-	}
-	return added, nil
 }
 
 func setupTest(t *testing.T, opts ...secretshop.Option) (*secretshop.Service, *mockCharacterRepo, *mockInventoryRepo, *secretshop.Catalog) {
@@ -474,7 +450,7 @@ func TestPurchaseItemValidationErrors(t *testing.T) {
 }
 
 func TestPurchaseItem_RecordsCollectionDiscovery(t *testing.T) {
-	recorder := &mockCollectionRecorder{}
+	recorder := &collectiontest.Recorder{}
 	depotRepo := newMockDepotRepo()
 	svc, charRepo, _, _ := setupTest(t,
 		secretshop.WithDepotRepository(depotRepo),
@@ -497,10 +473,11 @@ func TestPurchaseItem_RecordsCollectionDiscovery(t *testing.T) {
 		t.Fatalf("registered = %v", res.Registered)
 	}
 
-	if len(recorder.calls) != 1 {
-		t.Fatalf("expected 1 collection record call, got %d", len(recorder.calls))
+	calls := recorder.Records()
+	if len(calls) != 1 {
+		t.Fatalf("expected 1 collection record call, got %d", len(calls))
 	}
-	record := recorder.calls[0]
+	record := calls[0]
 	if record.CharacterID != "char-high" {
 		t.Errorf("expected character ID char-high, got %s", record.CharacterID)
 	}
@@ -510,7 +487,7 @@ func TestPurchaseItem_RecordsCollectionDiscovery(t *testing.T) {
 }
 
 func TestPurchaseItem_DepotTransferDoesNotRecordCollection(t *testing.T) {
-	recorder := &mockCollectionRecorder{}
+	recorder := &collectiontest.Recorder{}
 	depotRepo := newMockDepotRepo()
 	svc, charRepo, _, _ := setupTest(t,
 		secretshop.WithDepotRepository(depotRepo),
@@ -526,8 +503,8 @@ func TestPurchaseItem_DepotTransferDoesNotRecordCollection(t *testing.T) {
 	if err != nil {
 		t.Fatalf("first purchase failed: %v", err)
 	}
-	if len(recorder.calls) != 1 {
-		t.Fatalf("expected 1 record after first purchase, got %d", len(recorder.calls))
+	if len(recorder.Records()) != 1 {
+		t.Fatalf("expected 1 record after first purchase, got %d", len(recorder.Records()))
 	}
 
 	// Buy second item -> transfers to depot, MUST NOT record collection (legacy parity)
@@ -538,15 +515,15 @@ func TestPurchaseItem_DepotTransferDoesNotRecordCollection(t *testing.T) {
 	if !res2.TransferredToDepot {
 		t.Fatal("expected second item to transfer to depot")
 	}
-	if len(recorder.calls) != 1 {
-		t.Fatalf("expected still 1 record after depot transfer, got %d", len(recorder.calls))
+	if len(recorder.Records()) != 1 {
+		t.Fatalf("expected still 1 record after depot transfer, got %d", len(recorder.Records()))
 	}
 }
 
 func TestPurchaseItem_CollectionRecorderErrorPropagated(t *testing.T) {
 	colErr := errors.New("collection repository failure")
-	recorder := &mockCollectionRecorder{
-		err: colErr,
+	recorder := &collectiontest.Recorder{
+		Err: colErr,
 	}
 	depotRepo := newMockDepotRepo()
 	svc, charRepo, _, _ := setupTest(t,
@@ -566,7 +543,7 @@ func TestPurchaseItem_CollectionRecorderErrorPropagated(t *testing.T) {
 }
 
 func TestService_SetCollectionRecorder(t *testing.T) {
-	recorder := &mockCollectionRecorder{}
+	recorder := &collectiontest.Recorder{}
 	depotRepo := newMockDepotRepo()
 	svc, charRepo, _, _ := setupTest(t, secretshop.WithDepotRepository(depotRepo))
 	svc.SetCollectionRecorder(recorder)
@@ -579,8 +556,8 @@ func TestService_SetCollectionRecorder(t *testing.T) {
 	if err != nil {
 		t.Fatalf("purchase failed: %v", err)
 	}
-	if len(recorder.calls) != 1 {
-		t.Fatalf("expected 1 record call after SetCollectionRecorder, got %d", len(recorder.calls))
+	if len(recorder.Records()) != 1 {
+		t.Fatalf("expected 1 record call after SetCollectionRecorder, got %d", len(recorder.Records()))
 	}
 }
 
@@ -597,7 +574,7 @@ func TestPurchaseItem_RecordsShieldAndAccessoryIDs(t *testing.T) {
 	charRepo := newMockCharacterRepo()
 	invRepo := newMockInventoryRepo()
 	depotRepo := newMockDepotRepo()
-	recorder := &mockCollectionRecorder{}
+	recorder := &collectiontest.Recorder{}
 
 	svc, err := secretshop.NewService(
 		charRepo,
@@ -624,7 +601,8 @@ func TestPurchaseItem_RecordsShieldAndAccessoryIDs(t *testing.T) {
 		if _, err := svc.PurchaseItem(ctx, tc.charID, tc.secretID); err != nil {
 			t.Fatalf("PurchaseItem(%s) failed: %v", tc.secretID, err)
 		}
-		last := recorder.calls[len(recorder.calls)-1]
+		calls := recorder.Records()
+		last := calls[len(calls)-1]
 		if last.ItemID != tc.wantID {
 			t.Errorf("recorded = %+v, want ItemID=%s", last, tc.wantID)
 		}
@@ -774,7 +752,7 @@ func TestService_HasItem(t *testing.T) {
 }
 
 func TestPurchaseItem_RegistersAllHeldItems(t *testing.T) {
-	recorder := &mockCollectionRecorder{}
+	recorder := &collectiontest.Recorder{}
 	depotRepo := newMockDepotRepo()
 	svc, charRepo, invRepo, _ := setupTest(t,
 		secretshop.WithDepotRepository(depotRepo),
@@ -810,10 +788,7 @@ func TestPurchaseItem_RegistersAllHeldItems(t *testing.T) {
 	if res.InventoryInstanceID == "" {
 		t.Fatal("expected non-empty InventoryInstanceID")
 	}
-	got := make([]string, 0, len(recorder.calls))
-	for _, c := range recorder.calls {
-		got = append(got, c.ItemID)
-	}
+	got := recorder.ItemIDs()
 	want := []string{"weapon-01", "item-010"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("recorded = %v, want %v", got, want)

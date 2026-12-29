@@ -99,7 +99,7 @@ func TestRunChestsAreEnemySideTargets(t *testing.T) {
 		t.Fatal("destroyed chest", b, r.Recipients[hero], before)
 	}
 	f.clock.add(3 * time.Second)
-	if _, err := f.command(t, runID, 0, "chest", "box-1"); !errors.Is(err, runhost.ErrNoUnopenedTreasure) || len(f.handItems(t, 0)) != 0 || len(log.of(hero)) != 0 {
+	if _, err := f.command(t, runID, 0, "chest", "box-1"); !errors.Is(err, runhost.ErrNoUnopenedTreasure) || len(f.handItems(t, 0)) != 0 || len(log.ItemIDsFor(hero)) != 0 {
 		t.Fatal("destroyed chest opened", err, f.handItems(t, 0))
 	}
 	f.rejects(t, runID, 0, "west", dungeon.ErrCombatActive)

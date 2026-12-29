@@ -13,6 +13,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
+	"github.com/witchcraze/party2re/internal/testutil/collectiontest"
 )
 
 type memoryDepotRepo struct {
@@ -183,28 +184,6 @@ func (c *memoryItemCatalog) FindByID(id string) (item.Definition, error) {
 		return item.Definition{}, errors.New("item not found")
 	}
 	return def, nil
-}
-
-type memoryCollectionRecorder struct {
-	mu       sync.Mutex
-	recorded []string
-	calls    []string
-	err      error
-}
-
-func (m *memoryCollectionRecorder) RecordHeldItems(_ context.Context, _ string, inv coreinventory.Inventory, _ ...map[string]string) ([]string, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.err != nil {
-		return nil, m.err
-	}
-	var added []string
-	for _, held := range inv.Items {
-		added = append(added, held.DefinitionID)
-		m.recorded = append(m.recorded, held.DefinitionID)
-		m.calls = append(m.calls, held.DefinitionID)
-	}
-	return added, nil
 }
 
 func TestCalculateCapacity(t *testing.T) {
@@ -485,7 +464,7 @@ func TestDepositAndWithdrawItem(t *testing.T) {
 	charRepo := newMemoryCharRepo()
 	invRepo := newMemoryInvRepo()
 	catalog := newMemoryItemCatalog()
-	collector := &memoryCollectionRecorder{}
+	collector := &collectiontest.Recorder{}
 
 	char, _ := corecharacter.NewWithOptions("ItemColl", "job-01", "m", nil)
 	charRepo.characters[char.ID] = char
@@ -528,8 +507,8 @@ func TestDepositAndWithdrawItem(t *testing.T) {
 	}
 
 	// Verify collection was recorded on withdrawal
-	if len(collector.recorded) != 1 || collector.recorded[0] != "item-001" || !slices.Equal(dep.Registered, collector.recorded) {
-		t.Errorf("expected item-001 recorded in collection, got %v", collector.recorded)
+	if got := collector.ItemIDs(); !slices.Equal(got, []string{"item-001"}) || !slices.Equal(dep.Registered, got) {
+		t.Errorf("expected item-001 recorded in collection, got %v", got)
 	}
 
 	// Redeposit the withdrawn unit, then withdraw the remaining 3 units one by one
@@ -565,7 +544,7 @@ func TestWithdrawItem_PropagatesCollectionError(t *testing.T) {
 	invRepo := newMemoryInvRepo()
 	catalog := newMemoryItemCatalog()
 	colErr := errors.New("depot collection failure")
-	collector := &memoryCollectionRecorder{err: colErr}
+	collector := &collectiontest.Recorder{Err: colErr}
 
 	char, _ := corecharacter.NewWithOptions("ItemColl", "job-01", "m", nil)
 	charRepo.characters[char.ID] = char
@@ -1073,7 +1052,7 @@ func TestWithdrawItem_RecordsItemID(t *testing.T) {
 	depotRepo := newMemoryDepotRepo()
 	charRepo := newMemoryCharRepo()
 	invRepo := newMemoryInvRepo()
-	collector := &memoryCollectionRecorder{}
+	collector := &collectiontest.Recorder{}
 
 	service, err := newDepotTestService(
 		depotRepo, charRepo, invRepo,
@@ -1110,7 +1089,8 @@ func TestWithdrawItem_RecordsItemID(t *testing.T) {
 		if _, _, err := service.WithdrawItem(ctx, tc.charID, inst.ID); err != nil {
 			t.Fatalf("WithdrawItem(%s) failed: %v", tc.itemID, err)
 		}
-		last := collector.calls[len(collector.calls)-1]
+		ids := collector.ItemIDs()
+		last := ids[len(ids)-1]
 		if last != tc.itemID {
 			t.Errorf("recorded %s, want %s", last, tc.itemID)
 		}
@@ -1126,7 +1106,7 @@ func TestWithdrawItem_RegistersAllHeldItems(t *testing.T) {
 	depotRepo := newMemoryDepotRepo()
 	charRepo := newMemoryCharRepo()
 	invRepo := newMemoryInvRepo()
-	collector := &memoryCollectionRecorder{}
+	collector := &collectiontest.Recorder{}
 
 	service, err := newDepotTestService(
 		depotRepo, charRepo, invRepo,
@@ -1166,8 +1146,8 @@ func TestWithdrawItem_RegistersAllHeldItems(t *testing.T) {
 		t.Fatalf("WithdrawItem failed: %v", err)
 	}
 	want := []string{"item-001", "weapon-01"}
-	if !slices.Equal(collector.calls, want) {
-		t.Fatalf("recorded = %v, want %v", collector.calls, want)
+	if got := collector.ItemIDs(); !slices.Equal(got, want) {
+		t.Fatalf("recorded = %v, want %v", got, want)
 	}
 }
 
@@ -1180,7 +1160,7 @@ func TestWithdrawItem_GoldCollectionRegistersNothing(t *testing.T) {
 	depotRepo := newMemoryDepotRepo()
 	charRepo := newMemoryCharRepo()
 	invRepo := newMemoryInvRepo()
-	collector := &memoryCollectionRecorder{}
+	collector := &collectiontest.Recorder{}
 
 	service, err := newDepotTestService(
 		depotRepo, charRepo, invRepo,
@@ -1219,7 +1199,7 @@ func TestWithdrawItem_GoldCollectionRegistersNothing(t *testing.T) {
 	if len(collected) != 1 {
 		t.Fatalf("collected = %+v, want 1 remittance", collected)
 	}
-	if len(collector.calls) != 0 {
-		t.Fatalf("gold-only withdrawal must register nothing, got %v", collector.calls)
+	if got := collector.ItemIDs(); len(got) != 0 {
+		t.Fatalf("gold-only withdrawal must register nothing, got %v", got)
 	}
 }
