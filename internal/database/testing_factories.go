@@ -103,8 +103,8 @@ func CreateTestCharacter(ctx context.Context, db *sql.DB, name string) (corechar
 }
 
 // CreateTestCharacterWithFunds creates and persists a character with specified initial funds.
-// Automatically ensures the name adheres to the <= 8 char constraint.
-// If the sanitized label is taken, retries with a fresh eight-character name.
+// The character's name is unique and keeps only the first two characters of name: inserting a name again right after its
+// character was deleted leaves shared locks on uq_characters_name that deadlock concurrent inserts.
 func CreateTestCharacterWithFunds(ctx context.Context, db *sql.DB, name string, money int) (corecharacter.Character, error) { //lint:ignore production-deadcode shared database setup for external test packages
 	repo, err := NewCharacterRepository(db)
 	if err != nil {
@@ -116,8 +116,8 @@ func CreateTestCharacterWithFunds(ctx context.Context, db *sql.DB, name string, 
 		if err != nil {
 			return err
 		}
-		safeName := sanitizeTestName(name, corecharacter.MaxNameLength, "Char")
-		char, err = corecharacter.NewWithOptions(safeName, "job-01", "m", nil)
+		uniqueName := sanitizeTestName(name, 2, "Ch") + id.New()[:corecharacter.MaxNameLength-2]
+		char, err = corecharacter.NewWithOptions(uniqueName, "job-01", "m", nil)
 		if err != nil {
 			return err
 		}
@@ -148,13 +148,12 @@ func CreateTestGuildWithLeader(ctx context.Context, db *sql.DB, guildName string
 		return guild.Guild{}, corecharacter.Character{}, err
 	}
 	safeGuildName := sanitizeTestName(guildName, guild.MaxNameLength, "Gld")
-	leaderName := sanitizeTestName(safeGuildName+"_Ldr", corecharacter.MaxNameLength, "Ldr")
 
 	var createdGuild guild.Guild
 	var leaderChar corecharacter.Character
 	err = RunInTx(ctx, db, func(txCtx context.Context) error {
 		var err error
-		leaderChar, err = CreateTestCharacterWithFunds(txCtx, db, leaderName, leaderMoney)
+		leaderChar, err = CreateTestCharacterWithFunds(txCtx, db, safeGuildName, leaderMoney)
 		if err != nil {
 			return err
 		}

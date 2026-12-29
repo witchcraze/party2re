@@ -596,7 +596,8 @@ func (a *scenarioApp) enter(token, characterID string, observed scenarioContext,
 func TestRegistrationValidationPrecedesConflicts(t *testing.T) {
 	t.Parallel()
 	a := newIsolatedScenarioApp(t)
-	if _, err := database.CreateTestCharacter(t.Context(), a.db, "Taken"); err != nil {
+	taken, err := database.CreateTestCharacter(t.Context(), a.db, "Taken")
+	if err != nil {
 		t.Fatal(err)
 	}
 	check := func(name, conflict string) {
@@ -623,7 +624,7 @@ func TestRegistrationValidationPrecedesConflicts(t *testing.T) {
 			t.Fatalf("%s: got %q, want %s", name, response.Error.Code, conflict)
 		}
 	}
-	check("Taken", "NAME_TAKEN")
+	check(taken.Name, "NAME_TAKEN")
 	a.maxPlayers = 1
 	a.restart()
 	check("New", "REGISTRATION_LIMIT_REACHED")

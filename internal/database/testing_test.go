@@ -106,13 +106,12 @@ func TestDatabaseTestEntityFactories(t *testing.T) {
 	parentT := t
 	var charID string
 	t.Run("CreateTestCharacterWithFunds", func(t *testing.T) {
-		name := id.New()[:8]
-		c, err := CreateTestCharacterWithFunds(ctx, db, name, 7777)
+		c, err := CreateTestCharacterWithFunds(ctx, db, "Funds", 7777)
 		if err != nil {
 			t.Fatalf("CreateTestCharacterWithFunds error: %v", err)
 		}
 		RegisterCharacterCleanup(parentT, db, c)
-		if c.ID == "" || c.Money != 7777 || c.Name != name {
+		if c.ID == "" || c.Money != 7777 {
 			t.Errorf("unexpected character attributes: %+v", c)
 		}
 		charID = c.ID
