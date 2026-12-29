@@ -398,6 +398,15 @@ test("the public monster book sorts every entry by any column, also by keyboard,
   await expect(bodyRows).toHaveCount(30);
   await expect(firstRow().first()).toHaveText("55");
 
+  // Switching language keeps the active sort and page size without refetching.
+  await page.getByRole("button", { name: "日本語" }).click();
+  await expect(heading("強さ")).toHaveAttribute("aria-sort", "descending");
+  await expect(content.getByLabel("1ページの表示数")).toHaveValue("30");
+  await expect(bodyRows).toHaveCount(30);
+  await expect(firstRow().first()).toHaveText("55");
+  await page.getByRole("button", { name: "English" }).click();
+  await expect(heading("Strength")).toHaveAttribute("aria-sort", "descending");
+
   await sizeSelect.selectOption("100");
   await expect(bodyRows).toHaveCount(55);
   await expect(prev).toBeHidden();

@@ -18,6 +18,15 @@ const bookPageSizes = [30, 50, 100];
 const monsterNumber = (e: MonsterEntry) => Number(/^monster-(\d+)/.exec(e.monster_id)?.[1] ?? 0);
 const monsterDate = (e: MonsterEntry) => Date.parse(e.first_defeated_at) || 0;
 const defaultBookState = (): MonsterBookState => ({ column: 0, descending: false, size: 50, page: 0 });
+const bookStates = new WeakMap<object, MonsterBookState>();
+
+function bookStateFor(entries: object): MonsterBookState {
+  const existing = bookStates.get(entries);
+  if (existing) return existing;
+  const created = defaultBookState();
+  bookStates.set(entries, created);
+  return created;
+}
 
 const monsterColumns: [
   label: MessageKey,
@@ -197,7 +206,7 @@ export const collection: SceneView<Home<"home_collection">> = {
 export function monsterTable(
   { entries, progress }: Pick<Schemas["HomeMonsterBookSceneData"], "entries" | "progress">,
   language: Language,
-  state: MonsterBookState = defaultBookState(),
+  state: MonsterBookState = bookStateFor(entries),
 ): HTMLElement {
   const wrap = element("div");
   const size = element("select");

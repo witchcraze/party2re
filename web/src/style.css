@@ -295,7 +295,7 @@
     color: var(--ink-soft);
   }
 
-  th :is(a, button) {
+  th[scope="col"] :is(a, button) {
     display: inline-flex;
     align-items: center;
     min-width: var(--tap);
@@ -303,7 +303,7 @@
     color: inherit;
   }
 
-  th button {
+  th[scope="col"] button {
     padding: 0;
     border: 0;
     background: none;
