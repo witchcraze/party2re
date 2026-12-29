@@ -7,6 +7,7 @@ import { followLog, initLog, renderLog, resetLog } from "./log";
 import { characterItem, playerText, whoButton } from "./presence";
 import { viewOf, type Entry, type SceneView } from "./scenes";
 import { byKind } from "./scenes/moves";
+import { keepRoles } from "./scenes/records";
 import { offeredActionOf, resultLines, type Outcome } from "./scenes/run";
 import { tokenIssued } from "./tokens";
 
@@ -526,6 +527,8 @@ export function initPlay(onRender: () => void, onSessionEnded: () => void): void
     const all = [...byId("candidates").children] as HTMLElement[];
     (step ? all[all.indexOf(document.activeElement as HTMLElement) + step] ?? (step < 0 ? box() : undefined) : box())?.focus();
   });
+  // A list's headings stay in sight right below the names, which take one line or more.
+  new ResizeObserver(() => byId("commands").style.setProperty("--names", `${byId("names").offsetHeight}px`)).observe(byId("names"));
   // Phones that lay the keyboard over the page report it only here.
   visualViewport?.addEventListener("resize", () => document.documentElement.style.setProperty("--view", `${visualViewport!.height}px`));
   const refresh = byId<HTMLSelectElement>("play-refresh");
@@ -1103,7 +1106,8 @@ function goodsTable(one: Action, many: Action | undefined, columns: NonNullable<
   const table = element("table");
   const heads: MessageKey[] = ["record.item", ...(priced ? ["record.price" as const] : []), ...(columns?.(rows[0]!.row).map(([term]) => term) ?? []), ...(batch ? ["play.several" as const] : [])];
   const head = element("tr");
-  head.append(...heads.map((term) => Object.assign(element("th", t(language, term)), { scope: "col" })));
+  const end = heads.length - Number(Boolean(batch)); // between the name and the inputs stand numbers
+  head.append(...heads.map((term, i) => Object.assign(element("th", t(language, term)), { scope: "col", className: i > 0 && i < end ? "number" : "" })));
   const top = element("thead");
   top.append(head);
   const body = element("tbody");
@@ -1119,6 +1123,7 @@ function goodsTable(one: Action, many: Action | undefined, columns: NonNullable<
     }),
   );
   table.append(element("caption", actionLabel(input ? one : many!)), top, body);
+  keepRoles(table);
   if (!batch) return table;
   const form = element("form");
   form.className = "action goods";
@@ -1284,7 +1289,7 @@ function renderScene(scene: Context["scene"]): void {
     const own = tabs.filter((tab) => tab.key !== "move" && tab.key !== "more");
     const move = tabs.find((tab) => tab.key === "move" && tab.nodes.length);
     const idle = !own.length && !details.length && !pager.length && !facts.length;
-    const start = view.first?.[0] === "scene_enter" && move ? move : own.find((tab) => tab.nodes.length);
+    const start = view.first?.length === 0 ? undefined : view.first?.[0] === "scene_enter" && move ? move : own.find((tab) => tab.nodes.length);
     open = (start ?? (idle ? move ?? tabs.find((tab) => tab.nodes.length) : undefined))?.key;
   }
   show(open);

@@ -188,7 +188,7 @@ test.describe("Guilds, contest and stores", () => {
   test("an empty contest says so and asks for nothing", async ({ page }) => {
     const vote = offer("contest_vote", "とうひょう", { entry_id: id }, ["entry_id"]);
     await play(page, scene("facility", "contest", { ...hall, active_round: null, active_entries: null, photos: [], entry_count: 0, is_postponed: false }, vote));
-    await expect(page.locator("#scene-details p")).toHaveText(["None yet.", "No screenshots yet."]);
+    await expect(page.locator("#scene-details p")).toHaveText(["None yet.", "None yet."]);
     await expect(page.locator("#actions").locator("p, button")).toHaveCount(0);
   });
 
@@ -237,7 +237,7 @@ test.describe("Guilds, contest and stores", () => {
   test("the Japanese view keeps the original's marks", async ({ page }) => {
     await play(page, scene("facility", "contest", hall), { [contextKey]: { status: 200, json: scene("subject", "town1", inside(false), trade) } });
     await speakIn(page, "日本語");
-    await expect(page.locator("#actions p")).toHaveText("第3回フォトコンテスト【投票終了日 12/20 09:05】 / 応募数が足りないため、開催を延期しています。");
+    await expect(page.locator("#actions p")).toHaveText("第3回フォトコンテスト【投票は12/20 09:05まで】 / 応募数が足りないため、開催を延期しています。");
     await expect(page.locator("#scene-details h5")).toHaveText(["作品No.1『ゆうやけ』", "1枚目", "2枚目"]);
     await page.locator("#play-reload").click();
     await expect(page.locator("#actions button")).toHaveText(["こんぼう 求：せいすい No.2"]);

@@ -101,6 +101,20 @@ One 更新 replaces the separate reload and refresh; it sends `presence_refresh`
 offered and only reads otherwise. Entering play is part of signing in and is
 not offered while playing.
 
+## Lists and records
+
+The width of the commands' region, not of the window, decides how a list is drawn: on a PC
+that region is as narrow as a phone.
+
+- Rows of few short values stay a table at every width.
+- Rows with long words or many values become blocks where they do not fit side by side; each
+  value then shows its heading.
+- Only a table of a dozen values to compare, such as the Monster Book, moves sideways, in its
+  own frame. Its names and headings stay and its cut edge is shaded.
+
+The command names and a table's headings stay in sight while a list scrolls. Numbers, prices
+and dates are never broken. An empty list says so in the same words everywhere.
+
 ## HTML
 
 - One `h1` names the site, one `h2` the page or place, `h3` the parts inside it. Regions are
@@ -151,7 +165,6 @@ remain text, as in `party2/lib/_battle.cgi:429–440`.
 ## Devices and accessibility
 
 - The client works from 320px wide and at 200% zoom without scrolling the page sideways.
-  A wide table scrolls inside its own frame.
 - Pressable things are at least 44px in both directions, except links inside text.
 - WCAG 2.2 AA is the target. Colour never carries a meaning alone.
 - Input text is at least 16px, so phones do not zoom into it. The screen follows the visible

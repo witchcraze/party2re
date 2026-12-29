@@ -53,6 +53,11 @@
     --log-least: 4.5rem;
     --low: 5rem; /* a region that gives way on a low screen */
 
+    /* Fades the end of a table that can be moved sideways, until its end is reached. */
+    --more:
+      linear-gradient(to left, var(--panel) 50%, transparent) right / 3rem 100% no-repeat local,
+      linear-gradient(to left, var(--line), transparent) right / 1rem 100% no-repeat scroll;
+
     --edge: 1px solid var(--line);
     --edge-soft: 1px solid var(--line-soft);
     --focus: 3px solid var(--accent);
@@ -323,6 +328,7 @@
   .number {
     text-align: end;
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
 
   /* A wide table moves inside its own frame. */
@@ -572,12 +578,16 @@
     max-width: none;
   }
 
-  .goods :is(th, td) {
+  .panel .goods :is(th, td) {
     padding: 0 var(--s2) 0 0;
   }
 
   .goods :is(thead th, .number) {
     white-space: nowrap;
+  }
+
+  .goods thead th {
+    font-size: var(--text-small);
   }
 
   .goods input[type="number"] {
@@ -842,6 +852,125 @@
     overflow-y: auto;
   }
 
+  /* Its size tells its tables what fits, and what is only read aloud scrolls with it. */
+  .panel {
+    position: relative;
+    padding-top: 0;
+    container-type: size;
+    scroll-padding-top: var(--names, 0);
+  }
+
+  .panel :is(th, td) {
+    padding-inline: var(--s2);
+  }
+
+  .panel :is(th, td):first-child {
+    padding-inline-start: 0;
+  }
+
+  .panel thead th {
+    position: sticky;
+    top: var(--names, 0);
+    z-index: 1;
+    white-space: nowrap;
+  }
+
+  /* Only the widest tables move in a frame of their own, where they also scroll up and down under their headings. */
+  .panel .scroll:not(.wide) {
+    overflow: visible;
+  }
+
+  .panel .wide {
+    max-height: calc(100cqh - var(--names, 0px));
+    background: var(--more);
+    overflow: auto;
+  }
+
+  .panel .wide thead th {
+    top: 0;
+  }
+
+  /* The name stays while its values pass. */
+  .panel .wide :is(th, td):nth-child(2) {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--panel);
+  }
+
+  .panel .wide th:nth-child(2) {
+    z-index: 2;
+  }
+
+  @container (width < 18rem) {
+    .panel :is(th, td) {
+      padding-inline: var(--s1);
+    }
+  }
+
+  /* Each thing for sale over its values, which keep their columns. */
+  @container (width < 19rem) {
+    .goods :is(table, caption, thead, tbody) {
+      display: block;
+    }
+
+    .goods tr {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      align-items: center;
+    }
+
+    .goods :is(th, td) {
+      border: 0;
+    }
+
+    .goods tr > :first-child {
+      grid-column: 1 / -1;
+    }
+
+    .goods thead {
+      position: sticky;
+      top: var(--names, 0);
+      z-index: 1;
+      border-bottom: var(--edge);
+    }
+  }
+
+  @container (width < 22rem) {
+    .stack :is(table, caption, thead, tbody, td) {
+      display: block;
+    }
+
+    /* Still read aloud. */
+    .stack thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    .stack tbody > tr {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 var(--s3);
+      padding: var(--s2) 0;
+      border-bottom: var(--edge-soft);
+    }
+
+    .stack td {
+      padding: 0;
+      border: 0;
+      text-align: start;
+    }
+
+    .stack td[data-label]::before {
+      content: attr(data-label) " " / "";
+      color: var(--ink-soft);
+      font-size: var(--text-small);
+    }
+  }
+
   .menu {
     grid-row: place / panel;
   }
@@ -871,9 +1000,13 @@
   .names {
     display: flex;
     gap: var(--s2);
+    position: sticky;
+    top: 0;
+    z-index: 3;
     margin-bottom: var(--s2);
-    padding-bottom: var(--s2);
+    padding: var(--s2) 0;
     border-bottom: var(--edge-soft);
+    background: var(--panel);
   }
 
   .names > div {
@@ -1004,6 +1137,14 @@
 
     .place > :not(h3, button) {
       display: none;
+    }
+
+    .names {
+      position: static;
+    }
+
+    .panel {
+      --names: 0px !important;
     }
 
     .play.choosing {
