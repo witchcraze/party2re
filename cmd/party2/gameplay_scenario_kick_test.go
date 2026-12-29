@@ -56,14 +56,9 @@ func TestGameplayScenario_RoundZeroRunKick(t *testing.T) {
 	if wait := time.UnixMilli(a.actionWaitDeadline(member)); time.Until(wait) <= time.Minute {
 		t.Fatalf("kicked member wait ends at %v", wait)
 	}
-	// The started lobby the member had selected is gone; going back lands in the quest place.
-	if stale := a.runContext(memberToken, member); stale.Scene.Kind != "selection_unavailable" || stale.Scene.Data.Run != nil {
-		t.Fatalf("kicked member scene: %+v", stale.Scene)
-	}
-	a.elapseActionWait(member)
-	a.command(memberToken, member, "scene_back", map[string]any{}, http.StatusOK)
+	// The member lands in the quest place itself, not in the started lobby chosen there (_skill.cgi:814).
 	back := a.runContext(memberToken, member)
-	if back.Scene.Data.Run != nil || !slices.ContainsFunc(back.Scene.PlaceLog, func(row struct {
+	if back.Scene.Kind != "facility" || back.Scene.Data.Run != nil || !slices.ContainsFunc(back.Scene.PlaceLog, func(row struct {
 		Name string `json:"name"`
 		Text string `json:"text"`
 	}) bool {
@@ -249,8 +244,6 @@ func TestGameplayScenario_RoundZeroRunKickOverlappingReplay(t *testing.T) {
 		t.Fatalf("run_receipts count = %d, want 1", receiptCount)
 	}
 
-	a.elapseActionWait(member)
-	a.command(memberToken, member, "scene_back", map[string]any{}, http.StatusOK)
 	back := a.runContext(memberToken, member)
 	notices := 0
 	for _, row := range back.Scene.PlaceLog {

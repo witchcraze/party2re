@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -266,6 +267,39 @@ func TestCasinoGatewayRoomGame(t *testing.T) {
 	post("casino_room_leave", `{"room_id":"`+room+`"}`, 200)
 	if ids, data := offered(); data != nil || !slices.Contains(ids, "casino_room_create") || f.char.Tired != 1 {
 		t.Fatalf("left room: %v %+v tired=%d", ids, data, f.char.Tired)
+	}
+}
+
+// ＠にげる leads a participant and a visitor alike back to the lobby
+// (_casino.cgi:193–194), and so does a watched room that closes.
+func TestCasinoGatewayLeavingAChosenRoomReturnsToTheLobby(t *testing.T) {
+	for _, tc := range []struct {
+		entry  string
+		closes bool
+	}{{"casino_room_join", false}, {"casino_room_spectate", false}, {"casino_room_spectate", true}} {
+		t.Run(fmt.Sprintf("%s closes=%t", tc.entry, tc.closes), func(t *testing.T) {
+			f := newCasinoSceneFixture(t)
+			f.room("room", casino.GameTypeIndian, false)
+			router := f.router()
+			post := func(body string) {
+				t.Helper()
+				if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", body, nil); status != 200 {
+					t.Fatalf("%s: %d %s", body, status, raw["error"])
+				}
+			}
+			post(`{"action":"scene_select","params":{"target_kind":"room","target_id":"room"}}`)
+			post(`{"action":"` + tc.entry + `","params":{"room_id":"room","password":"secret"}}`)
+			if tc.closes {
+				if _, err := f.service.LeaveRoom(context.Background(), "room", "peer-room"); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				post(`{"action":"casino_room_leave","params":{"room_id":"room"}}`)
+			}
+			if _, observed := navigationGET(t, router); observed.Scene.Kind != "facility" || observed.Scene.LocationID != "casino" || observed.Scene.Subject != nil {
+				t.Fatalf("left to %s %s %+v", observed.Scene.Kind, observed.Scene.LocationID, observed.Scene.Subject)
+			}
+		})
 	}
 }
 

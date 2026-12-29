@@ -43,8 +43,12 @@ func TestCasinoConfirmedCommandsSurviveFailedObservation(t *testing.T) {
 				t.Fatal("failed GET hid error or replayed command")
 			}
 			f.reads.viewErr, f.accounts.err = nil, nil
+			writes := 0
+			if command == "casino_room_join" {
+				writes = 1 // the entry itself returns the selection to the lobby
+			}
 			status, observed := navigationGET(t, router)
-			if status != 200 || f.reads.mutation != 1 || f.store.writes != 0 {
+			if status != 200 || f.reads.mutation != 1 || f.store.writes != writes {
 				t.Fatalf("GET recovery: %d %+v", status, observed)
 			}
 			if command == "casino_room_leave" {

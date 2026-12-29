@@ -36,3 +36,15 @@ func (s *Service) departPlace(ctx context.Context, actorID string) {
 		slog.WarnContext(ctx, "place member not removed", slog.String("character_id", actorID), slog.String("error", err.Error()))
 	}
 }
+
+// deselect drops the room an actor chose and entered, so ＠にげる leads back to
+// the list it came from (_casino.cgi:193–194, _battle.cgi:1184–1186). The entry
+// committed, so a failure is logged and leaves the room chosen.
+func (s *Service) deselect(ctx context.Context, actorID string, n *NavigationObservation) {
+	if n == nil || n.Selection.Subject == (Subject{}) {
+		return
+	}
+	if err := s.navigation.Save(ctx, actorID, Selection{Destination: n.Selection.Destination}); err != nil {
+		slog.WarnContext(ctx, "entered room not deselected", slog.String("character_id", actorID), slog.String("error", err.Error()))
+	}
+}

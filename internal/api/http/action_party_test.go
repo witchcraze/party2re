@@ -442,6 +442,17 @@ func (r *gatewayJoinFaultRepo) GetActivePartyByCharacter(ctx context.Context, ch
 	return r.Repository.GetActivePartyByCharacter(ctx, characterID)
 }
 
+type selectionsByActor map[string]playercontext.Selection
+
+func (s selectionsByActor) Load(_ context.Context, actor string) (playercontext.Selection, error) {
+	return s[actor], nil
+}
+
+func (s selectionsByActor) Save(_ context.Context, actor string, n playercontext.Selection) error {
+	s[actor] = n
+	return nil
+}
+
 func TestPartyJoinPreservesAppliedMembershipWhenRosterRefreshFails(t *testing.T) {
 	ctx := context.Background()
 	f := &multiPartyGatewayFixture{
@@ -467,11 +478,9 @@ func TestPartyJoinPreservesAppliedMembershipWhenRosterRefreshFails(t *testing.T)
 	}
 
 	waits := timertest.NewMemoryService()
-	nav := &gatewayNavigationStore{
-		selection: playercontext.Selection{
-			Destination: "quest",
-			Subject:     playercontext.Subject{Kind: "party", ID: created.Party.ID},
-		},
+	nav := selectionsByActor{}
+	for _, actor := range []string{"ally", "other", "rejected"} {
+		nav[actor] = playercontext.Selection{Destination: "quest", Subject: playercontext.Subject{Kind: "party", ID: created.Party.ID}}
 	}
 	pc := contexttest.NewService(f, waits,
 		playercontext.WithActionWait(waits, playercontext.DefaultActionWait),
@@ -611,6 +620,17 @@ func TestPartyJoinPreservesAppliedMembershipWhenRosterRefreshFails(t *testing.T)
 	}
 	if _, _, err := baseRepo.GetActivePartyByCharacter(ctx, "rejected"); !errors.Is(err, party.ErrNotFound) {
 		t.Fatalf("failed AddMember left reverse lookup: %v", err)
+	}
+
+	// 4. ＠にげる leads a joiner back to the quest list, not to the party chosen there (_battle.cgi:1184–1186).
+	if _, err := partySvc.LeaveParty(ctx, created.Party.ID, "ally"); err != nil {
+		t.Fatal(err)
+	}
+	if left, err := pc.Query(ctx, "ally", "p-ally"); err != nil || left.Navigation.Selection != (playercontext.Selection{Destination: "quest"}) {
+		t.Fatalf("left to %+v err=%v", left.Navigation, err)
+	}
+	if nav["rejected"].Subject.ID != created.Party.ID {
+		t.Fatalf("a refused join dropped the chosen party: %+v", nav["rejected"])
 	}
 }
 
