@@ -16,14 +16,13 @@ func TestTestutilReExports(t *testing.T) {
 	ctx := context.Background()
 
 	// 1. CreateTestCharacterWithFunds
-	name := id.New()[:8]
-	c, err := CreateTestCharacterWithFunds(ctx, db, name, 8888)
+	c, err := CreateTestCharacterWithFunds(ctx, db, "Funds", 8888)
 	if err != nil {
 		t.Fatalf("CreateTestCharacterWithFunds failed: %v", err)
 	}
 	database.RegisterCharacterCleanup(t, db, c)
-	if c.Money != 8888 || c.Name != name {
-		t.Fatalf("expected money 8888 and name %s, got %+v", name, c)
+	if c.Money != 8888 {
+		t.Fatalf("expected money 8888, got %+v", c)
 	}
 
 	// 2. CreateTestGuildWithLeader

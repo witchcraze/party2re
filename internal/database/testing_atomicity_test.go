@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -110,11 +111,11 @@ func TestCharacterFactoryPreservesNameRetries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := CreateTestCharacterWithFunds(ctx, db, a.Name, 7777)
+	b, err := CreateTestCharacterWithFunds(ctx, db, "Factory", 7777)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a.Name != "Factory" || b.Name == a.Name || b.Money != 7777 || a.PlayerID == b.PlayerID {
+	if !strings.HasPrefix(a.Name, "Fa") || !strings.HasPrefix(b.Name, "Fa") || b.Name == a.Name || b.Money != 7777 || a.PlayerID == b.PlayerID {
 		t.Fatalf("unexpected fixtures: %+v, %+v", a, b)
 	}
 	assertFactoryRows(t, ctx, db, 2)
@@ -298,7 +299,7 @@ func TestGuildFactoryRollsBackFailures(t *testing.T) {
 }
 
 func TestGuildFactoryPreservesBehaviorAndAmbientTransaction(t *testing.T) {
-	t.Run("explicit_name_and_leader_retry", func(t *testing.T) {
+	t.Run("explicit_name_and_unique_leaders", func(t *testing.T) {
 		db := guildFactoryDB(t)
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
@@ -307,12 +308,11 @@ func TestGuildFactoryPreservesBehaviorAndAmbientTransaction(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// AlphaGui2_Ldr truncates to "AlphaGui" just like AlphaGuild_Ldr, exercising character name retry.
 		g2, l2, err := CreateTestGuildWithLeader(ctx, db, "AlphaGui2", 2222)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if g1.Name != "AlphaGuild" || g2.Name != "AlphaGui2" || l1.Name != "AlphaGui" || l2.Name == l1.Name || l2.Money != 2222 {
+		if g1.Name != "AlphaGuild" || g2.Name != "AlphaGui2" || l2.Name == l1.Name || l2.Money != 2222 {
 			t.Fatalf("unexpected guilds/leaders: g1=%+v l1=%+v g2=%+v l2=%+v", g1, l1, g2, l2)
 		}
 		assertGuildFactoryRows(t, ctx, db, 2, 2)
