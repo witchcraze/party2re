@@ -1,6 +1,6 @@
 // The core loop through the served client against a real server: no stubs, so the client must accept what the server sends.
 import { expect, test, type Page } from "@playwright/test";
-import { inForm, logOut, openName } from "../tests/support";
+import { logOut, move, openName } from "../tests/support";
 
 const name = `b${Math.random().toString(36).slice(2, 9)}`;
 const password = "browser-smoke-password";
@@ -10,7 +10,6 @@ async function ready(page: Page): Promise<void> {
   await expect(page.locator("#play-reload")).toBeEnabled();
   await expect(page.locator("#timers li").first()).toHaveText("Ready for the next action.");
 }
-const options = (page: Page, input: string) => page.locator(`#actions select[name=${input}] option`).allTextContents();
 
 async function goTo(page: Page, facility: string): Promise<void> {
   await ready(page);
@@ -91,19 +90,17 @@ test("a new player registers, shops, fights a solo Adventure either way and logs
   let rounds = 0;
   await ready(page);
   for (;;) {
-    const operations = await options(page, "operation");
-    const foes = (await options(page, "target_id")).filter((target) => target && target !== name);
-    if (rounds > 0 && !(operations.includes("こうげき") && foes.length)) break;
+    const attacks = await page.getByRole("group", { name: "Act" }).getByRole("button", { name: "こうげき", exact: true }).count();
+    const foes = await page.locator("#foes .who[data-kind=foe] > bdi").allTextContents();
+    if (rounds > 0 && !(attacks && foes.length)) break;
     expect(rounds++, "the first battle should be decided within 40 actions").toBeLessThan(40);
-    const attack = operations.includes("こうげき") && foes.length > 0;
-    if (attack) {
-      await page.locator("#foes").getByRole("button", { name: foes[0]!, exact: true }).click();
+    if (attacks && foes.length) {
+      await page.locator("#foes .who[data-kind=foe]").first().click();
       await expect(page.locator("#say-text")).toHaveValue(`＠こうげき>${foes[0]}`);
       await page.getByRole("button", { name: "Run", exact: true }).click();
       await expect(page.locator("#say-text")).toHaveValue("");
     } else {
-      await page.locator("#actions select[name=operation]").selectOption({ label: "すすむ" });
-      await inForm(page, "Act").click();
+      await move(page, "すすむ");
     }
     await ready(page);
     await expect(page.locator("#play-status")).toBeEmpty();

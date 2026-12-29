@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Request } from "@playwright/test";
-import { actionKey, back, commands, contextKey, count, entered, login, offer, play, questList, signedIn, stubApi, town, type Context, type Reply, speakIn, inForm, openName } from "./support";
+import { actionKey, back, commands, contextKey, count, entered, login, offer, play, questList, signedIn, stubApi, town, type Context, type Reply, speakIn, inForm, move, moves, openName } from "./support";
 
 test.describe("Adventure", () => {
   test.use({ locale: "en-US" });
@@ -34,13 +34,7 @@ test.describe("Adventure", () => {
     const targets = [...actors.map((a) => a.id), ...boxes.filter((b) => !b.item_name).map((b) => b.id)];
     const choice = (enumerated: string[]) => ({ type: "string", enum: enumerated });
     const actions = [
-      offer(
-        "run_operation",
-        "行動する",
-        { ...pinned, command_id: identity, operation: choice(ids), second_operation: choice(ids), follow_up_operation: choice(ids), target_id: choice(targets), second_target_id: choice(targets), follow_up_target_id: choice(targets), input: { type: "string" } },
-        ["run_id", "version", "command_id", "operation"],
-        template,
-      ),
+      moves(offer("run_operation", "行動する", { ...pinned, command_id: identity, operation: choice(ids), target_id: choice(targets), input: { type: "string" } }, ["run_id", "version", "command_id", "operation"], template)),
       ...(boxes.some((b) => !b.item_name) ? [offer("run_chest", "宝箱をしらべる", { ...pinned, command_id: identity, box_id: choice(boxes.filter((b) => !b.item_name).map((b) => b.id)) }, ["run_id", "version", "command_id", "box_id"], template)] : []),
       offer("run_exit", "にげる", { ...pinned, command_id: identity }, ["run_id", "version", "command_id"], template),
     ];
@@ -102,7 +96,7 @@ test.describe("Adventure", () => {
     await expect(page.locator("#scene-title")).toHaveText("はじまりの森 1階");
     await expect(page.locator("#members li")).toHaveText(["ゆうしゃ HP 11/11"]);
     await expect(page.locator("#foes")).toBeHidden();
-    await expect(page.locator("#actions select[name=operation]").locator("option")).toHaveText(["すすむ"]);
+    await expect(page.getByRole("group", { name: "Act" }).getByRole("button")).toHaveText(["すすむ"]);
     await expect(page.locator("#place-log li")).toContainText(["さらに奥へ踏み込んだ"]);
     const [body] = commands(calls);
     expect(body).toEqual({ action: "adventure_start", params: { name: "たんけん", stage_id: "stage-01", speed: 18, mode: "try", allow_spectators: true, command_id: expect.stringMatching(/^[0-9a-f]{32}$/) } });
@@ -136,11 +130,9 @@ test.describe("Adventure", () => {
     await expect(page.locator("#status-list dd").nth(2)).toHaveText("9 / 12 ");
     await expect(page.locator("#timers li").first()).toHaveText(/^Next action in [1-3]s\.$/);
     await expect(page.locator("#foes")).toHaveAttribute("aria-label", "Foes");
-    await expect(page.locator("#actions select[name=target_id]").locator("option")).toHaveText(["", "ゆうしゃ", "@スライム"]);
 
-    await page.locator("#actions select[name=operation]").selectOption({ label: "こうげき" });
-    await page.locator("#actions select[name=target_id]").selectOption({ label: "@スライム" });
-    await inForm(page, "Act").click();
+    await page.locator("#foes button").click();
+    await page.locator("#say [type=submit]").click();
     await expect(page.locator("#foes li")).toHaveText(["@普通の宝箱A"]);
     await expect(page.locator("#play-result li")).toHaveCount(0);
 
@@ -207,11 +199,11 @@ test.describe("Adventure", () => {
     await play(page, run(3, advance), {
       [actionKey]: [ok("run_operation", receipt(4, { blocked_by_status: "paralyze" }), run(4, advance)), ok("run_operation", receipt(5, { blocked_by_status: "petrify" }), run(5, advance))],
     });
-    await inForm(page, "Act").click();
+    await move(page, "すすむ");
     await expect(page.locator("#play-result li")).toHaveText(["Could not act because of paralysis."]);
     await speakIn(page, "日本語");
     await expect(page.locator("#play-result li")).toHaveText(["麻痺のため行動できなかった"]);
-    await inForm(page, "行動する").click();
+    await move(page, "すすむ");
     await expect(page.locator("#play-result li")).toHaveText(["petrifyのため行動できなかった"]); // an unlisted status keeps its id
   });
 
@@ -226,10 +218,11 @@ test.describe("Adventure", () => {
       [contextKey]: { status: 200, json: run(5, advance) },
     });
     const send = async () => {
-      await inForm(page, "Act").click();
+      await page.locator("#say [type=submit]").click(); // what was refused stays in the box
       await settled(page);
     };
-    await send();
+    await move(page, "すすむ");
+    await settled(page);
     await expect(page.locator("#play-status")).toHaveText("The room has changed. Check the latest state and try again.");
     await send();
     await expect(page.locator("#play-status")).toContainText("Could not confirm the result of the command.");

@@ -131,6 +131,14 @@ function settle({ text, offer, params }: Bound, slot: Slot, name: string, value:
   return { text: `${text}${name}${more ? " " : ""}`, offer, params: chosen };
 }
 
+/** What the command so written can still be given from a list: an optional input is offered, not asked for. */
+export function further({ text, offer, params }: Bound): { of: string; picks: Pick[] } | undefined {
+  const slot = offer.slots?.(params).find((s) => !(s.name in params));
+  if (slot?.kind !== "listed" || !slot.rows.length) return undefined;
+  const settled = { text: Object.keys(params).length ? `${text.trimEnd()} ` : `＠${offer.names[0]}>`, offer, params };
+  return { of: slot.label, picks: slot.rows.map(({ text, name, value }) => ({ text, name, bound: settle(settled, slot, name, value) })) };
+}
+
 const start = (offer: Offer): Bound => ({ text: `＠${offer.names[0]}${offer.secret || offer.slots?.({}).length === 0 ? "" : ">"}`, offer, params: {} });
 const list = (offers: Offer[]): Reading => ({ kind: "pick", picks: offers.map((offer) => ({ text: `＠${offer.names[0]}${offer.label === offer.names[0] ? "" : ` ${offer.label}`}`, name: offer.names[0]!, bound: start(offer) })) });
 

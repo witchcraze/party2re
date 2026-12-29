@@ -1,6 +1,6 @@
 import { api, call, outcomeUnknown, type Failure } from "./api/client";
 import type { components } from "./api/schema.gen";
-import { aim, readText, toward, written, type Bound, type Offer, type Pick, type Reading, type Slot } from "./command";
+import { aim, further, readText, toward, written, type Bound, type Offer, type Pick, type Reading, type Slot } from "./command";
 import { byId, element, fill, named } from "./dom";
 import { t, translate, type EnglishKey, type Language, type MessageKey } from "./i18n";
 import { followLog, initLog, renderLog, resetLog } from "./log";
@@ -88,12 +88,11 @@ let drawn: { context: Context; language: Language; offer: Action | undefined } |
 let offered: string | undefined; // what the drawn controls were built from; unset to rebuild them
 let outcome: Outcome | undefined; // the last command's own result
 let shownPlace: string | undefined; // the place whose commands are drawn; another one starts over
-let shownSubject = ""; // and what is selected in it
 let told: { outcome: Outcome | undefined; language: Language } | undefined; // the result last drawn
 let commandsHere: Offer[] = []; // what the box can run now
 let bound: Bound | undefined; // what was chosen from a list for the text in the box
 let pressed = ""; // what a press last wrote, which the next one may replace
-let beside: { text: string; picks: Pick[] } | undefined; // what else can be done with the person just pressed
+let beside: { text: string; picks: Pick[]; of?: string } | undefined; // what else can be done with the person just pressed, or given to the command (of) just pressed
 let asked: Action | undefined; // the command whose form the box opened
 const sources = new WeakMap<Offer, Action>(); // which offered command each of the box's commands is
 let lastSent = "";
@@ -161,8 +160,8 @@ async function reload(keep: Notice[] = [], keepOutcome = false): Promise<void> {
   render();
 }
 
-/** Sends one command; false unless it is known to have taken effect. */
-async function execute(action: string, params: Record<string, unknown>): Promise<boolean> {
+/** Sends one command, which empties the box of the text that stood for it; false unless it is known to have taken effect. */
+async function execute(action: string, params: Record<string, unknown>, text?: string): Promise<boolean> {
   const id = characterId!;
   const result = await run(() =>
     api.POST("/api/v1/characters/{id}/actions", {
@@ -179,6 +178,10 @@ async function execute(action: string, params: Record<string, unknown>): Promise
   outcome = result.ok && !issue ? ({ action: result.data.action || action, result: result.data.result } as Outcome) : undefined;
   if (result.ok) {
     offered = undefined; // the command took effect, so its form starts over
+    if (text !== undefined) {
+      lastSent = text;
+      if (box().value === text) write(""); // before the new scene, where whom it was aimed at may be gone
+    }
     for (const key of forms.keys()) if (key.startsWith(`${action} `)) forms.delete(key);
     if (asked?.action === action || (opening && box().value === opening.text)) write("");
     if (result.data.context) {
@@ -221,11 +224,8 @@ function write(text: string, chosen?: Bound): void {
 /** Sends what the box means; text that may not have taken effect stays in it. */
 async function deliver(action: Action | undefined, params: Record<string, unknown>): Promise<void> {
   if (!action || busy) return;
-  const text = box().value;
   followLog();
-  if (!(await execute(action.action, paramsOf(action, params)))) return;
-  lastSent = text;
-  if (box().value === text) write("");
+  await execute(action.action, paramsOf(action, params), box().value);
 }
 
 /** The first thing to press or fill in for the text in the box. */
@@ -249,8 +249,15 @@ function rest(typing: boolean): void {
   else byId("say").querySelector<HTMLElement>("[type=submit]")!.focus();
 }
 
-function choose({ bound: chosen }: Pick): void {
+/** Writes a chosen command and shows what it can still be given. */
+function writeChosen(chosen: Bound): void {
+  const more = further(chosen);
+  beside = more ? { text: chosen.text, ...more } : beside;
   write(chosen.text, chosen);
+}
+
+function choose({ bound: chosen }: Pick): void {
+  writeChosen(chosen);
   const read = reading();
   const action = read.kind === "ready" ? sources.get(read.offer) : undefined;
   if (action && atOnce(action)) submitBox();
@@ -265,8 +272,7 @@ function pressRow(action: Action, params: Record<string, unknown>, shown: string
   const given = { ...params, ...action.params_template };
   const offer = commandsHere.find((o) => same(sources.get(o)!, action) && o.slots && Object.entries(o.fixed).every(([name, value]) => given[name] === value));
   if (!offer || atOnce(action)) return void execute(action.action, paramsOf(action, params));
-  const chosen = written(offer, given, shown);
-  write(chosen.text, chosen);
+  writeChosen(written(offer, given, shown));
   rest(false);
 }
 
@@ -359,7 +365,7 @@ function renderBox(): void {
     empty: () => "",
     speech: () => (spoken ? "" : say("hint.unknown")),
     held: () => say("hint.held"),
-    ready: () => say("hint.ready"),
+    ready: () => (beside?.of !== undefined && beside.text === box().value ? say("hint.further", { of: beside.of }) : say("hint.ready")),
     extra: () => say("hint.extra"),
     form: () => say("hint.form"),
     missing: () => say("hint.missing", { of: (read as Extract<Reading, { kind: "missing" }>).of }),
@@ -391,6 +397,9 @@ function renderBox(): void {
       ...(aloud ? [button(say("sayAnyway"), () => void deliver(spoken, { text: box().value }))] : []),
     );
   }
+  // Whom the command is aimed at is marked where they stand.
+  const aimed = read.kind === "ready" ? Object.values(read.params) : [];
+  for (const node of document.querySelectorAll<HTMLElement>(".place .fighter")) node.setAttribute("aria-pressed", String(aimed.includes(node.dataset.value)));
   asked = read.kind === "form" ? sources.get(read.offer) : undefined;
   const form = asked && tabs.find((tab) => tab.actions.includes(asked!));
   if (form && form.key !== open) show(form.key);
@@ -456,7 +465,6 @@ export function closePlay(): void {
   byId("names").replaceChildren();
   forms.clear(); // a left view keeps no typed password
   opening = undefined;
-  shownSubject = "";
   unfocused = undefined;
   lastSent = "";
   commandsHere = [];
@@ -998,11 +1006,11 @@ const moves = ["scene_back", "scene_enter", "scene_home"];
 const mayLeave = ({ kind, location_id }: Context["scene"]) => location_id !== "spectate" && (kind !== "activity" || location_id === "sleep");
 
 /** The control drawn earlier, with what the player filled in, unless what it is drawn from changed. */
-function keep(key: string, from: unknown, build: () => HTMLElement | undefined): HTMLElement | undefined {
+function keep(key: string, from: unknown, build: (old?: HTMLElement) => HTMLElement | undefined): HTMLElement | undefined {
   const text = JSON.stringify([language, from]);
   const old = forms.get(key);
   if (old?.from === text) return old.node;
-  const node = build();
+  const node = build(old?.node);
   forms.set(key, { from: text, node });
   return node;
 }
@@ -1015,6 +1023,46 @@ function basis(action: Action): unknown {
 }
 
 const drawnControl = (action: Action, special = false) => keep(`${action.action} ${special ? "special" : ""}`, basis(action), () => control(action));
+
+/** A command's whole form behind its name. */
+function folded(text: string, node: HTMLElement): HTMLDetailsElement {
+  const details = element("details");
+  details.append(element("summary", text), node);
+  return details;
+}
+
+/** Gives a redrawn form what was chosen in the old one, as far as it is still offered. */
+function refill(form: HTMLElement, old: HTMLElement): void {
+  for (const { name, value } of old.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[name]")) {
+    const field = form.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${name}"]`);
+    if (!field || (field instanceof HTMLSelectElement && ![...field.options].some((option) => option.value === value))) continue;
+    field.value = value;
+    field.dispatchEvent(new Event("change", { bubbles: true })); // which draws the inputs that this value takes
+  }
+}
+
+/** A button for each value of the input that names the command, and the whole form for what a press cannot give. */
+function eachValue(action: Action): (HTMLElement | undefined)[] {
+  const inputs = inputsOf(action, {}).filter((i) => !unlisted(i));
+  const input = inputs.find((i) => action.verb === `{${i.name}}`);
+  if (!input || inputs.length < 2) return [drawnControl(action)];
+  return [
+    keep(`${action.action} each`, basis(action), () => {
+      const node = group(actionLabel(action), input.choices!.map(({ value, text }) => button(text, () => pressRow(action, { [input.name]: value }, text))));
+      node.firstElementChild!.className = "visually-hidden"; // the opened name right above says the same
+      return node;
+    }),
+    keep(`${action.action} form`, basis(action), (old) => {
+      const form = control(action);
+      if (!form) return undefined;
+      const details = folded(t(language, "play.inDetail"), form);
+      // Two moves at once are given only here.
+      details.open = old instanceof HTMLDetailsElement ? old.open : "second_operation" in action.params_schema.properties;
+      if (old) refill(form, old);
+      return details;
+    }),
+  ];
+}
 
 /** The place's goods as one table to compare: a name takes one of them, the last column several at once. */
 function goodsTable(one: Action, many: Action | undefined, columns: NonNullable<SceneView["goods"]>["columns"]): HTMLElement | undefined {
@@ -1113,6 +1161,7 @@ function drawNames(scene: Context["scene"], view: SceneView, actions: Action[], 
       const many = find(goods.many);
       return [keep(`${many?.action ?? action.action} goods`, [basis(action), many && basis(many)], () => goodsTable(action, many, goods.columns))];
     }
+    if (view.each?.includes(action.action)) return eachValue(action);
     return [bound.get(action.action), view.bound?.includes(action.action) ? undefined : drawnControl(action, action === extra)];
   };
   const drawn = (nodes: (HTMLElement | undefined)[]) => nodes.filter((node) => node !== undefined);
@@ -1141,10 +1190,7 @@ function drawNames(scene: Context["scene"], view: SceneView, actions: Action[], 
   const picking = actions.filter((a) => a !== extra && isAside(a) && !asides.includes(a.action)).flatMap((action) => {
     const fold = () => {
       const node = control(action);
-      if (!node) return undefined;
-      const details = element("details");
-      details.append(element("summary", actionLabel(action)), node);
-      return details;
+      return node && folded(actionLabel(action), node);
     };
     return keep(`${action.action} fold`, basis(action), fold) ?? [];
   });
@@ -1180,14 +1226,17 @@ function drawNames(scene: Context["scene"], view: SceneView, actions: Action[], 
 
 function renderScene(scene: Context["scene"]): void {
   const view = viewOf(scene);
-  const place = `${scene.kind}/${scene.location_id}`;
+  const place = JSON.stringify([scene.kind, scene.location_id, scene.subject]);
+  const moved = place !== shownPlace;
   // Only a facility's default title is translated; a selected Home, room or store keeps its own.
   const key = scene.kind === "selection_unavailable" ? "play.unavailable" : `destination.${scene.location_id}`;
   const generic = scene.kind === "selection_unavailable" || scene.title === translate("ja", key, "");
   byId("scene-title").replaceChildren(generic ? translate(language, key, scene.title) : playerText(scene.title));
+  const roster = view.roster?.(scene, language);
   const dialogue = byId("scene-dialogue");
   dialogue.replaceChildren();
-  if (scene.dialogue) {
+  // Fighters stand where nobody has a line to say; the server's general words would only push them out of sight.
+  if (scene.dialogue && !roster) {
     if (scene.speaker) dialogue.append(playerText(scene.speaker.name), t(language, "mark.colon"));
     dialogue.append(playerText(scene.dialogue));
   }
@@ -1197,17 +1246,23 @@ function renderScene(scene: Context["scene"]): void {
   if (offers !== offered) {
     offered = offers;
     const next = extra ? [...context!.available_actions, extra] : context!.available_actions;
-    const subject = JSON.stringify(scene.subject ?? null);
-    if (place !== shownPlace || subject !== shownSubject) {
+    if (moved) {
       forms.clear();
       open = undefined;
       opening = undefined;
     }
-    shownSubject = subject;
     drawNames(scene, view, next, extra);
     commandsHere = readCommands(context!.available_actions, extra);
-    const kept = bound && rebind(bound);
-    if (beside) {
+    let kept = bound && rebind(bound);
+    if (bound && !kept && Object.keys(bound.params).length && box().value === bound.text) {
+      // Who or what was chosen is gone; its command asks again instead of going without.
+      kept = rebind({ text: `＠${bound.offer.names[0]}>`, offer: bound.offer, params: {} });
+      if (kept) box().value = kept.text;
+    }
+    if (beside?.of !== undefined) {
+      const more = kept && further(kept);
+      beside = more && { text: beside.text, ...more };
+    } else if (beside) {
       const picks = beside.picks.flatMap((pick) => {
         const again = pick.bound === bound ? kept : rebind(pick.bound);
         return again ? [{ ...pick, bound: again }] : [];
@@ -1216,7 +1271,6 @@ function renderScene(scene: Context["scene"]): void {
     }
     bound = kept;
   }
-  const moved = place !== shownPlace;
   shownPlace = place;
   const details = view.details?.(scene, language, readPage) ?? [];
   byId("scene-details").replaceChildren(...details);
@@ -1233,9 +1287,10 @@ function renderScene(scene: Context["scene"]): void {
   show(open);
   if (moved) byId("commands").scrollTop = 0;
   byId("playing").classList.toggle("detailed", details.length > 0); // more to read than to say
-  const roster = view.roster?.(scene, language);
+  byId("scene-standing").replaceChildren(...(view.standing?.(scene, language) ?? []));
   byId("members").replaceChildren(...(roster?.members ?? scene.members.map(memberItem)));
   const foes = byId("foes");
+  foes.className = byId("members").className = roster ? "plain fighters" : "plain row";
   foes.setAttribute("aria-label", t(language, "play.foes"));
   foes.replaceChildren(...(roster?.foes ?? []));
   foes.hidden = foes.childElementCount === 0;
