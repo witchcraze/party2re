@@ -826,8 +826,14 @@
     margin-top: var(--s3);
   }
 
-  .menu-open > :is(.place, .talk, .panel) {
+  .menu-open > .panel {
     display: none;
+  }
+
+  @media (width < 48rem) {
+    .menu-open > :is(.place, .talk) {
+      display: none;
+    }
   }
 
   .say {
@@ -947,14 +953,6 @@
 
     .names > :first-child {
       flex: 0 1 auto;
-    }
-
-    .menu-open > :is(.place, .talk) {
-      display: revert-layer;
-    }
-
-    .menu-open > .talk {
-      display: flex;
     }
   }
 

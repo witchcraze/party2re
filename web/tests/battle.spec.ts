@@ -297,6 +297,20 @@ test.describe("Battle screen", () => {
     expect(await sideways(page)).toEqual([0, 0]);
   });
 
+  test("the menu leaves the battle beside it as it was, and takes its place on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await play(page, melee(crowd, { dungeon: { dungeon_id: "d", round: 1, round_limit: 20, floor: 1, floor_name: "地下迷路", map } }));
+    const parts = [page.locator("#foes"), page.locator("#members"), page.getByRole("group", { name: "Map" }), page.locator("#place-log-section")];
+    const boxes = () => Promise.all(parts.map((part) => part.boundingBox()));
+    const before = await boxes();
+    await page.locator("#menu-toggle").click();
+    await expect(page.locator("#play-menu")).toBeVisible();
+    await expect(page.locator("#commands")).toBeHidden();
+    expect(await boxes()).toEqual(before);
+    await page.setViewportSize({ width: 360, height: 800 });
+    for (const part of parts) await expect(part).toBeHidden();
+  });
+
   test("a waiting room can be watched before it starts", async ({ page }) => {
     const lobby = { room_name: "たんけん", mode: "calm", actors: [actors[0]!], kick_targets: [] };
     await play(page, town({ scene: { location_id: "spectate", kind: "subject", title: "たんけん", data: { operations: [], lobby } } }));
