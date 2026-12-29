@@ -9,7 +9,7 @@ type Schemas = components["schemas"];
 type Character = Schemas["CharacterSnapshot"];
 type Vitality = Schemas["RunVitalityView"];
 type Facts = Pick<Schemas["SpectatedRunView"], "mode" | "field" | "pvp" | "gvg" | "dungeon">;
-type Member = Pick<Schemas["RunActorView"], "name" | "hp" | "max_hp" | "hp_percent" | "face" | "status" | "temporary" | "extended" | "extended_turns" | "tension">;
+type Member = Pick<Schemas["RunActorView"], "name" | "hp" | "max_hp" | "hp_percent" | "face" | "status" | "temporary" | "extended" | "extended_turns" | "tension"> & { fallen?: boolean };
 type Line = string | HTMLElement;
 
 /** One command's result, tagged by the action that produced it. */
@@ -17,20 +17,29 @@ export type Outcome = { [A in keyof ActionResults]: { action: A; result: ActionR
 /** Every published command explicitly chooses what its result shows beyond the place log. */
 export type ResultViews = { [A in keyof ActionResults]: (result: ActionResults[A], language: Language) => Line[] };
 
-/** A member as the battle screen prints it: name, HP with its gauge, and the states or tension above them. A Replay's names are not pressed. */
-export function memberItem(m: Member, shade: string, language: Language, name = coloredName(m.name, shade)): HTMLElement {
+/** A member as the battle screen prints it: name, HP with its gauge, and the states or tension. The whole cell is pressed, except in a Replay. */
+export function memberItem(m: Member, shade: string, language: Language, cell?: HTMLElement): HTMLElement {
   const item = element("li");
+  if (!cell) {
+    cell = element("div");
+    cell.append(coloredName(m.name, shade));
+  }
+  cell.classList.add("fighter");
+  const fallen = m.fallen || m.hp === 0;
+  cell.classList.toggle("fallen", fallen);
   const gauge = Object.assign(element("meter"), { max: 100, value: m.hp_percent });
   gauge.setAttribute("aria-label", t(language, "play.percent", { percent: m.hp_percent })); // the only reading of a hidden HP
   const extended = m.extended && translate(language, `effect.${m.extended}`, m.extended);
   const states = [
+    fallen && t(language, "play.fallen"),
     m.face,
     m.status && translate(language, `status.${m.status}`, m.status),
     m.temporary && translate(language, `effect.${m.temporary}`, m.temporary),
     extended && t(language, "play.extended", { effect: extended, turns: m.extended_turns ?? 0 }),
     m.tension && translate(language, `tension.${m.tension}`, ""),
   ].filter(Boolean);
-  item.append(name, ` ${[t(language, "play.hp", { hp: m.hp ?? "???", max: m.max_hp ?? "???" }), ...states].join(" ")} `, gauge);
+  cell.append(" ", element("span", t(language, "play.hp", { hp: m.hp ?? "???", max: m.max_hp ?? "???" })), " ", gauge, element("span", states.join(" ")));
+  item.append(cell);
   return item;
 }
 
@@ -39,16 +48,17 @@ function roster(room: { actors: Schemas["RunActorView"][]; boxes?: Schemas["RunB
   const actors = (enemy: boolean) => room.actors.filter((a) => a.enemy === enemy).map((a) => memberItem(a, a.team_id, language, whoButton(a.name, a.team_id, enemy ? "foe" : a.npc ? "npc" : "player", a.id)));
   const boxes = (room.boxes ?? []).map((b) => {
     const item = element("li");
-    item.append(whoButton(b.name, "", "box", b.id));
-    if (b.item_name) item.append(t(language, "mark.colon"), playerText(b.item_name));
+    const cell = whoButton(b.name, "", "box", b.id);
+    cell.classList.add("fighter");
+    if (b.item_name) cell.append(t(language, "mark.colon"), playerText(b.item_name));
+    item.append(cell);
     return item;
   });
   return { foes: [...actors(true), ...boxes], members: actors(false) };
 }
 
 /** The battle header's facts beyond the status every scene shows; a spectator has none of its own. */
-function header({ mode, field }: Facts, language: Language, own?: { character: Character; vitality?: Vitality }): [string, string][] {
-  const turns = (text: string, count?: number) => (count ? t(language, "play.fieldTurns", { field: text, turns: count }) : text);
+function header({ mode }: Facts, language: Language, own?: { character: Character; vitality?: Vitality }): [string, string][] {
   const rows: [string, string | undefined][] = [[t(language, "play.mode"), mode && t(language, `mode.${mode}`)]];
   if (own) {
     const { character: c, vitality: v } = own;
@@ -62,37 +72,48 @@ function header({ mode, field }: Facts, language: Language, own?: { character: C
       [t(language, "stat.tired"), t(language, "play.percent", { percent: c.tired })],
     );
   }
-  rows.push(
-    [t(language, "play.battleField"), field?.id && turns(translate(language, `battle_field.${field.id}`, field.id), field.turns)],
-    [t(language, "play.antiField"), field?.anti_turns ? t(language, "play.turns", { turns: field.anti_turns }) : undefined],
-  );
   return rows.filter((row): row is [string, string] => Boolean(row[1]));
 }
 
-/** The viewer's ちず and the match's standing. */
-function facts({ dungeon, pvp, gvg }: Facts, language: Language): HTMLElement[] {
+/** The field in effect, the match's standing and the viewer's ちず. */
+function standing({ field, dungeon, pvp, gvg }: Facts, language: Language): HTMLElement[] {
   const nodes: HTMLElement[] = [];
-  if (dungeon?.map) nodes.push(element("h4", t(language, "play.map")), Object.assign(element("pre", dungeon.map.formatted), { className: "map" }));
+  const fact = (term: MessageKey, value: string) => nodes.push(element("p", `${t(language, term)}${t(language, "mark.colon")}${value}`));
+  if (field?.id) {
+    const name = translate(language, `battle_field.${field.id}`, field.id);
+    fact("play.battleField", field.turns ? t(language, "play.fieldTurns", { field: name, turns: field.turns }) : name);
+  }
+  if (field?.anti_turns) fact("play.antiField", t(language, "play.turns", { turns: field.anti_turns }));
   const match = pvp ?? gvg;
   if (match?.wins.length) {
-    const list = element("ul");
+    const list = Object.assign(element("ul"), { className: "plain row" });
+    list.setAttribute("aria-label", t(language, "play.tally"));
     list.append(
+      element("li", t(language, "play.tally")),
       ...match.wins.map(({ team_id, name, wins }) => {
         const item = element("li");
         item.append(coloredName(translate(language, `team_color.${pvp ? team_id : ""}`, name), team_id), t(language, "mark.colon"), t(language, "play.wins", { wins }));
         return item;
       }),
     );
-    nodes.push(element("h4", t(language, "play.tally")), list);
+    nodes.push(list);
+  }
+  if (dungeon?.map) {
+    const map = Object.assign(element("pre", dungeon.map.formatted), { className: "map" });
+    map.setAttribute("aria-label", t(language, "play.map"));
+    map.setAttribute("role", "group");
+    nodes.push(map);
   }
   return nodes;
 }
 
 /** The owned run. */
 export const run: SceneView<SceneAt<"activity", "adventure">> = {
+  first: ["run_operation", "run_chest"],
+  each: ["run_operation"],
   roster: ({ data }, language) => roster(data.run, language),
   status: ({ data }, language, character) => (data.run ? header(data.run, language, { character, vitality: data.run.self_vitality }) : []),
-  details: ({ data }, language) => (data.run ? facts(data.run, language) : []),
+  standing: ({ data }, language) => (data.run ? standing(data.run, language) : []),
   // What an operation costs follows its name.
   rowDetail(row, _price, language) {
     const { mp_cost } = row as Partial<Schemas["RunOperationView"]>;
@@ -108,6 +129,7 @@ export const run: SceneView<SceneAt<"activity", "adventure">> = {
 const waiting = <L extends "party" | "pvp" | "gvg">(location: L): SceneView<SceneAt<"activity", L>> => {
   const room = ({ data }: SceneAt<"activity", L>) => (data as Schemas["ActivitySceneData"])[location];
   return {
+    first: [...(location === "party" ? ["party_start", "challenge_party_start", "dungeon_party_start"] : [`${location}_start`, `${location}_team`]), `${location}_invite`],
     roster: (scene, language) => roster(room(scene), language),
     status(scene, language, character) {
       const own = room(scene);
@@ -124,7 +146,7 @@ export const gvg = waiting("gvg");
 export const spectate: SceneView<SceneAt<"subject", "spectate">> = {
   roster: ({ data }, language) => roster(data.run ?? data.lobby, language),
   status: ({ data }, language) => header(data.run ?? data.lobby ?? {}, language),
-  details: ({ data }, language) => facts(data.run ?? {}, language),
+  standing: ({ data }, language) => standing(data.run ?? {}, language),
 };
 
 function interpolatePlayers(template: string, values: Record<string, string>): HTMLElement {

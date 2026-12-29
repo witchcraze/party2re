@@ -17,7 +17,7 @@ Every scene, battles included, uses the same five regions, in this document orde
 | Region | Holds |
 | --- | --- |
 | Band | Name, job, HP, MP and gold always; other status where it fits, otherwise in the menu |
-| Place | The scene's name, its background and everyone present; in battle also HP and states |
+| Place | The scene's name, its background and everyone present; in battle also HP and states, the field, the wins and the map |
 | Log | Talk, command echoes and results, newest at the bottom |
 | Commands | The offered command names, and the choices of the current one |
 | Box | The input, the send button, the wait gauge and one status line |
@@ -86,7 +86,9 @@ or look, such as `＠いどう` and `＠はなす`, run at once. So buying, sell
 commands always take a second press, and no confirmation dialog is added. A form's own button
 is that second press. Pressing someone, also in the log, makes them the target of the command in
 the box. Without one it attacks a foe, whispers to a player or talks to the place's character, and
-offers what else can be done with them. Words already written are never replaced: they become a
+offers what else can be done with them. An optional target is listed after its command is pressed,
+which may also be sent without one; if a chosen target is gone after a refresh, the command asks
+again instead of going to another. Words already written are never replaced: they become a
 whisper to the player pressed. On touch screens a press on a name does not open the keyboard.
 
 **Shared names.** Commands may share a name, as in the original, such as starting a dungeon alone

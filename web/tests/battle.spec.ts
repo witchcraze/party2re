@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { actionKey, back, commands, contextKey, offer, play, questList, town, type Action, type Context, type Reply, speakIn, inForm, openName } from "./support";
+import { actionKey, back, commands, contextKey, offer, play, questList, town, type Action, type Context, type Reply, speakIn, inForm, move, moves, openName } from "./support";
 
 test.describe("Battle screen", () => {
   test.use({ locale: "en-US" });
@@ -22,7 +22,7 @@ test.describe("Battle screen", () => {
   const exit = offer("run_exit", "にげる", pinned, ["run_id", "version", "command_id"], template);
   const act = (inputs: Record<string, unknown> = {}, allOf?: unknown[]): Action => {
     const action = offer("run_operation", "行動する", { ...pinned, operation: { ...text, ...enumOf("attack", "magic") }, target_id: { ...text, ...enumOf("char-1", "foe") }, input: text, ...inputs }, ["run_id", "version", "command_id", "operation"], template);
-    return { ...action, params_schema: { ...action.params_schema, ...(allOf && { allOf }) } };
+    return moves({ ...action, params_schema: { ...action.params_schema, ...(allOf && { allOf }) } });
   };
   const fight = (facts: Facts = {}, action = act(), ops: Run["operations"] = operations): Context =>
     town({
@@ -55,7 +55,7 @@ test.describe("Battle screen", () => {
     normal: { facts: { mode: "try" }, details: [], mode: "Try" },
     party: { facts: { mode: "hard", field: { id: "burn", turns: 3 } }, details: [], mode: "Hard", field: "Burning land (3 turns left)" },
     challenge: { facts: {}, details: [] },
-    dungeon: { facts: { dungeon: { dungeon_id: "d", round: 1, round_limit: 20, floor: 1, floor_name: "地下迷路", map } }, details: ["Map", "□●□"] },
+    dungeon: { facts: { dungeon: { dungeon_id: "d", round: 1, round_limit: 20, floor: 1, floor_name: "地下迷路", map } }, details: ["□●□"] },
     sealing: { facts: { field: { id: "sealed" } }, details: [], field: "Sealing barrier" },
     PvP: { facts: { pvp: match("#FF3333", "レッド") }, details: ["Wins", "Red: 1"] },
     GvG: { facts: { gvg: match("#FF3333", "まもりて") }, details: ["Wins", "まもりて: 1"] },
@@ -67,15 +67,15 @@ test.describe("Battle screen", () => {
       const shown = async () => {
         await expect(page.locator("#members li")).toHaveText(["ゆうしゃ HP 9/10 sleep defending frenzy (4)"]);
         await expect(page.locator("#foes li")).toHaveText(["てき HP 9/10 high tension"]);
-        for (const detail of details) await expect(page.locator("#scene-details")).toContainText(detail);
-        if (details.length === 0) await expect(page.locator("#scene-details")).toBeEmpty();
-        for (const [term, value] of [["Mode", mode], ["Field", field]] as const) await (value ? expect(row(page, term)).toHaveText(value) : expect(row(page, term)).toHaveCount(0));
+        const standing = page.locator("#scene-standing");
+        for (const detail of [...details, ...(field ? [`Field: ${field}`] : [])]) await expect(standing).toContainText(detail);
+        if (details.length === 0 && !field) await expect(standing).toBeEmpty();
+        await (mode ? expect(row(page, "Mode")).toHaveText(mode) : expect(row(page, "Mode")).toHaveCount(0));
       };
       await shown();
       await expect(row(page, "CMP")).toHaveText("2 / 8");
-      await page.locator("#actions select[name=operation]").selectOption("attack");
-      await page.locator("#actions select[name=target_id]").selectOption("foe");
-      await inForm(page, "Act").click();
+      await page.locator("#foes button").click();
+      await page.locator("#say [type=submit]").click();
       await expect(page.locator("#play-reload")).toBeEnabled();
       await page.getByRole("button", { name: "Flee" }).click();
       await expect(row(page, "CMP")).toHaveCount(0); // a spectator has no header of its own
@@ -91,13 +91,14 @@ test.describe("Battle screen", () => {
     const scene = fight({ field: { anti_turns: 2 } });
     Object.assign(scene.character, { sp: 12, job_id: "job-01", job_name: "戦士", old_job_id: "job-06", old_job_name: "魔法使い", old_sp: 7, tired: 30 });
     await play(page, scene);
-    for (const [term, value] of [["戦士 SP", "12"], ["魔法使い SP", "7"], ["Gems", "炎の石 / 氷の石"], ["CMP recovers in", "3 turns"], ["Fatigue", "30%"], ["Field effects off", "2 turns"]] as const) await expect(row(page, term)).toHaveText(value);
+    for (const [term, value] of [["戦士 SP", "12"], ["魔法使い SP", "7"], ["Gems", "炎の石 / 氷の石"], ["CMP recovers in", "3 turns"], ["Fatigue", "30%"]] as const) await expect(row(page, term)).toHaveText(value);
     for (const value of ["41", "42", "43"]) await expect(page.locator("#status-list")).toContainText(value);
+    await expect(page.locator("#scene-standing")).toHaveText("Field effects off: 2 turns");
   });
 
-  test("an ordinary turn asks for one operation, listed with its MP cost", async ({ page }) => {
+  test("an ordinary turn has a button for each operation, with its MP cost", async ({ page }) => {
     await play(page, fight());
-    await expect(page.locator("#actions [name=operation] option")).toHaveText(["こうげき", "メラ MP 3"]);
+    await expect(page.getByRole("group", { name: "Act" }).getByRole("button")).toHaveText(["こうげき", "メラ MP 3"]);
     await expect(page.locator("#actions [name^=second_], #actions [name^=follow_up_]")).toHaveCount(0);
   });
 
@@ -124,6 +125,7 @@ test.describe("Battle screen", () => {
     const [attack, tool] = operations;
     const inputs = [{ value: "job-01", name: "戦士" }, { value: "job-06", name: "魔法使い" }];
     const calls = await play(page, fight({}, recall, [attack!, { ...tool!, inputs }]), { [actionKey]: ok("run_operation", fight(), receipt) });
+    await page.locator("#actions summary").click();
     await expect(page.locator("input[name=input]")).toBeVisible();
     await page.locator("[name=operation]").selectOption("magic");
     await expect(page.locator("select[name=input] option")).toHaveText(["", "戦士", "魔法使い"]);
@@ -131,6 +133,182 @@ test.describe("Battle screen", () => {
     await page.locator("select[name=input]").selectOption({ label: "魔法使い" });
     await inForm(page, "Act").click();
     await expect.poll(() => commands(calls).map((c) => c.params)).toEqual([{ run_id: "run-1", version: 1, command_id: expect.any(String), operation: "magic", input: "job-06" }]);
+  });
+
+  /** A battle of four foes and a party of four, with every kind of state among them. */
+  const foe = (n: number, extra: Partial<Schemas["RunActorView"]> = {}) => actor(`foe-${n}`, `@スライムナイト${"ABCDEFG"[n]}`, { enemy: true, npc: true, ...extra });
+  const crowd = [
+    actor("char-1", "ゆうしゃ", { status: "deadly_poison", temporary: "reflect_attack", extended: "frenzy", extended_turns: 4 }), actor("c2", "まほうつかい", { tension: 5 }), actor("c3", "そうりょ", { hp: 0, hp_percent: 0 }), actor("c4", "WWWWWWWW"),
+    foe(0), { ...foe(1), hp: undefined, max_hp: undefined } as Schemas["RunActorView"], foe(2, { status: "sleep" }), foe(3),
+  ];
+  const spells: Run["operations"] = [
+    ...operations,
+    { operation: "guard", name: "ぼうぎょ", kind: "battle", mp_cost: 0, submittable: true },
+    { operation: "tool", name: "どうぐ", kind: "battle", mp_cost: 0, submittable: true, stored_tools: [{ item_id: "item-001", name: "薬草", inputs: [{ value: "char-1", name: "ゆうしゃ" }, { value: "c2", name: "まほうつかい" }] }, { item_id: "item-066", name: "とびら" }] },
+  ];
+  /** The command as the server narrows it for these fighters and moves. */
+  const among = (fighters: Schemas["RunActorView"][], extra: Record<string, unknown> = {}): Action => {
+    const when = (values: Record<string, unknown>, then: Record<string, unknown>) => ({ if: { properties: values }, then: { properties: then } });
+    const tool = enumOf("tool");
+    return act({ operation: { ...text, ...enumOf(...spells.map((o) => o.operation)) }, target_id: { ...text, ...enumOf(...fighters.map((a) => a.id), "item-001", "item-066") }, ...extra }, [
+      when({ operation: tool, target_id: enumOf("item-001") }, { input: enumOf("char-1", "c2") }), when({ operation: tool, target_id: enumOf("item-066") }, { input: false }), when({ operation: tool, target_id: false }, { input: false }),
+      { ...when({ operation: tool }, { target_id: enumOf("item-001", "item-066") }), else: { properties: { target_id: enumOf(...fighters.map((a) => a.id)), input: { "x-source": "player" } } } },
+      when({ operation: enumOf("guard") }, { target_id: false, input: false }),
+    ]);
+  };
+  const melee = (fighters = crowd, facts: Facts = {}, extra = {}, version = 1): Context => {
+    const context = fight(facts, among(fighters, extra), spells);
+    Object.assign((context.scene.data as Schemas["ActivitySceneData"]).run!, { actors: fighters, version });
+    context.available_actions[0] = { ...context.available_actions[0]!, params_template: { run_id: "run-1", version } };
+    context.scene.place_log = Array.from({ length: 20 }, (_, i) => ({ occurred_at: "2026-12-16T00:00:00Z", speaker_kind: "character" as const, name: "ゆうしゃ", color: "", text: `＠こうげき>@スライムナイトA ${i}`, private: false }));
+    return context;
+  };
+  const box = (page: Page) => page.locator("#say-text");
+  const send = (page: Page) => page.locator("#say [type=submit]").click();
+  const cell = (page: Page, name: string) => page.locator(".place .fighter").filter({ hasText: name });
+  const params = (calls: Awaited<ReturnType<typeof play>>) => commands(calls).map(({ params }) => {
+    const { command_id, run_id, version, ...given } = params as Record<string, unknown>;
+    return given;
+  });
+  const refresh = async (page: Page) => {
+    const read = page.waitForResponse((r) => r.url().endsWith("/context"));
+    await page.locator("#play-reload").dispatchEvent("click");
+    await read;
+    await expect(page.locator("#play-reload")).toBeEnabled();
+  };
+  const sideways = (page: Page) => page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight]);
+
+  for (const [width, height] of [[360, 800], [1280, 800]] as const) {
+    test(`four against four fit the screen at ${width}×${height}, and a foe is attacked in two presses`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      const calls = await play(page, melee(), { [actionKey]: ok("run_operation", melee(), receipt) });
+      await expect(page.locator("#foes li")).toHaveCount(4);
+      const place = (await page.locator(".place").boundingBox())!;
+      for (const item of await page.locator(".place .fighter > span:first-of-type").all()) {
+        const { y, height: tall } = (await item.boundingBox())!; // the HP
+        expect(y).toBeGreaterThanOrEqual(place.y);
+        expect(y + tall).toBeLessThanOrEqual(place.y + place.height);
+      }
+      await expect(page.locator("#place-log li").last()).toBeInViewport({ ratio: 0.95 });
+      for (const name of ["こうげき", "メラ MP 3"]) await expect(inForm(page, name)).toBeInViewport({ ratio: 1 });
+      expect(await sideways(page)).toEqual([0, 0]);
+      // What a colour or a gauge shows is said in words too.
+      await expect(cell(page, "ゆうしゃ")).toHaveText("ゆうしゃ HP 9/10 deadly poison attack counter frenzy (4)");
+      await expect(cell(page, "そうりょ")).toHaveText("そうりょ HP 0/10 fallen");
+      await expect(cell(page, "ナイトB")).toHaveText("@スライムナイトB HP ???/???");
+      await cell(page, "ナイトC").click();
+      await expect(cell(page, "ナイトC")).toHaveAttribute("aria-pressed", "true");
+      await send(page);
+      await expect.poll(() => params(calls)).toEqual([{ operation: "attack", target_id: "foe-2" }]);
+    });
+  }
+
+  for (const width of [320, 360, 1280]) {
+    test(`one against seven can all be seen and aimed at, ${width} wide`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      const arena = [actor("char-1", "ゆうしゃ", { team_id: "#66CCFF" }), ...Array.from({ length: 7 }, (_, n) => actor(`foe-${n}`, `たいせん${n}`, { enemy: true, team_id: "#FF3333", status: "deadly_poison", temporary: "reflect_attack" }))];
+      await play(page, melee(arena, { pvp: match("#FF3333", "レッド") }));
+      await inForm(page, "メラ MP 3").click();
+      for (let n = 0; n < 7; n++) {
+        const { width: wide, height: tall } = (await cell(page, `たいせん${n}`).boundingBox())!;
+        expect(Math.min(wide, tall)).toBeGreaterThanOrEqual(44);
+        await cell(page, `たいせん${n}`).click();
+        await expect(box(page)).toHaveValue(`＠メラ>たいせん${n}`);
+      }
+      expect(await sideways(page)).toEqual([0, 0]);
+    });
+  }
+
+  test("a move lists whom it can be aimed at, and goes without one too", async ({ page }) => {
+    const calls = await play(page, melee(), { [actionKey]: ok("run_operation", melee(), receipt) });
+    const picks = page.locator("#candidates button");
+    await inForm(page, "メラ MP 3").click();
+    await expect(box(page)).toHaveValue("＠メラ");
+    await expect(picks).toHaveCount(8);
+    await expect(page.locator("#say-hint")).toHaveText("You may choose: Target. It can also be sent without one.");
+    await send(page);
+    await expect(box(page)).toHaveValue("");
+    await inForm(page, "メラ MP 3").click();
+    await picks.filter({ hasText: "ナイトD" }).click();
+    await send(page);
+    await expect(box(page)).toHaveValue("");
+    await move(page, "ぼうぎょ"); // takes nobody, so nobody is asked for
+    await expect(box(page)).toHaveValue("");
+    await inForm(page, "どうぐ").click();
+    await expect(picks).toHaveText(["薬草", "とびら"]);
+    await picks.first().click();
+    await expect(picks).toHaveText(["ゆうしゃ", "まほうつかい"]);
+    await picks.last().click();
+    await expect(box(page)).toHaveValue("＠どうぐ>薬草 まほうつかい");
+    await send(page);
+    await expect.poll(() => params(calls)).toEqual([{ operation: "magic" }, { operation: "magic", target_id: "foe-3" }, { operation: "guard" }, { operation: "tool", target_id: "item-001", input: "c2" }]);
+  });
+
+  test("foes who come and go leave the chosen move and a target still there", async ({ page }) => {
+    const observed = (context: Context) => ({ status: 200, json: context });
+    const seen = [...crowd, foe(4)];
+    const calls = await play(page, melee(), { [contextKey]: [observed(melee(seen, {}, {}, 2)), observed(melee(seen.filter(({ id }) => id !== "foe-3"), {}, {}, 3))] });
+    await inForm(page, "メラ MP 3").click();
+    await cell(page, "ナイトD").click();
+    await refresh(page);
+    await expect(box(page)).toHaveValue("＠メラ>@スライムナイトD");
+    await expect(cell(page, "ナイトD")).toHaveAttribute("aria-pressed", "true");
+    await refresh(page);
+    await expect(box(page)).toHaveValue("＠メラ>"); // it asks again, and is not sent at someone else
+    await expect(page.locator("#candidates button")).toHaveCount(8);
+    await send(page);
+    expect(commands(calls)).toEqual([]);
+  });
+
+  test("a foe struck down by the move leaves an empty box", async ({ page }) => {
+    await play(page, melee(), { [actionKey]: ok("run_operation", melee(crowd.filter(({ id }) => id !== "foe-3"), {}, {}, 2), receipt) });
+    await cell(page, "ナイトD").click();
+    await send(page);
+    await expect(cell(page, "ナイトD")).toHaveCount(0);
+    await expect(box(page)).toHaveValue("");
+  });
+
+  test("a move waiting for its target lists those who have come since", async ({ page }) => {
+    await play(page, melee(), { [contextKey]: { status: 200, json: melee([...crowd, foe(4)], {}, {}, 2) } });
+    await inForm(page, "メラ MP 3").click();
+    await expect(page.locator("#candidates button")).toHaveCount(8);
+    await refresh(page);
+    await expect(box(page)).toHaveValue("＠メラ");
+    await expect(page.locator("#candidates button")).toHaveCount(9);
+  });
+
+  test("the whole form keeps what was chosen while others act", async ({ page }) => {
+    const twice = { second_operation: { ...text, ...enumOf("attack", "magic") }, second_target_id: { ...text, ...enumOf("foe-0", "foe-3") } };
+    const calls = await play(page, melee(crowd, {}, twice), { [contextKey]: { status: 200, json: melee(crowd, {}, twice, 2) }, [actionKey]: ok("run_operation", melee(), receipt) });
+    for (const [name, value] of [["operation", "tool"], ["target_id", "item-001"], ["input", "c2"], ["second_operation", "magic"], ["second_target_id", "foe-3"]]) await page.locator(`#actions select[name=${name}]`).selectOption(value!);
+    await refresh(page);
+    await inForm(page, "Act").click();
+    await expect.poll(() => commands(calls).map((c) => c.params)).toEqual([{ run_id: "run-1", version: 2, command_id: expect.any(String), operation: "tool", target_id: "item-001", input: "c2", second_operation: "magic", second_target_id: "foe-3" }]);
+  });
+
+  test("the widest map is whole on a narrow phone, with the party in its middle", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    const formatted = Array.from({ length: 7 }, (_, y) => (y === 3 ? "■□□●□□■" : "■□■□■□■")).join("\n");
+    await play(page, melee(crowd.filter((a) => !a.enemy), { dungeon: { dungeon_id: "d", round: 1, round_limit: 20, floor: 1, floor_name: "地下迷路", map: { ...map, radius: 3, formatted } } }));
+    const drawn = page.getByRole("group", { name: "Map" });
+    await expect(drawn).toBeInViewport({ ratio: 1 });
+    await expect(drawn).toContainText("■□□●□□■");
+    expect(await drawn.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
+    expect(await sideways(page)).toEqual([0, 0]);
+  });
+
+  test("the menu leaves the battle beside it as it was, and takes its place on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await play(page, melee(crowd, { dungeon: { dungeon_id: "d", round: 1, round_limit: 20, floor: 1, floor_name: "地下迷路", map } }));
+    const parts = [page.locator("#foes"), page.locator("#members"), page.getByRole("group", { name: "Map" }), page.locator("#place-log-section")];
+    const boxes = () => Promise.all(parts.map((part) => part.boundingBox()));
+    const before = await boxes();
+    await page.locator("#menu-toggle").click();
+    await expect(page.locator("#play-menu")).toBeVisible();
+    await expect(page.locator("#commands")).toBeHidden();
+    expect(await boxes()).toEqual(before);
+    await page.setViewportSize({ width: 360, height: 800 });
+    for (const part of parts) await expect(part).toBeHidden();
   });
 
   test("a waiting room can be watched before it starts", async ({ page }) => {
@@ -176,6 +354,7 @@ test.describe("Battle screen", () => {
   test("the Replay shows one scene with its members and log, and plays it until stopped", async ({ page }) => {
     const { details, title, number, press, calls } = await watch(page, replayAt(1, 20, { pending: true }));
     await expect(title).toHaveText("平原 1階");
+    await expect(details.locator("ul:visible").first()).toHaveClass("plain fighters");
     for (const part of ["The newest Replay is not saved yet.", "ゆうしゃ HP 5/10 poison", "＠こうげき", "/ 22"]) await expect(details).toContainText(part);
     await expect(page.getByRole("button", { name: "Next page" })).toHaveCount(0);
     await page.clock.runFor(10_000);

@@ -165,6 +165,30 @@ test("the first words in a silent place are read out, and another place's log is
   await expect(view).toHaveAttribute("aria-live", "off");
 });
 
+test("another one's home is another place: its log is not read out, and its commands start at the top", async ({ page }) => {
+  const home = (owner: string, last: number) => place(last, 1, {}, { scene: { location_id: "home", kind: "subject", subject: { target_kind: "home", target_id: owner }, ...(last === 0 && { place_log: [] }) } });
+  await page.setViewportSize({ width: 360, height: 420 });
+  await play(page, home("a", 0), { [contextKey]: observed(home("b", 5)) });
+  const commands = page.locator("#commands");
+  await commands.evaluate((node) => (node.scrollTop = 40));
+  expect(await commands.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+  await refresh(page);
+  await expect(page.locator("#place-log li")).toHaveCount(5);
+  await expect(page.locator("#log-view")).toHaveAttribute("aria-live", "off");
+  expect(await commands.evaluate((node) => node.scrollTop)).toBe(0);
+});
+
+test("what was opened at another one's home is closed at the next, however alike the two are", async ({ page }) => {
+  const home = (owner: string) => place(3, 1, {}, { scene: { location_id: "home", kind: "subject", subject: { target_kind: "home", target_id: owner } } });
+  await play(page, home("a"), { [contextKey]: [observed(home("a")), observed(home("b"))] });
+  const more = page.locator("#names").getByRole("button", { name: "More" });
+  await more.click();
+  await refresh(page);
+  await expect(more).toHaveAttribute("aria-pressed", "true"); // the same home keeps it
+  await refresh(page);
+  await expect(more).toHaveAttribute("aria-pressed", "false");
+});
+
 test("signing out leaves no log behind, and signing in again starts at the newest line", async ({ page }) => {
   await play(page, place(40, 11), { [contextKey]: observed(place(45, 16)), [actionKey]: { status: 200, json: { success: true, action: "presence_enter", result: {}, context: place(45, 16) } } });
   const view = page.locator("#log-view");

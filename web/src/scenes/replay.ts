@@ -17,12 +17,18 @@ let timer: ReturnType<typeof setInterval> | undefined;
 function sceneNodes(scene: components["schemas"]["ReplayScene"], language: Language): HTMLElement[] {
   const title = element("h4");
   title.append(playerText(scene.title));
-  const members = Object.assign(element("ul"), { className: "plain row" });
-  // The party shares one colour; the others keep the default.
-  members.append(...scene.members.map((m) => memberItem(m, m.npc ? "" : (scene.color ?? ""), language)));
+  // Foes stand above the party, as in the battle itself.
+  const side = (foes: boolean) => {
+    const list = Object.assign(element("ul"), { className: "plain fighters" });
+    // The party shares one colour; the others keep the default.
+    list.append(...scene.members.filter((m) => (m.team === "enemies") === foes).map((m) => memberItem(m, m.npc ? "" : (scene.color ?? ""), language)));
+    if (foes) list.setAttribute("aria-label", t(language, "play.foes"));
+    list.hidden = !list.childElementCount;
+    return list;
+  };
   const log = Object.assign(element("ul"), { className: "screenshot-log lines" });
   log.append(...scene.comments.map((entry) => logLine(entry, language)));
-  return [title, members, log];
+  return [title, side(true), side(false), log];
 }
 
 /** The latest personal Replay, one scene at a time. */

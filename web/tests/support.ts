@@ -210,6 +210,15 @@ export async function play(page: Page, context: Context, handlers: Handlers = {}
   return calls;
 }
 
+/** The battle's command as the server offers it: each operation goes by its own name, and a press writes it. */
+export const moves = (action: Action): Action => ({ ...action, verb: "{operation}", category: "adventure" });
+
+/** Presses one of the battle's moves and sends what that wrote. */
+export async function move(page: Page, name: string): Promise<void> {
+  await page.locator("#actions").getByRole("button", { name, exact: true }).click();
+  await page.locator("#say [type=submit]").click();
+}
+
 /** Opens a command by its name, which puts its choices or its form in sight. */
 export const openName = (page: Page, name: string) => page.locator("#names").getByRole("button", { name, exact: true }).click();
 /** The opened command's own button; its name in the row above may read the same. */

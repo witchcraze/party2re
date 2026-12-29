@@ -25,6 +25,10 @@ export type SceneView<S = Scene> = {
   first?: string[];
   /** Two commands over one list, drawn as one table: a name buys or sells one, its last column several. */
   goods?: { one: string; many: string; columns?(row: unknown): [term: MessageKey, value: number][] };
+  /** Commands named by the value of one input, as a battle's moves: a button for each, and the whole form folded below. */
+  each?: string[];
+  /** What the place shows above everyone present. */
+  standing?(scene: S, language: Language): HTMLElement[];
   /** The scene's own facts, below its commands; readPage is for a view that chooses its page itself. */
   details?(scene: S, language: Language, readPage: (page: PageParams) => Promise<void>): HTMLElement[];
   /** What follows a listed row's name and price; priceField is the row field its list is priced by. */
