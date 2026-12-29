@@ -45,8 +45,11 @@ type ContestSettlementHandler struct {
 }
 
 // NewContestSettlementHandler creates a new ContestSettlementHandler.
-func NewContestSettlementHandler(service *Service) *ContestSettlementHandler {
-	return &ContestSettlementHandler{service: service}
+func NewContestSettlementHandler(service *Service) (*ContestSettlementHandler, error) {
+	if service == nil {
+		return nil, ErrMissingDependency
+	}
+	return &ContestSettlementHandler{service: service}, nil
 }
 
 // Reconcile runs on every worker tick. It settles a round that has ended, so a reservation that a

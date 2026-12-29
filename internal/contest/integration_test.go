@@ -76,7 +76,7 @@ func TestContestSettlement_OverduePostpone_DatabaseIntegration(t *testing.T) {
 		t.Fatalf("NewService failed: %v", err)
 	}
 
-	handlerDelayed := contest.NewContestSettlementHandler(svcDelayed)
+	handlerDelayed := testutil.Must(contest.NewContestSettlementHandler(svcDelayed))
 
 	actionDelayed := core_scheduling.ScheduledAction{
 		ID:          contest.SettlementActionID(1, oldEndTime),
@@ -137,7 +137,7 @@ func TestContestSettlement_OverduePostpone_DatabaseIntegration(t *testing.T) {
 		t.Fatalf("NewService on-time failed: %v", err)
 	}
 
-	handlerOnTime := contest.NewContestSettlementHandler(svcOnTime)
+	handlerOnTime := testutil.Must(contest.NewContestSettlementHandler(svcOnTime))
 
 	actionOnTime := core_scheduling.ScheduledAction{
 		ID:          scheduledDelayedAction.ID,
@@ -266,7 +266,7 @@ func TestContestSettlement_SchedulingFailureAndReconciliation_DatabaseIntegratio
 		t.Fatalf("NewService failed: %v", err)
 	}
 
-	handler := contest.NewContestSettlementHandler(svc)
+	handler := testutil.Must(contest.NewContestSettlementHandler(svc))
 	worker := scheduling.NewWorker(schedRepo, time.Second, logging.Nop())
 	worker.RegisterHandler(contest.ActionTypeContestSettlement, handler)
 
@@ -757,7 +757,7 @@ func TestContestSettlement_RealValkey_StateTransitionsAndReconciliation_Integrat
 	if !ok {
 		t.Fatalf("expected repaired %q in FetchDue at %v", act2.ID, currentNow)
 	}
-	handler := contest.NewContestSettlementHandler(svc)
+	handler := testutil.Must(contest.NewContestSettlementHandler(svc))
 	worker := scheduling.NewWorker(schedRepo, time.Second, logging.Nop())
 	worker.RegisterHandler(contest.ActionTypeContestSettlement, handler)
 	worker.ProcessAction(ctx, dueAct2)
@@ -978,8 +978,8 @@ func TestContestSettlement_IndependentServices_ConcurrencyAndDuplicateActionSafe
 		round1ExecutionActions = append(round1ExecutionActions, extraAct)
 	}
 
-	h1 := contest.NewContestSettlementHandler(svc1)
-	h2 := contest.NewContestSettlementHandler(svc2)
+	h1 := testutil.Must(contest.NewContestSettlementHandler(svc1))
+	h2 := testutil.Must(contest.NewContestSettlementHandler(svc2))
 	worker1 := scheduling.NewWorker(schedRepo, time.Second, logging.Nop())
 	worker1.RegisterHandler(contest.ActionTypeContestSettlement, h1)
 	worker2 := scheduling.NewWorker(schedRepo, time.Second, logging.Nop())
@@ -2485,7 +2485,7 @@ func TestContestSettlementResumesAfterKill(t *testing.T) {
 			if round, err := contestRepo.GetRoundByNumber(ctx, 1); err != nil || !tc.committed && round.Status != ended.Status {
 				t.Fatalf("startup settled the round: %+v, %v", round, err)
 			}
-			handler := contest.NewContestSettlementHandler(svc)
+			handler := testutil.Must(contest.NewContestSettlementHandler(svc))
 			for range 3 { // later ticks change nothing more
 				if err := handler.Reconcile(ctx); err != nil {
 					t.Fatal(err)

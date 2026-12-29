@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/contest"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	core_scheduling "github.com/witchcraze/party2re/internal/core/scheduling"
+	"github.com/witchcraze/party2re/internal/testutil"
 	"github.com/witchcraze/party2re/internal/testutil/contesttest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
@@ -1717,7 +1718,7 @@ func TestReconcileSettlementSchedule_SettledRoundActionSharingEndTime(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler := contest.NewContestSettlementHandler(svc)
+	handler := testutil.Must(contest.NewContestSettlementHandler(svc))
 
 	if err := handler.Handle(ctx, stale); err != nil {
 		t.Fatal(err)
@@ -1946,7 +1947,7 @@ func TestReconcileSettlementSchedule_CachedMissingReservationReloadsSQL(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler := contest.NewContestSettlementHandler(svc)
+	handler := testutil.Must(contest.NewContestSettlementHandler(svc))
 
 	// Warm the cache for round 1 (ending at end1).
 	if err := handler.Reconcile(ctx); err != nil {
@@ -2042,7 +2043,7 @@ func TestReconcileSettlementSchedule_CachedFastPathRequeuesOverdueAndDefersCache
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler := contest.NewContestSettlementHandler(svc)
+	handler := testutil.Must(contest.NewContestSettlementHandler(svc))
 
 	// Failed Reserve must not populate the cache.
 	if err := handler.Reconcile(ctx); !errors.Is(err, contest.ErrScheduleFailed) {

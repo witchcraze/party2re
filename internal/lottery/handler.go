@@ -28,8 +28,11 @@ type DrawHandler struct {
 }
 
 // NewDrawHandler creates a DrawHandler that reserves the next drawing with scheduler.
-func NewDrawHandler(service *Service, scheduler core_scheduling.Scheduler) *DrawHandler {
-	return &DrawHandler{service: service, scheduler: scheduler}
+func NewDrawHandler(service *Service, scheduler core_scheduling.Scheduler) (*DrawHandler, error) {
+	if service == nil || scheduler == nil {
+		return nil, ErrMissingDependency
+	}
+	return &DrawHandler{service: service, scheduler: scheduler}, nil
 }
 
 // Handle treats the action only as a wake-up: the round in SQL decides whether a draw is due.

@@ -12,6 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/contest"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	core_scheduling "github.com/witchcraze/party2re/internal/core/scheduling"
+	"github.com/witchcraze/party2re/internal/testutil"
 	"github.com/witchcraze/party2re/internal/testutil/contesttest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
@@ -148,7 +149,7 @@ func TestContestSettlementHandler_SettleSuccess(t *testing.T) {
 		t.Fatalf("failed to create contest service: %v", err)
 	}
 
-	handler := contest.NewContestSettlementHandler(svc)
+	handler := testutil.Must(contest.NewContestSettlementHandler(svc))
 
 	action := core_scheduling.ScheduledAction{
 		ID:          contest.SettlementActionID(1, endTime),
@@ -239,7 +240,7 @@ func TestContestSettlementHandler_Postponed(t *testing.T) {
 		t.Fatalf("failed to create contest service: %v", err)
 	}
 
-	handler := contest.NewContestSettlementHandler(svc)
+	handler := testutil.Must(contest.NewContestSettlementHandler(svc))
 
 	action := core_scheduling.ScheduledAction{
 		ID:          contest.SettlementActionID(1, endTime),
@@ -325,7 +326,7 @@ func TestContestSettlementHandler_Postponed_DelayedExecution(t *testing.T) {
 		t.Fatalf("failed to create contest service: %v", err)
 	}
 
-	handler := contest.NewContestSettlementHandler(svc)
+	handler := testutil.Must(contest.NewContestSettlementHandler(svc))
 
 	action := core_scheduling.ScheduledAction{
 		ID:          contest.SettlementActionID(1, endTime),
@@ -398,7 +399,7 @@ func TestContestSettlementHandler_NotReadyToSettle(t *testing.T) {
 		t.Fatalf("failed to create contest service: %v", err)
 	}
 
-	handler := contest.NewContestSettlementHandler(svc)
+	handler := testutil.Must(contest.NewContestSettlementHandler(svc))
 
 	err = handler.Handle(ctx, action)
 	if !errors.Is(err, contest.ErrContestNotReadyToSettle) {
@@ -488,7 +489,7 @@ func TestContestSettlementHandler_ScheduleFailureReturnsError(t *testing.T) {
 		t.Fatalf("failed to create contest service: %v", err)
 	}
 
-	handler := contest.NewContestSettlementHandler(svc)
+	handler := testutil.Must(contest.NewContestSettlementHandler(svc))
 
 	action := core_scheduling.ScheduledAction{
 		ID:          contest.SettlementActionID(1, endTime),
@@ -552,7 +553,7 @@ func TestContestSettlementHandler_StaleSettledRound_NoDoubleSettlement(t *testin
 		t.Fatalf("failed to create contest service: %v", err)
 	}
 
-	handler := contest.NewContestSettlementHandler(svc)
+	handler := testutil.Must(contest.NewContestSettlementHandler(svc))
 
 	// Old action arriving for Round 1
 	actionRound1 := core_scheduling.ScheduledAction{
@@ -613,7 +614,7 @@ func TestContestSettlementHandler_AlreadyPostponedRound_NoDoublePostpone(t *test
 		t.Fatalf("failed to create contest service: %v", err)
 	}
 
-	handler := contest.NewContestSettlementHandler(svc)
+	handler := testutil.Must(contest.NewContestSettlementHandler(svc))
 
 	// Old action with oldEndTime
 	actionOld := core_scheduling.ScheduledAction{
@@ -660,7 +661,7 @@ func TestContestSettlementHandler_GetRoundByNumberStorageError_PropagatesError(t
 		t.Fatalf("NewService failed: %v", err)
 	}
 
-	handler := contest.NewContestSettlementHandler(svc)
+	handler := testutil.Must(contest.NewContestSettlementHandler(svc))
 
 	action := core_scheduling.ScheduledAction{
 		ID:          contest.SettlementActionID(1, now),
@@ -704,7 +705,7 @@ func TestContestSettlementHandler_RoundNotFound_ReconcilesWithoutSettling(t *tes
 		t.Fatalf("NewService failed: %v", err)
 	}
 
-	handler := contest.NewContestSettlementHandler(svc)
+	handler := testutil.Must(contest.NewContestSettlementHandler(svc))
 
 	// Phantom action for round 999 which does NOT exist in SQL
 	action := core_scheduling.ScheduledAction{
@@ -889,7 +890,7 @@ func TestContestSettlementHandler_ReconcileShortCircuitsAndRecovers(t *testing.T
 		t.Fatalf("NewService failed: %v", err)
 	}
 
-	handler := contest.NewContestSettlementHandler(svc)
+	handler := testutil.Must(contest.NewContestSettlementHandler(svc))
 
 	// Cold reconcile hits SQL once and caches (round=1, endTime).
 	if err := handler.Reconcile(ctx); err != nil {
@@ -968,5 +969,11 @@ func TestContestSettlementHandler_ReconcileShortCircuitsAndRecovers(t *testing.T
 	}
 	if got := repo.sqlReadCalls.Load(); got != sqlAfterSettle {
 		t.Fatalf("post-settle steady-state hit SQL: got %d, want %d", got, sqlAfterSettle)
+	}
+}
+
+func TestNewContestSettlementHandler_RejectsNilService(t *testing.T) {
+	if _, err := contest.NewContestSettlementHandler(nil); !errors.Is(err, contest.ErrMissingDependency) {
+		t.Errorf("nil service: err = %v, want %v", err, contest.ErrMissingDependency)
 	}
 }
