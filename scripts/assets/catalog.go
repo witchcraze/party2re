@@ -24,7 +24,7 @@ func catalog() (manifest, error) {
 		"large":      {"80", "96", "1:1", 320},
 		"item":       {"32", "32", "1:1", 128},
 		"mark":       {"16", "16", "1:1", 64},
-		"background": {"fill", "fill", "3:1", 1536},
+		"background": {"fill", "fill", "16:9 to 3:1", 1536},
 		"aura":       {"60", "72", "1:1", 240},
 		"curse":      {"target", "target", "1:1", 320},
 	}}

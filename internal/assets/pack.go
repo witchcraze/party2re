@@ -111,8 +111,8 @@ func readFile(root *os.Root, name string) ([]byte, error) {
 	return data, err
 }
 
-// CheckPack returns unknown IDs as warnings. The manifest supplies width/height by ID.
-func CheckPack(dir string, ratios map[string]int) ([]string, error) {
+// CheckPack returns unknown IDs as warnings. The manifest supplies the shapes by ID.
+func CheckPack(dir string, shapes map[string]Shape) ([]string, error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return nil, err
@@ -146,13 +146,13 @@ func CheckPack(dir string, ratios map[string]int) ([]string, error) {
 		if _, ok := p.Units[img.Unit]; !ok {
 			return nil, fmt.Errorf("%s: missing unit %q", id, img.Unit)
 		}
-		ratio, known := ratios[id]
+		shape, known := shapes[id]
 		if !known {
 			unknown = append(unknown, id)
 		}
 		b, err := readFile(root, img.File)
 		if err == nil {
-			err = checkImage(img.File, b, ratio)
+			err = checkImage(img.File, b, shape)
 		}
 		if err != nil {
 			return nil, fmt.Errorf("%s (%q): %w", id, img.File, err)

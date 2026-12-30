@@ -54,18 +54,18 @@ func main() {
 		}
 		fmt.Printf("%d images in %s\n", len(m.Images), manifestPath)
 	case len(args) == 2 && args[0] == "check":
-		ratios := make(map[string]int, len(m.Images))
+		shapes := make(map[string]assets.Shape, len(m.Images))
 		for id, img := range m.Images {
 			switch m.Displays[img.Display].Ratio {
 			case "1:1":
-				ratios[id] = 1
-			case "3:1":
-				ratios[id] = 3
+				shapes[id] = assets.Square
+			case "16:9 to 3:1":
+				shapes[id] = assets.Scene
 			default:
 				log.Fatalf("invalid display for %s", id)
 			}
 		}
-		unknown, err := assets.CheckPack(args[1], ratios)
+		unknown, err := assets.CheckPack(args[1], shapes)
 		if err != nil {
 			log.Fatal(err)
 		}

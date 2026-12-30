@@ -156,11 +156,11 @@ Names, HP and states are always text beside the art. Sizes are CSS pixels.
 | Marks, medals, room states | 16 | 16 | Square, centred, SVG recommended |
 | Character aura | 60 | 72 | Square behind the character, aligned at the feet |
 | Curse | Target size | Target size | Square, rear and front layers |
-| Backgrounds | Fills the place | Fills the place | 3:1, cropped at the top and sides, ground in the lower 40% |
+| Backgrounds | Fills the place | Fills the place | From 16:9 to 3:1, cropped to the place, most from the top, ground in the lower 40% |
 
 The original's sizes are doubled for its 20 and 30 pixel art and capped at 80, because four
 foes must stand side by side on a phone. Raster art is prepared at four times the smaller
-size, and backgrounds at 1536×512. These are production recommendations.
+size, and backgrounds about 1536 wide. These are production recommendations.
 The [pack contract](../assets/packs.md#image-files) enforces aspect ratios.
 Effects overlay the existing box without moving neighbours. Battle ailments
 remain text, as in `party2/lib/_battle.cgi:429–440`.
