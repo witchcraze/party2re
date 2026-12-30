@@ -50,6 +50,7 @@
     --panel-height: 17rem; /* the commands on a phone */
     --panel-battle: 13rem;
     --fighter-width: 8.5rem;
+    --fighter-least: 4.25rem; /* four abreast on the narrowest phone */
     --panel-width: 18rem; /* the commands beside the log */
     --panel-wide: 26rem;
     --log-least: 4.5rem;
@@ -59,6 +60,11 @@
     --more:
       linear-gradient(to left, var(--panel) 50%, transparent) right / 3rem 100% no-repeat local,
       linear-gradient(to left, var(--line), transparent) right / 1rem 100% no-repeat scroll;
+
+    /* The same for what continues below, also when it is only a few pixels: the cover ends where the shade does. */
+    --below:
+      linear-gradient(var(--panel), var(--panel)) bottom / 100% 0.75rem no-repeat local,
+      linear-gradient(to top, var(--line), transparent) bottom / 100% 0.75rem no-repeat scroll;
 
     --edge: 1px solid var(--line);
     --edge-soft: 1px solid var(--line-soft);
@@ -456,7 +462,7 @@
   /* Someone in a battle: the whole cell is pressed. */
   .fighters {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(var(--fighter-least), 1fr));
     gap: var(--s1);
   }
 
@@ -891,6 +897,8 @@
 
   /* A battle shows everyone, then what stands around them; its map goes beside them where there is room. */
   .place:has(.fighter) {
+    background: var(--below);
+    background-color: var(--panel);
     display: grid;
     gap: var(--s1);
     align-content: start;
@@ -1126,6 +1134,18 @@
   }
 
   @media (width < 48rem) {
+    /* Few fighters are wide, so the name and HP share a line and everyone stays in sight on a low screen. */
+    .fighter:has(> meter) {
+      display: flex;
+      flex-wrap: wrap;
+      align-content: start;
+      column-gap: var(--s2);
+    }
+
+    .fighter > meter {
+      flex: 1 0 100%;
+    }
+
     .menu-open > :is(.place, .talk) {
       display: none;
     }
