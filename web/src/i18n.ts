@@ -6,26 +6,21 @@ export type EnglishKey = keyof typeof en;
 const dictionaries: Record<"ja" | "en", Record<MessageKey, string>> = { ja, en };
 export type Language = keyof typeof dictionaries;
 
-const storageKey = "party2.language";
+const storageKey = "party2.language.next"; // a choice made while the switch was in sight is not read
 
 function isLanguage(value: unknown): value is Language {
   return value === "ja" || value === "en";
 }
 
-/** The saved choice, else the first supported browser language, else English. */
+/** Japanese whatever the browser asks for: the English view, whose switch is hidden, covers no names or game text yet (#5000). Browser tests save the choice themselves. */
 export function initialLanguage(): Language {
-  let saved: string | null = null;
   try {
-    saved = localStorage.getItem(storageKey);
+    const saved = localStorage.getItem(storageKey);
+    if (isLanguage(saved)) return saved;
   } catch {
-    // Storage can be unavailable (private mode, blocked cookies); detection still works.
+    // Storage can be unavailable (private mode, blocked cookies).
   }
-  if (isLanguage(saved)) return saved;
-  for (const tag of navigator.languages) {
-    const base = tag.toLowerCase().split("-")[0];
-    if (isLanguage(base)) return base;
-  }
-  return "en";
+  return "ja";
 }
 
 export function saveLanguage(language: Language): void {

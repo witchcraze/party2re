@@ -320,7 +320,7 @@ test.describe("Party", () => {
   const hero = { id: "", player_id: "player-1", name: "", job_id: "job-06", gender: "f", level: 1, experience: 0, money: 0, sp: 0, stats: { hp: 11, max_hp: 11, mp: 12, max_mp: 12, attack: 13, defense: 14, agility: 15 } };
 
   test("two players form, join and start one Adventure, each acting only as themselves", async ({ browser }) => {
-    const pageOf = async () => (await browser.newContext({ locale: "en-US" })).newPage();
+    const pageOf = async () => (await browser.newContext()).newPage();
     const [first, second] = [await pageOf(), await pageOf()];
     const leaderCalls = await enter(first, leader, quest(), [ok("party_create", {}, lobby(leader, [leader])), ok("party_start", {}, run(leader))], [{ status: 200, json: lobby(leader, [leader, ally]) }]);
     await expect(first.getByLabel("Destination").locator("option")).toHaveText(["はじまりの森", "ゆうれいの城"]);

@@ -238,4 +238,7 @@ export async function inMenu(page: Page, act: () => Promise<unknown>): Promise<v
   if (inside && (await toggle.isVisible()) && (await toggle.getAttribute("aria-expanded")) === "true") await toggle.click();
 }
 
-export const speakIn = (page: Page, name: "日本語" | "English") => inMenu(page, () => page.getByRole("button", { name }).click());
+/** Uses the language switch, which is hidden from players. */
+export const speakIn = (page: Page, name: "日本語" | "English") => page.locator("[data-language]", { hasText: name }).dispatchEvent("click");
+/** What a player's browser starts with; the other tests start in English. */
+export const japanese = { storageState: { cookies: [], origins: [] } };

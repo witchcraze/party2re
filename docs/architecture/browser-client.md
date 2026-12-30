@@ -27,7 +27,7 @@ Every scene, battles included, uses the same five regions, in this document orde
 - The screen fills the visible height; the log and the choices scroll inside it. Where the
   height is short (an open keyboard, a phone on its side, enlarged text), the log, the
   command names and the box stay, and the place gives way to its title and 更新.
-- The menu in the band holds what is not play: the public pages, language, automatic
+- The menu in the band holds what is not play: the public pages, automatic
   refresh and access tokens. Logout and rescue stay among the commands, as in the original.
 - The original prints its newest line first, directly under its box. Here the box is at the
   bottom, so the newest line is last: in both, the newest line is the one next to the box.

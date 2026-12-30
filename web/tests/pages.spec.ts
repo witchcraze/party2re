@@ -1,7 +1,7 @@
 // The original's public side-menu pages (party2/_side_menu.cgi).
 import { expect, test, type Page } from "@playwright/test";
 import type { components } from "../src/api/schema.gen";
-import { contextKey, count, inMenu, markup, play, presence, stubApi, town } from "./support";
+import { contextKey, count, inMenu, markup, play, presence, stubApi, town, speakIn } from "./support";
 
 type Schemas = components["schemas"];
 type Answer = unknown | ((url: URL) => unknown);
@@ -399,12 +399,12 @@ test("the public monster book sorts every entry by any column, also by keyboard,
   await expect(firstRow().first()).toHaveText("55");
 
   // Switching language keeps the active sort and page size without refetching.
-  await page.getByRole("button", { name: "日本語" }).click();
+  await speakIn(page, "日本語");
   await expect(heading("強さ")).toHaveAttribute("aria-sort", "descending");
   await expect(content.getByLabel("1ページの表示数")).toHaveValue("30");
   await expect(bodyRows).toHaveCount(30);
   await expect(firstRow().first()).toHaveText("55");
-  await page.getByRole("button", { name: "English" }).click();
+  await speakIn(page, "English");
   await expect(heading("Strength")).toHaveAttribute("aria-sort", "descending");
 
   await sizeSelect.selectOption("100");

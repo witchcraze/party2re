@@ -198,7 +198,7 @@ test("logging out is typed like any command, also during the wait and asleep", a
     expect(commands(calls)).toEqual([]);
     await expect(box(page)).toHaveValue(""); // the text does not outlive the play it ended
     await page.unrouteAll();
-    await page.evaluate(() => localStorage.clear());
+    await speakIn(page, "English");
   }
 });
 
@@ -319,7 +319,7 @@ test("a failed typed logout says so, and where nobody may leave it is no command
   await expect(page.locator("#account-status")).toContainText("ログアウトできませんでした。");
   await expect(page.locator("#playing")).toBeVisible();
   await page.unrouteAll();
-  await page.evaluate(() => localStorage.clear());
+  await speakIn(page, "English");
   const watching = await enterPlay(page, {}, town({ scene: { kind: "facility", location_id: "spectate" }, available_actions: [say] }));
   await expect(page.locator("#logout")).toBeHidden();
   await send(page, "＠ろぐあうと");
