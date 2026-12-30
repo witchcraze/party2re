@@ -1,6 +1,6 @@
 // The core loop through the served client against a real server: no stubs, so the client must accept what the server sends.
 import { expect, test, type Page } from "@playwright/test";
-import { logOut, move, openName } from "../tests/support";
+import { move, openName } from "../tests/support";
 
 const name = `b${Math.random().toString(36).slice(2, 9)}`;
 const password = "browser-smoke-password";
@@ -109,7 +109,8 @@ test("a new player registers, shops, fights a solo Adventure either way and logs
   await page.getByRole("button", { name: "Flee" }).click();
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(page.locator("#scene-title")).toHaveText("Adventuring Parties");
-  await logOut(page);
+  await page.locator("#say-text").fill("＠ろぐあうと");
+  await page.locator("#say-text").press("Enter");
   await expect(page.getByRole("button", { name: "@Log in" })).toBeVisible();
   expect(problems).toEqual([]);
 });

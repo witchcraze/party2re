@@ -185,6 +185,37 @@ test("during the wait speech is sent and a command stays until it can run", asyn
   expect(commands(calls).map((c) => c.action)).toEqual(["place_say"]);
 });
 
+test("logging out is typed like any command, also during the wait and asleep", async ({ page }) => {
+  const waiting = shop([say], { character: { action_wait_ms: 60_000 } });
+  const asleep = town({ scene: { kind: "activity", location_id: "sleep" }, character: { is_sleeping: true } });
+  for (const [context, words] of [[shop(), "＠ろぐあうと"], [waiting, "@Log out"], [asleep, "＠ろぐあうと"]] as const) {
+    const calls = await enterPlay(page, {}, context);
+    await box(page).fill(words.slice(0, 3));
+    await expect(picks(page).filter({ hasText: "ろぐあうと" })).toHaveCount(1);
+    await send(page, words);
+    await expect(page.locator("#login-form")).toBeVisible();
+    expect(calls.filter((r) => r.method() === "DELETE")).toHaveLength(1);
+    expect(commands(calls)).toEqual([]);
+    await expect(box(page)).toHaveValue(""); // the text does not outlive the play it ended
+    await page.unrouteAll();
+    await page.evaluate(() => localStorage.clear());
+  }
+});
+
+test("a failed typed logout says so, and where nobody may leave it is no command", async ({ page }) => {
+  const calls = await enterPlay(page, { "DELETE /sessions": { status: 500, json: { error: { code: "INTERNAL_SERVER_ERROR", message: "x" } } } });
+  await send(page, "＠ろぐあうと");
+  await expect(page.locator("#account-status")).toContainText("ログアウトできませんでした。");
+  await expect(page.locator("#playing")).toBeVisible();
+  await page.unrouteAll();
+  await page.evaluate(() => localStorage.clear());
+  const watching = await enterPlay(page, {}, town({ scene: { kind: "facility", location_id: "spectate" }, available_actions: [say] }));
+  await expect(page.locator("#logout")).toBeHidden();
+  await send(page, "＠ろぐあうと");
+  await expect(hint(page)).toHaveText("ここでは使えないコマンドです。");
+  expect([...calls, ...watching].filter((r) => r.method() === "DELETE")).toHaveLength(1);
+});
+
 test("a failed or unknown command keeps its text and is not sent again by itself", async ({ page }) => {
   const calls = await enterPlay(page, { [actionKey]: [{ status: 409, json: { error: { code: "INSUFFICIENT_GOLD", message: "x" }, context: shop() } }, "abort"], [contextKey]: { status: 200, json: shop() } });
   await send(page, "＠かう>竹の槍");
