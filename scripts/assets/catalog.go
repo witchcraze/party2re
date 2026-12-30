@@ -17,7 +17,7 @@ import (
 )
 
 func catalog() (manifest, error) {
-	m := manifest{Format: 1, Images: map[string]image{}, Displays: map[string]display{
+	m := manifest{Format: 1, Images: map[string]entry{}, Displays: map[string]display{
 		"person":     {"40", "48", "1:1", 160},
 		"small":      {"40", "48", "1:1", 160},
 		"medium":     {"60", "72", "1:1", 240},
@@ -109,7 +109,7 @@ func catalog() (manifest, error) {
 }
 
 func (m manifest) add(id, kind, name, display string) {
-	m.Images[id] = image{Kind: kind, Name: name, Display: display}
+	m.Images[id] = entry{Kind: kind, Name: name, Display: display}
 }
 
 func (m manifest) backgrounds() error {

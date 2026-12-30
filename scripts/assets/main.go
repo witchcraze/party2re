@@ -1,4 +1,4 @@
-// Command assets generates the production checklist and checks unpacked packs.
+// Command assets generates the production checklist and builds and checks unpacked packs.
 package main
 
 import (
@@ -19,7 +19,7 @@ type display struct {
 	Ratio       string `json:"ratio"`
 	Recommended int    `json:"recommended_width_px"`
 }
-type image struct {
+type entry struct {
 	Kind        string `json:"kind"`
 	Name        string `json:"name"`
 	Display     string `json:"display"`
@@ -28,12 +28,35 @@ type image struct {
 type manifest struct {
 	Format   int                `json:"format"`
 	Displays map[string]display `json:"displays"`
-	Images   map[string]image   `json:"images"`
+	Images   map[string]entry   `json:"images"`
 }
 
 func (m manifest) json() ([]byte, error) {
 	data, err := json.Marshal(m, json.Deterministic(true), jsontext.WithIndent("  "))
 	return append(data, '\n'), err
+}
+
+// check prints a warning for each ID that this commit does not know.
+func check(m manifest, dir string) error {
+	ratios := make(map[string]int, len(m.Images))
+	for id, a := range m.Images {
+		switch m.Displays[a.Display].Ratio {
+		case "1:1":
+			ratios[id] = 1
+		case "3:1":
+			ratios[id] = 3
+		default:
+			return fmt.Errorf("invalid display for %s", id)
+		}
+	}
+	unknown, err := assets.CheckPack(dir, ratios)
+	if err != nil {
+		return err
+	}
+	for _, id := range unknown {
+		log.Printf("warning: unknown asset ID %s", id)
+	}
+	return nil
 }
 
 func main() {
@@ -54,25 +77,14 @@ func main() {
 		}
 		fmt.Printf("%d images in %s\n", len(m.Images), manifestPath)
 	case len(args) == 2 && args[0] == "check":
-		ratios := make(map[string]int, len(m.Images))
-		for id, img := range m.Images {
-			switch m.Displays[img.Display].Ratio {
-			case "1:1":
-				ratios[id] = 1
-			case "3:1":
-				ratios[id] = 3
-			default:
-				log.Fatalf("invalid display for %s", id)
-			}
-		}
-		unknown, err := assets.CheckPack(args[1], ratios)
-		if err != nil {
+		if err := check(m, args[1]); err != nil {
 			log.Fatal(err)
 		}
-		for _, id := range unknown {
-			log.Printf("warning: unknown asset ID %s", id)
+	case len(args) == 3 && args[0] == "build":
+		if err := build(m, args[1], args[2]); err != nil {
+			log.Fatal(err)
 		}
 	default:
-		log.Fatal("usage: go run ./scripts/assets generate | check PACK_DIR")
+		log.Fatal("usage: go run ./scripts/assets generate | check PACK_DIR | build SOURCE_DIR PACK_DIR")
 	}
 }

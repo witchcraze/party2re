@@ -121,11 +121,43 @@ Split units whenever those conditions differ.
   `record` is an HTTPS link to the detailed production record, including
   originals, prompts and references where applicable. The checker never fetches it.
 
+## Building from pictures as they were made
+
+A repository that collects pictures can keep them unprocessed, one per asset
+ID, and leave the finishing to this command. `OUT` must not exist, and its
+parent must.
+
+```sh
+go run ./scripts/assets build SOURCE OUT
+```
+
+`SOURCE` holds:
+
+- `source.json`: the pack's `id`, `name` and `version`, the HTTPS address of
+  this version's records folder with a trailing slash as `records`, and the
+  folder of custom licence texts, relative to `SOURCE`, as `licenses`.
+- `images/<asset ID>.<jpg, jpeg, png or svg>`: exactly one picture per ID.
+- `records/*.md`: how the pictures were made. The first `json` code block of
+  a record becomes a unit. It has the unit's fields except `record` and
+  `license_text`, which the command fills in, and `images`, the IDs made
+  that way. A `LicenseRef-X` needs `X`'s terms in `LicenseRef-X.txt`. A
+  record without such a block is for readers only.
+
+Draw a subject alone and whole, clear of every edge, on a transparent ground
+or on one flat colour: magenta `#FF00FF`, or green `#00FF00` for a pink or
+purple subject. The command removes the ground, stands the subject on the
+lower edge of a square and scales it down to the recommended width. It cuts a
+scene to 3:1, four fifths of the cut from the top, so keep what matters
+between 35 and 90 percent of a 16:9 picture's height. It never enlarges a
+picture and takes SVG as it is. The result has passed the check below. On any
+fault it names the picture or record and writes nothing.
+
 ## Checking and releasing
 
 In `witchcraze/party2re_image` CI, check out `witchcraze/party2re` at the
 same commit used for the manifest into `party2re/` and install the Go version
-from its `go.mod`. With the assembled directory at `dist/river/`, run
+from its `go.mod`. The build command also makes this check. For a directory
+assembled in another way, here at `dist/river/`, run
 
 ```sh
 pack="$PWD/dist/river"

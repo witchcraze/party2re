@@ -79,7 +79,7 @@ func (m manifest) monsters() error {
 		if !strings.HasPrefix(asset, "mon_") {
 			return fmt.Errorf("invalid species %q", id)
 		}
-		img := image{Name: name, Kind: "monster", Display: monsterSize(strings.TrimPrefix(asset, "mon_"))}
+		img := entry{Name: name, Kind: "monster", Display: monsterSize(strings.TrimPrefix(asset, "mon_"))}
 		if bosses[id] {
 			img.BossDisplay = "large"
 		}

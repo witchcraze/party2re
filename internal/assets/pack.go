@@ -15,26 +15,31 @@ import (
 	"time"
 )
 
-type pack struct {
-	Format  int             `json:"format"`
-	ID      string          `json:"id"`
-	Name    string          `json:"name"`
-	Version string          `json:"version"`
-	Units   map[string]unit `json:"units"`
-	Images  map[string]struct {
-		File string `json:"file"`
-		Unit string `json:"unit"`
-	} `json:"images"`
+// Pack is pack.json.
+type Pack struct {
+	Format  int              `json:"format"`
+	ID      string           `json:"id"`
+	Name    string           `json:"name"`
+	Version string           `json:"version"`
+	Units   map[string]Unit  `json:"units"`
+	Images  map[string]Image `json:"images"`
 }
 
-type unit struct {
+// Image is one asset ID's file and the unit it was made in.
+type Image struct {
+	File string `json:"file"`
+	Unit string `json:"unit"`
+}
+
+// Unit is work done in one way under one license.
+type Unit struct {
 	Methods     []string `json:"methods"`
 	Tools       []string `json:"tools"`
 	Models      []string `json:"models"`
 	Creator     string   `json:"creator"`
 	Date        string   `json:"date"`
 	License     string   `json:"license"`
-	LicenseText string   `json:"license_text"`
+	LicenseText string   `json:"license_text,omitempty"`
 	Credits     []string `json:"credits"`
 	Sources     []struct {
 		Ref   string `json:"ref"`
@@ -47,7 +52,7 @@ var identifier = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]*$`)
 
 func blank(s string) bool { return strings.TrimSpace(s) == "" }
 
-func (u unit) validate() error {
+func (u Unit) validate() error {
 	if blank(u.Creator) || blank(u.License) || len(u.Tools) == 0 || len(u.Methods) == 0 || u.Models == nil || u.Credits == nil || u.Sources == nil {
 		return fmt.Errorf("missing creator, license, tools, methods, models, credits or sources")
 	}
@@ -122,7 +127,7 @@ func CheckPack(dir string, ratios map[string]int) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	var p pack
+	var p Pack
 	if err := json.Unmarshal(data, &p, json.RejectUnknownMembers(true)); err != nil {
 		return nil, err
 	}
