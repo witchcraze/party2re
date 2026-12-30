@@ -42,6 +42,8 @@
     --number-width: 5rem;
     --form-width: 24rem;
     --command-width: 10rem;
+    --card-width: 13rem;
+    --crowd: 20rem; /* the players online, before their list scrolls */
     --page-width: 60rem;
     --play-width: 80rem;
 
@@ -184,7 +186,7 @@
     cursor: pointer;
   }
 
-  button[type="submit"] {
+  button:is([type="submit"], .lead) {
     background: var(--band);
     font-weight: bold;
   }
@@ -233,7 +235,7 @@
     width: var(--number-width);
   }
 
-  input:user-invalid {
+  :is(input:user-invalid, [aria-invalid="true"]) {
     border-color: var(--bad);
   }
 
@@ -258,6 +260,15 @@
     gap: var(--s2);
     min-width: var(--tap);
     min-height: var(--tap);
+  }
+
+  .field {
+    display: grid;
+    gap: var(--s1);
+  }
+
+  .field :is(p, small) {
+    margin: 0;
   }
 
   form,
@@ -527,6 +538,38 @@
     text-decoration: none;
   }
 
+  .tabs {
+    gap: var(--s2);
+  }
+
+  .tabs a {
+    display: grid;
+    place-content: center;
+    min-width: var(--tap);
+    min-height: var(--tap);
+    padding: 0 var(--s3);
+    border: var(--edge);
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .tabs [aria-current="page"] {
+    border-color: var(--accent);
+    background: var(--band);
+    color: var(--accent);
+  }
+
+  .shot {
+    margin: var(--s2) 0;
+    padding: var(--s2) var(--s3);
+    border: var(--edge-soft);
+    background: var(--panel);
+  }
+
+  .words {
+    display: block;
+  }
+
   .error {
     color: var(--bad);
   }
@@ -557,6 +600,81 @@
     padding: var(--s2) var(--s4);
     border-bottom: var(--edge);
     background: var(--band);
+  }
+
+  .tools nav small {
+    display: none;
+  }
+
+  .site .links {
+    margin: 0;
+    column-gap: var(--s3);
+    font-size: var(--text-small);
+  }
+
+  /* What each page holds is told once, where the pages are introduced. */
+  .directory ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--card-width), 1fr));
+    align-items: stretch;
+    gap: var(--s2);
+  }
+
+  .directory li {
+    position: relative;
+    display: grid;
+    align-content: start;
+    padding: 0 var(--s3) var(--s2);
+    border: var(--edge-soft);
+    background: var(--panel);
+  }
+
+  .directory li:has([aria-current]) {
+    display: none;
+  }
+
+  .directory a {
+    justify-content: start;
+  }
+
+  .directory a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  .crowd {
+    max-height: var(--crowd);
+    overflow-y: auto;
+  }
+
+  @media (width >= 48rem) {
+    .door {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, var(--form-width));
+      column-gap: var(--s5);
+    }
+
+    .door > :is(.directory, .whole) {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .sheet {
+    margin-top: var(--s3);
+    container-type: inline-size;
+  }
+
+  /* The page's heading and tabs already say it; it is still read aloud. */
+  .sheet > .scroll:not(.wide) caption {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  @container (width < 24rem) {
+    .sheet :is(th, td) {
+      padding-inline: var(--s1);
+    }
   }
 
   /* Each command keeps its own height, whatever stands beside it. */
@@ -880,25 +998,34 @@
     overflow: visible;
   }
 
-  .panel .wide {
+  .wide {
     max-height: calc(100cqh - var(--names, 0px));
     background: var(--more);
+    background-color: var(--panel);
     overflow: auto;
   }
 
-  .panel .wide thead th {
-    top: 0;
+  .sheet .wide {
+    max-height: 80dvh;
   }
 
-  /* The name stays while its values pass. */
-  .panel .wide :is(th, td):nth-child(2) {
+  .wide thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+
+  /* The name stays while its values pass; it leads its row or follows a number. */
+  .wide.named :is(th, td):first-child,
+  .wide:not(.named) :is(th, td):nth-child(2) {
     position: sticky;
     left: 0;
     z-index: 1;
     background: var(--panel);
   }
 
-  .panel .wide th:nth-child(2) {
+  .wide.named th:first-child,
+  .wide:not(.named) th:nth-child(2) {
     z-index: 2;
   }
 
@@ -974,6 +1101,15 @@
       content: attr(data-label) " " / "";
       color: var(--ink-soft);
       font-size: var(--text-small);
+    }
+
+    /* Whose values they are leads the block and needs no heading. */
+    .sheet .stack td:first-child {
+      flex-basis: 100%;
+    }
+
+    .sheet .stack td:first-child::before {
+      content: none;
     }
   }
 

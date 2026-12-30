@@ -36,7 +36,7 @@ test("a new player registers, shops, fights a solo Adventure either way and logs
   await page.goto("/");
   await page.getByRole("button", { name: "Register" }).click();
   await page.locator("#register-username").fill(name);
-  await page.locator("#register-form").getByLabel("Password").fill(password);
+  await page.locator("#register-form").getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "@Register" }).click();
   await page.getByRole("button", { name: "@Play" }).click();
   await expect(page.getByRole("heading", { name: "Playing" })).toBeVisible();

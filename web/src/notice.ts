@@ -62,7 +62,7 @@ export async function refreshNotice(): Promise<void> {
 
 function screenshotItem(shot: Screenshot, language: Language): HTMLLIElement {
   const item = document.createElement("li");
-  item.append(...screenshot(shot.capture, language));
+  item.append(screenshot(shot.capture, language));
   return item;
 }
 

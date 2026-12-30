@@ -1,5 +1,5 @@
 import "./style.css";
-import { initAccount, isSignedIn, renderAccount } from "./account";
+import { initAccount, isAtDoor, renderAccount } from "./account";
 import { api, call } from "./api/client";
 import { initialLanguage, saveLanguage, t, type Language, type MessageKey } from "./i18n";
 import { initNotice, refreshNotice, renderNotice } from "./notice";
@@ -11,14 +11,14 @@ let presence: PresenceState = { kind: "loading" };
 
 function render(): void {
   document.documentElement.lang = language;
-  document.title = t(language, "title");
   for (const element of document.querySelectorAll<HTMLElement>("[data-i18n]")) {
     element.textContent = t(language, element.dataset.i18n as MessageKey);
   }
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-language]")) {
     button.setAttribute("aria-pressed", String(button.dataset.language === language));
   }
-  document.getElementById("online")!.hidden = isSignedIn();
+  document.getElementById("game")!.classList.toggle("door", isAtDoor());
+  for (const id of ["online", "directory", "screenshots"]) document.getElementById(id)!.hidden = !isAtDoor();
   renderPresence(presence, language);
   renderNotice(language);
   renderAccount(language, presence);

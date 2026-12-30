@@ -418,6 +418,10 @@ test("a page opens during play and returns to the same play without a new entry"
   const calls = await play(page, town(), { [contextKey]: { status: 200, json: town() } });
   await serve(page, { "/guilds": { generated_at: null, guilds: [] } });
   const before = calls.length;
+  await page.locator("#menu-toggle").click();
+  await expect(page.locator("#menu a").last()).toBeVisible();
+  await expect(page.locator("#menu small:visible")).toHaveCount(0); // only the top page introduces the pages
+  await page.locator("#menu-toggle").click();
   await inMenu(page, () => openPage(page, "Guild power"));
   await expect(page.locator("#playing")).toBeHidden();
   await page.getByRole("link", { name: "Back to play" }).click();
@@ -441,4 +445,56 @@ test("a slow answer for a left page changes nothing", async ({ page }) => {
   release();
   await (await late).finished();
   await expect(page.locator("#page-content")).not.toContainText("late");
+});
+
+test("every public page says where one is and reaches the others in one press", async ({ page }) => {
+  await stubApi(page, { "GET /api/v1/presence": presence(0) });
+  await serve(page, {});
+  await page.goto("/");
+  await expect(page).toHaveTitle("Party2");
+  const links = page.getByRole("navigation", { name: "Public pages" }).getByRole("link");
+  await page.getByRole("link", { name: "Weekly ranking" }).scrollIntoViewIfNeeded();
+  const names = await links.allTextContents();
+  for (const name of names.slice(1)) {
+    await openPage(page, name);
+    await expect(page).toHaveTitle(`${name} - Party2`);
+    await expect(page.locator("#menu [aria-current]")).toHaveText(name);
+    await expect(links).toHaveCount(10);
+    for (const link of await links.all()) await expect(link).toBeInViewport({ ratio: 1 });
+  }
+  await page.getByRole("link", { name: "Top page" }).click();
+  await expect(page.locator("#login-form")).toBeVisible();
+});
+
+test("the player list keeps each name in sight while its values move", async ({ page }) => {
+  await stubApi(page, { "GET /api/v1/presence": presence(0) });
+  await serve(page, { "/rankings/player-list": board([listed("Aki")]) });
+  await page.goto("/#players");
+  const name = page.getByRole("link", { name: "Aki" });
+  await page.locator(".wide").evaluate((node) => (node.scrollLeft = 300));
+  await expect(name).toBeInViewport({ ratio: 1 });
+});
+
+for (const width of [320, 360, 412, 768]) test(`rankings are read without moving them sideways, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 640 });
+  await stubApi(page, { "GET /api/v1/presence": presence(0) });
+  const long = { guild_name: "W".repeat(16), message: "W".repeat(60), score: 123456789 };
+  const rows = [ranked(100, "W".repeat(8), long)];
+  await serve(page, {
+    "/rankings/kill_p": board(rows),
+    "/rankings/weekly-job-change": board(rows),
+    "/rankings/job-popularity": board([{ rank: 1, job_id: "", job_name: "魔物使い", total_count: 123456, male_count: 1, female_count: 1, percentage: 1 }]),
+    "/legends/comp_job": { category: "comp_job", title: "", description: "", total: 1, entries: [{ id: 1, category: "comp_job", inducted_at: at, ...rows[0] }] },
+    "/challenges/tiers": challengeTiers,
+    "/challenges/hall-of-fame": [{ ...record, members: record.members.map((m) => ({ ...m, character_name: "W".repeat(8), hp: 999, mp: 999, attack: 999, defense: 999, agility: 999 })) }],
+  });
+  for (const name of ["rankings", "weekly", "jobs", "legends", "challenge"]) {
+    await page.goto(`/#${name}`);
+    await expect(page.locator("#page-content tbody tr")).toHaveCount(1);
+    const over = () => page.evaluate(() => [document.documentElement, ...document.querySelectorAll(".scroll")].filter((node) => node.scrollWidth > node.clientWidth).length);
+    expect(await over(), name).toBe(0);
+    // A device may have a much wider font than the one here.
+    await page.evaluate(() => (document.body.style.fontFamily = '"DejaVu Sans", Verdana'));
+    expect(await over(), `${name} in a wide font`).toBe(0);
+  }
 });

@@ -70,7 +70,8 @@ test("the message counts code points: 60 astral characters pass, 61 are refused 
   const calls = await stubApi(page, signedIn);
   await page.goto("/");
   await login(page, "ゆうしゃ", "😀".repeat(61));
-  await expect(page.locator("#account-status")).toHaveText("The message is too long (60 characters at most).");
+  await expect(page.getByLabel("Message")).toHaveAccessibleDescription("The message is too long (60 characters at most).");
+  await expect(page.getByLabel("Message")).toBeFocused();
   expect(count(calls, "POST /sessions")).toBe(0);
 
   await login(page, "ゆうしゃ", "😀".repeat(60));
@@ -88,7 +89,8 @@ test("a rejected message ends the new session and returns to the form", async ({
   });
   await page.goto("/");
   await login(page, "ゆうしゃ", "a\u0007b");
-  await expect(page.locator("#account-status")).toHaveText("The message contains characters that cannot be used.");
+  await expect(page.getByLabel("Message")).toHaveAccessibleDescription("The message contains characters that cannot be used.");
+  await expect(page.getByLabel("Message")).toBeFocused();
   await expect(page.locator("#login-form")).toBeVisible();
   expect(count(calls, "DELETE /sessions")).toBe(1);
 });
@@ -319,7 +321,7 @@ test("registration signs in, shows the new character and enters on Play", async 
   await page.getByRole("button", { name: "Register" }).click();
   await expect(page.locator("#register-username")).toBeFocused();
   await page.locator("#register-username").fill("ゆうしゃ");
-  await page.locator("#register-form").getByLabel("Password").fill("correct horse battery");
+  await page.locator("#register-form").getByLabel("Password", { exact: true }).fill("correct horse battery");
   await expect(page.getByLabel("Job").locator("option")).toHaveText(["戦士", "剣士", "騎士", "武闘家", "僧侶", "魔法使い", "商人", "遊び人", "盗賊", "羊飼い", "弓使い", "魔物使い"]);
   await page.getByLabel("Job").selectOption({ label: "魔法使い" });
   await page.getByLabel("Female").check();
@@ -354,34 +356,129 @@ test("a registration from a referral address names the referrer, also after visi
   await page.getByRole("link", { name: "Top page" }).click();
   await page.getByRole("button", { name: "Register" }).click();
   await page.locator("#register-username").fill("ゆうしゃ");
-  await page.locator("#register-form").getByLabel("Password").fill("correct horse battery");
+  await page.locator("#register-form").getByLabel("Password", { exact: true }).fill("correct horse battery");
   await page.getByRole("button", { name: "@Register" }).click();
   await expect(page.getByRole("heading", { name: "Registered as follows" })).toBeVisible();
   expect(calls.find((r) => r.url().endsWith("/players"))!.postDataJSON()).toMatchObject({ referrer_character_id: "char-9" });
 });
 
-for (const [status, code, message] of [
-  [409, "NAME_TAKEN", "That name is already registered."],
-  [422, "INVALID_PASSWORD", "Passwords need at least 15 characters and must differ from the player name."],
+for (const [status, code, label, message] of [
+  [409, "NAME_TAKEN", "Player", "That name is already registered."],
+  [422, "INVALID_NAME", "Player", "Player names are 1 to 8 characters without symbols or spaces."],
+  [422, "PASSWORD_TOO_LONG", "Password", "The password is too long."],
+  [422, "INVALID_STARTER_JOB", "Job", "Choose a valid job."],
 ] as const) {
-  test(`a rejected registration (${code}) stays on its form`, async ({ page }) => {
+  test(`a rejected registration (${code}) names its field, which takes the focus, and keeps what was entered`, async ({ page }) => {
     await stubApi(page, { ...signedIn, "POST /players": { status, json: { error: { code, message: "x" } } } });
     await page.goto("/");
     await page.getByRole("button", { name: "Register" }).click();
-    await page.locator("#register-username").fill("ゆうしゃ");
-    await page.locator("#register-form").getByLabel("Password").fill("correct horse battery");
+    const form = page.locator("#register-form");
+    await form.getByLabel("Player").fill("ゆうしゃ");
+    await form.getByLabel("Password", { exact: true }).fill("correct horse battery");
+    await form.getByLabel("Job").selectOption({ label: "盗賊" });
+    await form.getByLabel("Female").check();
     await page.getByRole("button", { name: "@Register" }).click();
-    await expect(page.locator("#account-status")).toHaveText(message);
-    await expect(page.locator("#register-form")).toBeVisible();
+    const field = form.getByLabel(label, { exact: true });
+    await expect(field).toBeFocused();
+    await expect(field).toHaveAttribute("aria-invalid", "true");
+    await expect(field).toHaveAccessibleDescription(new RegExp(message));
+    await expect(form.locator("[aria-invalid]")).toHaveCount(1);
+    await expect(page.locator("#account-status")).toBeEmpty();
+    await expect(form.getByLabel("Player")).toHaveValue("ゆうしゃ");
+    await expect(form.getByLabel("Job")).toHaveValue("job-09");
+    await expect(form.getByLabel("Female")).toBeChecked();
+    await speakIn(page, "日本語"); // the fault follows the language, and goes once its field is changed
+    await expect(form.locator(".error").filter({ hasText: /[ぁ-ん]/ })).toHaveCount(1);
+    if (label === "Job") await form.locator("select").selectOption({ index: 0 });
+    else await form.locator("[aria-invalid]").fill("ゆうしゃと長い合い言葉です。");
+    await expect(form.locator("[aria-invalid]")).toHaveCount(0);
   });
 }
+
+test("a registration refused for no field's sake says so in sight", async ({ page }) => {
+  await stubApi(page, { ...signedIn, "POST /players": { status: 409, json: { error: { code: "REGISTRATION_LIMIT_REACHED", message: "x" } } } });
+  await page.setViewportSize({ width: 360, height: 480 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Register" }).click();
+  await page.locator("#register-username").fill("ゆうしゃ");
+  await page.locator("#register-password").fill("correct horse battery");
+  await page.getByRole("button", { name: "@Register" }).click();
+  await expect(page.locator("#account-status")).toHaveText("Registration is closed because the game is full.");
+  await expect(page.locator("#account-status")).toBeInViewport();
+});
+
+test("what is missing is told before anything is sent, first field first", async ({ page }) => {
+  const calls = await stubApi(page, signedIn);
+  await page.goto("/");
+  await page.getByRole("button", { name: "@Log in" }).click();
+  await expect(page.locator("#login-username")).toBeFocused();
+  await expect(page.locator("#login-form .error")).toHaveText(["Enter your player name.", "Enter your password.", ""]);
+
+  await page.getByRole("button", { name: "Register" }).click();
+  await expect(page.locator("#register-form .error")).toHaveText(["", "", "", ""]);
+  await page.locator("#register-username").fill("ゆうしゃ");
+  await page.locator("#register-password").fill("😀".repeat(14)); // counted in code points
+  await page.getByRole("button", { name: "@Register" }).click();
+  await expect(page.locator("#register-password")).toBeFocused();
+  await expect(page.locator("#register-form .error")).toHaveText(["", "Passwords need at least 15 characters and must differ from the player name.", "", ""]);
+  expect(calls.filter((r) => r.method() !== "GET")).toEqual([]);
+});
+
+test("a form stays while its request runs and is not sent twice", async ({ page }) => {
+  const calls = await stubApi(page, signedIn);
+  let answer = (): void => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  let sent = 0;
+  await page.route("**/sessions", async (route) => {
+    sent++;
+    await held;
+    await route.fallback();
+  });
+  await page.goto("/");
+  await login(page, "ゆうしゃ", "");
+  await expect(page.locator("#account-status")).toHaveText("Connecting…");
+  await page.getByRole("button", { name: "@Log in" }).click();
+  await page.getByRole("button", { name: "Register" }).click();
+  await expect(page.locator("#login-form")).toBeVisible();
+  answer();
+  await expect(page.getByRole("heading", { name: "Playing" })).toBeVisible();
+  expect(sent).toBe(1);
+  expect(enterBodies(calls)).toHaveLength(1);
+});
+
+test("a password can be shown, and a form that is left hides it again", async ({ page }) => {
+  await stubApi(page, signedIn);
+  await page.goto("/");
+  for (const [form, hint] of [["login", "current-password"], ["register", "new-password"]] as const) {
+    if (form === "register") await page.getByRole("button", { name: "Register" }).click();
+    const password = page.locator(`#${form}-password`);
+    await expect(password).toHaveAttribute("autocomplete", hint);
+    await expect(page.locator(`#${form}-username`)).toHaveAttribute("autocomplete", "username");
+    await password.fill("correct horse battery");
+    await page.locator(`#${form}-form`).getByLabel("Show password").check();
+    await expect(password).toHaveAttribute("type", "text");
+  }
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page.locator("#login-password")).toHaveAttribute("type", "password");
+  await expect(page.locator("#login-password")).toHaveValue("");
+});
+
+test("the chosen job tells what grows", async ({ page }) => {
+  await stubApi(page, signedIn);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Register" }).click();
+  const job = page.getByLabel("Job");
+  await expect(job).toHaveAccessibleDescription(/Grows quickly: HP, Defense\. Grows slowly: MP\./);
+  await job.selectOption({ label: "僧侶" });
+  await expect(page.locator("#register-job-growth")).toHaveText("Grows quickly: MP.");
+});
 
 test("an unknown registration outcome sends the player to log in instead of resending", async ({ page }) => {
   const calls = await stubApi(page, { ...signedIn, "POST /players": "abort" });
   await page.goto("/");
   await page.getByRole("button", { name: "Register" }).click();
   await page.locator("#register-username").fill("ゆうしゃ");
-  await page.locator("#register-form").getByLabel("Password").fill("correct horse battery");
+  await page.locator("#register-form").getByLabel("Password", { exact: true }).fill("correct horse battery");
   await page.getByRole("button", { name: "@Register" }).click();
   await expect(page.locator("#account-status")).toHaveText("Could not confirm the registration. Log in to check. Cannot reach the server.");
   await expect(page.locator("#login-username")).toHaveValue("ゆうしゃ");

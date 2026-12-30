@@ -116,6 +116,6 @@ export const replay: SceneView<SceneAt<"facility", "replay">> = {
     label.append(t(language, "replay.number"), input, t(language, "replay.total", { total }));
     const bar = Object.assign(element("div"), { className: "row" });
     bar.append(label, gauge, ...own.controls.slice(1));
-    return [...pending, shown, bar];
+    return [...pending, bar, shown]; // the controls keep their place whatever a scene holds
   },
 };

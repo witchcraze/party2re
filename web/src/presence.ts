@@ -70,8 +70,8 @@ export function logLine(entry: { name: string; color: string; text: string; occu
   return item;
 }
 
-/** A screenshot as it was taken: its title, who was there and the last log lines. */
-export function screenshot(capture: components["schemas"]["ScreenshotCapture"], language: Language): HTMLElement[] {
+/** A screenshot as it was taken: its title, who was there and the last log lines, in one frame. */
+export function screenshot(capture: components["schemas"]["ScreenshotCapture"], language: Language): HTMLElement {
   const title = document.createElement("p");
   title.append(...phraseWith(t(language, "screenshots.title"), capture.title));
   const members = document.createElement("ul");
@@ -84,7 +84,10 @@ export function screenshot(capture: components["schemas"]["ScreenshotCapture"], 
   const logs = document.createElement("ul");
   logs.className = "screenshot-log lines";
   logs.append(...capture.logs.map((log) => logLine(log, language)));
-  return [title, members, logs];
+  const frame = document.createElement("div");
+  frame.className = "shot";
+  frame.append(title, members, logs);
+  return frame;
 }
 
 function entry(character: Character): HTMLLIElement {

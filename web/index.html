@@ -18,83 +18,135 @@
           <button type="button" data-language="ja" lang="ja">日本語</button>
           <button type="button" data-language="en" lang="en">English</button>
         </div>
-        <nav id="menu" class="links row" aria-labelledby="menu-label">
+        <nav id="menu" aria-labelledby="menu-label">
           <span id="menu-label" class="visually-hidden" data-i18n="menu.label"></span>
-          <a id="menu-top" href="#"></a>
-          <a href="#news" data-i18n="menu.news"></a>
-          <a href="#contest" data-i18n="menu.contest"></a>
-          <a href="#players" data-i18n="menu.players"></a>
-          <a href="#guilds" data-i18n="menu.guilds"></a>
-          <a href="#challenge" data-i18n="menu.challenge"></a>
-          <a href="#rankings" data-i18n="menu.rankings"></a>
-          <a href="#legends" data-i18n="menu.legends"></a>
-          <a href="#jobs" data-i18n="menu.jobs"></a>
-          <a href="#weekly" data-i18n="menu.weekly"></a>
+          <ul class="plain links row">
+            <li><a id="menu-top" href="#"></a></li>
+            <li><a href="#news" data-i18n="menu.news"></a> <small data-i18n="menu.about.news"></small></li>
+            <li><a href="#contest" data-i18n="menu.contest"></a> <small data-i18n="menu.about.contest"></small></li>
+            <li><a href="#players" data-i18n="menu.players"></a> <small data-i18n="menu.about.players"></small></li>
+            <li><a href="#guilds" data-i18n="menu.guilds"></a> <small data-i18n="menu.about.guilds"></small></li>
+            <li><a href="#challenge" data-i18n="menu.challenge"></a> <small data-i18n="menu.about.challenge"></small></li>
+            <li><a href="#rankings" data-i18n="menu.rankings"></a> <small data-i18n="menu.about.rankings"></small></li>
+            <li><a href="#legends" data-i18n="menu.legends"></a> <small data-i18n="menu.about.legends"></small></li>
+            <li><a href="#jobs" data-i18n="menu.jobs"></a> <small data-i18n="menu.about.jobs"></small></li>
+            <li><a href="#weekly" data-i18n="menu.weekly"></a> <small data-i18n="menu.about.weekly"></small></li>
+          </ul>
         </nav>
       </div>
     </header>
     <main id="page" hidden aria-labelledby="page-heading">
       <h2 id="page-heading"></h2>
-      <nav id="page-tabs" class="links row" aria-labelledby="page-heading"></nav>
+      <nav id="page-tabs" class="tabs row" aria-labelledby="page-heading"></nav>
       <p id="page-status" role="status"></p>
-      <div id="page-content"></div>
-      <button type="button" id="page-retry" hidden data-i18n="account.retry"></button>
-      <button type="button" id="page-previous" hidden data-i18n="page.previous"></button>
-      <button type="button" id="page-next" hidden data-i18n="page.next"></button>
+      <div id="page-content" class="sheet"></div>
+      <div class="row">
+        <button type="button" id="page-retry" hidden data-i18n="account.retry"></button>
+        <button type="button" id="page-previous" hidden data-i18n="page.previous"></button>
+        <button type="button" id="page-next" hidden data-i18n="page.next"></button>
+      </div>
     </main>
     <main id="game">
-      <p id="account-status" role="status"></p>
-      <form id="login-form" hidden>
-        <h2 data-i18n="login.heading"></h2>
-        <label><span data-i18n="field.name"></span><input id="login-username" name="username" required autocomplete="username"></label>
-        <label><span data-i18n="field.password"></span><input name="password" type="password" required autocomplete="current-password"></label>
-        <label><span data-i18n="field.message"></span><input name="login_message" autocomplete="off"></label>
-        <button type="submit" data-i18n="login.submit"></button>
-      </form>
-      <p id="login-restricted" hidden></p>
-      <button type="button" id="show-register" hidden data-i18n="register.open"></button>
-      <form id="register-form" hidden>
-        <h2 data-i18n="register.heading"></h2>
-        <label><span data-i18n="field.name"></span> <small data-i18n="register.nameHint"></small><input id="register-username" name="username" required autocomplete="username"></label>
-        <label><span data-i18n="field.password"></span> <small data-i18n="register.passwordHint"></small><input name="password" type="password" required autocomplete="new-password"></label>
-        <label><span data-i18n="field.job"></span><select name="job_id">
-            <option value="job-01"></option>
-            <option value="job-02"></option>
-            <option value="job-03"></option>
-            <option value="job-04"></option>
-            <option value="job-05"></option>
-            <option value="job-06"></option>
-            <option value="job-07"></option>
-            <option value="job-08"></option>
-            <option value="job-09"></option>
-            <option value="job-10"></option>
-            <option value="job-11"></option>
-            <option value="job-12"></option>
-          </select></label>
-        <fieldset>
-          <legend data-i18n="field.gender"></legend>
-          <label><input type="radio" name="gender" value="m" checked><span data-i18n="gender.m"></span></label>
-          <label><input type="radio" name="gender" value="f"><span data-i18n="gender.f"></span></label>
-        </fieldset>
-        <button type="submit" data-i18n="register.submit"></button>
-        <button type="button" id="show-login" data-i18n="register.back"></button>
-      </form>
-      <section id="registered" hidden aria-labelledby="registered-heading">
-        <h2 id="registered-heading" data-i18n="registered.heading"></h2>
-        <p data-i18n="registered.remember"></p>
-        <dl>
-          <dt data-i18n="field.name"></dt><dd id="registered-name"></dd>
-          <dt data-i18n="field.gender"></dt><dd id="registered-gender"></dd>
-          <dt data-i18n="field.job"></dt><dd id="registered-job"></dd>
-        <dt data-i18n="stat.hp"></dt><dd id="registered-hp"></dd>
-        <dt data-i18n="stat.mp"></dt><dd id="registered-mp"></dd>
-        <dt data-i18n="stat.attack"></dt><dd id="registered-attack"></dd>
-        <dt data-i18n="stat.defense"></dt><dd id="registered-defense"></dd>
-        <dt data-i18n="stat.agility"></dt><dd id="registered-agility"></dd>
-        </dl>
-        <button type="button" id="play" data-i18n="registered.play"></button>
-      </section>
-      <button type="button" id="retry" hidden data-i18n="account.retry"></button>
+      <div class="entry">
+        <section id="welcome" hidden aria-labelledby="welcome-heading">
+          <h2 id="welcome-heading" data-i18n="welcome.heading"></h2>
+          <p data-i18n="welcome.about"></p>
+          <p class="row"><span data-i18n="welcome.new"></span> <button type="button" id="show-register" class="lead" data-i18n="register.open"></button></p>
+        </section>
+        <p id="account-status" role="status"></p>
+        <form id="login-form" hidden novalidate>
+          <h3 data-i18n="login.heading"></h3>
+          <div class="field">
+            <label for="login-username" data-i18n="field.name"></label>
+            <input id="login-username" name="username" required autocomplete="username" aria-describedby="login-username-fault">
+            <p id="login-username-fault" class="error"></p>
+          </div>
+          <div class="field">
+            <label for="login-password" data-i18n="field.password"></label>
+            <input id="login-password" name="password" type="password" required autocomplete="current-password" aria-describedby="login-password-fault">
+            <p id="login-password-fault" class="error"></p>
+            <label><input type="checkbox" data-reveals="login-password"><span data-i18n="field.reveal"></span></label>
+          </div>
+          <div class="field">
+            <label for="login-message" data-i18n="field.message"></label>
+            <input id="login-message" name="login_message" autocomplete="off" aria-describedby="login-message-fault">
+            <p id="login-message-fault" class="error"></p>
+          </div>
+          <button type="submit" data-i18n="login.submit"></button>
+        </form>
+        <p id="login-restricted" class="notice" hidden></p>
+        <form id="register-form" hidden novalidate>
+          <h2 data-i18n="register.heading"></h2>
+          <div class="field">
+            <label for="register-username" data-i18n="field.name"></label>
+            <small id="register-username-hint" data-i18n="register.nameHint"></small>
+            <input id="register-username" name="username" required autocomplete="username" aria-describedby="register-username-hint register-username-fault">
+            <p id="register-username-fault" class="error"></p>
+          </div>
+          <div class="field">
+            <label for="register-password" data-i18n="field.password"></label>
+            <small id="register-password-hint" data-i18n="register.passwordHint"></small>
+            <input id="register-password" name="password" type="password" required minlength="15" autocomplete="new-password" aria-describedby="register-password-hint register-password-fault">
+            <p id="register-password-fault" class="error"></p>
+            <label><input type="checkbox" data-reveals="register-password"><span data-i18n="field.reveal"></span></label>
+          </div>
+          <div class="field">
+            <label for="register-job" data-i18n="field.job"></label>
+            <small id="register-job-hint" data-i18n="register.jobHint"></small>
+            <select id="register-job" name="job_id" aria-describedby="register-job-hint register-job-growth register-job-fault">
+              <option value="job-01"></option>
+              <option value="job-02"></option>
+              <option value="job-03"></option>
+              <option value="job-04"></option>
+              <option value="job-05"></option>
+              <option value="job-06"></option>
+              <option value="job-07"></option>
+              <option value="job-08"></option>
+              <option value="job-09"></option>
+              <option value="job-10"></option>
+              <option value="job-11"></option>
+              <option value="job-12"></option>
+            </select>
+            <p id="register-job-growth" role="status"></p>
+            <p id="register-job-fault" class="error"></p>
+          </div>
+          <fieldset aria-describedby="register-gender-hint register-gender-fault">
+            <legend data-i18n="field.gender"></legend>
+            <small id="register-gender-hint" data-i18n="register.genderHint"></small>
+            <div class="row">
+              <label><input type="radio" name="gender" value="m" checked><span data-i18n="gender.m"></span></label>
+              <label><input type="radio" name="gender" value="f"><span data-i18n="gender.f"></span></label>
+            </div>
+            <p id="register-gender-fault" class="error"></p>
+          </fieldset>
+          <div class="row">
+            <button type="submit" data-i18n="register.submit"></button>
+            <button type="button" id="show-login" data-i18n="register.back"></button>
+          </div>
+        </form>
+        <section id="registered" hidden aria-labelledby="registered-heading">
+          <h2 id="registered-heading" data-i18n="registered.heading"></h2>
+          <p data-i18n="registered.remember"></p>
+          <dl>
+            <dt data-i18n="field.name"></dt><dd id="registered-name"></dd>
+            <dt data-i18n="field.gender"></dt><dd id="registered-gender"></dd>
+            <dt data-i18n="field.job"></dt><dd id="registered-job"></dd>
+            <dt data-i18n="stat.hp"></dt><dd id="registered-hp"></dd>
+            <dt data-i18n="stat.mp"></dt><dd id="registered-mp"></dd>
+            <dt data-i18n="stat.attack"></dt><dd id="registered-attack"></dd>
+            <dt data-i18n="stat.defense"></dt><dd id="registered-defense"></dd>
+            <dt data-i18n="stat.agility"></dt><dd id="registered-agility"></dd>
+          </dl>
+          <h3 data-i18n="registered.first"></h3>
+          <ol>
+            <li data-i18n="registered.shop"></li>
+            <li data-i18n="registered.quest"></li>
+            <li data-i18n="registered.rest"></li>
+          </ol>
+          <button type="button" id="play" class="lead" data-i18n="registered.play"></button>
+        </section>
+        <button type="button" id="retry" hidden data-i18n="account.retry"></button>
+      </div>
       <section id="playing" class="play" hidden aria-labelledby="playing-heading">
         <h2 id="playing-heading" class="visually-hidden" data-i18n="playing.heading"></h2>
         <div class="band" role="group" aria-labelledby="status-label">
@@ -162,18 +214,21 @@
         </section>
       </section>
       <section id="online" aria-labelledby="online-heading">
-        <h2 id="online-heading" data-i18n="online.heading"></h2>
+        <h3 id="online-heading" data-i18n="online.heading"></h3>
         <p id="online-status" role="status"></p>
-        <ul id="online-list" class="plain"></ul>
+        <ul id="online-list" class="plain crowd"></ul>
         <p id="online-count"></p>
         <p id="retention" hidden></p>
         <p id="population"></p>
-        <section id="screenshots" aria-labelledby="screenshots-heading">
-          <h3 id="screenshots-heading" data-i18n="screenshots.list"></h3>
-          <p id="screenshots-status" role="status"></p>
-          <ol id="screenshot-feed" class="plain"></ol>
-          <button type="button" id="screenshots-more" data-i18n="screenshots.more"></button>
-        </section>
+      </section>
+      <section id="directory" class="directory" aria-labelledby="directory-heading">
+        <h3 id="directory-heading" data-i18n="menu.label"></h3>
+      </section>
+      <section id="screenshots" class="whole" aria-labelledby="screenshots-heading">
+        <h3 id="screenshots-heading" data-i18n="screenshots.list"></h3>
+        <p id="screenshots-status" role="status"></p>
+        <ol id="screenshot-feed" class="plain"></ol>
+        <button type="button" id="screenshots-more" data-i18n="screenshots.more"></button>
       </section>
     </main>
   </body>

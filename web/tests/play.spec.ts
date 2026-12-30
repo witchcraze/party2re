@@ -353,7 +353,7 @@ test.describe("Japanese", () => {
     await page.goto("/");
     const form = page.locator("#login-form");
     await form.getByLabel("プレイヤー").fill("ゆうしゃ");
-    await form.getByLabel("パスワード").fill("correct horse battery");
+    await form.getByLabel("パスワード", { exact: true }).fill("correct horse battery");
     await page.getByRole("button", { name: "＠ログイン" }).click();
     await expect(page.locator("#scene-title")).toHaveText("交流広場");
     await expect(page.getByRole("group", { name: "施設を選ぶ" }).getByRole("button")).toHaveText(["銀行", "自宅"]);
