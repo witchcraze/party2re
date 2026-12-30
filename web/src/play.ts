@@ -557,12 +557,12 @@ export function initPlay(onRender: () => void, onSessionEnded: () => void): void
     (step ? all[all.indexOf(document.activeElement as HTMLElement) + step] ?? (step < 0 ? box() : undefined) : box())?.focus();
   });
   // The browser would word a refused field in its own language.
-  byId("commands").addEventListener("invalid", ({ target }) => {
+  byId("actions").addEventListener("invalid", ({ target }) => {
     const field = target as HTMLInputElement;
     field.setCustomValidity(""); // its own fault remains, if any
     field.setCustomValidity(faultOf(field));
   }, true);
-  byId("commands").addEventListener("input", ({ target }) => (target as HTMLInputElement).setCustomValidity(""));
+  byId("actions").addEventListener("input", ({ target }) => (target as HTMLInputElement).setCustomValidity(""));
   // A list's headings stay in sight right below the names, which take one line or more.
   new ResizeObserver(() => byId("commands").style.setProperty("--names", `${byId("names").offsetHeight}px`)).observe(byId("names"));
   // Phones that lay the keyboard over the page report it only here.
