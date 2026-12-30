@@ -56,12 +56,10 @@
     --log-least: 4.5rem;
     --low: 5rem; /* a region that gives way on a low screen */
 
-    /* Fades the end of a table that can be moved sideways, until its end is reached. */
-    --more:
-      linear-gradient(to left, var(--panel) 50%, transparent) right / 3rem 100% no-repeat local,
-      linear-gradient(to left, var(--line), transparent) right / 1rem 100% no-repeat scroll;
+    /* Shades the cut edge of what can be moved sideways; the script marks it (.cut) until its end is reached. */
+    --more: linear-gradient(to left, var(--line), transparent);
 
-    /* The same for what continues below, also when it is only a few pixels: the cover ends where the shade does. */
+    /* The same for what continues below, without the script: a cover that moves with the content hides the shade at its end. */
     --below:
       linear-gradient(var(--panel), var(--panel)) bottom / 100% 0.75rem no-repeat local,
       linear-gradient(to top, var(--line), transparent) bottom / 100% 0.75rem no-repeat scroll;
@@ -446,7 +444,7 @@
     padding: var(--s1) 0;
   }
 
-  .person > * {
+  .person > :not(button) {
     min-width: 0;
   }
 
@@ -986,6 +984,11 @@
     scroll-padding-top: var(--names, 0);
   }
 
+  /* A field that takes the focus brings its name, right above it, into sight. */
+  .panel :is(input, select) {
+    scroll-margin-top: calc(1lh + var(--s1));
+  }
+
   .panel :is(th, td) {
     padding-inline: var(--s2);
   }
@@ -1008,9 +1011,27 @@
 
   .wide {
     max-height: calc(100cqh - var(--names, 0px));
-    background: var(--more);
-    background-color: var(--panel);
+    background: var(--panel);
     overflow: auto;
+  }
+
+  /* Only the rows that go on are shaded, not the title or the line that says there are none. */
+  .wide tr:not(:has([colspan]))::after {
+    content: "";
+    display: table-cell;
+    position: sticky;
+    right: 0;
+    min-width: var(--s4);
+    pointer-events: none;
+  }
+
+  .wide thead tr::after {
+    top: 0;
+    z-index: 2;
+  }
+
+  .wide.cut tr::after {
+    background: var(--more);
   }
 
   .sheet .wide {
@@ -1074,6 +1095,19 @@
       top: var(--names, 0);
       z-index: 1;
       border-bottom: var(--edge);
+    }
+  }
+
+  /* In a table the headings, and a name on its own line, also stand above the field. The lowest screens have no room for them. */
+  @media (width >= 48rem) or (height >= 32rem) {
+    .panel tbody :is(input, button) {
+      scroll-margin-top: var(--tap);
+    }
+
+    @container (width < 19rem) {
+      .over tbody input {
+        scroll-margin-top: calc(2 * var(--tap));
+      }
     }
   }
 
@@ -1181,6 +1215,18 @@
     flex: 1;
     min-width: 0;
     overflow-x: auto;
+  }
+
+  /* Takes no room of its own, so the shade does not change what is cut. */
+  .names > .cut::after {
+    content: "";
+    position: sticky;
+    right: 0;
+    flex: none;
+    width: var(--s4);
+    margin-inline-start: calc(-1 * (var(--s4) + var(--s1)));
+    background: var(--more);
+    pointer-events: none;
   }
 
   .names button {

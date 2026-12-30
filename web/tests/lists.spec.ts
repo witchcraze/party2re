@@ -119,7 +119,7 @@ test("the widest table keeps its headings and names in sight while it moves", as
   await page.setViewportSize({ width: 360, height: 800 });
   await play(page, book);
   const frame = page.locator("#scene-details .wide");
-  expect(await frame.evaluate((node) => getComputedStyle(node).backgroundImage)).toContain("gradient"); // the mark that there is more
+  await expect.poll(() => frame.locator("thead tr").evaluate((node) => getComputedStyle(node, "::after").backgroundImage)).toContain("gradient"); // the mark that there is more
   await frame.evaluate((node) => {
     node.scrollIntoView();
     node.scrollLeft = 300;

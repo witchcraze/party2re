@@ -1,6 +1,6 @@
 import type { SceneAt } from "../api/client";
 import type { components } from "../api/schema.gen";
-import { element } from "../dom";
+import { element, markCut } from "../dom";
 import { t, translate, type Language, type MessageKey } from "../i18n";
 import { phraseWith, playerText } from "../presence";
 import { deadline, facts, orNone } from "./facilities";
@@ -289,6 +289,7 @@ export function monsterTable(
   const scroller = element("div");
   scroller.className = "scroll wide";
   scroller.append(node);
+  markCut(scroller);
 
   const previous = element("button", t(language, "page.previous"));
   previous.type = "button";

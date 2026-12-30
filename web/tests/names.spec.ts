@@ -41,6 +41,83 @@ for (const [width, height] of [[360, 800], [1280, 800]] as const) {
   }
 }
 
+test("names cut at the edge are shaded until their end, and only where there are more", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await play(page, places.depot!.context, { [contextKey]: { status: 200, json: places.raffle!.context } });
+  const strip = page.locator("#names > :first-child");
+  const shaded = () => strip.evaluate((node) => getComputedStyle(node, "::after").backgroundImage !== "none");
+  await expect.poll(shaded).toBe(true);
+  const width = await strip.evaluate((node) => node.scrollWidth);
+  await strip.evaluate((node) => (node.scrollLeft = node.scrollWidth));
+  await expect.poll(shaded).toBe(false);
+  expect(await strip.evaluate((node) => node.scrollWidth)).toBe(width); // the shade takes no room
+  await strip.evaluate((node) => (node.scrollLeft -= 4));
+  await expect.poll(shaded).toBe(true);
+  for (const always of ["Go to", "More"]) await expect(page.locator("#names").getByRole("button", { name: always, exact: true })).toBeInViewport({ ratio: 1 });
+  await page.locator("#play-reload").click();
+  await expect(page.locator("#scene-title")).toHaveText("lottery");
+  await expect.poll(shaded).toBe(false);
+});
+
+for (const [width, height] of [[360, 800], [1280, 500]] as const) {
+  test(`a field that takes the focus shows its name and what to correct, ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const calls = await play(page, places["room list"]!.context);
+    await speakIn(page, "日本語");
+    await openName(page, "冒険に出る");
+    const form = page.locator("#actions form").first();
+    const name = form.locator("[name=name]");
+    const chosen = form.getByLabel("進行速度");
+    await chosen.selectOption({ index: 1 });
+    const kept = await chosen.inputValue();
+    const inSight = async () => {
+      const top = (await form.locator("label", { has: page.locator("[name=name]") }).boundingBox())!.y;
+      const names = (await page.locator("#names").boundingBox())!;
+      expect(top).toBeGreaterThanOrEqual(names.y + names.height - 0.5);
+      await expect(name).toBeInViewport({ ratio: 1 });
+    };
+    const send = form.locator("[type=submit]");
+    await send.scrollIntoViewIfNeeded();
+    await send.click();
+    await expect(name).toBeFocused();
+    await inSight();
+    expect(await name.evaluate((node: HTMLInputElement) => node.validationMessage)).toBe("この欄を入力してください。");
+    await expect(chosen).toHaveValue(kept);
+    expect(commands(calls)).toEqual([]);
+
+    await send.focus();
+    for (let i = 0; i < 20 && !(await name.evaluate((node) => node === document.activeElement)); i++) await page.keyboard.press("Shift+Tab");
+    await inSight();
+    await name.fill("たび");
+    expect(await name.evaluate((node: HTMLInputElement) => node.checkValidity())).toBe(true); // the message does not outlive the fault
+  });
+}
+
+for (const [width, height] of [[320, 568], [360, 800], [768, 500]] as const) {
+  test(`going back through a table's quantities keeps each name in sight, ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await play(page, places.shop!.context);
+    await page.locator("#actions .goods input").nth(12).focus();
+    for (let i = 0; i < 24; i++) {
+      await page.keyboard.press("Shift+Tab");
+      const [name, headings] = await page.evaluate(() => [document.activeElement!.closest("tr")!.querySelector("th")!, document.querySelector("#actions thead")!].map((node) => node.getBoundingClientRect()));
+      expect(name!.top, `step ${i}`).toBeGreaterThanOrEqual(headings!.bottom - 0.5);
+      await expect(page.locator(":focus")).toBeInViewport({ ratio: 1 });
+    }
+  });
+}
+
+test("a number out of range is refused in the page's language", async ({ page }) => {
+  const calls = await play(page, at("bank", { deposit: 0, money: 0 }, [offer("bank_deposit", "預ける", { amount: { type: "integer", minimum: 1, maximum: 50 } }, ["amount"])]));
+  const amount = page.locator("#actions [name=amount]");
+  for (const [value, message] of [["0", "Enter 1 or more."], ["51", "Enter 50 or less."], ["1.5", "Enter a whole number."], ["", "Fill in this field."]] as const) {
+    await amount.fill(value);
+    await page.locator("#actions form [type=submit]").click();
+    expect(await amount.evaluate((node: HTMLInputElement) => node.validationMessage)).toBe(message);
+  }
+  expect(commands(calls)).toEqual([]);
+});
+
 test("every destination is listed once by kind, two presses away, with the present one marked", async ({ page }) => {
   // The Plaza's own pages turn a list this one already holds whole.
   const next = offer("scene_page", "ページを選ぶ", { destination: { ...text, const: "bank" } }, ["destination"], { destination: "bank", offset: 20, limit: 20 });

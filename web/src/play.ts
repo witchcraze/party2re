@@ -1,7 +1,7 @@
 import { api, call, outcomeUnknown, type Failure } from "./api/client";
 import type { components } from "./api/schema.gen";
 import { aim, further, readText, toward, written, type Bound, type Offer, type Pick, type Reading, type Slot } from "./command";
-import { byId, element, fill, named } from "./dom";
+import { byId, element, fill, markCut, named } from "./dom";
 import { t, translate, type EnglishKey, type Language, type MessageKey } from "./i18n";
 import { followLog, initLog, renderLog, resetLog } from "./log";
 import { characterItem, playerText, whoButton } from "./presence";
@@ -556,6 +556,13 @@ export function initPlay(onRender: () => void, onSessionEnded: () => void): void
     const all = [...byId("candidates").children] as HTMLElement[];
     (step ? all[all.indexOf(document.activeElement as HTMLElement) + step] ?? (step < 0 ? box() : undefined) : box())?.focus();
   });
+  // The browser would word a refused field in its own language.
+  byId("actions").addEventListener("invalid", ({ target }) => {
+    const field = target as HTMLInputElement;
+    field.setCustomValidity(""); // its own fault remains, if any
+    field.setCustomValidity(faultOf(field));
+  }, true);
+  byId("actions").addEventListener("input", ({ target }) => (target as HTMLInputElement).setCustomValidity(""));
   // A list's headings stay in sight right below the names, which take one line or more.
   new ResizeObserver(() => byId("commands").style.setProperty("--names", `${byId("names").offsetHeight}px`)).observe(byId("names"));
   // Phones that lay the keyboard over the page report it only here.
@@ -567,6 +574,14 @@ export function initPlay(onRender: () => void, onSessionEnded: () => void): void
     refreshAt = Date.now() + refreshEvery * 1000;
     renderTimers();
   });
+}
+
+/** What to correct in a field that the browser refuses, or nothing. */
+function faultOf({ validity, min, max }: HTMLInputElement): string {
+  if (validity.valid) return "";
+  if (validity.rangeUnderflow) return t(language, "play.fieldLeast", { min });
+  if (validity.rangeOverflow) return t(language, "play.fieldMost", { max });
+  return t(language, validity.stepMismatch ? "play.fieldWhole" : "play.fieldEmpty");
 }
 
 /** Seconds left on a countdown observed at receivedAt. */
@@ -1260,7 +1275,7 @@ function drawNames(scene: Context["scene"], view: SceneView, actions: Action[], 
     );
     return node;
   };
-  names.replaceChildren(strip(own), strip(tabs.slice(own.length)));
+  names.replaceChildren(markCut(strip(own)), strip(tabs.slice(own.length)));
   if (focused) names.querySelector<HTMLElement>(`[data-tab="${CSS.escape(focused)}"]`)?.focus();
 }
 

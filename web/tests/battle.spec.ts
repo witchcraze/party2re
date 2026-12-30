@@ -504,6 +504,11 @@ test.describe("Battle screen", () => {
     await expect(title).toHaveText("平原 1階");
     await page.clock.runFor(3000);
     await expect(title).toHaveText("平原 2階");
+    await press("Stop");
+    await press("Start"); // which is forgotten once another scene is shown
+    await expect(title).toHaveText("平原 2階");
+    await page.clock.runFor(3000);
+    await expect(title).toHaveText("平原 3階");
   });
 
   test("a new observation ends Replay playback at its scene, and another Replay opens at its first", async ({ page }) => {
