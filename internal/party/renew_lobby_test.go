@@ -181,3 +181,34 @@ func TestRenewLobbySpeechPublishAndBoundedRecovery(t *testing.T) {
 		t.Fatalf("handed-off lobby invoked publish: pub=%d", pubCalls)
 	}
 }
+
+type lockGuardPartyRepo struct {
+	party.Repository
+	getCalls  int
+	lockCalls int
+}
+
+func (r *lockGuardPartyRepo) GetParty(ctx context.Context, partyID string) (party.Party, error) {
+	r.getCalls++
+	return r.Repository.GetParty(ctx, partyID)
+}
+
+func (r *lockGuardPartyRepo) WithPartyAdventureLock(ctx context.Context, partyID string, fn func(context.Context) error) error {
+	r.lockCalls++
+	return r.Repository.WithPartyAdventureLock(ctx, partyID, fn)
+}
+
+func TestRenewLobbyRejectsNilPublishBeforeLock(t *testing.T) {
+	ctx := t.Context()
+	now := time.Now().UTC().Truncate(time.Millisecond)
+	base := party.NewMemoryRepository(party.WithLobbyClock(func() time.Time { return now }))
+	repo := &lockGuardPartyRepo{Repository: base}
+	svc := newIdleService(t, repo, base, &sleepRecorder{deadlines: map[string][]time.Time{}}, func() time.Time { return now })
+
+	if err := svc.RenewLobby(ctx, "party-1", "actor-1", nil); err == nil {
+		t.Fatal("RenewLobby(nil publish) = nil, want error")
+	}
+	if repo.getCalls != 0 || repo.lockCalls != 0 {
+		t.Fatalf("nil publish entered repo/lock path: gets=%d locks=%d", repo.getCalls, repo.lockCalls)
+	}
+}

@@ -1010,3 +1010,24 @@ func TestClaim_FullDepotDeliversOverCapacity(t *testing.T) {
 		t.Fatalf("expected delivery above capacity %d, got %d items (product qty=%d)", dep.Capacity, len(after.Items), after.Quantity("item-002"))
 	}
 }
+
+func TestSetHooksRejectNil(t *testing.T) {
+	now := time.Now().UTC()
+	svc, _, _, _, _ := setupTestService(t, &now)
+
+	assertPanics := func(name string, fn func()) {
+		t.Helper()
+		defer func() {
+			if r := recover(); r == nil {
+				t.Fatalf("%s did not panic on nil", name)
+			}
+		}()
+		fn()
+	}
+
+	assertPanics("SetNewsPublisher", func() { svc.SetNewsPublisher(nil) })
+	assertPanics("SetLegendInductor", func() { svc.SetLegendInductor(nil) })
+
+	svc.SetNewsPublisher((&mockNews{}).PublishNews)
+	svc.SetLegendInductor(&mockLegendInductor{})
+}
