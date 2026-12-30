@@ -70,6 +70,8 @@ let context: Context | undefined;
 let receivedAt = 0; // when context arrived; countdowns run from here
 let epoch = 0; // bumped on close, so a response for a left view changes nothing
 let busy = false;
+let refreshing = false; // only the screen is being read again, so an Enter is kept instead of lost
+let awaiting: string | undefined; // the text that Enter was for
 let held = false; // the account is signing out; background reads wait
 let missed = false; // a deadline read came due while held
 let ended = false; // a read found the session ended while held; the logout's own result decides whether that is reported
@@ -122,7 +124,7 @@ function schedule(): void {
 
 function due(): void {
   if (held) missed = true;
-  else if (!busy) void reload();
+  else if (!busy) void refresh();
 }
 
 /** Runs one request for the open view; undefined means the view closed or the session ended. */
@@ -149,16 +151,31 @@ async function run<T>(request: () => Promise<{ data?: T; error?: unknown; respon
 }
 
 /** Reads context by GET only, keeping the given notice: the recovery for every command without a refreshed context. */
-async function reload(keep: Notice[] = [], keepOutcome = false): Promise<void> {
+async function reload(keep: Notice[] = [], keepOutcome = false): Promise<boolean> {
   const id = characterId!;
   const result = await run(() => api.GET("/api/v1/characters/{id}/context", { params: { path: { id } } }));
-  if (!result) return;
+  if (!result) return false;
   if (result.ok) {
     if (!keepOutcome) outcome = undefined;
     accept(result.data);
   }
   notice = result.ok ? keep : [...keep, { key: "account.contextFailed" }, { key: result.key }];
   render();
+  return result.ok;
+}
+
+/** Reads the screen again, then sends what was entered meanwhile. A read that recovers from a command is not one of these: its text may already have taken effect. */
+async function refresh(read: () => Promise<boolean> = reload): Promise<void> {
+  const current = epoch;
+  refreshing = true;
+  awaiting = undefined;
+  const ok = await read();
+  if (current !== epoch) return;
+  const text = awaiting;
+  refreshing = false;
+  awaiting = undefined;
+  renderBox();
+  if (ok && text !== undefined && text === box().value) submitBox();
 }
 
 /** Sends one command, which empties the box of the text that stood for it; false unless it is known to have taken effect. */
@@ -214,6 +231,11 @@ const offerOf = (id: string) => context?.available_actions.find((a) => a.action 
 const box = () => byId<HTMLInputElement>("say-text");
 const reading = (): Reading => readText(box().value, commandsHere, bound);
 
+/** Logging out is the account's and waits for nothing. */
+const leaving = (read: Reading) => read.kind === "ready" && read.offer.action === "logout";
+/** The send button works unless a command is under way. */
+const mayEnter = () => !busy || refreshing || leaving(reading());
+
 /** Puts text into the box, with what was chosen for it. */
 function write(text: string, chosen?: Bound): void {
   if (!text) opening = undefined;
@@ -235,7 +257,7 @@ const firstChoice = () => document.querySelector<HTMLElement>("#candidates butto
 function submitBox(): void {
   const read = reading();
   if (read.kind === "speech") void deliver(offerOf("place_say"), { text: box().value });
-  else if (read.kind === "ready" && read.offer.action === "logout") byId("logout").click(); // the account's, not a command of the character
+  else if (leaving(read)) byId("logout").click(); // the account's, not a command of the character
   else if (read.kind === "ready") void deliver(sources.get(read.offer), { ...read.offer.fixed, ...read.params });
   else if (read.kind === "form" || (read.kind === "pick" && read.picks.length)) firstChoice()?.focus();
 }
@@ -412,7 +434,9 @@ function renderBox(): void {
   byId("playing").classList.toggle("choosing", read.kind !== "empty" && read.kind !== "speech");
 
   const runs = read.kind !== "empty" && read.kind !== "speech";
-  byId("say").querySelector("[type=submit]")!.textContent = runs ? say("run") : translate(language, "action.place_say", spoken?.label ?? "");
+  const enter = byId("say").querySelector<HTMLButtonElement>("[type=submit]")!;
+  enter.textContent = runs || !spoken ? say("run") : translate(language, "action.place_say", spoken.label);
+  if (enter !== document.activeElement) enter.disabled = !mayEnter(); // renderPlay keeps the focus of one that has it
   const again = byId("say-again");
   again.hidden = box().value === "" && lastSent === "";
   again.textContent = box().value ? "×" : "↑";
@@ -433,7 +457,7 @@ export function openPlay(id: string, initial: Context): void {
   tick = setInterval(() => {
     if (refreshEvery > 0 && !busy && !held && Date.now() >= refreshAt) {
       refreshAt = Date.now() + refreshEvery * 1000; // a failed read also waits a full interval
-      void reload();
+      void refresh();
     }
     renderTimers();
   }, 1000);
@@ -449,7 +473,7 @@ export function holdPlay(hold: boolean): void {
   // A failed logout returns to the same play view, which does not reschedule, so a read missed meanwhile runs now.
   if (!hold && missed && !busy && context) {
     missed = false;
-    void reload();
+    void refresh();
   }
 }
 
@@ -458,7 +482,8 @@ export function closePlay(): void {
   clearTimeout(poll);
   clearInterval(tick);
   characterId = context = drawn = offered = outcome = undefined;
-  busy = held = missed = ended = false;
+  busy = refreshing = held = missed = ended = false;
+  awaiting = undefined;
   notice = [];
   refreshEvery = 0;
   byId<HTMLSelectElement>("play-refresh").value = "0";
@@ -483,7 +508,7 @@ export function initPlay(onRender: () => void, onSessionEnded: () => void): void
   sessionEnded = onSessionEnded;
   initLog();
   // The original's 更新 also counts as being here, which a plain read never does.
-  byId("play-reload").addEventListener("click", () => void (offerOf("presence_refresh") ? execute("presence_refresh", {}) : reload()));
+  byId("play-reload").addEventListener("click", () => void refresh(offerOf("presence_refresh") ? () => execute("presence_refresh", {}) : undefined));
   byId("menu-toggle").addEventListener("click", () => openMenu(byId("play-menu").hidden));
   // Its link back to play only closes the menu.
   byId("menu-top").addEventListener("click", () => openMenu(false));
@@ -498,7 +523,8 @@ export function initPlay(onRender: () => void, onSessionEnded: () => void): void
   });
   byId("say").addEventListener("submit", (event) => {
     event.preventDefault();
-    submitBox();
+    if (busy && !leaving(reading())) awaiting = box().value;
+    else submitBox();
   });
   byId("say-again").addEventListener("click", () => {
     write(box().value ? "" : lastSent);
@@ -532,10 +558,10 @@ export function initPlay(onRender: () => void, onSessionEnded: () => void): void
   new ResizeObserver(() => byId("commands").style.setProperty("--names", `${byId("names").offsetHeight}px`)).observe(byId("names"));
   // Phones that lay the keyboard over the page report it only here.
   visualViewport?.addEventListener("resize", () => document.documentElement.style.setProperty("--view", `${visualViewport!.height}px`));
-  const refresh = byId<HTMLSelectElement>("play-refresh");
-  refresh.append(...refreshChoices.map((seconds) => Object.assign(element("option"), { value: String(seconds) })));
-  refresh.addEventListener("change", () => {
-    refreshEvery = Number(refresh.value);
+  const interval = byId<HTMLSelectElement>("play-refresh");
+  interval.append(...refreshChoices.map((seconds) => Object.assign(element("option"), { value: String(seconds) })));
+  interval.addEventListener("change", () => {
+    refreshEvery = Number(interval.value);
     refreshAt = Date.now() + refreshEvery * 1000;
     renderTimers();
   });
@@ -1344,8 +1370,9 @@ export function renderPlay(current: Language): void {
   // Disabling a button takes its focus away; one still there after the reply gets it back, unless the player moved on.
   const active = document.activeElement;
   for (const node of document.querySelectorAll<HTMLButtonElement>("#names button:not([aria-pressed]), #actions button, #candidates button, #say button")) {
-    if (busy && node === active) unfocused = node;
-    node.disabled = busy;
+    const off = node.type === "submit" && node.form?.id === "say" ? !mayEnter() : busy;
+    if (off && node === active) unfocused = node;
+    node.disabled = off;
   }
   if (!busy) {
     if (document.activeElement === document.body) unfocused?.focus({ preventScroll: true });
