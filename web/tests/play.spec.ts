@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { actionKey, back, bank, commands, contextKey, count, entered, login, markup, offer, plaza, play, say, signedIn, stubApi, town, type Reply, inMenu, speakIn, logOut, openName, inForm } from "./support";
+import { actionKey, back, bank, commands, contextKey, count, entered, japanese, login, markup, offer, plaza, play, say, signedIn, stubApi, town, type Reply, inMenu, speakIn, logOut, openName, inForm } from "./support";
 
 const wake = offer("home_wake", "起きる");
 const rescue = offer("rescue_request", "救助", { reason: { type: "string" } }, ["reason"]);
@@ -346,7 +346,7 @@ test.describe("English", () => {
 });
 
 test.describe("Japanese", () => {
-  test.use({ locale: "ja-JP" });
+  test.use({ locale: "ja-JP", ...japanese });
 
   test("controls, destinations and timers are in Japanese", async ({ page }) => {
     await stubApi(page, { ...signedIn, [actionKey]: entered(plaza) });
