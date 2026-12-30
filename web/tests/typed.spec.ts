@@ -239,6 +239,38 @@ test("an Enter during a refresh is dropped when its text changed, its command is
   expect(commands(calls)).toEqual([]);
 });
 
+test("logging out drops an Enter that waited for a refresh, also when the logout fails", async ({ page }) => {
+  const calls = await enterPlay(page, { [contextKey]: { status: 200, json: shop() }, [actionKey]: done("place_say"), "DELETE /sessions": { status: 500, json: { error: { code: "INTERNAL_SERVER_ERROR", message: "x" } } } });
+  const look = await hold(page, "**/context");
+  const leave = await hold(page, "**/sessions");
+  await page.locator("#names").getByRole("button", { name: "そのほか" }).click();
+  await page.locator("#play-reload").click();
+  await send(page, "こんにちは");
+  await page.locator("#logout").click();
+  const read = page.waitForResponse("**/context");
+  look();
+  await (await read).finished();
+  leave();
+  await expect(page.locator("#account-status")).toContainText("ログアウトできませんでした。");
+  await expect(page.locator("#play-reload")).toBeEnabled();
+  await expect(box(page)).toHaveValue("こんにちは");
+  expect(commands(calls)).toEqual([]);
+});
+
+test("an Enter is dropped when 更新 counted but the screen could not be read", async ({ page }) => {
+  const here = shop([...all, offer("presence_refresh", "更新")]);
+  const stale: Reply = { status: 200, json: { success: true, action: "presence_refresh", result: {}, context: null, context_error: { code: "CONTEXT_REFRESH_FAILED", message: "x" } } };
+  const calls = await enterPlay(page, { [actionKey]: [stale, done("place_say")], [contextKey]: { status: 500, json: { error: { code: "INTERNAL_SERVER_ERROR", message: "x" } } } }, here);
+  const go = await hold(page, "**/actions");
+  await page.locator("#play-reload").click();
+  await send(page, "こんにちは");
+  go();
+  await expect(page.locator("#play-status")).toContainText("ゲームの状態を読み込めませんでした。");
+  await expect(page.locator("#play-reload")).toBeEnabled();
+  await expect(box(page)).toHaveValue("こんにちは");
+  expect(commands(calls).map((c) => c.action)).toEqual(["presence_refresh"]);
+});
+
 test("a second Enter never sends a command again, not even while its unknown result is looked up", async ({ page }) => {
   const calls = await enterPlay(page, { [actionKey]: "abort", [contextKey]: { status: 200, json: shop() } });
   const answer = await hold(page, "**/actions");

@@ -178,7 +178,7 @@ async function refresh(read: () => Promise<boolean> = reload): Promise<void> {
   if (ok && text !== undefined && text === box().value) submitBox();
 }
 
-/** Sends one command, which empties the box of the text that stood for it; false unless it is known to have taken effect. */
+/** Sends one command, which empties the box of the text that stood for it; true once it took effect and the screen shows it. */
 async function execute(action: string, params: Record<string, unknown>, text?: string): Promise<boolean> {
   const id = characterId!;
   const result = await run(() =>
@@ -206,8 +206,9 @@ async function execute(action: string, params: Record<string, unknown>, text?: s
       accept(result.data.context);
       notice = [];
       render();
-    } else await reload([], true); // the command succeeded; only the refresh is repeated
-    return true;
+      return true;
+    }
+    return reload([], true); // the command succeeded; only the refresh is repeated
   }
   // An unknown outcome is never resent: GET shows whether the command took effect.
   if (outcomeUnknown(result)) {
@@ -466,6 +467,7 @@ export function openPlay(id: string, initial: Context): void {
 /** Holds background reads while a logout is pending; a failed logout resumes them, or signs out if a read found the session ended. */
 export function holdPlay(hold: boolean): void {
   held = hold;
+  awaiting = undefined; // whoever leaves sends nothing more
   if (!hold && ended) {
     ended = false;
     return sessionEnded();
