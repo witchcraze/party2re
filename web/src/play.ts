@@ -312,11 +312,11 @@ function dealings({ name, value }: { name: string; value?: string }, kind: strin
   return offers.map((offer) => toward(offer, { name, value }));
 }
 
-/** Words, a command inside them and one that is not known here are the player's own and stay. */
+/** Words, a command inside them and one that is not known here are the player's own and stay; what was sent last can be recalled again. */
 function replaceable(): boolean {
   const text = box().value;
   const read = readText(text, commandsHere);
-  return !text.trim() || text === pressed || !(["speech", "held"].includes(read.kind) || (read.kind === "pick" && !read.picks.length && read.of === undefined));
+  return !text.trim() || text === pressed || text === lastSent || !(["speech", "held"].includes(read.kind) || (read.kind === "pick" && !read.picks.length && read.of === undefined));
 }
 
 /** Opens a command by its name, which is also written where one choice from the list completes it. */

@@ -102,6 +102,18 @@ test("a pressed button looks different from a hovered one", async ({ page }) => 
   }
 });
 
+for (const width of [360, 1280]) {
+  test(`a crowd's names and the refresh button stay apart, ${width} wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await play(page, town({ scene: { members: Array.from({ length: 30 }, (_, i) => ({ kind: "character" as const, name: `なまえ${i}`, color: "", icon_url: "", aura_effect: 0 })) } }));
+    const refresh = (await page.locator("#play-reload").boundingBox())!;
+    for (const name of await page.locator("#members .who").all()) {
+      const { x, y, width: wide } = (await name.boundingBox())!;
+      expect(y >= refresh.y + refresh.height || x + wide <= refresh.x, (await name.textContent())!).toBe(true);
+    }
+  });
+}
+
 test("commands keep their own height beside a taller one", async ({ page }) => {
   await play(page, shop);
   await openName(page, "More");

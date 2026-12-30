@@ -885,7 +885,9 @@
   }
 
   .place > h3 {
+    min-height: var(--tap); /* the button beside it reaches no lower */
     padding-inline-end: calc(2 * var(--tap));
+    align-content: center;
   }
 
   .place > button {
@@ -901,11 +903,6 @@
     gap: var(--s1);
     align-content: start;
     max-height: 45dvh;
-  }
-
-  .place:has(.fighter) > h3 {
-    min-height: var(--tap);
-    align-content: center;
   }
 
   .standing {

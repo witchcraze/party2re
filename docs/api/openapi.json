@@ -21562,6 +21562,7 @@
         "description": "One row in the battle member display. Fallen actors appear only to members on their team, and fallen substitutes are omitted.",
         "properties": {
           "enemy": {
+            "description": "Whether the viewer fights this member; in a match, everyone of another team. A spectator of a match has no enemies.",
             "type": "boolean"
           },
           "extended": {
