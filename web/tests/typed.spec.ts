@@ -202,6 +202,117 @@ test("logging out is typed like any command, also during the wait and asleep", a
   }
 });
 
+/** Holds the replies to a request until told to let them go. */
+const hold = async (page: Page, url: string) => {
+  let go = (): void => {};
+  const held = new Promise<void>((resolve) => (go = resolve));
+  await page.route(url, async (route) => (await held, route.fallback()));
+  return go;
+};
+
+test("an Enter while the screen is read again counts once it is there", async ({ page }) => {
+  const calls = await enterPlay(page, { [contextKey]: { status: 200, json: shop() }, [actionKey]: ["place_say", "shop_purchase"].map((a) => done(a)) });
+  for (const words of ["こんにちは", "＠かう>ヒノキの棒"]) {
+    const go = await hold(page, "**/context");
+    await page.locator("#play-reload").click();
+    await send(page, words);
+    await box(page).press("Enter");
+    expect(commands(calls)).toHaveLength(words.startsWith("＠") ? 1 : 0);
+    go();
+    await expect(box(page)).toHaveValue("");
+  }
+  expect(commands(calls).map((c) => c.action)).toEqual(["place_say", "shop_purchase"]);
+});
+
+test("an Enter during a refresh is dropped when its text changed, its command is gone or the read failed", async ({ page }) => {
+  const calls = await enterPlay(page, { [contextKey]: [{ status: 200, json: shop() }, { status: 200, json: shop([say]) }, { status: 500, json: { error: { code: "INTERNAL_SERVER_ERROR", message: "x" } } }] });
+  for (const [first, then, shows] of [["こんにちは", "こんにちはー", ""], ["＠かう>ヒノキの棒", "＠かう>ヒノキの棒", "ここでは使えないコマンドです。"], ["こんばんは", "こんばんは", ""]] as const) {
+    const go = await hold(page, "**/context");
+    await page.locator("#play-reload").click();
+    await send(page, first);
+    await box(page).fill(then);
+    go();
+    await expect(page.locator("#play-reload")).toBeEnabled();
+    await expect(box(page)).toHaveValue(then);
+    await expect(hint(page)).toHaveText(shows);
+  }
+  expect(commands(calls)).toEqual([]);
+});
+
+test("logging out drops an Enter that waited for a refresh, also when the logout fails", async ({ page }) => {
+  const calls = await enterPlay(page, { [contextKey]: { status: 200, json: shop() }, [actionKey]: done("place_say"), "DELETE /sessions": { status: 500, json: { error: { code: "INTERNAL_SERVER_ERROR", message: "x" } } } });
+  const look = await hold(page, "**/context");
+  const leave = await hold(page, "**/sessions");
+  await page.locator("#names").getByRole("button", { name: "そのほか" }).click();
+  await page.locator("#play-reload").click();
+  await send(page, "こんにちは");
+  await page.locator("#logout").click();
+  const read = page.waitForResponse("**/context");
+  look();
+  await (await read).finished();
+  leave();
+  await expect(page.locator("#account-status")).toContainText("ログアウトできませんでした。");
+  await expect(page.locator("#play-reload")).toBeEnabled();
+  await expect(box(page)).toHaveValue("こんにちは");
+  expect(commands(calls)).toEqual([]);
+});
+
+test("an Enter is dropped when 更新 counted but the screen could not be read", async ({ page }) => {
+  const here = shop([...all, offer("presence_refresh", "更新")]);
+  const stale: Reply = { status: 200, json: { success: true, action: "presence_refresh", result: {}, context: null, context_error: { code: "CONTEXT_REFRESH_FAILED", message: "x" } } };
+  const calls = await enterPlay(page, { [actionKey]: [stale, done("place_say")], [contextKey]: { status: 500, json: { error: { code: "INTERNAL_SERVER_ERROR", message: "x" } } } }, here);
+  const go = await hold(page, "**/actions");
+  await page.locator("#play-reload").click();
+  await send(page, "こんにちは");
+  go();
+  await expect(page.locator("#play-status")).toContainText("ゲームの状態を読み込めませんでした。");
+  await expect(page.locator("#play-reload")).toBeEnabled();
+  await expect(box(page)).toHaveValue("こんにちは");
+  expect(commands(calls).map((c) => c.action)).toEqual(["presence_refresh"]);
+});
+
+test("a second Enter never sends a command again, not even while its unknown result is looked up", async ({ page }) => {
+  const calls = await enterPlay(page, { [actionKey]: "abort", [contextKey]: { status: 200, json: shop() } });
+  const answer = await hold(page, "**/actions");
+  const look = await hold(page, "**/context");
+  await send(page, "＠かう>ヒノキの棒");
+  await box(page).press("Enter");
+  const lookup = page.waitForRequest("**/context");
+  answer();
+  await lookup;
+  await box(page).press("Enter");
+  look();
+  await expect(page.locator("#play-status")).toHaveText(/^コマンドの結果を確認できませんでした。/);
+  await expect(page.locator("#play-reload")).toBeEnabled();
+  expect(commands(calls)).toHaveLength(1);
+});
+
+test("logging out by typing waits for no other request", async ({ page }) => {
+  await enterPlay(page, { [actionKey]: done("place_say") });
+  await hold(page, "**/actions");
+  await send(page, "こんにちは");
+  await send(page, "＠ろぐあうと");
+  await expect(page.locator("#login-form")).toBeVisible();
+});
+
+test("the send button keeps the focus over the command it sent", async ({ page }) => {
+  await enterPlay(page, { [actionKey]: done("npc_talk") });
+  const go = await hold(page, "**/actions");
+  await box(page).fill("＠はなす");
+  const button = page.locator("#say [type=submit]");
+  await button.focus();
+  await page.keyboard.press("Enter");
+  await expect(button).toBeDisabled();
+  go();
+  await expect(box(page)).toHaveValue("");
+  await expect(button).toBeFocused();
+});
+
+test("the send button has a name where nobody can speak", async ({ page }) => {
+  await enterPlay(page, {}, shop([enter]));
+  await expect(page.locator("#say [type=submit]")).toHaveText("実行する");
+});
+
 test("a failed typed logout says so, and where nobody may leave it is no command", async ({ page }) => {
   const calls = await enterPlay(page, { "DELETE /sessions": { status: 500, json: { error: { code: "INTERNAL_SERVER_ERROR", message: "x" } } } });
   await send(page, "＠ろぐあうと");
