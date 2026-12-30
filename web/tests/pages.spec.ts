@@ -418,6 +418,10 @@ test("a page opens during play and returns to the same play without a new entry"
   const calls = await play(page, town(), { [contextKey]: { status: 200, json: town() } });
   await serve(page, { "/guilds": { generated_at: null, guilds: [] } });
   const before = calls.length;
+  await page.locator("#menu-toggle").click();
+  await expect(page.locator("#menu a").last()).toBeVisible();
+  await expect(page.locator("#menu small:visible")).toHaveCount(0); // only the top page introduces the pages
+  await page.locator("#menu-toggle").click();
   await inMenu(page, () => openPage(page, "Guild power"));
   await expect(page.locator("#playing")).toBeHidden();
   await page.getByRole("link", { name: "Back to play" }).click();
@@ -471,8 +475,8 @@ test("the player list keeps each name in sight while its values move", async ({ 
   await expect(name).toBeInViewport({ ratio: 1 });
 });
 
-test("rankings read on the narrowest phone without moving sideways", async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 640 });
+for (const width of [320, 360, 412, 768]) test(`rankings are read without moving them sideways, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 640 });
   await stubApi(page, { "GET /api/v1/presence": presence(0) });
   const long = { guild_name: "W".repeat(16), message: "W".repeat(60), score: 123456789 };
   const rows = [ranked(100, "W".repeat(8), long)];
@@ -487,9 +491,10 @@ test("rankings read on the narrowest phone without moving sideways", async ({ pa
   for (const name of ["rankings", "weekly", "jobs", "legends", "challenge"]) {
     await page.goto(`/#${name}`);
     await expect(page.locator("#page-content tbody tr")).toHaveCount(1);
-    const over = await page.evaluate(() => [document.documentElement, ...document.querySelectorAll(".scroll")].filter((node) => node.scrollWidth > node.clientWidth).length);
-    expect(over, name).toBe(0);
-    const { x, width } = (await page.locator("#page-content tbody td").last().boundingBox())!;
-    expect(x + width, name).toBeLessThanOrEqual(320);
+    const over = () => page.evaluate(() => [document.documentElement, ...document.querySelectorAll(".scroll")].filter((node) => node.scrollWidth > node.clientWidth).length);
+    expect(await over(), name).toBe(0);
+    // A device may have a much wider font than the one here.
+    await page.evaluate(() => (document.body.style.fontFamily = '"DejaVu Sans", Verdana'));
+    expect(await over(), `${name} in a wide font`).toBe(0);
   }
 });

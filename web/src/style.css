@@ -602,7 +602,7 @@
     background: var(--band);
   }
 
-  .site small {
+  .tools nav small {
     display: none;
   }
 
@@ -1101,6 +1101,15 @@
       content: attr(data-label) " " / "";
       color: var(--ink-soft);
       font-size: var(--text-small);
+    }
+
+    /* Whose values they are leads the block and needs no heading. */
+    .sheet .stack td:first-child {
+      flex-basis: 100%;
+    }
+
+    .sheet .stack td:first-child::before {
+      content: none;
     }
   }
 

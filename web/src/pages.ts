@@ -6,7 +6,7 @@ import { t, translate, type Language, type MessageKey } from "./i18n";
 import { openMenu } from "./play";
 import { coloredName, phraseWith, playerText, screenshot } from "./presence";
 import { day, deadline, facts } from "./scenes/facilities";
-import { amount, externalLink, monsterTable, nameOver, profileLines, recordOf, table } from "./scenes/records";
+import { amount, externalLink, monsterTable, profileLines, recordOf, stacked, table } from "./scenes/records";
 
 // The original's public side-menu pages (_side_menu.cgi), addressed by the URL fragment so that
 // following a link keeps the in-memory session and the browser's Back button works.
@@ -153,7 +153,7 @@ const challenge = reads(
       ]);
       return [
         title(stage, playerText(record.party_name), ` Lv.${record.highest_round} (${day(record.cleared_at, language)})`),
-        nameOver(table(t(language, "fact.roster"), ["record.name", "stat.hp", "stat.mp", "stat.attack", "stat.defense", "stat.agility"], rows, language)),
+        stacked(table(t(language, "fact.roster"), ["record.name", "stat.hp", "stat.mp", "stat.attack", "stat.defense", "stat.agility"], rows, language)),
       ];
     }),
 );
