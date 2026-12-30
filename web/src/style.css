@@ -61,9 +61,9 @@
       linear-gradient(to left, var(--panel) 50%, transparent) right / 3rem 100% no-repeat local,
       linear-gradient(to left, var(--line), transparent) right / 1rem 100% no-repeat scroll;
 
-    /* The same for what continues below, also when it is only a few pixels. */
+    /* The same for what continues below, also when it is only a few pixels: the cover ends where the shade does. */
     --below:
-      linear-gradient(to top, var(--panel) 50%, transparent) bottom / 100% 1.5rem no-repeat local,
+      linear-gradient(var(--panel), var(--panel)) bottom / 100% 0.75rem no-repeat local,
       linear-gradient(to top, var(--line), transparent) bottom / 100% 0.75rem no-repeat scroll;
 
     --edge: 1px solid var(--line);

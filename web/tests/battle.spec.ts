@@ -221,16 +221,18 @@ test.describe("Battle screen", () => {
   test("the shade tells of a few hidden pixels and goes at the end", async ({ page, context }) => {
     const reader = await context.newPage(); // the page's own policy loads no such image
     await page.setViewportSize({ width: 320, height: 568 });
-    await play(page, melee([crowd[0]!, crowd[2]!, foe(0), foe(2, { status: "sleep" })]));
-    await speakIn(page, "日本語");
+    await play(page, melee());
     const place = page.locator(".place");
-    const hidden = await place.evaluate((node) => node.scrollHeight - node.clientHeight);
-    expect(hidden).toBeGreaterThan(0);
-    expect(hidden).toBeLessThan(12);
+    // Leaves so many pixels hidden below, whatever the font makes of the cells.
+    const leave = (hidden: number) => place.evaluate((node, rest) => {
+      node.scrollTop = node.scrollHeight - node.clientHeight - rest;
+      return node.scrollHeight - node.clientHeight - node.scrollTop;
+    }, hidden);
+    expect(await leave(6)).toBe(6);
     // The brightness of the gap between the two cells at the lower edge, where only the ground is painted.
     const edge = async () => {
       const { x, y, width, height } = (await place.boundingBox())!;
-      const shot = await page.screenshot({ clip: { x: x + width / 2 - 1, y: y + height - 6, width: 2, height: 2 } });
+      const shot = await page.screenshot({ clip: { x: x + width / 2 - 1, y: y + height - 8, width: 2, height: 2 } });
       return reader.evaluate(async (data) => {
         const image = new Image();
         image.src = `data:image/png;base64,${data}`;
@@ -241,7 +243,7 @@ test.describe("Battle screen", () => {
       }, shot.toString("base64"));
     };
     const shaded = await edge();
-    await place.evaluate((node) => (node.scrollTop = node.scrollHeight));
+    await leave(0);
     expect(shaded).toBeGreaterThan((await edge()) + 10);
   });
 
