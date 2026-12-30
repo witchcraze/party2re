@@ -379,3 +379,37 @@ func TestRoomActivityAndServicePorts(t *testing.T) {
 		t.Fatalf("admitted HasPublicActivity = %v %v", active, err)
 	}
 }
+
+type lockGuardCasinoRoomRepo struct {
+	casino.RoomRepository
+	lockCalls int
+	readCalls int
+}
+
+func (r *lockGuardCasinoRoomRepo) WithRoomLock(ctx context.Context, roomID string, fn func(context.Context) error) error {
+	r.lockCalls++
+	return r.RoomRepository.WithRoomLock(ctx, roomID, fn)
+}
+
+func (r *lockGuardCasinoRoomRepo) GetRoomForUpdate(ctx context.Context, roomID string) (*casino.Room, error) {
+	r.readCalls++
+	return r.RoomRepository.GetRoomForUpdate(ctx, roomID)
+}
+
+func TestRenewRoomRejectsNilPublishBeforeLock(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	repo := &lockGuardCasinoRoomRepo{RoomRepository: casinotest.NewMemoryRoomRepository()}
+	chars := &inMemoryCharRepo{chars: map[string]corecharacter.Character{}}
+	svc, err := casino.NewService(newMockPrizeCasinoRepo(), casinotest.WithStubs(), casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(repo), casino.WithCharacterRepository(chars))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := svc.RenewRoom(ctx, "room", "leader", nil); err == nil {
+		t.Fatal("RenewRoom(nil publish) = nil, want error")
+	}
+	if repo.lockCalls != 0 || repo.readCalls != 0 {
+		t.Fatalf("nil publish entered lock/read path: locks=%d reads=%d", repo.lockCalls, repo.readCalls)
+	}
+}

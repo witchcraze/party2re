@@ -242,3 +242,37 @@ func TestRenewRoomSpeechPublishAndBoundedRecovery(t *testing.T) {
 		t.Fatalf("started room called publish: pub=%d", pubCalls)
 	}
 }
+
+type lockGuardGvGRoomRepo struct {
+	gvg.RoomRepository
+	lockCalls int
+	readCalls int
+}
+
+func (r *lockGuardGvGRoomRepo) WithRoomLock(ctx context.Context, roomID string, fn func(context.Context) error) error {
+	r.lockCalls++
+	if lr, ok := r.RoomRepository.(gvg.RoomLockRepository); ok {
+		return lr.WithRoomLock(ctx, roomID, fn)
+	}
+	return fn(ctx)
+}
+
+func (r *lockGuardGvGRoomRepo) GetRoom(ctx context.Context, roomID string) (gvg.RoomDetail, error) {
+	r.readCalls++
+	return r.RoomRepository.GetRoom(ctx, roomID)
+}
+
+func TestRenewRoomRejectsNilPublishBeforeLock(t *testing.T) {
+	ctx := context.Background()
+	rooms := &lockGuardGvGRoomRepo{RoomRepository: gvg.NewMemoryRoomRepository()}
+	svc, _, _, roomID := setupTwoGuildRoomWithRepo(t, rooms)
+	rooms.lockCalls = 0
+	rooms.readCalls = 0
+
+	if err := svc.RenewRoom(ctx, roomID, "c1", nil); err == nil {
+		t.Fatal("RenewRoom(nil publish) = nil, want error")
+	}
+	if rooms.lockCalls != 0 || rooms.readCalls != 0 {
+		t.Fatalf("nil publish entered lock/recovery path: locks=%d reads=%d", rooms.lockCalls, rooms.readCalls)
+	}
+}

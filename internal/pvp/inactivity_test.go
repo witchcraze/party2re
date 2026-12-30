@@ -859,3 +859,36 @@ func TestPvPRenewRoomSpeechPublishAndBoundedRecovery(t *testing.T) {
 		t.Fatalf("commit retry count = %d, want 2", trans.commitCalls)
 	}
 }
+
+type lockGuardPvPRoomRepo struct {
+	pvp.RoomRepository
+	lockCalls int
+}
+
+func (r *lockGuardPvPRoomRepo) WithRoomLock(ctx context.Context, roomID string, fn func(context.Context) error) error {
+	r.lockCalls++
+	return r.RoomRepository.WithRoomLock(ctx, roomID, fn)
+}
+
+func TestPvPRenewRoomRejectsNilPublishBeforeLock(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	rooms := &lockGuardPvPRoomRepo{RoomRepository: newMemoryRoomRepository()}
+	svc, err := pvp.NewService(
+		rooms, newMockCharRepo(),
+		pvptest.WithStubs(),
+		pvp.WithTransitionRepository(pvptest.NewRecorder(pvptest.NewMemoryTransitionRepository())),
+		pvp.WithTimerService(timertest.NewMemoryService()),
+		pvp.WithTransactionProvider(txtest.Passthrough{}),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := svc.RenewRoom(ctx, "room-1", "alice", nil); err == nil {
+		t.Fatal("RenewRoom(nil publish) = nil, want error")
+	}
+	if rooms.lockCalls != 0 {
+		t.Fatalf("nil publish entered lock/recovery path: locks=%d", rooms.lockCalls)
+	}
+}

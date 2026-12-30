@@ -169,6 +169,9 @@ func (s *Service) HasPublicActivity(ctx context.Context, characterID string) (bo
 // committed publish, renewal retries once and falls back to a warning so
 // callers do not blindly resubmit the same chat row.
 func (s *Service) RenewRoom(ctx context.Context, roomID, characterID string, publish func(context.Context) error) error {
+	if publish == nil {
+		return errors.New("publish callback is nil")
+	}
 	return s.withRoomMutationLock(ctx, roomID, characterID, func(lockedCtx context.Context) error {
 		room, err := s.roomRepo.GetRoomForUpdate(lockedCtx, roomID)
 		if err != nil {

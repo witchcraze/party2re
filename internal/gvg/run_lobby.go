@@ -174,6 +174,9 @@ func (s *Service) removeHandedOffRoom(ctx context.Context, roomID string, ids []
 // so callers do not blindly resubmit the same chat row.
 // Transaction: WithWaitingLobby. Lock Order: runs(0) -> gvg_exit_claims(0) -> characters(2).
 func (s *Service) RenewRoom(ctx context.Context, roomID, characterID string, publish func(context.Context) error) error {
+	if publish == nil {
+		return errors.New("publish callback is nil")
+	}
 	err := s.withRoomLock(ctx, roomID, func(lockedCtx context.Context) error {
 		return s.withWaitingLobby(lockedCtx, roomID, func(ctx context.Context) error {
 			detail, err := s.repo.GetRoom(ctx, roomID)

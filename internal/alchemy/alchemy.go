@@ -122,6 +122,8 @@ type Service struct {
 	rng        random.Generator
 }
 
+// NewService constructs an alchemy Service. The Set hooks are due before the
+// first request.
 func NewService(
 	characters CharacterRepository,
 	depots DepotRepository,
@@ -150,11 +152,22 @@ func NewService(
 	return s, nil
 }
 
+// SetNewsPublisher registers the news publisher announced on full recipe
+// completion. It is due before the first request and panics if news is nil.
 func (s *Service) SetNewsPublisher(news notification.Publisher) {
+	if news == nil {
+		panic("alchemy: news publisher is nil")
+	}
 	s.news = news
 }
 
+// SetLegendInductor registers the Hall of Fame legend inductor called on full
+// recipe completion. It is due before the first request and panics if inductor
+// is nil.
 func (s *Service) SetLegendInductor(inductor LegendInductor) {
+	if inductor == nil {
+		panic("alchemy: legend inductor is nil")
+	}
 	s.legend = inductor
 }
 

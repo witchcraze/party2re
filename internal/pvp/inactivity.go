@@ -185,6 +185,9 @@ func (s *Service) checkInactiveLocked(lockedCtx context.Context, roomID string) 
 // after a committed publish, renewal or acknowledgement failure uses bounded
 // recovery so callers do not blindly resubmit the same chat row.
 func (s *Service) RenewRoom(ctx context.Context, roomID, characterID string, publish func(context.Context) error) error {
+	if publish == nil {
+		return errors.New("publish callback is nil")
+	}
 	return s.withRoomLock(ctx, roomID, func(lockedCtx context.Context) error {
 		detail, err := s.checkInactiveLocked(lockedCtx, roomID)
 		if err != nil {
