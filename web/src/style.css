@@ -61,9 +61,9 @@
       linear-gradient(to left, var(--panel) 50%, transparent) right / 3rem 100% no-repeat local,
       linear-gradient(to left, var(--line), transparent) right / 1rem 100% no-repeat scroll;
 
-    /* The same for what continues below. */
+    /* The same for what continues below, also when it is only a few pixels. */
     --below:
-      linear-gradient(to top, var(--panel) 50%, transparent) bottom / 100% 3rem no-repeat local,
+      linear-gradient(to top, var(--panel) 50%, transparent) bottom / 100% 1.5rem no-repeat local,
       linear-gradient(to top, var(--line), transparent) bottom / 100% 0.75rem no-repeat scroll;
 
     --edge: 1px solid var(--line);
@@ -1135,15 +1135,11 @@
 
   @media (width < 48rem) {
     /* Few fighters are wide, so the name and HP share a line and everyone stays in sight on a low screen. */
-    .fighter {
+    .fighter:has(> meter) {
       display: flex;
       flex-wrap: wrap;
       align-content: start;
       column-gap: var(--s2);
-    }
-
-    .fighter > * {
-      min-width: 0;
     }
 
     .fighter > meter {
