@@ -1,7 +1,7 @@
-import { isAtDoor, isPlaying, isSignedIn } from "./account";
+import { isPlaying, isSignedIn } from "./account";
 import { api, call, type Failure } from "./api/client";
 import type { components, operations } from "./api/schema.gen";
-import { byId, element } from "./dom";
+import { byId, element, markCut } from "./dom";
 import { t, translate, type Language, type MessageKey } from "./i18n";
 import { openMenu } from "./play";
 import { coloredName, phraseWith, playerText, screenshot } from "./presence";
@@ -240,6 +240,7 @@ const players = reads(
       language,
     );
     list.classList.add("wide", "named");
+    markCut(list);
     list.querySelectorAll("th").forEach((heading, i) => {
       const [column] = playerColumns[i]!;
       const link = element("a", heading.textContent);
@@ -436,9 +437,9 @@ export function initPages(onRender: () => void, refreshTop: () => Promise<void>)
 export function renderPages(language: Language): void {
   const inPlay = !route && isPlaying();
   document.body.classList.toggle("in-play", inPlay);
-  // The language and the public pages are in the play screen's menu while it fills the window; the top page introduces the pages below its form.
+  // The language and the public pages are in the play screen's menu while it fills the window; the pages around play introduce them below what they are about.
   const tools = inPlay ? "play-tools" : "site-tools";
-  for (const [id, parent] of [["language", tools], ["menu", !route && isAtDoor() ? "directory" : tools]] as const) {
+  for (const [id, parent] of [["language", tools], ["menu", !route && !inPlay ? "directory" : tools]] as const) {
     const node = byId(id);
     if (node.parentElement === byId(parent)) continue;
     const active = document.activeElement as HTMLElement | null;
@@ -448,7 +449,7 @@ export function renderPages(language: Language): void {
   }
   byId("game").hidden = route !== undefined;
   byId("page").hidden = route === undefined;
-  byId("menu-top").textContent = t(language, isSignedIn() ? "menu.play" : "menu.top");
+  byId("menu-top").textContent = t(language, isPlaying() ? "menu.play" : isSignedIn() ? "menu.registered" : "menu.top");
   for (const link of document.querySelectorAll("#menu a")) {
     if (link.getAttribute("href") === `#${route?.name ?? ""}`) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");

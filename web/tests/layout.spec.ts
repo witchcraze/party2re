@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { offer, play, presence, stubApi, town, type Context, openName } from "./support";
 
 const goods = Array.from({ length: 7 }, (_, i) => ({ item_definition_id: `weapon-${i}`, name: `長い名前の品物${i}`, retail_price: 100 * i, power: i, weight: i }));
-const people = Array.from({ length: 6 }, (_, i) => ({ kind: "character" as const, name: "W".repeat(8), color: "#ffffff", icon_url: "", aura_effect: i }));
+const people = ["あ", ...Array<string>(5).fill("W".repeat(8))].map((name, i) => ({ kind: "character" as const, name, color: "#ffffff", icon_url: "", aura_effect: i }));
 const product = { type: "string", "x-source": [{ list: "/scene/data/products", value: "item_definition_id", label: ["name"], price: { field: "retail_price", unit: "gold" } }] };
 
 const shop: Context = town({
@@ -66,6 +66,25 @@ for (const [name, open] of Object.entries(screens)) {
       }),
     );
     expect(problems).toEqual([]);
+  });
+}
+
+for (const [name, entries] of [["with rows", 1], ["without rows", 0]] as const) {
+  test(`a table moved sideways ${name} shades only its cut rows, until its end`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await stubApi(page, { "GET /api/v1/presence": presence(0) });
+    const row = { character_id: "c", character_name: "Aki", color: "#ffffff", gender: "m", guild_name: "", job_name: "", old_job_name: "", weapon_name: "", armor_name: "", item_name: "", last_saved_at: "" };
+    await page.route("**/rankings/player-list?*", (route) => route.fulfill({ json: { ranking_type: "x", entries: Array(entries).fill(row), total: entries, limit: 50, offset: 0, calculated_at: "2026-12-18T15:00:00Z", is_snapshot: false } }));
+    await page.goto("/#players");
+    const table = page.locator(".wide");
+    const shaded = () => table.evaluate((node) => [...node.querySelectorAll("tr")].map((line) => getComputedStyle(line, "::after")).map((shade) => shade.content !== "none" && shade.backgroundImage !== "none"));
+    await expect.poll(shaded).toEqual([true, entries > 0]);
+    expect(await table.evaluate((node) => getComputedStyle(node).backgroundImage)).toBe("none"); // nothing behind the title
+    const leave = (hidden: number) => table.evaluate((node, px) => (node.scrollLeft = node.scrollWidth - node.clientWidth - px), hidden);
+    await leave(0);
+    await expect.poll(shaded).toEqual([false, false]);
+    await leave(4);
+    await expect.poll(shaded).toEqual([true, entries > 0]);
   });
 }
 

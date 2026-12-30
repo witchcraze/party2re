@@ -347,6 +347,31 @@ test("registration signs in, shows the new character and enters on Play", async 
   expect(enterBodies(calls)).toEqual([{ action: "presence_enter", params: { login_message: "" } }]);
 });
 
+for (const language of ["日本語", "English"] as const) {
+  test(`after registering, what comes next is Play, in sight on a phone, and a public page leads back, ${language}`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await stubApi(page, { ...signedIn, "POST /players": { status: 201, json: { id: "player-1", username: "ゆうしゃ", created_at: "x" } } });
+    await page.route("**/news?*", (route) => route.fulfill({ json: { entries: [], total: 0 } }));
+    await page.goto("/");
+    await page.getByRole("button", { name: "Register" }).click();
+    await page.locator("#register-username").fill("ゆうしゃ");
+    await page.locator("#register-form").getByLabel("Password", { exact: true }).fill("correct horse battery");
+    await page.getByRole("button", { name: "@Register" }).click();
+    await expect(page.locator("#registered")).toBeVisible();
+    await speakIn(page, language);
+    await page.evaluate(() => (document.body.style.fontFamily = '"DejaVu Sans", Verdana')); // a device may have a much wider font than the one here
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+    await expect(page.locator("#play")).toBeInViewport({ ratio: 1 });
+    await expect(page.locator("#menu-top")).toBeHidden(); // one is already there
+
+    await page.locator('#menu a[href="#news"]').click();
+    await expect(page.locator("#page")).toBeVisible();
+    await expect(page.locator("#menu-top")).toHaveText(language === "English" ? "Back to your new character" : "登録結果に戻る");
+    await page.locator("#menu-top").click();
+    await expect(page.locator("#play")).toBeVisible();
+  });
+}
+
 test("a registration from a referral address names the referrer, also after visiting another page", async ({ page }) => {
   const calls = await stubApi(page, { ...signedIn, "POST /players": { status: 201, json: { id: "player-1", username: "ゆうしゃ", created_at: "x" } } });
   await page.route("**/guilds", (route) => route.fulfill({ status: 200, json: { generated_at: null, guilds: [] } }));

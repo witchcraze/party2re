@@ -1,5 +1,5 @@
 import "./style.css";
-import { initAccount, isAtDoor, renderAccount } from "./account";
+import { initAccount, isAtDoor, isPlaying, renderAccount } from "./account";
 import { api, call } from "./api/client";
 import { initialLanguage, saveLanguage, t, type Language, type MessageKey } from "./i18n";
 import { initNotice, refreshNotice, renderNotice } from "./notice";
@@ -18,7 +18,8 @@ function render(): void {
     button.setAttribute("aria-pressed", String(button.dataset.language === language));
   }
   document.getElementById("game")!.classList.toggle("door", isAtDoor());
-  for (const id of ["online", "directory", "screenshots"]) document.getElementById(id)!.hidden = !isAtDoor();
+  for (const id of ["online", "screenshots"]) document.getElementById(id)!.hidden = !isAtDoor();
+  document.getElementById("directory")!.hidden = isPlaying();
   renderPresence(presence, language);
   renderNotice(language);
   renderAccount(language, presence);
