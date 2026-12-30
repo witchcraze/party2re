@@ -15,11 +15,30 @@ import (
 	"strings"
 )
 
-// A zero ratio means the ID is newer than this manifest.
-func checkImage(name string, data []byte, ratio int) error {
+// Shape is the form an image's display takes.
+type Shape int
+
+const (
+	Any Shape = iota // of an ID newer than this manifest
+	Square
+	Scene // from 16:9 to 3:1; the screen crops what its place does not hold
+)
+
+func (s Shape) check(width, height float64) error {
+	const slack = 1e-9 // for decimal SVG sizes
+	switch {
+	case s == Square && math.Abs(width-height) > slack*width:
+		return fmt.Errorf("expected a square, got %gx%g", width, height)
+	case s == Scene && (9*width < 16*height*(1-slack) || width > 3*height*(1+slack)):
+		return fmt.Errorf("expected a scene from 16:9 to 3:1, got %gx%g", width, height)
+	}
+	return nil
+}
+
+func checkImage(name string, data []byte, shape Shape) error {
 	ext := path.Ext(name)
 	if ext == ".svg" {
-		return checkSVG(data, ratio)
+		return checkSVG(data, shape)
 	}
 	if ext == ".jpg" {
 		ext = ".jpeg"
@@ -37,8 +56,8 @@ func checkImage(name string, data []byte, ratio int) error {
 	if c.Height <= 0 || c.Width <= 0 || c.Width > (16<<20)/c.Height {
 		return fmt.Errorf("invalid or excessive pixel count")
 	}
-	if ratio != 0 && c.Width != ratio*c.Height {
-		return fmt.Errorf("expected %d:1, got %dx%d", ratio, c.Width, c.Height)
+	if err := shape.check(float64(c.Width), float64(c.Height)); err != nil {
+		return err
 	}
 	_, _, err = image.Decode(bytes.NewReader(data))
 	return err
@@ -47,7 +66,7 @@ func checkImage(name string, data []byte, ratio int) error {
 var paint = regexp.MustCompile(`^(none|[a-zA-Z]+|#[0-9a-fA-F]{3,8})$`)
 
 // Accept a small drawing vocabulary. Never interpret CSS, links or active content.
-func checkSVG(data []byte, ratio int) error {
+func checkSVG(data []byte, shape Shape) error {
 	d := xml.NewDecoder(bytes.NewReader(data))
 	depth := 0
 	seen := false
@@ -108,8 +127,11 @@ func checkSVG(data []byte, ratio int) error {
 					}
 					v[i] = n
 				}
-				if v[2] <= 0 || v[3] <= 0 || ratio != 0 && math.Abs(v[2]-float64(ratio)*v[3]) > 1e-9*v[2] {
+				if v[2] <= 0 || v[3] <= 0 {
 					return fmt.Errorf("invalid SVG viewBox dimensions")
+				}
+				if err := shape.check(v[2], v[3]); err != nil {
+					return err
 				}
 			}
 			depth++

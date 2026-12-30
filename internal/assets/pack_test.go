@@ -35,14 +35,14 @@ func TestCheckPack(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	ratios := map[string]int{"chr_012": 1, "bg_park": 3}
+	shapes := map[string]Shape{"chr_012": Square, "bg_park": Scene}
 	write("pack.json", example)
-	warnings, err := CheckPack(dir, ratios)
+	warnings, err := CheckPack(dir, shapes)
 	if err != nil || !slices.Equal(warnings, []string{"new_12"}) {
 		t.Fatalf("warnings=%v err=%v", warnings, err)
 	}
 	write("pack.json", strings.ReplaceAll(example, "mark.svg", "local/link.svg"))
-	if _, err := CheckPack(dir, ratios); err != nil {
+	if _, err := CheckPack(dir, shapes); err != nil {
 		t.Fatalf("link to a regular file inside the pack: %v", err)
 	}
 	for _, c := range [][2]string{
@@ -59,12 +59,12 @@ func TestCheckPack(t *testing.T) {
 	} {
 		body := strings.Replace(example, c[0], c[1], 1)
 		write("pack.json", body)
-		if _, err := CheckPack(dir, ratios); err == nil {
+		if _, err := CheckPack(dir, shapes); err == nil {
 			t.Errorf("accepted %q -> %q", c[0], c[1])
 		}
 	}
 	write("pack.json", strings.ReplaceAll(example, "mark.svg", "escape.svg"))
-	if _, err := CheckPack(dir, ratios); err == nil {
+	if _, err := CheckPack(dir, shapes); err == nil {
 		t.Fatal("escaped root")
 	}
 }

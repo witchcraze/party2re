@@ -19,7 +19,8 @@ Pack contents never affect game rules, eligibility or random draws.
 In format 1, look up an ID in `images`. Follow its `display` and optional
 `boss_display` keys into `displays`. Widths below and from 64rem are CSS pixels.
 `fill` covers the scene and `target` follows the affected actor. Use the largest
-recommended width and derive height from the ratio.
+recommended width and derive height from the ratio, which is a range for
+backgrounds.
 
 Use the exact, case-sensitive ID, including leading zeros and suffixes such as
 `mon_919_EX_Phantom`. Names help identify the subject and may change. Never
@@ -43,8 +44,8 @@ in profile order, zero means none. The curse uses `effect_901` in front and
 ## Image files
 
 All kinds accept PNG (`.png`), JPEG (`.jpg` or `.jpeg`) and static SVG
-(`.svg`). Match the extension to the content. Backgrounds are 3:1 and
-everything else is square. Choose the resolution and format for your art.
+(`.svg`). Match the extension to the content. Backgrounds are
+between 16:9 and 3:1 wide and everything else is square. Choose the resolution and format for your art.
 The [browser sizes](../architecture/browser-client.md#images) guide production.
 Prefer transparency around characters and SVG for small marks. The checker
 does not require particular pixel dimensions or transparency.

@@ -10,7 +10,7 @@
     "background": {
       "below_64rem": "fill",
       "from_64rem": "fill",
-      "ratio": "3:1",
+      "ratio": "16:9 to 3:1",
       "recommended_width_px": 1536
     },
     "curse": {
