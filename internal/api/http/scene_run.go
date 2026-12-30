@@ -225,6 +225,14 @@ func (h *Handler) runActivityData(ctx context.Context, result playercontext.Resu
 		viewerID = ""
 	}
 	data.Actors, data.SelfVitality = runActorViews(obs.Actors, viewerID)
+	switch obs.Room.(type) {
+	case pvp.MatchObservation, gvg.MatchObservation: // the run lists no enemies: a member's are the other teams
+		if i := slices.IndexFunc(data.Actors, func(a RunActorView) bool { return a.ID == viewerID }); i >= 0 {
+			for j := range data.Actors {
+				data.Actors[j].Enemy = data.Actors[j].TeamID != data.Actors[i].TeamID
+			}
+		}
+	}
 	for _, a := range obs.Actors {
 		data.actorIDs = append(data.actorIDs, a.ID)
 	}

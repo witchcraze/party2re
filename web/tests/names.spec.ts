@@ -169,6 +169,22 @@ test("a pressed name opens its list and is written for the choice to follow, but
   await expect(page.getByRole("group", { name: "Go to" })).toBeVisible();
 });
 
+test("a recalled command gives way to the name pressed, and one typed by hand stays", async ({ page }) => {
+  await play(page, places.shop!.context, { [actionKey]: { status: 200, json: { success: true, action: "shop_purchase", result: {}, context: places.Plaza!.context } } });
+  const box = page.locator("#say-text");
+  await page.getByRole("button", { name: "ぶき0", exact: true }).click();
+  await page.locator("#say [type=submit]").click();
+  await expect(box).toHaveValue("");
+  await page.locator("#say-again").click();
+  await expect(box).toHaveValue("＠かう>ぶき0"); // which the Plaza does not know
+  await openName(page, "Go to");
+  await expect(box).toHaveValue("＠いどう>");
+  await expect(page.getByRole("group", { name: "Go to" })).toBeVisible();
+  await box.fill("＠かう>ぶき1");
+  await openName(page, "Go to");
+  await expect(box).toHaveValue("＠かう>ぶき1");
+});
+
 test("names tell every command apart, in Japanese by the ＠ names where they can", async ({ page }) => {
   await play(page, at("depot", depotData, [verb("おくる", offerAll("depot_send_money", "相手へゴールドを送る")), verb("おくる", offerAll("depot_send_item", "相手の預かり所へアイテムを送る")), verb("ひきだす", offerAll("depot_withdraw", "引き出す"))], { held: { weapon: null, armor: null, item: { instance_id: "i", definition_id: "item-1", name: "やくそう", custom_name: "", enhancement_level: 0, quantity: 1 } } }));
   await speakIn(page, "日本語");

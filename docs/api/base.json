@@ -24142,7 +24142,8 @@
             "type": "boolean"
           },
           "enemy": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Whether the viewer fights this member; in a match, everyone of another team. A spectator of a match has no enemies."
           },
           "leader": {
             "type": "boolean"

@@ -12,9 +12,11 @@ import (
 
 	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/core/timer"
+	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 	"github.com/witchcraze/party2re/internal/testutil/openapitest"
@@ -351,6 +353,46 @@ func TestSleepPreemptsIdleRunExit(t *testing.T) {
 	f.char.PendingWake = true
 	if status, got := f.post(router, "run_recover", `{"run_id":"run","version":3,"command_id":"recover"}`); status != 200 || len(f.runs.commands) != 1 || f.runs.commands[0].Action != "cleanup" {
 		t.Fatalf("idle recovery: %d %s", status, got)
+	}
+}
+
+// Whom a match's member fights follows from the teams, as nobody is the room's own enemy there.
+func TestRunActivityDataMarksTheOtherTeamsOfAMatch(t *testing.T) {
+	enemies := func(room any, role, viewer string) []string {
+		t.Helper()
+		obs := &runhost.Observation{ActorRun: runhost.ActorRun{RunID: "run", Role: role}, Room: room, Actors: []runhost.ObservedActor{
+			{ID: "hero", TeamID: "red", HP: 1, MaxHP: 1}, {ID: "ally", TeamID: "red", HP: 1, MaxHP: 1},
+			{ID: "rival", TeamID: "blue", HP: 1, MaxHP: 1}, {ID: "other", TeamID: "green", HP: 1, MaxHP: 1},
+		}}
+		var result playercontext.Result
+		result.Run, result.Snapshot.Character.ID = obs, viewer
+		data, err := (&Handler{}).runActivityData(t.Context(), result)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var ids []string
+		for _, a := range data.Actors {
+			if a.Enemy {
+				ids = append(ids, a.ID)
+			}
+		}
+		return ids
+	}
+	for _, tc := range []struct {
+		name         string
+		room         any
+		role, viewer string
+		want         []string
+	}{
+		{"arena", pvp.MatchObservation{}, "member", "hero", []string{"rival", "other"}},
+		{"arena from the other side", pvp.MatchObservation{}, "member", "rival", []string{"hero", "ally", "other"}},
+		{"guild battle", gvg.MatchObservation{}, "member", "hero", []string{"rival", "other"}},
+		{"spectator", pvp.MatchObservation{}, runhost.RoleSpectator, "hero", nil},
+		{"adventure", nil, "member", "hero", nil},
+	} {
+		if got := enemies(tc.room, tc.role, tc.viewer); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: enemies %v, want %v", tc.name, got, tc.want)
+		}
 	}
 }
 
