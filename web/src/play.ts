@@ -235,6 +235,7 @@ const firstChoice = () => document.querySelector<HTMLElement>("#candidates butto
 function submitBox(): void {
   const read = reading();
   if (read.kind === "speech") void deliver(offerOf("place_say"), { text: box().value });
+  else if (read.kind === "ready" && read.offer.action === "logout") byId("logout").click(); // the account's, not a command of the character
   else if (read.kind === "ready") void deliver(sources.get(read.offer), { ...read.offer.fixed, ...read.params });
   else if (read.kind === "form" || (read.kind === "pick" && read.picks.length)) firstChoice()?.focus();
 }
@@ -878,16 +879,19 @@ function typedOffers(action: Action, special: boolean): Offer[] {
   return [...values.map(({ value, name, text }) => offer([action.verb.replace(`{${named}}`, name)], { [named]: value }, text)), offer(labels, {}, label)];
 }
 
-/** Everything the box can run here. ＠ほーむ alone leads to one's own home. */
+/** Everything the box can run here. ＠ほーむ alone leads to one's own home, and ＠ろぐあうと is offered wherever its button is. */
 function readCommands(actions: Action[], extra: Action | undefined): Offer[] {
   const home = actions.find((a) => a.action === "scene_enter");
   const own = home && inputsOf(home, {}).some((i) => i.choices?.some(({ value }) => value === "home"));
   const alone: Offer | undefined = !own ? undefined : { action: "scene_enter", label: t(language, "destination.home"), names: ["ほーむ"], fixed: { destination: "home" }, slots: () => [] };
   if (alone) sources.set(alone, home!);
+  const label = (l: Language) => t(l, "playing.logout");
+  const leave: Offer = { action: "logout", label: label(language), names: [label("ja"), label("en")], fixed: {}, slots: () => [] };
   return [
     ...actions.filter((a) => a.action !== "place_say" && a.action !== "presence_enter").flatMap((a) => typedOffers(a, false)),
     ...(extra ? typedOffers(extra, actions.some((a) => a.action === extra.action)) : []),
     ...(alone ? [alone] : []),
+    ...(mayLeave(context!.scene) ? [leave] : []),
   ];
 }
 
