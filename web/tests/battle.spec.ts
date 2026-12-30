@@ -277,6 +277,34 @@ test.describe("Battle screen", () => {
     await expect(page.locator("#candidates button")).toHaveCount(9);
   });
 
+  test("a chosen tool that disappears while follow-up choices are open asks for a remaining tool", async ({ page }) => {
+    const withoutHerb = fight({}, act({
+      operation: { ...text, ...enumOf(...spells.map((o) => o.operation)) },
+      target_id: { ...text, ...enumOf(...crowd.map((a) => a.id), "item-066") },
+    }, [
+      { if: { properties: { operation: enumOf("tool"), target_id: enumOf("item-066") } }, then: { properties: { input: false } } },
+      { if: { properties: { operation: enumOf("tool"), target_id: false } }, then: { properties: { input: false } } },
+      { if: { properties: { operation: enumOf("tool") } }, then: { properties: { target_id: enumOf("item-066") } }, else: { properties: { target_id: enumOf(...crowd.map((a) => a.id)), input: { "x-source": "player" } } } },
+      { if: { properties: { operation: enumOf("guard") } }, then: { properties: { target_id: false, input: false } } },
+    ]), spells.map((o) => (o.operation === "tool" ? { ...o, stored_tools: [{ item_id: "item-066", name: "とびら" }] } : o)));
+    Object.assign((withoutHerb.scene.data as Schemas["ActivitySceneData"]).run!, { actors: crowd, version: 2 });
+    withoutHerb.available_actions[0] = { ...withoutHerb.available_actions[0]!, params_template: { run_id: "run-1", version: 2 } };
+    const calls = await play(page, melee(), { [contextKey]: { status: 200, json: withoutHerb } });
+    const picks = page.locator("#candidates button");
+    await inForm(page, "どうぐ").click();
+    await picks.filter({ hasText: "薬草" }).click();
+    await expect(box(page)).toHaveValue("＠どうぐ>薬草");
+    await expect(picks).toHaveText(["ゆうしゃ", "まほうつかい"]);
+    await expect(page.locator("#say-hint")).toContainText("It can also be sent without one.");
+    await refresh(page);
+    await expect(box(page)).toHaveValue("＠どうぐ>");
+    await expect(picks).toHaveText(["とびら"]);
+    await expect(picks.first()).not.toHaveAttribute("aria-pressed");
+    await expect(page.locator("#say-hint")).toHaveText("Target: 1 to choose from");
+    await send(page);
+    expect(commands(calls)).toEqual([]);
+  });
+
   test("the whole form keeps what was chosen while others act", async ({ page }) => {
     const twice = { second_operation: { ...text, ...enumOf("attack", "magic") }, second_target_id: { ...text, ...enumOf("foe-0", "foe-3") } };
     const calls = await play(page, melee(crowd, {}, twice), { [contextKey]: { status: 200, json: melee(crowd, {}, twice, 2) }, [actionKey]: ok("run_operation", melee(), receipt) });
