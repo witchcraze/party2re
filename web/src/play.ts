@@ -1268,7 +1268,7 @@ function renderScene(scene: Context["scene"]): void {
       if (kept) box().value = kept.text;
     }
     if (beside?.of !== undefined) {
-      const more = kept && further(kept);
+      const more = kept?.text === beside.text ? further(kept) : undefined;
       beside = more && { text: beside.text, ...more };
     } else if (beside) {
       const picks = beside.picks.flatMap((pick) => {
