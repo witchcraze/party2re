@@ -203,6 +203,21 @@ test.describe("Battle screen", () => {
     });
   }
 
+  for (const [width, height] of [[320, 568], [360, 640]] as const) {
+    test(`one against one shows everyone's HP and states at once at ${width}×${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await play(page, melee([crowd[0]!, foe(2, { status: "sleep", tension: 5 })]));
+      const place = (await page.locator(".place").boundingBox())!;
+      for (const part of await page.locator(".place .fighter > *").all()) {
+        const { y, height: tall } = (await part.boundingBox())!;
+        expect(y + tall).toBeLessThanOrEqual(place.y + place.height);
+      }
+      await expect(page.locator("#place-log li").last()).toBeInViewport({ ratio: 0.95 });
+      await expect(inForm(page, "こうげき")).toBeInViewport({ ratio: 1 });
+      expect(await sideways(page)).toEqual([0, 0]);
+    });
+  }
+
   for (const width of [320, 360, 1280]) {
     test(`one against seven can all be seen and aimed at, ${width} wide`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
