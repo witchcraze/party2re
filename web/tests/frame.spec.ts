@@ -103,7 +103,7 @@ test("one press shows the rest of the status and the site's tools", async ({ pag
   for (const fact of await facts.all()) await expect(fact).toBeVisible();
   await expect(page.getByLabel("Auto refresh")).toBeVisible();
   await expect(page.getByRole("link", { name: "News" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "日本語" })).toBeVisible();
+  await expect(page.locator("#language")).toBeHidden(); // until the English view is complete
   await expect(page.getByRole("button", { name: "Bank" })).toBeHidden(); // nothing behind the menu is reachable
   await page.getByLabel("Auto refresh").press("Escape");
   await expect(toggle).toBeFocused();

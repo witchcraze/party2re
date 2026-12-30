@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { components } from "../src/api/schema.gen";
-import { login, signedIn, stubApi, logOut } from "./support";
+import { japanese, login, signedIn, speakIn, stubApi, logOut } from "./support";
 
 type Character = components["schemas"]["PresenceCharacter"];
 
@@ -35,38 +35,19 @@ async function expectNothingExecuted(page: Page, dialogs: string[]): Promise<voi
   expect(dialogs).toEqual([]);
 }
 
-test.describe("language", () => {
-  test.use({ locale: "ja-JP" });
-
-  test("starts from the browser locale and switches by keyboard, keeping the choice", async ({ page }) => {
-    await stubPresence(page, 200, observation([character({})]));
-    await page.goto("/");
-    await expect(page.locator("html")).toHaveAttribute("lang", "ja");
-    await expect(page.locator("#online-heading")).toHaveText("ログイン中のプレイヤー");
-    await expect(page.locator("#online-count")).toHaveText("ログイン中 1 人");
-
-    const english = page.getByRole("button", { name: "English" });
-    for (let i = 0; i < 5 && !(await english.evaluate((el) => el === document.activeElement)); i++) {
-      await page.keyboard.press("Tab");
-    }
-    await expect(english).toBeFocused();
-    await page.keyboard.press("Enter");
-    await expect(english).toHaveAttribute("aria-pressed", "true");
-    await expect(page.locator("html")).toHaveAttribute("lang", "en");
-    await expect(page.locator("#online-count")).toHaveText("1 online");
-
-    await page.reload();
-    await expect(page.locator("#online-heading")).toHaveText("Players online");
-  });
-});
-
-for (const [locale, expected] of [["en-US", "Players online"], ["fr-FR", "Players online"], ["ja", "ログイン中のプレイヤー"]] as const) {
-  test.describe(`locale ${locale}`, () => {
-    test.use({ locale });
-    test("selects the matching dictionary or English", async ({ page }) => {
-      await stubPresence(page, 200, observation([]));
+for (const locale of ["ja-JP", "en-US", "fr-FR"]) {
+  test.describe(`a browser set to ${locale}`, () => {
+    test.use({ locale, ...japanese });
+    test("shows Japanese without a switch, also where English was chosen before", async ({ page }) => {
+      await page.addInitScript(() => localStorage.setItem("party2.language", "en"));
+      await stubPresence(page, 200, observation([character({})]));
       await page.goto("/");
-      await expect(page.locator("#online-heading")).toHaveText(expected);
+      await expect(page.locator("html")).toHaveAttribute("lang", "ja");
+      await expect(page.locator("#online-heading")).toHaveText("ログイン中のプレイヤー");
+      await expect(page.locator("#online-count")).toHaveText("ログイン中 1 人");
+      await expect(page.locator("#language")).toBeHidden();
+      await page.locator("#show-register").click();
+      await expect(page.locator("#language")).toBeHidden();
     });
   });
 }
@@ -105,7 +86,7 @@ test.describe("presence states", () => {
 });
 
 test.describe("untrusted text and URLs", () => {
-  test.use({ locale: "ja-JP" });
+  test.use({ locale: "ja-JP", ...japanese });
 
   const markup = `<img src=x onerror="window.pwned=1">`;
   const quotes = `"'><script>window.pwned=1</script>`;
@@ -185,7 +166,7 @@ async function stubNotice(page: Page, registration: Registration | number, shots
 const enabled: Registration = { registered_count: 12, registration_limit: 999, inactivity_retention: { days: 30, beginner_days: 7 } };
 
 test.describe("entry notice", () => {
-  test.use({ locale: "ja-JP" });
+  test.use({ locale: "ja-JP", ...japanese });
 
   test("shows capacity, retention and the latest screenshot, and lists the rest in both languages", async ({ page }) => {
     await stubPresence(page, 200, observation([]));
@@ -203,7 +184,7 @@ test.describe("entry notice", () => {
     await expect(shots).toHaveCount(2);
     await expect(page.locator("#screenshots-more")).toBeHidden();
 
-    await page.getByRole("button", { name: "English" }).click();
+    await speakIn(page, "English");
     await expect(page.locator("#retention")).toHaveText("Players are kept for 30 days (7 days for a character at level 2 or below that never changed job).");
     await expect(page.locator("#population")).toHaveText("Capacity 12 / 999");
   });
@@ -292,7 +273,7 @@ test.describe("entry notice freshness", () => {
 
 for (const [width, height] of [[360, 800], [1280, 800]] as const) for (const locale of ["ja-JP", "en-US"]) {
   test.describe(`${width}×${height} ${locale}`, () => {
-    test.use({ locale, viewport: { width, height } });
+    test.use({ locale, viewport: { width, height }, ...(locale === "ja-JP" && japanese) });
     test("the introduction, the login form and the way to register are in sight at once", async ({ page }) => {
       await stubPresence(page, 200, observation(Array.from({ length: 40 }, (_, i) => character({ id: `c${i}`, name: `p${i}` }))));
       await stubNotice(page, enabled, [screenshot("s1", "one")]);
