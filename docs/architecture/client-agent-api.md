@@ -6,7 +6,7 @@ The browser and agents use the same Gateway. The server embeds the static TypeSc
 client from [`web/`](../../web/package.json) and serves it same-origin at `/`. Its types
 and HTTP bindings are generated from [OpenAPI](../api/openapi.json) at build time, never
 copied. Players see Japanese only: the English view and its switch stay hidden until it also
-covers names and game prose.
+covers [names and game prose](content-data.md#languages).
 
 Localize controls, commands, input labels, protocol choices and displayed error
 codes in both Japanese and English. Gateway clients branch on `code`. The public

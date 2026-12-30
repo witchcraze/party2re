@@ -47,6 +47,32 @@ and NPC custom commands have names but no catalog ID, and a second table could d
 Match on IDs or source-name keys, never on a display name. Fixed run commands
 keep their legacy words, which are also their keys.
 
+## Languages
+
+**Decision (2026-12-30, [#4990](https://github.com/witchcraze/party2re/issues/4990)),
+planned for after Version 1.0:** names and game prose follow the reader's language, and a new
+language costs one more file of translations. Until then both stay Japanese, and the
+[rules above](#display-names) describe the code.
+
+- The request names the language in `Accept-Language`; without it the answer is Japanese.
+  A response keeps its shape and holds one language.
+- Domain results and stored records carry IDs and values, never finished text. HTTP words
+  them when they are read. This replaces the snapshot of names in logs: a name or phrase
+  corrected later also changes past rows.
+- A name keeps its Japanese beside its definition; every other language lists names by ID in
+  its own file. Phrases have IDs too, and each language, Japanese included, holds them in its file.
+- What a person wrote (speech, letters, chosen names, operator news) has no ID and is
+  shown as written. This also covers the names without a catalog ID that #4084 was about.
+- A phrase whose meaning or inserted values change gets a new ID. An old ID keeps its wording
+  while records use it; trajectories never expire.
+- What has no translation is shown in Japanese, and a test counts what is missing per language.
+
+Rejected: storing every language when a record is written, because it grows with each
+language and leaves older records without the new one; keying translations by the Japanese
+text, because correcting a character would lose them and a player's own words could match;
+one language per server, because its players could not read each other's log; and
+translating in the browser, because agents would get none.
+
 ## Catalog validation
 
 Tests cover every loaded definition for required fields, valid ranges,
