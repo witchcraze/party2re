@@ -119,7 +119,7 @@ export const enterBodies = (calls: Request[]) =>
 export async function login(page: Page, username: string, message: string): Promise<void> {
   const form = page.locator("#login-form");
   await form.getByLabel("Player").fill(username);
-  await form.getByLabel("Password").fill("correct horse battery");
+  await form.getByLabel("Password", { exact: true }).fill("correct horse battery");
   await form.getByLabel("Message").fill(message);
   await page.getByRole("button", { name: "@Log in" }).click();
 }

@@ -1,4 +1,4 @@
-import { isPlaying, isSignedIn } from "./account";
+import { isAtDoor, isPlaying, isSignedIn } from "./account";
 import { api, call, type Failure } from "./api/client";
 import type { components, operations } from "./api/schema.gen";
 import { byId, element } from "./dom";
@@ -6,7 +6,7 @@ import { t, translate, type Language, type MessageKey } from "./i18n";
 import { openMenu } from "./play";
 import { coloredName, phraseWith, playerText, screenshot } from "./presence";
 import { day, deadline, facts } from "./scenes/facilities";
-import { externalLink, monsterTable, profileLines, recordOf, table } from "./scenes/records";
+import { amount, externalLink, monsterTable, nameOver, profileLines, recordOf, table } from "./scenes/records";
 
 // The original's public side-menu pages (_side_menu.cgi), addressed by the URL fragment so that
 // following a link keeps the in-memory session and the browser's Back button works.
@@ -58,6 +58,15 @@ const list = (items: (string | HTMLElement)[][], language: Language) => {
 };
 const moment = (at: string, language: Language) => Object.assign(element("time", new Date(at).toLocaleString(language)), { dateTime: at });
 
+/** A name with the words that belong to it on a line below, so that a list stays as narrow as a phone. */
+function under(name: HTMLElement, words = ""): HTMLElement {
+  const node = element("div");
+  const line = Object.assign(element("small"), { className: "words" });
+  line.append(playerText(words));
+  node.append(name, ...(words ? [line] : []));
+  return node;
+}
+
 /** A character as the original prints it, with the guild after the name. */
 function who(name: string, guild = "", shade = ""): HTMLElement {
   const node = element("span");
@@ -79,7 +88,7 @@ const contest: Record<string, Open> = {
       if (!round) return [element("p", t(language, "fact.none"))];
       return [
         ...facts(t(language, "fact.contest", { round: round.round, at: deadline(round.end_time, language) }), is_postponed && t(language, "fact.postponed")),
-        ...(active_entries ?? []).flatMap((e, i) => [title(...phraseWith(t(language, "fact.entry", { number: i + 1 }), e.title)), ...screenshot(e.capture, language)]),
+        ...(active_entries ?? []).flatMap((e, i) => [title(...phraseWith(t(language, "fact.entry", { number: i + 1 }), e.title)), screenshot(e.capture, language)]),
       ];
     },
   ),
@@ -91,7 +100,7 @@ const contest: Record<string, Open> = {
         element("p", t(language, "page.contest.result", { round: round.round })),
         ...(entries ?? []).flatMap((e) => [
           title(...phraseWith(t(language, "page.contest.placed", { rank: e.ranking, votes: e.votes }), e.title), who(e.character_name, e.guild_name)),
-          ...screenshot(e.capture, language),
+          screenshot(e.capture, language),
           ...(e.comments ?? []).map((comment) => line(playerText(comment))),
         ]),
       ];
@@ -103,7 +112,7 @@ const contest: Record<string, Open> = {
       items.length
         ? items.flatMap((e) => [
             title(...phraseWith(t(language, "page.contest.won", { round: e.round, votes: e.votes }), e.title), who(e.character_name, e.guild_name), ` (${day(e.settled_at, language)})`),
-            ...screenshot(e.capture, language),
+            screenshot(e.capture, language),
           ])
         : [element("p", t(language, "fact.none"))],
   ),
@@ -135,8 +144,7 @@ const challenge = reads(
       const stage = `【${tier.name}】`;
       if (!record) return [title(stage), element("p", t(language, "fact.none"))];
       const rows = (record.members ?? []).map((m) => [
-        who(m.character_name, "", record.party_color),
-        [m.job_name, m.old_job_name].filter(Boolean).join(" / "),
+        under(who(m.character_name, "", record.party_color), [m.job_name, m.old_job_name].filter(Boolean).join(" / ")),
         m.hp,
         m.mp,
         m.attack,
@@ -145,7 +153,7 @@ const challenge = reads(
       ]);
       return [
         title(stage, playerText(record.party_name), ` Lv.${record.highest_round} (${day(record.cleared_at, language)})`),
-        table(t(language, "fact.roster"), ["record.name", "field.job", "stat.hp", "stat.mp", "stat.attack", "stat.defense", "stat.agility"], rows, language),
+        nameOver(table(t(language, "fact.roster"), ["record.name", "stat.hp", "stat.mp", "stat.attack", "stat.defense", "stat.agility"], rows, language)),
       ];
     }),
 );
@@ -166,8 +174,8 @@ const rankings = reads(
   ({ entries }, language, tab) => [
     table(
       t(language, boards[tab as keyof typeof boards]),
-      ["record.position", "record.points", "record.name", "record.message"],
-      (entries ?? []).map((e) => [e.rank, e.score, who(e.character_name, e.guild_name, e.color), e.message]),
+      ["record.position", "record.name", "record.points"],
+      (entries ?? []).map((e) => [e.rank, under(who(e.character_name, e.guild_name, e.color), e.message), e.score]),
       language,
     ),
   ],
@@ -178,8 +186,8 @@ const weekly = reads(
   ({ entries }, language) => [
     table(
       t(language, "menu.weekly"),
-      ["record.position", "record.count", "record.name"],
-      (entries ?? []).map((e) => [e.rank, e.score, who(e.character_name, e.guild_name, e.color)]),
+      ["record.position", "record.name", "record.count"],
+      (entries ?? []).map((e) => [e.rank, who(e.character_name, e.guild_name, e.color), e.score]),
       language,
     ),
   ],
@@ -231,7 +239,7 @@ const players = reads(
       }),
       language,
     );
-    list.classList.add("wide");
+    list.classList.add("wide", "named");
     list.querySelectorAll("th").forEach((heading, i) => {
       const [column] = playerColumns[i]!;
       const link = element("a", heading.textContent);
@@ -284,8 +292,8 @@ const legends = reads(
   ({ entries }, language, tab) => [
     table(
       t(language, halls[tab as keyof typeof halls]),
-      ["record.inducted", "record.name", "record.message"],
-      (entries ?? []).map((e) => [day(e.inducted_at, language), who(e.character_name, e.guild_name, e.color), e.message]),
+      ["record.inducted", "record.name"],
+      (entries ?? []).map((e) => [amount(day(e.inducted_at, language)), under(who(e.character_name, e.guild_name, e.color), e.message)]),
       language,
     ),
   ],
@@ -406,7 +414,9 @@ export function initPages(onRender: () => void, refreshTop: () => Promise<void>)
   render = onRender;
   const navigate = () => {
     generation++;
+    const left = route?.name;
     route = parse();
+    if (route?.name !== left) scrollTo(0, 0);
     if (route) void open(0);
     else render();
   };
@@ -426,13 +436,14 @@ export function initPages(onRender: () => void, refreshTop: () => Promise<void>)
 export function renderPages(language: Language): void {
   const inPlay = !route && isPlaying();
   document.body.classList.toggle("in-play", inPlay);
-  // The language and the public pages are in the play screen's menu while it fills the window.
-  const tools = byId(inPlay ? "play-tools" : "site-tools");
-  const moved = [byId("language"), byId("menu")];
-  if (moved[0]!.parentElement !== tools) {
+  // The language and the public pages are in the play screen's menu while it fills the window; the top page introduces the pages below its form.
+  const tools = inPlay ? "play-tools" : "site-tools";
+  for (const [id, parent] of [["language", tools], ["menu", !route && isAtDoor() ? "directory" : tools]] as const) {
+    const node = byId(id);
+    if (node.parentElement === byId(parent)) continue;
     const active = document.activeElement as HTMLElement | null;
-    tools.append(...moved);
-    if (moved.some((node) => node.contains(active))) active!.focus();
+    byId(parent).append(node);
+    if (node.contains(active)) active!.focus();
     openMenu(false);
   }
   byId("game").hidden = route !== undefined;
@@ -442,6 +453,7 @@ export function renderPages(language: Language): void {
     if (link.getAttribute("href") === `#${route?.name ?? ""}`) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
+  document.title = [route && t(language, route.page.title), t(language, "title")].filter(Boolean).join(" - ");
   if (!route) {
     drawn = undefined;
     return byId("page-content").replaceChildren();

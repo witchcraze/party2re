@@ -103,8 +103,8 @@ not offered while playing.
 
 ## Lists and records
 
-The width of the commands' region, not of the window, decides how a list is drawn: on a PC
-that region is as narrow as a phone.
+The width of the region a list stands in, not of the window, decides how it is drawn: on a PC
+the commands' region is as narrow as a phone. The public pages follow the same rules.
 
 - Rows of few short values stay a table at every width.
 - Rows with long words or many values become blocks where they do not fit side by side; each
@@ -121,6 +121,9 @@ and dates are never broken. An empty list says so in the same words everywhere.
   landmarks or labelled `section`s.
 - Whatever acts is a `button`, whatever navigates is an `a`. Facts are `dl`, comparable rows
   `table`, other repeated things lists. Related inputs share a `fieldset` with a `legend`.
+- On the registration and login forms an input's conditions stand before it and its fault after it.
+  The first fault takes the focus, and what was entered stays. Only what is missing or too short or
+  long is judged in the browser; the server's refusal names the field for the rest.
 - Classes carry appearance. IDs serve labels, scripts and tests, never styles.
 - The log is the only `role="log"`, and errors of play go to the box's status line. Neither is
   rebuilt on refresh, so unchanged text is not announced again. Another place's log is not

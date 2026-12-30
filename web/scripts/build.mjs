@@ -34,7 +34,11 @@ for (const input of Object.keys(metafile.inputs)) {
   }
 }
 
-// The registration form's empty job options take their names from the job catalog.
+// The registration form's empty job options take their names, and which stats a level raises most and least, from the job catalog.
 const jobs = JSON.parse(fs.readFileSync("../internal/core/job/data/jobs.json", "utf8"));
-const page = fs.readFileSync("index.html", "utf8").replace(/(<option value="(job-\d+)">)(?=<\/option>)/g, (_, option, id) => option + jobs.find((job) => job.id === id).name);
+const page = fs.readFileSync("index.html", "utf8").replace(/<option value="(job-\d+)"><\/option>/g, (_, id) => {
+  const job = jobs.find((entry) => entry.id === id);
+  const grown = (fits) => ["hp", "mp", "attack", "defense", "agility"].filter((stat) => fits(job[`${stat}_growth`])).join(" ");
+  return `<option value="${id}" data-fast="${grown((most) => most >= 4)}" data-slow="${grown((most) => most <= 1)}">${job.name}</option>`;
+});
 fs.writeFileSync("dist/index.html", page);

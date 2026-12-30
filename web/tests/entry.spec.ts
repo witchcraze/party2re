@@ -289,3 +289,17 @@ test.describe("entry notice freshness", () => {
     await expect(page.locator("#screenshot-feed > li")).toHaveText([/\[new\]/]);
   });
 });
+
+for (const [width, height] of [[360, 800], [1280, 800]] as const) for (const locale of ["ja-JP", "en-US"]) {
+  test.describe(`${width}×${height} ${locale}`, () => {
+    test.use({ locale, viewport: { width, height } });
+    test("the introduction, the login form and the way to register are in sight at once", async ({ page }) => {
+      await stubPresence(page, 200, observation(Array.from({ length: 40 }, (_, i) => character({ id: `c${i}`, name: `p${i}` }))));
+      await stubNotice(page, enabled, [screenshot("s1", "one")]);
+      await page.goto("/");
+      await expect(page.locator("#online-list li")).toHaveCount(40);
+      for (const part of ["#welcome", "#show-register", "#login-form", "#login-form [type=submit]"]) await expect(page.locator(part)).toBeInViewport({ ratio: 1 });
+      await expect(page.locator("#directory small")).toHaveCount(9);
+    });
+  });
+}

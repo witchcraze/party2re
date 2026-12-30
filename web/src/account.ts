@@ -1,7 +1,7 @@
 import { api, call, outcomeUnknown, runAction, setSession, type Failure } from "./api/client";
 import type { components } from "./api/schema.gen";
 import { byId } from "./dom";
-import { t, translate, type Language } from "./i18n";
+import { t, translate, type Language, type MessageKey } from "./i18n";
 import { playerText, type PresenceState } from "./presence";
 import { closePlay, holdPlay, initPlay, openPlay, renderPlay } from "./play";
 import { closeTokens, initTokens, openTokens, renderTokens } from "./tokens";
@@ -20,8 +20,24 @@ type View =
 
 const maxMessageLength = 60; // login.cgi's $max_login_message, counted in code points
 
+/** The messages that are about one field, which stand beside it instead of above the form. */
+const faultField: Record<string, string> = {
+  "field.nameMissing": "username",
+  "field.passwordMissing": "password",
+  "login.messageTooLong": "login_message",
+  "login.messageInvalid": "login_message",
+  "error.NAME_TAKEN": "username",
+  "error.INVALID_NAME": "username",
+  "error.INVALID_PASSWORD": "password",
+  "error.PASSWORD_TOO_LONG": "password",
+  "error.INVALID_GENDER": "gender",
+  "error.INVALID_STARTER_JOB": "job_id",
+};
+
 let view: View = { kind: "login" };
+let door: "login" | "register" | undefined = "login"; // the top page's form, which stays in sight while its request runs
 let notice: string[] = [];
+let faults: Record<string, string> = {}; // by the field's name, until it is changed
 let render = (): void => {};
 let refreshTop = async (): Promise<void> => {};
 
@@ -33,9 +49,15 @@ export function isSignedIn(): boolean {
   return view.kind === "playing" || view.kind === "registered";
 }
 
+/** The top page: a form to log in or register with, and what is public around it. */
+export const isAtDoor = (): boolean => door !== undefined;
+
 function show(next: View, ...keys: string[]): void {
   view = next;
-  notice = keys;
+  notice = keys.filter((key) => !faultField[key]);
+  faults = Object.fromEntries(keys.flatMap((key) => (faultField[key] ? [[faultField[key], key]] : [])));
+  if (next.kind === "login" || next.kind === "register") door = next.kind;
+  else if (next.kind !== "busy") door = undefined;
   // A form keeps its fields (password included) only while it is the current view.
   if (next.kind !== "busy") {
     if (next.kind !== "login") byId<HTMLFormElement>("login-form").reset();
@@ -48,6 +70,8 @@ function show(next: View, ...keys: string[]): void {
   // A pending logout keeps the newest observation in case the logout fails.
   if (next.kind !== "playing" && next.kind !== "busy") closePlay();
   render();
+  if (Object.keys(faults).length) document.querySelector<HTMLElement>(".entry form:not([hidden]) [aria-invalid]")?.focus();
+  else if (notice.length) byId("account-status").scrollIntoView({ block: "nearest" }); // the button pressed may be a screen below it
 }
 
 /** Drops the secret and returns to the top page, whose public reads may have changed meanwhile. */
@@ -130,30 +154,58 @@ async function register(form: HTMLFormElement): Promise<void> {
   show({ kind: "register" }, result.key);
 }
 
+/** What the page can tell is missing before anything is sent; the server judges the rest. */
+function missing(form: HTMLFormElement): string[] {
+  const data = new FormData(form);
+  const { minLength } = form.elements.namedItem("password") as HTMLInputElement;
+  const password = String(data.get("password"));
+  return [
+    ...(data.get("username") ? [] : ["field.nameMissing"]),
+    ...(password === "" ? ["field.passwordMissing"] : [...password].length < minLength ? ["error.INVALID_PASSWORD"] : []),
+    ...([...String(data.get("login_message") ?? "")].length > maxMessageLength ? ["login.messageTooLong"] : []),
+  ];
+}
+
 export function initAccount(onRender: () => void, onSignedOut: () => Promise<void>): void {
   render = onRender;
   refreshTop = onSignedOut;
   initTokens(() => render(), () => signOut("account.sessionEnded"));
   initPlay(() => render(), () => signOut("account.sessionEnded"));
-  byId<HTMLFormElement>("login-form").addEventListener("submit", (event) => {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget as HTMLFormElement);
+  const submits = (kind: "login" | "register", send: (form: HTMLFormElement) => Promise<void>) => {
+    const form = byId<HTMLFormElement>(`${kind}-form`);
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (view.kind === "busy") return; // the form stays in sight while its request runs
+      const keys = missing(form);
+      if (keys.length) show({ kind }, ...keys);
+      else void send(form);
+    });
+    form.addEventListener("input", ({ target }) => {
+      const { name } = target as HTMLInputElement;
+      if (faults[name]) {
+        delete faults[name];
+        render();
+      } else if (name === "job_id") render();
+    });
+    for (const box of form.querySelectorAll<HTMLInputElement>("[data-reveals]")) {
+      const password = byId<HTMLInputElement>(box.dataset.reveals!);
+      box.addEventListener("change", () => (password.type = box.checked ? "text" : "password"));
+      form.addEventListener("reset", () => (password.type = "password"));
+    }
+  };
+  submits("login", (form) => {
+    const data = new FormData(form);
     const message = String(data.get("login_message"));
-    if ([...message].length > maxMessageLength) return show({ kind: "login" }, "login.messageTooLong");
-    void signIn(String(data.get("username")), String(data.get("password")), (character) => enter(character, message));
+    return signIn(String(data.get("username")), String(data.get("password")), (character) => enter(character, message));
   });
-  byId<HTMLFormElement>("register-form").addEventListener("submit", (event) => {
-    event.preventDefault();
-    void register(event.currentTarget as HTMLFormElement);
-  });
-  byId("show-register").addEventListener("click", () => {
-    show({ kind: "register" });
-    byId("register-username").focus();
-  });
-  byId("show-login").addEventListener("click", () => {
-    show({ kind: "login" });
-    byId("login-username").focus();
-  });
+  submits("register", register);
+  for (const [button, kind] of [["show-register", "register"], ["show-login", "login"]] as const) {
+    byId(button).addEventListener("click", () => {
+      if (view.kind === "busy") return;
+      show({ kind });
+      byId(`${kind}-username`).focus();
+    });
+  }
   byId("play").addEventListener("click", () => {
     if (view.kind === "registered") void enter(view.character, "");
   });
@@ -163,21 +215,41 @@ export function initAccount(onRender: () => void, onSignedOut: () => Promise<voi
   byId("logout").addEventListener("click", () => void logout());
 }
 
+function renderForms(language: Language): void {
+  for (const form of document.querySelectorAll<HTMLFormElement>(".entry form")) {
+    form.setAttribute("aria-busy", String(view.kind === "busy"));
+    for (const control of form.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[name]")) {
+      const key = form.hidden ? undefined : faults[control.name];
+      const described = (control.closest("fieldset") ?? control).getAttribute("aria-describedby")!.split(" ");
+      byId(described.at(-1)!).textContent = key ? translate(language, key, t(language, "error.unknown")) : "";
+      if (key) control.setAttribute("aria-invalid", "true");
+      else control.removeAttribute("aria-invalid");
+    }
+  }
+  const { fast = "", slow = "" } = byId<HTMLSelectElement>("register-job").selectedOptions[0]!.dataset;
+  const grows = (key: MessageKey, stats: string) =>
+    stats && t(language, key, { stats: stats.split(" ").map((stat) => t(language, `stat.${stat}` as MessageKey)).join(t(language, "mark.comma")) });
+  const growth = [grows("register.fast", fast), grows("register.slow", slow)].filter(Boolean).join(" ");
+  const shown = byId("register-job-growth");
+  if (shown.textContent !== growth) shown.textContent = growth; // an unchanged line is not announced again
+}
+
 export function renderAccount(language: Language, presence: PresenceState): void {
   const status = byId("account-status");
   status.textContent = notice.map((key) => translate(language, key, t(language, "error.unknown"))).join(" ");
   status.classList.toggle("error", notice.length > 0 && notice[0] !== "register.done");
   if (view.kind === "busy") status.textContent = t(language, "account.busy");
 
-  // The server publishes the threshold but never gates login, so an unknown count keeps the form.
+  // The server publishes the threshold but never gates login, so an unknown count shows the form.
   const restricted = presence.kind === "loaded" && presence.observation.online_count >= presence.observation.login_limit;
-  byId("login-form").hidden = view.kind !== "login" || presence.kind === "loading" || restricted;
+  byId("welcome").hidden = door !== "login";
+  byId("login-form").hidden = door !== "login" || restricted;
   if (view.kind === "login" && restricted) byId<HTMLFormElement>("login-form").reset(); // a hidden form keeps no password
   const restriction = byId("login-restricted");
-  restriction.hidden = view.kind !== "login" || !restricted;
+  restriction.hidden = door !== "login" || !restricted;
   if (presence.kind === "loaded") restriction.textContent = t(language, "login.restricted", { limit: presence.observation.login_limit });
-  byId("show-register").hidden = view.kind !== "login";
-  byId("register-form").hidden = view.kind !== "register";
+  byId("register-form").hidden = door !== "register";
+  renderForms(language);
   byId("retry").hidden = view.kind !== "stalled";
   byId("registered").hidden = view.kind !== "registered";
   byId("playing").hidden = view.kind !== "playing";

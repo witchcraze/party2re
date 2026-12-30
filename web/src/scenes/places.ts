@@ -51,7 +51,7 @@ function gallery(heading: MessageKey, shots: [title: (string | HTMLElement)[], c
       const item = element("li");
       const name = element("h5");
       name.append(...title);
-      item.append(name, ...screenshot(capture, language));
+      item.append(name, screenshot(capture, language));
       return item;
     }),
   );

@@ -442,3 +442,54 @@ test("a slow answer for a left page changes nothing", async ({ page }) => {
   await (await late).finished();
   await expect(page.locator("#page-content")).not.toContainText("late");
 });
+
+test("every public page says where one is and reaches the others in one press", async ({ page }) => {
+  await stubApi(page, { "GET /api/v1/presence": presence(0) });
+  await serve(page, {});
+  await page.goto("/");
+  await expect(page).toHaveTitle("Party2");
+  const links = page.getByRole("navigation", { name: "Public pages" }).getByRole("link");
+  await page.getByRole("link", { name: "Weekly ranking" }).scrollIntoViewIfNeeded();
+  const names = await links.allTextContents();
+  for (const name of names.slice(1)) {
+    await openPage(page, name);
+    await expect(page).toHaveTitle(`${name} - Party2`);
+    await expect(page.locator("#menu [aria-current]")).toHaveText(name);
+    await expect(links).toHaveCount(10);
+    for (const link of await links.all()) await expect(link).toBeInViewport({ ratio: 1 });
+  }
+  await page.getByRole("link", { name: "Top page" }).click();
+  await expect(page.locator("#login-form")).toBeVisible();
+});
+
+test("the player list keeps each name in sight while its values move", async ({ page }) => {
+  await stubApi(page, { "GET /api/v1/presence": presence(0) });
+  await serve(page, { "/rankings/player-list": board([listed("Aki")]) });
+  await page.goto("/#players");
+  const name = page.getByRole("link", { name: "Aki" });
+  await page.locator(".wide").evaluate((node) => (node.scrollLeft = 300));
+  await expect(name).toBeInViewport({ ratio: 1 });
+});
+
+test("rankings read on the narrowest phone without moving sideways", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await stubApi(page, { "GET /api/v1/presence": presence(0) });
+  const long = { guild_name: "W".repeat(16), message: "W".repeat(60), score: 123456789 };
+  const rows = [ranked(100, "W".repeat(8), long)];
+  await serve(page, {
+    "/rankings/kill_p": board(rows),
+    "/rankings/weekly-job-change": board(rows),
+    "/rankings/job-popularity": board([{ rank: 1, job_id: "", job_name: "魔物使い", total_count: 123456, male_count: 1, female_count: 1, percentage: 1 }]),
+    "/legends/comp_job": { category: "comp_job", title: "", description: "", total: 1, entries: [{ id: 1, category: "comp_job", inducted_at: at, ...rows[0] }] },
+    "/challenges/tiers": challengeTiers,
+    "/challenges/hall-of-fame": [{ ...record, members: record.members.map((m) => ({ ...m, character_name: "W".repeat(8), hp: 999, mp: 999, attack: 999, defense: 999, agility: 999 })) }],
+  });
+  for (const name of ["rankings", "weekly", "jobs", "legends", "challenge"]) {
+    await page.goto(`/#${name}`);
+    await expect(page.locator("#page-content tbody tr")).toHaveCount(1);
+    const over = await page.evaluate(() => [document.documentElement, ...document.querySelectorAll(".scroll")].filter((node) => node.scrollWidth > node.clientWidth).length);
+    expect(over, name).toBe(0);
+    const { x, width } = (await page.locator("#page-content tbody td").last().boundingBox())!;
+    expect(x + width, name).toBeLessThanOrEqual(320);
+  }
+});
