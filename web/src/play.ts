@@ -588,7 +588,7 @@ function faultOf({ validity, min, max }: HTMLInputElement): string {
   if (validity.valid) return "";
   if (validity.rangeUnderflow) return t(language, "play.fieldLeast", { min });
   if (validity.rangeOverflow) return t(language, "play.fieldMost", { max });
-  return t(language, validity.stepMismatch ? "play.fieldWhole" : "play.fieldEmpty");
+  return t(language, validity.stepMismatch || validity.badInput ? "play.fieldWhole" : "play.fieldEmpty");
 }
 
 /** Seconds left on a countdown observed at receivedAt. */

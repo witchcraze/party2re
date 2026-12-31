@@ -47,7 +47,7 @@
   "gender.f": "Female",
   "register.open": "Register",
   "register.heading": "Register",
-  "register.nameHint": "Up to 8 characters, without spaces or , ; \" ' & < > @",
+  "register.nameHint": "Up to 8 characters, without spaces or , ; \" ' & < > @ ＠",
   "register.passwordHint": "At least 15 characters, not the player name",
   "register.jobHint": "After gaining levels you can change it at the Temple of Vocations.",
   "register.genderHint": "A few jobs are open to one gender only.",
