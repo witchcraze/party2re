@@ -4,8 +4,8 @@ Rules for everyone who changes this repository, agents and people alike. The tes
 
 ## Always
 
-- The present code and its tests define the game. A rule of the game changes only when an Issue decides it.
-- Never copy code, text, images or sound from the original Party2. Write names, dialogue and narration anew; [Japanese game prose](docs/design/japanese-game-prose.md) tells how.
+- The present code and its tests define the game. A result that looks odd but has a test is meant: it changes only when an Issue decides it.
+- Never copy code, text, images or sound from the original Party2. Write names, dialogue and narration anew; [Style](docs/style.md) tells how.
 - Never use names that belong to a particular game, film or brand. Use an ordinary word instead.
 - Make the smallest change that fully does the job, with what the repository already has. Delete what it replaces.
 - When the work shows an open question about the game, a public contract or the structure, ask or file an Issue instead of guessing.
@@ -29,6 +29,7 @@ Rules for everyone who changes this repository, agents and people alike. The tes
 - Write tests with the code. Run the focused test while working, then the affected packages and `make fmt`; CI runs everything. For `web/`, run the browser tests too, since the pre-push hook does not.
 - Tests share one database. Change only rows the test created, and never reset or wipe it while others use it. When a test needs the whole database, give it its own and never fall back to the shared one.
 - A change to something several characters share or trade needs a concurrency test (`testutil.RunConcurrentStressTest`) that finds no deadlock and no lost or doubled asset.
+- A decision about the game gets a test that fails when the decision is undone, with the reason in a comment where the result looks odd. Do not describe it in a document.
 - Take expected values from the rule, not from the output of the code under test. Never narrow production behavior to make a test pass.
 - Do not assert speed in functional tests; time limits there only catch a hang.
 
@@ -73,6 +74,6 @@ Rules for everyone who changes this repository, agents and people alike. The tes
 
 ## Documents
 
-- Write down only what code, tests and generated files cannot show: a decision with its reason, or steps to follow. Say it in one place; when in doubt, delete.
+- Write down only what code, tests and generated files cannot show: a reason behind the structure, or steps to follow. Say it in one place; when in doubt, delete.
 - Update documents in the PR that makes them wrong. Open work belongs in Issues and history in Git, not in documents.
 - `docs/api/base.json` and `docs/api/paths/` are the API's source. Run `make openapi-sync`; never edit the generated `openapi.json`.

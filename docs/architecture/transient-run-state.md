@@ -25,11 +25,9 @@ have their own names.
 
 ### Party waiting lobbies
 
-Waiting-lobby idle deadlines follow the
-[room activity contract](../design/adventure.md#room-activity-contract).
+Any accepted command or talk restarts a waiting lobby's idle deadline.
 **Decision (#2998):** `characters.pending_wake` owns a timed-out member's
-[recovery](../design/home.md#5-resting--sleeping-sleepcgi-homecgi), so it survives
-cache loss and restarts. Valkey freezes the roster and each deadline for retries.
+recovery, so it survives cache loss and restarts. Valkey freezes the roster and each deadline for retries.
 Publishing unexpired sleep locks before SQL commit prevents early Wake.
 The commit also starts run retention for the timeout marker, so it outlives
 the lobby and retries only delete the Valkey copy. Losing that copy before
@@ -112,9 +110,6 @@ keyed by `$m{lib}`, so the shared run
 host owns enrolled execution while each room library supplies only its
 `vs_*.cgi` rules and combat seams. Hosting other modes inside Adventure was
 rejected (#2649).
-Gameplay evidence remains in
-[Adventure](../design/adventure.md#resumable-normal-run-transitions) and shared
-effect state in [Battle](../design/battle.md#explicit-action-resumption-requirements).
 
 ### Authority and ownership
 
@@ -158,8 +153,7 @@ follows roster order. Last exit clears active state unless a
 [system-opened room](#system-opened-rooms) retains it, and receipts remain private
 to their executing actor.
 
-Room-log-equivalent activity follows the
-[gameplay matrix](../design/adventure.md#room-activity-contract); GET, rejected
+Accepted commands and talk count as room activity, even without effect; GET, rejected
 commands and receipt retries do not renew it. Idle cleanup is due strictly after
 the idle timeout, preserves outstanding entitlements, and records each member's fixed
 sleep deadline anchored to their persisted last gameplay save (`last_gameplay_at`, skipping timer projection when already elapsed and preserving longer sleep). Pending timer projection keeps
@@ -192,8 +186,8 @@ is live or a pending copy or current personal slot needs them, and the sweep
 reclaims the rest as soon as the run ends, including scenes after the longest
 copy still needed.
 Character deletion removes its personal slot and copies. Pending publication
-recovers independently of receipt expiry under the
-[Replay publication contract](../design/replay.md#command-commit-and-publication-failure).
+recovers independently of receipt expiry: the same exit or the character's next exit
+resumes it, and a failure never undoes the exit.
 
 ### System-opened rooms
 
@@ -205,7 +199,7 @@ renewing room activity, and last personal exit checks whether the run survives
 with its enemy state (`_battle.cgi:1331`); the idle sweep deletes surviving empty
 rooms after the idle timeout and times out occupied ones normally. Banishment
 releases enrollment without exit settlement, but the saved battle line
-[holds its place](../design/boss.md#rules-and-decisions). Puppeted members keep a
+holds its place until the member list is rebuilt. Puppeted members keep a
 spectator-only enrollment until にげる, disposal, or timeout ends the watch
 without character write-back.
 

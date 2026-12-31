@@ -16,13 +16,11 @@ Both views use [catalog names](content-data.md#display-names) unchanged. Game
 prose stays in Japanese, including dialogue, results, news, letters and logs.
 Keep player text verbatim.
 
-The [single-character design](../design/player-and-character.md#29-character-creation-and-joining-news)
-keeps one login form with an optional message. One submission authenticates,
+One login form remains, for the account and its single character, with an optional message. One submission authenticates,
 resolves the caller's character and explicitly enters play. The session token
 and a newly issued personal access token stay in page memory, never in storage
-or URLs: reloading signs out, and ending play drops the revealed token. Follow the
-[presence policy](../design/player-and-character.md#212-public-presence-and-login-message)
-for the public list, login notice and safe text and image rendering.
+or URLs: reloading signs out, and ending play drops the revealed token.
+The browser encodes other players' text and image URLs for the place where it shows them.
 
 Owned context drives the status header, scene, log and controls. The browser
 offers only the context's commands, builds inputs from their schemas,
@@ -64,11 +62,11 @@ The authenticated discovery endpoint verifies character ownership via the standa
 
 `GET /api/v1/presence` is anonymous. Its only write discards records the observation hides permanently. `presence_enter` and `presence_refresh` are owned commands. Passive reads never renew activity.
 
-`player_inspect` uses a viewer-independent read port for permitted character facts, including coarse whereabouts ([Player inspection design](../design/player-and-character.md#215-player-inspection-しらべる)).
+`player_inspect` uses a viewer-independent read port for permitted character facts, including coarse whereabouts.
 
 ### External share and embed boundary
 
-`GET /share/characters/{id}` and `GET /share/homes/{id}` serve anonymous, server-rendered HTML for direct sharing and blog iframes ([public facts](../design/player-and-character.md#213-external-character-and-home-cards)). Only these script-free, sandboxed pages may be framed by other sites. Canonical and preview URLs come from [`PARTY2_PUBLIC_BASE_URL`](../development/environment-variables.md#optional-variables), never from the request. Missing, deleted and banned identities share one 404 page, and a failed required read returns a non-personal error page instead of a partial card. Pages are `no-store`, but social platforms cache previews, so removal does not revoke them immediately; metadata therefore excludes presence, message and time.
+`GET /share/characters/{id}` and `GET /share/homes/{id}` serve anonymous, server-rendered HTML for direct sharing and blog iframes. Only these script-free, sandboxed pages may be framed by other sites. Canonical and preview URLs come from [`PARTY2_PUBLIC_BASE_URL`](../development/environment-variables.md#optional-variables), never from the request. Missing, deleted and banned identities share one 404 page, and a failed required read returns a non-personal error page instead of a partial card. Pages are `no-store`, but social platforms cache previews, so removal does not revoke them immediately; metadata therefore excludes presence, message and time.
 
 ### Approved navigation and progressive observation contract
 
@@ -89,11 +87,10 @@ Legacy `party2/party.cgi:14–30` and `lib/system.cgi:9–24,267–318,418–435
 
 #### Selection commands and typed discovery
 
-Navigation costs no currency or fatigue; moves that legacy makes with `auto_reload` or `reload` start the [action wait](../design/action-preconditions.md#legacy-findings). Its only feature effects are the
-[entry effects](#entry-and-continuation) and clearing a recorded visit on leaving [God](../design/god.md#visit).
+Navigation costs no currency or fatigue; moves that legacy makes with `auto_reload` or `reload` start the action wait. Its only feature effects are the
+[entry effects](#entry-and-continuation) and clearing a recorded visit on leaving God.
 
 - **Hierarchy and visibility**. Destinations restricted to an [NPC offer](place-log.md#npc-interaction) are hidden from direct entry. A child that inherits its parent's subject keeps it on entry and return without a separate selection.
-- **Home visits** and owner-only children follow [Home](../design/home.md#observation-visibility-and-navigation).
 - **Subject safety**. The authenticated character remains actor and viewer. Public responses expose only allowlisted fields.
 - **Paging**: each pageable scene exposes one primary collection with an ID tie-breaker without promising cross-page snapshots, reserving quoted entries, repeating large inline image blobs, or loading every facility into one observation.
 - **Error boundaries**: invalid selection inputs return 400; unknown targets return 404; qualification/access failures return `403 SCENE_ACCESS_DENIED` (or feature-mapped 403/404) without writing navigation; required storage/subject/enrichment failures return 500 without partial observation (never disguised as an expired/default selection).
@@ -102,7 +99,7 @@ Navigation costs no currency or fatigue; moves that legacy makes with `auto_relo
 
 Availability (`playercontext.Query`) serves both discovery and execution: a location-bound command is eligible only in the scene/selection state registering it. Selected stores admit owner commands to the owner and visitor commands to everyone else. Selection-fixed inputs are offered as schema constants, and a mismatch is rejected. Discovery may hide an eligible command whose observed facts would cause service rejection (e.g., no next page), without granting authorization; the owning service remains authoritative.
 
-Entry (`scene_enter`) triggers only legacy-required feature hooks ([Alchemy](../design/alchemy.md#delivery-on-entry), [Adventure](../design/adventure.md#records)). Confined scenes are entered only by their owning feature command without renewing room lifetime and left only via `scene_back` while available.
+Entry (`scene_enter`) triggers only legacy-required feature hooks. Confined scenes are entered only by their owning feature command without renewing room lifetime and left only via `scene_back` while available.
 
 Instead of legacy room-library dispatch, the Gateway dispatches by the actor's standing in the room (waiting-lobby member, enrolled run member, or spectator; see [OpenAPI](../api/openapi.json) and [run commands](#normal-run-commands-and-recovery)). `きっく` requires a target, since observation already shows the member list that legacy returns without one.
 
@@ -123,7 +120,7 @@ Never retry a failed ID lookup as a display name. Through Version 1.0, core batt
 still interprets embedded command text because matching it affects skill execution.
 
 - **Actor & decoding**: the authenticated path character is actor (ownership verified via `withAuthenticatedCharacter`, request context propagated to every call). Actor override fields (`character_id`, `player_id`) inside `params` are rejected (`target_*` IDs remain valid). JSON decoding uses strict RFC 7493 semantics (`encoding/json/v2`); malformed outer bodies return 400. [OpenAPI](../api/openapi.json) owns command inputs, results and status codes.
-- **Admission** belongs to `playercontext`. It first finishes the actor's interrupted room departures, then checks [action preconditions](../design/action-preconditions.md), [scene eligibility](#entry-and-continuation), selection-bound inputs and live sleep, and claims the action wait atomically, releasing it by outcome. Rescue bypasses entry and sleep checks without guaranteeing recovery. Early wake reaches the service for rejection. Wake is ineligible while awake.
+- **Admission** belongs to `playercontext`. It first finishes the actor's interrupted room departures, then checks action preconditions, [scene eligibility](#entry-and-continuation), selection-bound inputs and live sleep, and claims the action wait atomically, releasing it by outcome. Rescue bypasses entry and sleep checks without guaranteeing recovery. Early wake reaches the service for rejection. Wake is ineligible while awake.
 - **Execution**. HTTP passes declared inputs to the service and renders the result. The service enforces game rules, groups atomic changes in one transaction and decides which later effects, including [log entries](place-log.md), require idempotent recovery and which are best effort.
 
 ### Normal-run commands and recovery
@@ -137,7 +134,7 @@ The `run_*` commands and run activities route to the owning [run host](transient
 
 Context refresh is an uncached read after the mutation transaction and uses the same owned observation as GET (rechecking ownership during enrichment). Only explicitly mapped 4xx domain errors count as known rejections.
 
-Every command with a known outcome, rejections included, records the actor's [gameplay save](../design/player-deletion.md#gameplay-save-clock). A save that cannot be recorded is an unexpected execution error.
+Every command with a known outcome, rejections included, records the actor's gameplay save. A save that cannot be recorded is an unexpected execution error.
 
 | Condition | HTTP response | Client behavior |
 |---|---|---|

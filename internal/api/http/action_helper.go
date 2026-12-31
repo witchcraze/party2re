@@ -160,8 +160,7 @@ func helperActionRejection(err error) (int, ErrorDetail) {
 	}
 }
 
-// 手助けクエスト keeps its legacy title; the clerk uses a clean-room name
-// (docs/design/rescue-and-helper.md).
+// 手助けクエスト keeps its legacy title; the clerk uses a clean-room name.
 var helperFacility = facility{
 	title: "手助けクエスト", read: (*Handler).helperSceneData, placeLog: true,
 	npc: &npcProfile{name: "@ミモザ", words: []string{

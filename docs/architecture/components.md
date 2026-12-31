@@ -51,7 +51,7 @@ after committing their MariaDB changes; a password change keeps the caller's.
 ### PlayerContext
 
 PlayerContext composes uncached facts for the owned character and evaluates
-current [action eligibility](../design/action-preconditions.md).
+which actions are open to it.
 The HTTP [Action Gateway](client-agent-api.md) authenticates callers, composes
 observations and dispatches commands to feature services. Feature services own
 game rules and persistence.
@@ -119,7 +119,7 @@ runtime plugin framework. Cross-feature work uses an explicit public contract or
 Delayed feature rewards require one atomic claim-and-apply persistence operation.
 Costume owns rented appearance state independently of player-store transactions.
 
-Game rules are indexed in [design/README.md](../design/README.md).
+Game rules live in code and tests.
 Transport schemas belong to [OpenAPI](../api/openapi.json) and SQL definitions to
 [migrations](../../migrations/).
 These sources replace a manually maintained package/table inventory here.

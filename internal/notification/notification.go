@@ -22,7 +22,8 @@ const (
 	MaxContentLength = 10000
 	MaxCategoryLen   = 50
 
-	// NewsRetention is how long an article stays readable.
+	// NewsRetention is how long an article stays readable: player names and exile reasons
+	// must not stay public for years on a quiet server.
 	NewsRetention = 90 * 24 * time.Hour
 	// expiryBatch bounds one sweep; the worker's next tick continues a backlog.
 	expiryBatch = 500

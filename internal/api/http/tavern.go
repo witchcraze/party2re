@@ -172,7 +172,7 @@ func tavernRejection(err error) (int, ErrorDetail) {
 	}
 }
 
-// The tavern keeps its clean-room names (docs/design/tavern.md); bar.cgi @words.
+// The tavern keeps its clean-room names; bar.cgi @words.
 var tavernFacility = facility{
 	title: "冒険者の酒場",
 	read:  (*Handler).tavernSceneData, placeLog: true,
