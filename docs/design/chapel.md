@@ -1,4 +1,0 @@
-# Chapel, Prayers & Blessings Design (礼拝堂・祈り)
-
-- **Acting-player scope:** `GOLD`/`EXP` (`party2/lib/_battle.cgi:186–193,208–215`) evaluate per monster defeat on the acting player's `$m{wish}` and distribute the boosted reward to all living party members; `DROP` (`party2/lib/_npc_action.cgi:501,729`) evaluates on the acting player at chest generation in `add_treasure`/`add_ex_treasure` (not `add_fixed_treasure` `:555–598`) and does not duplicate claimed drops during post-battle settlement.
-- **Sleep-anchored lifecycle:** the active blessing (`$m{wish}`) is separate from the daily prayer record (`wish.cgi`). Matching `party2/lib/home.cgi:194,573–586` (`chapel_clean`), voluntary `home_sleep` clears the active blessing and deletes the prayer record only if it was recorded on an earlier calendar day—with no midnight wipe and no clearing during penalty sleeps ([Home](home.md#5-resting--sleeping-sleepcgi-homecgi)).

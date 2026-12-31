@@ -9913,7 +9913,7 @@
                   "properties": {
                     "target_name": {
                       "type": "string",
-                      "description": "Exact petitioned name. Rules: docs/design/exile.md.",
+                      "description": "Exact petitioned name.",
                       "x-source": "player"
                     },
                     "reason": {
@@ -9953,7 +9953,7 @@
                   "properties": {
                     "target_name": {
                       "type": "string",
-                      "description": "Exact petitioned name. Rules: docs/design/exile.md.",
+                      "description": "Exact petitioned name.",
                       "x-source": [
                         {
                           "list": "/scene/data/board/petitions",
@@ -9997,7 +9997,7 @@
                   "properties": {
                     "target_name": {
                       "type": "string",
-                      "description": "Exact petitioned name. Rules: docs/design/exile.md.",
+                      "description": "Exact petitioned name.",
                       "x-source": [
                         {
                           "list": "/scene/data/board/petitions",
@@ -22341,7 +22341,7 @@
       "FarmSceneData": {
         "type": "object",
         "additionalProperties": false,
-        "description": "The actor's boxed monsters, home monsters and home companions (location box or home) with their counts. Home capacity equals the box capacity (docs/design/monster.md). NPC dialogue comes from npc_talk/npc_inspect.",
+        "description": "The actor's boxed monsters, home monsters and home companions (location box or home) with their counts. Home capacity equals the box capacity. NPC dialogue comes from npc_talk/npc_inspect.",
         "properties": {
           "parent": {
             "type": "string",

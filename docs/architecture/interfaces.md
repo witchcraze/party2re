@@ -13,13 +13,13 @@ govern service authorization. Route schemas and security requirements are in
   [origin configuration](../development/environment-variables.md#optional-variables).
 - **Client IP.** Use the immediate peer unless it is a configured trusted
   proxy. Only then consult forwarding headers. Walk `X-Forwarded-For` from
-  right to left and use the first untrusted hop when present. The planned
-  [IP registration denial](../design/admin.md#33-optional-ip-registration-denial-planned)
-  shares this boundary.
+  right to left and use the first untrusted hop when present. The planned IP registration denial
+  ([#1817](https://github.com/witchcraze/party2re/issues/1817)) shares this boundary.
 - **HTTP throttling.** Registration and login are limited by client IP.
   General throttling combines an aggregate IP quota with a caller quota keyed
-  by bearer-token digest or, without a token, by IP. See the
-  [approved reload policy](../design/player-and-character.md#27-request-throttling-and-reload-sleep-penalty-reconciliation-approved-departure).
+  by bearer-token digest or, without a token, by IP. It never
+  puts a character to sleep as the original did, because browsers and agents send
+  requests in parallel.
 - **Store outages.** A request fails with `500` when its quota or the maintenance
   status cannot be read. Health, the API document and the browser client's files
   are still served, so the client can report the outage.

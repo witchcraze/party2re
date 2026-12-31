@@ -119,7 +119,7 @@ func medalActionRejection(err error) (int, ErrorDetail) {
 	}
 }
 
-// The medal castle and its keeper use clean-room names (docs/design/medal.md);
+// The medal castle and its keeper use clean-room names;
 // medal.cgi @words.
 var medalFacility = facility{
 	title: "メダル伯爵の城", read: (*Handler).medalSceneData, placeLog: true,

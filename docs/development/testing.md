@@ -165,9 +165,7 @@ and `make check`; for direct host tests use
 
 Pick cases by equivalence classes, boundaries and shared state, not the full product of
 jobs, skills and statuses. Cover the order of events for death and revival, reflection and
-cover, one-use defenses and equipment resets. [Battle design](../design/battle.md) owns
-gameplay and admission contracts. Take expected behavior from the present
-tests and approved decisions.
+cover, one-use defenses and equipment resets.
 
 #### Layer responsibilities
 

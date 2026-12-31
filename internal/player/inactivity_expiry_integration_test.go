@@ -89,6 +89,9 @@ func TestInactivityExpiryDeletesOnlyExpiredAccounts(t *testing.T) {
 	if _, err := f.db.ExecContext(ctx, `UPDATE characters SET level = 50 WHERE id = ?`, peer.ID); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := f.db.ExecContext(ctx, `INSERT INTO contest_legends (round, entry_id, title, character_id, character_name, votes) VALUES (1, "e", "t", ?, ?, 5)`, gone.ID, gone.Name); err != nil {
+		t.Fatal(err)
+	}
 	_, token, err := f.accounts.IssueAPIToken(ctx, owner.ID, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -126,6 +129,10 @@ func TestInactivityExpiryDeletesOnlyExpiredAccounts(t *testing.T) {
 	f.assertIntact(t, peer, heir)
 	if f.exists(t, gone.ID) || f.leader(t, shared.ID) != heir.ID || f.leader(t, alone.ID) != "" || f.dissolutionNews(t, alone) != 1 {
 		t.Fatal("expired characters or their guild state remain")
+	}
+	// Past contest winners are a lasting record, unlike everything else of the character.
+	if f.count(t, `SELECT COUNT(*) FROM contest_legends WHERE character_id = ?`, gone.ID) != 1 {
+		t.Fatal("deletion removed a past contest winner")
 	}
 	if n := f.count(t, `SELECT COUNT(*) FROM players WHERE id IN (?, ?)`, owner.ID, banned.ID); n != 0 {
 		t.Fatalf("%d expired accounts remain", n)

@@ -12,8 +12,8 @@ import (
 // SceneVersion identifies the persisted scene encoding; old scenes are never re-encoded.
 const SceneVersion = 1
 
-// MaxSourceScenes stops a run's capture; MaxWaitingScenes keeps a waiting lobby's newest scenes
-// (docs/design/replay.md#ordering-and-limits).
+// MaxSourceScenes stops a run's capture, since members who left early share its first scenes;
+// MaxWaitingScenes keeps a waiting lobby's newest scenes, the ones nearest the start.
 const (
 	MaxSourceScenes  = 1000
 	MaxWaitingScenes = 100

@@ -42,8 +42,7 @@ type StageTraits struct {
 	EX                *EXStage `json:"ex,omitempty"`
 }
 
-// EXStage holds EX-floor data; Marker names the room-marker producer from
-// docs/design/adventure.md#ex-unlock-and-continuation.
+// EXStage holds EX-floor data; Marker names what sets the room-wide marker that opens the EX floors.
 type EXStage struct {
 	Marker        string   `json:"marker"`
 	TreasureItems []string `json:"treasure_items,omitempty"`

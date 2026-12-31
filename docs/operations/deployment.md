@@ -394,7 +394,7 @@ To estimate another retention period or number of players, take a table's bytes
 per row (`data` + `index`, divided by `rows`):
 
 - A table that is cleaned up by age ([runs](../architecture/transient-run-state.md#individual-settlement-and-recovery),
-  [news](../design/notifications.md)) stops growing, so its daily change does not show the inflow. Rows per day are `rows` divided by the retention days,
+  news) stops growing, so its daily change does not show the inflow. Rows per day are `rows` divided by the retention days,
   and the space needed is rows per day × bytes per row × the new retention days.
 - For a table that only grows, multiply its daily change by the number of days.
 - Rows per day grow with the number of active players.

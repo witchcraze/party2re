@@ -6,7 +6,7 @@ The present code and its tests define the game; documents keep the decisions and
 | --- | --- | --- |
 | [`AGENTS.md`](../AGENTS.md) | Mandatory constraints and decision criteria | Check applicable rules before edits |
 | [`architecture/`](architecture/) | Component boundaries and persistence contracts | Composition roots, public interfaces, migrations |
-| [`design/README.md`](design/README.md) | Game rules, formulas, and state transitions | Code, tests and explicitly approved changes |
+| [`style.md`](style.md) | How the game's texts are written | Review |
 | [`development/`](development/) | Repository workflows and validation | Makefile, scripts, hooks, CI |
 | [`operations/`](operations/) | Deploying, upgrading, backing up and restoring the published image | Publish workflow, Dockerfile, migrations, a started example |
 | GitHub Issues, labels and milestones | Current gaps, limitations and planned work | Open ticket state and native dependencies |

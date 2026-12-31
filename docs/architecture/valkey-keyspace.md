@@ -33,7 +33,7 @@ A new Cache row must meet the [adoption criteria](../development/testing.md#71-v
 | `party2:ratelimit:<key>` | Coordination | `internal/ratelimit` | The rate limit window | |
 | `party2:party:lobby:<party_id>` | Master | `internal/party` | Room safety expiry | [Waiting lobby lifecycle](transient-run-state.md#party-waiting-lobbies). |
 | `party2:party:character:<character_id>` | Master | `internal/party` | Room safety expiry, renewed with the lobby | |
-| `party2:party:replay:{<party_id>}:scenes` | Master | `internal/replay` | Room safety expiry, refreshed on append | [Pre-run Replay scenes](../design/replay.md#capture-and-display-projection), [limited by count](../design/replay.md#ordering-and-limits). |
+| `party2:party:replay:{<party_id>}:scenes` | Master | `internal/replay` | Room safety expiry, refreshed on append | Pre-run Replay scenes; only the newest 100 stay. |
 | `party2:pvp:room:<room_id>`<br>`party2:pvp:character:<character_id>` | Master | `internal/pvp` | Idle timeout from the last room activity | Deleted when the first `かいし` hands the match to the SQL run host. SQL participation claims own financial admission. |
 | `party2:gvg:room:<room_id>`<br>`party2:gvg:character:<character_id>` | Master | `internal/gvg` | Room safety expiry from the last room activity | Deleted by the same handoff. [GvG admission and departure](transient-run-state.md#gvg-lobby-publication). |
 | `party2:gvg:kick:<room_id>:<character_id>` | Master | `internal/gvg` | Room safety expiry from the kick | Replayable kick outcome and the once-only claim on its log rows. |
@@ -44,9 +44,9 @@ A new Cache row must meet the [adoption criteria](../development/testing.md#71-v
 | `party2:timer:<category>:<id>` | Master | `internal/core/timer` | Set by category, or explicit release | [Action wait](place-log.md#action-wait), sleep, the quest-name creation lock (10 seconds, renewed while held) and once-dungeon quota (no TTL; cleared by Home Sleep or account deletion). MariaDB's `characters.pending_wake` owns the Wake obligation. |
 | `party2:timer:waking:<character_id>` | Coordination | `internal/home` | 30-second safety TTL, renewed during Home Sleep and Wake | Serializes sleep publication and recovery per character. |
 | `party2:placelog:<kind>:<id>` | Master | `internal/placelog` | `PARTY2_PLACE_LOG_TTL_HOURS` (default 7 days), refreshed on append | Newest `PARTY2_PLACE_LOG_LIMIT` rows (default 30). Display only; loss is accepted. [Place log](place-log.md). |
-| `party2:placemember:{<kind>:<id>}:joined` / `:expiry` / `:profile` / `:token`<br>`party2:placemember:character:<character_id>` | Master | `internal/placelog` | `PARTY2_PLACE_MEMBER_SECONDS` + 1 day, renewed on refresh | Expired rows stay until the next refresh because the [Event Plaza](../design/eventplaza.md#merchant) counts them. Display only; loss is accepted. [Members](place-log.md#members). |
+| `party2:placemember:{<kind>:<id>}:joined` / `:expiry` / `:profile` / `:token`<br>`party2:placemember:character:<character_id>` | Master | `internal/placelog` | `PARTY2_PLACE_MEMBER_SECONDS` + 1 day, renewed on refresh | Expired rows stay until the next refresh because the Event Plaza counts them. Display only; loss is accepted. [Members](place-log.md#members). |
 | `party2:costume:active:<character_id>` | Master | `internal/costume` | None; cleared on sleep recovery, job change or account deletion | |
-| `party2:eventplaza:presence` | Master | `internal/eventplaza` | None; each plaza visit removes old entries | Sealing crowd and the merchant's row only. [Event Plaza](../design/eventplaza.md). |
+| `party2:eventplaza:presence` | Master | `internal/eventplaza` | None; each plaza visit removes old entries | Sealing crowd and the merchant's row only. |
 
 ## Scheduled work lifecycle
 

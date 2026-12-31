@@ -19,20 +19,20 @@ This contract governs per-place shared logs, the action wait, NPC `はなす`/`�
 
 - **When rows are written**
   - Legacy writes the log after the action unless it set private `$mes` (`party.cgi:13-28`).
-  - Observation (GET), list/prompt views, rejections, private `$mes` confirmations and ordinary navigation never write (only Alchemy's [entry delivery](../design/alchemy.md#delivery-on-entry) appends on `scene_enter`).
+  - Observation (GET), list/prompt views, rejections, private `$mes` confirmations and ordinary navigation never write (only Alchemy's entry delivery appends on `scene_enter`).
   - Private facility replies release their wait claim; quest spectating keeps the transition wait set by `reload` (`lib/quest.cgi:1151–1152`, `lib/system.cgi:438–451`).
   - A refusal answered with a logged `$npc_com` and no state change logs and keeps the wait.
 - **Command echoes**
   - After commit, the server appends the actor row and any NPC reply together to the place that issued the command. Quest room entry echoes go to the quest lobby. Public echoes use resolved display names and amounts and omit room passwords.
   - **Accepted departure:** an append failure is logged without changing the committed command outcome (legacy wrote in the same request).
 - **Speech, whisper and invitation** (`party.cgi:20-26`, `lib/system.cgi:251-263`)
-  - Empty speech is rejected, while a whisper without text still logs bare (`＠ささやき>name`). Wait rules live in [action preconditions](../design/action-preconditions.md).
+  - Empty speech is rejected, while a whisper without text still logs bare (`＠ささやき>name`).
   - Room invitations (`＠さそう`, `_skill.cgi:769-791`, `_casino.cgi:122-145`) verify read-only room admission and write privately to the room's lobby without changing or renewing the room. Without a recipient they write nothing and list present lobby characters; legacy does not require lobby presence, so any existing character may be invited.
   - Because the log row is the command's only effect, an append failure fails the command (`500 EXECUTION_FAILED` over HTTP), unlike best-effort command echoes and replay scene recording.
 
 ### Action wait
 
-- [Command admission](client-agent-api.md#input-and-execution-boundary) applies the [wait rules](../design/action-preconditions.md) and [configured duration](../development/environment-variables.md).
+- [Command admission](client-agent-api.md#input-and-execution-boundary) applies the action wait for its [configured duration](../development/environment-variables.md).
 - The wait counts from request start (`lib/system.cgi:159,637-655`). An atomic claim before execution closes legacy's unlocked `read_user`/`write_user` race. Concurrent losers get `ACTION_WAIT`.
 - Rejected, unknown or private-`$mes` outcomes release their own token claim (failed release is logged and expires with TTL); a failed timer read or claim fails preflight.
 - Remaining time is read in whole seconds (matching legacy `int($m{wt} - $time)`), so `action_wait_ms` and non-starting gates may open up to ~1 s early; wait-starting commands are serialized by the claim key.
@@ -68,7 +68,7 @@ A casino room (`_casino.cgi:5`) is its own place, keyed by room, separate from t
 
 A round-0 room is already its battle room with its own log (`_battle.cgi:20`). A waiting Party, PvP or GvG room is its own place, keyed by room ID, until its start.
 
-- **Talk**: members, and spectators the room admits, get `place_say`, `place_whisper` and `place_screenshot` (`_skill.cgi:157–159`). Speech keeps the [casino room order](#casino-rooms) of admission, append and renewal, under the [room activity contract](../design/adventure.md#room-activity-contract).
+- **Talk**: members, and spectators the room admits, get `place_say`, `place_whisper` and `place_screenshot` (`_skill.cgi:157–159`). Speech keeps the [casino room order](#casino-rooms) of admission, append and renewal.
 - **Decision (#3485, 2026-12-10): one log.** The start copies every row, private ones included, into the run's log before its first row, as legacy keeps one file. A row written to the waiting room while the start commits may be lost (display-only).
 
 ### Quest rooms
@@ -76,7 +76,7 @@ A round-0 room is already its battle room with its own log (`_battle.cgi:20`). A
 **Decision (#2870, 2026-11-30):** every room on the [run host](transient-run-state.md#run-host-durable-command-boundary-1325) keeps its log in the run's SQL state, and rows hold presentation-neutral facts that HTTP renders. All legacy battle room modes share this log (`_battle.cgi:20`).
 
 - **Storage (departure from the Valkey place log)**
-  - The newest rows up to the configured cap ([settings](../development/environment-variables.md), private rows included) are written in the [command transaction](transient-run-state.md#one-command-one-bounded-sql-transaction) with no TTL and disposed with the run; rows land in commit order under the run lock, Replay freezes its [comment window](../design/replay.md#capture-and-display-projection) in the same transaction, and write failure aborts the command.
+  - The newest rows up to the configured cap ([settings](../development/environment-variables.md), private rows included) are written in the [command transaction](transient-run-state.md#one-command-one-bounded-sql-transaction) with no TTL and disposed with the run; rows land in commit order under the run lock, Replay freezes its comment window in the same transaction, and write failure aborts the command.
   - Speech and whispers lock the run the same way but keep its version, so anyone talking in the room never invalidates a command a member has prepared.
 - **Rows** (`system.cgi:660–677`)
   - Accepted non-`$mes` operations write the actor row and then, when legacy sets `$npc_com`, the NPC row (newest). Rejections, retries, GETs, idle cleanup and the last participant's exit write nothing; that exit points at the quest lobby but sets `$mes` (`_battle.cgi:762,1330–1335`). A recipient makes both rows private.

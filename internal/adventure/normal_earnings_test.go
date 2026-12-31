@@ -23,3 +23,13 @@ func TestTryAggregateEarnings(t *testing.T) {
 		t.Fatal("negative earnings accepted")
 	}
 }
+
+// Playing together pays 10% more for each member beyond the first; the original had no such bonus.
+func TestCooperativeEarnings(t *testing.T) {
+	for size, want := range map[int]int{0: 100, 1: 100, 2: 110, 3: 120, 4: 130} {
+		got, err := scaleCooperativeEarnings(runhost.Earnings{EXP: 100, Gold: 100, Crystals: 1}, size)
+		if err != nil || got != (runhost.Earnings{EXP: want, Gold: want, Crystals: 1}) {
+			t.Errorf("%d members earn %+v, %v; want %d EXP and gold", size, got, err, want)
+		}
+	}
+}
