@@ -2,7 +2,7 @@
 
 Party2 Re へのコントリビューションを歓迎します。Issue・PR は日本語・英語のどちらで書いても構いません。
 
-> **English summary**: Read the documents listed below before you start, and always use the Issue and PR templates. Development rules assume AI coding agents and bind humans equally. Contributions are accepted under the MIT License until the project license is decided. Do not copy original Party2 source code or assets. Issues and PRs may be written in Japanese or English.
+> **English summary**: Read the documents listed below before you start, and always use the Issue and PR templates. Development rules assume AI coding agents and bind humans equally. Contributions are accepted under the project's MIT License. Do not copy original Party2 source code or assets. Issues and PRs may be written in Japanese or English.
 
 ## はじめに読むドキュメント
 
@@ -27,7 +27,7 @@ Issue・PR の運用ルールは [開発ワークフロー](.agents/rules/01-dev
 
 ## ライセンス
 
-プロジェクトのライセンスはまだ確定していません（候補は [README](README.md#ライセンス) を参照）。確定するまでの間、コントリビューションは **MIT License** の下で提供されるものとします。MIT であれば、候補のどれが最終的なライセンスになっても取り込み済みのコントリビューションをそのまま利用できます。
+コントリビューションは、プロジェクトと同じ [MIT License](LICENSE) の下で提供されるものとします。
 
 ## クリーンルーム
 

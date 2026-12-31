@@ -95,19 +95,9 @@ Architecture Review
 
 ## ライセンス
 
-ソフトウェアのライセンスは現時点では確定していません。
-
-候補として以下を検討しています。
-
-- MIT License
-- Apache License 2.0
-- GNU Affero General Public License v3.0 (AGPLv3)
-
-最終的なライセンスは、実装途中で利用するライブラリなどのライセンスも確認したうえで決定します。
+ソフトウェアは [MIT License](LICENSE) で公開します。コントリビューションも同じ条件で受け付けます（[`CONTRIBUTING.md`](CONTRIBUTING.md#ライセンス) を参照）。
 
 画像などのクリエイティブアセットについては、Creative Commons系ライセンスを候補とします。
-
-ライセンス確定までの間、コントリビューションは MIT License で受け付けます（[`CONTRIBUTING.md`](CONTRIBUTING.md#ライセンス) を参照）。
 
 依存ソフトウェアやアセットを追加する際には、ライセンスと出所を確認します。
 
