@@ -277,7 +277,8 @@
     }
   }
 
-  button:enabled:active {
+  /* Names in a place keep their own dark ground, on which these words would vanish. */
+  button:enabled:active:not(.fighter, .figure > .who) {
     background: var(--line);
     color: var(--ground);
   }
@@ -295,12 +296,21 @@
     box-shadow: none;
   }
 
-  button.who:has(> .art):is(:hover, [aria-pressed="true"])::after {
+  button.who:has(> .art)::after {
     content: "";
     position: absolute;
     inset: 0;
     z-index: 2;
+  }
+
+  button.who:has(> .art):active::after {
     border: var(--pointed);
+  }
+
+  @media (hover: hover) {
+    button.who:has(> .art):hover::after {
+      border: var(--pointed);
+    }
   }
 
   button.who[aria-pressed="true"]:has(> .art)::after {

@@ -107,7 +107,7 @@ test("words stay readable on any background, and whoever is aimed at is framed w
   const teams = ["#FF3333", "#6666FF", "#CC66FF", "#CCCCCC"]; // internal/pvp's darkest among them
   await play(page, battle([...teams.map((team_id, i) => actor(`味方${i}`, { team_id, status: "sleep" })), foe("敵", { hp: 0, hp_percent: 0 })], [], "bg_park"));
   // The least contrast of any words with the opaque ground they stand on; words on the picture itself count as none.
-  const least = await page.locator("#stage").evaluate((stage) => {
+  const least = () => page.locator("#stage").evaluate((stage) => {
     const channels = (shade: string) => shade.match(/[\d.]+/g)!.map(Number);
     const light = (shade: string) => channels(shade).slice(0, 3).map((c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i]!, 0);
     const words = document.createTreeWalker(stage, NodeFilter.SHOW_TEXT);
@@ -123,10 +123,26 @@ test("words stay readable on any background, and whoever is aimed at is framed w
     }
     return worst;
   });
-  expect(least).toBeGreaterThanOrEqual(4.5);
+  expect(await least()).toBeGreaterThanOrEqual(4.5);
   const cell = page.locator("#foes .who");
   await cell.evaluate((node) => node.setAttribute("aria-pressed", "true"));
   expect(await cell.evaluate((node) => [getComputedStyle(node).backgroundColor, getComputedStyle(node, "::after").borderTopWidth])).toEqual(["rgba(0, 0, 0, 0)", "3px"]);
+});
+
+test("a name stays readable while it is pressed, and a touch leaves no frame behind", async ({ page }) => {
+  await play(page, town({ scene: { bgimg: "bg_park", members: [person("素", { color: "" }), person("絵なし", { color: "", icon: "" })] } }));
+  const touch = await page.evaluate(() => !matchMedia("(hover: hover)").matches);
+  for (const cell of await page.locator("#members .who").all()) {
+    const frame = () => cell.evaluate((node) => (node.querySelector(".art") ? getComputedStyle(node, "::after").borderTopWidth : "none"));
+    const pictured = (await cell.locator(".art").count()) > 0;
+    await cell.hover();
+    expect(await frame()).toBe(!pictured ? "none" : touch ? "0px" : "1px");
+    await page.mouse.down();
+    expect(await frame()).toBe(pictured ? "1px" : "none"); // a touch is answered while it lasts
+    const [ink, ground] = await cell.locator("bdi").evaluate((name) => [getComputedStyle(name).color, getComputedStyle(name).backgroundColor]);
+    expect(ink).not.toBe(ground);
+    await page.mouse.up();
+  }
 });
 
 test("the top page opens on the square, where the one being registered already stands", async ({ page }) => {
