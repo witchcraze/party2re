@@ -74,7 +74,11 @@ fi
 
 echo "==> [5/7] Ensuring database migrations are applied..."
 . "${ROOT_DIR}/scripts/test_services.sh"
-"${ROOT_DIR}/scripts/migrate.sh"
+if command -v go >/dev/null 2>&1; then
+    PARTY2_DB_DSN="party2:party2@tcp(127.0.0.1:${TEST_DB_PORT})/party2" go run ./scripts/migrate
+else
+    docker compose run --rm app go run ./scripts/migrate
+fi
 
 resolve_timeout_arg() {
     local timeout="${TEST_TIMEOUT:-}"

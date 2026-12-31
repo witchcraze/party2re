@@ -42,9 +42,9 @@ func TestStressEntrypoint(t *testing.T) {
 			}
 			files := map[string]string{
 				"stress_test.sh": string(script),
-				"migrate.sh":     "#!/bin/bash\nexit \"${MIGRATE_EXIT:-0}\"\n",
 				"docker":         "#!/bin/bash\nexit \"${SERVICE_EXIT:-0}\"\n",
 				"go": `#!/bin/bash
+if [ "$*" = "run ./scripts/migrate" ]; then exit "${MIGRATE_EXIT:-0}"; fi
 if [ "$1" = run ]; then exec "$REAL_GO" "$@"; fi
 printf '%s\n' "$@" > "$STRESS_CALL"
 printf '%s\n' "$PARTY2_DB_DSN" "$PARTY2_TEST_DB_ADMIN_DSN" "$PARTY2_VALKEY_ADDR" "$PARTY2_STRESS_ENABLED" >> "$STRESS_CALL"
@@ -111,9 +111,12 @@ func TestStressEntrypointRealGo(t *testing.T) {
 	}
 	for name, content := range map[string]string{
 		"scripts/stress_test.sh": string(script),
-		"scripts/migrate.sh":     "#!/bin/bash\necho 'fixture migration setup'\necho 'migration diagnostic' >&2\n",
-		"scripts/docker":         "#!/bin/bash\necho 'fixture service setup'\necho 'service diagnostic' >&2\n",
-		"go.mod":                 "module stressfixture\n\ngo 1.26\n",
+		"scripts/migrate/main.go": `package main
+import ("fmt"; "os")
+func main() { fmt.Println("fixture migration setup"); fmt.Fprintln(os.Stderr, "migration diagnostic") }
+`,
+		"scripts/docker": "#!/bin/bash\necho 'fixture service setup'\necho 'service diagnostic' >&2\n",
+		"go.mod":         "module stressfixture\n\ngo 1.26\n",
 		"fixture_test.go": `package fixture
 import ("os"; "testing")
 func TestPass(t *testing.T) { if os.Getenv("PARTY2_STRESS_ENABLED") != "1" { t.Fatal("deep flag missing") } }

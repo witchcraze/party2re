@@ -28,10 +28,11 @@ Rationale and examples: [`cross-domain-primitives.md`](../../docs/architecture/c
 - Banned: reading outside a transaction then saving the mutated struct; locking a child (e.g. inventory) before its character; locking same-table rows in non-ascending order; wipe-and-reinsert of collections (use targeted UPSERT/DELETE); discarding repository/store errors (see `01-development-workflow.md` §4).
 
 ## 2. Migrations
-Until a migration tool is adopted, `scripts/migrate.sh` pipes each file whole to MariaDB:
+The server applies the embedded `migrations/*.sql` that a database has not recorded, before it serves:
 - MUST NOT use `-- +migrate Up/Down` annotations.
 - MUST NOT edit a file that is on `main`; add the next number. `001_baseline.sql` holds the whole schema and is rewritten only at a major version.
-- Each file MUST end with `INSERT IGNORE INTO schema_migrations (version) VALUES ('<file-name>');` (`migration_lint_test.go`).
+- MUST NOT write to `schema_migrations`, and MUST NOT use `DELIMITER`, which only the `mariadb` client knows. Names are `NNN_<change>.sql` without gaps (`migration_lint_test.go`).
+- MariaDB cannot undo DDL, and a file that failed runs again from its start: use one DDL statement per file, or statements that may be repeated (`IF [NOT] EXISTS`).
 
 ## 3. Storage authority
 - MariaDB is the sole authority for durable wealth, inventory, progression and audit records. Mutation frequency alone never justifies Valkey.

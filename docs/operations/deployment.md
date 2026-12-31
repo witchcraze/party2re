@@ -13,7 +13,7 @@ host. Contributors use the [development environment](../development/development-
 | `sha-<7-digit commit>` | One specific `main` or release commit |
 | `1.2.3`, `1.2`, `latest` | Release tagged `v1.2.3` in Git |
 
-The image contains only the server binary: no shell, and no database migrations.
+The image contains only the server binary, which also creates and updates its database: no shell.
 One container serves HTTP and runs the scheduled work. Run a single instance;
 several instances have not been audited ([#1574](https://github.com/witchcraze/party2re/issues/1574)).
 
@@ -97,7 +97,6 @@ services:
       start_period: 120s # first initialization of a new volume
     volumes:
       - mariadb-data:/var/lib/mysql
-      - ./party2re/migrations:/docker-entrypoint-initdb.d:ro
     restart: unless-stopped
     logging: *logging
 
@@ -159,15 +158,8 @@ licenses allow you to publish it.
 
 ## First start
 
-MariaDB creates the schema from `migrations/` when its volume is new. Check out
-the repository at the commit the image was built from, which the image records
-in a label:
-
 ```sh
 docker compose pull
-git clone https://github.com/witchcraze/party2re.git
-git -C party2re checkout --detach "$(docker image inspect --format \
-  '{{ index .Config.Labels "org.opencontainers.image.revision" }}' ghcr.io/witchcraze/party2re:main)"
 docker compose up -d
 curl -i http://127.0.0.1:8080/health
 ```
@@ -265,24 +257,16 @@ around it separately, so that you know which one caused a problem.
 
 ### Party2
 
-A new image can need migrations that an existing volume does not have.
-Migrations can drop tables and cannot be reversed, so returning to an older
-image needs a [backup](backup-and-restore.md) taken before the upgrade.
-
-Run this in the directory of `compose.yaml`. Use the tag from `compose.yaml` if
-it is not `main`:
-
 ```sh
 docker compose pull app
-docker compose stop app
-git -C party2re fetch --tags origin
-git -C party2re checkout --detach "$(docker image inspect --format \
-  '{{ index .Config.Labels "org.opencontainers.image.revision" }}' ghcr.io/witchcraze/party2re:main)"
-COMPOSE_FILE="$PWD/compose.yaml" party2re/scripts/migrate.sh
 docker compose up -d
 ```
 
-Do not start the new image if `migrate.sh` reports an error.
+The new server updates the database before it accepts players, which can take a while when a
+table is large. It logs each step as `database.migrating`. The old server cannot run on an
+updated database and refuses to start, so only a [backup](backup-and-restore.md) from before
+the upgrade leads back. If a step fails, the server does not start, and the log names the step
+in `database migration failed`: restore the backup, or keep the volume and report the error.
 
 ### nginx, MariaDB and Valkey
 
@@ -295,8 +279,7 @@ docker compose up -d
 
 The volumes keep the data, and the server keeps running and reconnects by itself. While a
 store is replaced, for some seconds, commands fail: players reload and check the result before
-they repeat one. Always name the services: a plain `docker compose pull` also fetches Party2,
-whose migrations would then be missing.
+they repeat one. A plain `docker compose pull` would also fetch Party2.
 
 How much more care to take is your decision:
 
@@ -389,9 +372,10 @@ Measure a running stack twice, at least a day apart, and compare the results.
 The script reads only totals, never row contents, keys or values:
 
 ```sh
-COMPOSE_FILE="$PWD/compose.yaml" party2re/scripts/storage_usage.sh > before.tsv
-COMPOSE_FILE="$PWD/compose.yaml" party2re/scripts/storage_usage.sh > after.tsv
-party2re/scripts/storage_usage.sh compare before.tsv after.tsv
+curl -fO https://raw.githubusercontent.com/witchcraze/party2re/main/scripts/storage_usage.sh
+bash storage_usage.sh > before.tsv
+bash storage_usage.sh > after.tsv
+bash storage_usage.sh compare before.tsv after.tsv
 ```
 
 - `days_until_full` uses only the free disk space, so it includes everything else on that disk.
@@ -414,8 +398,8 @@ needs the full size of the volumes again, and each local backup its compressed s
 
 ## Existing MariaDB and Valkey
 
-To use servers you already run, apply `migrations/*.sql` in filename order to
-the database and pass both addresses:
+To use servers you already run, create an empty database, whose user may create and change
+tables, and pass both addresses:
 
 ```sh
 docker run --rm -p 127.0.0.1:8080:8080 \

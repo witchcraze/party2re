@@ -82,19 +82,18 @@ the host. It names the files that define each value instead of repeating them.
 - **Development stack**: [`compose.yaml`](../../compose.yaml) defines services (`app`, `mariadb`, `valkey`), credentials and published ports. `make test-integration` in the [`Makefile`](../../Makefile) shows the matching host connection settings.
 - **Test stack**: [`compose.test.yaml`](../../compose.test.yaml) defines the disposable stack used by `make check`; [`scripts/test_services.sh`](../../scripts/test_services.sh) defines its port overrides and fallback behavior.
 - **Connection settings**: the application and tests read the variables in [`environment-variables.md`](environment-variables.md). DB-backed tests skip when connection variables are absent; tests requiring a dedicated database also need `PARTY2_TEST_DB_ADMIN_DSN` (see [Dedicated Database Setup](testing.md#52-dedicated-database-setup)).
-- **Schema**: `migrations/*.sql` are applied in filename order and recorded in the `schema_migrations` table by [`scripts/migrate.sh`](../../scripts/migrate.sh).
-- **Tooling**: Make targets that manage services or the schema call `docker compose`. A setup without Docker must apply the schema itself, then run `go test -count=1 ./...` or `go run ./cmd/party2` with the connection variables set.
+- **Schema**: the server applies the embedded `migrations/*.sql` at startup. Tests do not start it, so run `go run ./scripts/migrate` with `PARTY2_DB_DSN` set before them.
+- **Tooling**: Make targets that manage services or the schema call `docker compose`. A setup without Docker applies the schema as above, then runs `go test -count=1 ./...` or `go run ./cmd/party2` with the connection variables set.
 
 ## Database initialization and migration
 
-MariaDB runs `./migrations` via `/docker-entrypoint-initdb.d` only when
-`compose.yaml` initializes a brand-new `mariadb-data` volume; for existing
-volumes or newly added migrations, run `make db-migrate`.
+`make run` applies pending migrations by itself. Before tests on the development
+database, run `make db-migrate`.
 
 Stop tests and application processes using the affected environment before
 resetting or stopping it (see [database ownership and isolation](testing.md#51-database-ownership-and-isolation)):
 
-- **`make db-reset`**: drops and recreates the local Compose `party2` database from all migration files; does **not** reset Valkey.
+- **`make db-reset`**: drops and recreates the local Compose `party2` database from the migrations; does **not** reset Valkey.
 - **`make check-clean` / `make down`**: discards accumulated test SQL rows and Valkey keys on the [test stack](testing.md#4-container-roles) (`make check` alone applies pending migrations without resetting stores).
 - **`docker compose down -v`**: removes all Compose-managed named volumes, wiping both MariaDB and Valkey data. Use only when you explicitly want to discard the entire local environment:
 

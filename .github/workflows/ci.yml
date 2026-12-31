@@ -205,6 +205,11 @@ jobs:
       - name: Wait for test services
         run: docker compose up -d --wait mariadb valkey
 
+      - name: Apply the database schema
+        env:
+          PARTY2_DB_DSN: party2:party2@tcp(127.0.0.1:3307)/party2
+        run: go run ./scripts/migrate
+
       # -count=1 is required: the restored build cache would otherwise replay test results.
       - name: Run shard tests with atomic coverage
         env:

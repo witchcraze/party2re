@@ -37,10 +37,6 @@ func setupDockerSmokeFixture(t *testing.T) *dockerSmokeFixture {
 		t.Fatal(err)
 	}
 
-	migrateScript := "#!/usr/bin/env bash\nexit \"${MIGRATE_EXIT:-0}\"\n"
-	if err := os.WriteFile(filepath.Join(scriptsDir, "migrate.sh"), []byte(migrateScript), 0o755); err != nil {
-		t.Fatal(err)
-	}
 	if err := os.WriteFile(filepath.Join(root, "compose.test.yaml"), []byte("name: party2re-test\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}

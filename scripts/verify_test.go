@@ -53,12 +53,6 @@ func setupVerifyFixture(t *testing.T, isGit bool) *verifyFixture {
 		}
 	}
 
-	// Mock migrate.sh
-	migrateScript := "#!/usr/bin/env bash\nexit \"${MIGRATE_EXIT:-0}\"\n"
-	if err := os.WriteFile(filepath.Join(scriptsDir, "migrate.sh"), []byte(migrateScript), 0o755); err != nil {
-		t.Fatal(err)
-	}
-
 	binDir := filepath.Join(root, "bin")
 	if err := os.MkdirAll(binDir, 0o755); err != nil {
 		t.Fatal(err)

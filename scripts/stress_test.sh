@@ -29,11 +29,11 @@ case "$JSON_OUTPUT" in
 esac
 echo "==> Ensuring services and database migrations are ready..." >&"$LOG_FD"
 docker compose up -d --wait mariadb valkey >&"$LOG_FD"
-"${ROOT_DIR}/scripts/migrate.sh" >&"$LOG_FD"
+export PARTY2_DB_DSN="${PARTY2_DB_DSN:-party2:party2@tcp(127.0.0.1:3306)/party2?parseTime=true&readTimeout=60s&innodb_lock_wait_timeout=50}"
+go run ./scripts/migrate >&"$LOG_FD"
 
 echo "==> Running tests with adaptive deep stress enabled..." >&"$LOG_FD"
 set +e
-PARTY2_DB_DSN="${PARTY2_DB_DSN:-party2:party2@tcp(127.0.0.1:3306)/party2?parseTime=true&readTimeout=60s&innodb_lock_wait_timeout=50}" \
 PARTY2_TEST_DB_ADMIN_DSN="${PARTY2_TEST_DB_ADMIN_DSN:-root:root@tcp(127.0.0.1:3306)/?parseTime=true&readTimeout=60s&innodb_lock_wait_timeout=50}" \
 PARTY2_VALKEY_ADDR="${PARTY2_VALKEY_ADDR:-127.0.0.1:6379}" \
 PARTY2_STRESS_ENABLED="1" \

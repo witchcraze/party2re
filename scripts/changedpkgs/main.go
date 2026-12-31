@@ -25,11 +25,14 @@ const fullSuite = "./..."
 
 // scannedRoots are top-level directories outside any package whose files only
 // matter to code naming them in a string literal. Other non-package paths, such
-// as go.mod, compose.yaml or migrations/, select the full suite.
+// as go.mod or compose.yaml, select the full suite.
 var scannedRoots = []string{".agents", ".arch", ".github", ".githooks", "assets", "docs"}
 
 // selectionLogic lists paths that define this selection, whose impact it cannot judge.
 var selectionLogic = []string{"scripts/changedpkgs/", "scripts/check_changed.sh"}
+
+// schema is what every database test reads without importing it.
+const schema = "migrations/"
 
 // goPackage merges a package with its test variants from `go list -test`.
 type goPackage struct {
@@ -206,6 +209,10 @@ func ownersOf(file string, byDir map[string]string, literals map[string][]string
 		if strings.HasPrefix(file, logic) {
 			return nil, file + " is part of the selection logic"
 		}
+	}
+
+	if strings.HasPrefix(file, schema) {
+		return nil, file + " changes the schema"
 	}
 
 	if strings.HasSuffix(file, ".go") {
