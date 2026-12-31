@@ -10,7 +10,7 @@ Party2 Re へのコントリビューションを歓迎します。Issue・PR �
 
 1. [`AGENTS.md`](AGENTS.md) — 開発の規則
 2. [`docs/README.md`](docs/README.md) — どの情報がどのドキュメントにあるか
-3. [`docs/development/development-environment.md`](docs/development/development-environment.md) — 開発環境の構築例
+3. [`docs/development/README.md`](docs/development/README.md) — 環境の作り方とテスト
 
 ## テンプレートは必須です
 
@@ -23,7 +23,7 @@ Issue・PR の進め方は [`AGENTS.md`](AGENTS.md#issues-and-pull-requests) に
 
 開発ルールは AI コーディングエージェントの利用を前提に整備しており、人間のコントリビューターにも同じルールが適用されます。AI の支援を受けた PR も歓迎しますが、内容の責任は提出者が負います。
 
-たとえば AI エージェントに「`AGENTS.md`・`docs/README.md`・`docs/development/development-environment.md` を読んで開発環境を構築して」「テンプレートに沿って Issue（PR）を作成して」と依頼できます。[`.agents/skills/`](.agents/skills/) には、Issueの作成と、着手からPRまでの手順があります。
+たとえば AI エージェントに「`AGENTS.md`・`docs/README.md`・`docs/development/README.md` を読んで開発環境を構築して」「テンプレートに沿って Issue（PR）を作成して」と依頼できます。[`.agents/skills/`](.agents/skills/) には、Issueの作成と、着手からPRまでの手順があります。
 
 ## 脆弱性の報告
 

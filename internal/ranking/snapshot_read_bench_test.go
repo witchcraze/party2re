@@ -62,7 +62,9 @@ func syntheticPlayerList(b *testing.B) ranking.RankingSnapshot {
 
 // BenchmarkPublishedBoards compares reading a published board from SQL and from memory.
 // A read operation is one burst of simultaneous requests; percentiles are per request.
-// docs/development/testing.md §7.1 owns the procedure and the cache adoption criteria.
+// Use it to judge a cache in Valkey: add its paths beside these, run 5 trials of 200 bursts of 20 and 100
+// requests, and decline when SQL takes under half of the median time, when p95 improves by less than 30%,
+// or when a query, an index or a copy in this process does the same.
 func BenchmarkPublishedBoards(b *testing.B) {
 	ctx := context.Background()
 	db := database.CreateTestDatabase(b, "ranking_snapshots")

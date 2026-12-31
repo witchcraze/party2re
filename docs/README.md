@@ -16,7 +16,7 @@ The present code and its tests define the game; documents keep the decisions and
 
 `api/openapi.json` and `internal/api/http/openapi.json` are generated bundles. Keep both because one is distributed as documentation and the other is embedded in the server; edit their modular sources.
 
-[development/testing.md](development/testing.md) owns local/CI verification and benchmarking;
+[development/README.md](development/README.md) owns the setup, tests and dependencies;
 [development/environment-variables.md](development/environment-variables.md) owns runtime settings;
 [development/releases.md](development/releases.md) owns version numbers and release steps;
 [assets/packs.md](assets/packs.md) defines image packs and links to the manifest.

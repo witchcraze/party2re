@@ -1,6 +1,6 @@
 # Third-Party Software Licenses
 
-See the [dependency policy](docs/development/dependency-policy.md) for review and recording requirements.
+[Development](docs/development/README.md#dependencies) tells how to add one.
 
 ## Direct dependencies
 

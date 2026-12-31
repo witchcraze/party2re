@@ -24,7 +24,7 @@ Rules for everyone who changes this repository, agents and people alike. The tes
 
 ## Tests
 
-[Testing](docs/development/testing.md) has the commands.
+[Development](docs/development/README.md) has the commands.
 
 - Write tests with the code. Run the focused test while working, then the affected packages and `make fmt`; CI runs everything. For `web/`, run the browser tests too, since the pre-push hook does not.
 - Tests share one database. Change only rows the test created, and never reset or wipe it while others use it. When a test needs the whole database, give it its own and never fall back to the shared one.
