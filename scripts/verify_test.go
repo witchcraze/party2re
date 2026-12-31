@@ -581,14 +581,53 @@ func TestCIWorkflow_RunsWholeSuiteWithoutResultCache(t *testing.T) {
 		"web-shard:",
 		"shard: [1, 2, 3, 4]",
 		"npx playwright test --shard=${{ matrix.shard }}/4",
-		"needs: [web-shard]",
-		"needs.web-shard.result != 'success'",
 		"actions/cache/restore@v6",
 		"actions/cache/save@v6",
 	} {
 		if !strings.Contains(ci, want) {
 			t.Fatalf("ci.yml missing required optimization directive %q", want)
 		}
+	}
+	extractJob := func(jobName string) string {
+		marker := "\n  " + jobName + ":\n"
+		start := strings.Index(ci, marker)
+		if start < 0 {
+			t.Fatalf("ci.yml missing job %q", jobName)
+		}
+		rest := ci[start+len(marker):]
+		lines := strings.Split(rest, "\n")
+		var out []string
+		for _, line := range lines {
+			if strings.HasPrefix(line, "  ") && !strings.HasPrefix(line, "    ") && strings.HasSuffix(strings.TrimSpace(line), ":") {
+				break
+			}
+			out = append(out, line)
+		}
+		return strings.Join(out, "\n")
+	}
+	webGate := extractJob("web")
+	for _, want := range []string{
+		"needs: [web-shard]",
+		"if: ${{ always() }}",
+		"needs.web-shard.result != 'success'",
+	} {
+		if !strings.Contains(webGate, want) {
+			t.Fatalf("ci.yml web gate job missing %q", want)
+		}
+	}
+	verifyGate := extractJob("verify")
+	for _, want := range []string{
+		"needs: [verify-shard]",
+		"if: ${{ always() }}",
+		"needs.verify-shard.result != 'success'",
+	} {
+		if !strings.Contains(verifyGate, want) {
+			t.Fatalf("ci.yml verify gate job missing %q", want)
+		}
+	}
+	verifyShard := extractJob("verify-shard")
+	if strings.Contains(verifyShard, "uses: actions/cache@") || strings.Contains(verifyShard, "uses: actions/cache/save@") {
+		t.Fatal("ci.yml verify-shard must only restore Go caches read-only (lint is the single writer)")
 	}
 	if strings.Contains(ci, "< <(./scripts/ci_shard.sh") {
 		t.Fatal("ci.yml must not use bash process substitution for ci_shard.sh (loses exit code)")
