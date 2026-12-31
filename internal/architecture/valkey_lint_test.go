@@ -345,7 +345,7 @@ func TestValkeyNoBannedCommandsInLua(t *testing.T) {
 					strings.Contains(upper, "REDIS.CALL(\""+cmd+"\"") ||
 					strings.Contains(upper, "REDIS.CALL('"+cmd+" ") ||
 					strings.Contains(upper, "REDIS.CALL(\""+cmd+" ") {
-					t.Errorf("banned Valkey command %s in Lua script detected at %s; to find keys, keep them in a Set", cmd, path)
+					t.Errorf("Valkey command %s in Lua script at %s works on the whole keyspace; name the keys, or index them in a Set", cmd, path)
 				}
 			}
 			return nil
@@ -375,7 +375,7 @@ func TestValkeyNoBannedCommandsInLua(t *testing.T) {
 					strings.Contains(upper, "REDIS.CALL('"+cmd+" ") ||
 					strings.Contains(upper, "REDIS.CALL(\""+cmd+" ") {
 					pos := fset.Position(lit.Pos())
-					t.Errorf("banned Valkey command %s in Lua script detected at %s:%d; to find keys, keep them in a Set", cmd, path, pos.Line)
+					t.Errorf("Valkey command %s in Lua script at %s:%d works on the whole keyspace; name the keys, or index them in a Set", cmd, path, pos.Line)
 				}
 			}
 			return true

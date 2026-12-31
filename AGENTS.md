@@ -46,7 +46,7 @@ Rules for everyone who changes this repository, agents and people alike. The tes
 
 - MariaDB holds everything that must last. Valkey holds only what may expire or can be rebuilt. The server needs both: a connection error fails the operation, without a fallback. Add a cache only for a measured slow query.
 - Read, decide and write in one transaction, with an atomic `UPDATE` or `SELECT ... FOR UPDATE`. Never save a value read outside it, and never delete and reinsert a whole collection.
-- Take row locks in this order, and rows of one table by ascending ID:
+- Take row locks in this order, and rows of one table by ascending ID (rank 6 has no table today):
 
   | Rank | Rows |
   | --- | --- |
@@ -62,7 +62,7 @@ Rules for everyone who changes this repository, agents and people alike. The tes
 
 - SQL that changes something owned names the owner in `WHERE`. A change of state checks the old state there, and zero changed rows is a conflict.
 - Every Valkey key has a TTL or a defined removal. Use Lua only for a short atomic step with bounded work, on keys that share a `{...}` hash tag.
-- Migrations: never edit a file on `main`; add the next `NNN_<change>.sql`. Use one DDL statement per file or repeatable ones, because a failed file runs again from its start. `001_baseline.sql` is rewritten only at a major version.
+- Migrations: never edit a file on `main`; add the next `NNN_<change>.sql`. Write plain SQL without `DELIMITER` or `-- +migrate` sections, and leave `schema_migrations` to the server. Use one DDL statement per file or repeatable ones, because a failed file runs again from its start. `001_baseline.sql` is rewritten only at a major version.
 
 ## Security
 
