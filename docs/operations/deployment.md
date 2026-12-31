@@ -246,9 +246,6 @@ then `docker compose exec nginx nginx -s reload` apply it without ending connect
 player uses a few connections, and nginx allows 1024 per CPU. If its log says
 `worker_connections are not enough`, mount your own `/etc/nginx/nginx.conf` with a higher number.
 
-`latest` does not update by itself. Install nginx's security fixes with
-`docker compose pull nginx` and `docker compose up -d nginx`, which interrupts play for a moment.
-
 If HTTPS fails, ask the server directly with `curl -i http://127.0.0.1:8080/health`. If that
 answers, the fault is in nginx, its certificate or the firewall; `docker compose logs nginx`
 names it, and `502` or `504` there means that nginx did not reach `app`. To go back to a
@@ -256,6 +253,12 @@ server without nginx, remove `COMPOSE_PROFILES=https` from `.env` and run
 `docker compose --profile https rm --stop --force nginx`. The game and its data are not affected.
 
 ## Upgrade
+
+Every image stays at the version that was downloaded, whatever its tag says: neither a
+restart nor `docker compose up -d` fetches a newer one. Upgrade Party2 and the services
+around it separately, so that you know which one caused a problem.
+
+### Party2
 
 A new image can need migrations that an existing volume does not have.
 Migrations can drop tables and cannot be reversed, so returning to an older
@@ -275,6 +278,33 @@ docker compose up -d
 ```
 
 Do not start the new image if `migrate.sh` reports an error.
+
+### nginx, MariaDB and Valkey
+
+Do this regularly: it is how security fixes arrive. nginx holds no data, and replacing it
+interrupts play only for a moment:
+
+```sh
+docker compose pull nginx
+docker compose up -d nginx
+```
+
+The stores hold the game, so make a [backup](backup-and-restore.md) first. Stop them after
+the server, and give them time to write everything:
+
+```sh
+docker compose pull mariadb valkey
+docker compose stop -t 60 app
+docker compose stop -t 300 mariadb valkey
+docker compose up -d
+```
+
+The tags `12.3` and `9-alpine` bring only newer versions of the same series. Changing the
+number in `image` moves to another series, which can convert the data so that the old one no
+longer reads it. Read its release notes first, and for MariaDB set
+[`MARIADB_AUTO_UPGRADE`](https://mariadb.com/kb/en/mariadb-server-docker-official-image-environment-variables/).
+To return after a failed upgrade, [restore the backup](backup-and-restore.md#restore), which
+also names the images it was made with.
 
 ## Troubleshooting
 
