@@ -54,6 +54,7 @@ function line(entry: Entry, own: string, language: Language): HTMLLIElement {
     item.className = "whisper";
     item.prepend(element("small", t(language, "play.whispered")), " ");
   } else if (mine) item.className = "own";
+  else if (entry.speaker_kind === "npc") item.className = "npc";
   return item;
 }
 
@@ -75,7 +76,10 @@ export function renderLog(entries: Entry[], own: string, language: Language, mov
   const before = list.offsetHeight;
   for (const old of [...list.children].slice(0, gone)) old.remove();
   if (!atEnd) view.scrollTop -= before - list.offsetHeight;
-  list.append(...next.slice(kept).map((entry) => line(entry, own, language)));
+  const added = next.slice(kept).map((entry) => line(entry, own, language));
+  if (added.length) for (const old of list.querySelectorAll(".fresh")) old.classList.remove("fresh");
+  for (const item of kept ? added : added.slice(-1)) item.classList.add("fresh"); // of a log that is new as a whole, its newest
+  list.append(...added);
   if (atEnd) toEnd();
   byId("log-new").hidden = atEnd || (kept === next.length && byId("log-new").hidden);
 }

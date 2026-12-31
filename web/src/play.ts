@@ -268,6 +268,10 @@ const atOnce = (action: Action) =>
   ["navigation", "npc"].includes(action.category) ||
   ["alchemy_recipes", "casino_room_spectate", "home_letter_read", "home_notice_ack", "home_wake", "oracle_blackmarket", "player_inspect", "presence_refresh", "run_spectate", "shop_secretshop"].includes(action.action);
 
+/** Commands that throw away something the player cannot get back alone. */
+const isGrave = (action: Action | undefined) =>
+  ["blackmarket_sacrifice", "contest_photo_delete", "farm_release", "guild_disband", "guild_leave", "home_letter_delete", "home_phrase_forget", "store_interior_clean"].includes(action?.action ?? "");
+
 /** On a touch screen the box is focused, which opens the keyboard, only when asked for. */
 function rest(typing: boolean): void {
   if (typing || !matchMedia("(pointer: coarse)").matches) box().focus();
@@ -389,11 +393,12 @@ function renderBox(): void {
   const none = read.kind === "pick" && read.picks.length === 0;
   const spoken = offerOf("place_say");
   const say = (key: string, vars?: Record<string, string | number>) => t(language, `play.${key}` as MessageKey, vars);
+  const grave = read.kind === "ready" && isGrave(sources.get(read.offer));
   const hints: Record<Reading["kind"], () => string> = {
     empty: () => "",
     speech: () => (spoken ? "" : say("hint.unknown")),
     held: () => say("hint.held"),
-    ready: () => (beside?.of !== undefined && beside.text === box().value ? say("hint.further", { of: beside.of }) : say("hint.ready")),
+    ready: () => (beside?.of !== undefined && beside.text === box().value ? say("hint.further", { of: beside.of }) : say(grave ? "hint.grave" : "hint.ready")),
     extra: () => say("hint.extra"),
     form: () => say("hint.form"),
     missing: () => say("hint.missing", { of: (read as Extract<Reading, { kind: "missing" }>).of }),
@@ -437,6 +442,8 @@ function renderBox(): void {
   const runs = read.kind !== "empty" && read.kind !== "speech";
   const enter = byId("say").querySelector<HTMLButtonElement>("[type=submit]")!;
   enter.textContent = runs || !spoken ? say("run") : translate(language, "action.place_say", spoken.label);
+  enter.classList.toggle("ready", read.kind === "ready");
+  enter.classList.toggle("grave", grave);
   if (enter !== document.activeElement) enter.disabled = !mayEnter(); // renderPlay keeps the focus of one that has it
   const again = byId("say-again");
   again.hidden = box().value === "" && lastSent === "";
@@ -596,6 +603,7 @@ function renderTimers(): void {
   gauge.max = Math.max(waitFull, 1);
   gauge.value = gauge.max - Math.min(wait, gauge.max);
   const rows = [element("li", wait > 0 ? t(language, "play.waitFor", { seconds: wait }) : t(language, "play.ready"))];
+  if (wait > 0) rows[0]!.className = "waiting";
   for (const work of context.ongoing_actions) {
     const label = translate(language, `ongoing.${work.action_type}`, work.label);
     const seconds = work.is_ready ? 0 : left(work.remaining_seconds);
@@ -1031,6 +1039,7 @@ function choices(bound: Map<string, HTMLElement>, id: string, entries: Entry[]):
       return form;
     }),
   ))!;
+  node.classList.toggle("grave", isGrave(action));
   bound.set(id, node);
   return node;
 }
@@ -1075,7 +1084,11 @@ function basis(action: Action): unknown {
   return [action, inputs.map(([name, property]) => [choicesOf(name, property), startOf(property)])];
 }
 
-const drawnControl = (action: Action, special = false) => keep(`${action.action} ${special ? "special" : ""}`, basis(action), () => control(action));
+const drawnControl = (action: Action, special = false) => keep(`${action.action} ${special ? "special" : ""}`, basis(action), () => {
+  const node = control(action);
+  node?.classList.toggle("grave", isGrave(action));
+  return node;
+});
 
 /** A command's whole form behind its name. */
 function folded(text: string, node: HTMLElement): HTMLDetailsElement {
@@ -1266,6 +1279,7 @@ function drawNames(scene: Context["scene"], view: SceneView, actions: Action[], 
       ...some.map((tab) => {
         const name = button(tab.text, () => pressTab(tab));
         name.dataset.tab = tab.key;
+        name.classList.toggle("grave", tab.key !== "more" && isGrave(tab.actions[0]));
         if (!tab.act) {
           name.setAttribute("aria-pressed", "false");
           name.disabled = false; // opening sends nothing, so it never waits for a reply

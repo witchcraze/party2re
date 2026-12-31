@@ -146,14 +146,77 @@ test("text, borders and gauges contrast with every ground", async ({ page }) => 
       const [high, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
       return (high! + 0.05) / (dark! + 0.05);
     };
-    const grounds = ["ground", "panel", "band", "field", "hover"];
+    const grounds = ["ground", "panel", "raised", "band", "field", "hover"];
     const pairs = [
-      ["ground", "line", 4.5] as const, // a pressed button
-      ...["ink", "ink-soft", "accent", "link", "whisper", "bad"].flatMap((text) => grounds.map((ground) => [text, ground, 4.5] as const)),
+      // A pressed button, one that is ready to send and one that cannot be undone.
+      ...["line", "accent", "bad", "ink"].map((fill) => ["ground", fill, 4.5] as const),
+      ...["ink-strong", "ink", "ink-soft", "accent", "link", "whisper", "bad"].flatMap((text) => grounds.map((ground) => [text, ground, 4.5] as const)),
+      ...["main", "main-hover"].map((fill) => ["ink-strong", fill, 4.5] as const),
+      ["wait", "band", 4.5] as const,
       ...grounds.map((ground) => ["line", ground, 3] as const),
       ...["hp", "mp", "wait"].map((fill) => [fill, "gauge", 3] as const),
     ];
     return pairs.filter(([a, b, least]) => ratio(a, b) < least).map(([a, b]) => `${a} on ${b}: ${ratio(a, b).toFixed(2)}`);
   });
   expect(low).toEqual([]);
+});
+
+// What tells the parts apart may not be colour alone, so these compare weight, size, lines and words.
+const now = (n: number) => new Date(Date.now() - n * 1000).toISOString();
+const spoken = (n: number, extra: object) => ({ occurred_at: now(n), speaker_kind: "character" as const, name: "まほこ", color: "#ffffff", text: `line ${n}`, private: false, ...extra });
+
+test("the kinds of log lines differ without colour, and the newest stand out", async ({ page }) => {
+  const kinds = [spoken(1, { speaker_kind: "npc", name: "@ガイド" }), spoken(2, { name: "ゆうしゃ" }), spoken(3, { private: true }), spoken(4, {})];
+  const refresh = offer("presence_refresh", "更新");
+  const first = town({ scene: { place_log: kinds }, available_actions: [refresh] });
+  const next = town({ scene: { place_log: [spoken(0, { text: "newer" }), ...kinds] }, available_actions: [refresh] });
+  await play(page, first, { "POST /api/v1/characters/char-1/actions": { status: 200, json: { success: true, action: "presence_refresh", result: {}, context: next } } });
+  const lines = page.locator("#place-log li");
+  const looks = await lines.evaluateAll((all) => all.map((node) => {
+    const { borderInlineStartStyle, borderInlineStartWidth } = getComputedStyle(node);
+    return `${borderInlineStartStyle} ${borderInlineStartWidth}`;
+  }));
+  expect(new Set(looks).size).toBe(4);
+  await expect(page.locator("#place-log .fresh")).toHaveText([/line 1 /]);
+  await page.locator("#play-reload").click();
+  await expect(page.locator("#place-log .fresh")).toHaveText([/newer/]);
+  const [text, time] = await lines.last().evaluate((node) => [node, node.querySelector("time")!].map((part) => parseFloat(getComputedStyle(part).fontSize)));
+  expect(time).toBeLessThan(text!);
+});
+
+test("a log line of today shows its time, an older one its date too", async ({ page }) => {
+  const old = "2026-01-02T03:04:05Z";
+  await play(page, town({ scene: { place_log: [spoken(0, {}), spoken(0, { occurred_at: old })] } }));
+  const times = page.locator("#place-log time");
+  await expect(times.first()).toContainText("2026");
+  await expect(times.last()).not.toContainText(String(new Date().getFullYear()));
+});
+
+test("the box's button stands out once a command is ready, and says what cannot be undone", async ({ page }) => {
+  await play(page, town({ available_actions: [{ ...offer("guild_disband", "かいさん"), category: "social" }, { ...offer("chapel_pray", "いのる"), category: "facility" }, offer("place_say", "発言する", { text: { type: "string", "x-source": "player" } }, ["text"])] }));
+  const send = page.locator("#say [type=submit]");
+  const fill = () => send.evaluate((node) => getComputedStyle(node).backgroundColor);
+  const idle = await fill();
+  await page.locator("#say-text").fill("＠いのる");
+  const ready = await fill();
+  await expect(page.locator("#say-hint")).not.toContainText("cannot be undone");
+  await page.locator("#say-text").fill("＠かいさん");
+  await expect(page.locator("#say-hint")).toContainText("cannot be undone");
+  expect(new Set([idle, ready, await fill()]).size).toBe(3);
+  await page.locator("#say-text").fill("＠いのる なに");
+  expect(await fill()).toBe(idle);
+});
+
+test("a form's button for what cannot be undone stays readable under the pointer", async ({ page, isMobile }) => {
+  test.skip(isMobile, "a touch leaves no hover colour");
+  await play(page, town({ available_actions: [{ ...offer("home_phrase_forget", "ことばをわすれさせる", { words: { type: "string" } }, ["words"]), category: "home" }] }));
+  const forget = page.locator("#actions [type=submit]");
+  await forget.hover();
+  const hover = await page.evaluate(() => {
+    const probe = Object.assign(document.createElement("i"), { className: "probe" });
+    document.body.append(probe);
+    probe.style.backgroundColor = getComputedStyle(document.documentElement).getPropertyValue("--hover");
+    return getComputedStyle(probe).backgroundColor;
+  });
+  await expect(forget).toHaveCSS("background-color", hover); // the red text is checked against this ground
 });

@@ -142,6 +142,17 @@ The look keeps the original's black ground, navy band and thin light borders, wi
 corners. Yellow marks what is focused, chosen, ready to send or needs notice. There is one dark
 scheme.
 
+What matters now outweighs what only helps:
+
+- Titles, numbers and the newest log lines are brightest, body text follows, and times, headings of
+  values and explanations are softer. A log line of today shows only its time.
+- One button on the screen is filled brightest: the box's, once it holds a whole command. Filled
+  buttons do what a form or page is for, framed ones are ordinary commands, and softened ones, such
+  as 更新 and メニュー, only help. What a player cannot get back alone is framed in red, and the
+  line below the box says so before it is sent.
+- One's own lines, whispers and the lines of the place's characters differ in the line drawn at
+  their start. A line's kind comes only from published fields, never from its words.
+
 ## Images
 
 An image box keeps its size whether its art has loaded, is missing or is a placeholder.

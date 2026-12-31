@@ -87,7 +87,7 @@ test("one's own words are followed, and words that failed stay in the box", asyn
   await expect(box(page)).toHaveValue("");
   expect(await box(page).evaluate((input) => input.matches(":user-invalid"))).toBe(false);
   const own = page.locator("#place-log li").last();
-  await expect(own).toHaveClass("own");
+  await expect(own).toHaveClass("own fresh");
   await expect(own).toBeInViewport();
   expect(commands(calls)).toEqual(Array(2).fill({ action: "place_say", params: { text: "やあ" } }));
 });
