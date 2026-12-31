@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/ranking"
 )
 
@@ -57,12 +59,21 @@ func (h *Handler) handleGetJobPopularityRanking(w http.ResponseWriter, r *http.R
 type jobPopularityEntry struct {
 	ranking.JobPopularityEntry
 	JobName string `json:"job_name"`
+	// Icons are the asset IDs of the job's looks, the man's first; a job for one gender has one.
+	Icons []string `json:"icons"`
 }
 
-// namedJobPopularity adds the job names job_ranking.cgi prints to the published counts.
+// namedJobPopularity adds the names and looks job_ranking.cgi prints to the published counts.
 func (h *Handler) namedJobPopularity(page ranking.RankingPage[ranking.JobPopularityEntry]) ranking.RankingPage[jobPopularityEntry] {
 	return mapRankingPage(page, func(entry ranking.JobPopularityEntry) jobPopularityEntry {
-		return jobPopularityEntry{JobPopularityEntry: entry, JobName: h.jobName(entry.JobID)}
+		named := jobPopularityEntry{JobPopularityEntry: entry, Icons: []string{}}
+		for _, job := range h.jobs.ListDefinitions() {
+			if job.ID == entry.JobID {
+				named.JobName = job.Name
+				named.Icons = slices.Compact([]string{job.Appearance(corecharacter.GenderMale), job.Appearance(corecharacter.GenderFemale)})
+			}
+		}
+		return named
 	})
 }
 

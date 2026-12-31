@@ -44,6 +44,7 @@ type RoomObservation struct {
 type MemberObservation struct {
 	CharacterID   string       `json:"character_id"`
 	CharacterName string       `json:"character_name,omitempty"`
+	Icon          string       `json:"icon"` // asset ID, added where it is shown
 	IsSpectator   bool         `json:"is_spectator"`
 	Action        MemberAction `json:"action"`
 	Card          int          `json:"card"`
@@ -54,6 +55,12 @@ type MemberObservation struct {
 type RoomView struct {
 	Room    RoomObservation     `json:"room"`
 	Members []MemberObservation `json:"members"`
+}
+
+// OutOfHand reports whether m is drawn as fallen: in Indian poker, whoever
+// folded or sits out (casino_indian.cgi member_html).
+func (m MemberObservation) OutOfHand(game GameType) bool {
+	return game == GameTypeIndian && !m.IsSpectator && (m.Action == MemberAction(ActionFold) || m.Action == MemberWaiting)
 }
 
 type characterNameBatchReader interface {

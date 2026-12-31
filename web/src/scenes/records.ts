@@ -2,6 +2,7 @@ import type { SceneAt } from "../api/client";
 import type { components } from "../api/schema.gen";
 import { element, markCut } from "../dom";
 import { t, translate, type Language, type MessageKey } from "../i18n";
+import { pictured } from "../images";
 import { phraseWith, playerText } from "../presence";
 import { deadline, facts, orNone } from "./facilities";
 import type { Entry, SceneView } from "./index";
@@ -36,7 +37,7 @@ const monsterColumns: [
   compare: (a: MonsterEntry, b: MonsterEntry, language: Language) => number,
 ][] = [
   ["record.number", (e) => monsterNumber(e) || undefined, (a, b) => monsterNumber(a) - monsterNumber(b)],
-  ["record.name", (e) => e.monster_name, (a, b, language) => a.monster_name.localeCompare(b.monster_name, language)],
+  ["record.name", (e) => pictured({ icon: e.icon }, playerText(e.monster_name)), (a, b, language) => a.monster_name.localeCompare(b.monster_name, language)],
   ["record.habitat", (e) => e.habitat, (a, b, language) => a.habitat.localeCompare(b.habitat, language)],
   ["record.power", (e) => e.strong, (a, b) => a.strong - b.strong],
   ["stat.hp", (e) => e.hp, (a, b) => a.hp - b.hp],
@@ -363,7 +364,7 @@ export const monsterBook: SceneView<Home<"home_monster_book">> = {
 /** Only a mastered job shows its SP, as in the original. */
 export const jobMaster: SceneView<Home<"home_job_master">> = {
   details({ data: { owner_name, mastery } }, language) {
-    const rows = mastery.jobs.map((j) => [j.job_name, t(language, `job_status.${j.status}`, { sp: j.current_sp })]);
+    const rows = mastery.jobs.map((j) => [pictured(j, j.job_name), t(language, `job_status.${j.status}`, { sp: j.current_sp })]);
     return [
       heading(owner_name, "destination.home_job_master", language),
       table(t(language, "record.mastery", { percent: mastery.mastery_percentage }), ["field.job", "record.status"], rows, language),

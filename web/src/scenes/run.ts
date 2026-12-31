@@ -10,7 +10,7 @@ type Schemas = components["schemas"];
 type Character = Schemas["CharacterSnapshot"];
 type Vitality = Schemas["RunVitalityView"];
 type Facts = Pick<Schemas["SpectatedRunView"], "mode" | "field" | "pvp" | "gvg" | "dungeon">;
-type Member = Pick<Schemas["RunActorView"], "name" | "hp" | "max_hp" | "hp_percent" | "face" | "status" | "temporary" | "extended" | "extended_turns" | "tension"> & { fallen?: boolean };
+type Member = Pick<Schemas["RunActorView"], "name" | "hp" | "max_hp" | "hp_percent" | "face" | "status" | "temporary" | "extended" | "extended_turns" | "tension" | "curse"> & { fallen?: boolean };
 type Line = string | HTMLElement;
 
 /** One command's result, tagged by the action that produced it. */
@@ -19,7 +19,7 @@ export type Outcome = { [A in keyof ActionResults]: { action: A; result: ActionR
 export type ResultViews = { [A in keyof ActionResults]: (result: ActionResults[A], language: Language) => Line[] };
 
 /** Moves what a cell says onto a dark ground above the picture. */
-function plate(cell: HTMLElement, picture?: HTMLElement): HTMLElement {
+export function plate(cell: HTMLElement, picture?: HTMLElement): HTMLElement {
   const words = element("span");
   words.className = "plate";
   words.append(...cell.childNodes);
@@ -46,6 +46,7 @@ export function memberItem(m: Member, shade: string, language: Language, cell?: 
     m.status && translate(language, `status.${m.status}`, m.status),
     m.temporary && translate(language, `effect.${m.temporary}`, m.temporary),
     extended && t(language, "play.extended", { effect: extended, turns: m.extended_turns ?? 0 }),
+    m.curse && t(language, "play.cursed", { left: m.curse }),
     m.tension && translate(language, `tension.${m.tension}`, ""),
   ].filter(Boolean);
   cell.append(" ", element("span", t(language, "play.hp", { hp: m.hp ?? "???", max: m.max_hp ?? "???" })), " ", gauge, element("span", states.join(" ")));

@@ -43,6 +43,15 @@ type Definition struct {
 	CMPTier        int                  `json:"c_mp_tier"`
 }
 
+// Appearance is the asset ID of the job's look for gender, or the only look of a
+// job for one gender.
+func (d Definition) Appearance(gender corecharacter.Gender) string {
+	if d.RequiredGender != "" {
+		gender = d.RequiredGender
+	}
+	return corecharacter.JobAppearance(d.ID, gender)
+}
+
 type CharacterJob struct {
 	CharacterID     string         `json:"character_id"`
 	CurrentJobID    string         `json:"current_job_id"`

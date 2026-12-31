@@ -63,6 +63,28 @@ func (h *Handler) handleGetPresence(w http.ResponseWriter, r *http.Request) {
 		writeServerError(w, http.StatusInternalServerError, err)
 		return
 	}
+	ids := make([]string, len(observation.Characters))
+	for i, c := range observation.Characters {
+		ids[i] = c.CharacterID
+	}
+	icons, err := h.actorIcons(r.Context(), ids)
+	if err != nil {
+		writeServerError(w, http.StatusInternalServerError, err)
+		return
+	}
+	online := make([]presenceCharacter, len(observation.Characters))
+	for i, c := range observation.Characters {
+		online[i] = presenceCharacter{PresenceSnapshot: c, Icon: icons[c.CharacterID]}
+	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, observation)
+	writeJSON(w, http.StatusOK, struct {
+		character.PresenceObservation
+		Characters []presenceCharacter `json:"characters"`
+	}{observation, online})
+}
+
+// presenceCharacter adds the present look to the published row.
+type presenceCharacter struct {
+	character.PresenceSnapshot
+	Icon string `json:"icon"`
 }

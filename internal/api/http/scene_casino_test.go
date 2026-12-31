@@ -437,6 +437,9 @@ func TestCasinoActualRoomMaskingRolesAndConflicts(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
+				for i := range view.Members {
+					view.Members[i].Icon = "chr_098"
+				}
 				if status != 200 || data.Casino == nil || data.Casino.Coins != 5 || !reflect.DeepEqual(data.Casino.View, *view) || data.Casino.Controls.Role != role || f.store.writes != 0 {
 					t.Fatalf("active: %d %+v", status, data)
 				}

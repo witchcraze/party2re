@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/battle"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 )
@@ -58,6 +59,23 @@ func (h *Handler) readPlaceMembers(ctx context.Context, current playercontext.Re
 		out = append(out, placeMember(m))
 	}
 	return out, nil
+}
+
+// actorIcons are the asset IDs of the characters' present looks. One who no
+// longer exists has none.
+// shortcut: one costume read each, batch them when lists reach hundreds.
+func (h *Handler) actorIcons(ctx context.Context, ids []string) (map[string]string, error) {
+	characters, err := h.characters.GetPresentations(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	icons := make(map[string]string, len(characters))
+	for id, c := range characters {
+		if icons[id], err = battle.ResolveActorAppearance(ctx, h.appearances, corecharacter.Character{ID: id, JobID: c.JobID, Gender: c.Gender}); err != nil {
+			return nil, err
+		}
+	}
+	return icons, nil
 }
 
 func placeMember(m placelog.Member) PlaceMember {

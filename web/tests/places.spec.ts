@@ -136,7 +136,7 @@ test.describe("Guilds, contest and stores", () => {
       { action: "scene_select", params: { target_kind: "guild", target_id: "g1" } },
       { action: "guild_apply", params: { guild_id: "g1" } },
     ]);
-    await expect(page.locator("#scene-details img, #actions img")).toHaveCount(0);
+    await expect(page.locator("#scene-details img:not([src^=\"/assets/images/\"]), #actions img:not([src^=\"/assets/images/\"])")).toHaveCount(0);
     await inert(page);
   });
 

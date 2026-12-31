@@ -182,7 +182,7 @@ func (h *Handler) executePlaceScreenshot(ctx context.Context, actorID, title str
 			var players []RunActorView
 			for _, m := range room.View.Members {
 				if !m.IsSpectator {
-					players = append(players, RunActorView{ID: m.CharacterID, Name: m.CharacterName})
+					players = append(players, RunActorView{ID: m.CharacterID, Name: m.CharacterName, Icon: m.Icon})
 				}
 			}
 			members, err = h.roomMembers(ctx, players)
@@ -264,7 +264,7 @@ func (h *Handler) roomMembers(ctx context.Context, actors []RunActorView, boxes 
 			pres := presentations[a.ID] // a deleted character the room outlasts keeps only name and look
 			m = PlaceMember{Kind: "character", Name: a.Name, Color: pres.Color, Icon: a.Icon, IconURL: pres.AvatarURL, AuraEffect: pres.AuraEffect}
 			if a.Icon == corebattle.FallenAppearance {
-				m.IconURL = ""
+				m.IconURL, m.AuraEffect = "", 0
 			}
 		}
 		if strings.HasPrefix(a.TeamID, "#") {

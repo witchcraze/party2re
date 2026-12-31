@@ -513,6 +513,11 @@
     padding: var(--s1) 0;
   }
 
+  /* An aura is wider than who has it. */
+  .person > .art {
+    margin-inline-end: var(--s2);
+  }
+
   .person > :not(button) {
     min-width: 0;
   }
@@ -567,6 +572,8 @@
 
   /* Words never lie on a picture: they stand on their own ground above it, and everyone's feet on one line. */
   .plate {
+    position: relative;
+    z-index: 1; /* before an aura that reaches up behind it */
     display: grid;
     align-content: start;
     min-width: 0;
@@ -596,12 +603,16 @@
   }
 
   .figure bdi {
+    position: relative;
+    z-index: 1;
     padding: 0 var(--s1);
     background: var(--panel);
   }
 
   /* The space stays the same before, without and after its image. */
   .art {
+    position: relative;
+    isolation: isolate;
     display: block;
     flex: none;
     width: var(--size);
@@ -634,12 +645,52 @@
     object-position: bottom;
   }
 
+  /* Both lie over or under the picture, so nothing around it moves. */
+  .art > :is(.aura, .curse) {
+    position: absolute;
+    bottom: 0;
+  }
+
+  .art > .aura {
+    left: 50%;
+    z-index: -1;
+    width: var(--medium);
+    max-width: none;
+    height: var(--medium);
+    translate: -50%;
+  }
+
+  .art > .curse {
+    left: 0;
+  }
+
+  .pictured {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s2);
+    vertical-align: middle;
+  }
+
+  /* A mark is part of the words it stands before. */
+  button > .art.mark,
+  li > .art.mark {
+    display: inline-block;
+    margin-inline-end: var(--s1);
+    vertical-align: middle;
+  }
+
+  button:has(> .art.item) {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s2);
+  }
+
   :is(.fighter, .who) > .art {
     align-self: end;
     justify-self: center;
   }
 
-  .fighter > .card {
+  .plate > .card {
     justify-self: start;
     min-width: 2em;
     padding: 0 var(--s1);
@@ -1128,6 +1179,16 @@
   .stage:has(> .backdrop) {
     min-height: var(--stage);
     padding-block: var(--s1);
+  }
+
+  /* Eight at a card table fit a phone. */
+  .stage:has(.card),
+  .plate:has(> .card) {
+    padding-block: 0;
+  }
+
+  .fighters:has(.card) {
+    row-gap: 0;
   }
 
   /* Most is cut from the top, as the ground lies in the lower part. */

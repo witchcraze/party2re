@@ -1825,6 +1825,10 @@
           "character_name": {
             "type": "string"
           },
+          "icon": {
+            "description": "Asset ID of the present look; in Indian poker, whoever folded or sits out looks fallen.",
+            "type": "string"
+          },
           "is_spectator": {
             "type": "boolean"
           }
@@ -1833,7 +1837,8 @@
           "character_id",
           "is_spectator",
           "action",
-          "card"
+          "card",
+          "icon"
         ],
         "type": "object"
       },
@@ -18241,6 +18246,10 @@
           "current_sp": {
             "type": "integer"
           },
+          "icon": {
+            "description": "Asset ID of the job's look; an unlearned job shows an unknown one.",
+            "type": "string"
+          },
           "job_id": {
             "type": "string"
           },
@@ -18264,7 +18273,8 @@
           "job_name",
           "status",
           "current_sp",
-          "master_sp"
+          "master_sp",
+          "icon"
         ],
         "type": "object"
       },
@@ -20235,8 +20245,12 @@
           "guild_name": {
             "type": "string"
           },
+          "icon": {
+            "description": "Asset ID of the present look; empty when unknown.",
+            "type": "string"
+          },
           "icon_url": {
-            "description": "Empty without an avatar.",
+            "description": "Avatar URL, shown instead of the icon; empty without one.",
             "type": "string"
           },
           "id": {
@@ -20258,7 +20272,8 @@
           "guild_name",
           "icon_url",
           "aura_effect",
-          "login_message"
+          "login_message",
+          "icon"
         ],
         "type": "object"
       },
@@ -21085,6 +21100,15 @@
           "female_count": {
             "type": "integer"
           },
+          "icons": {
+            "description": "Asset IDs of the job's looks, the man's first.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 2,
+            "minItems": 0,
+            "type": "array"
+          },
           "job_id": {
             "type": "string"
           },
@@ -21111,7 +21135,8 @@
           "total_count",
           "male_count",
           "female_count",
-          "percentage"
+          "percentage",
+          "icons"
         ],
         "type": "object"
       },
@@ -21611,6 +21636,7 @@
         "additionalProperties": false,
         "properties": {
           "background": {
+            "description": "Asset ID of the picture behind the scene, a field in effect first.",
             "type": "string"
           },
           "color": {
@@ -21688,6 +21714,15 @@
       "ReplaySceneMember": {
         "additionalProperties": false,
         "properties": {
+          "boss": {
+            "type": "boolean"
+          },
+          "curse": {
+            "description": "What is left of a curse; absent without one.",
+            "maximum": 3,
+            "minimum": 1,
+            "type": "integer"
+          },
           "extended": {
             "type": "string"
           },
@@ -21705,7 +21740,7 @@
             "type": "integer"
           },
           "icon": {
-            "description": "Absent when fallen.",
+            "description": "Asset ID; the fallen share one.",
             "type": "string"
           },
           "max_hp": {
@@ -21790,9 +21825,19 @@
         "additionalProperties": false,
         "description": "One row in the battle member display. Fallen actors appear only to members on their team, and fallen substitutes are omitted.",
         "properties": {
+          "aura_effect": {
+            "description": "A player's profile aura; absent without one.",
+            "type": "integer"
+          },
           "boss": {
             "description": "Present for a boss, whose picture takes its boss_display.",
             "type": "boolean"
+          },
+          "curse": {
+            "description": "What is left of a curse, drawn instead of the aura; absent without one.",
+            "maximum": 3,
+            "minimum": 1,
+            "type": "integer"
           },
           "enemy": {
             "description": "Whether the viewer fights this member; in a match, everyone of another team. A spectator of a match has no enemies.",

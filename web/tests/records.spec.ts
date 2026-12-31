@@ -22,7 +22,7 @@ test.describe("Home records", () => {
     items: { entries: [item("やくそう", { price: 8 })], progress: progress(33.3) },
   };
   const book: Schemas["HomeMonsterBookSceneData"] = { ...home, entries: [monster("monster-110", "あと"), monster("monster-007", "さき"), monster("ordinary-08-monster-143", "べつ"), monster("monster-1009_EX", "えっくす")], progress: progress(1.11) };
-  const job = (job_id: string, job_name: string, status: "unlearned" | "learning" | "mastered", current_sp: number) => ({ job_id, job_name, status, current_sp, master_sp: 100 });
+  const job = (job_id: string, job_name: string, status: "unlearned" | "learning" | "mastered", current_sp: number) => ({ job_id, job_name, icon: status === "unlearned" ? "chr_098" : "job_1_m", status, current_sp, master_sp: 100 });
   const jobs: Schemas["HomeJobMasterSceneData"] = {
     parent: "home",
     owner_name: markup,
@@ -32,7 +32,7 @@ test.describe("Home records", () => {
 
   const rows = (page: Page, nth = 0) => page.locator("#scene-details table").nth(nth).locator("tr").evaluateAll((lines) => lines.map((line) => [...line.children].map((cell) => cell.textContent)));
   const inert = async (page: Page) => {
-    await expect(page.locator("#scene-details img")).toHaveCount(0);
+    await expect(page.locator("#scene-details img:not([src^=\"/assets/images/\"])")).toHaveCount(0);
     expect(await page.evaluate(() => (window as { pwned?: unknown }).pwned)).toBeUndefined();
   };
 
@@ -377,11 +377,11 @@ test.describe("Home records", () => {
 
     // The original's marks stay in the Japanese view.
     test("a speaker and a room row keep the original's marks", async ({ page }) => {
-      const room = { run_id: "r", room_id: "r", name: "せんそう", need_join: "", member_names: ["あるじ"], current_members: 1, max_members: 4, has_password: false, allow_spectators: true, id: "g1", join_params: { room_id: "g1" } };
+      const room = { run_id: "r", room_id: "r", name: "せんそう", speed: 3, need_join: "", member_names: ["あるじ"], current_members: 1, max_members: 4, has_password: false, allow_spectators: true, id: "g1", join_params: { room_id: "g1" } };
       const join = offer("gvg_join", "ギルド戦", { room_id: { type: "string" } }, ["room_id"]);
       await playInJapanese(page, town({ scene: { location_id: "quest", kind: "facility", title: "q", dialogue: "ようこそ", speaker: { name: "店員", icon: "" }, data: { ...questList, guild_battles: [room] } }, available_actions: [join] }));
       await expect(page.locator("#scene-dialogue")).toHaveText("店員：ようこそ");
-      await expect(page.getByRole("button", { name: "せんそう 【1/4】 あるじ" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "待機中 せんそう さくさく ギルド戦 【1/4】 あるじ" })).toBeVisible();
     });
   });
 });

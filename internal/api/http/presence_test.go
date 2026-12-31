@@ -46,11 +46,14 @@ func getPresence(t *testing.T, opts ...Option) *httptest.ResponseRecorder {
 func TestGetPresence(t *testing.T) {
 	const text = `<img src=x onerror="alert(1)">' OR 1=1;--`
 	w := getPresence(t, WithPresence(&fakePresence{rows: []character.PresenceSnapshot{{CharacterID: "c1", Name: "Hero", Color: "#ffffff", LoginMessage: text}}}))
-	var got character.PresenceObservation
+	var got struct {
+		character.PresenceObservation
+		Characters []presenceCharacter `json:"characters"`
+	}
 	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || w.Code != http.StatusOK {
 		t.Fatalf("%d %s: %v", w.Code, w.Body, err)
 	}
-	if got.OnlineCount != 1 || got.LoginLimit != 999 || got.Characters[0].LoginMessage != text || strings.Contains(w.Body.String(), "<img") {
+	if got.OnlineCount != 1 || got.LoginLimit != 999 || got.Characters[0].LoginMessage != text || got.Characters[0].Icon != "chr_098" || strings.Contains(w.Body.String(), "<img") {
 		t.Fatalf("text is not safe JSON data: %s", w.Body)
 	}
 	if w.Header().Get("Cache-Control") != "no-store" {

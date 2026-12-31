@@ -4,7 +4,7 @@ import { aim, further, readText, toward, written, type Bound, type Offer, type P
 import { byId, element, fill, markCut, named } from "./dom";
 import { t, translate, type EnglishKey, type Language, type MessageKey } from "./i18n";
 import { followLog, initLog, renderLog, resetLog } from "./log";
-import { listedImages, readImages, setBackdrop } from "./images";
+import { art, listedImages, marks, readImages, setBackdrop } from "./images";
 import { figure, playerText } from "./presence";
 import { viewOf, type Entry, type SceneView } from "./scenes";
 import { byKind } from "./scenes/moves";
@@ -954,6 +954,14 @@ function rebind({ text, offer, params }: Bound): Bound | undefined {
   return same && { text, offer: same, params };
 }
 
+/** A button whose value is known by its looks, as the original lists guild marks, houses and interiors. */
+function showing(node: HTMLButtonElement, name: string, value: unknown): HTMLButtonElement {
+  const prefix = { mark: "", house_style: "house_", furniture_id: "item_" }[name];
+  const picture = prefix === undefined ? undefined : art({ icon: `${prefix}${String(value)}` }, true);
+  if (picture) node.prepend(picture);
+  return node;
+}
+
 /** One offered command, built from its params schema; selected constants come from params_template. */
 function control(action: Action): HTMLElement | undefined {
   const label = actionLabel(action);
@@ -968,7 +976,7 @@ function control(action: Action): HTMLElement | undefined {
   const only = asked.length === 1 ? asked[0]! : undefined;
   if (only?.required && !only.typed && !only.property.items && !only.property.additionalProperties) {
     // One button per value, as the original lists each destination.
-    return group(label, only.choices!.map(({ value, text }) => button(text, () => pressRow(action, { [only.name]: value }, text))));
+    return group(label, only.choices!.map(({ value, text }) => showing(button(text, () => pressRow(action, { [only.name]: value }, text)), only.name, value)));
   }
   const form = element("form");
   form.className = "action";
@@ -1020,14 +1028,16 @@ function choices(bound: Map<string, HTMLElement>, id: string, entries: Entry[]):
   const send = (params: Record<string, unknown>) => void execute(id, { ...params, ...action.params_template, ...("command_id" in action.params_schema.properties && { command_id: mint() }) });
   const node = keep(`${id} rows`, [action, entries], () => group(
     actionLabel(action),
-    entries.map(([text, params, locked]) => {
-      if (locked === undefined) return button(text, () => pressRow(action, params, text));
+    entries.map(([text, params, locked, signs = []]) => {
+      const row = button(text, locked === undefined ? () => pressRow(action, params, text) : undefined);
+      row.prepend(...marks(signs));
+      if (locked === undefined) return row;
       // The original prefills ＠あいことば> after a locked room's name.
       const password = Object.assign(element("input"), { type: "password", required: true, autocomplete: "off" });
       password.setAttribute("aria-label", t(language, "play.passwordOf", { room: locked }));
       const form = element("form");
       form.className = "action";
-      form.append(button(text), password);
+      form.append(row, password);
       form.addEventListener("submit", (event) => {
         event.preventDefault();
         send({ ...params, password: password.value });
@@ -1065,7 +1075,7 @@ const mayLeave = ({ kind, location_id }: Context["scene"]) => location_id !== "s
 
 /** The control drawn earlier, with what the player filled in, unless what it is drawn from changed. */
 function keep(key: string, from: unknown, build: (old?: HTMLElement) => HTMLElement | undefined): HTMLElement | undefined {
-  const text = JSON.stringify([language, from]);
+  const text = JSON.stringify([language, Boolean(listedImages()), from]);
   const old = forms.get(key);
   if (old?.from === text) return old.node;
   const node = build(old?.node);
@@ -1307,7 +1317,7 @@ function renderScene(scene: Context["scene"]): void {
   }
   const extra = offeredActionOf(outcome);
   // The same offers keep their controls, so a rejection or a refresh loses nothing the player typed.
-  const offers = JSON.stringify([language, place, scene.data, context!.character.held, context!.available_actions, extra]);
+  const offers = JSON.stringify([language, Boolean(listedImages()), place, scene.data, context!.character.held, context!.available_actions, extra]);
   if (offers !== offered) {
     offered = offers;
     const next = extra ? [...context!.available_actions, extra] : context!.available_actions;

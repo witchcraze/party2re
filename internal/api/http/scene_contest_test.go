@@ -378,7 +378,7 @@ func TestRoomMembersBatchesPresentationReads(t *testing.T) {
 		{Kind: "character", Name: "Alice", Color: "#112233", Icon: "job_1_f", IconURL: "https://i.imgur.com/AbCdE.gif", AuraEffect: 5},
 		{Kind: "npc", Name: "@Slime", Color: npcColor, Icon: "mon_002", Boss: true},
 		{Kind: "character", Name: "Bob", Color: "#ff0000", Icon: "chr_012"},
-		{Kind: "character", Name: "Fallen", Color: "#112233", Icon: "chr_099", AuraEffect: 5}, // a grave has no avatar
+		{Kind: "character", Name: "Fallen", Color: "#112233", Icon: "chr_099"}, // a grave has no avatar or aura
 		{Kind: "npc", Name: "@宝箱", Color: npcColor, Icon: "mon_900"},
 	}
 	if !slices.Equal(got, want) {

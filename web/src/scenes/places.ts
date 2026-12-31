@@ -2,6 +2,7 @@ import type { SceneAt } from "../api/client";
 import type { components } from "../api/schema.gen";
 import { element } from "../dom";
 import { t, type Language, type MessageKey } from "../i18n";
+import { pictured } from "../images";
 import { coloredName, phraseWith, playerText, screenshot } from "../presence";
 import { day, deadline, facts } from "./facilities";
 import type { SceneView } from "./index";
@@ -20,7 +21,7 @@ const line = (...parts: (string | HTMLElement)[]) => {
 function guild({ guild, members }: Schemas["GuildView"], language: Language): HTMLElement[] {
   const rows = members.map((m) => [m.name, m.pending ? t(language, "fact.pending") : m.title]);
   return [
-    line(t(language, "fact.points", { points: guild.points })),
+    line(pictured({ icon: guild.mark }, t(language, "fact.points", { points: guild.points }))),
     ...(guild.notice ? [line(playerText(guild.notice))] : []),
     table(t(language, "fact.roster"), ["record.name", "record.title"], rows, language),
   ];
@@ -29,7 +30,7 @@ function guild({ guild, members }: Schemas["GuildView"], language: Language): HT
 export const guildAssociation: SceneView<SceneAt<"facility" | "subject", "join_guild">> = {
   controls: ({ data }, { language }) => (data.affiliation ? [line(...phraseWith(t(language, "fact.guild"), data.affiliation.guild.name))] : []),
   details({ data: { guilds, selected } }, language) {
-    if (!selected) return [stacked(table(t(language, "fact.guilds"), ["record.name", "record.points", "record.message"], guilds.map((g) => [g.name, g.points, g.notice]), language))];
+    if (!selected) return [stacked(table(t(language, "fact.guilds"), ["record.name", "record.points", "record.message"], guilds.map((g) => [pictured({ icon: g.mark }, playerText(g.name)), g.points, g.notice]), language))];
     const name = element("h4");
     name.append(coloredName(selected.guild.name, selected.guild.color));
     return [name, ...guild(selected, language)];
@@ -84,8 +85,8 @@ export const town: SceneView<SceneAt<"facility", Town>> = {
     ];
   },
   details({ data }, language) {
-    const houses = data.houses.map((h) => [h.owner_name, amount(deadline(h.expires_at, language))]);
-    const stores = data.stores.map((s) => [s.store_name, s.owner_name, amount(deadline(s.expires_at, language))]);
+    const houses = data.houses.map((h) => [pictured({ icon: `house_${h.house_style}` }, playerText(h.owner_name)), amount(deadline(h.expires_at, language))]);
+    const stores = data.stores.map((s) => [pictured({ icon: `house_${s.house_style}` }, playerText(s.store_name)), s.owner_name, amount(deadline(s.expires_at, language))]);
     return [
       table(t(language, "fact.houses"), ["record.owner", "record.lease"], houses, language),
       stacked(table(t(language, "fact.stores"), ["record.name", "record.owner", "record.lease"], stores, language)),

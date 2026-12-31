@@ -55,7 +55,7 @@ test.describe("Casino", () => {
     await openName(page, "Exchange prize");
     await expect(form(page, "Exchange prize").locator("option")).toHaveText(["賢者の石 100 coins", "祈りの指輪 300 coins"]);
     await openName(page, "Choose a room");
-    await expect(group(page, "Choose a room").getByRole("button")).toHaveText([`${markup} Indian Relaxed Rate 10 [1/4] ゆうしゃ`, "まる Doppel Brisk Wager 30 [2/2] In play (no visitors) あるじ / あいて"]);
+    await expect(group(page, "Choose a room").getByRole("button")).toHaveText([`${markup} Indian Relaxed Rate 10 [1/4] Waiting ゆうしゃ`, "まる Doppel Brisk Wager 30 [2/2] In play (no visitors) あるじ / あいて"]);
 
     await openName(page, "Play slots");
     await group(page, "Play slots").getByRole("button", { name: "50 coins" }).click();
@@ -85,7 +85,7 @@ test.describe("Casino", () => {
     const full = chosen(summary("r-2", "まんいん", { participant_count: 4 }));
     const closed = chosen(summary("r-3", "うちわ", { allow_spectators: false }));
     const calls = await play(page, chosen(locked), { [actionKey]: [ok("casino_room_join", chosen(locked)), ok("casino_room_spectate", full), ok("casino_room_spectate", closed), ok("casino_room_join", closed)] });
-    await expect(group(page, "Join a room").getByRole("button")).toHaveText("ひみつ Indian Relaxed Rate 10 [2/4] あるじ / あいて");
+    await expect(group(page, "Join a room").getByRole("button")).toHaveText("ひみつ Indian Relaxed Rate 10 [2/4] Waiting あるじ / あいて");
     await group(page, "Join a room").getByLabel("Password for ひみつ").fill("door");
     await group(page, "Join a room").getByRole("button").click();
     await settle(page);
@@ -111,9 +111,9 @@ test.describe("Casino", () => {
   });
 
   // Each table as the server publishes it to a player, to a visitor and after its settlement.
-  const me = { character_id: "char-1", character_name: "ゆうしゃ", is_spectator: false };
-  const peer = { character_id: "char-2", character_name: "あいて", is_spectator: false };
-  const visitor: Member = { character_id: "char-3", character_name: "きゃく", is_spectator: true, action: "", card: -1 };
+  const me = { character_id: "char-1", character_name: "ゆうしゃ", icon: "job_6_f", is_spectator: false };
+  const peer = { character_id: "char-2", character_name: "あいて", icon: "job_6_f", is_spectator: false };
+  const visitor: Member = { character_id: "char-3", character_name: "きゃく", icon: "job_6_f", is_spectator: true, action: "", card: -1 };
   const hidden = { card: -1, card_display: "？" };
   const games: {
     game: Game;
@@ -264,8 +264,9 @@ test.describe("Casino", () => {
       test(`${game} for eight fits the screen at ${width}×${height}`, async ({ page }) => {
         await page.setViewportSize({ width, height });
         const moves = game === "doppel" ? ["★", "●", "◆", "♪", "■", "▲", "†", "▼"] : actions.map(([value]) => value);
-        const full = [playing[0]!, ...Array.from({ length: 7 }, (_, n): Member => ({ character_id: `p-${n}`, character_name: n ? `まほうつかい${n}` : "WWWWWWWW", is_spectator: false, action: game === "indian" ? "showdown" : "hidden", ...hidden })), visitor];
+        const full = [playing[0]!, ...Array.from({ length: 7 }, (_, n): Member => ({ character_id: `p-${n}`, character_name: n ? `まほうつかい${n}` : "WWWWWWWW", icon: "job_6_f", is_spectator: false, action: game === "indian" ? "showdown" : "hidden", ...hidden })), visitor];
         const context = table(game, full, { actions: moves }, 2, [move(moves), say]);
+        context.scene.bgimg = "bg_casino";
         context.scene.title = "ながいなまえのたく レート5000枚（現在20000枚、上限25000枚）";
         context.scene.place_log = Array.from({ length: 20 }, (_, i) => ({ occurred_at: "2026-12-16T00:00:00Z", speaker_kind: "character" as const, name: "WWWWWWWW", color: "", text: `＠つづける ${i}`, private: false }));
         await play(page, context);
