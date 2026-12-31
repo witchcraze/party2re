@@ -12,6 +12,7 @@ Rules for everyone who changes this repository, agents and people alike. The tes
 
 ## Issues and pull requests
 
+- Follow the [kickoff](.agents/skills/kickoff/SKILL.md) steps to work on an Issue, and the [issue-create](.agents/skills/issue-create/SKILL.md) steps to file one.
 - Substantial work has an Issue. Search the open ones first, and use the templates in `.github/`.
 - Title: `[<Type>] <Domain>: <what>`. Give one size label: `size/small` follows a known pattern, `size/medium` spans several cases, `size/large` has an open design or a wide effect.
 - One Issue is one goal that can be reviewed by itself. A PR may close several related ones: say why, and write `Closes #<number>` for each.
