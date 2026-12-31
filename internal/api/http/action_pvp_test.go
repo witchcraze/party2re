@@ -6,7 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"slices"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -794,7 +794,7 @@ func TestPvPLeaveRecoveryPlaceLog(t *testing.T) {
 			if !tc.recoverByOwn {
 				want = append([]PlaceLogEntry{{SpeakerKind: "character", Name: "Peer", Color: "#33CCFF", Text: "＠ぱーてぃー>レッド レッドパーティーに加わりました。"}}, want...)
 			}
-			if !slices.Equal(got, want) {
+			if !reflect.DeepEqual(got, want) {
 				t.Fatalf("scene.place_log = %+v, want %+v", got, want)
 			}
 			// Further retries add nothing.
@@ -945,7 +945,7 @@ func TestPvPKickRecoveryPlaceLog(t *testing.T) {
 			if tc.recovery == "team" {
 				wantRoom = append([]PlaceLogEntry{{SpeakerKind: "character", Name: "Other", Color: "#33FF33", Text: "＠ぱーてぃー>レッド レッドパーティーに加わりました。"}}, wantRoom...)
 			}
-			if !slices.Equal(gotRoom, wantRoom) {
+			if !reflect.DeepEqual(gotRoom, wantRoom) {
 				t.Fatalf("waiting room place_log = %+v, want %+v", gotRoom, wantRoom)
 			}
 

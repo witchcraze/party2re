@@ -163,7 +163,7 @@ test("text, borders and gauges contrast with every ground", async ({ page }) => 
     const pairs = [
       // A pressed button, one that is ready to send and one that cannot be undone.
       ...["line", "accent", "bad", "ink"].map((fill) => ["ground", fill, 4.5] as const),
-      ...["ink-strong", "ink", "ink-soft", "accent", "link", "whisper", "bad"].flatMap((text) => grounds.map((ground) => [text, ground, 4.5] as const)),
+      ...["ink-strong", "ink", "ink-soft", "accent", "link", "whisper", "bad", "recovery", "ailment", "boost", "reward"].flatMap((text) => grounds.map((ground) => [text, ground, 4.5] as const)),
       ...["main", "main-hover"].map((fill) => ["ink-strong", fill, 4.5] as const),
       ["wait", "band", 4.5] as const,
       ...grounds.map((ground) => ["line", ground, 3] as const),
@@ -195,6 +195,46 @@ test("the kinds of log lines differ without colour, and the newest stand out", a
   await expect(page.locator("#place-log .fresh")).toHaveText([/newer/]);
   const [text, time] = await lines.last().evaluate((node) => [node, node.querySelector("time")!].map((part) => parseFloat(getComputedStyle(part).fontSize)));
   expect(time).toBeLessThan(text!);
+});
+
+const told = [
+  { kind: "plain" as const, text: "＠こうげき>@スライム " },
+  { kind: "damage" as const, text: "@スライムに12のダメージ！" },
+  { kind: "ailment" as const, text: "@スライムは毒にかかった！" },
+  { kind: "recovery" as const, text: "まほこのＨＰが3戻った！" },
+  { kind: "boost" as const, text: "まほこの攻撃力が4上がった！" },
+  { kind: "reward" as const, text: "まほこは経験値5を得た。" },
+];
+const whole = told.map((part) => part.text).join("");
+
+test("what a battle's line tells differs without colour, and speech worded alike does not", async ({ page }) => {
+  const place_log = [spoken(1, { text: whole, parts: [] }), spoken(2, { text: whole, parts: told })];
+  await play(page, town({ scene: { place_log } }));
+  const [fought, said] = [page.locator("#place-log li").first(), page.locator("#place-log li").last()];
+  const looks = await fought.locator("bdi span").evaluateAll((all) => all.map((node) => [getComputedStyle(node, "::before").content, getComputedStyle(node).color]));
+  expect(looks).toHaveLength(5);
+  for (const i of [0, 1]) expect(new Set(looks.map((look) => look[i])).size).toBe(5);
+  for (const [sign] of looks) expect(sign).toMatch(/^"." \/ ""$/); // drawn, not read out
+  await expect(said.locator("span")).toHaveCount(0);
+  for (const line of [fought, said]) await expect(line).toContainText(`まほこ: ${whole}`);
+});
+
+test("a new battle line is added whole, so it is read out once", async ({ page }) => {
+  const refresh = offer("presence_refresh", "更新");
+  const before = [spoken(2, {})];
+  const next = town({ scene: { place_log: [spoken(1, { text: whole, parts: told }), ...before] }, available_actions: [refresh] });
+  await play(page, town({ scene: { place_log: before }, available_actions: [refresh] }), { "POST /api/v1/characters/char-1/actions": { status: 200, json: { success: true, action: "presence_refresh", result: {}, context: next } } });
+  await page.locator("#place-log").evaluate((list) => {
+    const added: string[] = [];
+    Object.assign(window, { added });
+    new MutationObserver((all) => all.forEach((one) => one.addedNodes.forEach((node) => added.push(node.nodeName)))).observe(list, { childList: true, subtree: true });
+  });
+  await page.locator("#play-reload").click();
+  await expect(page.locator("#place-log li")).toHaveCount(2);
+  expect(await page.evaluate(() => (window as unknown as { added: string[] }).added)).toEqual(["LI"]);
+  await expect(page.locator("#log-view")).toHaveAttribute("aria-live", "polite");
+  // One item whose words run on, without the marks.
+  await expect(page.locator("#place-log")).toMatchAriaSnapshot(`- listitem: /${whole.replace(/[＠>@]/g, ".")}/`);
 });
 
 test("a log line of today shows its time, an older one its date too", async ({ page }) => {

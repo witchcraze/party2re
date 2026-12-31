@@ -24,6 +24,8 @@ type PlaceLogEntry struct {
 	Color       string    `json:"color"`
 	Text        string    `json:"text"`
 	Private     bool      `json:"private"`
+	// Parts split Text by kind of event where a run's log knows them.
+	Parts []PlaceLogPart `json:"parts,omitempty"`
 }
 
 // WithPlaceLog configures the shared place log observed by facility scenes.

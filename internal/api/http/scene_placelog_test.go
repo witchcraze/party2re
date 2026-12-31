@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -79,7 +80,7 @@ func TestFacilitySceneObservesPlaceLog(t *testing.T) {
 		{OccurredAt: at, SpeakerKind: "npc", Name: "@タクシード", Color: "#FF69B4", Text: "100 Gを確かに承りました。"},
 		{OccurredAt: at, SpeakerKind: "character", Name: "B", Color: "#fff", Text: "secret", Private: true},
 	}
-	if status != 200 || len(observation.Scene.PlaceLog) != 2 || observation.Scene.PlaceLog[0] != want[0] || observation.Scene.PlaceLog[1] != want[1] {
+	if status != 200 || !reflect.DeepEqual(observation.Scene.PlaceLog, want) {
 		t.Fatalf("place_log = %d %+v", status, observation.Scene.PlaceLog)
 	}
 	if len(log.places) != 1 || log.places[0] != (placelog.Place{Kind: placelog.KindFacility, ID: "bank"}) || log.viewer != "hero" || store.writes != 0 {

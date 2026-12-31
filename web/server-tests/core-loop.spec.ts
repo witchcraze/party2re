@@ -91,7 +91,7 @@ test("a new player registers, shops, fights a solo Adventure either way and logs
   await ready(page);
   for (;;) {
     const attacks = await page.getByRole("group", { name: "Act" }).getByRole("button", { name: "こうげき", exact: true }).count();
-    const foes = await page.locator("#foes .who[data-kind=foe] > bdi").allTextContents();
+    const foes = await page.locator("#foes .who[data-kind=foe] bdi").allTextContents();
     if (rounds > 0 && !(attacks && foes.length)) break;
     expect(rounds++, "the first battle should be decided within 40 actions").toBeLessThan(40);
     if (attacks && foes.length) {
@@ -105,6 +105,7 @@ test("a new player registers, shops, fights a solo Adventure either way and logs
     await ready(page);
     await expect(page.locator("#play-status")).toBeEmpty();
   }
+  expect(rounds, "a foe should have been attacked").toBeGreaterThan(1);
 
   await page.getByRole("button", { name: "Flee" }).click();
   await page.getByRole("button", { name: "Run", exact: true }).click();

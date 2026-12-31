@@ -22,6 +22,10 @@
     --link: #9db8ff;
     --whisper: #d0b3ff;
     --bad: #ff9c9c;
+    --recovery: #8fe89a; /* what a battle's log tells */
+    --ailment: #f0a0e0;
+    --boost: #8fd4ff;
+    --reward: #f0c48a;
     --hp: #ff7a7a;
     --mp: #6fb6ff;
     --wait: #4ff0f0;
@@ -862,6 +866,47 @@
   .whisper {
     border-inline-start: var(--mark-whisper);
     color: var(--whisper);
+  }
+
+  /* What happened shows by a mark, not by colour alone; the words already say it, so the mark is not read out. */
+  .damage {
+    color: var(--bad);
+  }
+
+  .damage::before {
+    content: "★" / "";
+  }
+
+  .recovery {
+    color: var(--recovery);
+  }
+
+  .recovery::before {
+    content: "＋" / "";
+  }
+
+  .ailment {
+    color: var(--ailment);
+  }
+
+  .ailment::before {
+    content: "▼" / "";
+  }
+
+  .boost {
+    color: var(--boost);
+  }
+
+  .boost::before {
+    content: "▲" / "";
+  }
+
+  .reward {
+    color: var(--reward);
+  }
+
+  .reward::before {
+    content: "◆" / "";
   }
 
   .fresh {

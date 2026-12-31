@@ -51,7 +51,7 @@ var narrationPending = map[string]string{
 // partial (place-log.md#quest-rooms): every exported Apply* method in
 // internal/core/battle records narration itself or is listed above, and every
 // narration kind there and in internal/dungeon has an HTTP template or
-// rendering case.
+// rendering case, and a place in runPartKind.
 func TestBattleEffectsNarrate(t *testing.T) {
 	root, err := filepath.Abs("../..")
 	if err != nil {
@@ -138,7 +138,25 @@ func TestBattleEffectsNarrate(t *testing.T) {
 			return true
 		})
 	}
+	parts, err := parser.ParseFile(fset, filepath.Join(root, "internal/api/http/scene_run_log_parts.go"), nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sorted := map[string]bool{}
+	ast.Inspect(parts, func(n ast.Node) bool {
+		if c, ok := n.(*ast.CaseClause); ok {
+			for _, e := range c.List {
+				if s, ok := e.(*ast.SelectorExpr); ok {
+					sorted[s.Sel.Name] = true
+				}
+			}
+		}
+		return true
+	})
 	for kind := range kinds {
+		if !sorted[kind] {
+			problems = append(problems, kind+" is not listed in runPartKind")
+		}
 		if !rendered[kind] {
 			problems = append(problems, kind+" has no template or case in internal/api/http/scene_run_narration*.go")
 		}
