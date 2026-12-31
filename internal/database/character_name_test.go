@@ -1,10 +1,7 @@
 package database
 
 import (
-	"context"
 	"errors"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -30,74 +27,39 @@ func TestCharacterNameError(t *testing.T) {
 	}
 }
 
-func TestCharacterNameMigration(t *testing.T) {
-	if os.Getenv("PARTY2_DB_DSN") == "" {
-		t.Skip("PARTY2_DB_DSN is not configured")
-	}
-	source, err := os.ReadFile(filepath.Join("..", "..", "migrations", "110_character_name_uniqueness.sql"))
+// The original compares names as bytes and stores only m or f.
+func TestCharacterColumnsCompareExactly(t *testing.T) {
+	db := OpenTestDB(t)
+	ctx := t.Context()
+	first, err := CreateTestCharacter(ctx, db, "Exact one")
 	if err != nil {
 		t.Fatal(err)
 	}
-	// DELIMITER is a CLI directive; execute the same statements through the driver.
-	sql := strings.ReplaceAll(strings.ReplaceAll(string(source), "DELIMITER //", ""), "DELIMITER ;", "")
-	for _, duplicate := range []bool{false, true} {
-		t.Run(map[bool]string{false: "clean_and_repeat", true: "duplicates_retained"}[duplicate], func(t *testing.T) {
-			db := OpenTestDB(t)
-			db.SetMaxOpenConns(1)
-			ctx := context.Background()
-			for _, statement := range []string{
-				"CREATE TEMPORARY TABLE characters (id CHAR(32) PRIMARY KEY, name VARCHAR(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL, INDEX idx_characters_name (name))",
-				"CREATE TEMPORARY TABLE schema_migrations (version VARCHAR(255) PRIMARY KEY)",
-				"INSERT INTO characters VALUES ('one','Hero'),('two','hero'),('three','Héro')",
-			} {
-				if _, err := db.ExecContext(ctx, statement); err != nil {
-					t.Fatal(err)
-				}
-			}
-			if duplicate {
-				if _, err := db.ExecContext(ctx, "INSERT INTO characters VALUES ('duplicate','Hero')"); err != nil {
-					t.Fatal(err)
-				}
-			}
-			for repeat := 0; repeat < 2; repeat++ {
-				var migrationErr error
-				for _, statement := range strings.Split(sql, "//") {
-					if strings.TrimSpace(statement) == "" {
-						continue
-					}
-					if _, migrationErr = db.ExecContext(ctx, statement); migrationErr != nil {
-						break
-					}
-				}
-				if duplicate {
-					if migrationErr == nil || !strings.Contains(migrationErr.Error(), "resolve the listed character IDs") {
-						t.Fatalf("missing actionable duplicate preflight: %v", migrationErr)
-					}
-				} else if migrationErr != nil {
-					t.Fatal(migrationErr)
-				}
-			}
-			var count int
-			if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM characters").Scan(&count); err != nil {
-				t.Fatal(err)
-			}
-			want := 3
-			if duplicate {
-				want = 4
-			}
-			if count != want {
-				t.Fatalf("migration modified existing characters: count=%d, want %d", count, want)
-			}
-			var applied int
-			if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM schema_migrations").Scan(&applied); err != nil || applied != map[bool]int{false: 1, true: 0}[duplicate] {
-				t.Fatalf("migration history=%d err=%v", applied, err)
-			}
-			_, err = db.ExecContext(ctx, "INSERT INTO characters VALUES ('retry','Hero')")
-			if duplicate && err != nil {
-				t.Fatalf("preflight unexpectedly changed the original nonunique schema: %v", err)
-			} else if !duplicate && !errors.Is(characterNameError(err), character.ErrNameAlreadyTaken) {
-				t.Fatalf("unique constraint did not reject exact duplicate: %v", err)
-			}
-		})
+	second, err := CreateTestCharacter(ctx, db, "Exact two")
+	if err != nil {
+		t.Fatal(err)
+	}
+	RegisterCharacterCleanup(t, db, first, second)
+	set := func(column, value string) error {
+		_, err := db.ExecContext(ctx, "UPDATE characters SET "+column+" = ? WHERE id = ?", value, second.ID)
+		return err
+	}
+	for _, name := range []string{strings.ToUpper(first.Name), first.Name + " "} {
+		if err := set("name", name); err != nil {
+			t.Errorf("name %q beside %q: %v", name, first.Name, err)
+		}
+	}
+	if err := set("name", first.Name); !errors.Is(characterNameError(err), character.ErrNameAlreadyTaken) {
+		t.Errorf("the same name = %v, want taken", err)
+	}
+	for _, gender := range []string{"m", "f"} {
+		if err := set("gender", gender); err != nil {
+			t.Errorf("gender %q: %v", gender, err)
+		}
+	}
+	for _, gender := range []string{"M", "f ", "male", ""} {
+		if err := set("gender", gender); err == nil || !strings.Contains(err.Error(), "chk_characters_gender") {
+			t.Errorf("gender %q = %v, want it refused", gender, err)
+		}
 	}
 }

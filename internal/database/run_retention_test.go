@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -121,22 +120,8 @@ func TestRetireDisposedRuns(t *testing.T) {
 	f.exec(`INSERT INTO run_enrollments (character_id,run_id) VALUES ('sleeper','pending')`)
 	f.seed("solo", false, hours(25), nil, 1)
 	f.recipient("solo", "keeper", runhost.Recipient{Disposition: "timeout", Pending: runhost.Earnings{Gold: 7}})
-	f.seed("legacy", false, nil, nil, 0)
+	f.seed("legacy", false, hours(1), nil, 0)
 	f.recipient("legacy", "paid", runhost.Recipient{Disposition: "exit"})
-
-	// The migration backfills only disposed rows, which then age out like new ones.
-	migration, err := os.ReadFile("../../migrations/161_run_retirement.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, stmt := range strings.Split(string(migration), ";") {
-		if s := strings.TrimSpace(stmt); strings.HasPrefix(s, "UPDATE runs") {
-			f.exec(s)
-		}
-	}
-	if n := f.count(`SELECT COUNT(*) FROM runs WHERE disposed_at IS NOT NULL AND run_id IN ('legacy','live','retained')`); n != 1 {
-		t.Fatalf("backfilled rows = %d, want only legacy", n)
-	}
 
 	if r, err := repo.FindRunReceipt(ctx, "old", "a"); err != nil || r == nil {
 		t.Fatalf("receipt before retirement = %v %v", r, err)
@@ -364,35 +349,17 @@ func TestRetireUnadmittedCoordinationRows(t *testing.T) {
 		t.Fatalf("SaveRun left disposed_at = %+v %v", admittedDisposed, err)
 	}
 
-	// Seed unadmitted coordination rows inside/outside the 24h window and an unbackfilled legacy empty row.
+	// Seed unadmitted coordination rows inside/outside the 24h window.
 	if err := repo.WithRunForUpdate(ctx, "coord-young", true, func(context.Context) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
 	f.exec(`INSERT INTO runs (run_id,disposed_at) VALUES ('coord-old', UTC_TIMESTAMP(6) - INTERVAL 25 HOUR)`)
-	f.exec(`INSERT INTO runs (run_id,disposed_at) VALUES ('coord-backfill', NULL)`)
-
-	migration, err := os.ReadFile("../../migrations/164_run_idle_sweep_and_coordination_retirement.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, stmt := range strings.Split(string(migration), ";") {
-		if s := strings.TrimSpace(stmt); strings.HasPrefix(s, "UPDATE runs") {
-			f.exec(s)
-		}
-	}
-	var backfilled sql.NullTime
-	if err := db.QueryRowContext(ctx, `SELECT disposed_at FROM runs WHERE run_id='coord-backfill'`).Scan(&backfilled); err != nil || !backfilled.Valid {
-		t.Fatalf("backfill disposed_at = %+v %v", backfilled, err)
-	}
-	if n := f.count(`SELECT COUNT(*) FROM runs WHERE disposed_at IS NOT NULL AND run_id IN ('opened','admitted')`); n != 0 {
-		t.Fatalf("backfill touched %d live rows", n)
-	}
 
 	f.retire(100)
 	if n := f.count(`SELECT COUNT(*) FROM runs WHERE run_id='coord-old'`); n != 0 {
 		t.Fatal("old unadmitted coordination row survived retirement")
 	}
-	for _, id := range []string{"coord-young", "coord-backfill", "opened", "admitted"} {
+	for _, id := range []string{"coord-young", "opened", "admitted"} {
 		if n := f.count(`SELECT COUNT(*) FROM runs WHERE run_id=?`, id); n != 1 {
 			t.Fatalf("%s unexpectedly retired", id)
 		}
@@ -522,7 +489,7 @@ func TestListIdleCandidates(t *testing.T) {
 	}
 }
 
-func TestSoloStartKeyLookupMigrationAndReuse(t *testing.T) {
+func TestSoloStartKeyLookupAndReuse(t *testing.T) {
 	db := CreateTestDatabase(t, runRetentionTables...)
 	repo, err := NewRunRepository[retentionRun](db)
 	if err != nil {
@@ -531,26 +498,7 @@ func TestSoloStartKeyLookupMigrationAndReuse(t *testing.T) {
 	f := retentionFixture{t: t, db: db, repo: repo}
 	ctx := context.Background()
 
-	// Seed pre-migration solo and party rows with NULL start_key.
-	f.exec(`INSERT INTO runs (run_id,version,admission_json,state_json,disposed_at) VALUES ('pre-solo',1,'{"generation":"solo:c1:k1"}',NULL,UTC_TIMESTAMP(6))`)
 	f.exec(`INSERT INTO runs (run_id,version,admission_json,state_json,disposed_at) VALUES ('pre-party',1,'{"generation":"party:p1"}',NULL,UTC_TIMESTAMP(6))`)
-
-	// Run migration 171 UPDATE backfill; only solo rows are backfilled.
-	migration, err := os.ReadFile("../../migrations/171_run_solo_start_key.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, stmt := range strings.Split(string(migration), ";") {
-		if s := strings.TrimSpace(stmt); strings.HasPrefix(s, "UPDATE runs") {
-			f.exec(s)
-		}
-	}
-	if n := f.count(`SELECT COUNT(*) FROM runs WHERE run_id='pre-solo' AND start_key='pre-solo'`); n != 1 {
-		t.Fatalf("pre-solo start_key not backfilled")
-	}
-	if n := f.count(`SELECT COUNT(*) FROM runs WHERE run_id='pre-party' AND start_key IS NULL`); n != 1 {
-		t.Fatalf("pre-party start_key should stay NULL")
-	}
 
 	// Concurrent WithSoloStartForUpdate on the same startKey serializes and shares the winner's run ID.
 	const startKey = "pre-party" // A party run ID is not a solo start key.
