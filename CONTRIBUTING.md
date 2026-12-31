@@ -1,38 +1,26 @@
-# コントリビューションガイド
+# 開発に参加する
 
-Party2 Re へのコントリビューションを歓迎します。Issue・PR は日本語・英語のどちらで書いても構いません。
+Issue と PR を歓迎します。日本語でも英語でも構いません。
 
-> **English summary**: Read the documents listed below before you start, and always use the Issue and PR templates. Development rules assume AI coding agents and bind humans equally. Contributions are accepted under the project's MIT License. Do not copy original Party2 source code or assets. Issues and PRs may be written in Japanese or English.
+> **In English**: Read [AGENTS.md](AGENTS.md) and [Development](docs/development/README.md), then use the Issue and PR templates. Contributions are accepted under the MIT License. Never copy code, text, images or sound from the original game. Issues and PRs may be in English.
 
-## はじめに読むドキュメント
+## 始める前に
 
-作業を始める前に、人間も AI エージェントも次の順に読んでください。
+1. [AGENTS.md](AGENTS.md): 開発の規則。人にもAIエージェントにも同じ規則です。
+2. [開発の手順](docs/development/README.md): 環境の作り方、テスト、依存の足し方。
 
-1. [`AGENTS.md`](AGENTS.md) — 開発の規則
-2. [`docs/README.md`](docs/README.md) — どの情報がどのドキュメントにあるか
-3. [`docs/development/README.md`](docs/development/README.md) — 環境の作り方とテスト
+必要になった時に読むもの:
 
-## テンプレートは必須です
+- [構造の理由](docs/architecture.md)
+- [文章と画面の決まり](docs/style.md)
+- [リリースの手順](docs/development/releases.md)
 
-- Issue は必ず [`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE/) のテンプレートで作成してください。
-- PR は必ず [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md) を使い、確かめたことと、確かめていないことを書いてください。
+## Issue と PR
 
-Issue・PR の進め方は [`AGENTS.md`](AGENTS.md#issues-and-pull-requests) にあります。
+[Issue](.github/ISSUE_TEMPLATE/) と [PR](.github/PULL_REQUEST_TEMPLATE.md) のひな型を使ってください。AIの助けを借りたPRも歓迎しますが、内容の責任は出した人が負います。エージェントには [手順書](.agents/skills/) もあります。
 
-## AI エージェントとの開発
-
-開発ルールは AI コーディングエージェントの利用を前提に整備しており、人間のコントリビューターにも同じルールが適用されます。AI の支援を受けた PR も歓迎しますが、内容の責任は提出者が負います。
-
-たとえば AI エージェントに「`AGENTS.md`・`docs/README.md`・`docs/development/README.md` を読んで開発環境を構築して」「テンプレートに沿って Issue（PR）を作成して」と依頼できます。[`.agents/skills/`](.agents/skills/) には、Issueの作成と、着手からPRまでの手順があります。
-
-## 脆弱性の報告
-
-公開のIssueには書かず、[`SECURITY.md`](SECURITY.md) の方法で知らせてください。
+脆弱性は公開のIssueには書かず、[SECURITY.md](SECURITY.md) の方法で知らせてください。
 
 ## ライセンス
 
-コントリビューションは、プロジェクトと同じ [MIT License](LICENSE) の下で提供されるものとします。
-
-## クリーンルーム
-
-オリジナルの Party2 のソースコードやアセットをコピーしないでください。挙動やゲームデザインは参考にしますが、実装は新規に行います（[README](README.md)、[`AGENTS.md`](AGENTS.md#always)）。
+参加した内容は、プロジェクトと同じ [MIT License](LICENSE) で公開されます。
