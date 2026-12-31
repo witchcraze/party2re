@@ -40,14 +40,14 @@ description: Rules for branches, Issues and PRs, related tickets, scope, verific
 ### Working practice
 - Reuse existing implementations and patterns before writing new logic.
 - Prefer dedicated file reading and search tools when the agent provides them. Before running a non-trivial shell command that parses or rewrites code (such as `sed`, `awk` or `perl` one-liners), state its intent in visible output; MUST NOT hide what a command does.
-- Apply the [auth wrapper rules](06-security.md#3-mandatory-auth-helper-and-common-wrapper-anti-bypass-rule) and [legacy dispatch reconciliation](00-migration-constraints.md#4-legacy-cgi-actions-array--subroutine-reconciliation) to affected work.
+- Apply the [auth wrapper rules](06-security.md#3-mandatory-auth-helper-and-common-wrapper-anti-bypass-rule) to affected work.
 - Before committing and opening a PR, re-read the active Issue and every other Issue the PR closes, and verify every acceptance criterion and requirement against code, tests and documents.
 
 ### Scope (1 Issue = 1 PR = 1 Mergeable Unit)
 - **Cohesive Objective:** an Issue is one reviewable, independently verifiable objective. Unrelated objectives MUST NOT be bundled merely for convenience.
 - **Decomposition:** consider splitting for independent objectives, broad impact, independently useful sub-features or separable prerequisites; reassess when investigation finds more work.
 - **Coupled Changes:** cross-layer, schema and refactoring changes MAY stay together when they serve the same acceptance criteria; record the reason in the Issue or PR when decomposition is a concern.
-- **Related and Discovered Issues:** a PR MAY also resolve open Issues on the same code targets, legacy routines or contracts, and defects or missing implementation found during the work, when their specification is resolved and combining them avoids rework, conflicting edits or duplicate verification. Register each discovered defect as an Issue first (de-duplication applies). The PR MUST close each with its own `Closes #<number>` and state why it was combined. MUST NOT combine `status/needs-spec` or `priority: low` Issues, or work that would make the change `size/large`.
+- **Related and Discovered Issues:** a PR MAY also resolve open Issues on the same code targets or contracts, and defects or missing implementation found during the work, when their specification is resolved and combining them avoids rework, conflicting edits or duplicate verification. Register each discovered defect as an Issue first (de-duplication applies). The PR MUST close each with its own `Closes #<number>` and state why it was combined. MUST NOT combine `status/needs-spec` or `priority: low` Issues, or work that would make the change `size/large`.
 - **Capped Files:** a file near a size ceiling or ratchet does not by itself force a split, but ceilings and boundaries MUST still hold.
 
 ## 3. TDD and Verification

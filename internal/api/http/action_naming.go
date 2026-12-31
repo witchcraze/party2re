@@ -12,7 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/playercontext"
 )
 
-// namingNPCName is a clean-room name; the original's belongs to another game (rule 00 §3).
+// namingNPCName is a clean-room name; the original's belongs to another game.
 const namingNPCName = "@命名師"
 
 var (

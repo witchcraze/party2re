@@ -35,4 +35,4 @@ Issue・PR の運用ルールは [開発ワークフロー](.agents/rules/01-dev
 
 ## クリーンルーム
 
-オリジナルの Party2 のソースコードやアセットをコピーしないでください。挙動やゲームデザインは参考にしますが、実装は新規に行います（[README](README.md)、[移行時の制約](.agents/rules/00-migration-constraints.md)）。
+オリジナルの Party2 のソースコードやアセットをコピーしないでください。挙動やゲームデザインは参考にしますが、実装は新規に行います（[README](README.md)、[`AGENTS.md`](AGENTS.md#always)）。

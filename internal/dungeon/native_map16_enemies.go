@@ -7,7 +7,7 @@ var (
 	nm16SpringCrystal = nativeMonster("nm16-crystal-rock-spring")
 
 	// nm16MainPool is _data.cgi's @monsters with @appears. Distinctive names are
-	// replaced with the shared catalog's replacements (rule 00 §3); its boss is
+	// replaced with the shared catalog's replacements; its boss is
 	// never used.
 	nm16MainPool = nativePool("nm16-main")
 	// nm16SpringPool is __data.cgi's @monsters with @appears, used on _1.

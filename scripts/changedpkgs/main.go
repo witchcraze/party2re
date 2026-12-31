@@ -26,7 +26,7 @@ const fullSuite = "./..."
 // scannedRoots are top-level directories outside any package whose files only
 // matter to code naming them in a string literal. Other non-package paths, such
 // as go.mod or compose.yaml, select the full suite.
-var scannedRoots = []string{".agents", ".arch", ".github", ".githooks", "assets", "docs"}
+var scannedRoots = []string{".agents", ".github", ".githooks", "assets", "docs"}
 
 // selectionLogic lists paths that define this selection, whose impact it cannot judge.
 var selectionLogic = []string{"scripts/changedpkgs/", "scripts/check_changed.sh"}

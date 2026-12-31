@@ -6,7 +6,7 @@ import "maps"
 const NativeMap12ID = "native-map-12"
 
 // map/12/1.cgi repeats map11's layout, regular enemies and H tables; only the
-// bosses and treasure stages differ. 片翼の天使 is replaced (rule 00 §3).
+// bosses and treasure stages differ. 片翼の天使 is replaced.
 var nm12Bosses = map[byte][]DungeonMonster{
 	'A': nativePool("nm12-boss-a").Bosses, // get_boss_data2
 	'B': nativePool("nm12-boss-b").Bosses, // get_boss_data

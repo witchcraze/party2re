@@ -19,7 +19,7 @@ description: Rules for modeling characters, items, jobs, battle, scheduled actio
 
 ## 3. Core invariants
 Feature modules MUST NOT mutate core fields directly. Use:
-- experience/level: `progression.ApplyExperience*`; MUST NOT add a reincarnation/reset loop absent from the legacy specification;
+- experience/level: `progression.ApplyExperience*`;
 - money/medals: `char.AddMoney`, `DeductMoney`, `AddSmallMedals`, `DeductSmallMedals`, or `economy.TransactionRunner`;
 - job state: `CharacterJob.ChangeTo`, `CharacterJob.Master`;
 - inventory: `Inventory.Add`, `Consume`;

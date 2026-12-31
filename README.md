@@ -42,16 +42,6 @@ Core
 
 詳しい設計方針については [`docs/architecture/`](docs/architecture/) を参照してください。
 
-### アーキテクチャ図・モジュール構成（ガイダンスレイヤー）
-
-システムの全体トポロジー図（Mermaid）および対象モジュールのトランザクション境界・行ロック順序仕様は、以下で確認できます：
-
-- 📖 [**アーキテクチャ・ガイダンスレイヤー仕様書 (`docs/architecture/guidance-layer.md`)**](docs/architecture/guidance-layer.md)
-- 🧭 **モジュール別ガイダンス定義 (AI Agent ナビゲーション)**: [`.arch/modules/`](.arch/modules/)
-
-
-
-
 ## 主なドメイン
 
 現在検討している主なドメインには、以下があります。
@@ -121,7 +111,6 @@ READMEには方針と参照先のみを記載し、詳細な依存関係や配�
 
 - [`AGENTS.md`](AGENTS.md) — AIエージェントを含む開発者向けの基本方針
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — コントリビューションの入口
-- [`docs/migration/feature-inventory.md`](docs/migration/feature-inventory.md) — 再構築時の機能・画像棚卸し記録（固定スナップショット）
 - [`docs/architecture/components.md`](docs/architecture/components.md) — 設計方針とコンポーネントの責務
 - [`docs/architecture/client-agent-api.md`](docs/architecture/client-agent-api.md) — ブラウザとエージェントの共通 API
 - [`docs/architecture/components.md#feature-modules`](docs/architecture/components.md#feature-modules) — Feature Moduleの設計

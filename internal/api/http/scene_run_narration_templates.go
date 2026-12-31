@@ -166,7 +166,7 @@ var runNarrationTemplates = map[corebattle.NarrationKind]string{
 	corebattle.NarrateMPGiven:        "{actor}は{target}へMPを{amount}分け与えた！",
 	corebattle.NarrateFellAsleep:     "{actor}はその場で眠りについた。",
 	corebattle.NarrateBlownKiss:      "{actor}の投げキッスを受け、{target}はしびれて動けなくなった！",
-	// パフパフ takes job-8-entry-3's display label (rule 00 §3).
+	// パフパフ takes job-8-entry-3's display label.
 	corebattle.NarrateLured:          "{actor}の誘惑に気を取られ、{target}は動きを止めた！",
 	corebattle.NarrateDangerousPlay:  "{actor}の危ういいたずらで、{target}は猛毒に侵された！",
 	corebattle.NarrateLaughing:       "{target}は腹を抱えて笑い出した！",

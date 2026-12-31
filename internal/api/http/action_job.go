@@ -202,7 +202,7 @@ func jobActionRejection(err error) (int, ErrorDetail) {
 }
 
 // The legacy temple and its name are franchise-specific; both use generic
-// names (rule 00 §3). The priest's lines are job_change.cgi @words.
+// names. The priest's lines are job_change.cgi @words.
 var jobTempleFacility = facility{
 	title: "転職の神殿",
 	read:  (*Handler).jobTempleSceneData, placeLog: true,

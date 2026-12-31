@@ -5,8 +5,7 @@ keep those additions local. Running the modules in one Go process keeps deployme
 simple while leaving component implementations replaceable. Shared services own
 common work such as combat and scheduling. Features own settlement and use
 explicit calls for mandatory work and [events](cross-domain-primitives.md) for
-optional reactions. The [clean-room rules](../../.agents/rules/00-migration-constraints.md)
-govern use of the original game as a behavioral reference.
+optional reactions.
 
 ## Core Components
 
@@ -121,9 +120,9 @@ runtime plugin framework. Cross-feature work uses an explicit public contract or
 Delayed feature rewards require one atomic claim-and-apply persistence operation.
 Costume owns rented appearance state independently of player-store transactions.
 
-Game rules and legacy action mappings are indexed in [design/README.md](../design/README.md).
-Transport schemas belong to [OpenAPI](../api/openapi.json), SQL definitions to
-[migrations](../../migrations/), and complex transaction navigation to [.arch](../../.arch/).
+Game rules are indexed in [design/README.md](../design/README.md).
+Transport schemas belong to [OpenAPI](../api/openapi.json) and SQL definitions to
+[migrations](../../migrations/).
 These sources replace a manually maintained package/table inventory here.
 
 ---
