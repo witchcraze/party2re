@@ -40,6 +40,8 @@ const line = (...parts: (string | HTMLElement)[]) => {
   node.append(...parts);
   return node;
 };
+/** A link with a line of its own, which is pressed like a button. */
+const lone = (link: HTMLElement) => Object.assign(line(link), { className: "links" });
 const title = (...parts: (string | HTMLElement)[]) => {
   const node = element("h3");
   node.append(...parts);
@@ -306,7 +308,7 @@ function recordLink(page: string, id: string, name: string, label: MessageKey, l
   const link = element("a");
   link.href = `#${page}/${id}`;
   link.append(...recordOf(name, label, language));
-  return line(link);
+  return lone(link);
 }
 
 /** The address that names a character as the referrer of whoever registers from it. */
@@ -338,7 +340,7 @@ const trajectory = reads(
       language,
     ),
     // A card is another document, so it opens beside the page and the in-memory session.
-    ...(["characters", "homes"] as const).map((card) => line(externalLink(t(language, `page.card.${card}`), new URL(`/share/${card}/${encodeURIComponent(id)}`, location.origin)))),
+    ...(["characters", "homes"] as const).map((card) => lone(externalLink(t(language, `page.card.${card}`), new URL(`/share/${card}/${encodeURIComponent(id)}`, location.origin)))),
     referral(id, language),
   ],
 );

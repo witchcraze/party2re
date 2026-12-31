@@ -422,11 +422,15 @@
     color: var(--ink-soft);
   }
 
+  td a,
   th[scope="col"] :is(a, button) {
     display: inline-flex;
     align-items: center;
     min-width: var(--tap);
     min-height: var(--tap);
+  }
+
+  th[scope="col"] :is(a, button) {
     color: inherit;
   }
 
@@ -936,6 +940,10 @@
   .crowd {
     max-height: var(--crowd);
     overflow-y: auto;
+  }
+
+  .crowd a {
+    justify-content: start;
   }
 
   @media (width >= 48rem) {

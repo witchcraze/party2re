@@ -330,7 +330,7 @@ function pressTab(tab: Tab): void {
   if (tab.act) return tab.act();
   show(tab.key);
   if (!replaceable()) return;
-  const action = tab.key === "more" ? undefined : tab.actions[0]; // the rest is no one command
+  const action = tab.key === "more" || tab.key.startsWith("＠") ? undefined : tab.actions[0]; // these are no one command
   const offer = action && commandsHere.find((o) => sources.get(o) === action && !Object.keys(o.fixed).length && o.slots?.({}).length === 1);
   const text = offer ? `＠${offer.names[0]}>` : "";
   pressed = text;
@@ -435,9 +435,12 @@ function renderBox(): void {
   // Whom the command is aimed at is marked where they stand.
   const aimed = read.kind === "ready" ? Object.values(read.params) : [];
   for (const node of document.querySelectorAll<HTMLElement>(".place .fighter.who")) node.setAttribute("aria-pressed", String(aimed.includes(node.dataset.value)));
+  const before = asked?.action;
   asked = read.kind === "form" ? sources.get(read.offer) : undefined;
   const form = asked && tabs.find((tab) => tab.actions.includes(asked!));
   if (form && form.key !== open) show(form.key);
+  const fold = asked && asked.action !== before && forms.get(foldOf(asked))?.node;
+  if (fold instanceof HTMLDetailsElement) fold.open = true;
   byId("commands").classList.toggle("picking", candidates.childElementCount > 0);
   byId("playing").classList.toggle("choosing", read.kind !== "empty" && read.kind !== "speech");
 
@@ -1103,6 +1106,17 @@ function folded(text: string, node: HTMLElement): HTMLDetailsElement {
   return details;
 }
 
+/** What one of several commands under a shared name shows: a form, which does not say what it is for, goes behind its label, the first one opened. */
+function underLabel({ actions: [action], nodes }: Tab, index: number): HTMLElement[] {
+  const [node = drawnControl(action!)!, ...rest] = nodes;
+  if (!(node instanceof HTMLFormElement)) return [node, ...rest];
+  const fold = keep(foldOf(action!), basis(action!), (old) => Object.assign(folded(actionLabel(action!), node), { open: old instanceof HTMLDetailsElement ? old.open : index === 0 }))!;
+  if (!fold.contains(node)) fold.append(node); // it stood alone meanwhile
+  return [fold, ...rest];
+}
+
+const foldOf = (action: Action) => `${action.action} labelled`;
+
 /** Gives a redrawn form what was chosen in the old one, as far as it is still offered. */
 function refill(form: HTMLElement, old: HTMLElement): void {
   for (const { name, value } of old.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[name]")) {
@@ -1253,9 +1267,18 @@ function drawNames(scene: Context["scene"], view: SceneView, actions: Action[], 
       const nodes = drawn(nodesOf(action));
       return nodes.length ? [{ key, text: "", actions: several ? [action, several] : [action], nodes }] : [];
     });
-  // The Japanese names are the ＠ names, unless two commands here share one.
-  const verbs = own.map(({ actions: [action] }) => (language === "ja" && action !== extra && !action!.verb.includes("{") ? action!.verb : ""));
-  own.forEach((tab, i) => (tab.text = verbs[i] && verbs.indexOf(verbs[i]!) === verbs.lastIndexOf(verbs[i]!) ? verbs[i]! : actionLabel(tab.actions[0]!)));
+  // The Japanese names are the ＠ names; commands that share one stand under it together, each by its label.
+  const verbOf = ({ actions: [action] }: Tab) => (language === "ja" && action !== extra && !action!.verb.includes("{") ? action!.verb : "");
+  const named = own.flatMap((tab): Tab[] => {
+    const verb = verbOf(tab);
+    const alike = verb ? own.filter((other) => verbOf(other) === verb) : [tab];
+    if (alike.length === 1) return [{ ...tab, text: verb || actionLabel(tab.actions[0]!) }];
+    if (tab !== alike[0]) return [];
+    const [main = [], ...others] = alike.map(underLabel);
+    // An opened form comes after the other labels, which would be out of sight below it.
+    const nodes = (main[0] instanceof HTMLDetailsElement ? [...others, main] : [main, ...others]).flat();
+    return [{ key: `＠${verb}`, text: verb, actions: alike.flatMap(({ actions }) => actions), nodes }];
+  });
 
   const going = moves.flatMap((id) => find(id) ?? []).filter(isMove);
   const here = scene.subject ? "" : scene.location_id;
@@ -1269,7 +1292,7 @@ function drawNames(scene: Context["scene"], view: SceneView, actions: Action[], 
     return keep(`${action.action} fold`, basis(action), fold) ?? [];
   });
   tabs = [
-    ...own,
+    ...named,
     ...(going.length === 1 && going[0]!.action === "scene_back" ? [{ key: "move", text: actionLabel(going[0]!), actions: going, nodes: [], act: act(going[0]!) }] : move.length ? [{ key: "move", text: (language === "ja" && find("scene_enter")?.verb) || actionLabel(find("scene_enter") ?? going[0]!), actions: going.filter((a) => a.action === "scene_enter"), nodes: move }] : []),
   ];
   const rest = [...drawn(aside.map((action) => drawnControl(action))), ...picking];
@@ -1285,7 +1308,7 @@ function drawNames(scene: Context["scene"], view: SceneView, actions: Action[], 
       ...some.map((tab) => {
         const name = button(tab.text, () => pressTab(tab));
         name.dataset.tab = tab.key;
-        name.classList.toggle("grave", tab.key !== "more" && isGrave(tab.actions[0]));
+        name.classList.toggle("grave", tab.key !== "more" && tab.actions.length > 0 && tab.actions.every(isGrave));
         if (!tab.act) {
           name.setAttribute("aria-pressed", "false");
           name.disabled = false; // opening sends nothing, so it never waits for a reply
@@ -1295,7 +1318,7 @@ function drawNames(scene: Context["scene"], view: SceneView, actions: Action[], 
     );
     return node;
   };
-  names.replaceChildren(markCut(strip(own)), strip(tabs.slice(own.length)));
+  names.replaceChildren(markCut(strip(named)), strip(tabs.slice(named.length)));
   if (focused) names.querySelector<HTMLElement>(`[data-tab="${CSS.escape(focused)}"]`)?.focus();
 }
 
