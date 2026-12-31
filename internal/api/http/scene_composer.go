@@ -210,7 +210,7 @@ func (h *Handler) composeSelectedScene(ctx context.Context, result playercontext
 	scene := &response.Scene
 	scene.LocationID, scene.Kind = n.Destination, "facility"
 	if n.Destination != "town" || unavailable {
-		scene.Bgimg, scene.Speaker = "", nil
+		scene.Bgimg, scene.Dialogue, scene.Speaker = "", "", nil
 	}
 	scene.Support = SceneSupport{Observation: "controls", Actions: []SceneActionSupport{}}
 	if n.Subject != (playercontext.Subject{}) {
@@ -248,8 +248,6 @@ func (h *Handler) composeSelectedScene(ctx context.Context, result playercontext
 		scene.Bgimg = cmp.Or(resolved.presentation.background, facilityLooks[n.Destination].background)
 		if n.Destination == "town" {
 			scene.Kind = "town"
-		} else {
-			scene.Dialogue = "操作を選んでください。"
 		}
 		scene.Data = resolved.data
 		if adapter.facility.read != nil && !adapter.controlsOnly {

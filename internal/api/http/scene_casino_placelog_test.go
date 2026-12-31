@@ -95,7 +95,7 @@ func TestCasinoRoomSpeechWritesAndObservesOnlyItsRoom(t *testing.T) {
 
 	renewed := roomUpdatedAt(t, f, "mine")
 	status, response := navigationGET(t, router)
-	if status != 200 || response.Scene.Kind != "activity" || !slices.Equal(logTexts(response.Scene.PlaceLog), []string{"＠ささやき>peer hi"}) || len(response.Scene.Members) != 0 {
+	if status != 200 || response.Scene.Kind != "activity" || response.Scene.Dialogue != "" || !slices.Equal(logTexts(response.Scene.PlaceLog), []string{"＠ささやき>peer hi"}) || len(response.Scene.Members) != 0 {
 		t.Fatalf("room observation: %d %+v", status, response.Scene)
 	}
 	if !roomUpdatedAt(t, f, "mine").Equal(renewed) {

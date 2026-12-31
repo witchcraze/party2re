@@ -61,7 +61,7 @@ func TestBankSceneOwnedStateAndSharedNavigation(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if status != 200 || observation.Scene.Kind != "facility" || observation.Scene.LocationID != "bank" || observation.Scene.Support.Observation != "details" || data.Parent != "town" || !reflect.DeepEqual(data.State, want) {
+			if status != 200 || observation.Scene.Kind != "facility" || observation.Scene.Dialogue != "" || observation.Scene.LocationID != "bank" || observation.Scene.Support.Observation != "details" || data.Parent != "town" || !reflect.DeepEqual(data.State, want) {
 				t.Fatalf("Bank projection: %d %+v / %+v", status, observation, want)
 			}
 			for _, action := range []string{"bank_deposit", "bank_withdraw", "scene_back"} {

@@ -38,7 +38,7 @@ func TestSelectedScenesAndChoices(t *testing.T) {
 	}
 	available = false
 	status, missing := navigationGET(t, router)
-	if status != 200 || missing.Scene.Kind != "selection_unavailable" || store.writes != 0 {
+	if status != 200 || missing.Scene.Kind != "selection_unavailable" || missing.Scene.Dialogue != "戻って対象を選び直してください。" || store.writes != 0 {
 		t.Fatalf("missing: %d %+v", status, missing.Scene)
 	}
 	readErr = errors.New("required read failed")
