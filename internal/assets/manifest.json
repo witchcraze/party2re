@@ -842,6 +842,21 @@
       "name": "Divine disguise",
       "display": "person"
     },
+    "chr_060": {
+      "kind": "character",
+      "name": "Casino hostess",
+      "display": "person"
+    },
+    "chr_061": {
+      "kind": "character",
+      "name": "Name giver",
+      "display": "person"
+    },
+    "chr_062": {
+      "kind": "character",
+      "name": "Shrine maiden",
+      "display": "person"
+    },
     "chr_098": {
       "kind": "character",
       "name": "Unknown character",

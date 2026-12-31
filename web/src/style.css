@@ -47,6 +47,12 @@
     --form-width: 24rem;
     --command-width: 10rem;
     --card-width: 13rem;
+    --person: 2.5rem; /* the sizes of images, wider from 64rem */
+    --medium: 3.75rem;
+    --large: 5rem;
+    --item: 2rem;
+    --mark-size: 1rem;
+    --stage: 18dvh; /* enough of a place's background to know it */
     --crowd: 20rem; /* the players online, before their list scrolls */
     --page-width: 60rem;
     --play-width: 80rem;
@@ -76,6 +82,15 @@
     --chosen: inset 0 -0.1875rem var(--accent);
     --focus: 3px solid var(--accent);
     --focus-gap: 2px;
+  }
+
+  @media (width >= 64rem) {
+    :root {
+      --person: 3rem;
+      --medium: 4.5rem;
+      --large: 6rem;
+      --stage: 26dvh; /* a wide place would show only a strip */
+    }
   }
 }
 
@@ -521,6 +536,7 @@
   .fighter {
     display: grid;
     align-content: start;
+    background: var(--panel);
     width: 100%;
     height: 100%;
     padding: var(--s1);
@@ -530,22 +546,97 @@
     text-decoration: none;
   }
 
-  .fighter.who > bdi {
+  .fighter.who bdi {
     text-decoration: underline dotted;
   }
 
-  .fighter > meter {
+  .fighter meter {
     width: 100%;
     margin: var(--s1) 0;
   }
 
   td.number,
-  .fighter > span {
+  .fighter span {
     color: var(--ink-strong);
   }
 
-  .fallen {
+  .fallen,
+  .fallen > .plate {
     border-style: dashed;
+  }
+
+  /* Words never lie on a picture: they stand on their own ground above it, and everyone's feet on one line. */
+  .plate {
+    display: grid;
+    align-content: start;
+    min-width: 0;
+    padding: var(--s1);
+    border: var(--edge-soft);
+    background: var(--panel);
+  }
+
+  .fighter:has(> .plate) {
+    grid-template-rows: auto 1fr;
+    align-content: stretch;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .figure,
+  .figure > .who {
+    display: grid;
+    justify-items: center;
+  }
+
+  .figure > .who {
+    padding: 0;
+    font-size: var(--text-small);
+    text-align: center;
+  }
+
+  .figure bdi {
+    padding: 0 var(--s1);
+    background: var(--panel);
+  }
+
+  /* The space stays the same before, without and after its image. */
+  .art {
+    display: block;
+    flex: none;
+    width: var(--size);
+    max-width: 100%;
+    height: var(--size);
+    --size: var(--person);
+  }
+
+  .art.medium {
+    --size: var(--medium);
+  }
+
+  .art.large {
+    --size: var(--large);
+  }
+
+  .art.item {
+    --size: var(--item);
+  }
+
+  .art.mark {
+    --size: var(--mark-size);
+  }
+
+  .art > img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: bottom;
+  }
+
+  :is(.fighter, .who) > .art {
+    align-self: end;
+    justify-self: center;
   }
 
   .fighter > .card {
@@ -1013,6 +1104,43 @@
     max-height: 45dvh;
   }
 
+  .stage {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-flow: row-reverse wrap; /* foes face left, so they stand on the right */
+    align-items: end;
+    align-content: end;
+    gap: var(--s1);
+    margin-inline: calc(-1 * var(--s3));
+    padding-inline: var(--s3);
+  }
+
+  /* A few of each side share one row; more take a row each. */
+  .stage > ul {
+    flex: 1 1 100%;
+  }
+
+  .stage > .fighters:not(:has(> :nth-child(3))) {
+    flex-basis: calc(2 * var(--fighter-least));
+  }
+
+  .stage:has(> .backdrop) {
+    min-height: var(--stage);
+    padding-block: var(--s1);
+  }
+
+  /* Most is cut from the top, as the ground lies in the lower part. */
+  .backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 80%;
+  }
+
   .standing {
     display: contents;
     font-size: var(--text-small);
@@ -1428,6 +1556,14 @@
   }
 
   @media (width >= 64rem) {
+    .place {
+      max-height: 40dvh;
+    }
+
+    .stage > .fighters:not(:has(> :nth-child(4))) {
+      flex-basis: calc(2 * var(--fighter-width));
+    }
+
     .play,
     .play.detailed {
       grid-template-columns: minmax(0, 1fr) var(--panel-wide);

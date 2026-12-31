@@ -15,6 +15,8 @@ type RoomObservation struct {
 	RoundLimit int    `json:"round_limit"`
 	Floor      int    `json:"floor"`
 	FloorName  string `json:"floor_name"`
+	// Background is an asset ID.
+	Background string `json:"-"`
 	// Map is nil when the saved layout cannot be projected.
 	Map *MapView `json:"map"`
 	// ChannelTarget is shared by every member, as the legacy party log was.
@@ -27,8 +29,14 @@ type RoomObservation struct {
 func (room mapRoom) observe(r *Run, actor string) any {
 	obs := RoomObservation{DungeonID: r.Admission.StageID, Round: r.Round, RoundLimit: r.RoundLimit}
 	d, floor, err := room.s.floor(r)
+	obs.Background = d.Background()
 	if err != nil {
 		return obs
+	}
+	if floor.background != nil {
+		if id, err := floor.background(r); err == nil && id != "" {
+			obs.Background = id
+		}
 	}
 	obs.Floor, obs.FloorName = floor.floorNumber(), d.floorName(floor)
 	var b mapBonus

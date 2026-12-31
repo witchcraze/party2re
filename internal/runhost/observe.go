@@ -135,8 +135,8 @@ type Observation struct {
 
 // ObservedBox hides an unopened box's content.
 type ObservedBox struct {
-	ID, Name, OpenedBy, ItemName string
-	Defeated                     bool
+	ID, Name, Icon, OpenedBy, ItemName string
+	Defeated                           bool
 }
 
 // ObserveRun reads actor's run without a lock and without changing it.
@@ -219,7 +219,7 @@ func observedActors(r *State) []ObservedActor {
 func observedBoxes(r *State) []ObservedBox {
 	var boxes []ObservedBox
 	for _, b := range r.Boxes {
-		box := ObservedBox{ID: b.ID, Name: b.Name, OpenedBy: b.OpenedBy, Defeated: b.Defeated}
+		box := ObservedBox{ID: b.ID, Name: b.Name, Icon: b.combatActor().Icon, OpenedBy: b.OpenedBy, Defeated: b.Defeated}
 		if b.OpenedBy != "" {
 			box.ItemName = b.ItemName
 		}

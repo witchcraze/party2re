@@ -96,8 +96,8 @@ test.describe("Guilds, contest and stores", () => {
   const capture = (title: string): Schemas["ScreenshotCapture"] => ({
     title,
     members: [
-      { kind: "character", name: markup, color: "red;background:url(javascript:1)", icon_url: "javascript:window.pwned=1", aura_effect: 0 },
-      { kind: "character", name: "モデル", color: "#ff0000", icon_url: "https://i.imgur.com/AbCdE12.gif", aura_effect: 0 },
+      { kind: "character", name: markup, color: "red;background:url(javascript:1)", icon: "", icon_url: "javascript:window.pwned=1", aura_effect: 0 },
+      { kind: "character", name: "モデル", color: "#ff0000", icon: "", icon_url: "https://i.imgur.com/AbCdE12.gif", aura_effect: 0 },
     ],
     logs: [{ occurred_at: at, speaker_kind: "character", name: markup, color: "#ff0000", text: markup }],
   });

@@ -9,7 +9,7 @@ test.describe("Battle screen", () => {
 
   const text = { type: "string" };
   const enumOf = (...values: string[]) => ({ enum: values });
-  const actor = (id: string, name: string, extra: Partial<Schemas["RunActorView"]> = {}): Schemas["RunActorView"] => ({ id, name, team_id: "", hp: 9, max_hp: 10, hp_percent: 90, npc: false, enemy: false, leader: false, ...extra });
+  const actor = (id: string, name: string, extra: Partial<Schemas["RunActorView"]> = {}): Schemas["RunActorView"] => ({ id, name, icon: extra.enemy ? "mon_002" : "job_6_f", icon_url: "", team_id: "", hp: 9, max_hp: 10, hp_percent: 90, npc: false, enemy: false, leader: false, ...extra });
   const actors = [actor("char-1", "ゆうしゃ", { status: "sleep", temporary: "defense", extended: "frenzy", extended_turns: 4 }), actor("foe", "てき", { enemy: true, tension: 5 })];
   const operations: Run["operations"] = [
     { operation: "attack", name: "こうげき", kind: "battle", mp_cost: 0, submittable: true },

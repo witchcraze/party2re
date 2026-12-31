@@ -320,7 +320,7 @@ func TestStoreSceneUnavailableAndRequiredReads(t *testing.T) {
 // (town1.cgi:11); its placed interiors are NPC members (store.cgi:649-653).
 func TestSelectedStoreIsItsOwnPlace(t *testing.T) {
 	service := newStoreSceneService()
-	service.interiors = []store.Interior{{ID: "i1", Name: "001"}, {ID: "i2", Name: "机"}}
+	service.interiors = []store.Interior{{ID: "i1", Name: "001", FurnitureID: "001"}, {ID: "i2", Name: "机", FurnitureID: "014"}}
 	log := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
 	placeMembers := &fakePlaceMembers{byPlace: map[placelog.Place][]placelog.Member{}}
 	_, router := storeSceneRouter(t, service, playercontext.Selection{Destination: "town1", Subject: playercontext.Subject{Kind: "store", ID: "peer"}}, WithPlaceLog(log), WithPlaceMembers(placeMembers))
@@ -334,7 +334,7 @@ func TestSelectedStoreIsItsOwnPlace(t *testing.T) {
 	members := observation.Scene.Members
 	// The command refreshed the visitor into the store, listed after its interiors.
 	if status != 200 || len(observation.Scene.PlaceLog) != 2 || len(members) != 3 ||
-		members[0] != (PlaceMember{Kind: "npc", Name: "001", Color: npcColor}) || members[1] != (PlaceMember{Kind: "npc", Name: "机", Color: npcColor}) || members[2].Kind == "npc" {
+		members[0] != (PlaceMember{Kind: "npc", Name: "001", Color: npcColor, Icon: "item_001"}) || members[1] != (PlaceMember{Kind: "npc", Name: "机", Color: npcColor, Icon: "item_014"}) || members[2].Kind == "npc" {
 		t.Fatalf("store observation: %d %+v", status, observation.Scene)
 	}
 

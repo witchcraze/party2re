@@ -1,6 +1,7 @@
 package http
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -43,7 +44,9 @@ type scenePresentation struct {
 	hide      []string
 	templates map[string]map[string]any
 	members   []PlaceMember
-	npcAbsent bool // the facility NPC is away and leaves the member list
+	// background is the asset ID of a place that chooses its own picture.
+	background string
+	npcAbsent  bool // the facility NPC is away and leaves the member list
 	// log is the place_log of a scene whose own service keeps it.
 	log []PlaceLogEntry
 }
@@ -207,7 +210,7 @@ func (h *Handler) composeSelectedScene(ctx context.Context, result playercontext
 	scene := &response.Scene
 	scene.LocationID, scene.Kind = n.Destination, "facility"
 	if n.Destination != "town" || unavailable {
-		scene.Bgimg, scene.BgimgURL, scene.Speaker = "", "", nil
+		scene.Bgimg, scene.Speaker = "", nil
 	}
 	scene.Support = SceneSupport{Observation: "controls", Actions: []SceneActionSupport{}}
 	if n.Subject != (playercontext.Subject{}) {
@@ -242,6 +245,7 @@ func (h *Handler) composeSelectedScene(ctx context.Context, result playercontext
 		scene.Data = SelectionSceneData{Parent: adapter.definition.Parent}
 	} else {
 		scene.Title = resolved.title
+		scene.Bgimg = cmp.Or(resolved.presentation.background, facilityLooks[n.Destination].background)
 		if n.Destination == "town" {
 			scene.Kind = "town"
 		} else {

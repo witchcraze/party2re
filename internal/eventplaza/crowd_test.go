@@ -21,6 +21,8 @@ func (r *crowdRNG) Intn(n int) int {
 		return v
 	case 3600:
 		return (r.names % 2) * 3599
+	case 38: // the guest's picture
+		return r.names % n
 	default:
 		r.names++
 		return r.names % n
@@ -189,7 +191,7 @@ func TestPostReviewCrowdDuplicateSlots(t *testing.T) {
 		}
 		ctx := context.Background()
 		for i := 1; i <= 15; i++ {
-			if err := tracker.AppendCrowd(ctx, []Presence{{fmt.Sprintf("adventurer:%02d", i), clock.now}}); err != nil {
+			if err := tracker.AppendCrowd(ctx, []Presence{{Name: fmt.Sprintf("adventurer:%02d", i), Marker: clock.now}}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -225,7 +227,7 @@ func TestPostReviewCrowdDuplicateSlots(t *testing.T) {
 		}
 		ctx := context.Background()
 		for i := 1; i <= 15; i++ {
-			if err := tracker.AppendCrowd(ctx, []Presence{{fmt.Sprintf("adventurer:%02d", i), clock.now}}); err != nil {
+			if err := tracker.AppendCrowd(ctx, []Presence{{Name: fmt.Sprintf("adventurer:%02d", i), Marker: clock.now}}); err != nil {
 				t.Fatal(err)
 			}
 		}

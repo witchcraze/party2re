@@ -22,7 +22,7 @@ type SpectateSceneData struct {
 	Lobby      *SpectatedRunView  `json:"lobby,omitempty"`
 	Operations []RunOperationView `json:"operations"`
 
-	title string
+	title, background string
 	// log is the spectator's room log, which the scene shows as place_log.
 	log []PlaceLogEntry
 }
@@ -87,15 +87,19 @@ func (h *Handler) spectate(ctx context.Context, owner, actor string, p spectateP
 
 func (h *Handler) spectatedRoom(ctx context.Context, actor, roomID string, room *runhost.Spectation) (*SpectateSceneData, error) {
 	data := &SpectateSceneData{Parent: "quest", RoomID: roomID, Name: room.Name, Operations: []RunOperationView{},
-		title: cmp.Or(runTitle(room.Room, room.Round), room.Name)}
+		title: cmp.Or(runTitle(room.Room, room.Round), room.Name), background: runBackground(room.Room, room.Field)}
+	view, err := h.spectatedRunView(ctx, room)
+	if err != nil {
+		return nil, err
+	}
 	if room.RunID != "" {
-		data.Run, data.log = h.spectatedRunView(room), runLogEntries(room.Log)
+		data.Run, data.log = view, runLogEntries(room.Log)
 		for _, o := range room.Choices {
 			data.Operations = append(data.Operations, runOperationView(o))
 		}
 		return data, nil
 	}
-	data.Lobby = h.spectatedRunView(room)
+	data.Lobby = view
 	rows, err := h.placeLog.Read(ctx, placelog.Place{Kind: placelog.KindQuestRoom, ID: roomID}, actor)
 	if err != nil {
 		return nil, err
@@ -104,14 +108,13 @@ func (h *Handler) spectatedRoom(ctx context.Context, actor, roomID string, room 
 	return data, nil
 }
 
-func (h *Handler) spectatedRunView(run *runhost.Spectation) *SpectatedRunView {
-	actors, _ := runActorViews(run.Actors, "")
-	view := &SpectatedRunView{RunID: run.RunID, StageID: run.StageID, Round: run.Round, Speed: run.Speed, Actors: actors, Boxes: []RunBoxView{}, StageName: h.runStageName(run.Kind, run.StageID),
-		RunRoomFacts: runRoomFacts(run.Mode, run.Field, run.Room)}
-	for _, b := range run.Boxes {
-		view.Boxes = append(view.Boxes, RunBoxView{ID: b.ID, Name: b.Name, OpenedBy: b.OpenedBy, ItemName: b.ItemName, Defeated: b.Defeated})
+func (h *Handler) spectatedRunView(ctx context.Context, run *runhost.Spectation) (*SpectatedRunView, error) {
+	actors, _, err := h.runActorViews(ctx, run.Actors, "")
+	if err != nil {
+		return nil, err
 	}
-	return view
+	return &SpectatedRunView{RunID: run.RunID, StageID: run.StageID, Round: run.Round, Speed: run.Speed, Actors: actors, Boxes: runBoxViews(run.Boxes), StageName: h.runStageName(run.Kind, run.StageID),
+		RunRoomFacts: runRoomFacts(run.Mode, run.Field, run.Room)}, nil
 }
 
 // spectateFacility is a spectated quest room; navigation confines the actor
@@ -142,7 +145,7 @@ var spectateFacility = facility{
 		if !ok {
 			return scenePresentation{}
 		}
-		return scenePresentation{title: &d.title, log: d.log}
+		return scenePresentation{title: &d.title, background: d.background, log: d.log}
 	},
 }
 

@@ -22,7 +22,7 @@ func (s challengeLobbyStages) FindChallengeStage(id string) (party.ChallengeStag
 	if !ok {
 		return party.ChallengeStage{}, party.ErrStageNotFound
 	}
-	return party.ChallengeStage{Name: t.Name, MaxMembers: t.MaxParticipants, NeedJoin: t.NeedJoin}, nil
+	return party.ChallengeStage{Name: t.Name, MaxMembers: t.MaxParticipants, NeedJoin: t.NeedJoin, Background: t.Background()}, nil
 }
 
 func (s challengeLobbyStages) AdmitChallengeMember(id string, c corecharacter.Character, creator bool) error {

@@ -5,6 +5,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/stagedata"
 )
 
 // runKind namespaces PvP run identities on the shared run host.
@@ -46,6 +47,7 @@ type MatchObservation struct {
 	Name       string
 	TargetWins int
 	Wins       map[string]int
+	Background string // asset ID
 }
 
 func (r *Run) Host() *runhost.State { return &r.State }
@@ -84,7 +86,7 @@ func NewRunService(cfg RunConfig) (*RunService, error) {
 		Room:       room,
 		CombatRoom: room,
 		ObserveRoom: func(r *Run, _ string) any {
-			return MatchObservation{Name: r.Admission.Name, TargetWins: r.TargetWins, Wins: r.Wins}
+			return MatchObservation{Name: r.Admission.Name, TargetWins: r.TargetWins, Wins: r.Wins, Background: stagedata.Background(r.Admission.StageID, "")}
 		},
 	})
 	if err != nil {

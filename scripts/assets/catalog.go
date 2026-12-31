@@ -72,6 +72,7 @@ func catalog() (manifest, error) {
 	for id, name := range map[string]string{
 		"019": "Sheep", "022": "Frog", "024": "Travelling merchant", "026": "Maid", "029": "Visitor", "030": "White cat", "031": "Black cat",
 		"032": "Helper 32", "033": "Helper 33", "038": "Missing monster disguise", "051": "Rebirth", "052": "Divine disguise",
+		"060": "Casino hostess", "061": "Name giver", "062": "Shrine maiden", // characters of the places, beside those above
 		"098": "Unknown character", "099": "Fallen character",
 	} {
 		m.add("chr_"+id, "character", name, "person")

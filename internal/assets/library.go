@@ -58,10 +58,17 @@ func (m Manifest) shapes() map[string]Shape {
 	return shapes
 }
 
-// Image is a checked file. ETag changes with its content.
+// Image is a checked file. ETag and Version, its short form for URLs, change with its content.
 type Image struct {
-	Files      fs.FS
-	Name, ETag string
+	Files               fs.FS
+	Name, ETag, Version string
+}
+
+// Listing is what a client needs to ask for an image once and to give it its space.
+type Listing struct {
+	Version     string `json:"version"`
+	Display     string `json:"display"`
+	BossDisplay string `json:"boss_display,omitempty"`
 }
 
 // Pack credits the images it supplies to the game, those of an earlier pack left out.
@@ -83,8 +90,9 @@ type Credit struct {
 
 // Library holds an image for every ID in the manifest.
 type Library struct {
-	images map[string]Image
-	packs  []Pack
+	images   map[string]Image
+	listings map[string]Listing
+	packs    []Pack
 }
 
 // Open checks the packs in dirs, the first with the highest priority, and
@@ -124,6 +132,11 @@ func Open(dirs []string) (*Library, error) {
 	if len(l.images) != len(list.Images) {
 		return nil, fmt.Errorf("a kind of image has no fallback")
 	}
+	l.listings = make(map[string]Listing, len(l.images))
+	for id, img := range l.images {
+		subject := list.Images[id]
+		l.listings[id] = Listing{Version: img.Version, Display: subject.Display, BossDisplay: subject.BossDisplay}
+	}
 	return l, nil
 }
 
@@ -151,6 +164,9 @@ func (l *Library) Image(id string) (Image, bool) {
 	img, ok := l.images[id]
 	return img, ok
 }
+
+// Listings lists every image by its ID.
+func (l *Library) Listings() map[string]Listing { return l.listings }
 
 // Packs credits every image in use, in the order of priority and the fallbacks last.
 func (l *Library) Packs() []Pack { return l.packs }

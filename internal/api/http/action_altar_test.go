@@ -256,7 +256,7 @@ func TestFaithScenesObserveWithoutWrites(t *testing.T) {
 		data.Parent != "town" || !data.RamiaAwakened || data.AwakenedBy != "Friend" || len(data.AvailableItems) != 1 {
 		t.Fatalf("altar projection: %d %+v", status, observation)
 	}
-	if want := []PlaceMember{{Kind: "npc", Name: altar.NPCName, Color: npcColor}, {Kind: "npc", Name: "不死鳥@", Color: npcColor}}; !slices.Equal(observation.Scene.Members, want) {
+	if want := []PlaceMember{{Kind: "npc", Name: altar.NPCName, Color: npcColor, Icon: "chr_062"}, {Kind: "npc", Name: "不死鳥@", Color: npcColor, Icon: "chr_051"}}; !slices.Equal(observation.Scene.Members, want) {
 		t.Fatalf("members %+v, want %+v", observation.Scene.Members, want)
 	}
 	for _, action := range []string{"altar_pray", "altar_wish", "npc_talk", "npc_inspect", "place_say", "scene_back"} {

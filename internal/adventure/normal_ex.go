@@ -108,8 +108,6 @@ func (r *NormalRun) treasureCount(actorID string, blessing battle.Blessing, rng 
 	return CalculateTreasureCount(TreasureCalculationInput{TripleTreasure: r.Stage.TripleTreasure, AliveMembers: alive, TotalMembers: total, HasMerchant: a.Jobs.JobID == merchantJob, HasGambler: a.Jobs.JobID == gamblerJob, HasTreasureHunter: a.Jobs.JobID == treasureHunterJob, HasLuckyPendant: ParticipantHasLuckyPendant(a.Participant), HasTreasureBlessing: blessing == battle.BlessingTreasure, Rng: rng}), real
 }
 
-var fixedBoxNames = []string{"煤けた宝箱", "金の宝箱"}
-
 // createEXTreasure follows add_ex_treasure then add_fixed_treasure
 // (_npc_action.cgi:555–598,725–777): the ordinary allowance resets for every
 // roster member, and one fixed chest exists per real member, fallen included.
@@ -128,13 +126,13 @@ func (s *NormalRunService) createEXTreasure(r *NormalRun, actorID string, blessi
 	}
 	r.Boxes = nil
 	for i := range count {
-		name := runhost.BoxName(runhost.OrdinaryBoxNames[s.cfg.RNG.Intn(len(runhost.OrdinaryBoxNames))], i)
-		r.Boxes = append(r.Boxes, runhost.TreasureBox{ID: fmt.Sprintf("box-%d", i+1), Name: name, ItemID: items[s.cfg.RNG.Intn(len(items))]})
+		look := runhost.OrdinaryBoxes[s.cfg.RNG.Intn(len(runhost.OrdinaryBoxes))]
+		r.Boxes = append(r.Boxes, runhost.TreasureBox{ID: fmt.Sprintf("box-%d", i+1), Name: runhost.BoxName(look.Name, i), Icon: look.Icon, ItemID: items[s.cfg.RNG.Intn(len(items))]})
 	}
 	if fixed := r.Stage.EX.FixedTreasure; fixed != "" {
 		for i := range real {
-			name := runhost.BoxName(fixedBoxNames[s.cfg.RNG.Intn(len(fixedBoxNames))], i)
-			r.Boxes = append(r.Boxes, runhost.TreasureBox{ID: fmt.Sprintf("box-%d", len(r.Boxes)+1), Name: name, ItemID: fixed, Fixed: true})
+			look := runhost.FixedBoxes[s.cfg.RNG.Intn(len(runhost.FixedBoxes))]
+			r.Boxes = append(r.Boxes, runhost.TreasureBox{ID: fmt.Sprintf("box-%d", len(r.Boxes)+1), Name: runhost.BoxName(look.Name, i), Icon: look.Icon, ItemID: fixed, Fixed: true})
 		}
 	}
 	return nil

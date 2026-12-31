@@ -40,6 +40,7 @@ type RunSceneData struct {
 	RunRoomFacts
 
 	title           string
+	background      string
 	actorIDs        []string
 	secondOperation bool
 	// log is the viewer's room log, which the activity scene shows as place_log.
@@ -102,16 +103,20 @@ func newMatchView(name string, targetWins int, wins map[string]int, team func(co
 }
 
 type RunActorView struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	TeamID    string `json:"team_id"`
-	Face      string `json:"face,omitempty"`
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	TeamID string `json:"team_id"`
+	Face   string `json:"face,omitempty"`
+	// Icon is the asset ID of the present form; IconURL is a player's avatar, shown instead.
+	Icon      string `json:"icon"`
+	IconURL   string `json:"icon_url"`
 	HP        *int   `json:"hp,omitempty"`
 	MaxHP     *int   `json:"max_hp,omitempty"`
 	HPPercent int    `json:"hp_percent"`
 	NPC       bool   `json:"npc"`
 	Enemy     bool   `json:"enemy"`
 	Leader    bool   `json:"leader"`
+	Boss      bool   `json:"boss,omitempty"`
 	// The states above the member's HP, or else a raised tension.
 	Status        string                     `json:"status,omitempty"`
 	Temporary     corebattle.TemporaryEffect `json:"temporary,omitempty"`
@@ -149,9 +154,18 @@ func runVitalityView(a runhost.ObservedActor) *RunVitalityView {
 type RunBoxView struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`
+	Icon     string `json:"icon"`
 	OpenedBy string `json:"opened_by,omitempty"`
 	ItemName string `json:"item_name,omitempty"`
 	Defeated bool   `json:"defeated"`
+}
+
+func runBoxViews(boxes []runhost.ObservedBox) []RunBoxView {
+	views := make([]RunBoxView, 0, len(boxes))
+	for _, b := range boxes {
+		views = append(views, RunBoxView{ID: b.ID, Name: b.Name, Icon: b.Icon, OpenedBy: b.OpenedBy, ItemName: b.ItemName, Defeated: b.Defeated})
+	}
+	return views
 }
 
 func (b RunBoxView) unopened() bool {
@@ -217,14 +231,17 @@ func (h *Handler) runActivityData(ctx context.Context, result playercontext.Resu
 	}
 	data := &RunSceneData{RunID: obs.RunID, Version: obs.Version, Round: obs.Round, LeaderID: obs.LeaderID, Speed: obs.Speed,
 		ReadyAt: obs.ReadyAt.UTC(), IdleAt: obs.IdleAt.UTC(), ServerTime: obs.Now.UTC(),
-		Boxes: []RunBoxView{}, Operations: []RunOperationView{},
-		Recipient: runRecipient(obs.Recipient), title: runTitle(obs.Room, obs.Round), log: runLogEntries(obs.Log),
+		Boxes: runBoxViews(obs.Boxes), Operations: []RunOperationView{},
+		Recipient: runRecipient(obs.Recipient), title: runTitle(obs.Room, obs.Round), background: runBackground(obs.Room, obs.Field), log: runLogEntries(obs.Log),
 		RunRoomFacts: runRoomFacts(obs.Mode, obs.Field, obs.Room), secondOperation: obs.SecondOperation}
 	viewerID := result.Snapshot.Character.ID
 	if obs.Role == runhost.RoleSpectator {
 		viewerID = ""
 	}
-	data.Actors, data.SelfVitality = runActorViews(obs.Actors, viewerID)
+	var err error
+	if data.Actors, data.SelfVitality, err = h.runActorViews(ctx, obs.Actors, viewerID); err != nil {
+		return nil, err
+	}
 	switch obs.Room.(type) {
 	case pvp.MatchObservation, gvg.MatchObservation: // the run lists no enemies: a member's are the other teams
 		if i := slices.IndexFunc(data.Actors, func(a RunActorView) bool { return a.ID == viewerID }); i >= 0 {
@@ -235,9 +252,6 @@ func (h *Handler) runActivityData(ctx context.Context, result playercontext.Resu
 	}
 	for _, a := range obs.Actors {
 		data.actorIDs = append(data.actorIDs, a.ID)
-	}
-	for _, b := range obs.Boxes {
-		data.Boxes = append(data.Boxes, RunBoxView{ID: b.ID, Name: b.Name, OpenedBy: b.OpenedBy, ItemName: b.ItemName, Defeated: b.Defeated})
 	}
 	for _, o := range obs.Choices {
 		data.Operations = append(data.Operations, runOperationView(o))
@@ -281,7 +295,32 @@ func runTitle(room any, round int) string {
 	return ""
 }
 
-func runActorViews(actors []runhost.ObservedActor, viewerID string) ([]RunActorView, *RunVitalityView) {
+// runBackground is the asset ID of the room's picture, which a field in effect
+// replaces (_battle.cgi:410).
+func runBackground(room any, field runhost.ObservedField) string {
+	if field.ID != "" {
+		return "bg_" + field.ID
+	}
+	switch room := room.(type) {
+	case adventure.StageObservation:
+		return room.Background
+	case challenge.StageObservation:
+		return room.Background
+	case pvp.MatchObservation:
+		return room.Background
+	case gvg.MatchObservation:
+		return room.Background
+	case boss.RoomObservation:
+		return room.Background
+	case dungeon.RoomObservation:
+		return room.Background
+	case party.WaitingRoomHeader:
+		return room.Background
+	}
+	return ""
+}
+
+func (h *Handler) runActorViews(ctx context.Context, actors []runhost.ObservedActor, viewerID string) ([]RunActorView, *RunVitalityView, error) {
 	var self *RunVitalityView
 	var team string
 	if i := slices.IndexFunc(actors, func(a runhost.ObservedActor) bool { return viewerID != "" && a.ID == viewerID }); i >= 0 {
@@ -289,16 +328,26 @@ func runActorViews(actors []runhost.ObservedActor, viewerID string) ([]RunActorV
 		team = viewer.TeamID
 		self = runVitalityView(viewer)
 	}
+	var players []string
+	for _, a := range actors {
+		if !a.NPC && a.HP > 0 { // the fallen all look the same
+			players = append(players, a.ID)
+		}
+	}
+	avatars, err := h.characters.GetPresentations(ctx, players)
+	if err != nil {
+		return nil, nil, err
+	}
 	views := make([]RunActorView, 0, len(actors))
 	for _, a := range actors {
 		hp, maxHP, percent, visible := a.MemberHP(self != nil && team != "" && a.TeamID == team)
 		if visible {
-			views = append(views, RunActorView{ID: a.ID, Name: a.Name, TeamID: a.TeamID, Face: a.Face, HP: hp, MaxHP: maxHP,
-				HPPercent: percent, NPC: a.NPC, Enemy: a.Enemy, Leader: a.Leader,
+			views = append(views, RunActorView{ID: a.ID, Name: a.Name, TeamID: a.TeamID, Face: a.Face, Icon: a.Icon, IconURL: avatars[a.ID].AvatarURL, HP: hp, MaxHP: maxHP,
+				HPPercent: percent, NPC: a.NPC, Enemy: a.Enemy, Leader: a.Leader, Boss: a.Boss,
 				Status: a.Status, Temporary: a.Temporary, Extended: a.Extended, ExtendedTurns: a.ExtendedTurns, Tension: a.Tension})
 		}
 	}
-	return views, self
+	return views, self, nil
 }
 
 // narrowInputs limits the offered run command inputs to the observed

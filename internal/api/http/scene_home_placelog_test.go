@@ -19,7 +19,7 @@ func TestHomePlaceLogAndMembersAreScopedToObservedOwner(t *testing.T) {
 	f, store, router := homeSceneRouter(t, options...)
 	f.char.Color = "#123456"
 	f.pets = map[string][]home.HomePet{
-		"hero":  {{CustomName: "ポチ"}, {MonsterID: "スライム"}},
+		"hero":  {{CustomName: "ポチ", MonsterID: "chr_030"}, {CustomName: "スライム", MonsterID: "monster-002"}},
 		"other": {{CustomName: "タマ"}},
 	}
 	f.talk = map[string]home.CompanionTalkResult{"hero": {PetName: "ポチ", Phrase: "ワン"}, "other": {PetName: "タマ", Phrase: "ニャー"}}
@@ -36,9 +36,9 @@ func TestHomePlaceLogAndMembersAreScopedToObservedOwner(t *testing.T) {
 		t.Fatalf("owner log: %d %+v", status, owner.Scene.PlaceLog)
 	}
 	wantMembers := []PlaceMember{
-		{Kind: "npc", Name: "ポチ", Color: npcColor},
-		{Kind: "npc", Name: "スライム", Color: npcColor},
-		{Kind: "character", Name: "Hero", Color: "#123456", IconURL: "avatar"},
+		{Kind: "npc", Name: "ポチ", Color: npcColor, Icon: "chr_030"},
+		{Kind: "npc", Name: "スライム", Color: npcColor, Icon: "mon_002"},
+		{Kind: "character", Name: "Hero", Color: "#123456", Icon: "chr_098", IconURL: "avatar"},
 	}
 	if !slices.Equal(owner.Scene.Members, wantMembers) {
 		t.Fatalf("owner members: %+v", owner.Scene.Members)

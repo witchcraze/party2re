@@ -264,7 +264,7 @@ var (
 		present: func(_ *Handler, _ context.Context, _ playercontext.Result, data any) scenePresentation {
 			d := data.(GuildRoomSceneData)
 			title := d.View.Guild.Name
-			p := scenePresentation{title: &title}
+			p := scenePresentation{title: &title, background: d.View.Guild.Bgimg}
 			if !d.status.CanUpdateColor {
 				p.hide = append(p.hide, "guild_color")
 			}
@@ -275,7 +275,7 @@ var (
 				p.hide = append(p.hide, "guild_assign")
 			}
 			for _, decoration := range d.View.Decorations {
-				p.members = append(p.members, PlaceMember{Kind: "npc", Name: decorationCaption(decoration), Color: npcColor})
+				p.members = append(p.members, PlaceMember{Kind: "npc", Name: decorationCaption(decoration), Color: npcColor, Icon: decoration.Icon})
 			}
 			return p
 		},

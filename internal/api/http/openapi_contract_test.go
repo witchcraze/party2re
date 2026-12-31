@@ -62,6 +62,7 @@ func TestOpenAPIResponsesMatchHandlers(t *testing.T) {
 		{"PUT /admin/maintenance", "", "admin", `{"enabled":false}`, 200},
 		{"GET /admin/players", "", "admin", "", 200},
 		{"POST /admin/players/{id}/ban", "/admin/players/p1/ban", "admin", "", 200},
+		{"GET /api/v1/asset-images", "", "", "", 200},
 		{"GET /api/v1/asset-packs", "", "", "", 200},
 		{"GET /api/v1/presence", "", "", "", 200},
 		{"GET /api/v1/registration", "", "", "", 200},

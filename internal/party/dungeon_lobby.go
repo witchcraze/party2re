@@ -11,6 +11,7 @@ type DungeonStage struct {
 	Name              string
 	InitialFloorName  string
 	InitialRoundLimit int
+	Background        string // asset ID
 }
 
 // DungeonStages supplies the Dungeon maps a lobby may be created on.

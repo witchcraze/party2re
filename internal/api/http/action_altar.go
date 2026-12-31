@@ -200,7 +200,7 @@ var altarFacility = facility{
 	present: func(_ *Handler, _ context.Context, _ playercontext.Result, data any) scenePresentation {
 		// Legacy ＠いのる lists Ramia as a member until she leaves (reborn.cgi:81-84).
 		if data.(AltarSceneData).RamiaPresent {
-			return scenePresentation{members: []PlaceMember{{Kind: "npc", Name: altar.RamiaMemberName, Color: npcColor}}}
+			return scenePresentation{members: []PlaceMember{{Kind: "npc", Name: altar.RamiaMemberName, Color: npcColor, Icon: "chr_051"}}}
 		}
 		return scenePresentation{}
 	},

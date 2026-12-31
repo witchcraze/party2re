@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/battle"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 )
@@ -18,9 +19,12 @@ type PlaceMembers interface {
 // PlaceMember is the public projection of a member: the facility NPC first,
 // then characters. Character IDs stay server-side.
 type PlaceMember struct {
-	Kind       string `json:"kind"`
-	Name       string `json:"name"`
-	Color      string `json:"color"`
+	Kind  string `json:"kind"`
+	Name  string `json:"name"`
+	Color string `json:"color"`
+	// Icon is an asset ID, shown where IconURL, the player's avatar, is empty.
+	Icon       string `json:"icon"`
+	Boss       bool   `json:"boss,omitempty"`
 	IconURL    string `json:"icon_url"`
 	AuraEffect int    `json:"aura_effect"`
 }
@@ -31,10 +35,15 @@ func WithPlaceMembers(members PlaceMembers) Option {
 	return func(h *Handler) { h.placeMembers = members }
 }
 
+// WithAppearances configures the costumes that members of a place are seen in.
+func WithAppearances(appearances battle.AppearanceProvider) Option {
+	return func(h *Handler) { h.appearances = appearances }
+}
+
 func (h *Handler) readPlaceMembers(ctx context.Context, current playercontext.Result, presentation scenePresentation) ([]PlaceMember, error) {
 	out := []PlaceMember{}
 	if npc := h.sceneAdapters[current.Snapshot.LocationID].npc; npc != nil && npc.name != "" && !presentation.npcAbsent {
-		out = append(out, PlaceMember{Kind: "npc", Name: npc.name, Color: npcColor})
+		out = append(out, PlaceMember{Kind: "npc", Name: npc.name, Color: npcColor, Icon: facilityLooks[current.Snapshot.LocationID].npc})
 	}
 	out = append(out, presentation.members...)
 	place, err := h.scenePlace(ctx, current)
@@ -46,9 +55,13 @@ func (h *Handler) readPlaceMembers(ctx context.Context, current playercontext.Re
 		return nil, err
 	}
 	for _, m := range rows {
-		out = append(out, PlaceMember{Kind: "character", Name: m.Name, Color: m.Color, IconURL: m.IconURL, AuraEffect: m.AuraEffect})
+		out = append(out, placeMember(m))
 	}
 	return out, nil
+}
+
+func placeMember(m placelog.Member) PlaceMember {
+	return PlaceMember{Kind: "character", Name: m.Name, Color: m.Color, Icon: m.Icon, IconURL: m.IconURL, AuraEffect: m.AuraEffect}
 }
 
 // refreshPlaceMember lists the actor in its current place before a command
@@ -72,13 +85,17 @@ func (h *Handler) refreshPlaceMember(ctx context.Context, current playercontext.
 	if err != nil {
 		return ctx, err
 	}
+	icon, err := battle.ResolveActorAppearance(ctx, h.appearances, profile.Character)
+	if err != nil {
+		return ctx, err
+	}
 	place, err := h.scenePlace(ctx, current)
 	if err != nil {
 		return ctx, err
 	}
 	if err := h.placeMembers.Refresh(ctx, place, placelog.Member{
 		CharacterID: characterID, Name: profile.Character.Name, Color: profile.Character.Color,
-		IconURL: profile.Profile.AvatarURL, AuraEffect: profile.Profile.AuraEffect,
+		Icon: icon, IconURL: profile.Profile.AvatarURL, AuraEffect: profile.Profile.AuraEffect,
 	}, time.Now()); err != nil {
 		return ctx, err
 	}

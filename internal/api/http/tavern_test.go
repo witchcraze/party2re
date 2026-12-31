@@ -91,7 +91,7 @@ func TestTavernSceneObservesMenuFullnessAndDelivery(t *testing.T) {
 		data.Menu[0].OrderName != "癒しの湧き水" || data.Menu[1].OrderName != "ラーメン" || data.Menu[1].Name != "フルコース料理" {
 		t.Fatalf("tavern projection: %d %+v %+v", status, observation, data)
 	}
-	if want := []PlaceMember{{Kind: "npc", Name: tavern.NPCName, Color: npcColor}}; !slices.Equal(observation.Scene.Members, want) {
+	if want := []PlaceMember{{Kind: "npc", Name: tavern.NPCName, Color: npcColor, Icon: "chr_009"}}; !slices.Equal(observation.Scene.Members, want) {
 		t.Fatalf("members %+v", observation.Scene.Members)
 	}
 	for _, action := range []string{"tavern_order", "tavern_delivery_reserve", "npc_talk", "npc_inspect", "place_say", "scene_back"} {

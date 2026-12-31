@@ -267,9 +267,9 @@ func TestEXTreasureCreationPoolsCountsAndAllowanceReset(t *testing.T) {
 			if err := s.advance(context.Background(), r, "a"); err != nil {
 				t.Fatal(err)
 			}
-			wantBoxes := []runhost.TreasureBox{{ID: "box-1", Name: "黒い宝箱A", ItemID: want.pool[n-1]}, {ID: "box-2", Name: "普通の宝箱B", ItemID: want.pool[1]}}
+			wantBoxes := []runhost.TreasureBox{{ID: "box-1", Name: "黒い宝箱A", Icon: "mon_903", ItemID: want.pool[n-1]}, {ID: "box-2", Name: "普通の宝箱B", Icon: "mon_900", ItemID: want.pool[1]}}
 			if want.fixed != "" {
-				wantBoxes = append(wantBoxes, runhost.TreasureBox{ID: "box-3", Name: "金の宝箱A", ItemID: want.fixed, Fixed: true}, runhost.TreasureBox{ID: "box-4", Name: "煤けた宝箱B", ItemID: want.fixed, Fixed: true})
+				wantBoxes = append(wantBoxes, runhost.TreasureBox{ID: "box-3", Name: "金の宝箱A", Icon: "mon_908", ItemID: want.fixed, Fixed: true}, runhost.TreasureBox{ID: "box-4", Name: "煤けた宝箱B", Icon: "mon_907", ItemID: want.fixed, Fixed: true})
 			}
 			if !reflect.DeepEqual(r.Boxes, wantBoxes) || !slices.Equal(d.calls, wantCalls) {
 				t.Fatalf("boxes %+v draws %v", r.Boxes, d.calls)

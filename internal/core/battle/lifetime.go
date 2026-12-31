@@ -45,6 +45,7 @@ type LifetimeActor struct {
 	NPC               bool            `json:"npc"`
 	EncounterIdentity string          `json:"encounter_identity,omitempty"` // Server-owned NPC collision identity, independent of display names.
 	SpeciesID         string          `json:"species_id,omitempty"`
+	Boss              bool            `json:"boss,omitempty"` // Chooses the picture's size only.
 	NPCLoadout        *NPCLoadout     `json:"npc_loadout,omitempty"`
 	Custom            *CustomLoadout  `json:"custom,omitempty"`
 	RosterIdentity    string          `json:"roster_identity,omitempty"`

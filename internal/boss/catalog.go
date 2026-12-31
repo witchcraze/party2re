@@ -127,7 +127,7 @@ func (b BossMonster) actor(id string) corebattle.LifetimeActor {
 	if a.Hit == 0 {
 		a.Hit = 95
 	}
-	a.Tension = 1
+	a.Tension, a.Boss = 1, true
 	return a
 }
 

@@ -24,7 +24,7 @@ func (s *dungeonLobbyStages) FindDungeonStage(id string) (party.DungeonStage, er
 		return party.DungeonStage{}, lobbyStageErr(err)
 	}
 	floorName, roundLimit := d.InitialFloorHeader()
-	return party.DungeonStage{Name: d.Name, InitialFloorName: floorName, InitialRoundLimit: roundLimit}, nil
+	return party.DungeonStage{Name: d.Name, InitialFloorName: floorName, InitialRoundLimit: roundLimit, Background: d.Background()}, nil
 }
 
 // A low job level and an unavailable map share a refusal (quest.cgi:536–541).

@@ -6,9 +6,9 @@ import (
 	"errors"
 	"math"
 	"net/http"
-	"net/url"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/battle"
 	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
@@ -79,7 +79,6 @@ type SceneSnapshot struct {
 	LocationID string                 `json:"location_id"`
 	Title      string                 `json:"title"`
 	Bgimg      string                 `json:"bgimg"`
-	BgimgURL   string                 `json:"bgimg_url"`
 	Dialogue   string                 `json:"dialogue"`
 	Speaker    *SceneSpeaker          `json:"speaker,omitempty"`
 	PlaceLog   []PlaceLogEntry        `json:"place_log"`
@@ -87,8 +86,8 @@ type SceneSnapshot struct {
 }
 
 type SceneSpeaker struct {
-	Name    string `json:"name"`
-	IconURL string `json:"icon_url"`
+	Name string `json:"name"`
+	Icon string `json:"icon"`
 }
 
 type OngoingActionSnapshot struct {
@@ -149,15 +148,17 @@ func (h *Handler) playerContextResponse(ctx context.Context, result playercontex
 		Character: CharacterSnapshot{ID: c.ID, Name: c.Name, JobID: c.JobID, SP: c.SP, OldJobID: c.OldJobID, OldSP: c.OldSP, Level: c.Level,
 			HP: c.Stats.HP, MaxHP: c.Stats.MaxHP, MP: c.Stats.MP, MaxMP: c.Stats.MaxMP,
 			Gold: c.Money, Tired: c.Tired, IsDead: c.Stats.HP <= 0, IsSleeping: s.Sleeping, IconURL: profile.Profile.AvatarURL, ActionWaitMS: s.ActionWait.Milliseconds()},
-		Scene: SceneSnapshot{LocationID: s.LocationID, Title: "交流広場", Bgimg: "bg_park",
-			BgimgURL: "data:image/svg+xml," + url.PathEscape(townBackgroundPlaceholder),
-			Dialogue: "広場へようこそ。次の行動を選んでください。", Speaker: &SceneSpeaker{Name: parkNPCName}, PlaceLog: []PlaceLogEntry{}, Members: []PlaceMember{}},
+		Scene: SceneSnapshot{LocationID: s.LocationID, Title: "交流広場", Bgimg: facilityLooks["town"].background,
+			Dialogue: "広場へようこそ。次の行動を選んでください。", Speaker: &SceneSpeaker{Name: parkNPCName, Icon: facilityLooks["town"].npc}, PlaceLog: []PlaceLogEntry{}, Members: []PlaceMember{}},
 		OngoingActions:   []OngoingActionSnapshot{},
 		AvailableActions: make([]ContextAction, 0, len(result.AvailableActions)),
 	}
 	response.Character.JobName = h.jobName(c.JobID)
 	if c.OldJobID != "" {
 		response.Character.OldJobName = h.jobName(c.OldJobID)
+	}
+	if response.Character.Icon, err = battle.ResolveActorAppearance(ctx, h.appearances, c); err != nil {
+		return PlayerContextResponse{}, err
 	}
 	header, err := h.statusHeader.StatusHeader(ctx, c)
 	if err != nil {
@@ -176,7 +177,3 @@ func (h *Handler) playerContextResponse(ctx context.Context, result playercontex
 	}
 	return response, nil
 }
-
-// Self-authored neutral placeholder; production art resolution belongs to
-// #654/#729. No reference-game images are reused.
-const townBackgroundPlaceholder = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400"><path fill="#dbeafe" d="M0 0h800v400H0z"/><path fill="#bbf7d0" d="M0 260h800v140H0z"/><path fill="#e2e8f0" d="M300 400l60-180h80l60 180z"/><path fill="#94a3b8" d="M100 180h150v100H100zm450 0h150v100H550z"/><path fill="#64748b" d="M80 180l95-70 95 70zm450 0l95-70 95 70z"/></svg>`

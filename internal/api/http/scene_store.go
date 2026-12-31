@@ -105,9 +105,9 @@ func townDistrictFacility(name string) facility {
 				return scenePresentation{}
 			}
 			// Placed interiors are the store's NPC members (store.cgi:649-653).
-			p := scenePresentation{title: &d.Details.Store.StoreName}
+			p := scenePresentation{title: &d.Details.Store.StoreName, background: d.Details.Store.Wallpaper}
 			for _, in := range d.Details.Interiors {
-				p.members = append(p.members, PlaceMember{Kind: "npc", Name: in.Name, Color: npcColor})
+				p.members = append(p.members, PlaceMember{Kind: "npc", Name: in.Name, Color: npcColor, Icon: in.Appearance()})
 			}
 			return p
 		},

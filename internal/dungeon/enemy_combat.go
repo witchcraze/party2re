@@ -44,6 +44,7 @@ func spawnRoster(roster []DungeonMonster, party int, rng RandomSource) []corebat
 	out := make([]corebattle.LifetimeActor, len(roster))
 	for i, m := range roster {
 		out[i] = m.spawn(party, rng)
+		out[i].Boss = true
 	}
 	return out
 }

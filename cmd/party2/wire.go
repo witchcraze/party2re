@@ -250,6 +250,7 @@ func newHTTPHandler(
 		http.WithStatusHeader(inspector),
 		http.WithPlaceLog(soc.placeLog),
 		http.WithPlaceMembers(soc.placeMembers),
+		http.WithAppearances(cmbt.appearances),
 		http.WithSpeech(speech),
 		http.WithActivity(core.activity),
 		http.WithPresence(core.presence),

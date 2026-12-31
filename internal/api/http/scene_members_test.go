@@ -65,15 +65,15 @@ func (f *fakePlaceMembers) Read(_ context.Context, place placelog.Place, _ time.
 
 func TestFacilitySceneObservesMembersWithoutWriting(t *testing.T) {
 	members := &fakePlaceMembers{rows: []placelog.Member{
-		{CharacterID: "other", Name: "B", Color: "#00ff00", IconURL: "https://i.imgur.com/abcde.gif", AuraEffect: 3},
+		{CharacterID: "other", Name: "B", Color: "#00ff00", Icon: "job_1_m", IconURL: "https://i.imgur.com/abcde.gif", AuraEffect: 3},
 	}}
 	_, _, _, router := bankSceneRouter(t, WithPlaceMembers(members))
 	status, observation := navigationGET(t, router)
 	want := []PlaceMember{
-		{Kind: "npc", Name: bank.NPCName, Color: npcColor},
-		{Kind: "character", Name: "B", Color: "#00ff00", IconURL: "https://i.imgur.com/abcde.gif", AuraEffect: 3},
+		{Kind: "npc", Name: bank.NPCName, Color: npcColor, Icon: "chr_027"},
+		{Kind: "character", Name: "B", Color: "#00ff00", Icon: "job_1_m", IconURL: "https://i.imgur.com/abcde.gif", AuraEffect: 3},
 	}
-	if status != 200 || len(observation.Scene.Members) != 2 || observation.Scene.Members[0] != want[0] || observation.Scene.Members[1] != want[1] {
+	if status != 200 || observation.Scene.Bgimg != "bg_bank" || len(observation.Scene.Members) != 2 || observation.Scene.Members[0] != want[0] || observation.Scene.Members[1] != want[1] {
 		t.Fatalf("members = %d %+v", status, observation.Scene.Members)
 	}
 	if len(members.refreshed) != 0 || len(members.left) != 0 {
@@ -99,7 +99,7 @@ func TestCommandsRefreshMembershipBeforeRunning(t *testing.T) {
 		t.Fatalf("deposit: %d %s", status, raw["error"])
 	}
 	wantPlace := placelog.Place{Kind: placelog.KindFacility, ID: "bank"}
-	wantMember := placelog.Member{CharacterID: "hero", Name: "Hero", Color: "#123456", IconURL: "avatar"}
+	wantMember := placelog.Member{CharacterID: "hero", Name: "Hero", Color: "#123456", Icon: "chr_098", IconURL: "avatar"}
 	if len(members.refreshed) != 1 || members.refreshed[0] != wantPlace || members.refreshedAs[0] != wantMember {
 		t.Fatalf("refresh = %+v as %+v", members.refreshed, members.refreshedAs)
 	}

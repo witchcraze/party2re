@@ -35,7 +35,7 @@ type EventPlazaSceneData struct {
 	MerchantTier int              `json:"merchant_tier"`
 	Goods        []EventPlazaGood `json:"goods"`
 
-	crowd []string
+	crowd []eventplaza.Presence
 }
 
 // EventPlazaBuyResult is the purchase and the merchant's reply.
@@ -115,11 +115,14 @@ var eventPlazaFacility = facility{
 	present: func(_ *Handler, _ context.Context, _ playercontext.Result, data any) scenePresentation {
 		d := data.(EventPlazaSceneData)
 		p := scenePresentation{npcAbsent: d.MerchantTier == 0}
+		if d.MerchantTier > 0 {
+			p.background = fmt.Sprintf("bg_event%d", d.MerchantTier) // event.cgi:29–45
+		}
 		if p.npcAbsent {
 			p.hide = []string{"eventplaza_buy"}
 		}
-		for _, name := range d.crowd {
-			p.members = append(p.members, PlaceMember{Kind: "npc", Name: name, Color: npcColor})
+		for _, guest := range d.crowd {
+			p.members = append(p.members, PlaceMember{Kind: "npc", Name: guest.Name, Color: npcColor, Icon: guest.Icon})
 		}
 		return p
 	},

@@ -43,9 +43,9 @@ func TestRealValkeyPresenceRetention(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := tracker.AppendCrowd(ctx, []Presence{
-		{"Late", start.Add(-6 * time.Minute)},
-		{"Early", start.Add(time.Hour)}, {"Late", start.Add(7199 * time.Second)},
-		{"Late", start.Add(time.Hour)},
+		{Name: "Late", Marker: start.Add(-6 * time.Minute)},
+		{Name: "Early", Marker: start.Add(time.Hour)}, {Name: "Late", Marker: start.Add(7199 * time.Second)},
+		{Name: "Late", Marker: start.Add(time.Hour)},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func TestRealValkeyConcurrentCrowdAndObservation(t *testing.T) {
 	cfg := testutil.GetStressConfig()
 	result := testutil.RunConcurrentStressTest(t, cfg, func(worker, op int) error {
 		name := fmt.Sprintf("guest-%d-%d", worker, op)
-		return tracker.AppendCrowd(ctx, []Presence{{name, now.Add(time.Hour)}})
+		return tracker.AppendCrowd(ctx, []Presence{{Name: name, Marker: now.Add(time.Hour)}})
 	})
 	if result.Failures != 0 {
 		t.Fatalf("concurrent append failures: %+v", result)

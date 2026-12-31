@@ -118,9 +118,9 @@ var (
 		present: func(_ *Handler, _ context.Context, _ playercontext.Result, data any) scenePresentation {
 			view := data.(HomeSceneData).View
 			title := view.Owner.Name + "の家"
-			p := scenePresentation{title: &title}
+			p := scenePresentation{title: &title, background: view.Home.BgImg}
 			for _, pet := range view.ResidentPets {
-				p.members = append(p.members, PlaceMember{Kind: "npc", Name: pet.DisplayName(), Color: npcColor})
+				p.members = append(p.members, PlaceMember{Kind: "npc", Name: pet.DisplayName(), Color: npcColor, Icon: pet.Appearance()})
 			}
 			return p
 		}}

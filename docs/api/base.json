@@ -859,11 +859,11 @@
           },
           "icon": {
             "type": "string",
-            "description": "Reserved asset ID; empty until production asset mappings are defined."
+            "description": "Asset ID of the present look, the costume before the job (docs/assets/packs.md)."
           },
           "icon_url": {
             "type": "string",
-            "description": "Existing profile avatar URL or data URI; empty when unset."
+            "description": "Profile avatar URL, shown instead of the icon; empty when unset."
           },
           "level": {
             "type": "integer"
@@ -1032,13 +1032,14 @@
           "name": {
             "type": "string"
           },
-          "icon_url": {
-            "type": "string"
+          "icon": {
+            "type": "string",
+            "description": "Asset ID (docs/assets/packs.md)."
           }
         },
         "required": [
           "name",
-          "icon_url"
+          "icon"
         ],
         "additionalProperties": false
       },
@@ -1056,11 +1057,8 @@
           },
           "bgimg": {
             "type": "string",
-            "maxLength": 128
-          },
-          "bgimg_url": {
-            "type": "string",
-            "description": "Self-authored SVG data URI for the initial town; production assets are deferred."
+            "maxLength": 128,
+            "description": "Asset ID of the picture behind the scene (docs/assets/packs.md); empty where the place has none."
           },
           "dialogue": {
             "type": "string",
@@ -1106,7 +1104,6 @@
           "location_id",
           "title",
           "bgimg",
-          "bgimg_url",
           "dialogue",
           "kind",
           "data",
@@ -2998,9 +2995,17 @@
           "color": {
             "type": "string"
           },
+          "icon": {
+            "type": "string",
+            "description": "Asset ID of the present look, such as job_1_m (docs/assets/packs.md); empty when unknown."
+          },
+          "boss": {
+            "type": "boolean",
+            "description": "Present for a boss, whose picture takes its boss_display."
+          },
           "icon_url": {
             "type": "string",
-            "description": "Avatar URL; empty when unset and for the NPC."
+            "description": "Avatar URL, shown instead of the icon; empty when unset and for NPCs."
           },
           "aura_effect": {
             "type": "integer"
@@ -3010,6 +3015,7 @@
           "kind",
           "name",
           "color",
+          "icon",
           "icon_url",
           "aura_effect"
         ],
@@ -18321,6 +18327,14 @@
           "color": {
             "type": "string"
           },
+          "icon": {
+            "type": "string",
+            "description": "Asset ID of the present look, such as job_1_m (docs/assets/packs.md); empty when unknown."
+          },
+          "boss": {
+            "type": "boolean",
+            "description": "Present for a boss, whose picture takes its boss_display."
+          },
           "icon_url": {
             "type": "string"
           },
@@ -18335,6 +18349,7 @@
           "kind",
           "name",
           "color",
+          "icon",
           "icon_url",
           "aura_effect"
         ],
@@ -24138,6 +24153,18 @@
           "name": {
             "type": "string"
           },
+          "icon": {
+            "type": "string",
+            "description": "Asset ID of the present form (docs/assets/packs.md); the fallen share one."
+          },
+          "icon_url": {
+            "type": "string",
+            "description": "A player's avatar, shown instead of the icon; empty when unset, fallen or an NPC."
+          },
+          "boss": {
+            "type": "boolean",
+            "description": "Present for a boss, whose picture takes its boss_display."
+          },
           "team_id": {
             "type": "string"
           },
@@ -24190,6 +24217,8 @@
         "required": [
           "id",
           "name",
+          "icon",
+          "icon_url",
           "team_id",
           "hp_percent",
           "npc",
@@ -24265,6 +24294,10 @@
           "name": {
             "type": "string"
           },
+          "icon": {
+            "type": "string",
+            "description": "Asset ID of the closed chest."
+          },
           "opened_by": {
             "type": "string"
           },
@@ -24278,6 +24311,7 @@
         "required": [
           "id",
           "name",
+          "icon",
           "defeated"
         ]
       },
@@ -24908,6 +24942,10 @@
           },
           "name": {
             "type": "string"
+          },
+          "icon": {
+            "type": "string",
+            "description": "Asset ID of the closed chest."
           },
           "opened_by": {
             "type": "string"
@@ -26532,6 +26570,58 @@
           "label",
           "value"
         ]
+      },
+      "AssetImages": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "images"
+        ],
+        "properties": {
+          "images": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/AssetImage"
+            },
+            "description": "Every image by its asset ID."
+          }
+        }
+      },
+      "AssetImage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "display"
+        ],
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "Changes with the picture. An address with it as `v` is cached for a year."
+          },
+          "display": {
+            "type": "string",
+            "enum": [
+              "person",
+              "small",
+              "medium",
+              "large",
+              "item",
+              "mark",
+              "background",
+              "aura",
+              "curse"
+            ],
+            "description": "Size class of the picture on the screen (docs/architecture/browser-client.md#images)."
+          },
+          "boss_display": {
+            "type": "string",
+            "enum": [
+              "large"
+            ],
+            "description": "Size class where it is a boss."
+          }
+        }
       },
       "AssetPacks": {
         "properties": {

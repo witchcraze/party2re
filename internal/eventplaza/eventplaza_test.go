@@ -591,7 +591,7 @@ func TestPurchaseBazaarItem_RefusesWrongTierGoods(t *testing.T) {
 		charRepo.characters["hero"] = corecharacter.Character{ID: "hero", Name: "Hero", Money: 50000}
 		tracker := newTestTracker(t, newMockSortedSetStore().Client())
 		for i := 0; i < Tier1Threshold; i++ {
-			if err := tracker.AppendCrowd(ctx, []Presence{{fmt.Sprint(i), now.Add(-PresenceWindow - time.Second)}}); err != nil {
+			if err := tracker.AppendCrowd(ctx, []Presence{{Name: fmt.Sprint(i), Marker: now.Add(-PresenceWindow - time.Second)}}); err != nil {
 				t.Fatal(err)
 			}
 		}

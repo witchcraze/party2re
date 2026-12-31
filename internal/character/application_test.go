@@ -1196,9 +1196,9 @@ func TestService_GetPresentations(t *testing.T) {
 		t.Fatalf("got = %+v", got)
 	}
 
-	// Missing character or empty ID propagates ErrNotFound.
-	if _, err := service.GetPresentations(ctx, []string{c1.ID, "missing"}); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("missing character: err = %v, want ErrNotFound", err)
+	// A deleted character is left out, as a room can outlast it; an empty ID is refused.
+	if got, err := service.GetPresentations(ctx, []string{c1.ID, "missing"}); err != nil || len(got) != 1 {
+		t.Fatalf("missing character: %+v, %v", got, err)
 	}
 	if _, err := service.GetPresentations(ctx, []string{""}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("empty ID: err = %v, want ErrNotFound", err)

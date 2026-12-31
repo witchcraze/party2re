@@ -1,7 +1,12 @@
 package http
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/witchcraze/party2re/internal/assets"
 )
@@ -22,10 +27,27 @@ func (h *Handler) handleAssetImage(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	// The address stays the same when a pack changes, so clients revalidate.
+	// Without its present version an address outlives the picture, so clients revalidate.
 	w.Header().Set("Cache-Control", "no-cache")
+	if r.URL.Query().Get("v") == img.Version {
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	}
 	w.Header().Set("ETag", img.ETag)
 	http.ServeFileFS(w, r, img.Files, img.Name)
+}
+
+// handleGetAssetImages lists the version and the display of every image, which
+// a client reads once per visit and revalidates by ETag.
+func (h *Handler) handleGetAssetImages(w http.ResponseWriter, r *http.Request) {
+	body, err := json.Marshal(map[string]any{"images": h.assets.Listings()})
+	if err != nil {
+		writeServerError(w, http.StatusInternalServerError, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("ETag", fmt.Sprintf(`"%x"`, sha256.Sum256(body)))
+	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(body))
 }
 
 func (h *Handler) handleGetAssetPacks(w http.ResponseWriter, _ *http.Request) {

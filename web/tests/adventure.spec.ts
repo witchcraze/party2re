@@ -22,9 +22,9 @@ test.describe("Adventure", () => {
       available_actions: [start, back],
     });
 
-  const hero = { id: "char-1", name: "ゆうしゃ", team_id: "", hp: 11, max_hp: 11, hp_percent: 100, npc: false, enemy: false, leader: true };
-  const slime = { id: "m-1", name: "@スライム", team_id: "", hp_percent: 40, npc: true, enemy: true, leader: false };
-  const chest = { id: "box-1", name: "@普通の宝箱A", defeated: true };
+  const hero = { id: "char-1", name: "ゆうしゃ", icon: "job_6_f", icon_url: "", team_id: "", hp: 11, max_hp: 11, hp_percent: 100, npc: false, enemy: false, leader: true };
+  const slime = { id: "m-1", name: "@スライム", icon: "mon_002", icon_url: "", team_id: "", hp_percent: 40, npc: true, enemy: true, leader: false };
+  const chest = { id: "box-1", name: "@普通の宝箱A", icon: "mon_900", defeated: true };
 
   /** A solo run at a version; operations and boxes decide which run commands are offered. */
   function run(version: number, operations: [string, string][], boxes: Schemas["RunBoxView"][] = [], actors: Schemas["RunActorView"][] = [hero]): Context {
@@ -239,8 +239,8 @@ test.describe("Party", () => {
   test.use({ locale: "en-US" });
   type Schemas = import("../src/api/schema.gen").components["schemas"];
 
-  const leader = { id: "char-1", name: "ゆうしゃ", team_id: "allies", hp: 7, max_hp: 11, hp_percent: 63, npc: false, enemy: false, leader: true };
-  const ally = { id: "char-2", name: "なかま", team_id: "allies", hp: 9, max_hp: 9, hp_percent: 100, npc: false, enemy: false, leader: false };
+  const leader = { id: "char-1", name: "ゆうしゃ", icon: "job_6_f", icon_url: "", team_id: "allies", hp: 7, max_hp: 11, hp_percent: 63, npc: false, enemy: false, leader: true };
+  const ally = { id: "char-2", name: "なかま", icon: "job_6_f", icon_url: "", team_id: "allies", hp: 9, max_hp: 9, hp_percent: 100, npc: false, enemy: false, leader: false };
   const pinned = { party_id: { type: "string", const: "party-1" } };
   const template = { party_id: "party-1" };
   const create = offer(
@@ -367,7 +367,7 @@ test.describe("Party", () => {
   });
 
   test("a stale lobby keeps the rejection with the refreshed room, and invitations list their candidates", async ({ page }) => {
-    const candidates = { message: "招待する相手を選んでください。", candidates: [{ kind: "character", name: "たびびと", color: "#fff", icon_url: "", aura_effect: 0 }] };
+    const candidates = { message: "招待する相手を選んでください。", candidates: [{ kind: "character", name: "たびびと", color: "#fff", icon: "", icon_url: "", aura_effect: 0 }] };
     await enter(page, leader, lobby(leader, [leader, ally]), [ok("party_invite", candidates, lobby(leader, [leader, ally])), rejected("PARTY_NOT_MEMBER", lobby(leader, [leader]))]);
     await openName(page, "Invite");
     await inForm(page, "Invite").click();

@@ -34,7 +34,10 @@ type Run struct {
 func (r *Run) Host() *runhost.State { return &r.State }
 
 // RoomObservation identifies the named sealing room in the run snapshot.
-type RoomObservation struct{ Name string }
+type RoomObservation struct {
+	Name       string
+	Background string // asset ID
+}
 
 // UnsealClockReader reads the persisted demon king unseal timestamp.
 type UnsealClockReader interface {
@@ -92,7 +95,7 @@ func NewRunService(cfg RunConfig) (*RunService, error) {
 		Room:        room,
 		CombatRoom:  room,
 		SystemRoom:  room,
-		ObserveRoom: func(r *Run, _ string) any { return RoomObservation{Name: r.Admission.Name} },
+		ObserveRoom: func(r *Run, _ string) any { return RoomObservation{Name: r.Admission.Name, Background: "bg_stage19"} }, // vs_king.cgi:16
 	})
 	if err != nil {
 		return nil, err

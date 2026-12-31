@@ -31,8 +31,10 @@ type Member struct {
 	CharacterID string `json:"character_id"`
 	Name        string `json:"name"`
 	Color       string `json:"color"`
-	IconURL     string `json:"icon_url"`
-	AuraEffect  int    `json:"aura_effect"`
+	// Icon is the asset ID of the present look; IconURL is an avatar shown instead.
+	Icon       string `json:"icon"`
+	IconURL    string `json:"icon_url"`
+	AuraEffect int    `json:"aura_effect"`
 }
 
 // Members is the per-place member list (legacy read_member/leave_member,

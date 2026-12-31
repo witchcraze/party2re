@@ -156,7 +156,14 @@ What matters now outweighs what only helps:
 ## Images
 
 An image box keeps its size whether its art has loaded, is missing or is a placeholder.
-Names, HP and states are always text beside the art. Sizes are CSS pixels.
+Names, HP and states are always text beside the art, never on it: they stand on a dark ground
+above the figure, as the art of a pack cannot promise any contrast. Images have empty alternative
+text, because that text already says what they show. Sizes are CSS pixels.
+
+The context names images by asset ID. One list, read once a visit, gives each ID its size class
+and version, and the version in an address lets the browser keep that image without asking again.
+It is a version of the image, not of the pack, so a changed picture costs one download. Without
+the list everything still shows, in the size of a person and checked on every load.
 
 | Kind | Below 64rem | From 64rem | Shape |
 | --- | --- | --- | --- |
@@ -173,7 +180,8 @@ The original's sizes are doubled for its 20 and 30 pixel art and capped at 80, b
 foes must stand side by side on a phone. Raster art is prepared at four times the smaller
 size, and backgrounds about 1536 wide. These are production recommendations.
 The [pack contract](../assets/packs.md#image-files) enforces aspect ratios.
-Effects overlay the existing box without moving neighbours. Battle ailments
+In battle a few of each side share one row, players on the left and foes, who face them, on the
+right; larger sides take a row each. Effects overlay the existing box without moving neighbours. Battle ailments
 remain text, as in `party2/lib/_battle.cgi:429–440`.
 
 ## Devices and accessibility

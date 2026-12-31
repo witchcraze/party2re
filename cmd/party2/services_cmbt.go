@@ -46,6 +46,7 @@ type cmbtServices struct {
 	record           *adventure.RecordService
 	normal           *adventure.NormalRunService
 	battle           *battle.Service
+	appearances      costumeAppearanceAdapter
 }
 
 type customSkillGemCatalog struct{ catalog *gemstore.Catalog }
@@ -383,5 +384,6 @@ func newCmbtServices(
 		record:           recordService,
 		normal:           normalService,
 		battle:           battleAdapter,
+		appearances:      appearances,
 	}, nil
 }

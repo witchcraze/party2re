@@ -11,6 +11,7 @@ import (
 	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/assets"
 	"github.com/witchcraze/party2re/internal/bank"
+	"github.com/witchcraze/party2re/internal/battle"
 	"github.com/witchcraze/party2re/internal/blackmarket"
 	"github.com/witchcraze/party2re/internal/boss"
 	"github.com/witchcraze/party2re/internal/casino"
@@ -54,6 +55,7 @@ func NewTestHandler(players PlayerService, characters CharacterService, adventur
 	setDefault[ActivityRecorder](&h.activity, idleActivity{})
 	setDefault[PlaceLog](&h.placeLog, idlePlaceLog{})
 	setDefault[PlaceMembers](&h.placeMembers, idlePlaceMembers{})
+	setDefault[battle.AppearanceProvider](&h.appearances, unadorned{})
 	if members, ok := h.placeMembers.(interface {
 		Leave(ctx context.Context, characterID string) error
 	}); ok {
@@ -186,6 +188,11 @@ func (idlePlaceLog) Read(context.Context, placelog.Place, string) ([]placelog.En
 	return nil, nil
 }
 func (idlePlaceLog) Append(context.Context, placelog.Place, ...placelog.Entry) error { return nil }
+
+// unadorned characters wear no costume.
+type unadorned struct{}
+
+func (unadorned) GetActiveAppearance(context.Context, string) (string, error) { return "", nil }
 
 type idlePlaceMembers struct{}
 
