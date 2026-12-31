@@ -54,7 +54,7 @@
     --mark-size: 1rem;
     --seat: 1.625rem; /* eight around a card table on a phone */
     --stage: 18dvh; /* enough of a place's background to know it */
-    --front: 5rem; /* leaves the introduction and the whole login form in sight */
+    --front: 4.25rem; /* leaves the introduction and the whole login form in sight */
     --crowd: 20rem; /* the players online, before their list scrolls */
     --page-width: 60rem;
     --play-width: 80rem;
@@ -1246,6 +1246,10 @@
 
   .front .art {
     --size: var(--medium);
+  }
+
+  .entry h2 {
+    margin-top: var(--s2);
   }
 
   /* So low a strip would else show the ground alone. */
