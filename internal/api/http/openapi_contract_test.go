@@ -46,6 +46,7 @@ func TestOpenAPIResponsesMatchHandlers(t *testing.T) {
 		"GET /share/preview.png":               "PNG, covered by TestCharacterShareCard",
 		"GET /":                                "browser client, covered by TestWebClient",
 		"GET /assets/{file}":                   "browser client, covered by TestWebClient",
+		"GET /assets/images/{id}":              "images, covered by TestAssetImages",
 		"GET /api/v1/characters/{id}/context":  "covered by the shared Gateway request helpers",
 	}
 
@@ -61,6 +62,7 @@ func TestOpenAPIResponsesMatchHandlers(t *testing.T) {
 		{"PUT /admin/maintenance", "", "admin", `{"enabled":false}`, 200},
 		{"GET /admin/players", "", "admin", "", 200},
 		{"POST /admin/players/{id}/ban", "/admin/players/p1/ban", "admin", "", 200},
+		{"GET /api/v1/asset-packs", "", "", "", 200},
 		{"GET /api/v1/presence", "", "", "", 200},
 		{"GET /api/v1/registration", "", "", "", 200},
 		{"GET /challenges/hall-of-fame", "", "", "", 200},
@@ -588,6 +590,9 @@ func TestOpenAPIMiddlewareResponses(t *testing.T) {
 		}
 		router := h.Router()
 		for path, operations := range root.Paths {
+			if path == "/assets/images/{id}" {
+				continue // not limited
+			}
 			for method, operation := range operations {
 				label := strings.ToUpper(method) + " " + path
 				req := httptest.NewRequest(strings.ToUpper(method), pathParam.ReplaceAllString(path, "x"), nil)
@@ -620,6 +625,9 @@ func TestOpenAPIMiddlewareResponses(t *testing.T) {
 		mRouter := mh.Router()
 		svcHeaders, _ := root.Components.Responses["ServiceUnavailable"]["headers"].(map[string]any)
 		for path, operations := range root.Paths {
+			if path == "/assets/images/{id}" {
+				continue // not limited
+			}
 			for method, operation := range operations {
 				if _, ok := operation.Responses["503"]; !ok {
 					continue

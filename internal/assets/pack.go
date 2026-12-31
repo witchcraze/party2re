@@ -1,7 +1,8 @@
-// Package assets validates an unpacked image pack without fetching its sources.
+// Package assets checks unpacked image packs and turns asset IDs into their images.
 package assets
 
 import (
+	"crypto/sha256"
 	json "encoding/json/v2"
 	"fmt"
 	"io"
@@ -20,21 +21,22 @@ type pack struct {
 	ID      string          `json:"id"`
 	Name    string          `json:"name"`
 	Version string          `json:"version"`
-	Units   map[string]unit `json:"units"`
+	Units   map[string]Unit `json:"units"`
 	Images  map[string]struct {
 		File string `json:"file"`
 		Unit string `json:"unit"`
 	} `json:"images"`
 }
 
-type unit struct {
+// Unit credits images made in one way under one license.
+type Unit struct {
 	Methods     []string `json:"methods"`
 	Tools       []string `json:"tools"`
 	Models      []string `json:"models"`
 	Creator     string   `json:"creator"`
 	Date        string   `json:"date"`
 	License     string   `json:"license"`
-	LicenseText string   `json:"license_text"`
+	LicenseText string   `json:"license_text,omitempty"`
 	Credits     []string `json:"credits"`
 	Sources     []struct {
 		Ref   string `json:"ref"`
@@ -47,7 +49,7 @@ var identifier = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]*$`)
 
 func blank(s string) bool { return strings.TrimSpace(s) == "" }
 
-func (u unit) validate() error {
+func (u Unit) validate() error {
 	if blank(u.Creator) || blank(u.License) || len(u.Tools) == 0 || len(u.Methods) == 0 || u.Models == nil || u.Credits == nil || u.Sources == nil {
 		return fmt.Errorf("missing creator, license, tools, methods, models, credits or sources")
 	}
@@ -76,7 +78,7 @@ func (u unit) validate() error {
 				return fmt.Errorf("adaptation requires a source")
 			}
 		default:
-			return fmt.Errorf("unknown method %q", m)
+			return fmt.Errorf("unknown method %s", m)
 		}
 	}
 	for _, s := range u.Sources {
@@ -87,76 +89,92 @@ func (u unit) validate() error {
 	return nil
 }
 
-func readFile(root *os.Root, name string) ([]byte, error) {
+func readFile(files fs.FS, name string) ([]byte, error) {
 	if !fs.ValidPath(name) || strings.ContainsAny(name, `\:`) {
-		return nil, fmt.Errorf("invalid pack path %q", name)
+		return nil, fmt.Errorf("invalid pack path %s", name)
 	}
-	info, err := root.Stat(name)
+	info, err := fs.Stat(files, name)
 	if err != nil {
 		return nil, err
 	}
 	const limit = 16 << 20
 	if !info.Mode().IsRegular() || info.Size() > limit {
-		return nil, fmt.Errorf("expected regular file up to 16 MiB: %q", name)
+		return nil, fmt.Errorf("expected regular file up to 16 MiB: %s", name)
 	}
-	f, err := root.Open(name)
+	f, err := files.Open(name)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
 	data, err := io.ReadAll(io.LimitReader(f, limit+1))
 	if len(data) > limit {
-		return nil, fmt.Errorf("oversized file %q", name)
+		return nil, fmt.Errorf("oversized file %s", name)
 	}
 	return data, err
 }
 
-// CheckPack returns unknown IDs as warnings. The manifest supplies the shapes by ID.
-func CheckPack(dir string, shapes map[string]Shape) ([]string, error) {
+// CheckPack returns the IDs that the manifest does not list.
+func CheckPack(dir string) ([]string, error) {
+	list, err := readManifest()
+	if err != nil {
+		return nil, err
+	}
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return nil, err
 	}
 	defer root.Close()
-	data, err := readFile(root, "pack.json")
+	p, err := loadPack(root.FS(), list.shapes())
+	return p.unknown, err
+}
+
+type loadedPack struct {
+	pack
+	images  map[string]Image
+	unknown []string
+}
+
+// loadPack checks every file of a pack; shapes holds the known IDs.
+func loadPack(files fs.FS, shapes map[string]Shape) (loadedPack, error) {
+	p := loadedPack{images: map[string]Image{}}
+	data, err := readFile(files, "pack.json")
 	if err != nil {
-		return nil, err
+		return p, err
 	}
-	var p pack
-	if err := json.Unmarshal(data, &p, json.RejectUnknownMembers(true)); err != nil {
-		return nil, err
+	if err := json.Unmarshal(data, &p.pack, json.RejectUnknownMembers(true)); err != nil {
+		return p, err
 	}
 	if p.Format != 1 || !identifier.MatchString(p.ID) || blank(p.Name) || blank(p.Version) || len(p.Units) == 0 || len(p.Images) == 0 {
-		return nil, fmt.Errorf("expected format 1, id, name, version, units and images")
+		return p, fmt.Errorf("expected format 1, id, name, version, units and images")
 	}
 	for id, u := range p.Units {
 		if !identifier.MatchString(id) {
-			return nil, fmt.Errorf("invalid unit ID %q", id)
+			return p, fmt.Errorf("invalid unit ID %s", id)
 		}
 		if err := u.validate(); err != nil {
-			return nil, fmt.Errorf("unit %q: %w", id, err)
+			return p, fmt.Errorf("unit %s: %w", id, err)
 		}
 	}
-	var unknown []string
 	for _, id := range slices.Sorted(maps.Keys(p.Images)) {
 		img := p.Images[id]
 		if !identifier.MatchString(id) {
-			return nil, fmt.Errorf("invalid image ID %q", id)
+			return p, fmt.Errorf("invalid image ID %s", id)
 		}
 		if _, ok := p.Units[img.Unit]; !ok {
-			return nil, fmt.Errorf("%s: missing unit %q", id, img.Unit)
+			return p, fmt.Errorf("%s: missing unit %s", id, img.Unit)
 		}
 		shape, known := shapes[id]
 		if !known {
-			unknown = append(unknown, id)
+			p.unknown = append(p.unknown, id)
 		}
-		b, err := readFile(root, img.File)
+		b, err := readFile(files, img.File)
 		if err == nil {
 			err = checkImage(img.File, b, shape)
 		}
 		if err != nil {
-			return nil, fmt.Errorf("%s (%q): %w", id, img.File, err)
+			return p, fmt.Errorf("%s (%s): %w", id, img.File, err)
 		}
+		p.images[id] = Image{Files: files, Name: img.File, ETag: fmt.Sprintf(`"%x"`, sha256.Sum256(b))}
 	}
-	return unknown, nil
+	return p, nil
 }

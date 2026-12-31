@@ -1,6 +1,6 @@
 # Image packs
 
-Use [manifest.json](manifest.json) at a pinned Party2re commit to plan a pack.
+Use [manifest.json](../../internal/assets/manifest.json) at a pinned Party2re commit to plan a pack.
 It lists possible images. A pack may supply a single image.
 Create original art. Do not use the original game's images, even as references.
 Keep prompts, reference material and working files in the production repository.
@@ -10,7 +10,7 @@ Keep prompts, reference material and working files in the production repository.
 The server looks up each [asset ID](../architecture/content-data.md#appearance-references)
 in the administrator's pack order. The first match wins. The standard pack has
 no special priority and can be omitted. With no match, including when no pack
-is installed, use the project's fallback for that kind. An unknown ID is never
+is installed, use the project's [fallback](../../internal/assets/fallback/) for that kind. An unknown ID is never
 served. Only the server chooses the pack. Players share the same selection.
 Pack contents never affect game rules, eligibility or random draws.
 

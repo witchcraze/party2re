@@ -1,0 +1,67 @@
+{
+  "format": 1,
+  "id": "fallback",
+  "name": "Party2re fallback",
+  "version": "1",
+  "units": {
+    "drawings": {
+      "methods": [
+        "ai"
+      ],
+      "tools": [
+        "Claude Code"
+      ],
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "creator": "Party2re project",
+      "date": "2026-12-31",
+      "license": "MIT",
+      "credits": [],
+      "sources": [],
+      "record": "https://github.com/witchcraze/party2re/tree/main/internal/assets/fallback"
+    }
+  },
+  "images": {
+    "background": {
+      "file": "background.svg",
+      "unit": "drawings"
+    },
+    "character": {
+      "file": "character.svg",
+      "unit": "drawings"
+    },
+    "effect": {
+      "file": "effect.svg",
+      "unit": "drawings"
+    },
+    "house": {
+      "file": "house.svg",
+      "unit": "drawings"
+    },
+    "item": {
+      "file": "item.svg",
+      "unit": "drawings"
+    },
+    "job": {
+      "file": "job.svg",
+      "unit": "drawings"
+    },
+    "mark": {
+      "file": "mark.svg",
+      "unit": "drawings"
+    },
+    "medal": {
+      "file": "medal.svg",
+      "unit": "drawings"
+    },
+    "monster": {
+      "file": "monster.svg",
+      "unit": "drawings"
+    },
+    "state": {
+      "file": "state.svg",
+      "unit": "drawings"
+    }
+  }
+}

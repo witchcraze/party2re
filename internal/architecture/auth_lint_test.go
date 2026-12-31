@@ -114,6 +114,8 @@ func TestHTTPAuthenticationAndAuthorizationLinter(t *testing.T) {
 		regexp.MustCompile(`^GET /share/preview\.png$`),
 		regexp.MustCompile(`^GET /$`),
 		regexp.MustCompile(`^GET /assets/\{file\}$`),
+		regexp.MustCompile(`^GET /assets/images/\{id\}$`),
+		regexp.MustCompile(`^GET /api/v1/asset-packs$`),
 	}
 
 	adminRoutes := map[string]bool{

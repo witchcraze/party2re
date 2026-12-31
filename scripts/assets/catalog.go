@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/witchcraze/party2re/internal/adventure"
+	"github.com/witchcraze/party2re/internal/assets"
 	"github.com/witchcraze/party2re/internal/challenge"
 	"github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/item"
@@ -17,16 +18,16 @@ import (
 )
 
 func catalog() (manifest, error) {
-	m := manifest{Format: 1, Images: map[string]image{}, Displays: map[string]display{
-		"person":     {"40", "48", "1:1", 160},
-		"small":      {"40", "48", "1:1", 160},
-		"medium":     {"60", "72", "1:1", 240},
-		"large":      {"80", "96", "1:1", 320},
-		"item":       {"32", "32", "1:1", 128},
-		"mark":       {"16", "16", "1:1", 64},
-		"background": {"fill", "fill", "16:9 to 3:1", 1536},
-		"aura":       {"60", "72", "1:1", 240},
-		"curse":      {"target", "target", "1:1", 320},
+	m := manifest{Format: 1, Images: map[string]assets.Subject{}, Displays: map[string]assets.Display{
+		"person":     {Narrow: "40", Wide: "48", Ratio: "1:1", Recommended: 160},
+		"small":      {Narrow: "40", Wide: "48", Ratio: "1:1", Recommended: 160},
+		"medium":     {Narrow: "60", Wide: "72", Ratio: "1:1", Recommended: 240},
+		"large":      {Narrow: "80", Wide: "96", Ratio: "1:1", Recommended: 320},
+		"item":       {Narrow: "32", Wide: "32", Ratio: "1:1", Recommended: 128},
+		"mark":       {Narrow: "16", Wide: "16", Ratio: "1:1", Recommended: 64},
+		"background": {Narrow: "fill", Wide: "fill", Ratio: "16:9 to 3:1", Recommended: 1536},
+		"aura":       {Narrow: "60", Wide: "72", Ratio: "1:1", Recommended: 240},
+		"curse":      {Narrow: "target", Wide: "target", Ratio: "1:1", Recommended: 320},
 	}}
 	jobs, err := job.InitialCatalog()
 	if err != nil {
@@ -111,7 +112,7 @@ func catalog() (manifest, error) {
 }
 
 func (m manifest) add(id, kind, name, display string) {
-	m.Images[id] = image{Kind: kind, Name: name, Display: display}
+	m.Images[id] = assets.Subject{Kind: kind, Name: name, Display: display}
 }
 
 func (m manifest) backgrounds() error {
