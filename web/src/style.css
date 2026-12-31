@@ -938,6 +938,10 @@
     overflow-y: auto;
   }
 
+  .crowd a {
+    justify-content: start;
+  }
+
   @media (width >= 48rem) {
     .door {
       display: grid;

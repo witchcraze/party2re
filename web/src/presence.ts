@@ -103,7 +103,7 @@ function entry(character: Character): HTMLLIElement {
   link.append(name);
   item.append(link);
   if (character.guild_name) item.append("＠", playerText(character.guild_name));
-  item.append("＠", playerText(character.login_message));
+  if (character.login_message) item.append("＠", playerText(character.login_message));
   return item;
 }
 

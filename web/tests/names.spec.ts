@@ -189,9 +189,21 @@ test("a recalled command gives way to the name pressed, and one typed by hand st
 });
 
 test("names tell every command apart, in Japanese by the ＠ names where they can", async ({ page }) => {
-  await play(page, at("depot", depotData, [verb("おくる", offerAll("depot_send_money", "相手へゴールドを送る")), verb("おくる", offerAll("depot_send_item", "相手の預かり所へアイテムを送る")), verb("ひきだす", offerAll("depot_withdraw", "引き出す"))], { held: { weapon: null, armor: null, item: { instance_id: "i", definition_id: "item-1", name: "やくそう", custom_name: "", enhancement_level: 0, quantity: 1 } } }));
+  const depot = at("depot", depotData, [verb("おくる", offerAll("depot_send_money", "相手へゴールドを送る")), verb("おくる", offerAll("depot_send_item", "相手の預かり所へアイテムを送る")), verb("ひきだす", offerAll("depot_withdraw", "引き出す"))], { held: { weapon: null, armor: null, item: { instance_id: "i", definition_id: "item-1", name: "やくそう", custom_name: "", enhancement_level: 0, quantity: 1 } } });
+  await play(page, depot, { [contextKey]: { status: 200, json: depot } });
   await speakIn(page, "日本語");
-  await expect(page.locator("#names button")).toHaveText(["ひきだす", "相手の預かり所へアイテムを送る", "相手へゴールドを送る", "いどう", "そのほか"]);
+  // As in the original, the two that share a name are one name; each tells below what it is for.
+  await expect(page.locator("#names button")).toHaveText(["ひきだす", "おくる", "いどう", "そのほか"]);
+  await openName(page, "おくる");
+  const [gold, item] = [page.locator("#actions details").first(), page.locator("#actions details").last()];
+  await expect(page.locator("#actions summary")).toHaveText(["相手へゴールドを送る", "相手の預かり所へアイテムを送る"]); // the opened one last, so that both are in sight
+  await expect(item.locator("form")).toBeVisible();
+  await expect(gold.locator("form")).toBeHidden();
+  await gold.locator("summary").click();
+  await gold.locator("[name=amount]").fill("70");
+  await page.locator("#play-reload").click();
+  await expect(page.locator("#play-reload")).toBeEnabled();
+  await expect(gold.locator("[name=amount]")).toHaveValue("70"); // still open, with what it holds
   await openName(page, "そのほか");
   await expect(page.locator("#actions button", { hasText: "しらべる" })).toHaveText(["この場の主をしらべる", "プレイヤーをしらべる"]);
 });

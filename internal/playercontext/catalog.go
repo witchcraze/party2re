@@ -433,7 +433,7 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 	// =========================================================================
 	// Category: growth (Sanctuary, Progression & Limit Break)
 	// =========================================================================
-	{ID: "wishingwell_exchange", LegacyVerb: "{stat}", Label: "願いの泉でSP交換", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"stat", "sp"}, RequiredGates: GateSleepCheck | GateLocationCheck},
+	{ID: "wishingwell_exchange", LegacyVerb: "{stat}", Label: "SP交換", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"stat", "sp"}, RequiredGates: GateSleepCheck | GateLocationCheck},
 	{ID: "altar_pray", LegacyVerb: "いのる", Label: "復活の祭壇（祈り）", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{}, RequiredGates: GateSleepCheck | GateLocationCheck},
 	{ID: "altar_wish", LegacyVerb: "ねがう", Label: "復活の祭壇（願い）", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"item_id"}, RequiredGates: GateSleepCheck | GateLocationCheck},
 	{ID: "god_wish", LegacyVerb: "ねがう", Label: "神の願い・限界突破", Category: "growth", OperationID: "executeCharacterAction", RequiredParams: []string{"wish_id"}, RequiredGates: GateSleepCheck | GateLocationCheck},

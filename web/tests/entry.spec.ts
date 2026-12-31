@@ -126,6 +126,12 @@ test.describe("untrusted text and URLs", () => {
     await expectNothingExecuted(page, dialogs);
   });
 
+  test("a login message follows its mark, and none leaves no mark", async ({ page }) => {
+    await stubPresence(page, 200, observation([character({ name: "あ" }), character({ name: "い", guild_name: "ぎるど" }), character({ name: "う", login_message: "やあ" })]));
+    await page.goto("/");
+    await expect(page.locator("#online-list li")).toHaveText(["あ", "い＠ぎるど", "う＠やあ"]);
+  });
+
   test("long unbroken player text does not widen narrow screens", async ({ page }) => {
     await stubPresence(page, 200, observation([character({ name: "W".repeat(200), login_message: "あ".repeat(60) })]));
     await page.setViewportSize({ width: 320, height: 640 });

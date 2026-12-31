@@ -94,8 +94,9 @@ again instead of going to another. Words already written are never replaced: the
 whisper to the player pressed. On touch screens a press on a name does not open the keyboard.
 
 **Shared names.** Commands may share a name, as in the original, such as starting a dungeon alone
-and opening a dungeon party. A listed target decides; where it cannot, the choices offer each by
-its label. A keeper's special offer, such as the god's hidden wish, goes by its own label beside the
+and opening a dungeon party. They stand under that one short name together, as a phone shows few
+names at once, and each is told by its label there. In the box a listed target decides; where it
+cannot, the choices offer each by its label. A keeper's special offer, such as the god's hidden wish, goes by its own label beside the
 ordinary command. `＠しらべる` examines the place's character or a player depending on
 its target, and `＠ほーむ` likewise means one's own home without a target.
 

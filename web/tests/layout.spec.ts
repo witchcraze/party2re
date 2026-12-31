@@ -34,6 +34,18 @@ const screens: Record<string, (page: Page) => Promise<unknown>> = {
     await play(page, shop);
     await expect(page.locator("#actions button, #actions input")).toHaveCount(7 + 7 + 1); // products, their quantities and the submit button
   },
+  "online players": async (page) => {
+    const one = { id: "c", name: "あ", color: "#ffffff", guild_id: "", guild_name: "", icon: "", icon_url: "", aura_effect: 0, login_message: "" };
+    await stubApi(page, { "GET /api/v1/presence": { status: 200, json: { observed_at: "2026-12-15T00:00:00Z", online_count: 1, login_limit: 999, characters: [one] } } });
+    await page.goto("/");
+    await expect(page.locator("#online-list a")).toHaveCount(1);
+  },
+  trajectory: async (page) => {
+    await stubApi(page, { "GET /api/v1/presence": presence(0) });
+    await page.route("**/characters/c/trajectory", (route) => route.fulfill({ json: { name: "あ", completion_rates: { weapon: 0, armor: 0, item: 0, alchemy: 0 }, memories: [] } }));
+    await page.goto("/#player/c");
+    await expect(page.locator("#page-content a")).toHaveCount(4);
+  },
   "player list": async (page) => {
     await stubApi(page, { "GET /api/v1/presence": presence(0) });
     await page.route("**/rankings/player-list?*", (route) => route.fulfill({ json: { ranking_type: "x", entries: [], total: 0, limit: 50, offset: 0, calculated_at: "2026-12-18T15:00:00Z", is_snapshot: true } }));
@@ -56,7 +68,7 @@ for (const [name, open] of Object.entries(screens)) {
   test(`${name} has pressable controls that show focus`, async ({ page }) => {
     await open(page);
     const problems = await page.evaluate(() =>
-      [...document.querySelectorAll<HTMLElement>("button:not(.log .who), input, select, nav a, th a")].filter((node) => node.checkVisibility()).flatMap((node) => {
+      [...document.querySelectorAll<HTMLElement>("button:not(.log .who), input, select, nav a, th a, .crowd a, #page-content p > a")].filter((node) => node.checkVisibility()).flatMap((node) => {
         // A check or a choice is pressed through its whole label.
         const { width, height } = (node.matches("[type=checkbox], [type=radio]") ? node.closest("label")! : node).getBoundingClientRect();
         node.focus({ focusVisible: true } as FocusOptions);
