@@ -208,7 +208,7 @@ const told = [
 const whole = told.map((part) => part.text).join("");
 
 test("what a battle's line tells differs without colour, and speech worded alike does not", async ({ page }) => {
-  const place_log = [spoken(1, { text: whole }), spoken(2, { text: whole, parts: told })];
+  const place_log = [spoken(1, { text: whole, parts: [] }), spoken(2, { text: whole, parts: told })];
   await play(page, town({ scene: { place_log } }));
   const [fought, said] = [page.locator("#place-log li").first(), page.locator("#place-log li").last()];
   const looks = await fought.locator("bdi span").evaluateAll((all) => all.map((node) => [getComputedStyle(node, "::before").content, getComputedStyle(node).color]));

@@ -71,7 +71,7 @@ export function logLine(entry: { name: string; color: string; text: string; occu
   time.dateTime = entry.occurred_at;
   const at = new Date(entry.occurred_at);
   time.textContent = at.toDateString() === new Date().toDateString() ? at.toLocaleTimeString(language, { timeStyle: "short" }) : at.toLocaleString(language);
-  const text = playerText(entry.parts ? "" : entry.text);
+  const text = playerText(entry.parts?.length ? "" : entry.text);
   for (const { kind, text: words } of entry.parts ?? []) text.append(kind === "plain" ? words : Object.assign(element("span", words), { className: kind }));
   item.append(speaker, t(language, "mark.colon"), text, " ", time);
   return item;

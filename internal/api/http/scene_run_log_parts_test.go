@@ -62,3 +62,33 @@ func TestRunLogParts(t *testing.T) {
 		}
 	}
 }
+
+// The end of a bad effect is good news, and the end of a good one is not.
+func TestRunPartKindFollowsTheEffect(t *testing.T) {
+	for _, tc := range []struct {
+		kind   corebattle.NarrationKind
+		status string
+		want   string
+	}{
+		{corebattle.NarrateBurntOut, corebattle.StatusPoison, partRecovery},
+		{corebattle.NarrateBurntOut, string(corebattle.TemporaryDefense), partAilment},
+		{corebattle.NarrateBurntOut, string(corebattle.ExtendedWarGod), partAilment},
+		{corebattle.NarrateArrowLight, corebattle.StatusSleep, partRecovery},
+		{corebattle.NarrateEffectReleased, string(corebattle.TemporaryDeathMark), partRecovery},
+		{corebattle.NarrateMelted, string(corebattle.TemporaryDouble), partRecovery},
+		{corebattle.NarrateAllTemporary, string(corebattle.TemporaryDouble), partAilment},
+		{corebattle.NarrateAllTemporary, string(corebattle.TemporaryDeflect), partBoost},
+	} {
+		if got := runPartKind(runhost.LoggedNarration{Kind: tc.kind, Status: tc.status}); got != tc.want {
+			t.Errorf("%s of %s = %s, want %s", tc.kind, tc.status, got, tc.want)
+		}
+	}
+}
+
+func TestRunPartsMarkNoBlank(t *testing.T) {
+	var p runParts
+	p.add(partReward, "\n ")
+	if p.published() != nil || p.text() != "\n " {
+		t.Errorf("blank part = %+v", p)
+	}
+}

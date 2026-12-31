@@ -40,6 +40,9 @@ func (p *runParts) add(kind, text string) {
 		// A part begins at its first word, so a mark before it stands on the word's line.
 		words := strings.TrimLeft(text, " \n")
 		p.add(partPlain, text[:len(text)-len(words)])
+		if words == "" {
+			return
+		}
 		text = words
 	}
 	*p = append(*p, PlaceLogPart{Kind: kind, Text: text})
@@ -52,7 +55,7 @@ func (p *runParts) narrate(facts []runhost.LoggedNarration) {
 		if i > 0 && (f.Kind == corebattle.NarrateMonsterRose || f.Kind == corebattle.NarrateStockLevelUp) {
 			p.add(partPlain, "\n")
 		}
-		p.add(runPartKind(f.Kind), runNarrationFact(f))
+		p.add(runPartKind(f), runNarrationFact(f))
 	}
 }
 
@@ -72,10 +75,28 @@ func (p runParts) published() []PlaceLogPart {
 	return p
 }
 
-// runPartKind sorts every narration kind by what it tells, never by its words.
+// runBadEffect tells the effects that harm whoever has them.
+func runBadEffect(v string) bool {
+	return runStatusLabels[v] != "" || v == string(corebattle.TemporaryDouble) || v == string(corebattle.TemporaryDeathMark)
+}
+
+// runPartKind sorts every narration fact by what it tells, never by its words.
 // TestBattleEffectsNarrate requires each kind to be listed.
-func runPartKind(kind corebattle.NarrationKind) string {
-	switch kind {
+func runPartKind(f runhost.LoggedNarration) string {
+	switch f.Kind {
+	// The end of an effect.
+	case corebattle.NarrateAbsorbed, corebattle.NarrateArrowLight, corebattle.NarrateBurntOut, corebattle.NarrateEffectReleased, corebattle.NarrateMelted:
+		if runBadEffect(f.Status) {
+			return partRecovery
+		}
+		return partAilment
+
+	case corebattle.NarrateAllTemporary:
+		if runBadEffect(f.Status) {
+			return partAilment
+		}
+		return partBoost
+
 	case corebattle.NarrateDamage, corebattle.NarrateStatusDamage, corebattle.NarrateRecoil,
 		corebattle.NarrateHPQuartered, corebattle.NarrateHPOffered, corebattle.NarrateLifeLost, corebattle.NarrateAllDying:
 		return partDamage
@@ -99,15 +120,14 @@ func runPartKind(kind corebattle.NarrationKind) string {
 		corebattle.NarrateFrog, corebattle.NarrateSnowman, corebattle.NarratePuppetMade,
 		corebattle.NarrateGearSealed, corebattle.NarrateArmorSealed, corebattle.NarrateWeaponSealed,
 		corebattle.NarrateCursed, corebattle.NarrateCurseReturned, corebattle.NarrateDeathMark, corebattle.NarrateSoulMarked,
-		corebattle.NarrateDispel, corebattle.NarrateEffectsErased, corebattle.NarrateEffectReleased, corebattle.NarrateBurntOut,
-		corebattle.NarrateMelted, corebattle.NarrateAbsorbed, corebattle.NarrateArrowLight,
+		corebattle.NarrateDispel, corebattle.NarrateEffectsErased,
 		corebattle.NarrateCalmed, corebattle.NarrateTensionReset, corebattle.NarrateTensionDrop,
 		corebattle.NarrateDefeated, corebattle.NarrateDied, corebattle.NarrateFell, corebattle.NarrateFelled, corebattle.NarrateExhausted,
 		corebattle.NarrateSelfDestruct, corebattle.NarrateLifeOffered, corebattle.NarrateBanished,
 		dungeon.NarrateGoldLost:
 		return partAilment
 
-	case corebattle.NarrateStatUp, corebattle.NarrateTension, corebattle.NarrateBecame, corebattle.NarrateAllTemporary, corebattle.NarrateMirrorShare,
+	case corebattle.NarrateStatUp, corebattle.NarrateTension, corebattle.NarrateBecame, corebattle.NarrateMirrorShare,
 		corebattle.NarrateDefenseStance, corebattle.NarrateGolemGuard, corebattle.NarrateMagicWall, corebattle.NarrateMagicWalled,
 		corebattle.NarrateMagicLight, corebattle.NarrateMysticLight, corebattle.NarrateMysticWind, corebattle.NarrateGentleLight,
 		corebattle.NarrateRevivalHerb, corebattle.NarrateBraced, corebattle.NarrateGuardStance, corebattle.NarrateFortified,
