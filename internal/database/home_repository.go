@@ -53,6 +53,18 @@ func (r *HomeRepository) GetHome(ctx context.Context, characterID string) (home.
 	return h, nil
 }
 
+// UpdateHomeWallpaper updates the background wallpaper of the character's home.
+func (r *HomeRepository) UpdateHomeWallpaper(ctx context.Context, characterID string, wallpaper string) error {
+	_, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `
+		INSERT INTO character_homes (character_id, bgimg, updated_at)
+		VALUES (?, ?, UTC_TIMESTAMP())
+		ON DUPLICATE KEY UPDATE
+			bgimg = VALUES(bgimg),
+			updated_at = VALUES(updated_at)
+	`, characterID, wallpaper)
+	return err
+}
+
 // SaveHome inserts or updates home settings for a character.
 func (r *HomeRepository) SaveHome(ctx context.Context, h home.CharacterHome) error {
 	var expiresAt sql.NullTime

@@ -746,12 +746,8 @@ func TestNewWorldWish_Appearance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	walls, err := database.NewStoreRepository(db)
-	if err != nil {
-		t.Fatal(err)
-	}
 	godSvc, err := god.NewService(chars, godtest.WithStubs(), god.WithTransactionProvider(database.NewTransactionProvider(db)),
-		god.WithCostumeApplier(storeSvc), god.WithHomeRepository(walls))
+		god.WithCostumeApplier(storeSvc), god.WithHomeRepository(homes))
 	if err != nil {
 		t.Fatal(err)
 	}

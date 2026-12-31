@@ -166,11 +166,6 @@ func TestStoreRepositorySaveAndFind(t *testing.T) {
 	if err := storeRepo.UpdateInteriorName(ctx, char.ID, interior.ID, "かっこいい机"); err != nil {
 		t.Fatalf("UpdateInteriorName() error = %v", err)
 	}
-
-	// Test UpdateHomeWallpaper
-	if err := storeRepo.UpdateHomeWallpaper(ctx, char.ID, "bg_goods"); err != nil {
-		t.Fatalf("UpdateHomeWallpaper() error = %v", err)
-	}
 }
 
 func TestStoreRepositoryListActiveStoresInTownReturnsOwnerNames(t *testing.T) {

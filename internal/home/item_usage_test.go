@@ -1525,7 +1525,7 @@ func TestHomeEffectIDs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, ids := range []iter.Seq[string]{maps.Keys(homeEffects), maps.Keys(orbItems), maps.Keys(rewardBags), maps.Keys(recipePools)} {
+	for _, ids := range []iter.Seq[string]{maps.Keys(homeEffects), maps.Keys(orbItems), maps.Keys(rewardBags), maps.Keys(recipePools), maps.Keys(wallpaperItems), maps.Keys(drawnLooks)} {
 		for id := range ids {
 			def, err := catalog.FindByID(id)
 			if err != nil {

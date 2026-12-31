@@ -17502,6 +17502,8 @@
               "personality_changed",
               "costume_worn",
               "transform_scroll_read",
+              "monster_form_taken",
+              "wallpaper_changed",
               "recipe_learned",
               "recipe_exhausted",
               "reward_items",

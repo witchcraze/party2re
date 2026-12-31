@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"testing"
 	"time"
 
@@ -94,6 +95,22 @@ func TestHomeRepository_Database(t *testing.T) {
 		list, err := repo.ListActiveTownHouses(ctx, testTown, now)
 		if err != nil || len(list) != 1 || list[0].CharacterID != char1.ID || list[0].OwnerName != char1.Name {
 			t.Errorf("ListActiveTownHouses failed: %+v, err=%v", list, err)
+		}
+
+		// The background changes alone, and also for someone who never built a house.
+		for _, id := range []string{char1.ID, char2.ID} {
+			before, err := repo.GetHome(ctx, id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := repo.UpdateHomeWallpaper(ctx, id, "bg_goods"); err != nil {
+				t.Fatal(err)
+			}
+			after, err := repo.GetHome(ctx, id)
+			before.BgImg, before.UpdatedAt = "bg_goods", after.UpdatedAt
+			if err != nil || !reflect.DeepEqual(after, before) {
+				t.Errorf("home after a new wallpaper = %+v, want %+v, err=%v", after, before, err)
+			}
 		}
 	})
 

@@ -2,8 +2,7 @@ package home
 
 import (
 	"context"
-	"strconv"
-	"strings"
+	"fmt"
 	"testing"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -20,7 +19,7 @@ func (m *mockCostumeApplier) ApplyCostume(_ context.Context, _, icon string) (fu
 	return func(context.Context) error { return nil }, nil
 }
 
-// Appearances of legacy items 44–56 and 138–141 (_data.cgi:800–919,1543–1580).
+// Appearances of legacy items 44–56 and 138–140 (_data.cgi:800–919,1543–1570).
 func TestUseHomeItem_CostumeConsumption(t *testing.T) {
 	t.Parallel()
 	catalog, err := coreitem.InitialCatalog()
@@ -44,7 +43,6 @@ func TestUseHomeItem_CostumeConsumption(t *testing.T) {
 		{"item-138", "chr_027", "chr_027"},
 		{"item-139", "chr_025", "chr_025"},
 		{"item-140", "chr_034", "chr_028"},
-		{"item-141", "", ""}, // drawn: any of 1–40
 	}
 	for _, tt := range tests {
 		for gender, want := range map[string]string{"m": tt.male, "f": tt.female} {
@@ -85,18 +83,56 @@ func TestUseHomeItem_CostumeConsumption(t *testing.T) {
 				if !res.Consumed || len(applier.icons) != 1 {
 					t.Fatalf("consumed=%v icons=%v", res.Consumed, applier.icons)
 				}
-				effect, icon := outcomeOf(res).Effect, applier.icons[0]
-				if want != "" {
-					if effect != HomeItemEffectCostume || icon != want {
-						t.Errorf("effect=%q icon=%q, want icon %q", effect, icon, want)
-					}
-					return
-				}
-				no, err := strconv.Atoi(strings.TrimPrefix(icon, "chr_"))
-				if effect != HomeItemEffectTransformScroll || err != nil || len(icon) != 7 || no < 1 || no > 40 {
-					t.Errorf("effect=%q icon=%q, want chr_001–chr_040", effect, icon)
+				if effect, icon := outcomeOf(res).Effect, applier.icons[0]; effect != HomeItemEffectCostume || icon != want {
+					t.Errorf("effect=%q icon=%q, want icon %q", effect, icon, want)
 				}
 			})
 		}
 	}
 }
+
+// Every number of legacy items 43 and 141 is drawn alike; those the original
+// has no picture for show one fixed look (_data.cgi:789–796,1572–1577).
+func TestDrawnAppearances(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		itemID, prefix, otherwise string
+		numbers, undrawn          int
+		effect                    HomeItemEffect
+		looks                     map[int]string // by the drawn number
+	}{
+		{"item-043", "mon", "chr_038", 108, 43, HomeItemEffectMonsterForm,
+			map[int]string{1: "mon_001", 4: "mon_004", 5: "chr_038", 38: "mon_038", 99: "chr_038", 104: "chr_038", 108: "mon_108"}},
+		{"item-141", "chr", "chr_098", 40, 2, HomeItemEffectTransformScroll,
+			map[int]string{1: "chr_001", 38: "chr_038", 39: "chr_098", 40: "chr_098"}},
+	} {
+		otherwise := 0
+		for no := 1; no <= tt.numbers; no++ {
+			applier := &mockCostumeApplier{}
+			rng := &boundRNG{value: no - 1}
+			svc := &Service{rng: rng, costumeApplier: applier}
+			got, err := svc.applyCostumeConsumable(context.Background(), &corecharacter.Character{ID: "char-1"}, coreitem.Definition{ID: tt.itemID})
+			if err != nil || got.Effect != tt.effect || rng.bound != tt.numbers {
+				t.Fatalf("%s %d: effect=%q drawn from %d, err=%v", tt.itemID, no, got.Effect, rng.bound, err)
+			}
+			icon := applier.icons[0]
+			if want, ok := tt.looks[no]; ok && icon != want {
+				t.Errorf("%s %d looks like %s, want %s", tt.itemID, no, icon, want)
+			}
+			if icon == tt.otherwise && icon != fmt.Sprintf("%s_%03d", tt.prefix, no) {
+				otherwise++
+			} else if icon != fmt.Sprintf("%s_%03d", tt.prefix, no) {
+				t.Errorf("%s %d looks like %s", tt.itemID, no, icon)
+			}
+		}
+		if otherwise != tt.undrawn {
+			t.Errorf("%s: %d numbers show the fixed look, want %d", tt.itemID, otherwise, tt.undrawn)
+		}
+	}
+}
+
+// boundRNG returns value and records the bound it was asked for.
+type boundRNG struct{ value, bound int }
+
+func (r *boundRNG) Intn(n int) int { r.bound = n; return r.value }
+func (*boundRNG) Float64() float64 { return 0 }

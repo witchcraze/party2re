@@ -58,14 +58,8 @@ Resident companions combine ranch monsters at home and Heaven Wish NPC companion
 - **Pitfall — item237:** when d=EXP−98010 is not positive, legacy sets `mes` but keeps executing, still crediting gold and setting EXP=98010, and the item is kept (Go: committed `no_effect`). **Decision:** gold has no lower clamp, so d<0 may leave it negative.
 - **Item058:** legacy always has a profile file, so the profile write and public news are the normal path.
 
-Open items:
-
-| Items | Legacy behavior | Owner |
-| --- | --- | --- |
-| 043 transformation staff | Uniform monster appearance 001–108, fallback if the image is absent; consumes | #1837 |
-| 231–236, 245 wallpapers | Replace own background with field 0/1/2/4/5/6/8; consumes, no gold or lease prerequisite (unlike the Store's paid wallpaper) | #1836 |
-
-Appearance and wallpaper items use newly authored assets ([asset contract](https://github.com/witchcraze/party2re/issues/654), [resolution](https://github.com/witchcraze/party2re/issues/729)), not legacy images.
+- **Appearance items 043/141:** every number of the range is drawn alike, including those the original has no picture for; these show one fixed look (`_data.cgi:789–796,1572–1577`). Which numbers those are is a fact of the original and never depends on the images that are installed.
+- **Wallpaper items 231–236/245:** they replace the background of one's own home and nothing else. Unlike the paid wallpaper of the Oracle, they ask for no gold; neither needs a town house.
 
 ### 5. Resting & Sleeping (`sleep.cgi`, `home.cgi`)
 

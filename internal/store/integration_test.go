@@ -69,6 +69,7 @@ type storeDBFixture struct {
 	t           *testing.T
 	db          *sql.DB
 	repo        *database.StoreRepository
+	homes       *database.HomeRepository
 	chars       *database.CharacterRepository
 	depots      *database.DepotRepository
 	invs        *database.InventoryRepository
@@ -104,6 +105,10 @@ func newStoreDBFixture(t *testing.T) *storeDBFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
+	homes, err := database.NewHomeRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
 	chars, err := database.NewCharacterRepository(db)
 	if err != nil {
 		t.Fatal(err)
@@ -124,6 +129,7 @@ func newStoreDBFixture(t *testing.T) *storeDBFixture {
 		t:           t,
 		db:          db,
 		repo:        repo,
+		homes:       homes,
 		chars:       chars,
 		depots:      depots,
 		invs:        invs,
@@ -144,7 +150,7 @@ func (f *storeDBFixture) service() *store.Service {
 		tx, tradetest.Store(),
 		store.WithInventoryRepository(f.invs),
 		store.WithTransactionRunner(txtest.NewEconomy(f.t, f.chars, f.invs, tx)),
-		store.WithHomeWallpaperRepository(f.repo),
+		store.WithHomeWallpaperRepository(f.homes),
 		store.WithCollectionRecorder(f.collection),
 		store.WithGuildPoints(f.guildPoints),
 		store.WithDeliveryService(f.delivery),

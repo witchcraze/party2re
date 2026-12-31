@@ -139,6 +139,10 @@ func homeItemEffectText(actor, itemName string, o home.HomeItemOutcome) string {
 		return fmt.Sprintf("%sは%sの装いに着替えました。", actor, cosplayLabel(itemName))
 	case home.HomeItemEffectTransformScroll:
 		return fmt.Sprintf("%sは%sに目を通しました。", actor, itemName)
+	case home.HomeItemEffectMonsterForm:
+		return fmt.Sprintf("%sは魔物そっくりの姿になりました。", actor)
+	case home.HomeItemEffectWallpaper:
+		return fmt.Sprintf("%sの自宅の壁紙が「%s」に替わりました。", actor, strings.TrimSuffix(itemName, "の壁紙"))
 	case home.HomeItemEffectRecipeLearned:
 		return fmt.Sprintf("%sは新しい錬金の組み合わせを覚えました。【%s × %s ＝ ？？？】", actor, o.Recipe.BaseName, o.Recipe.MaterialName)
 	case home.HomeItemEffectRecipeExhausted:

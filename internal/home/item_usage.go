@@ -24,6 +24,12 @@ var orbItems = map[string]rune{
 	"item-063": corecharacter.OrbGreen, "item-064": corecharacter.OrbYellow, "item-065": corecharacter.OrbPurple,
 }
 
+// wallpaperItems are the backgrounds of legacy items 231..236 and 245 (_data.cgi:1940–2010).
+var wallpaperItems = map[string]string{
+	"item-231": "bg_cosmic", "item-232": "bg_antlion", "item-233": "bg_burn", "item-234": "bg_grave",
+	"item-235": "bg_library", "item-236": "bg_fortress", "item-245": "bg_snow",
+}
+
 type InventoryManager interface {
 	FindByCharacterID(ctx context.Context, characterID string) (coreinventory.Inventory, error)
 }
@@ -222,10 +228,13 @@ func homeEffectFor(def item.Definition) (homeEffect, bool) {
 			return s.applyRewardBag(ctx, c, bag)
 		}), true
 	}
-	if def.Appearance != "" || def.ID == transformScrollID {
+	if _, drawn := drawnLooks[def.ID]; drawn || def.Appearance != "" {
 		return charEffect(func(s *Service, ctx context.Context, c *corecharacter.Character, d item.Definition) (HomeItemOutcome, error) {
 			return s.applyCostumeConsumable(ctx, c, d)
 		}), true
+	}
+	if background, ok := wallpaperItems[def.ID]; ok {
+		return hangWallpaper(background), true
 	}
 	if orb, ok := orbItems[def.ID]; ok {
 		return charEffect(func(_ *Service, _ context.Context, c *corecharacter.Character, d item.Definition) (HomeItemOutcome, error) {
@@ -280,6 +289,16 @@ func godReins(visit string) homeEffect {
 		}
 		c.GodVisit = visit
 		return HomeItemOutcome{Effect: HomeItemEffectGodVisit, GodVisit: visit}, nil
+	})
+}
+
+// hangWallpaper replaces the background of the actor's home, which needs neither gold nor a town house.
+func hangWallpaper(background string) homeEffect {
+	return charEffect(func(s *Service, ctx context.Context, c *corecharacter.Character, _ item.Definition) (HomeItemOutcome, error) {
+		if err := s.repo.UpdateHomeWallpaper(ctx, c.ID, background); err != nil {
+			return HomeItemOutcome{}, err
+		}
+		return HomeItemOutcome{Effect: HomeItemEffectWallpaper}, nil
 	})
 }
 

@@ -30,7 +30,10 @@ type bagFixture struct {
 	bagID     string
 	depotRepo *database.DepotRepository
 	invRepo   *database.InventoryRepository
+	homes     *database.HomeRepository
 	newSvc    func(home.DepotManager, int) *home.Service
+	// newSvcOver keeps the home settings in another repository.
+	newSvcOver func(home.Repository, home.DepotManager, int) *home.Service
 }
 
 // newBagFixture stores one bag in source and fills the Depot with filler
@@ -90,19 +93,18 @@ func newBagFixture(t *testing.T, name, bagDef, source string, delta int) bagFixt
 	if err != nil {
 		t.Fatal(err)
 	}
-	homeRepo, err := database.NewHomeRepository(db)
-	if err != nil {
+	if f.homes, err = database.NewHomeRepository(db); err != nil {
 		t.Fatal(err)
 	}
 	cat, err := coreitem.InitialCatalog()
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.newSvc = func(dm home.DepotManager, roll int) *home.Service {
+	f.newSvcOver = func(homes home.Repository, dm home.DepotManager, roll int) *home.Service {
 		if dm == nil {
 			dm = depot.Manager{Repository: f.depotRepo}
 		}
-		svc, err := home.NewService(homeRepo, charRepo, hometest.WithStubs(),
+		svc, err := home.NewService(homes, charRepo, hometest.WithStubs(),
 			home.WithTransactionProvider(database.NewTransactionProvider(db)),
 			home.WithEconomy(eco), home.WithInventoryManager(invService),
 			home.WithDepotManager(dm), home.WithItemCatalog(cat), home.WithRNG(constRNG{roll}))
@@ -111,6 +113,9 @@ func newBagFixture(t *testing.T, name, bagDef, source string, delta int) bagFixt
 		}
 		return svc
 	}
+	homes := f.homes
+	over := f.newSvcOver
+	f.newSvc = func(dm home.DepotManager, roll int) *home.Service { return over(homes, dm, roll) }
 	return f
 }
 
