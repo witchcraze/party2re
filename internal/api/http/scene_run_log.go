@@ -27,43 +27,47 @@ func runLogEntries(rows []runhost.LogRow) []PlaceLogEntry {
 				}
 			}
 		}
-		var text strings.Builder
-		text.WriteString(r.Text)
+		var line runParts
+		line.add(partPlain, r.Text)
 		// A pending curse resolves before the NPC chooses its operation.
 		for i, f := range r.Narration {
 			if f.Kind == corebattle.NarrateCurseEnded {
-				text.WriteString(runNarrationText(r.Narration[:i+1]))
+				line.narrate(r.Narration[:i+1])
 				r.Narration = r.Narration[i+1:]
 				break
 			}
 		}
 		if op := r.Operation; op != nil {
-			text.WriteString(runOperationText(*op))
+			line.add(partPlain, runOperationText(*op))
 		}
 		// A room action's notice precedes the level-up that follows it.
 		if t := r.Treasure; t != nil {
-			text.WriteString(runTreasureText(*t))
+			kind := partReward
+			if t.Item == "" || t.DeliveredTo == "lost" {
+				kind = partPlain
+			}
+			line.add(kind, runTreasureText(*t))
 		}
 		if l := r.Leader; l != nil {
-			text.WriteString(leaderChangeText(l.Room, l.Leader))
+			line.add(partPlain, leaderChangeText(l.Room, l.Leader))
 		}
 		if round := r.Round; round != nil {
-			text.WriteString(runRoundText(*round))
+			line.addRound(*round)
 		}
 		if len(r.Narration) > 0 {
 			// action and npc_turn write the line, a space, then the narration.
 			if r.Text != "" || r.Operation != nil {
-				text.WriteString(" ")
+				line.add(partPlain, " ")
 			}
-			text.WriteString(runNarrationText(r.Narration))
+			line.narrate(r.Narration)
 		}
 		if r.Kicked != "" {
-			text.WriteString(" " + kickOutcome(r.Kicked))
+			line.add(partPlain, " "+kickOutcome(r.Kicked))
 		}
 		if r.WallBump != "" {
-			fmt.Fprintf(&text, " %sは壁に突き当たった！%s", r.Name, r.WallBump)
+			line.add(partPlain, fmt.Sprintf(" %sは壁に突き当たった！%s", r.Name, r.WallBump))
 		}
-		e.Text = text.String()
+		e.Text, e.Parts = line.text(), line.published()
 		out = append(out, e)
 	}
 	return out
@@ -121,25 +125,23 @@ func runTreasureText(t runhost.TreasureResult) string {
 	return text + t.Item + "は預かり所へ送られた。"
 }
 
-// runRoundText is a team room's かいし $npc_com (vs_player.cgi:119–216,
+// addRound adds a team room's かいし $npc_com (vs_player.cgi:119–216,
 // vs_guild.cgi:83–194); <br /> becomes a line break.
-func runRoundText(r runhost.RoundResult) string {
-	var text strings.Builder
+func (p *runParts) addRound(r runhost.RoundResult) {
 	switch {
 	case r.Draw:
-		fmt.Fprintf(&text, "第%dラウンドは引き分けに終わった！\n", r.Round)
+		p.add(partPlain, fmt.Sprintf("第%dラウンドは引き分けに終わった！\n", r.Round))
 	case r.Payout != nil && len(r.Payout.Names) == 0:
-		text.WriteString("今回は優勝パーティーが決まらなかった…")
+		p.add(partPlain, "今回は優勝パーティーが決まらなかった…")
 	case r.Payout != nil:
-		fmt.Fprintf(&text, "優勝した%sへ賞金%d Gが贈られた！", strings.Join(r.Payout.Names, "、"), r.Payout.Share)
+		p.add(partReward, fmt.Sprintf("優勝した%sへ賞金%d Gが贈られた！", strings.Join(r.Payout.Names, "、"), r.Payout.Share))
 	case r.Champions != nil:
-		fmt.Fprintf(&text, "%sの所属する「%sギルド」が優勝を果たした！", strings.Join(r.Champions.Names, "、"), r.Champions.Guild)
+		p.add(partPlain, fmt.Sprintf("%sの所属する「%sギルド」が優勝を果たした！", strings.Join(r.Champions.Names, "、"), r.Champions.Guild))
 	}
 	for _, t := range r.Tally {
-		fmt.Fprintf(&text, "%s %d勝 / ", t.Team, t.Wins)
+		p.add(partPlain, fmt.Sprintf("%s %d勝 / ", t.Team, t.Wins))
 	}
 	if r.Started > 0 {
-		fmt.Fprintf(&text, "第 %d ラウンド試合開始！", r.Started)
+		p.add(partPlain, fmt.Sprintf("第 %d ラウンド試合開始！", r.Started))
 	}
-	return text.String()
 }

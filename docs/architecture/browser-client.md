@@ -154,7 +154,9 @@ What matters now outweighs what only helps:
   as 更新 and メニュー, only help. What a player cannot get back alone is framed in red, and the
   line below the box says so before it is sent.
 - One's own lines, whispers and the lines of the place's characters differ in the line drawn at
-  their start. A line's kind comes only from published fields, never from its words.
+  their start. In a battle's line, damage, recovery, bad and good changes and rewards each have
+  a mark and a colour; the marks are not read out, because the words say the same. A kind comes
+  only from published fields, never from words, so speech worded like a battle stays plain.
 
 ## Images
 

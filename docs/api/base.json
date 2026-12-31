@@ -2971,6 +2971,35 @@
           "private": {
             "type": "boolean",
             "description": "A whisper the viewer sent or received."
+          },
+          "parts": {
+            "type": "array",
+            "description": "The text split by the kind of event each stretch tells; joined, the parts are the text. Only a battle or exploration line that tells such an event has them, never speech.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "damage",
+                    "recovery",
+                    "ailment",
+                    "boost",
+                    "reward",
+                    "plain"
+                  ],
+                  "description": "An ailment is bad and a boost good for whoever it befalls."
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "text"
+              ]
+            }
           }
         },
         "required": [

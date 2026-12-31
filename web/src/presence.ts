@@ -1,4 +1,5 @@
 import type { components } from "./api/schema.gen";
+import { element } from "./dom";
 import { t, translate, type Language } from "./i18n";
 import { art, type Looks } from "./images";
 
@@ -63,14 +64,16 @@ export function figure(member: components["schemas"]["PlaceMember"]): HTMLLIElem
   return item;
 }
 
-/** A log line: the speaker in their colour when valid, the text, and the local time, with its date unless it is today's. Log text is data even when it looks like markup. */
-export function logLine(entry: { name: string; color: string; text: string; occurred_at: string }, language: Language, speaker: HTMLElement = coloredName(entry.name, entry.color)): HTMLLIElement {
+/** A log line: the speaker in their colour when valid, the text, and the local time, with its date unless it is today's. Log text is data even when it looks like markup; only published parts mark what happened. */
+export function logLine(entry: { name: string; color: string; text: string; occurred_at: string; parts?: components["schemas"]["PlaceLogEntry"]["parts"] }, language: Language, speaker: HTMLElement = coloredName(entry.name, entry.color)): HTMLLIElement {
   const item = document.createElement("li");
   const time = document.createElement("time");
   time.dateTime = entry.occurred_at;
   const at = new Date(entry.occurred_at);
   time.textContent = at.toDateString() === new Date().toDateString() ? at.toLocaleTimeString(language, { timeStyle: "short" }) : at.toLocaleString(language);
-  item.append(speaker, t(language, "mark.colon"), playerText(entry.text), " ", time);
+  const text = playerText(entry.parts ? "" : entry.text);
+  for (const { kind, text: words } of entry.parts ?? []) text.append(kind === "plain" ? words : Object.assign(element("span", words), { className: kind }));
+  item.append(speaker, t(language, "mark.colon"), text, " ", time);
   return item;
 }
 

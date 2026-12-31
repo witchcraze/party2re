@@ -12,15 +12,9 @@ import (
 
 // runNarrationText renders battle narration facts in order.
 func runNarrationText(facts []runhost.LoggedNarration) string {
-	var text strings.Builder
-	for _, f := range facts {
-		// These open a new line after earlier $npc_com text (_battle.cgi:250,375).
-		if text.Len() > 0 && (f.Kind == corebattle.NarrateMonsterRose || f.Kind == corebattle.NarrateStockLevelUp) {
-			text.WriteString("\n")
-		}
-		text.WriteString(runNarrationFact(f))
-	}
-	return text.String()
+	var line runParts
+	line.narrate(facts)
+	return line.text()
 }
 
 // runNarrationFact is one fact's text, or "" for a kind it does not know. The

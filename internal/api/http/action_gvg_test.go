@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"slices"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -449,7 +449,7 @@ func TestGvGLeaveRecoveryPlaceLog(t *testing.T) {
 			if !tc.recoverByOwn {
 				want = append([]PlaceLogEntry{{SpeakerKind: "character", Name: "Ally", Color: "#33CCFF", Text: "hello"}}, want...)
 			}
-			if !slices.Equal(got, want) {
+			if !reflect.DeepEqual(got, want) {
 				t.Fatalf("scene.place_log = %+v, want %+v", got, want)
 			}
 			// Further retries add nothing.
