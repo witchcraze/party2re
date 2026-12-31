@@ -208,6 +208,20 @@ test("names tell every command apart, in Japanese by the ＠ names where they ca
   await expect(page.locator("#actions button", { hasText: "しらべる" })).toHaveText(["この場の主をしらべる", "プレイヤーをしらべる"]);
 });
 
+test("a command named in the box opens its own form among those that share its name", async ({ page }) => {
+  const quest = places["room list"]!.context.scene.data as Record<string, unknown>;
+  await play(page, at("quest", quest, [verb("パーティー", offerAll("adventure_start", "冒険に出る")), verb("パーティー", offerAll("party_create", "パーティーをつくる"))]));
+  await speakIn(page, "日本語");
+  const [create, start] = [page.locator("#actions details").first(), page.locator("#actions details").last()];
+  await expect(page.locator("#actions summary")).toHaveText(["パーティーをつくる", "冒険に出る"]);
+  await expect(create.locator("form")).toBeHidden();
+  await page.locator("#say-text").fill("＠パーティーをつくる");
+  await expect(create.locator("form")).toBeVisible();
+  await create.locator("summary").click(); // which stays closed again while the text is the same
+  await expect(create.locator("form")).toBeHidden();
+  await expect(start.locator("form")).toBeVisible();
+});
+
 test("an opened form and what it holds outlive refreshes and the action wait", async ({ page }) => {
   const send = offerAll("depot_send_money", "送る");
   const depot = (gold: number, items = stored) => at("depot", { ...depotData, items }, [send, offerAll("depot_withdraw", "引き出す"), offerAll("depot_sell_batch", "まとめて")], { gold });

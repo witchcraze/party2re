@@ -48,9 +48,10 @@ const screens: Record<string, (page: Page) => Promise<unknown>> = {
   },
   "player list": async (page) => {
     await stubApi(page, { "GET /api/v1/presence": presence(0) });
-    await page.route("**/rankings/player-list?*", (route) => route.fulfill({ json: { ranking_type: "x", entries: [], total: 0, limit: 50, offset: 0, calculated_at: "2026-12-18T15:00:00Z", is_snapshot: true } }));
+    await page.route("**/rankings/player-list?*", (route) => route.fulfill({ json: { ranking_type: "x", entries: [{ character_id: "c", character_name: "あ", color: "#ffffff", gender: "m", guild_name: "", job_name: "", old_job_name: "", weapon_name: "", armor_name: "", item_name: "", last_saved_at: "" }], total: 1, limit: 50, offset: 0, calculated_at: "2026-12-18T15:00:00Z", is_snapshot: true } }));
     await page.goto("/#players");
     await expect(page.locator("#page-content th")).toHaveCount(24);
+    await expect(page.locator("#page-content td a")).toHaveCount(1);
   },
 };
 
@@ -68,7 +69,7 @@ for (const [name, open] of Object.entries(screens)) {
   test(`${name} has pressable controls that show focus`, async ({ page }) => {
     await open(page);
     const problems = await page.evaluate(() =>
-      [...document.querySelectorAll<HTMLElement>("button:not(.log .who), input, select, nav a, th a, .crowd a, #page-content p > a")].filter((node) => node.checkVisibility()).flatMap((node) => {
+      [...document.querySelectorAll<HTMLElement>("button:not(.log .who), input, select, nav a, :is(th, td) a, .crowd a, #page-content p > a")].filter((node) => node.checkVisibility()).flatMap((node) => {
         // A check or a choice is pressed through its whole label.
         const { width, height } = (node.matches("[type=checkbox], [type=radio]") ? node.closest("label")! : node).getBoundingClientRect();
         node.focus({ focusVisible: true } as FocusOptions);
