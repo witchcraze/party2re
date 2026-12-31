@@ -1,160 +1,30 @@
 # Party2 Re (仮称)
 
-＠パーティーII を新しい実装として再構築し、OSSとして継続的に発展させるためのプロジェクトです。
+ブラウザで遊ぶ、チャットが中心のマルチプレイRPGです。会話もコマンドも、1つの入力欄に打ち込みます。
 
-このプロジェクトは、既存の＠パーティーIIをそのまま移植・リファクタリングするものではありません。既存ゲームの挙動やゲームデザインを参考にしながら、**実装は新規に構築します**。
+- **冒険**: 仲間とパーティーを組んでクエストに出かけ、ダンジョンを探索し、封印されたボスに挑みます。
+- **成長**: 80を超える職業を渡り歩き、技を覚えます。
+- **対戦**: 闘技場でほかのプレイヤーと、ギルド戦でほかのギルドと戦います。
+- **暮らし**: 町に家や店を建て、手紙を送り、カジノや錬金、モンスターの世話を楽しみます。
 
-## このプロジェクトについて
+人の代わりに、AIエージェントが同じ [API](docs/api/openapi.json) で遊ぶこともできます。
 
-Party2の大きな特徴の一つは、基本的なゲームシステムの上に、さまざまな機能を追加してゲームを拡張していけることにあります。
+まだ正式版の前です。変更点は [Releases](https://github.com/witchcraze/party2re/releases)、これからの予定は [Issues](https://github.com/witchcraze/party2re/issues) にあります。
 
-新しいParty2では、この特徴をソフトウェア設計にも反映します。
+> **In English**: Party2 Re is a chat-driven multiplayer RPG for the browser, written in Go. It is a new implementation inspired by the Japanese CGI game ＠パーティーII. The game's texts are Japanese for now. See [Deployment](docs/operations/deployment.md) to run a server and [Development](docs/development/README.md) to work on it. Issues and pull requests in English are welcome.
 
-- 新しいゲーム機能を追加しやすいこと
-- 既存機能への影響を最小限にできること
-- 機能ごとの責務と境界が明確であること
-- 将来的にコンポーネント単位で実装技術を変更できること
-- 小さな機能を積み重ねながら長期的に開発できること
+## サーバーを動かす
 
-を重要な設計目標とします。
+Docker があれば、公開しているイメージで動かせます。手順、HTTPS、更新は [配備](docs/operations/deployment.md)、控えの取り方は [バックアップと復元](docs/operations/backup-and-restore.md) にあります。設定の一覧は [環境変数](docs/development/environment-variables.md) です。
 
-## アーキテクチャ
+画像は [画像パック](docs/assets/packs.md) として別に用意します。無くても、代わりの絵で遊べます。
 
-初期実装は **Go** で行います。
+## 開発に参加する
 
-ただし、プロジェクト全体をGoという言語に固定することは目的としていません。
+[CONTRIBUTING.md](CONTRIBUTING.md) から始めてください。
 
-ゲームを複数のコンポーネントに分け、それぞれについて責務とインターフェースを明確にすることで、将来的に必要となった場合には特定のコンポーネントだけ別の言語へ置き換えられる構造を目指します。
+## 起源とライセンス
 
-初期段階では複雑なマイクロサービス構成にはせず、**モジュラーモノリス**として開発します。
+このゲームは、Merino氏の＠パーティーIIをもとにしています。ゲームの仕組みを受け継ぎ、プログラムは新しく書いています。元のゲームのコード、文章、画像は使っていません。素晴らしいゲームを作られたMerino氏に感謝します。
 
-概念的には、
-
-```text
-Core
-  │
-  ├── Shared Components
-  │
-  └── Feature Modules
-```
-
-という構成を基本とします。
-
-詳しい設計方針については [`docs/architecture.md`](docs/architecture.md) を参照してください。
-
-## 主なドメイン
-
-現在検討している主なドメインには、以下があります。
-
-- Player / Character
-- Progression
-- Job / Skill
-- Item / Inventory / Equipment
-- Currency
-- Battle
-- Adventure / Quest
-- Scheduled Action
-- Guild
-- その他のFeature Modules
-
-これらは開発を進めながら詳細化します。
-
-## 開発方針
-
-開発は大きな機能を一度に実装するのではなく、小さな単位で進めます。
-
-```text
-設計
-  ↓
-小さな機能を実装
-  ↓
-テスト
-  ↓
-Architecture Review
-  ↓
-次の機能へ
-```
-
-特に新しい機能を追加するときは、
-
-> 同じ種類の機能をもう一つ追加するとしたら、この設計で簡単に追加できるか？
-
-という観点を重視します。
-
-開発ルールは AI コーディングエージェントの利用を前提に [`AGENTS.md`](AGENTS.md) で管理しており、人間の開発者にも同じルールが適用されます。参加方法は [`CONTRIBUTING.md`](CONTRIBUTING.md) を参照してください。
-
-## ライセンス
-
-ソフトウェアは [MIT License](LICENSE) で公開します。コントリビューションも同じ条件で受け付けます（[`CONTRIBUTING.md`](CONTRIBUTING.md#ライセンス) を参照）。
-
-画像などのクリエイティブアセットについては、Creative Commons系ライセンスを候補とします。
-
-依存ソフトウェアやアセットを追加する際には、ライセンスと出所を確認します。
-
-利用している外部ソフトウェアとライセンスは
-[`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md)で管理します。
-READMEには方針と参照先のみを記載し、詳細な依存関係や配布時の注意は
-同ファイルに記録します。画像・フォントなどのクリエイティブアセットは
-[`docs/assets/`](docs/assets/)で別途管理します。
-
-## 開発環境
-
-コントリビューションの手順は [`CONTRIBUTING.md`](CONTRIBUTING.md)、環境の作り方は [`docs/development/README.md`](docs/development/README.md) を参照してください。
-
-## デプロイ
-
-公開コンテナイメージの起動と更新の手順は [`docs/operations/deployment.md`](docs/operations/deployment.md) を参照してください。
-
-## ドキュメント
-
-プロジェクトの設計・開発方針は以下にまとめています。
-
-- [`AGENTS.md`](AGENTS.md) — AIエージェントを含む開発者向けの基本方針
-- [`CONTRIBUTING.md`](CONTRIBUTING.md) — コントリビューションの入口
-- [`docs/architecture.md`](docs/architecture.md) — 構造の理由と、失ってよい範囲
-- [`docs/style.md`](docs/style.md) — 文章と画面の決まり
-- [`docs/development/README.md`](docs/development/README.md) — 環境の作り方とテスト
-- [`docs/development/environment-variables.md`](docs/development/environment-variables.md) — 環境変数
-
-## 開発フェーズ
-
-現在は **Version 1.0へ向けた再構築・リファクタリングフェーズ** にあります。
-
-ここでいうリファクタリングは、単に既存コードを整理する作業ではありません。既存Party2を実装上の制約から切り離し、新しいアーキテクチャと実装でVersion 1.0を構築するための移行プロセスです。
-
-このフェーズでのみ必要となる作業と、Version 1.0以降も継続する開発方針は明確に分けて扱います。
-
-### Version 1.0までの一時的な方針
-
-以下は、現在の再構築・リファクタリングフェーズを完了するために必要な対応です。
-
-- 既存Party2の挙動・ルール・コンテンツの調査
-- 既存実装からのクリーンな再構築
-- 既存コードを使用しない新規実装
-- 既存画像などのアセットの再制作
-- 既存実装との挙動差異の確認
-- Version 1.0に必要な基本機能の再構築
-- 旧実装に依存した移行・互換性対応
-
-これらはVersion 1.0の完成に近づくにつれて役割を失うものです。
-
-### Version 1.0以降も継続する方針
-
-以下はリファクタリング完了後もプロジェクトに残る基本方針です。
-
-- Feature拡張を重視した設計
-- 小さく明確なコンポーネント境界
-- Coreを小さく保つ
-- Feature Moduleによる機能追加
-- コンポーネントの実装言語を固定しない設計
-- TDD
-- Issue / PRを中心としたチケットドリブン開発
-- Architecture Review
-- 依存ソフトウェアとライセンスの管理
-- 小さくテスト可能な単位での継続的な開発
-
-残作業・既知の制約・今後の計画は [GitHub Issues](https://github.com/witchcraze/party2re/issues) とそのラベル・マイルストーンで管理します。開発ルールは [`AGENTS.md`](AGENTS.md) を参照してください。
-
-## Origin
-
-このプロジェクトは、Merino氏によって作られた＠パーティーIIを起源とするゲームの再構築プロジェクトです。
+ソフトウェアは [MIT License](LICENSE) です。使っている外部のソフトウェアは [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) にあります。
