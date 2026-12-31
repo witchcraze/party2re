@@ -324,7 +324,7 @@ docker compose exec valkey valkey-cli info memory
 | :--- | :--- | :--- |
 | Any, with `application.startup` | The server exited, and Compose keeps restarting it. | Fix the named setting or store. |
 | `dial tcp`, `connection refused` | A store is unreachable. | Start the store. The server reconnects by itself. |
-| `OOM`, `MISCONF` | Valkey refuses writes: login and scheduled work fail, but `/health` returns `200`. | Do not restart `app`: it cannot start until writes work. For `OOM`, raise `maxmemory` within the free memory. For `MISCONF`, `docker compose logs valkey` tells why saving failed, often a full disk. The next successful save ends it. |
+| `OOM`, `MISCONF` | Valkey refuses writes: everything players do and the scheduled work fail. Only the page itself, its images and `/health` still answer `200`. | Do not restart `app`: it cannot start until writes work. For `OOM`, raise `maxmemory` within the free memory. For `MISCONF`, `docker compose logs valkey` tells why saving failed, often a full disk. The next successful save ends it. |
 
 Never delete Valkey keys or files in the volumes to free space. They hold sessions and
 unfinished settlements. If the stores no longer match, [restore both](backup-and-restore.md#restore).
