@@ -283,26 +283,29 @@ Do not start the new image if `migrate.sh` reports an error.
 
 ### nginx, MariaDB and Valkey
 
-Do this regularly: it is how security fixes arrive.
+Do this regularly: it is how security fixes arrive. The minimum is:
 
 ```sh
 docker compose pull nginx mariadb valkey
 docker compose up -d
 ```
 
-Only services with a newer image are replaced; the volumes keep the data, and the server keeps
-running and reconnects by itself. While a store is replaced, for some seconds, commands fail:
-players reload and check the result before they repeat one. Always name the services: a plain `docker compose pull` also fetches
-Party2, whose migrations would then be missing.
+The volumes keep the data, and the server keeps running and reconnects by itself. While a
+store is replaced, for some seconds, commands fail: players reload and check the result before
+they repeat one. Always name the services: a plain `docker compose pull` also fetches Party2,
+whose migrations would then be missing.
 
-**Backup.** The update works without one, but only a backup can undo an update that damaged
-the data, so [MariaDB recommends it](https://mariadb.com/docs/server/server-management/install-and-upgrade-mariadb/upgrading/platform-specific-upgrade-guides/upgrading-on-linux/upgrading-between-minor-versions-on-linux).
-A recent [regular backup](backup-and-restore.md) is enough here.
+How much more care to take is your decision:
 
-**Another series.** The tags `12.3` and `9-alpine` bring only newer versions of the same series.
-Changing the number in `image` can convert the data so that the old version no longer reads
-it. Read the release notes and make a new backup first, and for MariaDB set
-[`MARIADB_AUTO_UPGRADE`](https://mariadb.com/kb/en/mariadb-server-docker-official-image-environment-variables/).
+- **Backup.** Only a backup can undo an update that damaged the data. Save
+  [`backup.sh`](backup-and-restore.md#back-up) once, then run `bash backup.sh` before an update.
+- **Another series.** The tags `12.3` and `9-alpine` stay within one series. Changing the number
+  can convert the data so that the old version no longer reads it, so make a backup first.
+- **Official guides.** MariaDB [within a series](https://mariadb.com/docs/server/server-management/install-and-upgrade-mariadb/upgrading/platform-specific-upgrade-guides/upgrading-on-linux/upgrading-between-minor-versions-on-linux),
+  [to another series](https://mariadb.com/kb/en/upgrading-between-major-mariadb-versions/) and
+  [in Docker](https://mariadb.com/kb/en/mariadb-server-docker-official-image-environment-variables/) (`MARIADB_AUTO_UPGRADE`);
+  [Valkey](https://valkey.io/topics/admin/), also without an interruption;
+  [Docker Compose](https://docs.docker.com/reference/cli/docker/compose/up/).
 
 ## Troubleshooting
 
