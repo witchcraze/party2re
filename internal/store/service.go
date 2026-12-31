@@ -188,7 +188,7 @@ func (s *Service) BuildStore(ctx context.Context, characterID, townID, houseStyl
 		// Legacy keeps the name, wallpaper, interiors and listings of an expired store.
 		storeID, storeName, wallpaper := existing.ID, existing.StoreName, existing.Wallpaper
 		if storeID == "" {
-			storeID, storeName, wallpaper = id.New(), "@"+char.Name+"の店@", "none"
+			storeID, storeName, wallpaper = id.New(), "@"+char.Name+"の店@", "bg_none"
 		}
 		taken, err := s.repo.ActiveStoreNameExists(txCtx, storeName, now)
 		if err != nil {

@@ -18,7 +18,7 @@ func TestCallingSpecialMissingFallenAndAppearanceFallback(t *testing.T) {
 			if prefix == 0 {
 				prefix = job
 			}
-			fallback.Icon = nativeFormIcon(fmt.Sprintf("job-%d", prefix), "m")
+			fallback.Icon = fmt.Sprintf("job_%d_m", prefix)
 			s.Actors = append(s.Actors, fallback)
 			c.PartyIDs = append(c.PartyIDs, fallback.ID)
 			s.actor(helper).HP = 0
@@ -26,7 +26,7 @@ func TestCallingSpecialMissingFallenAndAppearanceFallback(t *testing.T) {
 			if r, err := s.ApplyRoster(&c, id, "enemy", &targetRNG{t: t}); err != nil || r.Applied || !reflect.DeepEqual(before, s) {
 				t.Fatal(r, err)
 			}
-			s.actor(helper).RosterIdentity = "other"
+			s.actor(helper).RosterIdentity, s.actor(helper).Icon = "other", "" // some wear a job's look themselves
 			if got := s.FindCallingHelper(c.TargetContext, job); got != "fallback" {
 				t.Fatal(got)
 			}
@@ -158,7 +158,7 @@ func TestCallingCurrentAppearanceAndFallenRecovery(t *testing.T) {
 	// A transformed named helper keeps its identity, but loses its old breath
 	// appearance. The new intrinsic body follows the default magic/status branch.
 	s, c, helper := callingSpecialFixture(t, 67, 0)
-	s.actor(helper).Icon = nativeFormIcon("job-40", "f")
+	s.actor(helper).Icon = "job_40_f"
 	rng := &targetRNG{t: t, draws: []float64{0, 0}}
 	if _, err := s.ApplyRoster(&c, "job-67-special", "enemy", rng); err != nil {
 		t.Fatal(err)
@@ -170,7 +170,7 @@ func TestCallingCurrentAppearanceAndFallenRecovery(t *testing.T) {
 	// A copied male job55 appearance selects the archer branch regardless of
 	// the named helper's saved summon ordinal.
 	s, c, helper = callingSpecialFixture(t, 80, 3)
-	s.actor(helper).Icon = nativeFormIcon("job-55", "m")
+	s.actor(helper).Icon = "job_55_m"
 	rng = &targetRNG{t: t, draws: []float64{1.0 / 7, 0}}
 	if _, err := s.ApplyRoster(&c, "job-80-special", "enemy", rng); err != nil {
 		t.Fatal(err)

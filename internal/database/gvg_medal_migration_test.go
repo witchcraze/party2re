@@ -58,6 +58,10 @@ func TestGvGMedalMigration(t *testing.T) {
 	if err := repo.AddDecoration(ctx, g.ID, wish); err != nil {
 		t.Fatal(err)
 	}
+	// Migration 199 has dropped the column that 166 filled.
+	if _, err := db.ExecContext(ctx, `ALTER TABLE guild_decorations ADD COLUMN icon VARCHAR(255) NOT NULL DEFAULT ''`); err != nil {
+		t.Fatal(err)
+	}
 	apply("166_gvg_medal_decorations")
 	apply("166_gvg_medal_decorations") // Retry after the transfer committed.
 	apply("167_drop_gvg_standings")

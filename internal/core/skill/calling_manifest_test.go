@@ -131,7 +131,8 @@ func addCallingManifestHelper(s *corebattle.LifetimeState, c *corebattle.RosterC
 	s.Actors = append(s.Actors, corebattle.LifetimeActor{Participant: corebattle.Participant{
 		ID: "helper", TeamID: "party", HP: 100, MaxHP: 100, MP: 10, MaxMP: 10, Attack: 100, Defense: 100, Agility: 100,
 		BaseStats: corebattle.BattleBaseStats{Attack: 100, Defense: 100, Agility: 100}, Gear: &corebattle.BattleGearStats{},
-		Icon: fmt.Sprintf("assets/images/placeholders/battle/helpers.svg#calling-%d-0", job),
+		Icon: map[int]string{59: "mon_001", 60: "mon_083", 61: "mon_040", 62: "mon_025", 63: "mon_030", 64: "mon_035", 65: "mon_200",
+			66: "mon_043", 67: "mon_020", 68: "mon_101", 69: "mon_106", 71: "job_44_m", 80: "job_55_m", 87: "mon_054"}[job],
 	}, RosterIdentity: fmt.Sprintf("calling-%d", job), Tension: 1, Hit: 95})
 	c.PartyIDs = append(c.PartyIDs, "helper")
 }

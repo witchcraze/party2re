@@ -165,7 +165,7 @@ func TestNPCProxyAndGeneratedBindingsUseCurrentRole(t *testing.T) {
 			sp = 10
 		}
 		s.Actors[0].Jobs = corebattle.BattleJobs{JobID: job, SP: sp, OldJobID: "starter"}
-		s.Actors[0].Icon = "assets/images/placeholders/character/character-default.svg"
+		s.Actors[0].Icon = "chr_098"
 		s.Actors[0].ItemDefinitionIDs = []string{"item-158"}
 		data, err := json.Marshal(s)
 		if err != nil {
@@ -464,12 +464,12 @@ func TestNPCContextDependentSourceNamesAndCustomCollision(t *testing.T) {
 		wantBurn, wantCollide                                          bool
 		wantEnemyHP                                                    int
 	}{
-		{"frozen false before burn field keeps base name and 2.0x damage", "", "burn", "assets/images/placeholders/battle/forms.svg#job-84-ex-m", "assets/images/placeholders/battle/forms.svg#job-84-ex-m", "m", "ほのおのこぶし", nil, false, true, 892},
-		{"frozen false ignores burn name even after burn field", "", "burn", "assets/images/placeholders/battle/forms.svg#job-84-ex-m", "assets/images/placeholders/battle/forms.svg#job-84-ex-m", "m", "ブレイズストライク", nil, false, false, 892},
-		{"frozen false by gender mismatch stays false", "burn", "burn", "assets/images/placeholders/battle/forms.svg#job-84-ex-m", "assets/images/placeholders/battle/forms.svg#job-84-ex-m", "f", "ほのおのこぶし", nil, false, true, 892},
-		{"frozen true stays burn name and 2.5x damage after field clears", "burn", "", "assets/images/placeholders/battle/forms.svg#job-84-ex-m", "changed", "m", "ブレイズストライク", nil, true, true, 888},
-		{"frozen true ignores base name after field clears", "burn", "", "assets/images/placeholders/battle/forms.svg#job-84-ex-m", "changed", "m", "ほのおのこぶし", nil, true, false, 888},
-		{"explicit frozen false overrides active burn state", "burn", "burn", "assets/images/placeholders/battle/forms.svg#job-84-ex-m", "assets/images/placeholders/battle/forms.svg#job-84-ex-m", "m", "ブレイズストライク", new(false), false, false, 892},
+		{"frozen false before burn field keeps base name and 2.0x damage", "", "burn", "job_84_m_ex", "job_84_m_ex", "m", "ほのおのこぶし", nil, false, true, 892},
+		{"frozen false ignores burn name even after burn field", "", "burn", "job_84_m_ex", "job_84_m_ex", "m", "ブレイズストライク", nil, false, false, 892},
+		{"frozen false by gender mismatch stays false", "burn", "burn", "job_84_m_ex", "job_84_m_ex", "f", "ほのおのこぶし", nil, false, true, 892},
+		{"frozen true stays burn name and 2.5x damage after field clears", "burn", "", "job_84_m_ex", "changed", "m", "ブレイズストライク", nil, true, true, 888},
+		{"frozen true ignores base name after field clears", "burn", "", "job_84_m_ex", "changed", "m", "ほのおのこぶし", nil, true, false, 888},
+		{"explicit frozen false overrides active burn state", "burn", "burn", "job_84_m_ex", "job_84_m_ex", "m", "ブレイズストライク", new(false), false, false, 892},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s, c, f, d := npcSelectionFixture()

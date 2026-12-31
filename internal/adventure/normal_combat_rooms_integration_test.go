@@ -234,7 +234,7 @@ func TestRunCombatEXJob406SnowfallSavesForm(t *testing.T) {
 	f, cmd := npcRoom(t, foe)
 	accepted(t, f, combatCommand(cmd, "defend", "defend", "", ""))
 	r := readStockRoom(t, f, cmd.RunID)
-	if npc, a := runActorByID(r, foe.ID), runActorByID(r, cmd.ActorID); npc.MP != 0 || a.Icon != "assets/images/placeholders/battle/snowman.svg#3" {
+	if npc, a := runActorByID(r, foe.ID), runActorByID(r, cmd.ActorID); npc.MP != 0 || a.Icon != "mon_932" {
 		t.Fatalf("NPC MP %d, requester icon %q", npc.MP, a.Icon)
 	}
 }

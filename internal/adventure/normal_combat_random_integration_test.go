@@ -142,7 +142,7 @@ func TestRunCombatRandomSelectsTableVariants(t *testing.T) {
 			cmd := metronomeRoom(t, f, func(r *adventure.NormalRun, a *corebattle.LifetimeActor) {
 				if burn {
 					r.Battle.Fields = corebattle.LifetimeFields{Temporary: "burn", Turns: 5}
-					a.Icon = "assets/images/placeholders/battle/forms.svg#job-84-ex-" + string(f.actors[0].Gender)
+					a.Icon = "job_84_" + string(f.actors[0].Gender) + "_ex"
 				}
 			}, encounterEnemy("foe", 90000))
 			r := accepted(t, f, combatCommand(cmd, "burn", "ゆび", "foe", ""))

@@ -12,7 +12,7 @@ func callingFairyRegistry() (corebattle.LifetimeState, corebattle.RosterContext,
 	s, c, d := callingManifestFixture()
 	addCallingManifestHelper(&s, &c, 80)
 	s.Actors[3].SummonForm = 1
-	s.Actors[3].Icon = "assets/images/placeholders/battle/helpers.svg#calling-80-1"
+	s.Actors[3].Icon = "job_55_f"
 	d.RegisterCallingJobs(&c)
 	// Synthetic unrelated tables certify only the invocation boundary under
 	// test. Job80 keeps its complete source table and all six native bodies.
@@ -55,7 +55,7 @@ func TestCallingFairyConditionalRandomClosureAndCycles(t *testing.T) {
 		s, c, d = callingFairyRegistry()
 		switch guard {
 		case "archer":
-			s.Actors[3].Icon = "assets/images/placeholders/battle/helpers.svg#calling-80-2"
+			s.Actors[3].Icon = "mon_110"
 		case "fallen":
 			s.Actors[3].HP = 0
 		case "missing":

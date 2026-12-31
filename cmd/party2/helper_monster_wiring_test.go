@@ -208,7 +208,7 @@ func TestHelperCompletesWithCapturedStageMonster(t *testing.T) {
 	}
 	book, _, err := misc.collection.GetMonsterBook(ctx, actor.ID)
 	if err != nil || len(book) != 1 || book[0].MonsterID != "monster-001" ||
-		book[0].Icon != "assets/images/placeholders/character/character-default.svg" {
+		book[0].Icon != "mon_001" {
 		t.Fatal("capture book entry", book, err)
 	}
 

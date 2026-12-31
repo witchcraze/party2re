@@ -39,10 +39,10 @@ func TestPlayerCanonicalMetadataAndProxyResidues(t *testing.T) {
 func TestPlayerTableVariantsRetainCapturedIdentity(t *testing.T) {
 	s, c, _ := baseGuardFixture()
 	var d BattleDefinitions
-	d.RegisterPlayerCallbacks(PlayerCallbackContexts{Transformations: &corebattle.TransformationContext{RequesterGender: "f"}}, 3)
+	d.RegisterPlayerCallbacks(PlayerCallbackContexts{Transformations: &corebattle.TransformationContext{EffectContext: corebattle.EffectContext{RequesterGender: "f"}}}, 3)
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext}
 	s.Actors[0].Temporary = corebattle.TemporaryDefense
-	s.Actors[0].Icon = "assets/images/placeholders/battle/forms.svg#winged-f"
+	s.Actors[0].Icon = "job_79_f_change"
 	dual, err := d.PlayerCallbackTable(&s, &f, "job-77")
 	if err != nil {
 		t.Fatal(err)

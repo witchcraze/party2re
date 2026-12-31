@@ -27,13 +27,13 @@ func operationFixture() (*State, OperationContext) {
 		{Participant: corebattle.Participant{ID: "c", Name: "Enemy", TeamID: "enemy", HP: 100, MaxHP: 100, Gear: &corebattle.BattleGearStats{}}, NPC: true},
 	}}}
 	level := 10
-	damage := corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: "a", PartyIDs: []string{"a", "b"}, EnemyIDs: []string{"c"}}, RequesterLevel: &level}}
+	damage := corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: "a", PartyIDs: []string{"a", "b"}, EnemyIDs: []string{"c"}}, RequesterLevel: &level, RequesterGender: "m"}}
 	ctx := OperationContext{Callback: corebattle.CallbackContext{TargetContext: damage.TargetContext, Damage: &damage}}
 	ctx.Definitions.RegisterPlayerCallbacks(skill.PlayerCallbackContexts{
 		BaseGuard:          &corebattle.BaseGuardContext{DamageContext: damage},
 		BasicMagic:         &corebattle.BasicMagicContext{DamageContext: damage},
 		ProtectiveMagic:    &corebattle.ProtectiveMagicContext{DamageContext: damage},
-		Transformations:    &corebattle.TransformationContext{EffectContext: damage.EffectContext, RequesterGender: "m"},
+		Transformations:    &corebattle.TransformationContext{EffectContext: damage.EffectContext},
 		Revival:            &corebattle.RevivalContext{},
 		Books:              &corebattle.BookContext{DamageContext: damage},
 		Roster:             &corebattle.RosterContext{DamageContext: damage},
@@ -624,7 +624,7 @@ func TestNormalOperationTreasureCallbacksAndValuationSearch(t *testing.T) {
 		BaseGuard:         &corebattle.BaseGuardContext{DamageContext: *ctx.Callback.Damage},
 		BasicMagic:        &corebattle.BasicMagicContext{DamageContext: *ctx.Callback.Damage},
 		ProtectiveMagic:   &corebattle.ProtectiveMagicContext{DamageContext: *ctx.Callback.Damage},
-		Transformations:   &corebattle.TransformationContext{RequesterGender: "m"},
+		Transformations:   &corebattle.TransformationContext{EffectContext: corebattle.EffectContext{RequesterGender: "m"}},
 		Revival:           &corebattle.RevivalContext{},
 		Books:             &corebattle.BookContext{DamageContext: *ctx.Callback.Damage},
 		Roster:            &corebattle.RosterContext{DamageContext: *ctx.Callback.Damage},

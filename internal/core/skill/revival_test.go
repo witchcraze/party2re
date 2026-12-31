@@ -184,7 +184,7 @@ func TestRevivalOrdinaryFallenAndBanGatesRetainIndirectBodySemantics(t *testing.
 		s, c, d := revivalRegistryFixture()
 		s.Actors[0].HP = 0
 		if helperHP == 9 {
-			s.Actors[2].Icon, s.Actors[2].HP = "assets/images/placeholders/battle/forms.svg#job-66-", helperHP
+			s.Actors[2].Icon, s.Actors[2].HP = "job_66_m", helperHP
 		} else if helperHP >= 0 {
 			s.Actors[2].RosterIdentity, s.Actors[2].HP = "calling-66", helperHP
 		}

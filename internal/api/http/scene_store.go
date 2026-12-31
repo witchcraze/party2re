@@ -10,6 +10,7 @@ import (
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/store"
 	"github.com/witchcraze/party2re/internal/town"
+	"github.com/witchcraze/party2re/internal/wallpaper"
 )
 
 // TownDistrictSceneData is one legacy town (town1..town4): its active houses
@@ -38,9 +39,9 @@ type StoreSceneData struct {
 	IsOwner bool               `json:"is_owner"`
 	// The owner's choices, empty for a visitor. DepotItems is also empty at the
 	// listing limit, when legacy only says so (store.cgi:91–93,206–207).
-	DepotItems []DepotSceneItem  `json:"depot_items"`
-	Wallpapers []WallpaperChoice `json:"wallpapers"`
-	Furniture  []StoreFurniture  `json:"furniture"`
+	DepotItems []DepotSceneItem   `json:"depot_items"`
+	Wallpapers []wallpaper.Choice `json:"wallpapers"`
+	Furniture  []StoreFurniture   `json:"furniture"`
 }
 
 // StoreFurniture is one ＠いんてりあ choice with the balance it requires.
@@ -70,11 +71,11 @@ func (h *Handler) townDistrictSceneData(ctx context.Context, r playercontext.Res
 			return nil, err
 		}
 		data := StoreSceneData{Parent: n.Destination, Details: *details, IsOwner: details.Store.CharacterID == r.Snapshot.Character.ID,
-			DepotItems: []DepotSceneItem{}, Wallpapers: []WallpaperChoice{}, Furniture: []StoreFurniture{}}
+			DepotItems: []DepotSceneItem{}, Wallpapers: []wallpaper.Choice{}, Furniture: []StoreFurniture{}}
 		if !data.IsOwner {
 			return data, nil
 		}
-		data.Wallpapers, data.Furniture = wallpaperChoices, storeFurniture
+		data.Wallpapers, data.Furniture = wallpaper.Choices, storeFurniture
 		if len(details.GoldSales)+len(details.BarterSales) < details.MaxSales {
 			data.DepotItems, err = h.storedItems(ctx, r.Snapshot.Character.ID)
 		}

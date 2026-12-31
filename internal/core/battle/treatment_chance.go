@@ -100,7 +100,7 @@ func (s *LifetimeState) ApplyTreatmentChance(c *TreatmentChanceContext, id strin
 		if _, err := s.ApplyStatDown(&c.EffectContext, controlEffect(r.TargetID, .4, CategorySong), StatDefense, rng); err != nil {
 			return err
 		}
-		s.actor(r.TargetID).Icon = "assets/images/placeholders/battle/frog.svg"
+		s.actor(r.TargetID).Icon = frogAppearance
 		s.Narrate(Narration{Kind: NarrateFrog, Target: r.TargetID})
 	case "job-45-entry-6":
 		_, err := s.ApplyDamage(&c.DamageContext, dualAgilityEffect(c.shift(), 300, CategoryPhysical, true), rng)

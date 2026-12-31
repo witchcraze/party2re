@@ -148,7 +148,7 @@ func TestTransformationTailAfterRosterGrowth(t *testing.T) {
 			t.Fatal(err)
 		}
 		a := s.actor("self")
-		if id == "job-79-breath" && a.Icon != nativeFormIcon("winged", "m") || id == "job-300-burst" && (a.Jobs.JobID != "job-82" || a.Status != StatusDofuu || a.Tension != 1) {
+		if id == "job-79-breath" && a.Icon != wingedAppearance("m") || id == "job-300-burst" && (a.Jobs.JobID != "job-82" || a.Status != StatusDofuu || a.Tension != 1) {
 			t.Fatal(id, a)
 		}
 		rng.done()

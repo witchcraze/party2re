@@ -18,7 +18,7 @@ func callingSpecialFixture(t *testing.T, job, form int) (LifetimeState, RosterCo
 	s.actor("enemy").Attack, s.actor("enemy").MP, s.actor("enemy").MaxMP = 100, 100, 100
 	h := s.actor(id)
 	h.SummonForm, h.HP, h.MaxHP, h.Attack, h.Agility = form, 50, 500, 100, 100
-	h.Icon = fmt.Sprintf("assets/images/placeholders/battle/helpers.svg#calling-%d-%d", job, form)
+	h.Icon = callingAppearances[job][form]
 	h.BaseStats.Attack = 100
 	return s, c, id
 }

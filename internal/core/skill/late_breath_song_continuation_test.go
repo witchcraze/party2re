@@ -21,7 +21,7 @@ func TestLateSongReloadedContinuation(t *testing.T) {
 			for _, seed := range []uint64{1476, 20261029, 84} {
 				t.Run(fmt.Sprintf("%s/seed-%d", entry.ID, seed), func(t *testing.T) {
 					s, c, d := lateSongFixture()
-					s.Actors[0].Icon = "assets/images/placeholders/battle/forms.svg#job-84-ex-m"
+					s.Actors[0].Icon = "job_84_m_ex"
 					c.BurnStrike = s.Actors[0].LateBreathSongBurn("burn", "m")
 					*s.Actors[0].HeldToolID = "item-196"
 					// A completed ritual precedes the interruption. Replaying it

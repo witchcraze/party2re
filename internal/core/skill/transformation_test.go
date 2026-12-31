@@ -21,7 +21,7 @@ func transformationRegistryFixture() (corebattle.LifetimeState, corebattle.Trans
 		a.BaseStats = corebattle.BattleBaseStats{Attack: a.Attack, Defense: a.Defense, Agility: a.Agility}
 	}
 	s.Actors[0].Icon, s.Actors[1].Icon = "self.svg", "ally.svg"
-	c := corebattle.TransformationContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: "self", PartyIDs: []string{"self", "ally"}, EnemyIDs: []string{"enemy"}}}, RequesterGender: "m", RequesterIcon: "self.svg"}
+	c := corebattle.TransformationContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: "self", PartyIDs: []string{"self", "ally"}, EnemyIDs: []string{"enemy"}}, RequesterGender: "m"}, RequesterIcon: "self.svg"}
 	var d BattleDefinitions
 	return s, c, d
 }

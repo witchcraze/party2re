@@ -154,10 +154,21 @@ test.describe("Listed choices", () => {
     await expect(page.locator("#actions button")).toHaveText(["1", "10"]);
   });
 
-  test("a row without a name shows its value beside the price", async ({ page }) => {
+  test("wallpapers and marks are shown and typed by name, and sent by asset ID", async ({ page }) => {
     const paper = offer("guild_wallpaper", "かべがみ", { wallpaper: text }, ["wallpaper"]);
-    await play(page, at("join_guild", { affiliation: null, guilds: [], wallpapers: [{ wallpaper: "farm", price: 5000 }] }, paper));
+    const mark = offer("guild_mark", "まーく", { mark: text }, ["mark"]);
+    const guild = at("join_guild", { affiliation: null, guilds: [], wallpapers: [{ wallpaper: "bg_farm", name: "farm", price: 5000 }], marks: [{ mark: "mark_012", name: "12" }] }, paper, mark);
+    const calls = await play(page, guild, { [actionKey]: ok(guild) });
     await expect(page.locator("#actions button")).toHaveText(["farm 5000G"]);
+    for (const typed of ["＠かべがみ>farm", "＠まーく>12"]) {
+      await page.locator("#say-text").fill(typed);
+      await page.locator("#say-text").press("Enter");
+      await expect(page.locator("#say-text")).toHaveValue("");
+    }
+    expect(commands(calls)).toEqual([
+      { action: "guild_wallpaper", params: { wallpaper: "bg_farm" } },
+      { action: "guild_mark", params: { mark: "mark_012" } },
+    ]);
   });
 
   test("a stored tool asks for its own recipient, destination or job by name", async ({ page }) => {

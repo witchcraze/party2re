@@ -26,11 +26,11 @@ func admitRosterDamage(s *LifetimeState, c *RosterContext) {
 
 func TestCallingLookupPresenceAppearanceAndFallenOrder(t *testing.T) {
 	s, c := rosterFixture()
-	s.actor("player").Icon = nativeFormIcon("job-39", "m")
+	s.actor("player").Icon = "job_39_m"
 	for _, a := range []LifetimeActor{
-		{Participant: Participant{ID: "mixed", TeamID: "party", Icon: nativeFormIcon("job-39-mix", "m")}},
-		{Participant: Participant{ID: "first", TeamID: "party", Icon: nativeFormIcon("job-390", "f")}, Jobs: BattleJobs{JobID: "job-1"}},
-		{Participant: Participant{ID: "second", TeamID: "party", HP: 100, Icon: nativeFormIcon("job-39", "m")}},
+		{Participant: Participant{ID: "mixed", TeamID: "party", Icon: "job_39_m_mix"}},
+		{Participant: Participant{ID: "first", TeamID: "party", Icon: "job_390_f"}, Jobs: BattleJobs{JobID: "job-1"}},
+		{Participant: Participant{ID: "second", TeamID: "party", HP: 100, Icon: "job_39_m"}},
 		{Participant: Participant{ID: "job-only", TeamID: "party", HP: 100}, Jobs: BattleJobs{JobID: "job-39"}},
 	} {
 		s.Actors = append(s.Actors, a)

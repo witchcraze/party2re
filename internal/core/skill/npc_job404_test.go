@@ -209,3 +209,21 @@ func TestNPC404PainHealsSurvivorsAcrossSides(t *testing.T) {
 		})
 	}
 }
+
+// _skill.cgi:8147–8149: a slime casts its kind's shadow, anyone else a figure
+// of the requesting player's gender.
+func TestNPC404ShadowFollowsTheCopiedLook(t *testing.T) {
+	for _, row := range []struct{ icon, gender, want string }{
+		{"mon_002", "f", "mon_160"}, {"job_1_m", "f", "job_0_f"}, {"job_1_f", "m", "job_0_m"},
+	} {
+		s, f, d := npc404Fixture(t, false)
+		f.Damage.RequesterGender = row.gender
+		for i := range s.Actors {
+			s.Actors[i].Icon = row.icon
+		}
+		executeNPC408(t, &s, &f, d, "npc-job-404-shadow-call", .25, 0, 0, 0, 0, 0)
+		if n := s.Actors[len(s.Actors)-1]; n.RosterIdentity != "phantom" || n.Icon != row.want {
+			t.Errorf("shadow of %s for %s = %s %q, want %q", row.icon, row.gender, n.RosterIdentity, n.Icon, row.want)
+		}
+	}
+}

@@ -26,9 +26,9 @@ func productionCatalog(npc bool) (corebattle.CallbackCatalog, []catalogProbe) {
 		a.Jobs.JobID, a.OriginalJobs.JobID = "job-01", "job-01"
 	}
 	maxHP := 1000
+	e.RequesterGender = "m"
 	transformations := &corebattle.TransformationContext{
-		EffectContext:   e,
-		RequesterGender: "m",
+		EffectContext: e,
 		AreaDamage: func(corebattle.TargetContext, float64, corebattle.CallbackCategory, bool, random.Generator) error {
 			return nil
 		},
@@ -96,7 +96,7 @@ func productionCatalog(npc bool) (corebattle.CallbackCatalog, []catalogProbe) {
 	helperState := s
 	helperState.Actors = slices.Clone(s.Actors)
 	helperState.Actors = append(helperState.Actors, corebattle.LifetimeActor{
-		Participant:    corebattle.Participant{ID: "helper-80", TeamID: "party", HP: 100, MaxHP: 100, Icon: "assets/images/placeholders/battle/helpers.svg#calling-80-1"},
+		Participant:    corebattle.Participant{ID: "helper-80", TeamID: "party", HP: 100, MaxHP: 100, Icon: "job_55_f"},
 		RosterIdentity: "calling-80",
 	})
 	helperFrame := frame

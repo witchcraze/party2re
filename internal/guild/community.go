@@ -199,7 +199,7 @@ func (s *Service) ChangeWallpaper(ctx context.Context, guildID string, leaderID 
 		return corecharacter.Character{}, ErrCharacterNotFound
 	}
 
-	normalized, price, err := LookupWallpaperPrice(wallpaper)
+	price, err := LookupWallpaperPrice(wallpaper)
 	if err != nil {
 		return corecharacter.Character{}, err
 	}
@@ -223,7 +223,7 @@ func (s *Service) ChangeWallpaper(ctx context.Context, guildID string, leaderID 
 			return err
 		}
 
-		updatedChar, err = s.repo.UpdateWallpaper(txCtx, guildID, normalized, price, leaderID)
+		updatedChar, err = s.repo.UpdateWallpaper(txCtx, guildID, wallpaper, price, leaderID)
 		return err
 	})
 	if err != nil {

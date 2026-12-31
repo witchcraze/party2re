@@ -268,8 +268,8 @@ func TestGameplayScenario_OracleShop(t *testing.T) {
 	a.setGold(hero, 1300)
 
 	type wallpaper struct {
-		Name  string `json:"name"`
-		Price int    `json:"price"`
+		Wallpaper string `json:"wallpaper"`
+		Price     int    `json:"price"`
 	}
 	type oracleData struct {
 		Costumes []struct {
@@ -296,13 +296,13 @@ func TestGameplayScenario_OracleShop(t *testing.T) {
 		t.Fatalf("wallpapers: %+v", d.Wallpapers)
 	}
 	a.elapseActionWait(hero)
-	papered := a.offered(token, hero, a.context(token, hero), "oracle_wallpaper", map[string]any{"wallpaper": d.Wallpapers[i].Name}, http.StatusOK).Context
+	papered := a.offered(token, hero, a.context(token, hero), "oracle_wallpaper", map[string]any{"wallpaper": d.Wallpapers[i].Wallpaper}, http.StatusOK).Context
 	if papered.Character.Gold != 0 {
 		t.Fatalf("wallpaper: gold %d", papered.Character.Gold)
 	}
 	a.restart()
 	view := a.homeView(token, hero)
-	if view.Home.BgImg != d.Wallpapers[i].Name+".gif" {
+	if view.Home.BgImg != d.Wallpapers[i].Wallpaper {
 		t.Fatalf("home wallpaper: %q", view.Home.BgImg)
 	}
 	// The costume goes to the empty hand (goods.cgi:71-80).

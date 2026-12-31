@@ -32,7 +32,7 @@ func TestTransformationContinuationRebuildsFromFrozenFactsWithoutReplay(t *testi
 		for input.Next < len(steps) {
 			step := steps[input.Next]
 			// Closures are rebuilt against the loaded state and frozen requester.
-			c = corebattle.TransformationContext{EffectContext: corebattle.EffectContext{TargetContext: input.Target}, RequesterIcon: input.Icon, RequesterGender: input.Gender}
+			c = corebattle.TransformationContext{EffectContext: corebattle.EffectContext{TargetContext: input.Target, RequesterGender: input.Gender}, RequesterIcon: input.Icon}
 			var d BattleDefinitions
 			d.RegisterTransformations(&c)
 			frame := corebattle.CallbackContext{TargetContext: input.Target, Arguments: []string{step.target}}
@@ -84,7 +84,7 @@ func TestTransformationCapturedAppearanceAndArgumentFrames(t *testing.T) {
 		if selected.ID != "job-79-breath" {
 			t.Fatal(selected)
 		}
-		s.Actors[0].Icon = "assets/images/placeholders/battle/forms.svg#winged-" + gender
+		s.Actors[0].Icon = "job_79_" + gender + "_change"
 		if table.Select(&s, &frame) != 1 {
 			t.Fatal("table did not rebuild from current appearance")
 		}

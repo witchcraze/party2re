@@ -3,6 +3,7 @@ package guild_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 	"testing"
 
@@ -16,11 +17,11 @@ func TestValidateMarkAcceptsLegacyMarksOnly(t *testing.T) {
 		t.Fatalf("offered %d marks, want 66", len(guild.Marks))
 	}
 	for i, mark := range guild.Marks {
-		if err := guild.ValidateMark(mark); err != nil || mark != strconv.Itoa(i) {
+		if err := guild.ValidateMark(mark); err != nil || mark != fmt.Sprintf("mark_%03d", i) || guild.MarkName(mark) != strconv.Itoa(i) {
 			t.Fatalf("mark %d is %q: %v", i, mark, err)
 		}
 	}
-	for _, bad := range []string{"", "66", "-1", "007", "a", "<b>", " 1"} {
+	for _, bad := range []string{"", "7", "mark_066", "mark_7", "mark_-01", "<b>", " mark_001"} {
 		if err := guild.ValidateMark(bad); !errors.Is(err, guild.ErrInvalidMark) {
 			t.Fatalf("%q accepted: %v", bad, err)
 		}

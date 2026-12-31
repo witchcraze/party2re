@@ -306,7 +306,7 @@ func TestBuildLifetimeActorHistoryIsReadOnly(t *testing.T) {
 		t.Fatal(a, err)
 	}
 	s := corebattle.LifetimeState{Actors: []corebattle.LifetimeActor{a}}
-	c := corebattle.TransformationContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: char.ID, PartyIDs: []string{char.ID}}}, RequesterGender: "m"}
+	c := corebattle.TransformationContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: char.ID, PartyIDs: []string{char.ID}}, RequesterGender: "m"}}
 	if _, err := s.ApplyTransformation(&c, "tool-168-memory", "job-01", random.Default()); err != nil {
 		t.Fatal(err)
 	}

@@ -36,7 +36,7 @@ func WithAppearanceProvider(provider AppearanceProvider) Option {
 
 // DefaultActorIcon is the fallback appearance used when neither a worn
 // appearance nor a job appearance can be derived.
-const DefaultActorIcon = "assets/images/placeholders/character/character-default.svg"
+const DefaultActorIcon = corebattle.UnknownAppearance
 
 // ResolveActorAppearance returns char's worn appearance asset ID when active,
 // otherwise its job appearance asset ID, falling back to DefaultActorIcon.

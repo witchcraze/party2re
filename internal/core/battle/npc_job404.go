@@ -90,8 +90,8 @@ func NPCJob404Definition(id string, roster *RosterContext) CallbackDefinition {
 	return CallbackDefinition{}
 }
 
-func npcPhantomOf(t *LifetimeActor) HelperPayload {
-	return HelperPayload{Identity: npc404Phantom, Name: "ファントム", Jobs: t.Jobs, Stats: [5]float64{
+func npcPhantomOf(t *LifetimeActor, requesterGender string) HelperPayload {
+	return HelperPayload{Identity: npc404Phantom, Name: "ファントム", Icon: phantomAppearance(t.Icon, requesterGender), Jobs: t.Jobs, Stats: [5]float64{
 		float64(t.MaxHP), float64(t.MaxMP), float64(t.BaseStats.Attack), float64(t.BaseStats.Defense), float64(t.BaseStats.Agility)}}
 }
 
@@ -102,7 +102,7 @@ func (s *LifetimeState) callNPCPhantom(c *DamageContext, heldItem, target string
 		target = s.randomMember(rng)
 	}
 	child := RosterContext{DamageContext: *c, RequesterItemID: heldItem}
-	r, err := s.AddHelper(&child, npcPhantomOf(s.actor(target)), rng)
+	r, err := s.AddHelper(&child, npcPhantomOf(s.actor(target), c.RequesterGender), rng)
 	if err != nil {
 		return err
 	}

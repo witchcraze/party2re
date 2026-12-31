@@ -351,7 +351,7 @@ func TestBuildStore_LegacyRules(t *testing.T) {
 		if err := svc.ChangeStoreName(ctx, "c1", "新店名"); err != nil {
 			t.Fatal(err)
 		}
-		if err := svc.ChangeWallpaper(ctx, "c1", "farm"); err != nil {
+		if err := svc.ChangeWallpaper(ctx, "c1", "bg_farm"); err != nil {
 			t.Fatal(err)
 		}
 		st, _ := repo.GetStoreByCharacterID(ctx, "c1")
@@ -362,7 +362,7 @@ func TestBuildStore_LegacyRules(t *testing.T) {
 			t.Fatal(err)
 		}
 		got, _ := repo.GetStoreByCharacterID(ctx, "c1")
-		if res.StoreName != "新店名" || got.ID != st.ID || got.Wallpaper != "farm" || got.TownID != "town2" {
+		if res.StoreName != "新店名" || got.ID != st.ID || got.Wallpaper != "bg_farm" || got.TownID != "town2" {
 			t.Fatalf("rebuild = %+v / %+v", res, got)
 		}
 	})
@@ -727,7 +727,7 @@ func TestStoreCustomization(t *testing.T) {
 	}
 
 	// ChangeWallpaper (authentically deducts 2,500 G for casino style)
-	err = svc.ChangeWallpaper(ctx, "c1", "casino")
+	err = svc.ChangeWallpaper(ctx, "c1", "bg_casino")
 	if err != nil {
 		t.Fatalf("ChangeWallpaper failed: %v", err)
 	}
@@ -1230,12 +1230,12 @@ func TestStoreService_ChangeWallpaper_RestoredChoices(t *testing.T) {
 		key       string
 		wantPrice int
 	}{
-		{"stage26_3", 10000},
-		{"stage26_4", 10000},
-		{"map1", 3000},
-		{"map2", 4500},
-		{"map3", 5000},
-		{"map14", 10000},
+		{"bg_stage26_3", 10000},
+		{"bg_stage26_4", 10000},
+		{"bg_map1", 3000},
+		{"bg_map2", 4500},
+		{"bg_map3", 5000},
+		{"bg_map14", 10000},
 	}
 
 	for _, tc := range cases {
@@ -1292,7 +1292,7 @@ func TestStoreService_ChangeWallpaper_RestoredChoices(t *testing.T) {
 		char.Money = 50000
 		_ = charRepo.Save(ctx, char)
 
-		for _, name := range []string{"invalid_key", "farm.gif", " farm "} {
+		for _, name := range []string{"bg_invalid", "farm", " bg_farm "} {
 			if err := svc.ChangeWallpaper(ctx, "c1", name); !errors.Is(err, store.ErrInvalidWallpaper) {
 				t.Errorf("%q: expected ErrInvalidWallpaper, got: %v", name, err)
 			}
@@ -1302,7 +1302,7 @@ func TestStoreService_ChangeWallpaper_RestoredChoices(t *testing.T) {
 			t.Errorf("money should be unchanged, got %d", char.Money)
 		}
 		st, _ := repo.GetStoreByCharacterID(ctx, "c1")
-		if st.Wallpaper != "none" {
+		if st.Wallpaper != "bg_none" {
 			t.Errorf("wallpaper should remain none, got %s", st.Wallpaper)
 		}
 	})
@@ -1384,7 +1384,7 @@ func TestStore_ExactExpiryBoundary(t *testing.T) {
 		StoreName:   "境界店",
 		TownID:      "town1",
 		HouseStyle:  "001",
-		Wallpaper:   "farm",
+		Wallpaper:   "bg_farm",
 		ExpiresAt:   now,
 	}
 
@@ -1411,13 +1411,13 @@ func TestStore_ChangeWallpaper_ExactBalanceAndOverdraft(t *testing.T) {
 	c1, _ := charRepo.FindByID(ctx, "c1")
 	c1.Money = 2499
 	_ = charRepo.Save(ctx, c1)
-	if err := svc.ChangeWallpaper(ctx, "c1", "casino"); !errors.Is(err, store.ErrInsufficientFunds) {
+	if err := svc.ChangeWallpaper(ctx, "c1", "bg_casino"); !errors.Is(err, store.ErrInsufficientFunds) {
 		t.Fatalf("overdraft ChangeWallpaper = %v, want ErrInsufficientFunds", err)
 	}
 
 	c1.Money = 2500
 	_ = charRepo.Save(ctx, c1)
-	if err := svc.ChangeWallpaper(ctx, "c1", "casino"); err != nil {
+	if err := svc.ChangeWallpaper(ctx, "c1", "bg_casino"); err != nil {
 		t.Fatalf("exact-balance ChangeWallpaper failed: %v", err)
 	}
 	c1, _ = charRepo.FindByID(ctx, "c1")
@@ -1425,7 +1425,7 @@ func TestStore_ChangeWallpaper_ExactBalanceAndOverdraft(t *testing.T) {
 		t.Fatalf("remaining gold = %d, want 0", c1.Money)
 	}
 	st, _ := repo.GetStoreByCharacterID(ctx, "c1")
-	if st.Wallpaper != "casino" {
+	if st.Wallpaper != "bg_casino" {
 		t.Fatalf("wallpaper = %q, want casino", st.Wallpaper)
 	}
 }

@@ -165,11 +165,11 @@ func TestOfferedValuesCheckCatchesMismatches(t *testing.T) {
 		doc := navigationGETMap(t, router)
 		data := doc["scene"].(map[string]any)["data"].(map[string]any)
 		wallpapers := data["wallpapers"].([]any)
-		// Reintroduce the #4053 bug: offer "farm.gif" while LookupWallpaperPrice accepts "farm".
+		// Reintroduce the #4053 bug: offer a file while LookupWallpaperPrice accepts an asset ID.
 		wallpapers[0].(map[string]any)["wallpaper"] = "farm.gif"
 
 		err := checkOfferedValues(doc, sources["guild_wallpaper.wallpaper"], func(v any) error {
-			_, _, err := guild.LookupWallpaperPrice(v.(string))
+			_, err := guild.LookupWallpaperPrice(v.(string))
 			return err
 		}, nil)
 		if err == nil || !strings.Contains(err.Error(), "farm.gif") {
@@ -262,7 +262,7 @@ func buildOfferedValueRows(t *testing.T) []offeredValueRow {
 				return navigationGETMap(t, router)
 			},
 			accept: func(v any) error {
-				_, _, err := guild.LookupWallpaperPrice(v.(string))
+				_, err := guild.LookupWallpaperPrice(v.(string))
 				return err
 			},
 		},
@@ -525,11 +525,7 @@ func buildOfferedValueRows(t *testing.T) []offeredValueRow {
 			name: "oracle_wallpaper.wallpaper", command: "oracle_wallpaper", input: "wallpaper",
 			observe: func(t *testing.T) map[string]any {
 				f := newOracleFixture(t)
-				wallpapers := make([]store.WallpaperInfo, 0, len(wallpaper.Prices))
-				for _, name := range slices.Sorted(maps.Keys(wallpaper.Prices)) {
-					wallpapers = append(wallpapers, store.WallpaperInfo{Name: name, Price: wallpaper.Prices[name]})
-				}
-				f.status.AvailableWallpapers = wallpapers
+				f.status.AvailableWallpapers = wallpaper.Choices
 				_, router := f.router(t, "oracle", WithPlaceLog(&fakePlaceLog{}))
 				return navigationGETMap(t, router)
 			},

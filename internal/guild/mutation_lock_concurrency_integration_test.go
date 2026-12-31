@@ -102,10 +102,10 @@ func (f *mutationLockFixture) executeOp(ctx context.Context, svc *guild.Service,
 	case "notice":
 		return svc.UpdateNotice(ctx, f.g.ID, f.leader.ID, "AuditNoticeUpdate")
 	case "mark":
-		_, err := svc.ChangeMark(ctx, f.g.ID, f.leader.ID, "42")
+		_, err := svc.ChangeMark(ctx, f.g.ID, f.leader.ID, "mark_042")
 		return err
 	case "wallpaper":
-		_, err := svc.ChangeWallpaper(ctx, f.g.ID, f.leader.ID, "stage0")
+		_, err := svc.ChangeWallpaper(ctx, f.g.ID, f.leader.ID, "bg_stage0")
 		return err
 	default:
 		return fmt.Errorf("unknown mode: %s", mode)
@@ -183,10 +183,10 @@ func TestGuildMutationLock_LeaderLeaveFirst(t *testing.T) {
 			if mode == "notice" && gDetail.Notice == "AuditNoticeUpdate" {
 				t.Fatal("notice was modified by former leader")
 			}
-			if mode == "mark" && gDetail.Mark == "42" {
+			if mode == "mark" && gDetail.Mark == "mark_042" {
 				t.Fatal("mark was modified by former leader")
 			}
-			if mode == "wallpaper" && gDetail.Bgimg == "stage0.gif" {
+			if mode == "wallpaper" && gDetail.Bgimg == "bg_stage0" {
 				t.Fatal("wallpaper was modified by former leader")
 			}
 		})
@@ -271,15 +271,15 @@ func TestGuildMutationLock_MutationFirst(t *testing.T) {
 						t.Fatalf("notice = %s, want 'AuditNoticeUpdate'", gDetail.Notice)
 					}
 				case "mark":
-					if gDetail.Mark != "42" {
-						t.Fatalf("mark = %s, want '42'", gDetail.Mark)
+					if gDetail.Mark != "mark_042" {
+						t.Fatalf("mark = %s, want 'mark_042'", gDetail.Mark)
 					}
 					if money := f.getLeaderMoney(t); money != f.initialMoney-guild.MarkChangeFee {
 						t.Fatalf("mark fee not deducted correctly: money = %d, want %d", money, f.initialMoney-guild.MarkChangeFee)
 					}
 				case "wallpaper":
-					if gDetail.Bgimg != "stage0.gif" {
-						t.Fatalf("bgimg = %s, want 'stage0.gif'", gDetail.Bgimg)
+					if gDetail.Bgimg != "bg_stage0" {
+						t.Fatalf("bgimg = %s, want 'bg_stage0'", gDetail.Bgimg)
 					}
 					price := 6000
 					if money := f.getLeaderMoney(t); money != f.initialMoney-price {
@@ -405,12 +405,12 @@ func TestGuildMutationLock_CharacterToGuildInterleaving(t *testing.T) {
 			fee := guild.MarkChangeFee
 			if mode == "wallpaper" {
 				fee = 6000
-				if gDetail.Bgimg != "stage0.gif" {
-					t.Errorf("expected bgimg 'stage0.gif', got %s", gDetail.Bgimg)
+				if gDetail.Bgimg != "bg_stage0" {
+					t.Errorf("expected bgimg 'bg_stage0', got %s", gDetail.Bgimg)
 				}
 			} else {
-				if gDetail.Mark != "42" {
-					t.Errorf("expected mark '42', got %s", gDetail.Mark)
+				if gDetail.Mark != "mark_042" {
+					t.Errorf("expected mark 'mark_042', got %s", gDetail.Mark)
 				}
 			}
 			expectedMoney := f.initialMoney - fee
@@ -436,13 +436,13 @@ func TestGuildMutationLock_PaidSettingsPairedConcurrency(t *testing.T) {
 			}
 
 			res := testutil.RunConcurrentStressTest(t, testutil.GetStressConfig(), func(worker, op int) error {
-				val := "42"
+				val := "mark_042"
 				if op%2 == 0 {
-					val = "42"
+					val = "mark_042"
 				}
-				wallpaperVal := "stage0"
+				wallpaperVal := "bg_stage0"
 				if op%2 == 0 {
-					wallpaperVal = "stage1"
+					wallpaperVal = "bg_stage1"
 				}
 
 				err1, err2 := testutil.RunRace2(
@@ -510,10 +510,10 @@ func TestGuildMutationLock_InsufficientFundsAtomicity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if mode == "mark" && gDetail.Mark == "42" {
+			if mode == "mark" && gDetail.Mark == "mark_042" {
 				t.Error("mark was modified despite insufficient funds")
 			}
-			if mode == "wallpaper" && gDetail.Bgimg == "stage0.gif" {
+			if mode == "wallpaper" && gDetail.Bgimg == "bg_stage0" {
 				t.Error("wallpaper was modified despite insufficient funds")
 			}
 		})

@@ -8,6 +8,7 @@ import (
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/store"
+	"github.com/witchcraze/party2re/internal/wallpaper"
 )
 
 // OracleShopService is the Oracle shop surface used by its scene and commands.
@@ -92,8 +93,8 @@ func WithOracleShop(service OracleShopService) Option {
 			if err != nil {
 				return OracleWallpaperResult{}, err
 			}
-			msg := name + "の自宅の壁紙を「" + p.Wallpaper + "」に仕上げておいたよん"
-			return OracleWallpaperResult{res.Wallpaper, msg, commandEcho{target: p.Wallpaper, reply: msg}}, nil
+			msg := name + "の自宅の壁紙を「" + wallpaper.Name(p.Wallpaper) + "」に仕上げておいたよん"
+			return OracleWallpaperResult{res.Wallpaper, msg, commandEcho{target: wallpaper.Name(p.Wallpaper), reply: msg}}, nil
 		}, oracleRejection)(h)
 	}
 }

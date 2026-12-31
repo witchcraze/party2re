@@ -64,7 +64,7 @@ func (f *storeNameFixture) seed(t *testing.T, name, town string, active bool) st
 		expires = f.now.Add(time.Hour)
 	}
 	f.seedCount++
-	s := store.Store{ID: fmt.Sprintf("store-%d", f.seedCount), CharacterID: c.ID, StoreName: name, TownID: town, HouseStyle: "001", Wallpaper: "farm", ExpiresAt: expires, CreatedAt: f.now, UpdatedAt: f.now}
+	s := store.Store{ID: fmt.Sprintf("store-%d", f.seedCount), CharacterID: c.ID, StoreName: name, TownID: town, HouseStyle: "001", Wallpaper: "bg_farm", ExpiresAt: expires, CreatedAt: f.now, UpdatedAt: f.now}
 	if err := f.repo.SaveStore(f.ctx, s); err != nil {
 		t.Fatal(err)
 	}

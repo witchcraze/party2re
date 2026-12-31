@@ -20,7 +20,8 @@ func transformationFixture() (LifetimeState, TransformationContext) {
 	target := s.actor("ally")
 	target.Jobs = BattleJobs{JobID: "job-79", SP: 77, OldJobID: "job-03", OldSP: 8}
 	target.MP, target.MaxMP, target.Icon = 3, 20, "ally.svg"
-	return s, TransformationContext{EffectContext: effect, RequesterIcon: a.Icon, RequesterGender: "m"}
+	effect.RequesterGender = "m"
+	return s, TransformationContext{EffectContext: effect, RequesterIcon: a.Icon}
 }
 
 func TestTransformationCopyBoundaries(t *testing.T) {

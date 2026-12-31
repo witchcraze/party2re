@@ -141,7 +141,7 @@ func TestStoreAndPhotoWritesRejectAnotherCharactersRow(t *testing.T) {
 		TownID:      "town1",
 		StoreName:   "Owner Shop",
 		HouseStyle:  "001",
-		Wallpaper:   "none",
+		Wallpaper:   "bg_none",
 		ExpiresAt:   now.Add(24 * time.Hour),
 		CreatedAt:   now,
 		UpdatedAt:   now,

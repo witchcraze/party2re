@@ -794,7 +794,7 @@ func TestNewWorldWish_Appearance(t *testing.T) {
 				}
 				return
 			}
-			if got.Icon != "chr_052" || homeState.BgImg != "god.gif" {
+			if got.Icon != "chr_052" || homeState.BgImg != "bg_god" {
 				t.Fatalf("icon %q background %q", got.Icon, homeState.BgImg)
 			}
 			var avatars int

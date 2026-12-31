@@ -123,7 +123,7 @@ func TestLateSongBurnCaptureAndBookPower(t *testing.T) {
 		{"burn", "m", "m", true}, {"burn", "f", "m", false}, {"", "m", "m", false}, {"burn", "f", "f", true},
 	} {
 		s, c, d := lateSongFixture()
-		s.Actors[0].Icon = "assets/images/placeholders/battle/forms.svg#job-84-ex-" + row.iconGender
+		s.Actors[0].Icon = "job_84_" + row.iconGender + "_ex"
 		c.BurnStrike = s.Actors[0].LateBreathSongBurn(row.field, row.requester)
 		if c.BurnStrike != row.boosted {
 			t.Fatal(row)

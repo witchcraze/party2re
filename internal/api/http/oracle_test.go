@@ -17,6 +17,7 @@ import (
 	"github.com/witchcraze/party2re/internal/store"
 	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
+	"github.com/witchcraze/party2re/internal/wallpaper"
 )
 
 type oracleFixture struct {
@@ -42,9 +43,9 @@ func (f *oracleFixture) BuyCostumeItem(ctx context.Context, actor string, itemNo
 	return res, err
 }
 
-func (f *oracleFixture) BuyHomeWallpaper(ctx context.Context, actor, wallpaper string) (*store.HomeWallpaperResult, error) {
+func (f *oracleFixture) BuyHomeWallpaper(ctx context.Context, actor, id string) (*store.HomeWallpaperResult, error) {
 	_, err := f.execute(ctx, actor, 0)
-	return &store.HomeWallpaperResult{Wallpaper: wallpaper + ".gif"}, err
+	return &store.HomeWallpaperResult{Wallpaper: id}, err
 }
 
 func (f *oracleFixture) router(t *testing.T, destination string, options ...Option) (*gatewayNavigationStore, http.Handler) {
@@ -72,7 +73,7 @@ func newOracleFixture(t *testing.T) *oracleFixture {
 		t.Fatal(err)
 	}
 	f := &oracleFixture{gatewayFixture: newGatewayFixture(t), deliveredTo: string(depot.DeliveredToInventory),
-		status: store.OracleStatus{CharacterID: "hero", AvailableCostumes: costumes, AvailableWallpapers: []store.WallpaperInfo{{Name: "goods", Price: 1000}}}}
+		status: store.OracleStatus{CharacterID: "hero", AvailableCostumes: costumes, AvailableWallpapers: []wallpaper.Choice{{Wallpaper: "bg_goods", Name: "goods", Price: 1000}}}}
 	f.char.Name = "勇者"
 	return f
 }
@@ -126,7 +127,7 @@ func TestOraclePurchaseReplies(t *testing.T) {
 	for _, tc := range []struct{ action, params, deliveredTo, actor, want string }{
 		{"oracle_buy", `{"item_no":47}`, string(depot.DeliveredToInventory), "＠かう>ネコミミメイド", "ネコミミメイドだね。さあ、受け取りな\nアイテム図鑑に旅人の服が加わりました。"},
 		{"oracle_buy", `{"item_no":47}`, string(depot.DeliveredToDepot), "＠かう>ネコミミメイド", "ネコミミメイドは勇者の預かり所へ届けておいたよん"},
-		{"oracle_wallpaper", `{"wallpaper":"goods"}`, "", "＠かべがみ>goods", "勇者の自宅の壁紙を「goods」に仕上げておいたよん"},
+		{"oracle_wallpaper", `{"wallpaper":"bg_goods"}`, "", "＠かべがみ>goods", "勇者の自宅の壁紙を「goods」に仕上げておいたよん"},
 	} {
 		t.Run(tc.want, func(t *testing.T) {
 			f := newOracleFixture(t)
@@ -151,7 +152,7 @@ func TestOracleCommandErrors(t *testing.T) {
 		status         int
 	}{
 		{"oracle_buy", `{"item_no":47}`, store.ErrInsufficientFunds, "ORACLE_INSUFFICIENT_GOLD", "勇者 does not have enough gold.", 409},
-		{"oracle_wallpaper", `{"wallpaper":"goods"}`, store.ErrInsufficientFunds, "ORACLE_INSUFFICIENT_GOLD", "勇者 does not have enough gold.", 409},
+		{"oracle_wallpaper", `{"wallpaper":"bg_goods"}`, store.ErrInsufficientFunds, "ORACLE_INSUFFICIENT_GOLD", "勇者 does not have enough gold.", 409},
 		{"oracle_buy", `{"item_no":141}`, store.ErrCostumeNotAvailable, "ORACLE_COSTUME_UNAVAILABLE", "", 400},
 		{"oracle_buy", `{"item_no":47}`, store.ErrItemUnavailableInHelperQuest, "ORACLE_COSTUME_UNAVAILABLE", "", 400},
 		{"oracle_wallpaper", `{"wallpaper":"x"}`, store.ErrInvalidWallpaper, "ORACLE_INVALID_WALLPAPER", "", 400},

@@ -57,7 +57,7 @@ func (m *mockGuildRepo) MakeGorgeous(ctx context.Context, characterID string) er
 	if err != nil {
 		return err
 	}
-	if err := m.UpdateBgimg(ctx, g.ID, "god.gif"); err != nil {
+	if err := m.UpdateBgimg(ctx, g.ID, "bg_god"); err != nil {
 		return err
 	}
 	m.decorations++
@@ -357,8 +357,8 @@ func TestGod_HeavenWishes_AllCatalog(t *testing.T) {
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if guildRepo.guilds["guild-1"].Bgimg != "god.gif" {
-			t.Errorf("expected god.gif guild bgimg, got %s", guildRepo.guilds["guild-1"].Bgimg)
+		if guildRepo.guilds["guild-1"].Bgimg != "bg_god" {
+			t.Errorf("expected bg_god guild bgimg, got %s", guildRepo.guilds["guild-1"].Bgimg)
 		}
 		if guildRepo.decorations != 1 {
 			t.Errorf("expected one gold medal decoration, got %d", guildRepo.decorations)
@@ -518,8 +518,8 @@ func TestGod_HeavenWishes_AllCatalog(t *testing.T) {
 		if costumes.icons[char.ID] != "chr_052" {
 			t.Errorf("expected appearance chr_052, got %s", costumes.icons[char.ID])
 		}
-		if homeRepo.bgimgs[char.ID] != "god.gif" {
-			t.Errorf("expected home bgimg god.gif, got %s", homeRepo.bgimgs[char.ID])
+		if homeRepo.bgimgs[char.ID] != "bg_god" {
+			t.Errorf("expected home bgimg bg_god, got %s", homeRepo.bgimgs[char.ID])
 		}
 		if res.Character.GodVisit != "" {
 			t.Errorf("expected the granted wish to end the visit, got %q", res.Character.GodVisit)

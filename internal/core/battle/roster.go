@@ -46,7 +46,7 @@ type HelperPayload struct {
 	Form           int
 	Stats          [5]float64 // HP, MP, AT, DF, AG before independent summon rolls.
 	Jobs           BattleJobs
-	// Stage-derived helpers retain the source art, encounter and species.
+	// Stage-derived helpers retain the source encounter and species.
 	Icon, EncounterIdentity, SpeciesID string
 }
 
@@ -112,12 +112,9 @@ func (s *LifetimeState) putHelper(c *RosterContext, p HelperPayload, rng random.
 		HP: values[0], MaxHP: values[0], MP: values[1], MaxMP: values[1],
 		Attack: values[2], Defense: values[3], Agility: values[4],
 		BaseStats: BattleBaseStats{values[2], values[3], values[4]}, Gear: &BattleGearStats{},
-		Icon:             "assets/images/placeholders/battle/helpers.svg#" + p.Identity + "-" + strconv.Itoa(p.Form),
+		Icon:             p.Icon,
 		ExperienceReward: *c.RequesterLevel / 2, GoldReward: *c.RequesterLevel / 4,
 	}, Jobs: p.Jobs, OriginalJobs: p.Jobs, NPC: a.NPC, EncounterIdentity: p.EncounterIdentity, SpeciesID: p.SpeciesID, RosterIdentity: p.Identity, SummonForm: p.Form, Hit: 95, Tension: 1}
-	if p.Icon != "" {
-		helper.Icon = p.Icon
-	}
 	if old := s.rosterIdentity(p.Identity); old != nil {
 		helper.ID = old.ID
 		*old = helper
@@ -215,8 +212,7 @@ func (s *LifetimeState) FindCallingHelper(c TargetContext, job int) string {
 		if a == nil || id == c.ActorID || strings.Contains(a.Icon, "mix") {
 			continue
 		}
-		if strings.HasPrefix(a.Icon, strings.TrimSuffix(nativeFormIcon("job-"+strconv.Itoa(prefix), ""), "-")) ||
-			strings.HasPrefix(a.Icon, "job_"+strconv.Itoa(prefix)) {
+		if strings.HasPrefix(a.Icon, "job_"+strconv.Itoa(prefix)) {
 			return id
 		}
 	}

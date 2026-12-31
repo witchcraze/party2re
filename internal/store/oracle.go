@@ -4,9 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strconv"
-	"strings"
 
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/costume"
@@ -30,15 +28,10 @@ type OracleItem struct {
 type ActiveCostume = costume.ActiveCostume
 
 type OracleStatus struct {
-	CharacterID         string          `json:"character_id"`
-	AvailableCostumes   []OracleItem    `json:"available_costumes"`
-	AvailableWallpapers []WallpaperInfo `json:"available_wallpapers"`
-	ActiveCostume       *ActiveCostume  `json:"active_costume"`
-}
-
-type WallpaperInfo struct {
-	Name  string `json:"name"`
-	Price int    `json:"price"`
+	CharacterID         string             `json:"character_id"`
+	AvailableCostumes   []OracleItem       `json:"available_costumes"`
+	AvailableWallpapers []wallpaper.Choice `json:"available_wallpapers"`
+	ActiveCostume       *ActiveCostume     `json:"active_costume"`
 }
 
 type CostumeBuyResult struct {
@@ -128,21 +121,6 @@ func (s *Service) GetOracleStatus(ctx context.Context, characterID string) (*Ora
 		costumes = filtered
 	}
 
-	// Collect wallpapers sorted by price
-	var wallpapers []WallpaperInfo
-	for name, price := range wallpaper.Prices {
-		wallpapers = append(wallpapers, WallpaperInfo{
-			Name:  name,
-			Price: price,
-		})
-	}
-	slices.SortFunc(wallpapers, func(a, b WallpaperInfo) int {
-		if a.Price != b.Price {
-			return a.Price - b.Price
-		}
-		return strings.Compare(a.Name, b.Name)
-	})
-
 	activeCostume, err := s.costumeRepo.GetActiveCostume(ctx, characterID)
 	if err != nil {
 		return nil, err
@@ -151,7 +129,7 @@ func (s *Service) GetOracleStatus(ctx context.Context, characterID string) (*Ora
 	return &OracleStatus{
 		CharacterID:         char.ID,
 		AvailableCostumes:   costumes,
-		AvailableWallpapers: wallpapers,
+		AvailableWallpapers: wallpaper.Choices,
 		ActiveCostume:       activeCostume,
 	}, nil
 }
@@ -296,8 +274,8 @@ func (s *Service) ResetCostumeWithClaim(ctx context.Context, characterID, claimC
 // BuyHomeWallpaper purchases a wallpaper for the character's private home.
 // Transaction: ExecuteTransaction
 // Lock Order: characters(2) -> character_homes(8)
-func (s *Service) BuyHomeWallpaper(ctx context.Context, characterID string, name string) (*HomeWallpaperResult, error) {
-	price, ok := wallpaper.Prices[name]
+func (s *Service) BuyHomeWallpaper(ctx context.Context, characterID string, id string) (*HomeWallpaperResult, error) {
+	price, ok := wallpaper.Prices[id]
 	if !ok {
 		return nil, ErrInvalidWallpaper
 	}
@@ -316,14 +294,11 @@ func (s *Service) BuyHomeWallpaper(ctx context.Context, characterID string, name
 			}
 		}
 
-		savedWallpaper := name + ".gif"
-		if err := s.homeWallpaperRepo.UpdateHomeWallpaper(tc, characterID, savedWallpaper); err != nil {
+		if err := s.homeWallpaperRepo.UpdateHomeWallpaper(tc, characterID, id); err != nil {
 			return err
 		}
 
-		result = &HomeWallpaperResult{
-			Wallpaper: savedWallpaper,
-		}
+		result = &HomeWallpaperResult{Wallpaper: id}
 		return nil
 	})
 	if err != nil {

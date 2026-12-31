@@ -49,6 +49,8 @@ func catalog() (manifest, error) {
 		}
 	}
 	m.add("job_0", "job", "Merged helper", "person")
+	m.add("job_0_m", "job", "Shadow (male)", "person")
+	m.add("job_0_f", "job", "Shadow (female)", "person")
 	if err := m.monsters(); err != nil {
 		return m, err
 	}
@@ -91,10 +93,10 @@ func catalog() (manifest, error) {
 		}
 	}
 	for _, id := range guild.Marks {
-		m.add(fmt.Sprintf("mark_%03s", id), "mark", "Guild mark "+id, "mark")
+		m.add(id, "mark", "Guild mark "+guild.MarkName(id), "mark")
 	}
 	for _, kind := range guild.MedalKinds() {
-		m.add("medal_"+kind, "medal", strings.ReplaceAll(kind, "_", " "), "mark")
+		m.add(guild.MedalAppearance(kind), "medal", strings.ReplaceAll(kind, "_", " "), "mark")
 	}
 	for _, key := range strings.Fields("full playing waiting leader arena challenge dungeon guild vs_king mode_calm mode_hard mode_normal mode_try speed_jikkuri speed_mattari speed_sakusaku") {
 		m.add("state_"+key, "state", strings.ReplaceAll(key, "_", " "), "mark")
@@ -114,8 +116,8 @@ func (m manifest) add(id, kind, name, display string) {
 
 func (m manifest) backgrounds() error {
 	add := func(key, name string) { m.add("bg_"+key, "background", name, "background") }
-	for key := range wallpaper.Prices {
-		add(key, strings.ReplaceAll(key, "_", " "))
+	for id := range wallpaper.Prices {
+		add(wallpaper.Name(id), strings.ReplaceAll(wallpaper.Name(id), "_", " "))
 	}
 	for _, key := range strings.Fields(`accessory alchemy bank black_market chapel dungeon1 dungeon2 dungeon3 event1 event2 event3 free gem_store god helper join_guild map17_under name_change photo plantation quest reborn takarakuzi u_god
  cosmic antlion burn phantom grave library fortress sanctuary snow sealed darkness den

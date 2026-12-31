@@ -23,7 +23,7 @@ type NamedFieldContext struct {
 	NameKey, EntryKey                             func(string) string
 	SubmittedCommand, SubmittedTarget, CustomName string
 	SubmittedName                                 string
-	RequesterGender, RequesterIcon                string
+	RequesterIcon                                 string
 	ResponseSuppressed                            bool
 }
 
@@ -275,7 +275,7 @@ func (s *LifetimeState) ApplyNamedField(c *NamedFieldContext, id string, rng ran
 		c.DamageContext = damage
 		a := s.actor(c.ActorID)
 		if a.Jobs.JobID == "job-84" && a.Icon == c.RequesterIcon {
-			a.Icon = nativeFormIcon("job-84-ex", c.RequesterGender)
+			a.Icon = burningAppearance(c.RequesterGender)
 		}
 		return s.statTension(&c.EffectContext, a, false, rng)
 	}

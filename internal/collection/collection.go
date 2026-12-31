@@ -10,10 +10,10 @@ import (
 	"sync"
 	"time"
 
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/notification"
-	"github.com/witchcraze/party2re/internal/stagedata"
 )
 
 const (
@@ -202,7 +202,7 @@ func (s *Service) RecordMonsterDefeat(ctx context.Context, characterID string, r
 		record.Strong = CalculateStrong(record.HP, record.MP, record.Attack, record.Defense, record.Agility)
 	}
 	if record.Icon == "" {
-		record.Icon = deriveMonsterIcon(storageID)
+		record.Icon = corebattle.MonsterAppearance(storageID)
 	}
 	added, err = s.repo.RecordMonsterDefeat(ctx, characterID, record)
 	if err != nil {
@@ -216,13 +216,6 @@ func (s *Service) RecordMonsterDefeat(ctx context.Context, characterID string, r
 // int(mhp + mmp + at + df * 0.5 + ag)
 func CalculateStrong(hp, mp, at, df, ag int) int {
 	return int(float64(hp) + float64(mp) + float64(at) + float64(df)*0.5 + float64(ag))
-}
-
-func deriveMonsterIcon(monsterID string) string {
-	if strings.HasPrefix(monsterID, "monster-") {
-		return stagedata.DefaultMonsterIcon
-	}
-	return monsterID
 }
 
 func (s *Service) GetMonsterBook(ctx context.Context, characterID string) ([]MonsterBookEntry, CompletionProgress, error) {
