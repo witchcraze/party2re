@@ -335,7 +335,7 @@ test.describe("Party", () => {
 
     const memberCalls = await enter(second, ally, quest(ally, [row]), [ok("scene_select", {}, selected), ok("party_join", {}, lobby(ally, [leader, ally]))], [{ status: 200, json: run(ally) }]);
     await openName(second, "Choose");
-    await second.getByRole("group", { name: "Choose" }).getByRole("button", { name: "たんけん Hard はじまりの森 [1/4] Beginners ゆうしゃ" }).click();
+    await second.getByRole("group", { name: "Choose" }).getByRole("button", { name: "Waiting たんけん Brisk Hard はじまりの森 [1/4] Beginners ゆうしゃ" }).click();
     await openName(second, "Join");
     await inForm(second, "Join").click();
     await expect(second.locator("#members li")).toHaveText(["ゆうしゃ HP 7/11", "なかま HP 9/9"]);

@@ -1,7 +1,8 @@
 // How people, foes and places look: docs/architecture/browser-client.md#images.
 import { expect, test } from "@playwright/test";
+import manifest from "../../internal/assets/manifest.json" with { type: "json" };
 import type { components } from "../src/api/schema.gen";
-import { count, play, town, type Context } from "./support";
+import { count, offer, openName, play, questList, town, type Context } from "./support";
 
 type Schemas = components["schemas"];
 type Actor = Schemas["RunActorView"];
@@ -101,4 +102,56 @@ test("the list is read once a visit, and again only after it failed", async ({ p
   await page.locator("#play-reload").click();
   await expect(page.locator("#play-reload")).toBeEnabled();
   expect(count(calls, listKey)).toBe(2);
+});
+
+test("an aura and a curse lie on the picture's own space, one at a time", async ({ page }) => {
+  await play(page, battle([actor("素"), actor("炎", { aura_effect: 1 }), actor("呪三", { aura_effect: 1, curse: 3 }), actor("呪二", { curse: 2 }), actor("呪一", { curse: 1 })]));
+  const cell = (name: string) => page.locator(".fighter", { hasText: name });
+  // From the rear one to the front one as they are painted, whatever their order in the page.
+  const layers = (name: string) => cell(name).locator(".art").evaluate((frame) => {
+    frame.scrollIntoView({ block: "center" });
+    const { x, y, width, height } = frame.getBoundingClientRect();
+    return document.elementsFromPoint(x + width / 2, y + height / 2).filter((node) => frame.contains(node) && node !== frame).map((image) => image.getAttribute("src")!.split("/").pop()).reverse();
+  });
+  expect(await layers("素")).toEqual(["job_6_f"]);
+  expect(await layers("炎")).toEqual(["effect_01", "job_6_f"]);
+  expect(await layers("呪三")).toEqual(["effect_902", "job_6_f", "effect_901"]);
+  expect(await layers("呪二")).toEqual(["effect_902", "job_6_f"]);
+  expect(await layers("呪一")).toEqual(["job_6_f", "effect_901"]);
+  await expect(cell("呪二")).toContainText("Cursed (2 left)");
+  const size = async (name: string) => {
+    const { width, height } = (await cell(name).boundingBox())!;
+    return [Math.round(width), Math.round(height)];
+  };
+  expect(await size("炎")).toEqual(await size("素")); // the larger aura moves nothing
+  const [own, aura] = [(await cell("炎").locator(".art").boundingBox())!, (await cell("炎").locator(".aura").boundingBox())!];
+  expect(aura.width).toBeGreaterThan(own.width);
+  expect(aura.x + aura.width / 2).toBeCloseTo(own.x + own.width / 2, 0);
+  expect(aura.y + aura.height).toBeCloseTo(own.y + own.height, 0);
+});
+
+test("rooms carry marks before the words that say the same, and every image named here is one a pack can draw", async ({ page }) => {
+  const asked = new Set<string>();
+  page.on("request", (request) => {
+    const [, id] = /\/assets\/images\/([^?]+)/.exec(request.url()) ?? [];
+    if (id) asked.add(id);
+  });
+  const room = { round: 0, max_members: 4, has_password: false, allow_spectators: true, member_names: ["あるじ"], leader_name: "あるじ", current_members: 1, created_at: "2026-12-16T00:00:00Z", status: "recruiting" };
+  const party = { ...room, id: "p", leader_character_id: "c", stage_id: "d", stage_name: "地下迷宮", kind: "dungeon" as const, speed: 18, mode: "hard", select_params: { target_kind: "party", target_id: "p" }, name: "ふかく" };
+  const run = { ...room, room_id: "r", kind: "challenge" as const, stage_id: "0", stage_name: "最弱逆襲", speed: 25, name: "しれん", spectate_params: { room_id: "r" } };
+  const id = { type: "string" };
+  await play(page, town({
+    scene: { location_id: "quest", kind: "facility", title: "q", data: { ...questList, parties: [party], runs: [run] } },
+    available_actions: [offer("scene_select", "選ぶ", { target_kind: { type: "string", enum: ["party"] }, target_id: id }, ["target_kind", "target_id"]), offer("run_spectate", "けんがく", { room_id: id }, ["room_id"])],
+  }));
+  const row = (name: string) => page.locator("#actions").getByRole("button", { name });
+  const signs = (name: string) => row(name).locator("img").evaluateAll((all) => all.map((image) => image.getAttribute("src")!.split("/").pop()));
+  await openName(page, "Choose");
+  await expect(row("ふかく")).toHaveAccessibleName("Waiting ふかく Relaxed Hard Dungeon 地下迷宮 [1/4] あるじ");
+  expect(await signs("ふかく")).toEqual(["state_waiting", "state_speed_mattari", "state_mode_hard", "state_dungeon"]);
+  expect((await row("ふかく").locator(".art").first().boundingBox())!.width).toBe(16);
+  await openName(page, "Watch");
+  expect(await signs("しれん")).toEqual(["state_playing", "state_speed_jikkuri", "state_challenge"]);
+  await expect.poll(() => asked.size).toBeGreaterThan(5);
+  expect([...asked].filter((image) => !(image in manifest.images))).toEqual([]);
 });

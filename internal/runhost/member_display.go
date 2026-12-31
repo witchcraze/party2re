@@ -14,6 +14,8 @@ type ObservedActor struct {
 	// Icon is the asset ID of the present form, or of the fallen at 0 HP (_battle.cgi:440).
 	Icon                     string
 	NPC, Enemy, Leader, Boss bool
+	// Curse is what is left of a curse, 0 to 3 (_skill.cgi:8902–8917).
+	Curse int
 	ObservedState
 	Header ObservedHeader
 }
@@ -47,9 +49,9 @@ type ObservedField struct {
 // ObserveActor identifies non-player members even when a summon inherits a player's combat flag.
 func ObserveActor(a corebattle.LifetimeActor) ObservedActor {
 	member := ObservedActor{ID: a.ID, Name: a.Name, TeamID: a.TeamID, Face: a.Face, HP: a.HP, MaxHP: a.MaxHP,
-		MP: a.MP, MaxMP: a.MaxMP, NPC: a.NPC || a.RosterIdentity != "" || strings.HasPrefix(a.Name, "@"), Icon: a.Icon, Boss: a.Boss, Header: observeHeader(&a)}
+		MP: a.MP, MaxMP: a.MaxMP, NPC: a.NPC || a.RosterIdentity != "" || strings.HasPrefix(a.Name, "@"), Icon: a.Icon, Boss: a.Boss, Curse: a.Curse, Header: observeHeader(&a)}
 	if a.HP <= 0 {
-		member.Icon = corebattle.FallenAppearance
+		member.Icon, member.Curse = corebattle.FallenAppearance, 0
 	}
 	if a.Status != "" || a.Temporary != "" || a.Extended != "" {
 		member.ObservedState = ObservedState{Status: string(a.Status), Temporary: a.Temporary, Extended: a.Extended, ExtendedTurns: a.ExtendedTurns}

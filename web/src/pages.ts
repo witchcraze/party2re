@@ -3,6 +3,7 @@ import { api, call, type Failure } from "./api/client";
 import type { components, operations } from "./api/schema.gen";
 import { byId, element, markCut } from "./dom";
 import { t, translate, type Language, type MessageKey } from "./i18n";
+import { pictured } from "./images";
 import { openMenu } from "./play";
 import { coloredName, phraseWith, playerText, screenshot } from "./presence";
 import { day, deadline, facts } from "./scenes/facilities";
@@ -124,7 +125,7 @@ const guilds = reads(
     ...(generated_at ? [line(t(language, "page.updated"), " ", moment(generated_at, language))] : []),
     ...(guilds.length ? [] : [element("p", t(language, "fact.none"))]),
     ...guilds.flatMap((g, i) => [
-      title(`${t(language, "page.place", { rank: i + 1 })} `, coloredName(g.name, g.color)),
+      title(`${t(language, "page.place", { rank: i + 1 })} `, pictured({ icon: g.mark }, coloredName(g.name, g.color))),
       line(t(language, "page.guild", { count: g.members.length, points: g.points }), " ", playerText(g.message)),
       line(...g.members.flatMap((m, j) => [j ? t(language, "mark.comma") : "", who(m.name, m.title, g.color)])),
     ]),
@@ -144,7 +145,7 @@ const challenge = reads(
       const stage = `【${tier.name}】`;
       if (!record) return [title(stage), element("p", t(language, "fact.none"))];
       const rows = (record.members ?? []).map((m) => [
-        under(who(m.character_name, "", record.party_color), [m.job_name, m.old_job_name].filter(Boolean).join(" / ")),
+        pictured(m, under(who(m.character_name, "", record.party_color), [m.job_name, m.old_job_name].filter(Boolean).join(" / "))),
         m.hp,
         m.mp,
         m.attack,
@@ -175,7 +176,7 @@ const rankings = reads(
     table(
       t(language, boards[tab as keyof typeof boards]),
       ["record.position", "record.name", "record.points"],
-      (entries ?? []).map((e) => [e.rank, under(who(e.character_name, e.guild_name, e.color), e.message), e.score]),
+      (entries ?? []).map((e) => [e.rank, pictured(e, under(who(e.character_name, e.guild_name, e.color), e.message)), e.score]),
       language,
     ),
   ],
@@ -187,7 +188,7 @@ const weekly = reads(
     table(
       t(language, "menu.weekly"),
       ["record.position", "record.name", "record.count"],
-      (entries ?? []).map((e) => [e.rank, who(e.character_name, e.guild_name, e.color), e.score]),
+      (entries ?? []).map((e) => [e.rank, pictured(e, who(e.character_name, e.guild_name, e.color)), e.score]),
       language,
     ),
   ],
@@ -230,7 +231,7 @@ const players = reads(
         link.href = `#player/${e.character_id}`;
         link.append(coloredName(e.character_name, e.color));
         return [
-          link, translate(language, `gender.${e.gender}`, e.gender), e.guild_name, e.level, e.job_changes,
+          pictured(e, link), translate(language, `gender.${e.gender}`, e.gender), e.guild_name, e.level, e.job_changes,
           job(e.job_name, e.sp), job(e.old_job_name, e.old_sp),
           e.max_hp, e.max_mp, e.attack, e.defense, e.agility, e.gold, e.coins, e.small_medals,
           e.weapon_name, e.armor_name, e.item_name, e.monster_kills, e.player_kills,
@@ -269,7 +270,7 @@ const jobs = reads(
         ["record.position", "field.job", "record.points", "record.ratio"],
         (entries ?? []).map((e) => [
           e.rank,
-          e.job_name,
+          pictured(e.icons.map((icon) => ({ icon })), e.job_name),
           e.total_count,
           t(language, "page.ratio", { male: percent(e.male_count, e.total_count), female: percent(e.female_count, e.total_count) }),
         ]),
@@ -294,7 +295,7 @@ const legends = reads(
     table(
       t(language, halls[tab as keyof typeof halls]),
       ["record.inducted", "record.name"],
-      (entries ?? []).map((e) => [amount(day(e.inducted_at, language)), under(who(e.character_name, e.guild_name, e.color), e.message)]),
+      (entries ?? []).map((e) => [amount(day(e.inducted_at, language)), pictured(e, under(who(e.character_name, e.guild_name, e.color), e.message))]),
       language,
     ),
   ],

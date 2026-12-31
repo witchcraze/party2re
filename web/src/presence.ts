@@ -1,6 +1,6 @@
 import type { components } from "./api/schema.gen";
 import { t, translate, type Language } from "./i18n";
-import { art } from "./images";
+import { art, type Looks } from "./images";
 
 type Observation = components["schemas"]["PresenceObservation"];
 type Character = components["schemas"]["PresenceCharacter"];
@@ -43,11 +43,11 @@ export function whoButton(name: string, shade: string, kind: "player" | "npc" | 
 }
 
 /** A list item in the character's colour, when that matches the contract, with how they look. */
-export function characterItem(character: { color: string; icon_url: string; icon?: string; boss?: boolean }): HTMLLIElement {
+export function characterItem(character: Looks & { color: string }): HTMLLIElement {
   const item = document.createElement("li");
   item.className = "person";
   if (color.test(character.color)) item.style.color = character.color;
-  item.append(...[art(character)].filter((node) => node !== undefined));
+  item.append(...[art(character, true)].filter((node) => node !== undefined));
   return item;
 }
 

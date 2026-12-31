@@ -291,6 +291,10 @@
           "job_name": {
             "type": "string"
           },
+          "icon": {
+            "type": "string",
+            "description": "Asset ID of the job's look; an unlearned job shows an unknown one."
+          },
           "master_sp": {
             "type": "integer"
           },
@@ -308,7 +312,8 @@
           "job_name",
           "status",
           "current_sp",
-          "master_sp"
+          "master_sp",
+          "icon"
         ],
         "type": "object",
         "additionalProperties": false
@@ -14821,6 +14826,10 @@
           "character_name": {
             "type": "string"
           },
+          "icon": {
+            "type": "string",
+            "description": "Asset ID of the present look; in Indian poker, whoever folded or sits out looks fallen."
+          },
           "is_spectator": {
             "type": "boolean"
           },
@@ -14861,7 +14870,8 @@
           "character_id",
           "is_spectator",
           "action",
-          "card"
+          "card",
+          "icon"
         ]
       },
       "CasinoRoomView": {
@@ -20010,6 +20020,15 @@
           "job_name": {
             "type": "string"
           },
+          "icons": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 2,
+            "items": {
+              "type": "string"
+            },
+            "description": "Asset IDs of the job's looks, the man's first."
+          },
           "male_count": {
             "type": "integer"
           },
@@ -20030,7 +20049,8 @@
           "total_count",
           "male_count",
           "female_count",
-          "percentage"
+          "percentage",
+          "icons"
         ],
         "type": "object",
         "additionalProperties": false
@@ -22495,7 +22515,8 @@
             "type": "string"
           },
           "background": {
-            "type": "string"
+            "type": "string",
+            "description": "Asset ID of the picture behind the scene, a field in effect first."
           },
           "field": {
             "type": "string"
@@ -22540,10 +22561,19 @@
           },
           "icon": {
             "type": "string",
-            "description": "Absent when fallen."
+            "description": "Asset ID; the fallen share one."
           },
           "fallen": {
             "type": "boolean"
+          },
+          "boss": {
+            "type": "boolean"
+          },
+          "curse": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3,
+            "description": "What is left of a curse; absent without one."
           },
           "hp": {
             "type": "integer",
@@ -24160,6 +24190,16 @@
           "icon_url": {
             "type": "string",
             "description": "A player's avatar, shown instead of the icon; empty when unset, fallen or an NPC."
+          },
+          "aura_effect": {
+            "type": "integer",
+            "description": "A player's profile aura; absent without one."
+          },
+          "curse": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3,
+            "description": "What is left of a curse, drawn instead of the aura; absent without one."
           },
           "boss": {
             "type": "boolean",
@@ -26111,9 +26151,13 @@
           "guild_name": {
             "type": "string"
           },
+          "icon": {
+            "type": "string",
+            "description": "Asset ID of the present look; empty when unknown."
+          },
           "icon_url": {
             "type": "string",
-            "description": "Empty without an avatar."
+            "description": "Avatar URL, shown instead of the icon; empty without one."
           },
           "aura_effect": {
             "type": "integer"
@@ -26131,7 +26175,8 @@
           "guild_name",
           "icon_url",
           "aura_effect",
-          "login_message"
+          "login_message",
+          "icon"
         ]
       },
       "RegistrationStatus": {

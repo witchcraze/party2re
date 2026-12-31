@@ -163,7 +163,12 @@ text, because that text already says what they show. Sizes are CSS pixels.
 The context names images by asset ID. One list, read once a visit, gives each ID its size class
 and version, and the version in an address lets the browser keep that image without asking again.
 It is a version of the image, not of the pack, so a changed picture costs one download. Without
-the list everything still shows, in the size of a person and checked on every load.
+the list everything still shows, in its kind's usual size and checked on every load.
+
+Lists and records show the same pictures. An avatar replaces the picture where people meet: in a
+place, in battle and among the players online. Rankings, records and the casino show the job or
+costume instead, as the original does (`party2/legend.cgi:53`, `party2/lib/casino_highlow.cgi`
+`member_html`). A room's marks stand before the words that say the same.
 
 | Kind | Below 64rem | From 64rem | Shape |
 | --- | --- | --- | --- |

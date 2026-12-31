@@ -95,7 +95,7 @@ func TestPublicPresenceProductionWiring(t *testing.T) {
 		keys = append(keys, k)
 	}
 	slices.Sort(keys)
-	if !slices.Equal(keys, []string{"aura_effect", "color", "guild_id", "guild_name", "icon_url", "id", "login_message", "name"}) {
+	if !slices.Equal(keys, []string{"aura_effect", "color", "guild_id", "guild_name", "icon", "icon_url", "id", "login_message", "name"}) {
 		t.Fatalf("public fields: %v", keys)
 	}
 	if row["login_message"] != message || row["name"] != name {

@@ -11,8 +11,8 @@ import { replay } from "./replay";
 import { gvg, party, pvp, run, spectate } from "./run";
 import { gearShop, shop } from "./shop";
 
-/** One observed row as a button: its text and params, and a locked room's name to ask its password for. */
-export type Entry = [text: string, params: Record<string, unknown>, locked?: string];
+/** One observed row as a button: its text and params, a locked room's name to ask its password for, and the marks before the text. */
+export type Entry = [text: string, params: Record<string, unknown>, locked?: string, marks?: string[]];
 
 type Character = components["schemas"]["CharacterSnapshot"];
 type PageParams = components["schemas"]["GatewayActionParams"]["scene_page"];

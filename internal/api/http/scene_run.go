@@ -108,15 +108,18 @@ type RunActorView struct {
 	TeamID string `json:"team_id"`
 	Face   string `json:"face,omitempty"`
 	// Icon is the asset ID of the present form; IconURL is a player's avatar, shown instead.
-	Icon      string `json:"icon"`
-	IconURL   string `json:"icon_url"`
-	HP        *int   `json:"hp,omitempty"`
-	MaxHP     *int   `json:"max_hp,omitempty"`
-	HPPercent int    `json:"hp_percent"`
-	NPC       bool   `json:"npc"`
-	Enemy     bool   `json:"enemy"`
-	Leader    bool   `json:"leader"`
-	Boss      bool   `json:"boss,omitempty"`
+	Icon    string `json:"icon"`
+	IconURL string `json:"icon_url"`
+	// A curse is drawn in the aura's place.
+	AuraEffect int  `json:"aura_effect,omitempty"`
+	Curse      int  `json:"curse,omitempty"`
+	HP         *int `json:"hp,omitempty"`
+	MaxHP      *int `json:"max_hp,omitempty"`
+	HPPercent  int  `json:"hp_percent"`
+	NPC        bool `json:"npc"`
+	Enemy      bool `json:"enemy"`
+	Leader     bool `json:"leader"`
+	Boss       bool `json:"boss,omitempty"`
 	// The states above the member's HP, or else a raised tension.
 	Status        string                     `json:"status,omitempty"`
 	Temporary     corebattle.TemporaryEffect `json:"temporary,omitempty"`
@@ -334,7 +337,7 @@ func (h *Handler) runActorViews(ctx context.Context, actors []runhost.ObservedAc
 			players = append(players, a.ID)
 		}
 	}
-	avatars, err := h.characters.GetPresentations(ctx, players)
+	looks, err := h.characters.GetPresentations(ctx, players)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -342,7 +345,7 @@ func (h *Handler) runActorViews(ctx context.Context, actors []runhost.ObservedAc
 	for _, a := range actors {
 		hp, maxHP, percent, visible := a.MemberHP(self != nil && team != "" && a.TeamID == team)
 		if visible {
-			views = append(views, RunActorView{ID: a.ID, Name: a.Name, TeamID: a.TeamID, Face: a.Face, Icon: a.Icon, IconURL: avatars[a.ID].AvatarURL, HP: hp, MaxHP: maxHP,
+			views = append(views, RunActorView{ID: a.ID, Name: a.Name, TeamID: a.TeamID, Face: a.Face, Icon: a.Icon, IconURL: looks[a.ID].AvatarURL, AuraEffect: looks[a.ID].AuraEffect, Curse: a.Curse, HP: hp, MaxHP: maxHP,
 				HPPercent: percent, NPC: a.NPC, Enemy: a.Enemy, Leader: a.Leader, Boss: a.Boss,
 				Status: a.Status, Temporary: a.Temporary, Extended: a.Extended, ExtendedTurns: a.ExtendedTurns, Tension: a.Tension})
 		}

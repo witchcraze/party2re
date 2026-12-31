@@ -60,6 +60,8 @@ type Presentation struct {
 	Color       string
 	AvatarURL   string
 	AuraEffect  int
+	JobID       string
+	Gender      corecharacter.Gender
 }
 
 // ProfileFields are the legacy profile form's keys in display order (lib/profile.cgi:6-30).

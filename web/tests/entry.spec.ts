@@ -5,7 +5,7 @@ import { japanese, login, signedIn, speakIn, stubApi, logOut } from "./support";
 type Character = components["schemas"]["PresenceCharacter"];
 
 function character(overrides: Partial<Character>): Character {
-  return { id: "c1", name: "アリス", color: "#ffffff", guild_id: "", guild_name: "", icon_url: "", aura_effect: 0, login_message: "", ...overrides };
+  return { id: "c1", name: "アリス", color: "#ffffff", guild_id: "", guild_name: "", icon: "job_1_f", icon_url: "", aura_effect: 0, login_message: "", ...overrides };
 }
 
 async function stubPresence(page: Page, status: number, body: unknown): Promise<void> {
@@ -111,7 +111,7 @@ test.describe("untrusted text and URLs", () => {
     await expect(items).toHaveCount(4);
     await expect(items.nth(0).locator("bdi")).toHaveText([markup, quotes, bidi]);
     await expect(items.nth(0).locator("img")).toHaveAttribute("src", "https://i.imgur.com/abcDE12.gif");
-    await expect(page.locator("#online-list img")).toHaveCount(1);
+    await expect(page.locator("#online-list img:not([src^=\"/assets/images/\"])")).toHaveCount(1);
     await expect(items.nth(1)).not.toHaveAttribute("style");
     await expect(page.locator("#online-list script")).toHaveCount(0);
     await expectNothingExecuted(page, dialogs);

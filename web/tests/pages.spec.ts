@@ -128,7 +128,7 @@ const pages: { menu: string; tab?: string; answers: Record<string, Answer>; show
   },
   {
     menu: "Job ranking",
-    answers: { "/rankings/job-popularity": board([{ rank: 1, job_id: "job-99", job_name: "謎の職", total_count: 3, male_count: 2, female_count: 1, percentage: 100 }]) },
+    answers: { "/rankings/job-popularity": board([{ rank: 1, job_id: "job-99", job_name: "謎の職", icons: ["job_1_m", "job_1_f"], total_count: 3, male_count: 2, female_count: 1, percentage: 100 }]) },
     shows: ["謎の職", "67% male / 33% female"],
     empty: { "/rankings/job-popularity": { ...board([]), limit: 0 } },
     none: "None yet.",
@@ -158,7 +158,7 @@ for (const { menu, tab, answers, shows, empty, none } of pages) {
     await serve(page, { "/contest/venue": pages[1]!.empty["/contest/venue"], ...answers });
     await visit(page);
     for (const text of shows) await expect(page.locator("#page-content")).toContainText(text, { useInnerText: false });
-    await expect(page.locator("#page-content img, #page-content script")).toHaveCount(0);
+    await expect(page.locator("#page-content img:not([src^=\"/assets/images/\"]), #page-content script")).toHaveCount(0);
     expect(await page.evaluate(() => (window as { pwned?: unknown }).pwned)).toBeUndefined();
     await expect(page.locator("#page-status")).toBeEmpty();
     await expect(page.locator("#page-next")).toBeHidden();
@@ -304,7 +304,7 @@ test("the player list's headings sort the whole list, also by keyboard, and its 
 });
 
 test("the online list opens a character's trajectory, and Back returns to a freshly read top page", async ({ page }) => {
-  const online = { id: "char-9", name: "アリス", color: "#ffffff", guild_id: "", guild_name: "", icon_url: "", aura_effect: 0, login_message: "" };
+  const online = { id: "char-9", name: "アリス", color: "#ffffff", guild_id: "", guild_name: "", icon: "", icon_url: "", aura_effect: 0, login_message: "" };
   const calls = await stubApi(page, { "GET /api/v1/presence": { status: 200, json: { observed_at: at, online_count: 1, login_limit: 999, characters: [online] } } });
   await serve(page, {
     "/characters/char-9/trajectory": {
@@ -520,7 +520,7 @@ for (const width of [320, 360, 412, 768]) test(`rankings are read without moving
   await serve(page, {
     "/rankings/kill_p": board(rows),
     "/rankings/weekly-job-change": board(rows),
-    "/rankings/job-popularity": board([{ rank: 1, job_id: "", job_name: "魔物使い", total_count: 123456, male_count: 1, female_count: 1, percentage: 1 }]),
+    "/rankings/job-popularity": board([{ rank: 1, job_id: "", job_name: "魔物使い", icons: ["job_12_m", "job_12_f"], total_count: 123456, male_count: 1, female_count: 1, percentage: 1 }]),
     "/legends/comp_job": { category: "comp_job", title: "", description: "", total: 1, entries: [{ id: 1, category: "comp_job", inducted_at: at, ...rows[0] }] },
     "/challenges/tiers": challengeTiers,
     "/challenges/hall-of-fame": [{ ...record, members: record.members.map((m) => ({ ...m, character_name: "W".repeat(8), hp: 999, mp: 999, attack: 999, defense: 999, agility: 999 })) }],

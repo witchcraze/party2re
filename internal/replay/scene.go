@@ -43,6 +43,8 @@ type SceneMember struct {
 	Team          string                     `json:"team"`
 	Icon          string                     `json:"icon,omitempty"` // absent when fallen
 	Fallen        bool                       `json:"fallen,omitempty"`
+	Boss          bool                       `json:"boss,omitempty"`
+	Curse         int                        `json:"curse,omitempty"`
 	HP            *int                       `json:"hp,omitempty"`     // absent when displayed as hidden
 	MaxHP         *int                       `json:"max_hp,omitempty"` // absent when displayed as hidden
 	HPPercent     int                        `json:"hp_percent"`
@@ -68,7 +70,7 @@ func Project(f runhost.SceneFacts) (Scene, error) {
 		if !visible {
 			continue
 		}
-		m := SceneMember{Name: a.Name, NPC: obs.NPC, Team: a.TeamID, Fallen: fallen, HP: hp, MaxHP: maxHP, HPPercent: percent,
+		m := SceneMember{Name: a.Name, NPC: obs.NPC, Team: a.TeamID, Fallen: fallen, Boss: a.Boss, Curse: obs.Curse, HP: hp, MaxHP: maxHP, HPPercent: percent,
 			Status: obs.Status, Temporary: obs.Temporary, Extended: obs.Extended, ExtendedTurns: obs.ExtendedTurns, Tension: obs.Tension}
 		if !fallen {
 			m.Icon = a.Icon

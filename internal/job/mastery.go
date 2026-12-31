@@ -2,6 +2,8 @@ package job
 
 import (
 	"context"
+
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 )
 
 const (
@@ -20,6 +22,7 @@ const (
 type JobProgress struct {
 	JobID     string    `json:"job_id"`
 	JobName   string    `json:"job_name"`
+	Icon      string    `json:"icon"` // asset ID; a job never held keeps its look to itself (job_master.cgi:37)
 	Status    JobStatus `json:"status"`
 	CurrentSP int       `json:"current_sp"`
 	MasterSP  int       `json:"master_sp"`
@@ -81,6 +84,7 @@ func (s *Service) GetJobMastery(ctx context.Context, characterID string) (Charac
 		}
 
 		var status JobStatus
+		icon := def.Appearance(char.Gender)
 		currentSP, saved := jobState.SavedSP(def.ID)
 
 		if jobState.IsMastered(def.ID) {
@@ -90,13 +94,14 @@ func (s *Service) GetJobMastery(ctx context.Context, characterID string) (Charac
 			status = JobStatusLearning
 			learningCount++
 		} else {
-			status = JobStatusUnlearned
+			status, icon = JobStatusUnlearned, corebattle.UnknownAppearance
 			unlearnedCount++
 		}
 
 		jobsProgress = append(jobsProgress, JobProgress{
 			JobID:     def.ID,
 			JobName:   def.Name,
+			Icon:      icon,
 			Status:    status,
 			CurrentSP: currentSP,
 			MasterSP:  def.MasterySP,

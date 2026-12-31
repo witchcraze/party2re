@@ -123,7 +123,7 @@ func (r *CharacterRepository) FindPresentationsByIDs(ctx context.Context, ids []
 	}
 	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(
 		ctx,
-		`SELECT c.id, c.color, COALESCE(p.avatar_url, ''), COALESCE(p.aura_effect, 0)
+		`SELECT c.id, c.color, COALESCE(p.avatar_url, ''), COALESCE(p.aura_effect, 0), c.job_id, c.gender
 		FROM characters c
 		LEFT JOIN character_profiles p ON p.character_id = c.id
 		WHERE c.id IN (?`+strings.Repeat(",?", len(args)-1)+`)`,
@@ -136,7 +136,7 @@ func (r *CharacterRepository) FindPresentationsByIDs(ctx context.Context, ids []
 	presentations := make(map[string]character.Presentation, len(args))
 	for rows.Next() {
 		var pres character.Presentation
-		if err := rows.Scan(&pres.CharacterID, &pres.Color, &pres.AvatarURL, &pres.AuraEffect); err != nil {
+		if err := rows.Scan(&pres.CharacterID, &pres.Color, &pres.AvatarURL, &pres.AuraEffect, &pres.JobID, &pres.Gender); err != nil {
 			return nil, err
 		}
 		presentations[pres.CharacterID] = pres

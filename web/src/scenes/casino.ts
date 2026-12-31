@@ -2,9 +2,11 @@ import type { SceneAt } from "../api/client";
 import type { components } from "../api/schema.gen";
 import { element } from "../dom";
 import { t, translate, type Language } from "../i18n";
+import { art, pace, pictured } from "../images";
 import { playerText, whoButton } from "../presence";
 import { facts } from "./facilities";
 import type { Entry, SceneView } from "./index";
+import { plate } from "./run";
 
 type Schemas = components["schemas"];
 type Room = Schemas["CasinoRoomSummary"];
@@ -12,6 +14,9 @@ type Room = Schemas["CasinoRoomSummary"];
 const coins = (amount: number, language: Language) => t(language, "unit.coin", { price: amount });
 const wallet = ({ menu }: { menu: Schemas["CasinoMenu"] }, language: Language) =>
   facts(t(language, "fact.coins", { coins: menu.coins }), t(language, "fact.coinRate", { gold: menu.gold_per_coin }));
+
+const state = (room: Room) => (room.status === "in_progress" ? "playing" : room.participant_count < room.max_players ? "waiting" : "full");
+const signs = (room: Room) => [state(room), pace(room.speed)];
 
 /** A room as the original's list prints it: name, game, speed, stake, seats and participants (casino.cgi casino_html). */
 function terms(room: Room, language: Language): string {
@@ -21,7 +26,7 @@ function terms(room: Room, language: Language): string {
     t(language, `speed.${room.speed}`),
     t(language, room.game_type === "doppel" ? "fact.wager" : "fact.rate", { coins: room.rate }),
     t(language, "play.roomMembers", { members: room.participant_count, max: room.max_players }),
-    room.status === "in_progress" && t(language, "fact.inProgress"),
+    state(room) === "playing" ? t(language, "fact.inProgress") : t(language, `room.${state(room) as "waiting" | "full"}`),
     !room.allow_spectators && t(language, "play.closed"),
     room.member_names.join(" / "),
   ]
@@ -35,7 +40,7 @@ export const lobby: SceneView<SceneAt<"facility", "casino">> = {
   controls: ({ data }, { language, choices }) => [
     ...wallet(data, language),
     choices("casino_slot", data.menu.slot_bet_rates.map((bet) => [coins(bet, language), { bet }])),
-    choices("scene_select", data.rooms.map((room) => [terms(room, language), room.select_params])),
+    choices("scene_select", data.rooms.map((room) => [terms(room, language), room.select_params, undefined, signs(room)])),
   ],
 };
 
@@ -44,7 +49,7 @@ export const selected: SceneView<SceneAt<"subject", "casino">> = {
   bound: ["casino_room_join", "casino_room_spectate"],
   controls({ data }, { language, choices }) {
     const { room } = data;
-    const entry: Entry = room.has_password ? [terms(room, language), {}, room.name] : [terms(room, language), {}];
+    const entry: Entry = [terms(room, language), {}, room.has_password ? room.name : undefined, signs(room)];
     return [
       ...wallet(data, language),
       room.participant_count < room.max_players ? choices("casino_room_join", [entry]) : undefined,
@@ -65,7 +70,7 @@ function seat(m: Member, { data: { casino } }: Table, own: boolean, language: La
   cell.classList.add("fighter");
   cell.classList.toggle("own", own);
   cell.classList.toggle("fallen", room.round > 0 && ["fold", "waiting"].includes(m.action));
-  if (m.character_id === room.leader_character_id) cell.append(" ", element("span", t(language, "record.leader")));
+  if (m.character_id === room.leader_character_id) cell.append(" ", pictured({ icon: "state_leader" }, t(language, "record.leader")));
   if (m.card_display) {
     const card = Object.assign(element("b", m.card_display), { className: "card" });
     if (m.card < 0) {
@@ -79,7 +84,7 @@ function seat(m: Member, { data: { casino } }: Table, own: boolean, language: La
   const declared = m.is_spectator ? t(language, "fact.spectating") : m.action ? m.action !== m.card_display && translate(language, `action.${m.action}`, m.action) : room.round > 0 && t(language, "fact.undecided");
   if (declared) cell.append(" ", element("span", declared));
   const item = element("li");
-  item.append(cell);
+  item.append(plate(cell, art(m)));
   return item;
 }
 

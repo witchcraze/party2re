@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/witchcraze/party2re/internal/casino"
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/playercontext"
 )
 
@@ -133,7 +134,31 @@ func (h *Handler) casinoActivityData(ctx context.Context, result playercontext.R
 	if !slices.Contains(result.AvailableActions, "casino_room_action") {
 		controls.Actions = []string{}
 	}
+	var err error
+	if view.Members, err = h.casinoMembers(ctx, view); err != nil {
+		return nil, err
+	}
 	return &CasinoRoomSceneData{Coins: coins, View: view, Controls: controls}, nil
+}
+
+// casinoMembers adds everyone's look. As in the original it shows no avatar here.
+func (h *Handler) casinoMembers(ctx context.Context, view casino.RoomView) ([]casino.MemberObservation, error) {
+	members := slices.Clone(view.Members)
+	ids := make([]string, len(members))
+	for i, m := range members {
+		ids[i] = m.CharacterID
+	}
+	icons, err := h.actorIcons(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for i, m := range members {
+		members[i].Icon = icons[m.CharacterID]
+		if m.OutOfHand(view.Room.GameType) {
+			members[i].Icon = corebattle.FallenAppearance
+		}
+	}
+	return members, nil
 }
 
 var casinoFacility = facility{

@@ -247,8 +247,8 @@ func TestCharacterRepositoryFindPresentationsByIDs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FindPresentationsByIDs() error = %v", err)
 	}
-	wantC1 := character.Presentation{CharacterID: c1.ID, Color: "#112233", AvatarURL: "https://i.imgur.com/AbCdE.gif", AuraEffect: 4}
-	wantC2 := character.Presentation{CharacterID: c2.ID, Color: "#445566", AvatarURL: "", AuraEffect: 0}
+	wantC1 := character.Presentation{CharacterID: c1.ID, Color: "#112233", AvatarURL: "https://i.imgur.com/AbCdE.gif", AuraEffect: 4, JobID: c1.JobID, Gender: c1.Gender}
+	wantC2 := character.Presentation{CharacterID: c2.ID, Color: "#445566", JobID: c2.JobID, Gender: c2.Gender}
 	if len(got) != 2 || got[c1.ID] != wantC1 || got[c2.ID] != wantC2 {
 		t.Fatalf("FindPresentationsByIDs() = %+v, want {%s:%+v, %s:%+v}", got, c1.ID, wantC1, c2.ID, wantC2)
 	}

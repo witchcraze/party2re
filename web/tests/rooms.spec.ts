@@ -84,18 +84,18 @@ test.describe("Rooms", () => {
     await expect(page.locator("#actions [name=room_id], #actions [name=run_id]")).toHaveCount(0);
     const group = (name: string) => page.getByRole("group", { name });
     await openName(page, "Join an arena");
-    await expect(group("Join an arena").getByRole("button")).toHaveText(["あそび Bet 100G [1/2] あるじ"]);
+    await expect(group("Join an arena").getByRole("button")).toHaveText(["Waiting あそび Brisk Arena Bet 100G [1/2] あるじ"]);
     await openName(page, "Join a guild battle");
-    await expect(group("Join a guild battle").getByRole("button")).toHaveText(["せんそう [1/4] あるじ"]);
+    await expect(group("Join a guild battle").getByRole("button")).toHaveText(["Waiting せんそう Brisk Guild battle [1/4] あるじ"]);
     await openName(page, "Join a sealing battle");
-    await expect(group("Join a sealing battle").getByRole("button")).toHaveText(["封印の間 [0/4]"]);
+    await expect(group("Join a sealing battle").getByRole("button")).toHaveText(["Sealing 封印の間 Brisk [0/4]"]);
     // A full room allowing visitors and a started run are watched; a run closed to visitors is only listed, as 見学×.
     await openName(page, "Watch");
-    await expect(group("Watch").getByRole("button")).toHaveText(["ふかく 地下迷宮 [2/2] あるじ / なかま", "まんいん Bet 50G [2/2] あるじ / きゃく", "しれん 最弱逆襲 [2/4] あるじ / なかま"]);
+    await expect(group("Watch").getByRole("button")).toHaveText(["Full ふかく Brisk Dungeon 地下迷宮 [2/2] あるじ / なかま", "Full まんいん Brisk Arena Bet 50G [2/2] あるじ / きゃく", "Under way しれん Brisk Challenge 最弱逆襲 [2/4] あるじ / なかま"]);
     // A full lobby is never chosen for ＠さんか: it is watched or, closed to visitors, only listed.
     await openName(page, "Choose");
-    await expect(group("Choose").getByRole("button")).toHaveText(["あき 地下迷宮 [1/2] あるじ"]);
-    await expect(page.locator("#scene-details li")).toHaveText(["うちわ 地下迷宮 [2/2] あるじ / なかま (no visitors)", "ひみつ 最弱逆襲 [2/4] あるじ / なかま (no visitors)"]);
+    await expect(group("Choose").getByRole("button")).toHaveText(["Waiting あき Brisk Dungeon 地下迷宮 [1/2] あるじ"]);
+    await expect(page.locator("#scene-details li")).toHaveText(["Full うちわ Brisk Dungeon 地下迷宮 [2/2] あるじ / なかま (no visitors)", "Under way ひみつ Brisk Challenge 最弱逆襲 [2/4] あるじ / なかま (no visitors)"]);
 
     const settle = () => expect(page.locator("#play-reload")).toBeEnabled();
     await openName(page, "Join an arena");
