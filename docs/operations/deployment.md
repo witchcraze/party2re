@@ -17,7 +17,8 @@ host. Contributors use the [development environment](../development/development-
 | `latest` | Newest release, which may be a new major version that needs work |
 | `1.2.3-rc.1` | A trial version before a release |
 
-Only the newest release is fixed. You may skip versions within a major version. The
+Only the newest release is fixed. You may skip versions within a major version, but before a
+new major version, upgrade to the last release of the previous one. The
 [release notes](https://github.com/witchcraze/party2re/releases) name what an upgrade changes.
 
 The image contains only the server binary, which also creates and updates its database: no shell.
