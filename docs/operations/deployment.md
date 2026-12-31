@@ -23,7 +23,8 @@ Save this as `compose.yaml` in an empty directory. Replace every `change-me`
 before the first start: MariaDB reads its passwords only when it initializes a
 new volume. The password in `PARTY2_DB_DSN` must equal `MARIADB_PASSWORD`.
 [Environment variables](../development/environment-variables.md) lists the optional settings.
-Commented lines show a default or an optional setting; change one only for the reason beside it.
+Commented lines show a default or an optional setting. Start without changing them;
+[When to change a setting](#when-to-change-a-setting) tells which one helps with what.
 
 ```yaml
 x-logging: &logging
@@ -308,6 +309,30 @@ How much more care to take is your decision:
   [in Docker](https://mariadb.com/kb/en/mariadb-server-docker-official-image-environment-variables/) (`MARIADB_AUTO_UPGRADE`);
   [Valkey](https://valkey.io/topics/admin/), also without an interruption;
   [Docker Compose](https://docs.docker.com/reference/cli/docker/compose/up/).
+
+## When to change a setting
+
+The example needs no tuning in advance. When something runs short, `docker compose stats` shows
+the memory and CPU of each service. Change one value, run `docker compose up -d` and compare.
+Putting the old line back undoes it.
+
+| What you see | Setting | Before you change it |
+| :--- | :--- | :--- |
+| Requests wait for a connection ([slow requests](#troubleshooting)) | `PARTY2_DB_MAX_OPEN_CONNS`, and `max_connections` if it is not well above | More connections do not speed up slow or blocked statements, and each one takes memory. |
+| MariaDB keeps reading from disk (`Innodb_buffer_pool_reads` in `SHOW GLOBAL STATUS` grows fast) while memory is free | `innodb_buffer_pool_size` | MariaDB as a whole uses more than this. |
+| The host runs out of memory | `GOMEMLIMIT` for `app`; a smaller buffer pool | Go then spends more CPU on freeing memory. `GOGC` and `GOMAXPROCS` rarely need a value. |
+| Valkey could take the memory of the others | `maxmemory` | At the limit [all play stops](#troubleshooting), so leave ample room above the present use, also for rewriting its files. |
+| The disk fills | [Storage growth](#storage-growth) | |
+
+Do not trade saved play for speed: leave `innodb_flush_log_at_trx_commit`, `appendonly` and
+`maxmemory-policy` as they are.
+
+The official guides explain each value: MariaDB's
+[buffer pool](https://mariadb.com/docs/server/server-usage/storage-engines/innodb/innodb-buffer-pool) and
+[memory](https://mariadb.com/docs/server/ha-and-performance/mariadb-memory-allocation); Valkey's
+[limit and eviction](https://valkey.io/topics/lru-cache/) and
+[persistence](https://valkey.io/topics/persistence/); Go's
+[memory limit](https://go.dev/doc/gc-guide).
 
 ## Troubleshooting
 
