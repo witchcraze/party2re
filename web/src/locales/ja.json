@@ -202,6 +202,7 @@
   "play.sayAnyway": "このまま発言する",
   "play.hint.further": "{of}を選べます。選ばずに送ることもできます。",
   "play.hint.ready": "送ると実行します。",
+  "play.hint.grave": "取り消せません。送ると実行します。",
   "play.hint.commands": "使えるコマンド：{count}件",
   "play.hint.rows": "{of}の候補：{count}件",
   "play.hint.unknown": "ここでは使えないコマンドです。",

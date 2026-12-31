@@ -202,6 +202,7 @@
   "play.sayAnyway": "Say it as it is",
   "play.hint.further": "You may choose: {of}. It can also be sent without one.",
   "play.hint.ready": "Send to run it.",
+  "play.hint.grave": "This cannot be undone. Send to run it.",
   "play.hint.commands": "Commands: {count}",
   "play.hint.rows": "{of}: {count} to choose from",
   "play.hint.unknown": "This command cannot be used here.",
