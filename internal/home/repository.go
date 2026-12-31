@@ -11,6 +11,8 @@ import (
 type EstateRepository interface {
 	GetHome(ctx context.Context, characterID string) (CharacterHome, error)
 	SaveHome(ctx context.Context, home CharacterHome) error
+	// UpdateHomeWallpaper replaces the background alone, whether or not a house was ever built.
+	UpdateHomeWallpaper(ctx context.Context, characterID, wallpaper string) error
 	// LockTownHouseCapacityForUpdate serializes house construction in one town (Rank 0).
 	LockTownHouseCapacityForUpdate(ctx context.Context, townID string) error
 	CountActiveTownHouses(ctx context.Context, townID string, now time.Time) (int, error)

@@ -98,11 +98,6 @@ func newSocServices(
 		return nil, err
 	}
 
-	homeRepo, err := database.NewHomeRepository(db)
-	if err != nil {
-		return nil, err
-	}
-
 	notificationRepo, err := database.NewNotificationRepository(db)
 	if err != nil {
 		return nil, err
@@ -129,7 +124,7 @@ func newSocServices(
 		return nil, err
 	}
 	homeService, err := home.NewService(
-		homeRepo,
+		econ.homeRepo,
 		core.charRepo,
 		home.WithTimer(timerService),
 		home.WithCharacterUpdater(core.charRepo),

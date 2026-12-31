@@ -34,6 +34,7 @@ type econServices struct {
 	gemBoxRepo     *database.GemBoxRepository
 	fleamarketRepo *database.FleaMarketRepository
 	storeRepo      *database.StoreRepository
+	homeRepo       *database.HomeRepository
 }
 
 func newEconServices(db *sql.DB, core *coreServices) (*econServices, error) {
@@ -181,6 +182,11 @@ func newEconServices(db *sql.DB, core *coreServices) (*econServices, error) {
 		return nil, err
 	}
 
+	homeRepo, err := database.NewHomeRepository(db)
+	if err != nil {
+		return nil, err
+	}
+
 	depotService.SetMutationCheck(normalWriter(core).check)
 	fleamarketService.SetMutationCheck(normalWriter(core).check)
 	gemStoreService.SetMutationCheck(normalWriter(core).check)
@@ -201,6 +207,7 @@ func newEconServices(db *sql.DB, core *coreServices) (*econServices, error) {
 		gemBoxRepo:     gemBoxRepo,
 		fleamarketRepo: fleamarketRepo,
 		storeRepo:      storeRepo,
+		homeRepo:       homeRepo,
 	}, nil
 }
 
@@ -214,7 +221,7 @@ func (e *econServices) initStore(core *coreServices, gp store.GuildPointsRegistr
 		store.WithTransactionRunner(core.economy),
 		store.WithDeliveryService(delivery),
 		store.WithGuildPoints(gp),
-		store.WithHomeWallpaperRepository(e.storeRepo),
+		store.WithHomeWallpaperRepository(e.homeRepo),
 		store.WithInventoryRepository(core.invRepo),
 		store.WithCostumeRepository(costume.NewValkeyCostumeRepository(valkeyClient)),
 	)

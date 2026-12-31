@@ -294,7 +294,7 @@ func newMiscServices(
 		god.WithLotteryRepository(lotteryRepo),
 		god.WithGuildRepository(soc.guild),
 		god.WithHomeMemberRepository(homeMemberRepo),
-		god.WithHomeRepository(econ.storeRepo),
+		god.WithHomeRepository(econ.homeRepo),
 		god.WithJobChanger(jobService),
 		god.WithMemoryRecorder(core.memories.AppendMemory),
 		god.WithCostumeApplier(econ.store),

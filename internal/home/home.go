@@ -259,6 +259,8 @@ const (
 	HomeItemEffectPersonality       HomeItemEffect = "personality_changed"
 	HomeItemEffectCostume           HomeItemEffect = "costume_worn"
 	HomeItemEffectTransformScroll   HomeItemEffect = "transform_scroll_read"
+	HomeItemEffectMonsterForm       HomeItemEffect = "monster_form_taken"
+	HomeItemEffectWallpaper         HomeItemEffect = "wallpaper_changed"
 	HomeItemEffectRecipeLearned     HomeItemEffect = "recipe_learned" // Recipe
 	HomeItemEffectRecipeExhausted   HomeItemEffect = "recipe_exhausted"
 	HomeItemEffectRewardItems       HomeItemEffect = "reward_items"      // Items

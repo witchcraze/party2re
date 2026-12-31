@@ -112,6 +112,15 @@ func (m *mockHomeRepo) SaveHome(ctx context.Context, home CharacterHome) error {
 	return nil
 }
 
+func (m *mockHomeRepo) UpdateHomeWallpaper(ctx context.Context, characterID, wallpaper string) error {
+	h, err := m.GetHome(ctx, characterID)
+	if err != nil {
+		return err
+	}
+	h.BgImg = wallpaper
+	return m.SaveHome(ctx, h)
+}
+
 func (m *mockHomeRepo) LockTownHouseCapacityForUpdate(context.Context, string) error { return nil }
 
 func (m *mockHomeRepo) CountActiveTownHouses(ctx context.Context, townID string, now time.Time) (int, error) {
