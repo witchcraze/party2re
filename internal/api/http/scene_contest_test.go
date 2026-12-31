@@ -399,8 +399,9 @@ func TestRoomMembersBatchesPresentationReads(t *testing.T) {
 		t.Fatalf("npcOnly = %+v, want %+v", npcOnly, wantNPC)
 	}
 
-	// Missing player propagates ErrNotFound.
-	if _, err := h.roomMembers(context.Background(), []RunActorView{{ID: "missing", Name: "Ghost"}}); !errors.Is(err, character.ErrNotFound) {
-		t.Fatalf("missing player: err = %v, want ErrNotFound", err)
+	// A deleted player still in the room is shown as the room shows it.
+	ghost, err := h.roomMembers(context.Background(), []RunActorView{{ID: "missing", Name: "Ghost", Icon: "job_1_m"}})
+	if err != nil || !slices.Equal(ghost, []PlaceMember{{Kind: "character", Name: "Ghost", Icon: "job_1_m"}}) {
+		t.Fatalf("missing player: %+v, %v", ghost, err)
 	}
 }

@@ -261,10 +261,7 @@ func (h *Handler) roomMembers(ctx context.Context, actors []RunActorView, boxes 
 	for _, a := range actors {
 		m := PlaceMember{Kind: "npc", Name: "@" + strings.TrimPrefix(a.Name, "@"), Color: npcColor, Icon: a.Icon, Boss: a.Boss}
 		if !a.NPC {
-			pres, ok := presentations[a.ID]
-			if !ok {
-				return nil, character.ErrNotFound
-			}
+			pres := presentations[a.ID] // a deleted character the room outlasts keeps only name and look
 			m = PlaceMember{Kind: "character", Name: a.Name, Color: pres.Color, Icon: a.Icon, IconURL: pres.AvatarURL, AuraEffect: pres.AuraEffect}
 			if a.Icon == corebattle.FallenAppearance {
 				m.IconURL = ""
