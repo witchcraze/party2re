@@ -190,7 +190,9 @@ upstream party2 {
     zone party2 64k;
     resolver 127.0.0.11 valid=10s; # Docker's DNS, because an upgrade can give app a new address
     server app:8080 resolve;
-    keepalive_timeout 30s; # below the 60s after which the server closes an idle connection
+    # nginx keeps connections to app open by default (since 1.29.7). The server closes an idle
+    # one after 60s, so nginx must do it earlier.
+    keepalive_timeout 30s;
 }
 
 server {
@@ -286,7 +288,7 @@ Do not start the new image if `migrate.sh` reports an error.
 Do this regularly: it is how security fixes arrive. The minimum is:
 
 ```sh
-docker compose pull nginx mariadb valkey
+docker compose pull mariadb valkey nginx # leave out nginx if you do not use it
 docker compose up -d
 ```
 
