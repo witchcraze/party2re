@@ -139,7 +139,7 @@ volumes:
 ```
 
 Both volumes hold game state. Valkey is not a disposable cache: it also keeps
-sessions and [scheduled work](../architecture/valkey-keyspace.md#scheduled-work-lifecycle).
+sessions and [scheduled work](../architecture.md#where-state-lives).
 `docker compose down -v` deletes both.
 
 ## Image packs
@@ -393,7 +393,7 @@ bash storage_usage.sh compare before.tsv after.tsv
 To estimate another retention period or number of players, take a table's bytes
 per row (`data` + `index`, divided by `rows`):
 
-- A table that is cleaned up by age ([runs](../architecture/transient-run-state.md#individual-settlement-and-recovery),
+- A table that is cleaned up by age (runs,
   news) stops growing, so its daily change does not show the inflow. Rows per day are `rows` divided by the retention days,
   and the space needed is rows per day × bytes per row × the new retention days.
 - For a table that only grows, multiply its daily change by the number of days.

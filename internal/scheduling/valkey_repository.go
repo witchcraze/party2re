@@ -20,6 +20,8 @@ func NewValkeyRepository(client valkey.Client) *ValkeyRepository {
 	}
 }
 
+// Unfinished work has no expiry: it stays until it ends, so that its owner always finds it by actor.
+// Finished work is kept 24 hours; the lock expires by itself after a crash.
 const (
 	pendingQueueKey = "party2:scheduled:pending"
 	actionKeyPrefix = "party2:scheduled:action:"

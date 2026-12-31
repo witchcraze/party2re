@@ -13,7 +13,7 @@ import (
 )
 
 // imageFile is a name or path that only the asset layer may turn an asset ID into
-// (docs/architecture/content-data.md#appearance-references).
+// (docs/architecture.md).
 var imageFile = regexp.MustCompile(`(?i)\.(gif|png|jpe?g|svg|webp)\b|assets/images/`)
 
 // imageFileOwners name files for a reason of their own.

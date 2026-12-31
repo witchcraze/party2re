@@ -1,4 +1,4 @@
-// The play screen's frame (docs/architecture/browser-client.md#play-screen): what stays in sight, and what a refresh must not disturb.
+// The play screen's frame (docs/style.md): what stays in sight, and what a refresh must not disturb.
 import { expect, test, type Page } from "@playwright/test";
 import { actionKey, commands, contextKey, enter, login, play, say, town, type Context, logOut } from "./support";
 

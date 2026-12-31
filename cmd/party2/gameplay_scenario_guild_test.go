@@ -206,7 +206,7 @@ func TestGameplayScenario_GuildMembership(t *testing.T) {
 
 	// ＠よびかける (guild.cgi:yobikakeru) writes to every roster row and earns 1 point.
 	// The master's newest letter is the application, so the 30-second letter wait
-	// (home.md#letter-settings) applies; it is measured from the store, so age it there.
+	// applies; it is measured from the store, so age it there.
 	if _, err := a.db.ExecContext(ctx, `UPDATE character_letters SET created_at = created_at - INTERVAL 30 SECOND
 		WHERE sender_character_id IN (?, ?) OR recipient_character_id IN (?, ?)`, master, applicant, master, applicant); err != nil {
 		t.Fatal(err)

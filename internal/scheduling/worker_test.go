@@ -231,6 +231,21 @@ func TestWorker_AlreadyLocked(t *testing.T) {
 	}
 }
 
+// A record left in Processing by a killed server may have taken effect, so its handler never runs again.
+func TestWorker_UncertainActionNotRepeated(t *testing.T) {
+	handler := &mockHandler{}
+	worker := NewWorker(newMockRepository(), time.Millisecond, &mockLogger{})
+	worker.RegisterHandler("test_action", handler)
+
+	worker.processAction(t.Context(), core_scheduling.ScheduledAction{
+		ID: "1", ActionType: "test_action", ActorID: "system", State: core_scheduling.StateProcessing, ExecuteAt: time.Now(),
+	})
+
+	if handler.handled {
+		t.Error("an action with an unknown outcome ran again")
+	}
+}
+
 func TestWorker_InvalidActionRejected(t *testing.T) {
 	repo := newMockRepository()
 	logger := &mockLogger{}

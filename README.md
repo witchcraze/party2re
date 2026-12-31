@@ -40,7 +40,7 @@ Core
 
 という構成を基本とします。
 
-詳しい設計方針については [`docs/architecture/`](docs/architecture/) を参照してください。
+詳しい設計方針については [`docs/architecture.md`](docs/architecture.md) を参照してください。
 
 ## 主なドメイン
 
@@ -111,10 +111,8 @@ READMEには方針と参照先のみを記載し、詳細な依存関係や配�
 
 - [`AGENTS.md`](AGENTS.md) — AIエージェントを含む開発者向けの基本方針
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — コントリビューションの入口
-- [`docs/architecture/components.md`](docs/architecture/components.md) — 設計方針とコンポーネントの責務
-- [`docs/architecture/client-agent-api.md`](docs/architecture/client-agent-api.md) — ブラウザとエージェントの共通 API
-- [`docs/architecture/components.md#feature-modules`](docs/architecture/components.md#feature-modules) — Feature Moduleの設計
-- [`docs/architecture/interfaces.md`](docs/architecture/interfaces.md) — コンポーネント間のインターフェースと契約
+- [`docs/architecture.md`](docs/architecture.md) — 構造の理由と、失ってよい範囲
+- [`docs/style.md`](docs/style.md) — 文章と画面の決まり
 - [`docs/development/development-environment.md`](docs/development/development-environment.md) — 開発環境の構築例
 - [`docs/development/environment-variables.md`](docs/development/environment-variables.md) — 環境変数
 - [`docs/development/testing.md`](docs/development/testing.md) — テスト・整形・静的解析の実行方法

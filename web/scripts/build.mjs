@@ -5,7 +5,7 @@ import { build } from "esbuild";
 
 const { packages } = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
 
-// Colours are named only in the tokens layer, and IDs never carry style (docs/architecture/browser-client.md).
+// Colours are named only in the tokens layer, and IDs never carry style (docs/style.md).
 const styles = fs.readFileSync("src/style.css", "utf8").replace(/\/\*[^]*?\*\//g, "").replace(/@layer tokens \{[^]*?\n\}/, "");
 const painted = /(?<![\w-])(--[\w-]+|[\w-]*color|background(?:-image)?|border(?:-(?:top|right|bottom|left|block|inline)(?:-(?:start|end))?)?|outline|fill|stroke|(?:box|text)-shadow|text-decoration)\s*:\s*([^;{}]+)/gi;
 for (const [declaration, , value] of styles.matchAll(painted)) {

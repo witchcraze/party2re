@@ -18,7 +18,7 @@ type OperationGearEntry struct {
 }
 
 // Source-name keys preserve exact equality with the legacy command names;
-// labels are their reviewed display names (content-data.md naming review).
+// labels are their reviewed display names.
 // IDs follow the ordered tables in _skill.cgi; the name-based cost and
 // second-submission lists come from _battle.cgi:761–785,1804–1825.
 //

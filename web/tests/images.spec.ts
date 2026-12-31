@@ -1,4 +1,4 @@
-// How people, foes and places look: docs/architecture/browser-client.md#images.
+// How people, foes and places look: docs/style.md.
 import { expect, test } from "@playwright/test";
 import manifest from "../../internal/assets/manifest.json" with { type: "json" };
 import type { components } from "../src/api/schema.gen";

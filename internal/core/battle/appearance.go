@@ -7,7 +7,7 @@ import (
 )
 
 // Battle appearances are asset IDs numbered as the original's images
-// (docs/architecture/content-data.md#appearance-references). Skills read them
+// (docs/architecture.md). Skills read them
 // back, so an ID is part of the rules, not only of the picture.
 const (
 	// UnknownAppearance stands for whoever has no appearance of its own.

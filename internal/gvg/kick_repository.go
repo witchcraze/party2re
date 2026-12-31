@@ -7,6 +7,7 @@ import (
 	"github.com/valkey-io/valkey-go"
 )
 
+// A kick is kept as long as its room may be, so that a retry replays it and writes its log rows once.
 const kickReceiptKeyPrefix = "party2:gvg:kick:"
 
 type kickReceiptRepository interface {

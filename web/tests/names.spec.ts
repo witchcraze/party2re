@@ -1,4 +1,4 @@
-// The command names and what they open (docs/architecture/browser-client.md#commands-and-the-input-box).
+// The command names and what they open (docs/style.md).
 import { expect, test, type Page } from "@playwright/test";
 import { actionKey, back, commands, contextKey, offer, offerAll, openName, play, say, speakIn, town, type Action, type Context, type Reply } from "./support";
 

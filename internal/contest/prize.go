@@ -14,7 +14,7 @@ import (
 const PrizeMedalItemID = "item-023"
 
 // Prize defines rewards awarded to top contest winners. Medals are the
-// delivered 9/5/2 items, not the 10/6/3 prize table (photo-contest.md#prizes).
+// delivered 9/5/2 items, not the 10/6/3 prize table.
 type Prize struct {
 	Gold        int
 	Medals      int

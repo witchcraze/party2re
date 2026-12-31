@@ -10,6 +10,7 @@ import (
 	"github.com/valkey-io/valkey-go"
 )
 
+// Renewed only by moving; a lost place means the town.
 const navigationKeyPrefix = "party2:playercontext:navigation:"
 
 type ValkeyNavigationRepository struct{ client valkey.Client }

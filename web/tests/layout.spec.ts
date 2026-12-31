@@ -1,4 +1,4 @@
-// Presentation every page shares (docs/architecture/browser-client.md): nothing widens the page, targets are pressable, focus and text are visible.
+// Presentation every page shares (docs/style.md): nothing widens the page, targets are pressable, focus and text are visible.
 import { expect, test, type Page } from "@playwright/test";
 import { offer, play, presence, stubApi, town, type Context, openName } from "./support";
 

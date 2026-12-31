@@ -12,7 +12,8 @@ import (
 const (
 	// DefaultRoomLockKeyPrefix is the Valkey key prefix for room-level distributed locks.
 	DefaultRoomLockKeyPrefix = "party2:casino:lock:room:"
-	// DefaultCharacterLockKeyPrefix serializes admission across independently locked rooms.
+	// DefaultCharacterLockKeyPrefix serializes admission across independently locked rooms: take the
+	// destination room first, and no other room while holding it.
 	DefaultCharacterLockKeyPrefix = "party2:casino:lock:character:"
 )
 

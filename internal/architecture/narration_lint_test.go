@@ -15,7 +15,7 @@ import (
 // no narration themselves. Each names the open quest-room narration Issue that
 // owns its text, or why it needs none of its own. A unit that adds facts
 // removes its entries; a new effect application starts here only with its
-// owning Issue (place-log.md#quest-rooms).
+// owning Issue.
 var narrationPending = map[string]string{
 	// Orchestrators and wrappers: their callees narrate.
 	"ApplyAreaDamage":       "delegates to ApplyDamage",
@@ -48,7 +48,7 @@ var narrationPending = map[string]string{
 }
 
 // TestBattleEffectsNarrate keeps quest-room narration from going silently
-// partial (place-log.md#quest-rooms): every exported Apply* method in
+// partial: every exported Apply* method in
 // internal/core/battle records narration itself or is listed above, and every
 // narration kind there and in internal/dungeon has an HTTP template or
 // rendering case, and a place in runPartKind.

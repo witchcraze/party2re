@@ -7,7 +7,7 @@ Keep prompts, reference material and working files in the production repository.
 
 ## Choosing an image
 
-The server looks up each [asset ID](../architecture/content-data.md#appearance-references)
+The server looks up each [asset ID](../architecture.md#content)
 in the administrator's pack order. The first match wins. The standard pack has
 no special priority and can be omitted. With no match, including when no pack
 is installed, use the project's [fallback](../../internal/assets/fallback/) for that kind. An unknown ID is never
@@ -46,7 +46,7 @@ in profile order, zero means none. The curse uses `effect_901` in front and
 All kinds accept PNG (`.png`), JPEG (`.jpg` or `.jpeg`) and static SVG
 (`.svg`). Match the extension to the content. Backgrounds are
 between 16:9 and 3:1 wide and everything else is square. Choose the resolution and format for your art.
-The [browser sizes](../architecture/browser-client.md#images) guide production.
+The [browser sizes](../style.md#画像) guide production.
 Prefer transparency around characters and SVG for small marks. The checker
 does not require particular pixel dimensions or transparency.
 

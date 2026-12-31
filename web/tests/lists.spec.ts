@@ -1,4 +1,4 @@
-// Lists and records on every width (docs/architecture/browser-client.md#lists-and-records).
+// Lists and records on every width (docs/style.md).
 import { expect, test, type Page } from "@playwright/test";
 import { actionKey, back, commands, offerAll, play, say, town, type Action, type Context } from "./support";
 

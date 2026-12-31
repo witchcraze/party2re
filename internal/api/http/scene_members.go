@@ -11,7 +11,7 @@ import (
 	"github.com/witchcraze/party2re/internal/playercontext"
 )
 
-// PlaceMembers is the per-place member list (docs/architecture/place-log.md#members).
+// PlaceMembers is the per-place member list.
 type PlaceMembers interface {
 	Refresh(ctx context.Context, place placelog.Place, member placelog.Member, now time.Time) error
 	Read(ctx context.Context, place placelog.Place, now time.Time) ([]placelog.Member, error)

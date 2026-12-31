@@ -37,7 +37,7 @@ labels: ["UIUX"]
 
 ## Basis
 
-<!-- Quote the broken rule of docs/architecture/browser-client.md. Without one, choose the second line and give the reason. -->
+<!-- Quote the broken rule of docs/style.md. Without one, choose the second line and give the reason. -->
 
 - [ ] Breaks a documented rule:
 - [ ] Suggestion:

@@ -22,7 +22,7 @@
             }
           }
         },
-        "description": "Send one JSON document up to 64 KiB with Content-Type application/json. The path identifies the actor. For retrying run commands, see the [run receipt contract](https://github.com/witchcraze/party2re/blob/main/docs/architecture/client-agent-api.md#normal-run-commands-and-recovery).",
+        "description": "Send one JSON document up to 64 KiB with Content-Type application/json. The path identifies the actor. Resending a run command unchanged, with the same command_id, returns its first result for 24 hours; other input under that ID is refused.",
         "required": true
       },
       "responses": {
