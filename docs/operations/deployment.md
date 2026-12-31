@@ -23,26 +23,65 @@ Save this as `compose.yaml` in an empty directory. Replace every `change-me`
 before the first start: MariaDB reads its passwords only when it initializes a
 new volume. The password in `PARTY2_DB_DSN` must equal `MARIADB_PASSWORD`.
 [Environment variables](../development/environment-variables.md) lists the optional settings.
+Commented lines show a default or an optional setting; change one only for the reason beside it.
 
 ```yaml
+x-logging: &logging
+  driver: local # rotates by itself; Docker's default driver, json-file, grows without limit
+
 services:
+  # One Go process that also serves the built JavaScript and CSS; there is no Node.js service.
   app:
     image: ghcr.io/witchcraze/party2re:main
     environment:
       PARTY2_DB_DSN: party2:change-me@tcp(mariadb:3306)/party2?parseTime=true
       PARTY2_VALKEY_ADDR: valkey:6379
+      # Only nginx may say who the client is. Never trust a whole network here: anyone
+      # who connects from it could then invent an address and escape the rate limits.
+      PARTY2_TRUSTED_PROXIES: 10.213.0.10
+      # Share pages need the public HTTPS address.
+      # PARTY2_PUBLIC_BASE_URL: https://game.example
+      # Connections to MariaDB. Raise it only if requests wait for a connection (Troubleshooting).
+      # PARTY2_DB_MAX_OPEN_CONNS: "25"
+      # Go's memory goal, GOMEMLIMIT, is unset. It would be a goal, not a limit for the container.
+      # "info" is the default; "debug" is for development only.
+      # PARTY2_LOG_LEVEL: info
     depends_on:
       mariadb:
         condition: service_healthy
       valkey:
         condition: service_healthy
+    networks: [default, proxy]
     ports:
-      - "8080:8080"
+      # This host only: plain HTTP carries passwords. "8080:8080" would open it to everyone.
+      - "127.0.0.1:8080:8080"
     stop_grace_period: 30s # the server finishes running requests and scheduled work for up to 20 seconds
+    restart: unless-stopped # also after a reboot; the volumes keep the data
+    logging: *logging
+
+  # Optional: starts only with COMPOSE_PROFILES=https. See "HTTPS with nginx" for its settings.
+  nginx:
+    image: nginx:latest
+    profiles: [https]
+    depends_on: [app]
+    networks:
+      proxy:
+        ipv4_address: 10.213.0.10 # the address in PARTY2_TRUSTED_PROXIES
+    ports:
+      # IPv4 only: Docker would show nginx every IPv6 player under one address.
+      - "0.0.0.0:80:80"
+      - "0.0.0.0:443:443"
+    volumes:
+      - ./nginx:/etc/nginx/conf.d:ro
     restart: unless-stopped
+    logging: *logging
 
   mariadb:
     image: mariadb:12.3
+    # The image's own values. Raise the buffer pool if reads from disk are slow and memory is free.
+    # Connections must cover PARTY2_DB_MAX_OPEN_CONNS and your own; each one also takes memory.
+    # Leave innodb_flush_log_at_trx_commit at 1: any other value can lose play that was saved.
+    # command: ["--innodb-buffer-pool-size=128M", "--max-connections=151"]
     environment:
       MARIADB_DATABASE: party2
       MARIADB_USER: party2
@@ -58,9 +97,15 @@ services:
       - mariadb-data:/var/lib/mysql
       - ./party2re/migrations:/docker-entrypoint-initdb.d:ro
     restart: unless-stopped
+    logging: *logging
 
   valkey:
     image: valkey/valkey:9-alpine
+    # appendonly writes every change, by default once a second, so a crash loses about a second;
+    # save adds snapshots. Rewriting either file needs free memory and disk.
+    # There is no memory limit by default. If you add "--maxmemory", keep the default policy
+    # noeviction: Valkey then refuses writes at the limit, while any other policy would delete
+    # sessions and unfinished work.
     command: ["valkey-server", "--save", "60", "1", "--appendonly", "yes"]
     volumes:
       - valkey-data:/data
@@ -70,6 +115,13 @@ services:
       timeout: 5s
       retries: 30
     restart: unless-stopped
+    logging: *logging
+
+networks:
+  proxy:
+    ipam:
+      config:
+        - subnet: 10.213.0.0/24 # fixed, so that nginx keeps its address; if you use this range, change all three
 
 volumes:
   mariadb-data:
@@ -118,7 +170,90 @@ curl -i http://127.0.0.1:8080/health
 ```
 
 `200` means only that the server is running. It connects to both stores before it
-listens, but `/health` does not check them again.
+listens, but `/health` does not check them again. The server now answers on this host
+only; players reach it through [HTTPS](#https-with-nginx).
+
+## HTTPS with nginx
+
+This adds nginx in front of the server. Another reverse proxy on the host works too, if
+`PARTY2_TRUSTED_PROXIES` names the address from which it reaches `app` and it sends the client's
+address in `X-Forwarded-For`.
+
+Create the directory `nginx` beside `compose.yaml` with your certificate chain as
+`fullchain.pem`, its key as `privkey.pem` (readable by root only) and this file as
+`party2.conf`. Replace every `game.example`. Any issuer will do.
+
+```nginx
+upstream party2 {
+    zone party2 64k;
+    resolver 127.0.0.11 valid=10s; # Docker's DNS, because an upgrade can give app a new address
+    server app:8080 resolve;
+    keepalive_timeout 30s; # below the 60s after which the server closes an idle connection
+}
+
+server {
+    listen 80;
+    server_name game.example;
+    return 301 https://game.example$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name game.example;
+    ssl_certificate /etc/nginx/conf.d/fullchain.pem;
+    ssl_certificate_key /etc/nginx/conf.d/privkey.pem;
+    # Browsers then refuse plain HTTP for a year, so enable it only once HTTPS works for good.
+    # add_header Strict-Transport-Security "max-age=31536000" always;
+
+    # The server takes the client's address from this header alone. It replaces what the client sent.
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header Host $host;
+
+    # nginx waits 60s for an answer (proxy_read_timeout), and the server gives up after 30s.
+    # A shorter wait would report failure for commands that still take effect.
+    # Do not add proxy_cache: answers belong to one player.
+    location / {
+        proxy_pass http://party2;
+    }
+
+    # Optional: compresses the client's files. Answers with player data stay uncompressed,
+    # because their compressed size can reveal secrets.
+    location /assets/ {
+        proxy_pass http://party2;
+        gzip on;
+        gzip_vary on;
+        gzip_types text/css text/javascript image/svg+xml;
+    }
+}
+```
+
+Test the file, then start nginx with the rest:
+
+```sh
+echo COMPOSE_PROFILES=https >> .env
+docker compose run --rm --no-deps nginx nginx -t
+docker compose up -d
+```
+
+Open `https://game.example` from another computer and look at `docker compose logs nginx`.
+Its lines must begin with that computer's public address. If they begin with `10.213.0.1`,
+Docker hides the clients, and all players share one rate limit. Requests from this host always
+show that address.
+
+After a change to the file or a renewed certificate, `docker compose exec nginx nginx -t` and
+then `docker compose exec nginx nginx -s reload` apply it without ending connections. One
+player uses a few connections, and nginx allows 1024 per CPU. If its log says
+`worker_connections are not enough`, mount your own `/etc/nginx/nginx.conf` with a higher number.
+
+`latest` does not update by itself. Install nginx's security fixes with
+`docker compose pull nginx` and `docker compose up -d nginx`, which interrupts play for a moment.
+
+If HTTPS fails, ask the server directly with `curl -i http://127.0.0.1:8080/health`. If that
+answers, the fault is in nginx, its certificate or the firewall; `docker compose logs nginx`
+names it, and `502` or `504` there means that nginx did not reach `app`. To go back to a
+server without nginx, remove `COMPOSE_PROFILES=https` from `.env` and run
+`docker compose --profile https rm --stop --force nginx`. The game and its data are not affected.
 
 ## Upgrade
 
@@ -225,7 +360,7 @@ To use servers you already run, apply `migrations/*.sql` in filename order to
 the database and pass both addresses:
 
 ```sh
-docker run --rm -p 8080:8080 \
+docker run --rm -p 127.0.0.1:8080:8080 \
   -e PARTY2_DB_DSN="party2:change-me@tcp(db-host:3306)/party2?parseTime=true" \
   -e PARTY2_VALKEY_ADDR="valkey-host:6379" \
   ghcr.io/witchcraze/party2re:main

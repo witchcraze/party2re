@@ -31,6 +31,8 @@ docker compose run --rm -T --no-deps --entrypoint tar valkey -C /data -czf - . >
 (cd "$b" && sha256sum compose.yaml revision images mariadb.tar.gz valkey.tar.gz > SHA256SUMS.tmp && mv SHA256SUMS.tmp SHA256SUMS)
 ```
 
+It does not contain `.env` or the directory `nginx` with its key; keep copies of them too.
+
 A backup contains password hashes, session tokens, player text and the passwords in
 `compose.yaml`. Encrypt it before it leaves the host, for example with a public key
 whose private key is not on this host, and copy it to another machine:
@@ -65,12 +67,14 @@ where it is written: without it, Compose uses the original volumes.
    ```
 
 3. Stop the old server. Then save its project name, which you need to return to it, and the account
-   changes since the backup, which [you must repeat later](#what-a-restore-cannot-recover):
+   changes since the backup, which [you must repeat later](#what-a-restore-cannot-recover). `down`
+   frees the fixed address range for the new project. It keeps the volumes, so never add `-v`:
 
    ```sh
    docker compose stop
    docker compose config | sed -n 's/^name: //p' > original-project
    docker compose logs --no-log-prefix app | grep -E '"player\.(ban|delete|change_password)"' > account-changes.log
+   docker compose down
    ```
 
 4. Choose a project name that has no volumes yet, and fill its volumes:
@@ -116,6 +120,7 @@ and switch the servers. Play since the restore is then lost:
 
 ```sh
 docker compose -p party2-restored stop
+docker compose -p party2-restored down
 docker compose -p "$(cat original-project)" up -d
 ```
 
