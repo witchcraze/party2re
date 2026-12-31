@@ -40,7 +40,7 @@ Create an Issue before changing core responsibilities, component boundaries, dep
 - A PR that adds, renames or removes a production environment variable, or changes its default, alias or invalid-value behavior, MUST update [`environment-variables.md`](../../docs/development/environment-variables.md) (required ones also in the [deployment Compose example](../../docs/operations/deployment.md#docker-compose-example)) with default, aliases and invalid-value behavior. Use placeholders for secrets; never real values. Test/tooling-only variables are not listed. Dynamic names need a literal or `//lint:ignore env-docs <reason>` (`env_docs_lint_test.go`).
 
 ## 9. File Size and Cohesion
-- Production Go files under `internal/` and `cmd/`, and TypeScript files under `web/src/` except the generated `web/src/api/`, ≤ 500 lines, except `main.go` under `cmd/` and `internal/api/http/handler.go` ≤ 150 (`file_size_lint_test.go`); interfaces ≤ 10 direct methods, composed by embedding (`interface_size_lint_test.go`).
+- Production Go files under `internal/` and `cmd/`, and TypeScript files under `web/src/` except generated `*.gen.ts`, ≤ 500 lines, except `main.go` under `cmd/` and `internal/api/http/handler.go` ≤ 150 (`file_size_lint_test.go`); interfaces ≤ 10 direct methods, composed by embedding (`interface_size_lint_test.go`).
 - Split large files into peer files by responsibility within the same package; add packages only for real layer boundaries.
 
 ## 10. Runtime Primitives

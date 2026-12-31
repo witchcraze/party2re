@@ -41,10 +41,10 @@ func evaluateFileSize(path string, lineCount int) string {
 	return ""
 }
 
-// sizeChecked reports whether a file is hand-written production code; web/src/api is generated.
+// sizeChecked reports whether a file is hand-written production code; the client's API bindings (.gen.ts) are generated.
 func sizeChecked(path string) bool {
 	if strings.HasPrefix(path, "web/") {
-		return strings.HasSuffix(path, ".ts") && !strings.HasPrefix(path, "web/src/api/")
+		return strings.HasSuffix(path, ".ts") && !strings.HasSuffix(path, ".gen.ts")
 	}
 	return strings.HasSuffix(path, ".go") && !strings.HasSuffix(path, "_test.go")
 }
@@ -135,6 +135,7 @@ func TestSizeChecked(t *testing.T) {
 		"internal/dungeon/run_test.go": false,
 		"web/src/play.ts":              true,
 		"web/src/play/box.ts":          true,
+		"web/src/api/client.ts":        true,
 		"web/src/api/schema.gen.ts":    false,
 		"web/src/style.css":            false,
 	} {
