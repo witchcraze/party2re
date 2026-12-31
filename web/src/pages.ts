@@ -6,7 +6,7 @@ import { t, translate, type Language, type MessageKey } from "./i18n";
 import { openMenu } from "./play";
 import { coloredName, phraseWith, playerText, screenshot } from "./presence";
 import { day, deadline, facts } from "./scenes/facilities";
-import { amount, externalLink, monsterTable, profileLines, recordOf, stacked, table } from "./scenes/records";
+import { amount, externalLink, monsterTable, parseHttpUrl, profileLines, recordOf, stacked, table } from "./scenes/records";
 
 // The original's public side-menu pages (_side_menu.cgi), addressed by the URL fragment so that
 // following a link keeps the in-memory session and the browser's Back button works.
@@ -392,7 +392,8 @@ function credit(unit: Schemas["AssetCredit"], language: Language): HTMLElement {
   row("credit.license", playerText(unit.license), ...(terms ? [closed(t(language, "credit.terms"), () => lines([terms]))] : []));
   row("credit.credits", ...lines(unit.credits));
   row("credit.sources", ...lines(unit.sources.map(({ ref, terms }) => `${ref} (${terms})`)));
-  row("credit.record", externalLink(playerText(unit.record), new URL(unit.record)));
+  const record = parseHttpUrl(unit.record);
+  row("credit.record", record ? externalLink(playerText(unit.record), record) : playerText(unit.record));
   const images = () => {
     const list = element("ul");
     list.className = "plain gallery";

@@ -49,7 +49,7 @@ const monsterColumns: [
   ["record.date", (e, language) => amount(new Date(e.first_defeated_at).toLocaleDateString(language)), (a, b) => monsterDate(a) - monsterDate(b)],
 ];
 
-function parseHttpUrl(raw: string): URL | undefined {
+export function parseHttpUrl(raw: string): URL | undefined {
   try {
     const url = new URL(raw);
     if (url.protocol !== "http:" && url.protocol !== "https:") return undefined;

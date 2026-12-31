@@ -43,7 +43,7 @@ func (h *Handler) rateLimitMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// One screen shows more images than the general limit allows in a minute, and serving one
 		// costs less than counting it.
-		if strings.HasPrefix(r.URL.Path, assetImagePath) {
+		if (r.Method == http.MethodGet || r.Method == http.MethodHead) && strings.HasPrefix(r.URL.Path, assetImagePath) {
 			next.ServeHTTP(w, r)
 			return
 		}

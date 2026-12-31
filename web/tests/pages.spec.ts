@@ -187,7 +187,7 @@ test("the image credits show how, by whom and under which terms every image was 
     credits: [], sources: [{ ref: "pen", terms: "CC-BY-4.0" }], record: "https://example.org/record", images: ["bg_farm"],
   } satisfies Schemas["AssetCredit"];
   const packs = [
-    { id: "a", name: "Lantern", version: "1.0", units: [unit, { ...unit, id: "v", license: "LicenseRef-A", license_text: terms, credits: ["Thanks to B"], images: ["mon_190", "chr_012"] }] },
+    { id: "a", name: "Lantern", version: "1.0", units: [unit, { ...unit, id: "v", license: "LicenseRef-A", license_text: terms, credits: ["Thanks to B"], record: "https://example.org:99999/", images: ["mon_190", "chr_012"] }] },
     { id: "b", name: "Replaced", version: "2.0", units: [] },
   ] satisfies Schemas["AssetPack"][];
   await page.route("**/api/v1/asset-packs", (route) => route.fulfill({ json: { packs } }));
@@ -205,6 +205,8 @@ test("the image credits show how, by whom and under which terms every image was 
   await expect(first.getByText("Full license text")).toHaveCount(0);
   await expect(first.getByRole("link")).toHaveAttribute("href", "https://example.org/record");
   await expect(second).toContainText("Thanks to B");
+  await expect(second).toContainText("https://example.org:99999/"); // no address a browser can open
+  await expect(second.getByRole("link")).toHaveCount(0);
   await second.getByText("Full license text").click();
   await expect(second.locator("details p")).toHaveText(terms, { useInnerText: true });
   await expect(content.locator("img")).toHaveCount(0); // no image is asked for before its list is opened

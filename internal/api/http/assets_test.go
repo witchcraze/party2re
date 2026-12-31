@@ -2,7 +2,6 @@ package http_test
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -41,21 +40,21 @@ func writePack(t *testing.T, dir string, fills map[string]string) string {
 }
 
 func TestAssetImages(t *testing.T) {
-	// A server under maintenance whose limiter fails, as one screen asks for many images.
-	server := func(dirs ...string) func(path, etag string) *httptest.ResponseRecorder {
+	// A server under maintenance to a client over its limit, as one screen asks for many images.
+	server := func(dirs ...string) func(method, path, etag string) *httptest.ResponseRecorder {
 		t.Helper()
 		library, err := assets.Open(dirs)
 		if err != nil {
 			t.Fatal(err)
 		}
 		limiter := &stubRateLimiter{allowFn: func(context.Context, string, int64, time.Duration) (ratelimit.Result, error) {
-			return ratelimit.Result{}, errors.New("limiter used")
+			return ratelimit.Result{}, nil
 		}}
 		router := newTestHandler(t, &stubPlayerService{}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{},
 			apihttp.WithAssets(library), apihttp.WithRateLimiter(limiter),
 			apihttp.WithMaintenance(&stubMaintenanceService{status: maintenance.Status{Enabled: true}})).Router()
-		return func(path, etag string) *httptest.ResponseRecorder {
-			req := httptest.NewRequest(http.MethodGet, path, nil)
+		return func(method, path, etag string) *httptest.ResponseRecorder {
+			req := httptest.NewRequest(method, path, nil)
 			if etag != "" {
 				req.Header.Set("If-None-Match", etag)
 			}
@@ -68,7 +67,11 @@ func TestAssetImages(t *testing.T) {
 	second := writePack(t, t.TempDir(), map[string]string{"chr_012": "blue", "chr_013": "blue"})
 	const farm, one, other = "/assets/images/bg_farm", "/assets/images/chr_012", "/assets/images/chr_013"
 
-	get := server(first, second)
+	serve := server(first, second)
+	get := func(path, etag string) *httptest.ResponseRecorder { return serve(http.MethodGet, path, etag) }
+	if rec := serve(http.MethodPost, one, ""); rec.Code != http.StatusTooManyRequests {
+		t.Errorf("POST = %d, want 429", rec.Code)
+	}
 	for path, want := range map[string]string{one: drawing("red"), other: drawing("blue"), farm: "<svg"} {
 		rec := get(path, "")
 		if rec.Code != http.StatusOK || !strings.HasPrefix(rec.Body.String(), want) {
@@ -94,14 +97,14 @@ func TestAssetImages(t *testing.T) {
 		t.Errorf("unchanged image: %d with ETag %q", rec.Code, oneTag)
 	}
 	writePack(t, first, map[string]string{"chr_012": "green"})
-	get = server(first, second)
+	serve = server(first, second)
 	if rec := get(one, oneTag); rec.Code != http.StatusOK || rec.Body.String() != drawing("green") {
 		t.Errorf("replaced image: %d %s", rec.Code, rec.Body)
 	}
 	if rec := get(other, otherTag); rec.Code != http.StatusNotModified {
 		t.Errorf("image kept across a restart: %d, want 304", rec.Code)
 	}
-	if rec := server()(one, oneTag); rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "green") {
+	if rec := server()(http.MethodGet, one, oneTag); rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "green") {
 		t.Errorf("without packs: %d %s, want the fallback", rec.Code, rec.Body)
 	}
 }

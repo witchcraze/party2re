@@ -82,8 +82,9 @@ sessions and [scheduled work](../architecture/valkey-keyspace.md#scheduled-work-
 
 ## Image packs
 
-The image contains no art yet, only a plain fallback for each kind of image. To
-use [image packs](../assets/packs.md), put each unpacked directory next to
+The container image contains no art, only a plain fallback for each kind of
+image, so that every pack keeps its own license and version. To use
+[image packs](../assets/packs.md), put each unpacked directory next to
 `compose.yaml` and add to the `app` service:
 
 ```yaml
