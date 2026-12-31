@@ -10,6 +10,7 @@ import (
 	"time"
 
 	apihttp "github.com/witchcraze/party2re/internal/api/http"
+	"github.com/witchcraze/party2re/internal/assets"
 	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/item"
@@ -28,6 +29,7 @@ func gatewayStubs() map[string]apihttp.Option {
 	return map[string]apihttp.Option{
 		"limiter":        apihttp.WithRateLimiter(unlimited{}),
 		"webClient":      apihttp.WithWebClient(fstest.MapFS{}),
+		"assets":         apihttp.WithAssets(&assets.Library{}),
 		"placeLog":       apihttp.WithPlaceLog(idlePlaceLog{}),
 		"speech":         apihttp.WithSpeech(struct{ apihttp.SpeechService }{}),
 		"placeMembers":   apihttp.WithPlaceMembers(idlePlaceMembers{}),

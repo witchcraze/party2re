@@ -1,0 +1,156 @@
+package assets
+
+import (
+	"embed"
+	json "encoding/json/v2"
+	"fmt"
+	"io/fs"
+	"maps"
+	"os"
+	"slices"
+)
+
+// manifestJSON lists every image the game can ask for; scripts/assets generates it.
+//
+//go:embed manifest.json
+var manifestJSON []byte
+
+// fallbackFiles is a pack like any other, except that it names an image by its kind.
+//
+//go:embed fallback
+var fallbackFiles embed.FS
+
+// Manifest is the content of the list.
+type Manifest struct {
+	Format   int                `json:"format"`
+	Displays map[string]Display `json:"displays"`
+	Images   map[string]Subject `json:"images"`
+}
+
+// Display is the space images are drawn in.
+type Display struct {
+	Narrow      string `json:"below_64rem"`
+	Wide        string `json:"from_64rem"`
+	Ratio       string `json:"ratio"`
+	Recommended int    `json:"recommended_width_px"`
+}
+
+// Subject is what an image shows.
+type Subject struct {
+	Kind        string `json:"kind"`
+	Name        string `json:"name"`
+	Display     string `json:"display"`
+	BossDisplay string `json:"boss_display,omitempty"`
+}
+
+func readManifest() (m Manifest, err error) {
+	return m, json.Unmarshal(manifestJSON, &m, json.RejectUnknownMembers(true))
+}
+
+func (m Manifest) shapes() map[string]Shape {
+	shapes := make(map[string]Shape, len(m.Images))
+	for id, img := range m.Images {
+		shapes[id] = Scene
+		if m.Displays[img.Display].Ratio == "1:1" {
+			shapes[id] = Square
+		}
+	}
+	return shapes
+}
+
+// Image is a checked file. ETag changes with its content.
+type Image struct {
+	Files      fs.FS
+	Name, ETag string
+}
+
+// Pack credits the images it supplies to the game, those of an earlier pack left out.
+type Pack struct {
+	ID      string   `json:"id"`
+	Name    string   `json:"name"`
+	Version string   `json:"version"`
+	Units   []Credit `json:"units"`
+	// Unknown holds the IDs the manifest does not list. They are never served.
+	Unknown []string `json:"-"`
+}
+
+// Credit is a unit with the IDs of its images in use.
+type Credit struct {
+	ID string `json:"id"`
+	Unit
+	Images []string `json:"images"`
+}
+
+// Library holds an image for every ID in the manifest.
+type Library struct {
+	images map[string]Image
+	packs  []Pack
+}
+
+// Open checks the packs in dirs, the first with the highest priority, and
+// leaves the IDs none of them has to the fallback of their kind. The packs must
+// not change while the library is in use.
+func Open(dirs []string) (*Library, error) {
+	list, err := readManifest()
+	if err != nil {
+		return nil, err
+	}
+	shapes := list.shapes()
+	l := &Library{images: make(map[string]Image, len(list.Images))}
+	for _, dir := range dirs {
+		root, err := os.OpenRoot(dir)
+		if err != nil {
+			return nil, fmt.Errorf("asset pack: %w", err)
+		}
+		p, err := loadPack(root.FS(), shapes)
+		if err != nil {
+			return nil, fmt.Errorf("asset pack %s: %w", dir, err)
+		}
+		l.add(p, list, func(id string) string { return id })
+	}
+	kinds := map[string]Shape{}
+	for id, img := range list.Images {
+		kinds[img.Kind] = shapes[id]
+	}
+	files, err := fs.Sub(fallbackFiles, "fallback")
+	if err != nil {
+		return nil, err
+	}
+	p, err := loadPack(files, kinds)
+	if err != nil {
+		return nil, fmt.Errorf("fallback images: %w", err)
+	}
+	l.add(p, list, func(id string) string { return list.Images[id].Kind })
+	if len(l.images) != len(list.Images) {
+		return nil, fmt.Errorf("a kind of image has no fallback")
+	}
+	return l, nil
+}
+
+// add gives the listed IDs still without an image the one p has under key.
+func (l *Library) add(p loadedPack, list Manifest, key func(id string) string) {
+	used := map[string][]string{}
+	for _, id := range slices.Sorted(maps.Keys(list.Images)) {
+		img, found := p.images[key(id)]
+		if _, taken := l.images[id]; taken || !found {
+			continue
+		}
+		l.images[id] = img
+		unit := p.Images[key(id)].Unit
+		used[unit] = append(used[unit], id)
+	}
+	credits := Pack{ID: p.ID, Name: p.Name, Version: p.Version, Units: []Credit{}, Unknown: p.unknown}
+	for _, unit := range slices.Sorted(maps.Keys(used)) {
+		credits.Units = append(credits.Units, Credit{ID: unit, Unit: p.Units[unit], Images: used[unit]})
+	}
+	l.packs = append(l.packs, credits)
+}
+
+// Image finds the image of an ID. An ID the manifest does not list has none.
+func (l *Library) Image(id string) (Image, bool) {
+	img, ok := l.images[id]
+	return img, ok
+}
+
+// Packs credits every image in use, in the order of priority and the fallbacks last.
+func (l *Library) Packs() []Pack { return l.packs }

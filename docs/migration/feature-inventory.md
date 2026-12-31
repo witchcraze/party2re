@@ -189,5 +189,5 @@ All groups below are Version 1.0 reconstruction requirements.
 ## Related Documents
 
 - [`../architecture/components.md`](../architecture/components.md)
-- [`../assets/required-images.md`](../assets/required-images.md)
+- `../assets/required-images.md` (since replaced by the [pack contract](../assets/packs.md))
 - [`../../AGENTS.md`](../../AGENTS.md)

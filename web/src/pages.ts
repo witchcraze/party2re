@@ -360,6 +360,57 @@ const monsterBook = reads(
   ],
 );
 
+const methods = { draw: "credit.method.draw", ai: "credit.method.ai", adapt: "credit.method.adapt" } satisfies Record<string, MessageKey>;
+
+/** What stays closed until asked for, drawn then. */
+function closed(label: string, draw: () => HTMLElement[]): HTMLElement {
+  const node = element("details");
+  node.append(element("summary", label));
+  node.addEventListener("toggle", () => node.append(...draw()), { once: true });
+  return node;
+}
+
+/** One image beside its ID, which its address ends with. */
+function shown(id: string): HTMLElement {
+  const picture = Object.assign(element("img"), { loading: "lazy", alt: "", src: `/assets/images/${id}` });
+  const node = element("li");
+  node.append(picture, " ", id);
+  return node;
+}
+
+function credit(unit: Schemas["AssetCredit"], language: Language): HTMLElement {
+  const node = element("dl");
+  const row = (label: MessageKey, ...parts: (string | HTMLElement)[]) => {
+    const words = element("dd");
+    words.append(...parts);
+    if (parts.length) node.append(element("dt", t(language, label)), words);
+  };
+  const lines = (texts: string[]) => texts.map((text) => line(playerText(text)));
+  row("credit.method", playerText([unit.methods.map((method) => t(language, methods[method])).join(" + "), [...unit.models, ...unit.tools].join(", ")].join(" / ")));
+  row("credit.creator", playerText(`${unit.creator} (${unit.date})`));
+  const terms = unit.license_text;
+  row("credit.license", playerText(unit.license), ...(terms ? [closed(t(language, "credit.terms"), () => lines([terms]))] : []));
+  row("credit.credits", ...lines(unit.credits));
+  row("credit.sources", ...lines(unit.sources.map(({ ref, terms }) => `${ref} (${terms})`)));
+  row("credit.record", externalLink(playerText(unit.record), new URL(unit.record)));
+  const images = () => {
+    const list = element("ul");
+    list.className = "plain gallery";
+    list.append(...unit.images.map(shown));
+    return [list];
+  };
+  const section = element("section");
+  section.className = "credit";
+  section.append(node, closed(t(language, "credit.images", { count: unit.images.length }), images));
+  return section;
+}
+
+/** Where every image in use comes from. */
+const images = reads(
+  () => api.GET("/api/v1/asset-packs"),
+  ({ packs }, language) => packs.filter(({ units }) => units.length).flatMap(({ name, version, units }) => [title(playerText(`${name} ${version}`)), ...units.map((unit) => credit(unit, language))]),
+);
+
 const pages: Record<string, Page> = {
   news: { title: "menu.news", open: news },
   contest: {
@@ -374,6 +425,7 @@ const pages: Record<string, Page> = {
   legends: { title: "menu.legends", tabs: halls, open: legends },
   jobs: { title: "menu.jobs", open: jobs },
   weekly: { title: "menu.weekly", open: weekly },
+  images: { title: "menu.images", open: images },
   player: { title: "page.trajectory", open: trajectory },
   profile: { title: "destination.home_profile", open: profile },
   "monster-book": { title: "destination.home_monster_book", open: monsterBook },

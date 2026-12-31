@@ -80,6 +80,27 @@ Both volumes hold game state. Valkey is not a disposable cache: it also keeps
 sessions and [scheduled work](../architecture/valkey-keyspace.md#scheduled-work-lifecycle).
 `docker compose down -v` deletes both.
 
+## Image packs
+
+The image contains no art yet, only a plain fallback for each kind of image. To
+use [image packs](../assets/packs.md), put each unpacked directory next to
+`compose.yaml` and add to the `app` service:
+
+```yaml
+    environment:
+      PARTY2_ASSET_PACKS: /packs/mine,/packs/other
+    volumes:
+      - ./packs:/packs:ro
+```
+
+The first pack that has an image supplies it, so list the preferred pack first.
+The server never downloads a pack and reads them only at startup: stop it before
+changing their files, then start it. Browsers fetch only the images that changed.
+
+The public page of image credits shows how each image in use was made, its
+creator, license and required credits. Before using a pack, check that its
+licenses allow you to publish it.
+
 ## First start
 
 MariaDB creates the schema from `migrations/` when its volume is new. Check out

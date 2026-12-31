@@ -780,6 +780,143 @@
         ],
         "type": "object"
       },
+      "AssetCredit": {
+        "additionalProperties": false,
+        "properties": {
+          "creator": {
+            "type": "string"
+          },
+          "credits": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "images": {
+            "description": "Asset IDs in use",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "license": {
+            "description": "SPDX license ID, or a `LicenseRef-` name explained by license_text",
+            "type": "string"
+          },
+          "license_text": {
+            "type": "string"
+          },
+          "methods": {
+            "items": {
+              "enum": [
+                "draw",
+                "ai",
+                "adapt"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "record": {
+            "description": "HTTPS address of the production record",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "ref": {
+                  "type": "string"
+                },
+                "terms": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "ref",
+                "terms"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "tools": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "methods",
+          "tools",
+          "models",
+          "creator",
+          "date",
+          "license",
+          "credits",
+          "sources",
+          "record",
+          "images"
+        ],
+        "type": "object"
+      },
+      "AssetPack": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "units": {
+            "items": {
+              "$ref": "#/components/schemas/AssetCredit"
+            },
+            "type": "array"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "version",
+          "units"
+        ],
+        "type": "object"
+      },
+      "AssetPacks": {
+        "additionalProperties": false,
+        "properties": {
+          "packs": {
+            "items": {
+              "$ref": "#/components/schemas/AssetPack"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "packs"
+        ],
+        "type": "object"
+      },
       "BankDepositResult": {
         "additionalProperties": false,
         "description": "Result of bank_deposit. When the savings limit is already reached, legacy returns a logged success reply without moving gold (amount is 0).",
@@ -27128,6 +27265,50 @@
         ]
       }
     },
+    "/api/v1/asset-packs": {
+      "get": {
+        "description": "How the images in use were made and under which licenses, by pack in the order of priority. The last pack holds the fallbacks. Images that an earlier pack replaces are left out.",
+        "operationId": "getAssetPacks",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetPacks"
+                }
+              }
+            },
+            "description": "Credits of every image in use",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Internal server error"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "security": [],
+        "summary": "List the image packs in use with their credits",
+        "tags": [
+          "System"
+        ]
+      }
+    },
     "/api/v1/characters/{id}/actions": {
       "post": {
         "description": "Executes a command for the authenticated character owner. If context refresh fails, the response preserves the known outcome. Fetch context with GET without resending the command.",
@@ -27549,6 +27730,63 @@
         },
         "security": [],
         "summary": "Read registration capacity and inactivity retention",
+        "tags": [
+          "System"
+        ]
+      }
+    },
+    "/assets/images/{id}": {
+      "get": {
+        "description": "The image of the first pack that supplies the ID, or the fallback of its kind. Served during maintenance and not rate limited.",
+        "operationId": "getAssetImage",
+        "parameters": [
+          {
+            "description": "Asset ID, such as bg_farm",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "image/svg+xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Image (`Cache-Control: no-cache` with an `ETag`)"
+          },
+          "304": {
+            "description": "Unchanged since the `If-None-Match` ETag"
+          },
+          "404": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The game has no such asset ID"
+          }
+        },
+        "security": [],
+        "summary": "Serve the image of an asset ID",
         "tags": [
           "System"
         ]

@@ -14,7 +14,6 @@ compose.yaml
 compose.test.yaml
 docs/
 !docs/api/openapi.json
-assets/
 AGENTS.md
 THIRD_PARTY_LICENSES.md
 web/node_modules/

@@ -179,6 +179,41 @@ for (const { menu, tab, answers, shows, empty, none } of pages) {
   });
 }
 
+test("the image credits show how, by whom and under which terms every image was made", async ({ page }) => {
+  await stubApi(page, { "GET /api/v1/presence": presence(0) });
+  const terms = `First term.\n\n${markup}`;
+  const unit = {
+    id: "u", methods: ["ai", "adapt"], tools: ["editor"], models: ["model 1"], creator: markup, date: "2026-12-18", license: "CC0-1.0",
+    credits: [], sources: [{ ref: "pen", terms: "CC-BY-4.0" }], record: "https://example.org/record", images: ["bg_farm"],
+  } satisfies Schemas["AssetCredit"];
+  const packs = [
+    { id: "a", name: "Lantern", version: "1.0", units: [unit, { ...unit, id: "v", license: "LicenseRef-A", license_text: terms, credits: ["Thanks to B"], images: ["mon_190", "chr_012"] }] },
+    { id: "b", name: "Replaced", version: "2.0", units: [] },
+  ] satisfies Schemas["AssetPack"][];
+  await page.route("**/api/v1/asset-packs", (route) => route.fulfill({ json: { packs } }));
+  const asked: string[] = [];
+  await page.route("**/assets/images/*", (route) => {
+    asked.push(new URL(route.request().url()).pathname);
+    return route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"/>' });
+  });
+  await page.goto("/");
+  await openPage(page, "Image credits");
+  const content = page.locator("#page-content");
+  await expect(content.getByRole("heading")).toHaveText(["Lantern 1.0"]);
+  const [first, second] = [content.locator(".credit").nth(0), content.locator(".credit").nth(1)];
+  for (const text of ["AI generation + adapting existing material / model 1, editor", `${markup} (2026-12-18)`, "CC0-1.0", "pen (CC-BY-4.0)"]) await expect(first).toContainText(text);
+  await expect(first.getByText("Full license text")).toHaveCount(0);
+  await expect(first.getByRole("link")).toHaveAttribute("href", "https://example.org/record");
+  await expect(second).toContainText("Thanks to B");
+  await second.getByText("Full license text").click();
+  await expect(second.locator("details p")).toHaveText(terms, { useInnerText: true });
+  await expect(content.locator("img")).toHaveCount(0); // no image is asked for before its list is opened
+  await second.getByText("Images in use (2)").click();
+  await expect(second.locator("li")).toHaveText(["mon_190", "chr_012"]);
+  await expect.poll(() => asked.sort()).toEqual(["/assets/images/chr_012", "/assets/images/mon_190"]);
+  expect(await page.evaluate(() => (window as { pwned?: unknown }).pwned)).toBeUndefined();
+});
+
 test("pages through a paged route and back", async ({ page }) => {
   await stubApi(page, { "GET /api/v1/presence": presence(0) });
   const asked = await serve(page, {
@@ -459,7 +494,7 @@ test("every public page says where one is and reaches the others in one press", 
     await openPage(page, name);
     await expect(page).toHaveTitle(`${name} - Party2`);
     await expect(page.locator("#menu [aria-current]")).toHaveText(name);
-    await expect(links).toHaveCount(10);
+    await expect(links).toHaveCount(11);
     for (const link of await links.all()) await expect(link).toBeInViewport({ ratio: 1 });
   }
   await page.getByRole("link", { name: "Top page" }).click();

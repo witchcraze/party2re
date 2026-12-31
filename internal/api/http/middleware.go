@@ -41,6 +41,12 @@ func (h *Handler) rejectUnlimited(w http.ResponseWriter, r *http.Request, next h
 // rateLimitMiddleware applies rate limiting to incoming HTTP requests. A limiter error fails the request.
 func (h *Handler) rateLimitMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// One screen shows more images than the general limit allows in a minute, and serving one
+		// costs less than counting it.
+		if strings.HasPrefix(r.URL.Path, assetImagePath) {
+			next.ServeHTTP(w, r)
+			return
+		}
 
 		ip := h.extractClientIP(r)
 

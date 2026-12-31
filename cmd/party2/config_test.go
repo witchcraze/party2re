@@ -4,6 +4,7 @@ import (
 	"log/slog"
 	"maps"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -144,6 +145,16 @@ func TestConfigFromEnv(t *testing.T) {
 					t.Errorf("expected max players %d, got %d", tc.expected, cfg.Player.MaxPlayers)
 				}
 			})
+		}
+	})
+
+	t.Run("PARTY2_ASSET_PACKS parsing", func(t *testing.T) {
+		for raw, want := range map[string][]string{
+			"": nil, " ": nil, "/packs/a": {"/packs/a"}, "/packs/b, /packs/a": {"/packs/b", "/packs/a"}, "/packs/a,": {"/packs/a", ""},
+		} {
+			if got := parseAssetPacks(raw); !slices.Equal(got, want) {
+				t.Errorf("parseAssetPacks(%q) = %q, want %q", raw, got, want)
+			}
 		}
 	})
 

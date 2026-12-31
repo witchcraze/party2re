@@ -26532,6 +26532,143 @@
           "label",
           "value"
         ]
+      },
+      "AssetPacks": {
+        "properties": {
+          "packs": {
+            "items": {
+              "$ref": "#/components/schemas/AssetPack"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "packs"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      },
+      "AssetPack": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "units": {
+            "items": {
+              "$ref": "#/components/schemas/AssetCredit"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "version",
+          "units"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      },
+      "AssetCredit": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "methods": {
+            "items": {
+              "enum": [
+                "draw",
+                "ai",
+                "adapt"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "tools": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "creator": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "license": {
+            "type": "string",
+            "description": "SPDX license ID, or a `LicenseRef-` name explained by license_text"
+          },
+          "license_text": {
+            "type": "string"
+          },
+          "credits": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "properties": {
+                "ref": {
+                  "type": "string"
+                },
+                "terms": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "ref",
+                "terms"
+              ],
+              "type": "object",
+              "additionalProperties": false
+            },
+            "type": "array"
+          },
+          "record": {
+            "type": "string",
+            "description": "HTTPS address of the production record"
+          },
+          "images": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "description": "Asset IDs in use"
+          }
+        },
+        "required": [
+          "id",
+          "methods",
+          "tools",
+          "models",
+          "creator",
+          "date",
+          "license",
+          "credits",
+          "sources",
+          "record",
+          "images"
+        ],
+        "type": "object",
+        "additionalProperties": false
       }
     },
     "securitySchemes": {

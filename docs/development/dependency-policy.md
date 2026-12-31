@@ -4,7 +4,7 @@ New dependencies must satisfy the [dependency and license gate](../../.agents/ru
 
 ## License record
 
-Update [the license record](../../THIRD_PARTY_LICENSES.md) with dependency changes. The [sync test](../../internal/architecture/dependency_sync_lint_test.go) checks versions for all root Go requirements and direct analysis tools and browser packages. Include copyright and distribution notices and any transitive licenses affecting distribution. [Creative assets](../assets/required-images.md) need separate provenance and licensing.
+Update [the license record](../../THIRD_PARTY_LICENSES.md) with dependency changes. The [sync test](../../internal/architecture/dependency_sync_lint_test.go) checks versions for all root Go requirements and direct analysis tools and browser packages. Include copyright and distribution notices and any transitive licenses affecting distribution. [Creative assets](../assets/packs.md) need separate provenance and licensing.
 
 ## Distribution review
 

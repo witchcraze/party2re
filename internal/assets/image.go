@@ -44,7 +44,7 @@ func checkImage(name string, data []byte, shape Shape) error {
 		ext = ".jpeg"
 	}
 	if ext != ".png" && ext != ".jpeg" {
-		return fmt.Errorf("unsupported extension %q", ext)
+		return fmt.Errorf("unsupported extension %s", ext)
 	}
 	c, format, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
@@ -92,7 +92,7 @@ func checkSVG(data []byte, shape Shape) error {
 				switch t.Name.Local {
 				case "g", "path", "circle", "ellipse", "rect", "line", "polyline", "polygon":
 				default:
-					return fmt.Errorf("unsupported SVG element %q", t.Name.Local)
+					return fmt.Errorf("unsupported SVG element %s", t.Name.Local)
 				}
 			}
 			var box string
@@ -111,7 +111,7 @@ func checkSVG(data []byte, shape Shape) error {
 				case "x", "y", "x1", "y1", "x2", "y2", "cx", "cy", "r", "rx", "ry", "width", "height", "d", "points", "transform",
 					"fill-rule", "stroke-width", "stroke-linecap", "stroke-linejoin", "stroke-opacity", "fill-opacity", "opacity":
 				default:
-					return fmt.Errorf("unsupported SVG attribute %q", a.Name.Local)
+					return fmt.Errorf("unsupported SVG attribute %s", a.Name.Local)
 				}
 			}
 			if depth == 0 {

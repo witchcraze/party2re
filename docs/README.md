@@ -13,7 +13,7 @@ During Version 1.0 reconstruction, the original Party2 project defines game beha
 | [`migration/feature-inventory.md`](migration/feature-inventory.md) | Frozen reconstruction snapshot at its stated date/revision | Historical evidence; consult open Issues for current gaps |
 | GitHub Issues, labels and milestones | Current gaps, limitations and planned work | Open ticket state and native dependencies |
 | GitHub PRs and Git history | Detailed change history | Merged PRs and commits |
-| [`assets/`](assets/) | Image packs, generated manifest and placeholder provenance | Pack checker and manifest test |
+| [`assets/`](assets/) | Image pack contract | Pack checker and manifest test |
 | [`api/base.json`](api/base.json), [`api/paths/`](api/paths/) | Current transport specification sources | Registered routes and `make openapi-check` |
 | [`.arch/`](../.arch/) | Partial source navigation and transaction coordinates | Referenced symbols plus manual semantic review |
 
@@ -24,7 +24,6 @@ and scheduling lifecycles in [architecture/valkey-keyspace.md](architecture/valk
 [development/testing.md](development/testing.md) owns local/CI verification and benchmarking;
 [development/environment-variables.md](development/environment-variables.md) owns runtime settings;
 [assets/packs.md](assets/packs.md) defines image packs and links to the manifest.
-[assets/required-images.md](assets/required-images.md) owns placeholder provenance.
 
 Use the [documentation maintenance rule](../.agents/rules/02-documentation-sync.md) for updates, additions and scoped consolidation. Permanent documents explain contracts and decisions; Issues/PRs and Git preserve detailed work history. Keep meaningful evidence and unresolved gaps with their owning explanation or linked Issue. A frozen inventory is not current coverage certification.
 

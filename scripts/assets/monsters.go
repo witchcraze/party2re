@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/witchcraze/party2re/internal/assets"
 	"github.com/witchcraze/party2re/internal/boss"
 	"github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/dungeon"
@@ -79,7 +80,7 @@ func (m manifest) monsters() error {
 		if !strings.HasPrefix(asset, "mon_") {
 			return fmt.Errorf("invalid species %q", id)
 		}
-		img := image{Name: name, Kind: "monster", Display: monsterSize(strings.TrimPrefix(asset, "mon_"))}
+		img := assets.Subject{Name: name, Kind: "monster", Display: monsterSize(strings.TrimPrefix(asset, "mon_"))}
 		if bosses[id] {
 			img.BossDisplay = "large"
 		}

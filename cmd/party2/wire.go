@@ -5,11 +5,13 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	valkeygo "github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/alchemy"
 	"github.com/witchcraze/party2re/internal/api/http"
+	"github.com/witchcraze/party2re/internal/assets"
 	"github.com/witchcraze/party2re/internal/battle"
 	"github.com/witchcraze/party2re/internal/chapel"
 	"github.com/witchcraze/party2re/internal/character"
@@ -213,12 +215,22 @@ func newHTTPHandler(
 	if err != nil {
 		return nil, err
 	}
+	library, err := assets.Open(cfg.AssetPacks)
+	if err != nil {
+		return nil, fmt.Errorf("PARTY2_ASSET_PACKS: %w", err)
+	}
+	for _, p := range library.Packs() {
+		if len(p.Unknown) > 0 {
+			logger.Warn(context.Background(), "assets.unknown_ids", slog.String("pack", p.ID), slog.Any("ids", p.Unknown))
+		}
+	}
 	opts := []http.Option{
 		http.WithLogger(logger),
 		http.WithRateLimiter(soc.limiter),
 		http.WithAdminAPIKey(cfg.Admin.APIKey),
 		http.WithAllowedOrigins(http.ParseCORSOrigins(cfg.CORS.AllowedOrigins)...),
 		http.WithWebClient(web.Dist()),
+		http.WithAssets(library),
 	}
 	if cfg.Server.TrustedProxies != "" {
 		prefixes, err := http.ParseTrustedProxies(cfg.Server.TrustedProxies)

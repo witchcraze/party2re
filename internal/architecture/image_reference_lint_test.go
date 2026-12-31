@@ -21,6 +21,7 @@ var imageFileOwners = map[string]string{
 	"internal/assets/image.go":        "checks the files of a pack",
 	"internal/character/image.go":     "stores imgur avatars",
 	"internal/character/models.go":    "stores imgur avatars",
+	"internal/api/http/assets.go":     "serves the images",
 	"internal/api/http/handler.go":    "serves the share page's preview",
 	"internal/api/http/share_card.go": "serves the share page's preview",
 }

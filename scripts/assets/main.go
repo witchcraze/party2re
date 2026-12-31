@@ -11,25 +11,9 @@ import (
 	"github.com/witchcraze/party2re/internal/assets"
 )
 
-const manifestPath = "docs/assets/manifest.json"
+const manifestPath = "internal/assets/manifest.json"
 
-type display struct {
-	Narrow      string `json:"below_64rem"`
-	Wide        string `json:"from_64rem"`
-	Ratio       string `json:"ratio"`
-	Recommended int    `json:"recommended_width_px"`
-}
-type image struct {
-	Kind        string `json:"kind"`
-	Name        string `json:"name"`
-	Display     string `json:"display"`
-	BossDisplay string `json:"boss_display,omitempty"`
-}
-type manifest struct {
-	Format   int                `json:"format"`
-	Displays map[string]display `json:"displays"`
-	Images   map[string]image   `json:"images"`
-}
+type manifest assets.Manifest
 
 func (m manifest) json() ([]byte, error) {
 	data, err := json.Marshal(m, json.Deterministic(true), jsontext.WithIndent("  "))
@@ -39,12 +23,12 @@ func (m manifest) json() ([]byte, error) {
 func main() {
 	log.SetFlags(0)
 	args := os.Args[1:]
-	m, err := catalog()
-	if err != nil {
-		log.Fatal(err)
-	}
 	switch {
 	case len(args) == 1 && args[0] == "generate":
+		m, err := catalog()
+		if err != nil {
+			log.Fatal(err)
+		}
 		data, err := m.json()
 		if err != nil {
 			log.Fatal(err)
@@ -54,18 +38,7 @@ func main() {
 		}
 		fmt.Printf("%d images in %s\n", len(m.Images), manifestPath)
 	case len(args) == 2 && args[0] == "check":
-		shapes := make(map[string]assets.Shape, len(m.Images))
-		for id, img := range m.Images {
-			switch m.Displays[img.Display].Ratio {
-			case "1:1":
-				shapes[id] = assets.Square
-			case "16:9 to 3:1":
-				shapes[id] = assets.Scene
-			default:
-				log.Fatalf("invalid display for %s", id)
-			}
-		}
-		unknown, err := assets.CheckPack(args[1], shapes)
+		unknown, err := assets.CheckPack(args[1])
 		if err != nil {
 			log.Fatal(err)
 		}

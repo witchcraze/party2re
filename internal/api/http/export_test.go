@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/adventure"
+	"github.com/witchcraze/party2re/internal/assets"
 	"github.com/witchcraze/party2re/internal/bank"
 	"github.com/witchcraze/party2re/internal/blackmarket"
 	"github.com/witchcraze/party2re/internal/boss"
@@ -81,6 +82,13 @@ func NewTestHandler(players PlayerService, characters CharacterService, adventur
 	setDefault[runhost.Spectating](&h.spectatedRooms, runhost.SpectatedRooms{})
 	setDefault[ReplayArchive](&h.replay, idleReplay{})
 	setDefault[fs.FS](&h.webClient, fstest.MapFS{})
+	if h.assets == nil {
+		library, err := assets.Open(nil)
+		if err != nil {
+			return nil, err
+		}
+		h.assets = library
+	}
 	if h.speech == nil {
 		h.speech = newTestSpeechService(h, noNames{})
 	} else if named, ok := h.speech.(speechNames); ok {

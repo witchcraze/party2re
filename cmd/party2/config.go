@@ -68,6 +68,8 @@ type Config struct {
 	CasinoSpeeds map[casino.RoomSpeed]time.Duration
 	// RescuePenalty is the sleep a rescue adds.
 	RescuePenalty time.Duration
+	// AssetPacks are the directories of image packs, the first with the highest priority.
+	AssetPacks []string
 	// InactivityRetention is the legacy $auto_delete_day; zero disables inactivity deletion.
 	InactivityRetention time.Duration
 }
@@ -174,7 +176,20 @@ func ConfigFromEnv() (Config, error) {
 		PlaceMemberTTL:      resolvePeriod("PARTY2_PLACE_MEMBER_SECONDS", os.Getenv("PARTY2_PLACE_MEMBER_SECONDS"), placelog.DefaultMemberTTL, time.Second),
 		RescuePenalty:       rescuePenalty,
 		InactivityRetention: inactivityRetention,
+		AssetPacks:          parseAssetPacks(os.Getenv("PARTY2_ASSET_PACKS")),
 	}, nil
+}
+
+// parseAssetPacks keeps an empty entry, which no directory matches, so that a stray comma stops startup.
+func parseAssetPacks(raw string) []string {
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	dirs := strings.Split(raw, ",")
+	for i, dir := range dirs {
+		dirs[i] = strings.TrimSpace(dir)
+	}
+	return dirs
 }
 
 // parsePublicBaseURL returns the URL without a trailing slash; empty disables share pages.
