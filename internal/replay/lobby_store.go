@@ -110,11 +110,11 @@ type MemoryLobbySceneStore struct {
 	byParty map[string][]LobbyScene
 }
 
-func NewMemoryLobbySceneStore() *MemoryLobbySceneStore { //lint:ignore production-deadcode in-memory test adapter (05-database-and-caching.md §4)
+func NewMemoryLobbySceneStore() *MemoryLobbySceneStore { //lint:ignore production-deadcode in-memory test adapter
 	return &MemoryLobbySceneStore{byParty: make(map[string][]LobbyScene)}
 }
 
-func (m *MemoryLobbySceneStore) Append(_ context.Context, partyID string, scene LobbyScene) error { //lint:ignore production-deadcode in-memory test adapter (05-database-and-caching.md §4)
+func (m *MemoryLobbySceneStore) Append(_ context.Context, partyID string, scene LobbyScene) error { //lint:ignore production-deadcode in-memory test adapter
 	if strings.TrimSpace(partyID) == "" {
 		return ErrInvalidReplay
 	}
@@ -125,7 +125,7 @@ func (m *MemoryLobbySceneStore) Append(_ context.Context, partyID string, scene 
 	return nil
 }
 
-func (m *MemoryLobbySceneStore) Read(_ context.Context, partyID string) ([]LobbyScene, error) { //lint:ignore production-deadcode in-memory test adapter (05-database-and-caching.md §4)
+func (m *MemoryLobbySceneStore) Read(_ context.Context, partyID string) ([]LobbyScene, error) { //lint:ignore production-deadcode in-memory test adapter
 	if strings.TrimSpace(partyID) == "" {
 		return nil, ErrInvalidReplay
 	}
@@ -134,7 +134,7 @@ func (m *MemoryLobbySceneStore) Read(_ context.Context, partyID string) ([]Lobby
 	return slices.Clone(m.byParty[partyID]), nil
 }
 
-func (m *MemoryLobbySceneStore) Delete(_ context.Context, partyID string) error { //lint:ignore production-deadcode in-memory test adapter (05-database-and-caching.md §4)
+func (m *MemoryLobbySceneStore) Delete(_ context.Context, partyID string) error { //lint:ignore production-deadcode in-memory test adapter
 	if strings.TrimSpace(partyID) == "" {
 		return ErrInvalidReplay
 	}

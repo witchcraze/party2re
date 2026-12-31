@@ -150,7 +150,7 @@ func brokenMarkdownLinks(root string) ([]string, error) {
 }
 
 // TestMarkdownRelativeLinksResolve keeps relative document links and heading
-// anchors valid (.agents/rules/02-documentation-sync.md §4).
+// anchors valid.
 func TestMarkdownRelativeLinksResolve(t *testing.T) {
 	root, err := filepath.Abs("../..")
 	if err != nil {

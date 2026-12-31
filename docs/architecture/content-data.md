@@ -41,7 +41,7 @@ a name is defined once, beside the definition it names**, and domain results may
 carry it. This covers catalog entries, Gateway and run commands, PvP team colours
 and raffle balls. HTTP composes the text around names and words the codes that
 have none, such as stats, statuses and outcomes
-([rule 03 §5](../../.agents/rules/03-architecture.md#5-ui-and-api-layer-boundary)).
+([structure rules](../../AGENTS.md#structure)).
 Run logs and tallies save the names as shown, so a later rename leaves past rows
 unchanged. Rejected: saving IDs and naming them in HTTP, because custom skills
 and NPC custom commands have names but no catalog ID, and a second table could drift.

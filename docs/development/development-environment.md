@@ -78,7 +78,7 @@ while also stopping the [test stack](testing.md#4-container-roles).
 Use this section to build your own setup, such as services installed directly on
 the host. It names the files that define each value instead of repeating them.
 
-- **Services**: MariaDB (or compatible MySQL) and Valkey 9.0+ (required for native conditional commands such as `DELIFEQ` and `SET ... IFEQ`) are mandatory at startup (see [startup and teardown](../../.agents/rules/05-database-and-caching.md#7-startup-and-teardown)).
+- **Services**: MariaDB (or compatible MySQL) and Valkey 9.0+ (required for native conditional commands such as `DELIFEQ` and `SET ... IFEQ`) are mandatory at startup.
 - **Development stack**: [`compose.yaml`](../../compose.yaml) defines services (`app`, `mariadb`, `valkey`), credentials and published ports. `make test-integration` in the [`Makefile`](../../Makefile) shows the matching host connection settings.
 - **Test stack**: [`compose.test.yaml`](../../compose.test.yaml) defines the disposable stack used by `make check`; [`scripts/test_services.sh`](../../scripts/test_services.sh) defines its port overrides and fallback behavior.
 - **Connection settings**: the application and tests read the variables in [`environment-variables.md`](environment-variables.md). DB-backed tests skip when connection variables are absent; tests requiring a dedicated database also need `PARTY2_TEST_DB_ADMIN_DSN` (see [Dedicated Database Setup](testing.md#52-dedicated-database-setup)).

@@ -176,7 +176,7 @@ func TestHTTPAuthenticationAndAuthorizationLinter(t *testing.T) {
 		)
 
 		if !hasAuth {
-			t.Errorf("security violation: route %s handler %s does not enforce authentication/authorization (calls: %v)",
+			t.Errorf("security violation: route %s handler %s does not enforce authentication/authorization; call withAuthenticatedCharacter for a character, or authenticatePlayer for the account (calls: %v)",
 				routeKey, route.HandlerName, calls)
 		}
 	}
@@ -333,7 +333,7 @@ func verifyCharacterIDRequestPayloads(t *testing.T, pkg *ast.Package, handlers m
 		ast.Inspect(fnDecl.Body, func(n ast.Node) bool {
 			if id, ok := n.(*ast.Ident); ok && charReqTypes[id.Name] {
 				if !hasAuthHelper {
-					t.Errorf("security violation: handler %s decodes %s (contains character_id) but does not authenticate",
+					t.Errorf("security violation: handler %s decodes %s (contains character_id) but does not authenticate; use withAuthenticatedCharacter, or authenticatePlayer and check that the player owns the character",
 						handlerName, id.Name)
 				}
 			}

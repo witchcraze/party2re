@@ -1,8 +1,7 @@
 # Valkey Keyspace and Lifetimes
 
-This inventory describes current storage names and lifetimes. Mandatory rules
-are in [05-database-and-caching.md](../../.agents/rules/05-database-and-caching.md).
-Storage choices do not define game behavior; legacy Party2 remains authoritative.
+This inventory describes current storage names and lifetimes. The rules
+are in [AGENTS.md](../../AGENTS.md#data).
 
 ## Naming and Cluster Hash Tag
 

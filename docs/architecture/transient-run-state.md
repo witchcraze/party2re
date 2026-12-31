@@ -1,7 +1,6 @@
 # Transient Run and Session State
 
-The legacy CGI owns turn, timeout, reward, and penalty rules. The storage policy
-is in [the database rules](../../.agents/rules/05-database-and-caching.md).
+The storage policy is in [AGENTS.md](../../AGENTS.md#data).
 
 ## Ephemeral lobbies and Casino rooms
 
@@ -145,7 +144,7 @@ enrolled actor.
 
 Under the run lock, a command verifies the actor and immutable input against any
 retained receipt before checking current membership or version, then locks the
-affected characters in sorted order before any asset writes (`05-database-and-caching.md`).
+affected characters in sorted order before any asset writes ([AGENTS.md](../../AGENTS.md#data)).
 One ambient transaction commits run state, wallet/inventory/depot changes,
 action-tail growth, finalized recipient earnings, chest delivery, history and
 the presentation-neutral receipt together. Rejected commands change no durable

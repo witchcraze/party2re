@@ -345,7 +345,7 @@ func TestValkeyNoBannedCommandsInLua(t *testing.T) {
 					strings.Contains(upper, "REDIS.CALL(\""+cmd+"\"") ||
 					strings.Contains(upper, "REDIS.CALL('"+cmd+" ") ||
 					strings.Contains(upper, "REDIS.CALL(\""+cmd+" ") {
-					t.Errorf("banned Valkey command %s in Lua script detected at %s (see .agents/rules/05-database-and-caching.md#4-valkey-usage)", cmd, path)
+					t.Errorf("Valkey command %s in Lua script at %s works on the whole keyspace; name the keys, or index them in a Set", cmd, path)
 				}
 			}
 			return nil
@@ -375,7 +375,7 @@ func TestValkeyNoBannedCommandsInLua(t *testing.T) {
 					strings.Contains(upper, "REDIS.CALL('"+cmd+" ") ||
 					strings.Contains(upper, "REDIS.CALL(\""+cmd+" ") {
 					pos := fset.Position(lit.Pos())
-					t.Errorf("banned Valkey command %s in Lua script detected at %s:%d (see .agents/rules/05-database-and-caching.md#4-valkey-usage)", cmd, path, pos.Line)
+					t.Errorf("Valkey command %s in Lua script at %s:%d works on the whole keyspace; name the keys, or index them in a Set", cmd, path, pos.Line)
 				}
 			}
 			return true
@@ -411,7 +411,7 @@ func TestValkeyLuaScriptsAreEmbedded(t *testing.T) {
 		if strings.HasSuffix(path, ".lua") {
 			parentDir := filepath.Base(filepath.Dir(path))
 			if parentDir != "lua" {
-				t.Errorf(".lua file %s must reside in a dedicated 'lua/' subdirectory (see .agents/rules/05-database-and-caching.md#4-valkey-usage)", path)
+				t.Errorf(".lua file %s must reside in a dedicated 'lua/' subdirectory", path)
 			}
 			return nil
 		}
@@ -444,7 +444,7 @@ func TestValkeyLuaScriptsAreEmbedded(t *testing.T) {
 			}
 			if strings.Contains(lit.Value, "redis.call") {
 				pos := fset.Position(lit.Pos())
-				t.Errorf("inline Lua script detected at %s:%d; Lua scripts must reside in dedicated lua/*.lua files and be embedded via //go:embed (see .agents/rules/05-database-and-caching.md#4-valkey-usage)", path, pos.Line)
+				t.Errorf("inline Lua script detected at %s:%d; Lua scripts must reside in dedicated lua/*.lua files and be embedded via //go:embed", path, pos.Line)
 			}
 			return true
 		})

@@ -136,7 +136,7 @@ func detectPackageBoundaryViolations(fset *token.FileSet, filePath string, src a
 			violations = append(violations, boundaryViolation{
 				FilePath: cleanRelPath,
 				Line:     line,
-				Message: fmt.Sprintf("package %s directly imports internal/database (.agents/rules/03-architecture.md §4 & §10); "+
+				Message: fmt.Sprintf("package %s directly imports internal/database; "+
 					"persistence must be accessed through domain repository interfaces", srcPkg),
 			})
 			continue
@@ -148,7 +148,7 @@ func detectPackageBoundaryViolations(fset *token.FileSet, filePath string, src a
 				violations = append(violations, boundaryViolation{
 					FilePath: cleanRelPath,
 					Line:     line,
-					Message: fmt.Sprintf("core package %s imports feature package %s (.agents/rules/03-architecture.md §3); "+
+					Message: fmt.Sprintf("core package %s imports feature package %s; "+
 						"core must remain small and self-contained", srcPkg, targetPkg),
 				})
 			}
@@ -169,7 +169,7 @@ func detectPackageBoundaryViolations(fset *token.FileSet, filePath string, src a
 		violations = append(violations, boundaryViolation{
 			FilePath: cleanRelPath,
 			Line:     line,
-			Message: fmt.Sprintf("forbidden cross-feature import: package %s imports peer feature package %s (.agents/rules/03-architecture.md §4); "+
+			Message: fmt.Sprintf("forbidden cross-feature import: package %s imports peer feature package %s; "+
 				"features must not directly depend on another feature's private implementation", srcPkg, targetPkg),
 		})
 	}
@@ -227,7 +227,7 @@ func TestProhibitPackageBoundaryViolations(t *testing.T) {
 	}
 
 	if len(violations) > 0 {
-		t.Errorf("found modular monolith package boundary violations (.agents/rules/03-architecture.md §4):\n  %s",
+		t.Errorf("found modular monolith package boundary violations:\n  %s",
 			strings.Join(violations, "\n  "))
 	}
 }

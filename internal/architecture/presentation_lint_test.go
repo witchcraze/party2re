@@ -21,7 +21,7 @@ var htmlTagRegex = regexp.MustCompile(`(?i)</?(?:b|br|font|span|div|i|u|p|a|tabl
 
 // TestProhibitHTMLInDomainPackages scans all production Go source files under internal/
 // (excluding transport layer internal/api/http and test utilities) and asserts that
-// no HTML presentation tags are hardcoded in string literals (.agents/rules/03-architecture.md §5).
+// no HTML presentation tags are hardcoded in string literals.
 func TestProhibitHTMLInDomainPackages(t *testing.T) {
 	repoRoot, err := filepath.Abs("../..")
 	if err != nil {
@@ -259,7 +259,7 @@ type presentationLiteralFinding struct {
 
 // TestProhibitJapaneseLiterals fails on Japanese literals in domain errors,
 // comparisons/switch cases/map keys outside internal/api/http, and in cmd/party2
-// production files (.agents/rules/03-architecture.md §5).
+// production files.
 func TestProhibitJapaneseLiterals(t *testing.T) {
 	repoRoot, err := filepath.Abs("../..")
 	if err != nil {

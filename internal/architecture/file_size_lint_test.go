@@ -35,7 +35,7 @@ func evaluateFileSize(path string, lineCount int) string {
 		limit = maxEntryFileLines
 	}
 	if lineCount > limit {
-		return fmt.Sprintf("production file %s is %d lines, exceeding limit of %d lines. Decompose into peer files per .agents/rules/03-architecture.md Section 9",
+		return fmt.Sprintf("production file %s is %d lines, exceeding limit of %d lines. Move one responsibility into another file of the same package",
 			path, lineCount, limit)
 	}
 	return ""

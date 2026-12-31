@@ -85,7 +85,7 @@ func evaluateBcryptCost(expr ast.Expr, consts map[string]ast.Expr, depth int) (i
 			return 0, false, fmt.Sprintf("invalid integer literal %q: %v", v.Value, err)
 		}
 		if cost < minBcryptCost {
-			return cost, true, fmt.Sprintf("bcrypt cost %d is below required minimum %d (.agents/rules/06-security.md Section 5)", cost, minBcryptCost)
+			return cost, true, fmt.Sprintf("bcrypt cost %d is below required minimum %d", cost, minBcryptCost)
 		}
 		return cost, true, ""
 
@@ -108,9 +108,9 @@ func evaluateBcryptCost(expr ast.Expr, consts map[string]ast.Expr, depth int) (i
 	case *ast.SelectorExpr:
 		switch v.Sel.Name {
 		case "DefaultCost":
-			return 10, true, fmt.Sprintf("bcrypt.DefaultCost (10) is below required minimum %d (.agents/rules/06-security.md Section 5)", minBcryptCost)
+			return 10, true, fmt.Sprintf("bcrypt.DefaultCost (10) is below required minimum %d", minBcryptCost)
 		case "MinCost":
-			return 4, true, fmt.Sprintf("bcrypt.MinCost (4) is below required minimum %d (.agents/rules/06-security.md Section 5)", minBcryptCost)
+			return 4, true, fmt.Sprintf("bcrypt.MinCost (4) is below required minimum %d", minBcryptCost)
 		case "MaxCost":
 			return 31, true, ""
 		default:
@@ -233,7 +233,7 @@ func detectInsecureDigestImports(fset *token.FileSet, filename string, src any, 
 			violations = append(violations, digestViolation{
 				Line:       line,
 				ImportPath: importPath,
-				Reason:     fmt.Sprintf("use of deprecated digest algorithm %q is prohibited (.agents/rules/06-security.md Section 5)", importPath),
+				Reason:     fmt.Sprintf("deprecated digest algorithm %q; use crypto/sha256, or bcrypt for passwords", importPath),
 			})
 		}
 	}
@@ -242,7 +242,7 @@ func detectInsecureDigestImports(fset *token.FileSet, filename string, src any, 
 }
 
 // TestProhibitInsecureCryptographicPolicy scans all production Go source files under internal/ and cmd/
-// to verify compliance with .agents/rules/06-security.md Section 5:
+// to verify that:
 // 1. Password hashing via bcrypt MUST use cost >= 12 (statically verified).
 // 2. Insecure digests (crypto/md5, crypto/sha1) are strictly prohibited unless explicitly whitelisted.
 func TestProhibitInsecureCryptographicPolicy(t *testing.T) {
@@ -308,7 +308,7 @@ func TestProhibitInsecureCryptographicPolicy(t *testing.T) {
 	}
 
 	if len(violations) > 0 {
-		t.Errorf("found cryptographic security policy violations (.agents/rules/06-security.md Section 5):\n  %s",
+		t.Errorf("found cryptographic security policy violations:\n  %s",
 			strings.Join(violations, "\n  "))
 	}
 }

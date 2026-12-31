@@ -810,7 +810,7 @@ func TestValkeyRoomLock_LeaseSafetyAndContentionHoldTiming(t *testing.T) {
 	}
 
 	// Timing metrics above are logged for informational verification of critical section
-	// hold durations and wait times. Per .agents/rules/01-development-workflow.md, wall-clock
+	// hold durations and wait times. Wall-clock
 	// performance thresholds are omitted to prevent test flakiness under CI scheduling load.
 }
 

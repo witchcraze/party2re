@@ -142,7 +142,7 @@ func TestContestNormalizedRepliesRealService(t *testing.T) {
 						key, id, want = "entry_id", "e9", "「夕焼け」に一票を入れました。"
 					}
 					if padded {
-						// Control characters never reach the service (security rule §6).
+						// Control characters never reach the service.
 						id = " \u3000" + id + " "
 					}
 					params, err := json.Marshal(map[string]string{key: id})

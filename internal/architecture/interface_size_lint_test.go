@@ -42,7 +42,7 @@ func countDirectInterfaceMethods(iface *ast.InterfaceType) int {
 // Returns an error message if any rule is violated, or empty string if valid.
 func evaluateInterfaceSize(key string, directMethods int) string {
 	if directMethods > maxDirectInterfaceMethods {
-		return fmt.Sprintf("interface %s has %d direct methods, exceeding limit of %d. Decompose into composite sub-interfaces per .agents/rules/03-architecture.md Section 9",
+		return fmt.Sprintf("interface %s has %d direct methods, exceeding limit of %d. Split it into smaller interfaces and embed them",
 			key, directMethods, maxDirectInterfaceMethods)
 	}
 
