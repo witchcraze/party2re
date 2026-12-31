@@ -16,6 +16,7 @@ var releaseWithClaimLua string
 var releaseWithClaimScript = valkey.NewLuaScript(releaseWithClaimLua)
 
 const (
+	// No expiry: waking, a job change or account deletion ends a costume.
 	valkeyCostumeKeyPrefix = "party2:costume:active:"
 )
 

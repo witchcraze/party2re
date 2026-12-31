@@ -185,7 +185,7 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 	{ID: "home_notice_ack", Label: "おしらせを確認する", Category: "home", OperationID: "executeCharacterAction", RequiredParams: []string{"notice_ids"}, RequiredGates: GateSleepCheck | GateLocationCheck, WaitExempt: WaitReload},
 	// Not in the original; its result holds a secret, so it never writes the place log.
 	{ID: "home_token_issue", WaitExempt: WaitPrivate, Label: "とーくん", Category: "home", OperationID: "executeCharacterAction", RequiredParams: []string{}, RequiredGates: GateSleepCheck | GateLocationCheck},
-	// Shared NPC interaction in the current facility (docs/architecture/place-log.md).
+	// Shared NPC interaction in the current facility.
 	{ID: "npc_talk", Label: "はなす", Category: "npc", OperationID: "executeCharacterAction", RequiredParams: []string{}, RequiredGates: GateSleepCheck | GateLocationCheck, LegacyVerb: "はなす"},
 	{ID: "npc_inspect", Label: "しらべる", Category: "npc", OperationID: "executeCharacterAction", RequiredParams: []string{}, RequiredGates: GateSleepCheck | GateLocationCheck, WaitExempt: WaitPrivate, LegacyVerb: "しらべる"},
 	{ID: "place_say", Label: "発言する", Category: "social", OperationID: "executeCharacterAction", RequiredParams: []string{"text"}, RequiredGates: GateSleepCheck | GateLocationCheck, WaitExempt: WaitSpeech},

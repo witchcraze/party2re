@@ -34,61 +34,6 @@ var validProdNamespaces = []string{
 	"party2:placemember:",
 }
 
-// Required keys documented in SSOT docs/architecture/valkey-keyspace.md
-var requiredDocumentedKeys = []string{
-	"party2:playercontext:navigation:",
-	"party2:session:",
-	"party2:player:sessions:",
-	"party2:maintenance:status",
-	"party2:scheduled:pending",
-	"party2:scheduled:action:",
-	"party2:scheduled:lock:",
-	"party2:scheduled:actor:",
-	"party2:ratelimit:",
-	"party2:placelog:",
-	"party2:placemember:",
-	"party2:party:lobby:",
-	"party2:party:lobbies",
-	"party2:party:character:",
-	"party2:party:replay:",
-	"party2:timer:",
-	"party2:costume:active:",
-	"party2:pvp:room:",
-	"party2:pvp:character:",
-	"party2:pvp:rooms:active",
-	"party2:gvg:room:",
-	"party2:gvg:character:",
-	"party2:gvg:rooms:active",
-	"party2:eventplaza:presence",
-	"party2:casino:room:",
-	"party2:casino:rooms:active",
-	"party2:casino:character:",
-}
-
-func TestValkeyKeyspaceDocExistsAndCoversKeys(t *testing.T) {
-	repoRoot := "../.."
-	docPath := filepath.Join(repoRoot, "docs", "architecture", "valkey-keyspace.md")
-
-	data, err := os.ReadFile(docPath)
-	if err != nil {
-		t.Fatalf("docs/architecture/valkey-keyspace.md does not exist: %v", err)
-	}
-
-	content := string(data)
-	if len(strings.TrimSpace(content)) == 0 {
-		t.Fatalf("docs/architecture/valkey-keyspace.md is empty")
-	}
-	if !strings.Contains(content, "Hash Tag") {
-		t.Error("docs/architecture/valkey-keyspace.md does not document the cluster hash tag constraint")
-	}
-
-	for _, key := range requiredDocumentedKeys {
-		if !strings.Contains(content, key) {
-			t.Errorf("docs/architecture/valkey-keyspace.md does not document required key pattern %q", key)
-		}
-	}
-}
-
 func bannedValkeyKeysLines(fset *token.FileSet, path string, src []byte) ([]int, error) {
 	node, err := parser.ParseFile(fset, path, src, 0)
 	if err != nil {
@@ -286,7 +231,7 @@ func TestValkeyKeyPrefixTaxonomy(t *testing.T) {
 
 			if !matched {
 				pos := fset.Position(lit.Pos())
-				t.Errorf("unregistered Valkey key prefix %q at %s:%d (must conform to taxonomy in docs/architecture/valkey-keyspace.md)", val, path, pos.Line)
+				t.Errorf("unregistered Valkey key prefix %q at %s:%d; name keys party2:<namespace>:<entity>[:<id>], add a new namespace to validProdNamespaces, and say the lifetime beside the key", val, path, pos.Line)
 			}
 
 			return true

@@ -5,8 +5,8 @@ The present code and its tests define the game; documents keep the decisions and
 | Location | Owns | How to verify |
 | --- | --- | --- |
 | [`AGENTS.md`](../AGENTS.md) | Mandatory constraints and decision criteria | Check applicable rules before edits |
-| [`architecture/`](architecture/) | Component boundaries and persistence contracts | Composition roots, public interfaces, migrations |
-| [`style.md`](style.md) | How the game's texts are written | Review |
+| [`architecture.md`](architecture.md) | Reasons behind the structure, and what may be lost | Code and tests |
+| [`style.md`](style.md) | How the game's texts and screens are made | Review, browser tests |
 | [`development/`](development/) | Repository workflows and validation | Makefile, scripts, hooks, CI |
 | [`operations/`](operations/) | Deploying, upgrading, backing up and restoring the published image | Publish workflow, Dockerfile, migrations, a started example |
 | GitHub Issues, labels and milestones | Current gaps, limitations and planned work | Open ticket state and native dependencies |
@@ -16,8 +16,6 @@ The present code and its tests define the game; documents keep the decisions and
 
 `api/openapi.json` and `internal/api/http/openapi.json` are generated bundles. Keep both because one is distributed as documentation and the other is embedded in the server; edit their modular sources.
 
-Authentication and logging contracts live in [architecture/interfaces.md](architecture/interfaces.md)
-and scheduling lifecycles in [architecture/valkey-keyspace.md](architecture/valkey-keyspace.md#scheduled-work-lifecycle).
 [development/testing.md](development/testing.md) owns local/CI verification and benchmarking;
 [development/environment-variables.md](development/environment-variables.md) owns runtime settings;
 [development/releases.md](development/releases.md) owns version numbers and release steps;

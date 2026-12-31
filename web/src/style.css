@@ -1,4 +1,4 @@
-/* Conventions: docs/architecture/browser-client.md#css. The build refuses colours and IDs outside the tokens layer. */
+/* Conventions: docs/style.md. The build refuses colours and IDs outside the tokens layer. */
 @layer tokens, base, parts, screen;
 
 @layer tokens {

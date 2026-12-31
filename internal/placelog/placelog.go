@@ -1,7 +1,7 @@
 // Package placelog stores the short shared log of each place (legacy
 // write_comment, lib/system.cgi:660-676). It is display context only: it has no
 // gameplay authority and losing it on a Valkey failure is accepted.
-// Contract: docs/architecture/place-log.md.
+// docs/architecture.md tells why facilities and runs keep their logs apart.
 package placelog
 
 import (

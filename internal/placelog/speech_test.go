@@ -219,6 +219,13 @@ func TestSpeechServicePublicAndPrivateDelivery(t *testing.T) {
 		t.Fatalf("Whisper = %+v, %v", whispOut, err)
 	}
 
+	// The row is all that speech does, so a lost row is reported, unlike the row of another command.
+	log.err = errors.New("append failed")
+	if _, err := svc.Say(ctx, placelog.SayRequest{PlayerID: "p-hero", ActorID: "hero", Place: bank, Text: "lost"}); !errors.Is(err, log.err) {
+		t.Fatalf("Say with a failing log = %v", err)
+	}
+	log.err = nil
+
 	// Whitespace-only body passes an empty body to the formatter.
 	bareOut, err := svc.Whisper(ctx, placelog.WhisperRequest{
 		PlayerID: "p-hero", ActorID: "hero", Place: bank, RecipientName: "Bob", Text: " \n ",

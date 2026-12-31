@@ -886,7 +886,7 @@
             "type": "string"
           },
           "display": {
-            "description": "Size class of the picture on the screen (docs/architecture/browser-client.md#images).",
+            "description": "Size class of the picture on the screen.",
             "enum": [
               "person",
               "small",
@@ -24732,14 +24732,14 @@
             "type": "string"
           },
           "members": {
-            "description": "Who is in the current place: facility NPCs or the observed home's residents first, then characters in arrival order whose last command was within the member window (docs/architecture/place-log.md#members). Empty outside places with a log; a required read failure fails the observation.",
+            "description": "Who is in the current place: facility NPCs or the observed home's residents first, then characters in arrival order whose last command was within the member window. Empty outside places with a log; a required read failure fails the observation.",
             "items": {
               "$ref": "#/components/schemas/PlaceMember"
             },
             "type": "array"
           },
           "place_log": {
-            "description": "Viewer-filtered shared log of the current place, newest first (docs/architecture/place-log.md), including an owned run's room log. Empty outside places with a log; a required read failure fails the observation.",
+            "description": "Viewer-filtered shared log of the current place, newest first, including an owned run's room log. Empty outside places with a log; a required read failure fails the observation.",
             "items": {
               "$ref": "#/components/schemas/PlaceLogEntry"
             },
@@ -27556,7 +27556,7 @@
               }
             }
           },
-          "description": "Send one JSON document up to 64 KiB with Content-Type application/json. The path identifies the actor. For retrying run commands, see the [run receipt contract](https://github.com/witchcraze/party2re/blob/main/docs/architecture/client-agent-api.md#normal-run-commands-and-recovery).",
+          "description": "Send one JSON document up to 64 KiB with Content-Type application/json. The path identifies the actor. Resending a run command unchanged, with the same command_id, returns its first result for 24 hours; other input under that ID is refused.",
           "required": true
         },
         "responses": {

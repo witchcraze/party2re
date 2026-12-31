@@ -1095,14 +1095,14 @@
             "items": {
               "$ref": "#/components/schemas/PlaceLogEntry"
             },
-            "description": "Viewer-filtered shared log of the current place, newest first (docs/architecture/place-log.md), including an owned run's room log. Empty outside places with a log; a required read failure fails the observation."
+            "description": "Viewer-filtered shared log of the current place, newest first, including an owned run's room log. Empty outside places with a log; a required read failure fails the observation."
           },
           "members": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PlaceMember"
             },
-            "description": "Who is in the current place: facility NPCs or the observed home's residents first, then characters in arrival order whose last command was within the member window (docs/architecture/place-log.md#members). Empty outside places with a log; a required read failure fails the observation."
+            "description": "Who is in the current place: facility NPCs or the observed home's residents first, then characters in arrival order whose last command was within the member window. Empty outside places with a log; a required read failure fails the observation."
           }
         },
         "required": [
@@ -26688,7 +26688,7 @@
               "aura",
               "curse"
             ],
-            "description": "Size class of the picture on the screen (docs/architecture/browser-client.md#images)."
+            "description": "Size class of the picture on the screen."
           },
           "boss_display": {
             "type": "string",

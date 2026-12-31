@@ -85,7 +85,7 @@ func ParseJobNumber(jobID string) (int, bool) {
 }
 
 // JobAppearance derives the default job appearance asset ID ("job_<n>_<sex>")
-// from jobID and gender (docs/architecture/content-data.md).
+// from jobID and gender (docs/architecture.md).
 func JobAppearance(jobID string, gender Gender) string {
 	if !gender.Valid() {
 		return ""

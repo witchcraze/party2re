@@ -76,7 +76,7 @@ func TestAST_EmbeddedCatalogsRejectUnknownFields(t *testing.T) {
 				return err
 			}
 			for _, line := range lenientCatalogDecodes(fset, file) {
-				t.Errorf("%s:%d: decode embedded JSON with encoding/json/v2 and RejectUnknownMembers(true) (docs/architecture/content-data.md#catalog-validation)", path, line)
+				t.Errorf("%s:%d: decode embedded JSON with encoding/json/v2 and RejectUnknownMembers(true) (docs/architecture.md)", path, line)
 			}
 			return nil
 		})

@@ -1,4 +1,4 @@
-// Reads the box's text as speech or as one of the offered commands (docs/architecture/browser-client.md#commands-and-the-input-box).
+// Reads the box's text as speech or as one of the offered commands (docs/style.md).
 // It knows no scene and sends nothing: the caller offers commands with their inputs and gets back what the text means.
 
 /** A value to choose: how a list prints it, and the name it is typed by. */

@@ -25,7 +25,7 @@ type facility struct {
 	// present only adjusts display facts; it cannot admit commands.
 	present      func(*Handler, context.Context, playercontext.Result, any) scenePresentation
 	controlsOnly bool
-	// placeLog marks facilities with a shared legacy log (docs/architecture/place-log.md).
+	// placeLog marks facilities with a shared legacy log.
 	placeLog bool
 	// place overrides the fixed-facility identity for owner-scoped scenes; it
 	// may read the owner but must not mutate.

@@ -1,4 +1,4 @@
-// The box runs commands (docs/architecture/browser-client.md#commands-and-the-input-box). What each text means is command.spec.ts's; this is what the page then shows and sends.
+// The box runs commands (docs/style.md). What each text means is command.spec.ts's; this is what the page then shows and sends.
 import { expect, test, type Page } from "@playwright/test";
 import { actionKey, commands, contextKey, offer, play, say, speakIn, town, type Action, type Context, type Reply, openName } from "./support";
 

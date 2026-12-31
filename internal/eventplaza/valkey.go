@@ -13,6 +13,7 @@ import (
 )
 
 const (
+	// ValkeyPresenceKey has no expiry: each visit to the plaza removes old rows.
 	ValkeyPresenceKey         = "party2:eventplaza:presence"
 	defaultPresenceRetryLimit = 64
 	maxPresenceRetryShift     = 8

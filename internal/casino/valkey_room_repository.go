@@ -12,6 +12,8 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 )
 
+// A room outlasts the idle timeout, so that the sleep sweep still finds who was in it; the
+// character mapping ends with the timeout. The index has no expiry: the sweep removes stale entries.
 const (
 	DefaultRoomKeyPrefix       = "party2:casino:room:"
 	DefaultRoomsActiveIndexKey = "party2:casino:rooms:active"
