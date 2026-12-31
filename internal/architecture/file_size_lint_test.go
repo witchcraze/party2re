@@ -41,6 +41,14 @@ func evaluateFileSize(path string, lineCount int) string {
 	return ""
 }
 
+// sizeChecked reports whether a file is hand-written production code; the client's API bindings (.gen.ts) are generated.
+func sizeChecked(path string) bool {
+	if strings.HasPrefix(path, "web/") {
+		return strings.HasSuffix(path, ".ts") && !strings.HasSuffix(path, ".gen.ts")
+	}
+	return strings.HasSuffix(path, ".go") && !strings.HasSuffix(path, "_test.go")
+}
+
 func TestProductionFileSizeLimits(t *testing.T) {
 	repoRoot := "../.."
 	start := time.Now()
@@ -51,6 +59,7 @@ func TestProductionFileSizeLimits(t *testing.T) {
 	targetDirs := []string{
 		filepath.Join(repoRoot, "internal"),
 		filepath.Join(repoRoot, "cmd"),
+		filepath.Join(repoRoot, "web", "src"),
 	}
 
 	for _, dir := range targetDirs {
@@ -61,16 +70,15 @@ func TestProductionFileSizeLimits(t *testing.T) {
 			if info.IsDir() {
 				return nil
 			}
-			// Only inspect Go source files, skipping tests
-			if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-				return nil
-			}
 
 			relPath, err := filepath.Rel(repoRoot, path)
 			if err != nil {
 				return err
 			}
 			cleanRelPath := filepath.ToSlash(relPath)
+			if !sizeChecked(cleanRelPath) {
+				return nil
+			}
 
 			data, err := os.ReadFile(path)
 			if err != nil {
@@ -96,7 +104,7 @@ func TestProductionFileSizeLimits(t *testing.T) {
 			len(violations), strings.Join(violations, "\n  - "))
 	}
 
-	t.Logf("Checked %d production Go files in %s (violations: %d)",
+	t.Logf("Checked %d production files in %s (violations: %d)",
 		checkedCount, time.Since(start), len(violations))
 }
 
@@ -109,6 +117,7 @@ func TestEvaluateFileSizeLogic(t *testing.T) {
 		{"internal/api/http/handler.go", 150},
 		{"internal/dungeon/handler.go", 500},
 		{"cmd/party2/routes.go", 500},
+		{"web/src/play.ts", 500},
 	} {
 		if got := evaluateFileSize(tc.path, tc.limit); got != "" {
 			t.Errorf("%s at its limit: %s", tc.path, got)
@@ -116,6 +125,22 @@ func TestEvaluateFileSizeLogic(t *testing.T) {
 		want := fmt.Sprintf("exceeding limit of %d lines", tc.limit)
 		if got := evaluateFileSize(tc.path, tc.limit+1); !strings.Contains(got, want) {
 			t.Errorf("%s over its limit: got %q, want %q", tc.path, got, want)
+		}
+	}
+}
+
+func TestSizeChecked(t *testing.T) {
+	for path, want := range map[string]bool{
+		"internal/dungeon/run.go":      true,
+		"internal/dungeon/run_test.go": false,
+		"web/src/play.ts":              true,
+		"web/src/play/box.ts":          true,
+		"web/src/api/client.ts":        true,
+		"web/src/api/schema.gen.ts":    false,
+		"web/src/style.css":            false,
+	} {
+		if got := sizeChecked(path); got != want {
+			t.Errorf("sizeChecked(%q) = %v, want %v", path, got, want)
 		}
 	}
 }
