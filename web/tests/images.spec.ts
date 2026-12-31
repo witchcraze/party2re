@@ -107,7 +107,12 @@ test("the list is read once a visit, and again only after it failed", async ({ p
 test("an aura and a curse lie on the picture's own space, one at a time", async ({ page }) => {
   await play(page, battle([actor("素"), actor("炎", { aura_effect: 1 }), actor("呪三", { aura_effect: 1, curse: 3 }), actor("呪二", { curse: 2 }), actor("呪一", { curse: 1 })]));
   const cell = (name: string) => page.locator(".fighter", { hasText: name });
-  const layers = (name: string) => cell(name).locator("img").evaluateAll((all) => all.map((image) => image.getAttribute("src")!.split("/").pop()));
+  // From the rear one to the front one as they are painted, whatever their order in the page.
+  const layers = (name: string) => cell(name).locator(".art").evaluate((frame) => {
+    frame.scrollIntoView({ block: "center" });
+    const { x, y, width, height } = frame.getBoundingClientRect();
+    return document.elementsFromPoint(x + width / 2, y + height / 2).filter((node) => frame.contains(node) && node !== frame).map((image) => image.getAttribute("src")!.split("/").pop()).reverse();
+  });
   expect(await layers("素")).toEqual(["job_6_f"]);
   expect(await layers("炎")).toEqual(["effect_01", "job_6_f"]);
   expect(await layers("呪三")).toEqual(["effect_902", "job_6_f", "effect_901"]);

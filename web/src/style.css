@@ -638,6 +638,7 @@
   }
 
   .art > img {
+    position: relative; /* so that the page's order is the order they are painted in */
     display: block;
     width: 100%;
     height: 100%;
@@ -645,7 +646,7 @@
     object-position: bottom;
   }
 
-  /* Both lie over or under the picture, so nothing around it moves. */
+  /* Both lie on the picture's own space, so nothing around it moves. */
   .art > :is(.aura, .curse) {
     position: absolute;
     bottom: 0;
@@ -653,7 +654,6 @@
 
   .art > .aura {
     left: 50%;
-    z-index: -1;
     width: var(--medium);
     max-width: none;
     height: var(--medium);
