@@ -2,7 +2,7 @@
 import { expect, test } from "@playwright/test";
 import manifest from "../../internal/assets/manifest.json" with { type: "json" };
 import type { components } from "../src/api/schema.gen";
-import { count, offer, openName, play, questList, town, type Context } from "./support";
+import { count, hero, offer, openName, play, questList, signedIn, stubApi, town, type Context } from "./support";
 
 type Schemas = components["schemas"];
 type Actor = Schemas["RunActorView"];
@@ -79,14 +79,22 @@ test("a changed form and a fall change only the picture and its words", async ({
   await expect(page.locator("#members .fallen")).toBeVisible();
   await expect(page.locator("#foes img").first()).toHaveAttribute("src", "/assets/images/chr_006?v=c1");
   await expect(page.locator("#foes img").last()).toHaveAttribute("src", "/assets/images/mon_900");
-  await expect(page.locator(".backdrop")).toHaveCount(0);
+  await expect(page.locator("#stage > .backdrop")).toHaveCount(0);
 });
 
 for (const width of [360, 768, 1280]) {
   test(`a full battle fits ${width}px, ${width === 768 ? "bosses in rows beside the commands" : "four bosses abreast"}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     const names = ["一", "二", "三", "四"];
-    await play(page, battle([...names.map((n) => actor(`味方${n}`, { status: "sleep" })), ...names.map((n) => foe(`ボス${n}`, { boss: true }))]));
+    await play(page, battle([...names.map((n) => actor(`味方${n}`, { status: "sleep" })), ...names.map((n) => foe(`とてもながいボス${n}`, { boss: true, hp: 1234, max_hp: 9999, status: "paralysis" }))]));
+    // Nobody reaches over the title or the button beside it, and everyone can be scrolled to.
+    const top = async (selector: string) => (await page.locator(selector).first().boundingBox())!.y;
+    expect(await top("#foes .plate")).toBeGreaterThanOrEqual(await top("#stage"));
+    await page.locator("#play-reload").click({ trial: true });
+    if (width === 1280) {
+      const [foes, stage] = [(await page.locator("#foes .fighter").last().boundingBox())!, (await page.locator("#stage").boundingBox())!];
+      expect(stage.x + stage.width - foes.x - foes.width).toBeLessThan(20); // the foes keep to the right, facing the party
+    }
     const tops = await page.locator("#foes .fighter").evaluateAll((cells) => new Set(cells.map((cell) => cell.getBoundingClientRect().top)).size);
     expect(tops).toBe(width === 768 ? 2 : 1);
     const side = width >= 1024 ? 96 : 80;
@@ -95,10 +103,71 @@ for (const width of [360, 768, 1280]) {
   });
 }
 
+test("words stay readable on any background, and whoever is aimed at is framed without hiding it", async ({ page }) => {
+  const teams = ["#FF3333", "#6666FF", "#CC66FF", "#CCCCCC"]; // internal/pvp's darkest among them
+  await play(page, battle([...teams.map((team_id, i) => actor(`味方${i}`, { team_id, status: "sleep" })), foe("敵", { hp: 0, hp_percent: 0 })], [], "bg_park"));
+  // The least contrast of any words with the opaque ground they stand on; words on the picture itself count as none.
+  const least = await page.locator("#stage").evaluate((stage) => {
+    const channels = (shade: string) => shade.match(/[\d.]+/g)!.map(Number);
+    const light = (shade: string) => channels(shade).slice(0, 3).map((c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i]!, 0);
+    const words = document.createTreeWalker(stage, NodeFilter.SHOW_TEXT);
+    let worst = 21;
+    while (words.nextNode()) {
+      if (!words.currentNode.textContent!.trim()) continue;
+      const own = words.currentNode.parentElement!;
+      let ground: HTMLElement | null = own;
+      while (ground && ground !== stage && (channels(getComputedStyle(ground).backgroundColor)[3] ?? 1) < 1) ground = ground.parentElement;
+      if (!ground || ground === stage) return 0;
+      const [a, b] = [light(getComputedStyle(own).color), light(getComputedStyle(ground).backgroundColor)].sort((x, y) => y - x) as [number, number];
+      worst = Math.min(worst, (a + 0.05) / (b + 0.05));
+    }
+    return worst;
+  });
+  expect(least).toBeGreaterThanOrEqual(4.5);
+  const cell = page.locator("#foes .who");
+  await cell.evaluate((node) => node.setAttribute("aria-pressed", "true"));
+  expect(await cell.evaluate((node) => [getComputedStyle(node).backgroundColor, getComputedStyle(node, "::after").borderTopWidth])).toEqual(["rgba(0, 0, 0, 0)", "3px"]);
+});
+
+test("the top page opens on the square, where the one being registered already stands", async ({ page }) => {
+  const front = page.locator("#front");
+  const cast = () => front.locator(".art > img").evaluateAll((all) => all.map((image) => image.getAttribute("src")!.split("/").pop()));
+  await stubApi(page, { ...signedIn, "POST /players": { status: 201, json: hero } });
+  await page.goto("/");
+  await expect(front.locator(".backdrop")).toHaveAttribute("src", "/assets/images/bg_park?v=b1");
+  expect(await cast()).toHaveLength(4);
+  await page.getByRole("button", { name: "Register" }).click();
+  expect(await cast()).toEqual(["job_1_m"]);
+  await page.locator("#register-job").selectOption("job-06");
+  await page.locator("#register-form input[value=f]").check();
+  expect(await cast()).toEqual(["job_6_f"]);
+  await page.locator("#register-username").fill("ゆうしゃ");
+  await page.locator("#register-password").fill("correct horse battery");
+  await page.locator("#register-form button[type=submit]").click();
+  await expect(page.locator("#registered")).toBeVisible();
+  expect(await cast()).toEqual(["job_6_f"]);
+  await page.locator("#play").click();
+  await expect(page.locator("#playing")).toBeVisible();
+  await expect(front).toBeHidden();
+});
+
+test("the top page keeps its layout without the images' list", async ({ page, context }) => {
+  await stubApi(page, signedIn);
+  await page.goto("/");
+  await expect(page.locator("#front .backdrop")).toHaveCount(1);
+  const whole = await page.locator("#front").boundingBox();
+  const bare = await context.newPage();
+  await stubApi(bare, { ...signedIn, [listKey]: { status: 500, json: {} } });
+  await bare.goto("/");
+  await expect(bare.locator("#online-count")).not.toBeEmpty();
+  await expect(bare.locator("#front img")).toHaveCount(0);
+  expect(await bare.locator("#front").boundingBox()).toEqual(whole);
+});
+
 test("the list is read once a visit, and again only after it failed", async ({ page }) => {
   const scene = town({ scene: { bgimg: "bg_park" } });
   const calls = await play(page, scene, { [listKey]: [{ status: 500, json: {} }, { status: 200, json: { images: { bg_park: { version: "z9", display: "background" } } } }] });
-  await expect(page.locator(".backdrop")).toHaveAttribute("src", "/assets/images/bg_park?v=z9");
+  await expect(page.locator("#stage > .backdrop")).toHaveAttribute("src", "/assets/images/bg_park?v=z9");
   await page.locator("#play-reload").click();
   await expect(page.locator("#play-reload")).toBeEnabled();
   expect(count(calls, listKey)).toBe(2);

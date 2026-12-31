@@ -2,6 +2,7 @@ import { api, call, outcomeUnknown, runAction, setSession, type Failure } from "
 import type { components } from "./api/schema.gen";
 import { byId } from "./dom";
 import { t, translate, type Language, type MessageKey } from "./i18n";
+import { art, listedImages, setBackdrop } from "./images";
 import { playerText, type PresenceState } from "./presence";
 import { closePlay, holdPlay, initPlay, openPlay, renderPlay } from "./play";
 import { closeTokens, initTokens, openTokens, renderTokens } from "./tokens";
@@ -39,6 +40,7 @@ let view: View = { kind: "login" };
 let door: "login" | "register" | undefined = "login"; // the top page's form, which stays in sight while its request runs
 let notice: string[] = [];
 let faults: Record<string, string> = {}; // by the field's name, until it is changed
+let cast = ""; // who stands on the top page
 let render = (): void => {};
 let refreshTop = async (): Promise<void> => {};
 
@@ -72,6 +74,7 @@ function show(next: View, ...keys: string[]): void {
   if (next.kind !== "playing" && next.kind !== "busy") closePlay();
   render();
   if (Object.keys(faults).length) document.querySelector<HTMLElement>(".entry form:not([hidden]) [aria-invalid]")?.focus();
+  else if (next.kind === "registered") scrollTo(0, 0); // the form was sent from further down
   else if (notice.length) byId("account-status").scrollIntoView({ block: "nearest" }); // the button pressed may be a screen below it
 }
 
@@ -187,7 +190,7 @@ export function initAccount(onRender: () => void, onSignedOut: () => Promise<voi
       if (faults[name]) {
         delete faults[name];
         render();
-      } else if (name === "job_id") render();
+      } else if (name === "job_id" || name === "gender") render();
     });
     for (const box of form.querySelectorAll<HTMLInputElement>("[data-reveals]")) {
       const password = byId<HTMLInputElement>(box.dataset.reveals!);
@@ -236,6 +239,21 @@ function renderForms(language: Language): void {
   if (shown.textContent !== growth) shown.textContent = growth; // an unchanged line is not announced again
 }
 
+/** The square a new player enters, with a party on it, or with how the one being registered looks. It waits for the images' list, so that nothing loads twice. */
+function renderFront(): void {
+  const front = byId("front");
+  front.hidden = view.kind === "playing";
+  const look = (job: string, gender: string) => `job_${Number(job.replace("job-", ""))}_${gender}`;
+  const chosen = new FormData(byId<HTMLFormElement>("register-form"));
+  const next = view.kind === "registered" ? look(view.character.job_id, view.character.gender)
+    : door === "register" ? look(String(chosen.get("job_id")), String(chosen.get("gender")))
+    : door === "login" ? "job_1_m job_6_f job_4_m job_3_f" : cast;
+  if (front.hidden || !listedImages() || next === cast) return;
+  cast = next;
+  setBackdrop(front, "bg_park");
+  byId("cast").replaceChildren(...cast.split(" ").flatMap((icon) => art({ icon }) ?? []));
+}
+
 export function renderAccount(language: Language, presence: PresenceState): void {
   const status = byId("account-status");
   status.textContent = notice.map((key) => translate(language, key, t(language, "error.unknown"))).join(" ");
@@ -252,6 +270,7 @@ export function renderAccount(language: Language, presence: PresenceState): void
   if (presence.kind === "loaded") restriction.textContent = t(language, "login.restricted", { limit: presence.observation.login_limit });
   byId("register-form").hidden = door !== "register";
   renderForms(language);
+  renderFront();
   byId("retry").hidden = view.kind !== "stalled";
   byId("registered").hidden = view.kind !== "registered";
   byId("playing").hidden = view.kind !== "playing";
