@@ -232,7 +232,7 @@ test.describe("Battle screen", () => {
     // The brightness of the gap between the two cells at the lower edge, where only the ground is painted.
     const edge = async () => {
       const { x, y, width, height } = (await place.boundingBox())!;
-      const shot = await page.screenshot({ clip: { x: x + width / 2 - 1, y: y + height - 8, width: 2, height: 2 } });
+      const shot = await page.screenshot({ clip: { x: x + width / 2 - 1, y: Math.floor(y + height) - 9, width: 2, height: 2 } });
       return reader.evaluate(async (data) => {
         const image = new Image();
         image.src = `data:image/png;base64,${data}`;

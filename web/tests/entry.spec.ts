@@ -279,6 +279,7 @@ for (const [width, height] of [[360, 800], [1280, 800]] as const) for (const loc
       await stubNotice(page, enabled, [screenshot("s1", "one")]);
       await page.goto("/");
       await expect(page.locator("#online-list li")).toHaveCount(40);
+      await page.evaluate(() => (document.body.style.fontFamily = '"DejaVu Sans", Verdana')); // a device may have a much wider font than the one here
       for (const part of ["#welcome", "#show-register", "#login-form", "#login-form [type=submit]"]) await expect(page.locator(part)).toBeInViewport({ ratio: 1 });
       await expect(page.locator("#directory small")).toHaveCount(10);
     });

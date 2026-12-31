@@ -52,13 +52,16 @@
     --large: 5rem;
     --item: 2rem;
     --mark-size: 1rem;
+    --seat: 1.625rem; /* eight around a card table on a phone */
     --stage: 18dvh; /* enough of a place's background to know it */
+    --front: 4.25rem; /* leaves the introduction and the whole login form in sight */
     --crowd: 20rem; /* the players online, before their list scrolls */
     --page-width: 60rem;
     --play-width: 80rem;
 
     --panel-height: 17rem; /* the commands on a phone */
     --panel-battle: 13rem;
+    --around: 22.5rem; /* what a full battle leaves: the band, the newest line, a row of commands and the box */
     --fighter-width: 8.5rem;
     --fighter-least: 4.25rem; /* four abreast on the narrowest phone */
     --panel-width: 18rem; /* the commands beside the log */
@@ -82,6 +85,9 @@
     --chosen: inset 0 -0.1875rem var(--accent);
     --focus: 3px solid var(--accent);
     --focus-gap: 2px;
+    --pointed: 1px solid var(--ink-strong);
+    --aimed: 0.1875rem solid var(--accent);
+    --rim: drop-shadow(0 0 1px #ffffff); /* parts a dark figure from a dark place */
   }
 
   @media (width >= 64rem) {
@@ -90,6 +96,7 @@
       --medium: 4.5rem;
       --large: 6rem;
       --stage: 26dvh; /* a wide place would show only a strip */
+      --front: 8rem;
     }
   }
 }
@@ -270,7 +277,8 @@
     }
   }
 
-  button:enabled:active {
+  /* Names in a place keep their own dark ground, on which these words would vanish. */
+  button:enabled:active:not(.fighter, .figure > .who) {
     background: var(--line);
     color: var(--ground);
   }
@@ -279,6 +287,34 @@
     border-color: var(--accent);
     box-shadow: var(--chosen);
     color: var(--accent);
+  }
+
+  /* Who stands in a place is framed with their words, so that the place stays in sight behind them. */
+  button.who:has(> .art) {
+    position: relative;
+    background: none;
+    box-shadow: none;
+  }
+
+  button.who:has(> .art)::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+  }
+
+  button.who:has(> .art):active::after {
+    border: var(--pointed);
+  }
+
+  @media (hover: hover) {
+    button.who:has(> .art):hover::after {
+      border: var(--pointed);
+    }
+  }
+
+  button.who[aria-pressed="true"]:has(> .art)::after {
+    border: var(--aimed);
   }
 
   :is(button, input, select):disabled {
@@ -579,7 +615,7 @@
     min-width: 0;
     padding: var(--s1);
     border: var(--edge-soft);
-    background: var(--panel);
+    background: var(--ground);
   }
 
   .fighter:has(> .plate) {
@@ -606,7 +642,7 @@
     position: relative;
     z-index: 1;
     padding: 0 var(--s1);
-    background: var(--panel);
+    background: var(--ground);
   }
 
   /* The space stays the same before, without and after its image. */
@@ -644,6 +680,10 @@
     height: 100%;
     object-fit: contain;
     object-position: bottom;
+  }
+
+  .art:not(.mark) > img:not(.aura, .curse) {
+    filter: var(--rim);
   }
 
   /* Both lie on the picture's own space, so nothing around it moves. */
@@ -1151,8 +1191,9 @@
     background-color: var(--panel);
     display: grid;
     gap: var(--s1);
+    grid-auto-rows: max-content; /* a full side would else reach over the title */
     align-content: start;
-    max-height: 45dvh;
+    max-height: calc(var(--view, 100dvh) - var(--around));
   }
 
   .stage {
@@ -1200,6 +1241,30 @@
     height: 100%;
     object-fit: cover;
     object-position: 50% 80%;
+  }
+
+  /* The top page opens on the square where play begins. */
+  .front {
+    grid-column: 1 / -1;
+    margin-inline: calc(-1 * var(--s4));
+    justify-content: center;
+    --stage: var(--front);
+    min-height: var(--stage);
+    padding-block: var(--s1);
+    background: var(--panel);
+  }
+
+  .front .art {
+    --size: var(--medium);
+  }
+
+  .entry h2 {
+    margin-top: var(--s2);
+  }
+
+  /* So low a strip would else show the ground alone. */
+  .front > .backdrop {
+    object-position: 50% 55%;
   }
 
   .standing {
@@ -1469,6 +1534,10 @@
       flex: 1 0 100%;
     }
 
+    .fighters:has(.card) .fighter > .art {
+      --size: var(--seat);
+    }
+
     .menu-open > :is(.place, .talk) {
       display: none;
     }
@@ -1583,7 +1652,12 @@
     }
 
     .fighters {
-      grid-template-columns: repeat(auto-fill, minmax(var(--fighter-width), 1fr));
+      grid-template-columns: repeat(auto-fit, var(--fighter-width));
+    }
+
+    /* The foes, who come first, keep to the right even in a row of their own. */
+    .fighters:has(+ .fighters) {
+      justify-content: end;
     }
 
     .place:has(.fighter):has(.map) {
@@ -1635,6 +1709,11 @@
   /* In a battle everyone's HP and the newest line come before the rest of the commands. */
   @media (width < 48rem) and (height >= 32rem) {
     .play:has(.place .fighter) {
+      grid-template-rows: auto min-content minmax(var(--log-least), 1fr) minmax(0, var(--panel-battle)) auto;
+    }
+
+    /* At a card table every move stays in sight as well. */
+    .play:has(.place .card) {
       grid-template-rows: auto auto minmax(var(--log-least), 1fr) minmax(0, var(--panel-battle)) auto;
     }
   }

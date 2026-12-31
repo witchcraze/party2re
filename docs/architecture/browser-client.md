@@ -27,6 +27,8 @@ Every scene, battles included, uses the same five regions, in this document orde
 - The screen fills the visible height; the log and the choices scroll inside it. Where the
   height is short (an open keyboard, a phone on its side, enlarged text), the log, the
   command names and the box stay, and the place gives way to its title and 更新.
+- In a battle on a phone everyone's HP comes first: the place takes the height it needs and
+  leaves the newest line and a row of commands.
 - The menu in the band holds what is not play: the public pages, automatic
   refresh and access tokens. Logout and rescue stay among the commands, as in the original.
 - The original prints its newest line first, directly under its box. Here the box is at the
@@ -165,6 +167,12 @@ and version, and the version in an address lets the browser keep that image with
 It is a version of the image, not of the pack, so a changed picture costs one download. Without
 the list everything still shows, in its kind's usual size and checked on every load.
 
+A pack may be as dark as the page or as bright as its words, so nothing relies on its colours:
+every figure has a thin light rim, and whoever is aimed at is framed instead of filled, which
+leaves the place in sight behind them. The top page opens on the square where play begins, and
+the one being registered already stands there. It is only a view: without the list its space
+stays empty.
+
 Lists and records show the same pictures. An avatar replaces the picture where people meet: in a
 place, in battle and among the players online. Rankings, records and the casino show the job or
 costume instead, as the original does (`party2/legend.cgi:53`, `party2/lib/casino_highlow.cgi`
@@ -173,6 +181,7 @@ costume instead, as the original does (`party2/legend.cgi:53`, `party2/lib/casin
 | Kind | Below 64rem | From 64rem | Shape |
 | --- | --- | --- | --- |
 | Characters, jobs, small monsters | 40 | 48 | Square, feet on the lower edge |
+| People at a card table | 26 | 48 | Eight and the moves share a phone |
 | Medium monsters | 60 | 72 | Square, feet on the lower edge |
 | Large monsters and bosses | 80 | 96 | Square, feet on the lower edge |
 | Items, houses | 32 | 32 | Square, centred |
@@ -186,8 +195,8 @@ foes must stand side by side on a phone. Raster art is prepared at four times th
 size, and backgrounds about 1536 wide. These are production recommendations.
 The [pack contract](../assets/packs.md#image-files) enforces aspect ratios.
 In battle a few of each side share one row, players on the left and foes, who face them, on the
-right; larger sides take a row each. Effects overlay the existing box without moving neighbours. Battle ailments
-remain text, as in `party2/lib/_battle.cgi:429–440`.
+right; larger sides take a row each and keep to the same ends. Effects overlay the existing box
+without moving neighbours. Battle ailments remain text, as in `party2/lib/_battle.cgi:429–440`.
 
 ## Devices and accessibility
 

@@ -210,6 +210,8 @@ test("the image credits show how, by whom and under which terms every image was 
   await second.getByText("Full license text").click();
   await expect(second.locator("details p")).toHaveText(terms, { useInnerText: true });
   await expect(content.locator("img")).toHaveCount(0); // no image is asked for before its list is opened
+  expect(asked).not.toContain("/assets/images/mon_190"); // read only once they are opened
+  asked.length = 0;
   await second.getByText("Images in use (2)").click();
   await expect(second.locator("li")).toHaveText(["mon_190", "chr_012"]);
   await expect.poll(() => asked.sort()).toEqual(["/assets/images/chr_012", "/assets/images/mon_190"]);
