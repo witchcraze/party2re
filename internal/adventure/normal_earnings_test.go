@@ -24,12 +24,16 @@ func TestTryAggregateEarnings(t *testing.T) {
 	}
 }
 
-// Playing together pays 10% more for each member beyond the first; the original had no such bonus.
+// Playing together pays 10% more for each member beyond the first, up to 30%; the original had no such bonus.
 func TestCooperativeEarnings(t *testing.T) {
-	for size, want := range map[int]int{0: 100, 1: 100, 2: 110, 3: 120, 4: 130} {
-		got, err := scaleCooperativeEarnings(runhost.Earnings{EXP: 100, Gold: 100, Crystals: 1}, size)
-		if err != nil || got != (runhost.Earnings{EXP: want, Gold: want, Crystals: 1}) {
-			t.Errorf("%d members earn %+v, %v; want %d EXP and gold", size, got, err, want)
+	for _, tc := range []struct{ size, base, want int }{
+		{0, 100, 100}, {1, 100, 100}, {2, 100, 110}, {3, 100, 120}, {4, 100, 130},
+		{5, 100, 130}, // the bonus stops at 30%
+		{2, 15, 16},   // 16.5 rounds down
+	} {
+		got, err := scaleCooperativeEarnings(runhost.Earnings{EXP: tc.base, Gold: tc.base, Crystals: 1}, tc.size)
+		if err != nil || got != (runhost.Earnings{EXP: tc.want, Gold: tc.want, Crystals: 1}) {
+			t.Errorf("%d members earn %+v from %d, %v; want %d EXP and gold", tc.size, got, tc.base, err, tc.want)
 		}
 	}
 }

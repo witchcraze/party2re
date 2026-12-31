@@ -9,7 +9,9 @@ import (
 	"time"
 )
 
-// publishedBoard is one decoded snapshot, held until the next publication.
+// publishedBoard is one decoded snapshot, held in this process until the next publication.
+// It relies on one server process (#4837). A Valkey copy of the player list read slower than
+// MariaDB, because decoding the list costs more than fetching it.
 type publishedBoard struct {
 	data         any
 	total        int
