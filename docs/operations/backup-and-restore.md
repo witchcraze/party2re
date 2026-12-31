@@ -18,8 +18,6 @@ umask 077
 b="backup-$(date -u +%Y%m%dT%H%M%SZ)"
 mkdir "$b"
 cp compose.yaml "$b/"
-docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' \
-  "$(docker compose ps -q app)" > "$b/revision"
 docker compose ps -q | xargs docker inspect --format '{{ .Image }}' |
   xargs docker image inspect --format '{{ index .RepoDigests 0 }}' > "$b/images"
 
@@ -28,7 +26,7 @@ docker compose stop -t 60 app # ends requests and scheduled work before the stor
 docker compose stop -t 300 mariadb valkey
 docker compose run --rm -T --no-deps --entrypoint tar mariadb -C /var/lib/mysql -czf - . > "$b/mariadb.tar.gz"
 docker compose run --rm -T --no-deps --entrypoint tar valkey -C /data -czf - . > "$b/valkey.tar.gz"
-(cd "$b" && sha256sum compose.yaml revision images mariadb.tar.gz valkey.tar.gz > SHA256SUMS.tmp && mv SHA256SUMS.tmp SHA256SUMS)
+(cd "$b" && sha256sum compose.yaml images mariadb.tar.gz valkey.tar.gz > SHA256SUMS.tmp && mv SHA256SUMS.tmp SHA256SUMS)
 ```
 
 It does not contain `.env` or the directory `nginx` with its key; keep copies of them too.
@@ -60,11 +58,7 @@ where it is written: without it, Compose uses the original volumes.
    ```
 
 2. Use the backup's `compose.yaml`: MariaDB keeps the passwords of its volume. Set each
-   `image` to its line in `images`, and check out the migrations of that server:
-
-   ```sh
-   git -C party2re checkout --detach "$(cat backup-<time>/revision)"
-   ```
+   `image` to its line in `images`.
 
 3. Stop the old server. Then save its project name, which you need to return to it, and the account
    changes since the backup, which [you must repeat later](#what-a-restore-cannot-recover). `down`
@@ -85,12 +79,10 @@ where it is written: without it, Compose uses the original volumes.
    docker compose -p party2-restored run --rm -T --no-deps --entrypoint tar valkey -C /data -xzpf - < backup-<time>/valkey.tar.gz
    ```
 
-5. Start only the stores and compare the schema with the migrations. `diff` must print nothing:
+5. Start only the stores and see that Valkey has its keys:
 
    ```bash
    docker compose -p party2-restored up -d --wait mariadb valkey
-   diff <(docker compose -p party2-restored exec -T mariadb sh -c 'exec mariadb -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" -N "$MARIADB_DATABASE" -e "SELECT version FROM schema_migrations"' | sort) \
-     <(basename -s .sql party2re/migrations/*.sql | sort)
    docker compose -p party2-restored exec -T valkey valkey-cli dbsize
    ```
 
@@ -114,7 +106,7 @@ where it is written: without it, Compose uses the original volumes.
    If it prints nothing, a shell variable overrides `.env`: run `unset COMPOSE_PROJECT_NAME`,
    remove it where your shell sets it, and repeat the last line.
 
-To return to the original volumes, restore the previous `compose.yaml` and checkout, remove
+To return to the original volumes, restore the previous `compose.yaml`, remove
 the added line from `.env`, set `COMPOSE_PROJECT_NAME` again if you removed it from your shell,
 and switch the servers. Play since the restore is then lost:
 
@@ -130,7 +122,7 @@ docker compose -p "$(cat original-project)" up -d
   if the other store is newer. With a mismatched Valkey the server still starts and reports `200`, but
   ended sessions can work again, sleep ends early, once-only dungeons open again and
   waiting rooms and Casino games are lost or return.
-- **`sha256sum`, `diff` or a store's start fails.** Use an older backup.
+- **`sha256sum` or a store's start fails.** Use an older backup.
 
 ## What a restore cannot recover
 

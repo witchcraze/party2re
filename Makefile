@@ -44,7 +44,7 @@ run:
 	@docker compose run --rm -p 127.0.0.1:$(PORT):$(PORT) -e PARTY2_PORT=$(PORT) -e PARTY2_DB_DSN="party2:party2@tcp(mariadb:3306)/party2?parseTime=true" app go run ./cmd/party2
 
 db-migrate:
-	@./scripts/migrate.sh
+	@docker compose run --rm app go run ./scripts/migrate
 
 db-reset:
 	@./scripts/reset_db.sh

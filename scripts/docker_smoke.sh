@@ -14,7 +14,6 @@ export COMPOSE_FILE="${PARTY2_SMOKE_COMPOSE_FILE:-${ROOT_DIR}/compose.test.yaml}
 
 echo "==> [docker_smoke] Starting MariaDB and Valkey..."
 docker compose up -d --wait mariadb valkey
-"${ROOT_DIR}/scripts/migrate.sh"
 
 mariadb_cid=$(docker compose ps -q mariadb)
 if [ -z "$mariadb_cid" ]; then

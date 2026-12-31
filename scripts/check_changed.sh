@@ -21,7 +21,7 @@ printf '    %s\n' ${packages:-"(none)"}
 
 echo "==> [check-changed] Ensuring services are healthy and migrations are applied..."
 . "${ROOT_DIR}/scripts/test_services.sh"
-"${ROOT_DIR}/scripts/migrate.sh"
+PARTY2_DB_DSN="party2:party2@tcp(127.0.0.1:${TEST_DB_PORT})/party2" go run ./scripts/migrate
 
 # internal/architecture and internal/core read source across packages, which import data cannot reveal.
 timeout="${TEST_TIMEOUT-30m}"

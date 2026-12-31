@@ -4,12 +4,6 @@
 -- Every table names its collation, so that the result does not depend on the default of the
 -- server or the database. A table without a comment holds what its name says.
 
-CREATE TABLE IF NOT EXISTS schema_migrations (
-    version VARCHAR(255) NOT NULL,
-    applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (version)
-) COLLATE=utf8mb4_uca1400_ai_ci;
-
 -- Accounts
 
 -- The name to log in with is characters.name. The system row owns what no player does.
@@ -1180,5 +1174,3 @@ CREATE TABLE exile_sentences (
     PRIMARY KEY (character_id),
     CONSTRAINT fk_exile_sentence_character FOREIGN KEY (character_id) REFERENCES characters (id) ON DELETE CASCADE
 ) COLLATE=utf8mb4_uca1400_ai_ci;
-
-INSERT IGNORE INTO schema_migrations (version) VALUES ('001_baseline');

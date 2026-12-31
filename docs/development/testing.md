@@ -73,7 +73,7 @@ Changes are the difference from the merge base with the local `origin/main` ref,
 
 The full suite also runs when `origin/main`, the merge base or package data is unavailable. `internal/architecture` and `internal/core` run on every invocation because they read source across packages. A new test with that behavior belongs in `internal/architecture`; one placed elsewhere must be added to [`scripts/check_changed.sh`](../../scripts/check_changed.sh).
 
-The target always starts healthy services and applies migrations through `scripts/migrate.sh`, then uses the same connection settings as `make check`, so selected DB-backed tests run rather than skip. Because literal matching cannot see a test that computes a path without naming its directory or file, `make check-changed` does not replace CI's full suite.
+The target always starts healthy services and applies migrations, then uses the same connection settings as `make check`, so selected DB-backed tests run rather than skip. Because literal matching cannot see a test that computes a path without naming its directory or file, `make check-changed` does not replace CI's full suite.
 
 ---
 

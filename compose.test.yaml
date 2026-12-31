@@ -22,8 +22,6 @@ services:
       start_interval: 2s
     ports:
       - "127.0.0.1:${PARTY2_TEST_DB_PORT:-3307}:3306"
-    volumes:
-      - ./migrations:/docker-entrypoint-initdb.d:ro
     tmpfs:
       - /var/lib/mysql:size=4g
 

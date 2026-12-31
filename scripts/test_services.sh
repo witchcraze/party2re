@@ -13,4 +13,5 @@ if ! { command -v go >/dev/null 2>&1 && docker compose up -d --wait mariadb valk
     unset COMPOSE_FILE
     TEST_DB_PORT=3306
     TEST_VALKEY_PORT=6379
+    docker compose up -d --wait mariadb valkey
 fi

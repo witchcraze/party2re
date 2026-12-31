@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/valkey"
+	"github.com/witchcraze/party2re/migrations"
 )
 
 func main() {
@@ -51,6 +52,11 @@ func runWithConfig(ctx context.Context, cfg Config, logger logging.Logger) error
 	defer dbPingCancel()
 	if err := database.PingContext(dbPingCtx, db); err != nil {
 		return fmt.Errorf("database ping failed: %w", err)
+	}
+	if err := database.Migrate(ctx, cfg.DB, migrations.Files, func(version string) {
+		logger.Info(ctx, "database.migrating", slog.String("version", version))
+	}); err != nil {
+		return fmt.Errorf("database migration failed: %w", err)
 	}
 	logger.Info(ctx, "database.connected", slog.Int("max_open_conns", db.Stats().MaxOpenConnections))
 

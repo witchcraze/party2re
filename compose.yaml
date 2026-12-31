@@ -64,7 +64,6 @@ services:
       - "127.0.0.1:3306:3306"
     volumes:
       - mariadb-data:/var/lib/mysql
-      - ./migrations:/docker-entrypoint-initdb.d:ro
 
   valkey:
     image: valkey/valkey:9-alpine
