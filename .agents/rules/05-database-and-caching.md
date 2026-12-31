@@ -30,6 +30,7 @@ Rationale and examples: [`cross-domain-primitives.md`](../../docs/architecture/c
 ## 2. Migrations
 Until a migration tool is adopted, `scripts/migrate.sh` pipes each file whole to MariaDB:
 - MUST NOT use `-- +migrate Up/Down` annotations.
+- MUST NOT edit a file that is on `main`; add the next number. `001_baseline.sql` holds the whole schema and is rewritten only at a major version.
 - Each file MUST end with `INSERT IGNORE INTO schema_migrations (version) VALUES ('<file-name>');` (`migration_lint_test.go`).
 
 ## 3. Storage authority

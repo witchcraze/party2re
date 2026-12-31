@@ -185,8 +185,8 @@ func TestConfiguredDatabaseIsReachable(t *testing.T) {
 	}
 
 	var migration string
-	if err := db.QueryRow("SELECT version FROM schema_migrations WHERE version = '001_initial'").Scan(&migration); err != nil {
-		t.Fatalf("initial migration was not applied: %v", err)
+	if err := db.QueryRow("SELECT version FROM schema_migrations WHERE version = '001_baseline'").Scan(&migration); err != nil {
+		t.Fatalf("baseline was not applied: %v", err)
 	}
 }
 

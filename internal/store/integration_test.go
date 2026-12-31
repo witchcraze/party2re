@@ -5,8 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"os"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -295,7 +293,6 @@ func TestStoreBuildBuyAndTrade_Integration(t *testing.T) {
 	if err != nil || len(before.BarterSales) != 1 || before.BarterSales[0].WishItemDefinitionID != herb.DefinitionID {
 		t.Fatalf("saved barter: %+v, %v", before, err)
 	}
-	migrateBarterSale(t, f.db)
 	defs := f.catalog.Definitions()
 	for i := range defs {
 		switch defs[i].ID {
@@ -312,7 +309,7 @@ func TestStoreBuildBuyAndTrade_Integration(t *testing.T) {
 	svc = f.service()
 	after, err := svc.GetStore(ctx, barterSale.StoreID)
 	if err != nil || len(after.BarterSales) != 1 || after.BarterSales[0].WishItemName != "renamed herb" || after.BarterSales[0].ItemName != "renamed weapon" {
-		t.Fatalf("migrated barter: %+v, %v", after, err)
+		t.Fatalf("renamed barter: %+v, %v", after, err)
 	}
 	trades := make([]func() error, testutil.GetStressConfig().Workers)
 	for i := range trades {
@@ -360,58 +357,6 @@ func TestStoreBuildBuyAndTrade_Integration(t *testing.T) {
 	}
 	if calls := f.collection.Records(); len(calls) != 0 {
 		t.Fatalf("expected no collection calls on buyer purchase/barter, got %+v", calls)
-	}
-}
-
-func migrateBarterSale(t *testing.T, db *sql.DB) {
-	t.Helper()
-	// Recreate the pre-183 columns in this fixture's dedicated database.
-	if _, err := db.Exec(`ALTER TABLE store_sales DROP COLUMN wish_item_definition_id,
-		ADD item_name VARCHAR(64) NOT NULL DEFAULT 'old weapon',
-		ADD wish_item_name VARCHAR(64) NOT NULL DEFAULT 'unknown'`); err != nil {
-		t.Fatal(err)
-	}
-	data, err := os.ReadFile("../../migrations/183_store_sale_definitions.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	sql := strings.NewReplacer("DELIMITER //", "", "DELIMITER ;", "").Replace(string(data))
-	apply := func() error {
-		for stmt := range strings.SplitSeq(sql, "//") {
-			if _, err := db.Exec(stmt); err != nil {
-				return err
-			}
-		}
-		return nil
-	}
-	if _, err := db.Exec(`INSERT INTO store_sales (id, store_id, character_id, slot_number, item_definition_id,
-		quantity, sale_type, created_at)
-		VALUES ('by-name', 'other', 'seller', 1, 'weapon-01', 1, 'barter', NOW())`); err != nil {
-		t.Fatal(err)
-	}
-	if err := apply(); err == nil || !strings.Contains(err.Error(), "Unknown store barter wish") {
-		t.Fatalf("unknown wish: %v", err)
-	}
-	if _, err := db.Exec("UPDATE store_sales SET wish_item_name = '薬草' WHERE id = 'by-name'"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.Exec(`UPDATE store_sales SET wish_item_definition_id = 'invalid' WHERE wish_item_name = 'unknown'`); err != nil {
-		t.Fatal(err)
-	}
-	if err := apply(); err == nil || !strings.Contains(err.Error(), "Unknown store barter wish") {
-		t.Fatalf("invalid manual ID: %v", err)
-	}
-	if _, err := db.Exec(`UPDATE store_sales SET wish_item_definition_id = 'item-001' WHERE wish_item_name = 'unknown'`); err != nil {
-		t.Fatal(err)
-	}
-	for range 2 {
-		if err := apply(); err != nil {
-			t.Fatal(err)
-		}
-	}
-	var wish string
-	if err := db.QueryRow("SELECT wish_item_definition_id FROM store_sales WHERE id = 'by-name'").Scan(&wish); err != nil || wish != "item-001" {
-		t.Fatalf("name-based recovery: %q, %v", wish, err)
 	}
 }
 

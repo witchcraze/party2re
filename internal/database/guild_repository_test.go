@@ -4,9 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -745,94 +742,5 @@ func TestGuildNameExactCollation(t *testing.T) {
 				t.Fatalf("CreateGuild(%q) duplicate = %v, want ErrGuildNameTaken", tc.existing, err)
 			}
 		})
-	}
-}
-
-func TestGuildNameAndContestTitleCollationMigration(t *testing.T) {
-	source, err := os.ReadFile(filepath.Join("..", "..", "migrations", "188_guild_name_contest_title_exact_collation.sql"))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	db := CreateTestDatabase(t)
-	ctx := t.Context()
-	for _, query := range []string{
-		"CREATE TABLE schema_migrations (version VARCHAR(255) PRIMARY KEY)",
-		"CREATE TABLE guilds (id CHAR(32) NOT NULL PRIMARY KEY, name VARCHAR(64) NOT NULL UNIQUE, leader_character_id CHAR(32) NOT NULL, notice TEXT NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
-		"INSERT INTO guilds (id, name, leader_character_id, notice) VALUES ('g01', 'ぱん屋', 'c01', ''), ('g02', 'ABC', 'c02', '')",
-		"CREATE TABLE contest_entries (id CHAR(32) NOT NULL PRIMARY KEY, round INT NOT NULL, character_id CHAR(32) NOT NULL, character_name VARCHAR(64) NOT NULL, title VARCHAR(128) NOT NULL, photo_id CHAR(32) NOT NULL, UNIQUE KEY uq_contest_entries_round_char (round, character_id), UNIQUE KEY uq_contest_entries_round_title (round, title)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
-		"INSERT INTO contest_entries (id, round, character_id, character_name, title, photo_id) VALUES ('e01', 1, 'c01', 'A', 'ぱん屋', 'p01'), ('e02', 1, 'c02', 'B', 'ABC', 'p02')",
-	} {
-		if _, err := db.ExecContext(ctx, query); err != nil {
-			t.Fatalf("%s: %v", query, err)
-		}
-	}
-
-	for range 2 {
-		for _, stmt := range strings.Split(string(source), ";") {
-			if query := strings.TrimSpace(stmt); query != "" {
-				if _, err := db.ExecContext(ctx, query); err != nil {
-					t.Fatalf("apply migration 188: %v", err)
-				}
-			}
-		}
-	}
-
-	for _, wantCol := range []struct {
-		table   string
-		column  string
-		colType string
-	}{
-		{"guilds", "name", "varchar(64)"},
-		{"contest_entries", "title", "varchar(128)"},
-	} {
-		var colType, charset, collation, nullable string
-		if err := db.QueryRowContext(ctx, `
-			SELECT COLUMN_TYPE, CHARACTER_SET_NAME, COLLATION_NAME, IS_NULLABLE
-			FROM information_schema.COLUMNS
-			WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?
-		`, wantCol.table, wantCol.column).Scan(&colType, &charset, &collation, &nullable); err != nil {
-			t.Fatalf("inspect %s.%s: %v", wantCol.table, wantCol.column, err)
-		}
-		if colType != wantCol.colType || charset != "utf8mb4" || collation != "utf8mb4_nopad_bin" || nullable != "NO" {
-			t.Fatalf("%s.%s = (%s, %s, %s, nullable=%s), want (%s, utf8mb4, utf8mb4_nopad_bin, nullable=NO)",
-				wantCol.table, wantCol.column, colType, charset, collation, nullable, wantCol.colType)
-		}
-	}
-
-	var guildUniqueCount int
-	if err := db.QueryRowContext(ctx, `
-		SELECT COUNT(*) FROM information_schema.STATISTICS
-		WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'guilds' AND COLUMN_NAME = 'name' AND NON_UNIQUE = 0
-	`).Scan(&guildUniqueCount); err != nil || guildUniqueCount != 1 {
-		t.Fatalf("guilds.name unique index count = %d, %v; want 1", guildUniqueCount, err)
-	}
-
-	var contestUniqueCols int
-	if err := db.QueryRowContext(ctx, `
-		SELECT COUNT(*) FROM information_schema.STATISTICS
-		WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'contest_entries' AND INDEX_NAME = 'uq_contest_entries_round_title' AND NON_UNIQUE = 0
-	`).Scan(&contestUniqueCols); err != nil || contestUniqueCols != 2 {
-		t.Fatalf("uq_contest_entries_round_title unique column count = %d, %v; want 2", contestUniqueCols, err)
-	}
-
-	for id, want := range map[string]string{"g01": "ぱん屋", "g02": "ABC"} {
-		var got string
-		if err := db.QueryRowContext(ctx, `SELECT name FROM guilds WHERE id = ?`, id).Scan(&got); err != nil || got != want {
-			t.Fatalf("guild %s name = %q, %v; want %q", id, got, err, want)
-		}
-	}
-	for id, want := range map[string]string{"e01": "ぱん屋", "e02": "ABC"} {
-		var got string
-		if err := db.QueryRowContext(ctx, `SELECT title FROM contest_entries WHERE id = ?`, id).Scan(&got); err != nil || got != want {
-			t.Fatalf("contest_entry %s title = %q, %v; want %q", id, got, err, want)
-		}
-	}
-
-	var applied int
-	if err := db.QueryRowContext(ctx, `
-		SELECT COUNT(*) FROM schema_migrations WHERE version = '188_guild_name_contest_title_exact_collation'
-	`).Scan(&applied); err != nil || applied != 1 {
-		t.Fatalf("schema_migrations count = %d, %v; want 1", applied, err)
 	}
 }
