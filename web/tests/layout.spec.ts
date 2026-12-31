@@ -206,3 +206,17 @@ test("the box's button stands out once a command is ready, and says what cannot 
   await page.locator("#say-text").fill("＠いのる なに");
   expect(await fill()).toBe(idle);
 });
+
+test("a form's button for what cannot be undone stays readable under the pointer", async ({ page, isMobile }) => {
+  test.skip(isMobile, "a touch leaves no hover colour");
+  await play(page, town({ available_actions: [{ ...offer("home_phrase_forget", "ことばをわすれさせる", { words: { type: "string" } }, ["words"]), category: "home" }] }));
+  const forget = page.locator("#actions [type=submit]");
+  await forget.hover();
+  const hover = await page.evaluate(() => {
+    const probe = Object.assign(document.createElement("i"), { className: "probe" });
+    document.body.append(probe);
+    probe.style.backgroundColor = getComputedStyle(document.documentElement).getPropertyValue("--hover");
+    return getComputedStyle(probe).backgroundColor;
+  });
+  await expect(forget).toHaveCSS("background-color", hover); // the red text is checked against this ground
+});

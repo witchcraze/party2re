@@ -246,6 +246,10 @@
       background: var(--main-hover);
     }
 
+    button:where(.grave, .grave *):enabled:hover {
+      background: var(--hover);
+    }
+
     button:where(.ready):enabled:hover {
       background: var(--ink);
     }
