@@ -1333,8 +1333,7 @@ function renderScene(scene: Context["scene"]): void {
   const roster = view.roster?.(scene, language, context!.character);
   const dialogue = byId("scene-dialogue");
   dialogue.replaceChildren();
-  // Fighters stand where nobody has a line to say; the server's general words would only push them out of sight.
-  if (scene.dialogue && !roster) {
+  if (scene.dialogue) {
     if (scene.speaker) dialogue.append(playerText(scene.speaker.name), t(language, "mark.colon"));
     dialogue.append(playerText(scene.dialogue));
   }

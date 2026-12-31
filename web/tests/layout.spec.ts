@@ -237,6 +237,12 @@ test("a new battle line is added whole, so it is read out once", async ({ page }
   await expect(page.locator("#place-log")).toMatchAriaSnapshot(`- listitem: /${whole.replace(/[＠>@]/g, ".")}/`);
 });
 
+test("a place without words of its own keeps no empty line", async ({ page }) => {
+  await play(page, town({ scene: { location_id: "bank", kind: "facility", title: "銀行", dialogue: "", data: {} } }));
+  const taken = await page.locator("#scene-dialogue").evaluate((node) => { const s = getComputedStyle(node); return node.getBoundingClientRect().height + parseFloat(s.marginTop) + parseFloat(s.marginBottom); });
+  expect(taken).toBe(0);
+});
+
 test("a log line of today shows its time, an older one its date too", async ({ page }) => {
   const old = "2026-01-02T03:04:05Z";
   await play(page, town({ scene: { place_log: [spoken(0, {}), spoken(0, { occurred_at: old })] } }));

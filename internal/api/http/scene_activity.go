@@ -128,7 +128,7 @@ func (h *Handler) composeActivityScene(ctx context.Context, result playercontext
 	if _, named := activitySceneTitles[kind]; !named {
 		return true, fmt.Errorf("activity location %q has no scene", kind)
 	}
-	scene := SceneSnapshot{Kind: "activity", LocationID: kind, Title: activitySceneTitle(kind, data), Bgimg: activityBackground(kind, data), Dialogue: "現在の活動を確認してください。", Data: data, Support: SceneSupport{Observation: "details", Actions: []SceneActionSupport{}}, PlaceLog: []PlaceLogEntry{}, Members: []PlaceMember{}}
+	scene := SceneSnapshot{Kind: "activity", LocationID: kind, Title: activitySceneTitle(kind, data), Bgimg: activityBackground(kind, data), Data: data, Support: SceneSupport{Observation: "details", Actions: []SceneActionSupport{}}, PlaceLog: []PlaceLogEntry{}, Members: []PlaceMember{}}
 	if kind == "activity_conflict" {
 		scene.Kind = "activity_conflict"
 	}
