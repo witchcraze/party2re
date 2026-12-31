@@ -1,7 +1,7 @@
 # Deployment
 
 This document is for operators who run the published container image on a single
-host. Contributors use the [development environment](../development/development-environment.md) instead.
+host. Contributors use the [development page](../development/README.md) instead.
 
 ## Container image
 

@@ -99,7 +99,7 @@ READMEには方針と参照先のみを記載し、詳細な依存関係や配�
 
 ## 開発環境
 
-コントリビューションの手順は [`CONTRIBUTING.md`](CONTRIBUTING.md)、開発環境の構築例は [`docs/development/development-environment.md`](docs/development/development-environment.md) を参照してください。
+コントリビューションの手順は [`CONTRIBUTING.md`](CONTRIBUTING.md)、環境の作り方は [`docs/development/README.md`](docs/development/README.md) を参照してください。
 
 ## デプロイ
 
@@ -113,9 +113,8 @@ READMEには方針と参照先のみを記載し、詳細な依存関係や配�
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — コントリビューションの入口
 - [`docs/architecture.md`](docs/architecture.md) — 構造の理由と、失ってよい範囲
 - [`docs/style.md`](docs/style.md) — 文章と画面の決まり
-- [`docs/development/development-environment.md`](docs/development/development-environment.md) — 開発環境の構築例
+- [`docs/development/README.md`](docs/development/README.md) — 環境の作り方とテスト
 - [`docs/development/environment-variables.md`](docs/development/environment-variables.md) — 環境変数
-- [`docs/development/testing.md`](docs/development/testing.md) — テスト・整形・静的解析の実行方法
 
 ## 開発フェーズ
 
