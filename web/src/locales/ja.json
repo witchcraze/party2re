@@ -47,7 +47,7 @@
   "gender.f": "女",
   "register.open": "新規登録",
   "register.heading": "新規登録",
-  "register.nameHint": "8文字まで。空白と , ; \" ' & < > @ は使えません。",
+  "register.nameHint": "8文字まで。空白と , ; \" ' & < > @ ＠ は使えません。",
   "register.passwordHint": "15文字以上（プレイヤー名と同じものは不可）",
   "register.jobHint": "レベルを上げると、転職の神殿でほかの職業に変えられます。",
   "register.genderHint": "性別によって、就ける職業が一部違います。",

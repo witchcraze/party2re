@@ -449,6 +449,25 @@ test("what is missing is told before anything is sent, first field first", async
   expect(calls.filter((r) => r.method() !== "GET")).toEqual([]);
 });
 
+test("a new name over 8 characters is refused before anything is sent, and login leaves it to the server", async ({ page }) => {
+  const calls = await stubApi(page, { ...signedIn, "POST /sessions": { status: 401, json: { error: { code: "UNAUTHORIZED", message: "no" } } }, "POST /players": { status: 409, json: { error: { code: "NAME_TAKEN", message: "taken" } } } });
+  await page.goto("/");
+  await login(page, "あ".repeat(9), "");
+  await expect.poll(() => count(calls, "POST /sessions")).toBe(1);
+  await page.getByRole("button", { name: "Register" }).click();
+  const name = page.locator("#register-username");
+  await name.fill("😀".repeat(9));
+  await page.locator("#register-password").fill("correct horse battery");
+  await page.getByRole("button", { name: "@Register" }).click();
+  await expect(name).toHaveAccessibleDescription(/Player names are 1 to 8 characters/);
+  await expect(name).toBeFocused();
+  await expect(name).toHaveValue("😀".repeat(9));
+  expect(count(calls, "POST /players")).toBe(0);
+  await name.fill("か\u3099".repeat(8)); // eight once composed, as the server counts
+  await page.getByRole("button", { name: "@Register" }).click();
+  await expect.poll(() => count(calls, "POST /players")).toBe(1);
+});
+
 test("a form stays while its request runs and is not sent twice", async ({ page }) => {
   const calls = await stubApi(page, signedIn);
   let answer = (): void => {};

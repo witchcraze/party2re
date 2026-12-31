@@ -18,6 +18,7 @@ type View =
   | { kind: "stalled"; retry: () => Promise<void> }
   | { kind: "playing"; character: Character; context: Context };
 
+const maxNameLength = 8; // new_entry.cgi:114
 const maxMessageLength = 60; // login.cgi's $max_login_message, counted in code points
 
 /** The messages that are about one field, which stand beside it instead of above the form. */
@@ -157,10 +158,11 @@ async function register(form: HTMLFormElement): Promise<void> {
 /** What the page can tell is missing before anything is sent; the server judges the rest. */
 function missing(form: HTMLFormElement): string[] {
   const data = new FormData(form);
+  const username = String(data.get("username")).normalize("NFC"); // as the server counts it
   const { minLength } = form.elements.namedItem("password") as HTMLInputElement;
   const password = String(data.get("password"));
   return [
-    ...(data.get("username") ? [] : ["field.nameMissing"]),
+    ...(username === "" ? ["field.nameMissing"] : form.id === "register-form" && [...username].length > maxNameLength ? ["error.INVALID_NAME"] : []),
     ...(password === "" ? ["field.passwordMissing"] : [...password].length < minLength ? ["error.INVALID_PASSWORD"] : []),
     ...([...String(data.get("login_message") ?? "")].length > maxMessageLength ? ["login.messageTooLong"] : []),
   ];
