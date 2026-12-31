@@ -206,7 +206,7 @@ func TestGuildRepository_CustomizationMarkAndWallpaper(t *testing.T) {
 	})
 
 	// 1. Update Mark (3,000G fee)
-	updatedChar, err := guildRepo.UpdateMark(ctx, g.ID, "42", 3000, leaderChar.ID)
+	updatedChar, err := guildRepo.UpdateMark(ctx, g.ID, "mark_042", 3000, leaderChar.ID)
 	if err != nil {
 		t.Fatalf("UpdateMark failed: %v", err)
 	}
@@ -218,12 +218,12 @@ func TestGuildRepository_CustomizationMarkAndWallpaper(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetGuild failed: %v", err)
 	}
-	if fetchedGuild.Mark != "42" {
-		t.Errorf("expected guild mark %q, got %q", "42", fetchedGuild.Mark)
+	if fetchedGuild.Mark != "mark_042" {
+		t.Errorf("expected guild mark %q, got %q", "mark_042", fetchedGuild.Mark)
 	}
 
 	// 2. Update Wallpaper (6,000G fee)
-	updatedChar, err = guildRepo.UpdateWallpaper(ctx, g.ID, "stage0.gif", 6000, leaderChar.ID)
+	updatedChar, err = guildRepo.UpdateWallpaper(ctx, g.ID, "bg_stage0", 6000, leaderChar.ID)
 	if err != nil {
 		t.Fatalf("UpdateWallpaper failed: %v", err)
 	}
@@ -235,12 +235,12 @@ func TestGuildRepository_CustomizationMarkAndWallpaper(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetGuild failed: %v", err)
 	}
-	if fetchedGuild.Bgimg != "stage0.gif" {
-		t.Errorf("expected guild bgimg %q, got %q", "stage0.gif", fetchedGuild.Bgimg)
+	if fetchedGuild.Bgimg != "bg_stage0" {
+		t.Errorf("expected guild bgimg %q, got %q", "bg_stage0", fetchedGuild.Bgimg)
 	}
 
 	// 3. Insufficient funds test
-	_, err = guildRepo.UpdateMark(ctx, g.ID, "99", 3000, leaderChar.ID)
+	_, err = guildRepo.UpdateMark(ctx, g.ID, "mark_099", 3000, leaderChar.ID)
 	if !errors.Is(err, guild.ErrInsufficientFunds) {
 		t.Errorf("expected ErrInsufficientFunds, got %v", err)
 	}

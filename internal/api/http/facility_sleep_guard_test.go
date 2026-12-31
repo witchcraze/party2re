@@ -129,7 +129,7 @@ var facilitySleepGuardCases = []struct {
 	{"store_buy", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_buy","params":{"store_id":"store-1","sale_id":"sale-1"}}`},
 	{"store_trade", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_trade","params":{"store_id":"store-1","sale_id":"sale-1"}}`},
 	{"store_rename", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_rename","params":{"store_name":"新看板"}}`},
-	{"store_wallpaper", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_wallpaper","params":{"wallpaper":"farm"}}`},
+	{"store_wallpaper", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_wallpaper","params":{"wallpaper":"bg_farm"}}`},
 	{"store_interior_add", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_interior_add","params":{"furniture_id":"001"}}`},
 	{"store_interior_rename", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_interior_rename","params":{"interior_id":"int-1","name":"お気に入りの机"}}`},
 	{"store_interior_clean", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_interior_clean"}`},

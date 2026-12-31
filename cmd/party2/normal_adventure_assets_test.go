@@ -183,8 +183,8 @@ func TestNormalRunAssetMutationProduction(t *testing.T) {
 				}},
 				{"store-list", func() error { _, err := econ.store.ListGoldItem(ctx, actor.ID, "missing", 10); return err }},
 				{"store-buy-costume", func() error { _, err := econ.store.BuyCostumeItem(ctx, actor.ID, 44); return err }},
-				{"store-buy-home-wallpaper", func() error { _, err := econ.store.BuyHomeWallpaper(ctx, actor.ID, "goods"); return err }},
-				{"store-change-wallpaper", func() error { return econ.store.ChangeWallpaper(ctx, actor.ID, "goods") }},
+				{"store-buy-home-wallpaper", func() error { _, err := econ.store.BuyHomeWallpaper(ctx, actor.ID, "bg_goods"); return err }},
+				{"store-change-wallpaper", func() error { return econ.store.ChangeWallpaper(ctx, actor.ID, "bg_goods") }},
 				{"tavern-order", func() error { _, err := misc.tavern.OrderMeal(ctx, actor.ID, "tavern_water"); return err }},
 				{"tavern-reserve-delivery", func() error { _, err := misc.tavern.ReserveDelivery(ctx, actor.ID, "tavern_water"); return err }},
 				{"tavern-cancel-delivery", func() error { return misc.tavern.CancelDelivery(ctx, actor.ID) }},
@@ -207,8 +207,8 @@ func TestNormalRunAssetMutationProduction(t *testing.T) {
 					})
 				}},
 				{"guild-create", func() error { _, _, _, err := soc.guild.Create(ctx, actor.ID, "Guild_"+id.New()[:8]); return err }},
-				{"guild-mark", func() error { _, err := soc.guild.ChangeMark(ctx, "missing", actor.ID, "1"); return err }},
-				{"guild-wallpaper", func() error { _, err := soc.guild.ChangeWallpaper(ctx, "missing", actor.ID, "farm"); return err }},
+				{"guild-mark", func() error { _, err := soc.guild.ChangeMark(ctx, "missing", actor.ID, "mark_001"); return err }},
+				{"guild-wallpaper", func() error { _, err := soc.guild.ChangeWallpaper(ctx, "missing", actor.ID, "bg_farm"); return err }},
 				{"customskill", func() error {
 					_, err := combat.customSkill.SetCustomSkill(ctx, actor.ID, "Test", "", [3]string{"gem_atk_1"})
 					return err

@@ -44,7 +44,7 @@ func TestStoreRepositorySaveAndFind(t *testing.T) {
 		TownID:      "town1",
 		StoreName:   "テスト店舗",
 		HouseStyle:  "001",
-		Wallpaper:   "none",
+		Wallpaper:   "bg_none",
 		ExpiresAt:   expiresAt,
 		CreatedAt:   now,
 		UpdatedAt:   now,
@@ -168,7 +168,7 @@ func TestStoreRepositorySaveAndFind(t *testing.T) {
 	}
 
 	// Test UpdateHomeWallpaper
-	if err := storeRepo.UpdateHomeWallpaper(ctx, char.ID, "goods.gif"); err != nil {
+	if err := storeRepo.UpdateHomeWallpaper(ctx, char.ID, "bg_goods"); err != nil {
 		t.Fatalf("UpdateHomeWallpaper() error = %v", err)
 	}
 }
@@ -205,11 +205,11 @@ func TestStoreRepositoryListActiveStoresInTownReturnsOwnerNames(t *testing.T) {
 	missingCharID := "missing_" + id.New()[:16]
 
 	fixtures := []store.Store{
-		{ID: "st_" + firstOwner.ID, CharacterID: firstOwner.ID, TownID: townID, StoreName: "第一店舗", HouseStyle: "001", Wallpaper: "none", ExpiresAt: now.Add(time.Hour), CreatedAt: now, UpdatedAt: now},
-		{ID: "st_" + secondOwner.ID, CharacterID: secondOwner.ID, TownID: townID, StoreName: "第二店舗", HouseStyle: "002", Wallpaper: "none", ExpiresAt: now.Add(2 * time.Hour), CreatedAt: now.Add(time.Second), UpdatedAt: now},
-		{ID: "st_" + expiredOwner.ID, CharacterID: expiredOwner.ID, TownID: townID, StoreName: "期限切れ店", HouseStyle: "001", Wallpaper: "none", ExpiresAt: now.Add(-time.Second), CreatedAt: now, UpdatedAt: now},
-		{ID: "st_" + otherTownOwner.ID, CharacterID: otherTownOwner.ID, TownID: otherTownID, StoreName: "他町の店", HouseStyle: "001", Wallpaper: "none", ExpiresAt: now.Add(time.Hour), CreatedAt: now, UpdatedAt: now},
-		{ID: "st_" + missingCharID, CharacterID: missingCharID, TownID: townID, StoreName: "孤児店舗", HouseStyle: "001", Wallpaper: "none", ExpiresAt: now.Add(time.Hour), CreatedAt: now, UpdatedAt: now},
+		{ID: "st_" + firstOwner.ID, CharacterID: firstOwner.ID, TownID: townID, StoreName: "第一店舗", HouseStyle: "001", Wallpaper: "bg_none", ExpiresAt: now.Add(time.Hour), CreatedAt: now, UpdatedAt: now},
+		{ID: "st_" + secondOwner.ID, CharacterID: secondOwner.ID, TownID: townID, StoreName: "第二店舗", HouseStyle: "002", Wallpaper: "bg_none", ExpiresAt: now.Add(2 * time.Hour), CreatedAt: now.Add(time.Second), UpdatedAt: now},
+		{ID: "st_" + expiredOwner.ID, CharacterID: expiredOwner.ID, TownID: townID, StoreName: "期限切れ店", HouseStyle: "001", Wallpaper: "bg_none", ExpiresAt: now.Add(-time.Second), CreatedAt: now, UpdatedAt: now},
+		{ID: "st_" + otherTownOwner.ID, CharacterID: otherTownOwner.ID, TownID: otherTownID, StoreName: "他町の店", HouseStyle: "001", Wallpaper: "bg_none", ExpiresAt: now.Add(time.Hour), CreatedAt: now, UpdatedAt: now},
+		{ID: "st_" + missingCharID, CharacterID: missingCharID, TownID: townID, StoreName: "孤児店舗", HouseStyle: "001", Wallpaper: "bg_none", ExpiresAt: now.Add(time.Hour), CreatedAt: now, UpdatedAt: now},
 	}
 	t.Cleanup(func() {
 		cleanupCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -419,7 +419,7 @@ func TestStoreRepositoryExcludeSoftBannedOwners(t *testing.T) {
 		TownID:      townID,
 		StoreName:   activeStoreName,
 		HouseStyle:  "001",
-		Wallpaper:   "none",
+		Wallpaper:   "bg_none",
 		ExpiresAt:   now.Add(time.Hour),
 		CreatedAt:   now,
 		UpdatedAt:   now,
@@ -430,7 +430,7 @@ func TestStoreRepositoryExcludeSoftBannedOwners(t *testing.T) {
 		TownID:      townID,
 		StoreName:   bannedStoreName,
 		HouseStyle:  "002",
-		Wallpaper:   "none",
+		Wallpaper:   "bg_none",
 		ExpiresAt:   now.Add(time.Hour),
 		CreatedAt:   now.Add(time.Second),
 		UpdatedAt:   now,

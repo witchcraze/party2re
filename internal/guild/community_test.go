@@ -55,28 +55,24 @@ func (m *mockCharReader) FindByID(ctx context.Context, id string) (corecharacter
 func TestLookupWallpaperPrice(t *testing.T) {
 	tests := []struct {
 		input     string
-		wantFile  string
 		wantPrice int
 		wantErr   error
 	}{
-		{"farm", "farm.gif", 1000, nil},
-		{"farm.gif", "", 0, guild.ErrInvalidWallpaper},
-		{"none", "none.gif", 0, nil},
-		{"stage0", "stage0.gif", 6000, nil},
-		{" farm ", "", 0, guild.ErrInvalidWallpaper},
-		{"", "", 0, guild.ErrInvalidWallpaper},
-		{"unknown_stage", "", 0, guild.ErrInvalidWallpaper},
+		{"bg_farm", 1000, nil},
+		{"farm", 0, guild.ErrInvalidWallpaper},
+		{"bg_none", 0, nil},
+		{"bg_stage0", 6000, nil},
+		{" bg_farm ", 0, guild.ErrInvalidWallpaper},
+		{"", 0, guild.ErrInvalidWallpaper},
+		{"bg_unknown_stage", 0, guild.ErrInvalidWallpaper},
 	}
 
 	for _, tt := range tests {
-		gotFile, gotPrice, err := guild.LookupWallpaperPrice(tt.input)
+		gotPrice, err := guild.LookupWallpaperPrice(tt.input)
 		if !errors.Is(err, tt.wantErr) {
 			t.Errorf("LookupWallpaperPrice(%q) error = %v, want %v", tt.input, err, tt.wantErr)
 		}
 		if err == nil {
-			if gotFile != tt.wantFile {
-				t.Errorf("LookupWallpaperPrice(%q) file = %q, want %q", tt.input, gotFile, tt.wantFile)
-			}
 			if gotPrice != tt.wantPrice {
 				t.Errorf("LookupWallpaperPrice(%q) price = %d, want %d", tt.input, gotPrice, tt.wantPrice)
 			}
@@ -828,12 +824,12 @@ func TestService_Customization_MarkAndWallpaper(t *testing.T) {
 		}
 
 		svc, _ := guild.NewService(repo, socialtest.Guild(), guild.WithTransactionProvider(txtest.Passthrough{}))
-		char, err := svc.ChangeMark(ctx, guildID, leaderID, "42")
+		char, err := svc.ChangeMark(ctx, guildID, leaderID, "mark_042")
 		if err != nil {
 			t.Fatalf("ChangeMark error: %v", err)
 		}
-		if markUpdated != "42" {
-			t.Errorf("expected mark %q, got %q", "42", markUpdated)
+		if markUpdated != "mark_042" {
+			t.Errorf("expected mark %q, got %q", "mark_042", markUpdated)
 		}
 		if feePaid != guild.MarkChangeFee {
 			t.Errorf("expected fee %d, got %d", guild.MarkChangeFee, feePaid)
@@ -860,12 +856,12 @@ func TestService_Customization_MarkAndWallpaper(t *testing.T) {
 		}
 
 		svc, _ := guild.NewService(repo, socialtest.Guild(), guild.WithTransactionProvider(txtest.Passthrough{}))
-		char, err := svc.ChangeWallpaper(ctx, guildID, leaderID, "stage0")
+		char, err := svc.ChangeWallpaper(ctx, guildID, leaderID, "bg_stage0")
 		if err != nil {
 			t.Fatalf("ChangeWallpaper error: %v", err)
 		}
-		if bgimgUpdated != "stage0.gif" {
-			t.Errorf("expected bgimg %q, got %q", "stage0.gif", bgimgUpdated)
+		if bgimgUpdated != "bg_stage0" {
+			t.Errorf("expected bgimg %q, got %q", "bg_stage0", bgimgUpdated)
 		}
 		if feePaid != 6000 {
 			t.Errorf("expected fee 6000, got %d", feePaid)
@@ -890,7 +886,7 @@ func TestService_Customization_MarkAndWallpaper(t *testing.T) {
 			},
 		}
 		svc, _ := guild.NewService(repo, socialtest.Guild(), guild.WithTransactionProvider(txtest.Passthrough{}))
-		_, err := svc.ChangeMark(ctx, guildID, leaderID, "42")
+		_, err := svc.ChangeMark(ctx, guildID, leaderID, "mark_042")
 		if !errors.Is(err, guild.ErrCharacterNotFound) {
 			t.Errorf("expected ErrCharacterNotFound, got %v", err)
 		}
@@ -903,7 +899,7 @@ func TestService_Customization_MarkAndWallpaper(t *testing.T) {
 			},
 		}
 		svc, _ := guild.NewService(repo, socialtest.Guild(), guild.WithTransactionProvider(txtest.Passthrough{}))
-		_, err := svc.ChangeWallpaper(ctx, guildID, leaderID, "stage0")
+		_, err := svc.ChangeWallpaper(ctx, guildID, leaderID, "bg_stage0")
 		if !errors.Is(err, guild.ErrCharacterNotFound) {
 			t.Errorf("expected ErrCharacterNotFound, got %v", err)
 		}

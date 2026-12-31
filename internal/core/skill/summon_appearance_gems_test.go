@@ -94,7 +94,7 @@ func TestSummonGemRejectsNewUnsupportedTargetAtomically(t *testing.T) {
 		a.ID, a.EncounterIdentity = "species-"+strconv.Itoa(i), "species-"+strconv.Itoa(i)
 		c.EnemyPool = append(c.EnemyPool, a)
 	}
-	c.EnemyPool[3].Icon = "assets/images/placeholders/battle/forms.svg#job-69-m"
+	c.EnemyPool[3].Icon = "job_69_m"
 	c.AppearancePositions = []int{0, 0, 3, 2, 1}
 	c.RequesterLevel = nil
 	d.RegisterSummonAppearanceGems(&c)

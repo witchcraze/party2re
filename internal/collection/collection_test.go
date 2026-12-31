@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/collection"
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
@@ -966,7 +967,7 @@ func TestCollectionService_RecordMonsterDefeat_CalculatesStrongAndDerivesIcon(t 
 	if !ok {
 		t.Fatalf("entry not found under canonical species ID %q", record.SpeciesID)
 	}
-	if entry.Icon != "assets/images/placeholders/character/character-default.svg" {
+	if entry.Icon != corebattle.MonsterAppearance(record.SpeciesID) {
 		t.Errorf("expected a native icon, got %q", entry.Icon)
 	}
 	expectedStrong := collection.CalculateStrong(50, 10, 20, 15, 18)

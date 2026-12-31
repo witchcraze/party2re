@@ -37,7 +37,7 @@ func TestGodGuildDecoration_MatchPromotion(t *testing.T) {
 				}
 			}
 			detail, err := f.guilds.Get(f.ctx, f.g.ID)
-			if err != nil || len(detail.Decorations) != 8+tc.gold || detail.Guild.Bgimg != "god.gif" {
+			if err != nil || len(detail.Decorations) != 8+tc.gold || detail.Guild.Bgimg != "bg_god" {
 				t.Fatalf("wish promoted early or did not decorate: %+v, %v", detail, err)
 			}
 			gvgRepo, err := database.NewGvGRepository(f.db)
@@ -78,7 +78,7 @@ func TestGodGuildDecoration_ConcurrentWishAndMatch(t *testing.T) {
 					t.Fatalf("concurrent wish=%v match=%v", wishErr, matchErr)
 				}
 				detail, err := f.guilds.Get(f.ctx, f.g.ID)
-				if err != nil || detail.Guild.Bgimg != "god.gif" {
+				if err != nil || detail.Guild.Bgimg != "bg_god" {
 					t.Fatalf("read after wish and match: %+v, %v", detail, err)
 				}
 				gold, orders := 0, 0
@@ -177,14 +177,14 @@ func TestGodGuildDecoration_PersistenceAndMembership(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if detail.Guild.Bgimg != "god.gif" || len(detail.Decorations) != 2 {
+	if detail.Guild.Bgimg != "bg_god" || len(detail.Decorations) != 2 {
 		t.Fatalf("expected background and two medals, got %+v", detail)
 	}
 	if detail.Decorations[0].ID == detail.Decorations[1].ID {
 		t.Fatal("repeated wishes must append separate medals")
 	}
 	for _, d := range detail.Decorations {
-		if d.Kind != guild.GoldMedal || d.Icon != "assets/images/placeholders/guild/gold-medal.svg" || d.Ordinal != 0 || d.CreatedAt.IsZero() {
+		if d.Kind != guild.GoldMedal || d.Icon != "medal_gold_medal" || d.Ordinal != 0 || d.CreatedAt.IsZero() {
 			t.Fatalf("unexpected decoration: %+v", d)
 		}
 	}

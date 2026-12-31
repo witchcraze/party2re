@@ -105,7 +105,7 @@ in [`package_boundary_lint_test.go`](../../internal/architecture/package_boundar
 Two cross-feature contracts live here:
 
 - **Validation (`internal/validation`)**: The Gateway normalizes and checks every string parameter before decoding; services choose each field's profile at their boundary ([security rule §6](../../.agents/rules/06-security.md#6-text-input-validation)).
-- **Wallpaper catalog (`internal/wallpaper`)**: Shared legacy wallpaper prices that Guild and Store both charge from; each feature keeps its own stored form.
+- **Wallpaper catalog (`internal/wallpaper`)**: The wallpapers and prices that Guild, Store and Oracle offer.
 
 ---
 

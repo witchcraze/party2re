@@ -8,7 +8,7 @@ import (
 )
 
 // Source-backed stat requirements, ordered by requester level <40, <70, >=70.
-// Forms are native ordinal identities; legacy art and proper names are unused.
+// Forms are native ordinal identities; proper names are unused.
 var callingStats = map[int][3][5]float64{
 	59: {{70, 120, 50, 30, 120}, {180, 80, 80, 50, 200}, {5, 10, 10, 950, 950}},
 	60: {{160, 70, 180, 100, 70}, {250, 50, 300, 200, 100}, {400, 30, 400, 300, 100}},
@@ -91,6 +91,7 @@ func (s *LifetimeState) summonCalling(c *RosterContext, job int, rng random.Gene
 		}
 		p.Stats = callingStats[87][p.Form]
 	}
+	p.Icon = callingAppearances[job][p.Form]
 	r, err := s.AddHelper(c, p, rng)
 	if err == nil {
 		s.Narrate(Narration{Kind: NarrateHelperJoined, Target: r.HelperID})
@@ -99,19 +100,22 @@ func (s *LifetimeState) summonCalling(c *RosterContext, job int, rng random.Gene
 }
 
 func toolHelper(id string) (HelperPayload, bool) {
-	p := HelperPayload{Identity: "dummy", Name: "援護人形"}
+	p := HelperPayload{Identity: "dummy", Name: "援護人形", Icon: dummyAppearances[0]}
 	switch id {
 	case "tool-72":
 		p.Stats = [5]float64{150, 999, 400, 50, 150}
 	case "tool-73":
 		p.Form = 1
+		p.Icon = dummyAppearances[1]
 		p.Stats = [5]float64{120, 300, 700, 900, 100}
 	case "tool-74":
 		p.Form = 2
+		p.Icon = dummyAppearances[2]
 		p.Stats = [5]float64{300, 100, 999, 200, 100}
 	case "tool-216":
 		p.Identity = "guardian"
 		p.Name = "守護柱"
+		p.Icon = pillarAppearance
 		p.Stats = [5]float64{350, 10, 5, 550, 10}
 	case "extension-244":
 		p.Identity = "snow"
@@ -164,14 +168,14 @@ func (s *LifetimeState) duplicateHelper(c *RosterContext, rng random.Generator) 
 	if source != nil {
 		saved := *source
 		var err error
-		r, err = s.AddHelper(c, HelperPayload{Identity: identity, Name: "援護者", Form: saved.SummonForm, Stats: [5]float64{float64(saved.MaxHP), float64(saved.MaxMP), float64(saved.Attack), float64(saved.Defense), float64(saved.Agility)}}, rng)
+		r, err = s.AddHelper(c, HelperPayload{Identity: identity, Name: "援護者", Icon: saved.Icon, Form: saved.SummonForm, Stats: [5]float64{float64(saved.MaxHP), float64(saved.MaxMP), float64(saved.Attack), float64(saved.Defense), float64(saved.Agility)}}, rng)
 		if err != nil {
 			return r, err
 		}
 		a := s.actor(r.HelperID)
 		a.HP, a.MP = min(saved.HP, a.MaxHP), min(saved.MP, a.MaxMP)
 		a.BaseStats, a.Temporary = saved.BaseStats, saved.Temporary
-		a.Icon, a.SpeciesID = saved.Icon, saved.SpeciesID
+		a.SpeciesID = saved.SpeciesID
 		s.Narrate(Narration{Kind: NarrateMultiplied, Actor: saved.ID, Target: a.ID})
 	}
 	effects, err := s.ApplyPartyHealing(&c.EffectContext, float64(count*100), CategoryUntyped, rng)
@@ -183,7 +187,7 @@ func (s *LifetimeState) smallHelpers(c *RosterContext, helperID string, rng rand
 	a := *s.actor(helperID)
 	r := RosterResult{}
 	for form := 0; form < 3; form++ {
-		p := HelperPayload{Identity: "small-" + strconv.Itoa(form), Name: "小さな援護者", Form: form, Stats: [5]float64{float64(a.MaxHP) * .1, float64(a.MaxMP) * .1, float64(a.BaseStats.Attack) * .1, float64(a.BaseStats.Defense) * .1, float64(a.BaseStats.Agility) * .1}}
+		p := HelperPayload{Identity: "small-" + strconv.Itoa(form), Name: "小さな援護者", Icon: callingAppearances[69][form], Form: form, Stats: [5]float64{float64(a.MaxHP) * .1, float64(a.MaxMP) * .1, float64(a.BaseStats.Attack) * .1, float64(a.BaseStats.Defense) * .1, float64(a.BaseStats.Agility) * .1}}
 		child, err := s.AddHelper(c, p, rng)
 		if err != nil {
 			return r, err
@@ -210,7 +214,7 @@ func (s *LifetimeState) growHelper(c *RosterContext, id string, chance float64, 
 	a.HP, a.MaxHP, a.MP, a.MaxMP = v[0], v[0], v[1], v[1]
 	a.Attack, a.Defense, a.Agility = v[2], v[3], v[4]
 	a.BaseStats = BattleBaseStats{v[2], v[3], v[4]}
-	a.Icon = "assets/images/placeholders/battle/helpers.svg#" + callingIdentity(87) + "-" + strconv.Itoa(a.SummonForm)
+	a.Icon = callingAppearances[87][a.SummonForm]
 	a.Hit, a.TeamID, a.Temporary = 95, s.actor(c.ActorID).TeamID, ""
 	a.ExperienceReward, a.GoldReward = *c.RequesterLevel/2, *c.RequesterLevel/4
 	// Growth preserves tension, abnormal state, jobs and extended effects.
@@ -238,11 +242,11 @@ func (s *LifetimeState) mergeHelper(c *RosterContext, helperID string, job int) 
 		*right[i] = min(sum, 999)
 	}
 	s.Narrate(Narration{Kind: NarrateMerged, Actor: a.ID, Target: h.ID})
-	a.Icon = nativeFormIcon("job-"+strconv.Itoa(job)+"-mix", "")
+	a.Icon = jobForm(job, c.RequesterGender, "mix")
 	if h.NPC || h.RosterIdentity != "" {
 		s.dismissHelper(c, helperID)
 	} else {
-		h.Icon = nativeFormIcon("job-0", "")
+		h.Icon = mergedAppearance
 	}
 	return RosterResult{Applied: true, HelperID: helperID}
 }

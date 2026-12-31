@@ -731,7 +731,7 @@ func TestStoreSingleCharWalletRollback_Integration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := svc.BuyHomeWallpaper(ctx, char.ID, "goods"); !errors.Is(err, sentinel) {
+		if _, err := svc.BuyHomeWallpaper(ctx, char.ID, "bg_goods"); !errors.Is(err, sentinel) {
 			t.Fatalf("BuyHomeWallpaper err = %v, want %v", err, sentinel)
 		}
 		got, err := f.chars.FindByID(ctx, char.ID)
@@ -757,7 +757,7 @@ func TestStoreSingleCharWalletRollback_Integration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := svc.ChangeWallpaper(ctx, char.ID, "casino"); !errors.Is(err, sentinel) {
+		if err := svc.ChangeWallpaper(ctx, char.ID, "bg_casino"); !errors.Is(err, sentinel) {
 			t.Fatalf("ChangeWallpaper err = %v, want %v", err, sentinel)
 		}
 		got, err := f.chars.FindByID(ctx, char.ID)

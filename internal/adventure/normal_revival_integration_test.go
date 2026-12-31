@@ -23,7 +23,7 @@ func runActorByID(r *adventure.NormalRun, id string) *corebattle.LifetimeActor {
 }
 
 func TestNormalRunFallenSelfRevivalAndReceiptIntegration(t *testing.T) {
-	const job66Icon = "assets/images/placeholders/battle/forms.svg#job-66-"
+	const job66Icon = "job_66_m"
 	for _, tc := range []struct {
 		name               string
 		namedHP, iconHP    int

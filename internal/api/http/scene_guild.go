@@ -39,22 +39,22 @@ type GuildAffiliation struct {
 	Title string      `json:"title"`
 }
 
-// WallpaperChoice is one ＠かべがみ choice of a guild or store.
-type WallpaperChoice struct {
-	Wallpaper string `json:"wallpaper"`
-	Price     int    `json:"price"`
+// GuildMarkChoice is one ＠まーく choice: its asset ID and the number typed for it.
+type GuildMarkChoice struct {
+	Mark string `json:"mark"`
+	Name string `json:"name"`
 }
 
 // GuildAssociationSceneData is the guild association (join_guild.cgi): a page of
 // guilds, the selected guild's roster, and the mark and wallpaper choices.
 type GuildAssociationSceneData struct {
-	Parent      string            `json:"parent"`
-	Affiliation *GuildAffiliation `json:"affiliation"`
-	Guilds      []guild.Guild     `json:"guilds"`
-	Page        ScenePage         `json:"page"`
-	Selected    *GuildView        `json:"selected,omitempty"`
-	Marks       []string          `json:"marks"`
-	Wallpapers  []WallpaperChoice `json:"wallpapers"`
+	Parent      string             `json:"parent"`
+	Affiliation *GuildAffiliation  `json:"affiliation"`
+	Guilds      []guild.Guild      `json:"guilds"`
+	Page        ScenePage          `json:"page"`
+	Selected    *GuildView         `json:"selected,omitempty"`
+	Marks       []GuildMarkChoice  `json:"marks"`
+	Wallpapers  []wallpaper.Choice `json:"wallpapers"`
 
 	status guild.Status
 }
@@ -78,16 +78,11 @@ var guildColorSamples = []HomeColorSample{
 	{"アクア", "#33CCFF"}, {"ブルー", "#3333FF"}, {"パープル", "#CC66FF"}, {"グレイ", "#CCCCCC"}, {"ホワイト", "#FFFFFF"},
 }
 
-// wallpaperChoices lists the ＠かべがみ catalog cheapest first by the base names the
-// guild and store commands take, as legacy does (join_guild.cgi:103–106, store.cgi:598–617).
-var wallpaperChoices = func() []WallpaperChoice {
-	out := make([]WallpaperChoice, 0, len(wallpaper.Prices))
-	for name, price := range wallpaper.Prices {
-		out = append(out, WallpaperChoice{Wallpaper: name, Price: price})
+var guildMarkChoices = func() []GuildMarkChoice {
+	out := make([]GuildMarkChoice, len(guild.Marks))
+	for i, id := range guild.Marks {
+		out[i] = GuildMarkChoice{id, guild.MarkName(id)}
 	}
-	slices.SortFunc(out, func(a, b WallpaperChoice) int {
-		return cmp.Or(cmp.Compare(a.Price, b.Price), strings.Compare(a.Wallpaper, b.Wallpaper))
-	})
 	return out
 }()
 
@@ -129,7 +124,7 @@ func (h *Handler) guildAssociationSceneData(ctx context.Context, r playercontext
 	}
 	limit := cmp.Or(n.Limit, 20)
 	data := GuildAssociationSceneData{Parent: "town", Affiliation: affiliation, Guilds: []guild.Guild{},
-		Page: ScenePage{Mode: "offset", Offset: n.Offset, Limit: limit}, Marks: guild.Marks, Wallpapers: wallpaperChoices, status: status}
+		Page: ScenePage{Mode: "offset", Offset: n.Offset, Limit: limit}, Marks: guildMarkChoices, Wallpapers: wallpaper.Choices, status: status}
 	if status.Selected != nil {
 		view := toGuildView(*status.Selected)
 		data.Selected = &view
@@ -280,7 +275,7 @@ var (
 				p.hide = append(p.hide, "guild_assign")
 			}
 			for _, decoration := range d.View.Decorations {
-				p.members = append(p.members, PlaceMember{Kind: "npc", Name: decorationCaption(decoration), Color: npcColor, IconURL: decoration.Icon})
+				p.members = append(p.members, PlaceMember{Kind: "npc", Name: decorationCaption(decoration), Color: npcColor})
 			}
 			return p
 		},

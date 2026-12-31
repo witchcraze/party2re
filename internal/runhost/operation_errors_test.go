@@ -32,7 +32,7 @@ func TestDiscoverOperationsPropagatesNilPortErrors(t *testing.T) {
 			BaseGuard:       &corebattle.BaseGuardContext{DamageContext: *ctx.Callback.Damage},
 			BasicMagic:      &corebattle.BasicMagicContext{DamageContext: *ctx.Callback.Damage},
 			ProtectiveMagic: &corebattle.ProtectiveMagicContext{DamageContext: *ctx.Callback.Damage},
-			Transformations: &corebattle.TransformationContext{RequesterGender: "m"},
+			Transformations: &corebattle.TransformationContext{EffectContext: corebattle.EffectContext{RequesterGender: "m"}},
 			Revival:         &corebattle.RevivalContext{},
 		}, 2)
 		ctx.Definitions = defs

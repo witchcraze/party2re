@@ -631,18 +631,18 @@ func TestOracleService_BuyHomeWallpaper(t *testing.T) {
 	}
 
 	// Valid wallpaper: "goods" (2500 G)
-	res, err := svc.BuyHomeWallpaper(ctx, "char-1", "goods")
+	res, err := svc.BuyHomeWallpaper(ctx, "char-1", "bg_goods")
 	if err != nil {
 		t.Fatalf("BuyHomeWallpaper failed: %v", err)
 	}
 
-	if res.Wallpaper != "goods.gif" {
-		t.Errorf("expected goods.gif, got %s", res.Wallpaper)
+	if res.Wallpaper != "bg_goods" {
+		t.Errorf("expected bg_goods, got %s", res.Wallpaper)
 	}
 
 	// Check wallpaper updated in repo
-	if wallpaperRepo.wallpapers["char-1"] != "goods.gif" {
-		t.Errorf("expected home wallpaper goods.gif, got %s", wallpaperRepo.wallpapers["char-1"])
+	if wallpaperRepo.wallpapers["char-1"] != "bg_goods" {
+		t.Errorf("expected home wallpaper bg_goods, got %s", wallpaperRepo.wallpapers["char-1"])
 	}
 
 	// Check money deducted (5000 - 2500 = 2500)
@@ -652,7 +652,7 @@ func TestOracleService_BuyHomeWallpaper(t *testing.T) {
 	}
 
 	// Insufficient funds for expensive wallpaper: "stage20" (50,000 G)
-	_, err = svc.BuyHomeWallpaper(ctx, "char-1", "stage20")
+	_, err = svc.BuyHomeWallpaper(ctx, "char-1", "bg_stage20")
 	if !errors.Is(err, store.ErrInsufficientFunds) {
 		t.Errorf("expected ErrInsufficientFunds, got: %v", err)
 	}
@@ -864,12 +864,12 @@ func TestOracleService_BuyHomeWallpaper_RestoredChoices(t *testing.T) {
 		key       string
 		wantPrice int
 	}{
-		{"stage26_3", 10000},
-		{"stage26_4", 10000},
-		{"map1", 3000},
-		{"map2", 4500},
-		{"map3", 5000},
-		{"map14", 10000},
+		{"bg_stage26_3", 10000},
+		{"bg_stage26_4", 10000},
+		{"bg_map1", 3000},
+		{"bg_map2", 4500},
+		{"bg_map3", 5000},
+		{"bg_map14", 10000},
 	}
 
 	for _, tc := range cases {
@@ -903,12 +903,11 @@ func TestOracleService_BuyHomeWallpaper_RestoredChoices(t *testing.T) {
 			if err != nil {
 				t.Fatalf("BuyHomeWallpaper(%s) failed: %v", tc.key, err)
 			}
-			expectedFile := tc.key + ".gif"
-			if res.Wallpaper != expectedFile {
-				t.Errorf("expected %s, got %s", expectedFile, res.Wallpaper)
+			if res.Wallpaper != tc.key {
+				t.Errorf("expected %s, got %s", tc.key, res.Wallpaper)
 			}
-			if wallpaperRepo.wallpapers["char-1"] != expectedFile {
-				t.Errorf("expected home wallpaper %s, got %s", expectedFile, wallpaperRepo.wallpapers["char-1"])
+			if wallpaperRepo.wallpapers["char-1"] != tc.key {
+				t.Errorf("expected home wallpaper %s, got %s", tc.key, wallpaperRepo.wallpapers["char-1"])
 			}
 			char, _ = charRepo.FindByID(ctx, "char-1")
 			if char.Money != 1000 {
@@ -926,7 +925,7 @@ func TestOracleService_BuyHomeWallpaper_RestoredChoices(t *testing.T) {
 			if char.Money != tc.wantPrice-1 {
 				t.Errorf("money should be unchanged, got %d", char.Money)
 			}
-			if wallpaperRepo.wallpapers["char-1"] != expectedFile {
+			if wallpaperRepo.wallpapers["char-1"] != tc.key {
 				t.Errorf("home wallpaper should be unchanged, got %s", wallpaperRepo.wallpapers["char-1"])
 			}
 		})
@@ -957,7 +956,7 @@ func TestOracleService_BuyHomeWallpaper_RestoredChoices(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		for _, name := range []string{"invalid_key", "farm.gif", " farm "} {
+		for _, name := range []string{"bg_invalid", "farm", " bg_farm "} {
 			if _, err := svc.BuyHomeWallpaper(ctx, "char-1", name); !errors.Is(err, store.ErrInvalidWallpaper) {
 				t.Errorf("%q: expected ErrInvalidWallpaper, got: %v", name, err)
 			}
@@ -1029,12 +1028,12 @@ func TestOracleService_ExactBalance(t *testing.T) {
 	c = charRepo.chars["hero"]
 	c.Money = 2499
 	charRepo.chars["hero"] = c
-	if _, err := svc.BuyHomeWallpaper(ctx, "hero", "goods"); !errors.Is(err, store.ErrInsufficientFunds) {
+	if _, err := svc.BuyHomeWallpaper(ctx, "hero", "bg_goods"); !errors.Is(err, store.ErrInsufficientFunds) {
 		t.Fatalf("overdraft BuyHomeWallpaper = %v, want ErrInsufficientFunds", err)
 	}
 	c.Money = 2500
 	charRepo.chars["hero"] = c
-	if _, err := svc.BuyHomeWallpaper(ctx, "hero", "goods"); err != nil {
+	if _, err := svc.BuyHomeWallpaper(ctx, "hero", "bg_goods"); err != nil {
 		t.Fatalf("exact-balance BuyHomeWallpaper failed: %v", err)
 	}
 	if charRepo.chars["hero"].Money != 0 {

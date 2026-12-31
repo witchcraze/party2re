@@ -171,7 +171,7 @@ func (f *guildFixture) DecayGuildPoints(context.Context, float64) (float64, erro
 func newGuildFixture(t *testing.T, destination string, member bool, role guild.Role) (*guildFixture, *gatewayNavigationStore, *fakePlaceMembers, http.Handler) {
 	t.Helper()
 	f := &guildFixture{gatewayFixture: newGatewayFixture(t), g: guild.Guild{ID: "g1", Name: "銀の盾", LeaderCharacterID: "boss", Color: "#33CCFF"}, member: member, role: role, log: &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}}
-	f.decorations = []guild.Decoration{{Kind: guild.GoldMedal, Icon: "medal.svg"}}
+	f.decorations = []guild.Decoration{{Kind: guild.GoldMedal, Icon: "medal_gold_medal"}}
 	if role == guild.RoleLeader {
 		f.g.LeaderCharacterID = "hero"
 	}
@@ -230,13 +230,13 @@ func TestGuildAssociationOffersCommandsByAffiliation(t *testing.T) {
 			}
 			// The commands accept every value the scene offers.
 			for _, w := range data.Wallpapers {
-				if _, price, err := guild.LookupWallpaperPrice(w.Wallpaper); err != nil || price != w.Price {
+				if price, err := guild.LookupWallpaperPrice(w.Wallpaper); err != nil || price != w.Price {
 					t.Fatalf("offered wallpaper %+v: %d %v", w, price, err)
 				}
 			}
 			for _, mark := range data.Marks {
-				if err := guild.ValidateMark(mark); err != nil {
-					t.Fatalf("offered mark %q: %v", mark, err)
+				if err := guild.ValidateMark(mark.Mark); err != nil {
+					t.Fatalf("offered mark %+v: %v", mark, err)
 				}
 			}
 			assertOffers(t, observation, tc.offers)
@@ -270,7 +270,7 @@ func TestGuildAssociationSelectedGuildBindsApply(t *testing.T) {
 
 func TestGuildRoomObservesRosterForMembersOnly(t *testing.T) {
 	f, store, _, router := newGuildFixture(t, "guild", true, guild.RoleMember)
-	f.decorations = append(f.decorations, guild.Decoration{Kind: "order", Icon: "order.svg"})
+	f.decorations = append(f.decorations, guild.Decoration{Kind: "order", Icon: "medal_order"})
 	status, observation := navigationGET(t, router)
 	data := decodeSceneData[GuildRoomSceneData](t, observation)
 	if status != 200 || observation.Scene.Title != "銀の盾" || len(data.View.Members) != 3 || data.View.Members[0].Name != "ボス" || data.View.Members[2].Name != "勇者" || data.IsLeader || len(data.Assignable) != 0 || len(data.ColorSamples) != 0 {
@@ -280,9 +280,9 @@ func TestGuildRoomObservesRosterForMembersOnly(t *testing.T) {
 		t.Fatalf("guild room made %d character Gets, want 1 (auth only)", f.characterCalls)
 	}
 	if len(data.View.Decorations) != 2 || !slices.ContainsFunc(observation.Scene.Members, func(m PlaceMember) bool {
-		return m.Kind == "npc" && m.Name == "勲章" && m.IconURL == "order.svg"
+		return m.Kind == "npc" && m.Name == "勲章" && m.IconURL == ""
 	}) || !slices.ContainsFunc(observation.Scene.Members, func(m PlaceMember) bool {
-		return m.Kind == "npc" && m.Name == "金メダル" && m.IconURL == "medal.svg"
+		return m.Kind == "npc" && m.Name == "金メダル" && m.IconURL == ""
 	}) {
 		t.Fatalf("decoration not listed: %+v", observation.Scene.Members)
 	}
@@ -426,8 +426,8 @@ func TestGuildCommands(t *testing.T) {
 		call, message               string
 		log                         []string // join_guild.cgi / guild.cgi $com and $npc_com
 	}{
-		{"join_guild", "guild_mark", `{"mark":"12"}`, guild.RoleLeader, "", "mark g1 12", "銀の盾のマークは今から「12」です。いかがでしょうか？", []string{"勇者: ＠まーく>12", "@支配人: 銀の盾のマークは今から「12」です。いかがでしょうか？"}},
-		{"join_guild", "guild_wallpaper", `{"wallpaper":"farm"}`, guild.RoleLeader, "", "wallpaper g1 farm", "銀の盾の壁紙は今から「farm」です。いかがでしょうか？", []string{"勇者: ＠かべがみ>farm", "@支配人: 銀の盾の壁紙は今から「farm」です。いかがでしょうか？"}},
+		{"join_guild", "guild_mark", `{"mark":"mark_012"}`, guild.RoleLeader, "", "mark g1 mark_012", "銀の盾のマークは今から「12」です。いかがでしょうか？", []string{"勇者: ＠まーく>12", "@支配人: 銀の盾のマークは今から「12」です。いかがでしょうか？"}},
+		{"join_guild", "guild_wallpaper", `{"wallpaper":"bg_farm"}`, guild.RoleLeader, "", "wallpaper g1 bg_farm", "銀の盾の壁紙は今から「farm」です。いかがでしょうか？", []string{"勇者: ＠かべがみ>farm", "@支配人: 銀の盾の壁紙は今から「farm」です。いかがでしょうか？"}},
 		{"join_guild", "guild_leave", `{}`, guild.RoleMember, "", "leave g1", "銀の盾の脱退手続きを承りました。", []string{"勇者: ＠だったい", "@支配人: 銀の盾の脱退手続きを承りました。"}},
 		{"join_guild", "guild_disband", `{}`, guild.RoleLeader, "", "disband g1", "銀の盾の解散を承りました。これで手続きは完了です。", []string{"勇者: ＠かいさん", "@支配人: 銀の盾の解散を承りました。これで手続きは完了です。"}},
 		{"guild", "guild_callout", `{"message":"集合"}`, guild.RoleMember, "", "callout g1 集合", "銀の盾の皆さんに宛てて、呼びかけの手紙を発送しました。", []string{"勇者: ＠よびかける>集合", "@銀の盾: 銀の盾の皆さんに宛てて、呼びかけの手紙を発送しました。"}},
@@ -543,7 +543,7 @@ func TestGuildRoomDecorationCaptions(t *testing.T) {
 		{ID: "d2", Kind: "bronze_medal", Icon: "bronze.svg", Ordinal: 2},
 		{ID: "d3", Kind: guild.GoldMedal, Icon: "gold.svg"},
 		{ID: "d4", Kind: guild.GoldMedal, Icon: "gold.svg", Ordinal: 3},
-		{ID: "d5", Kind: "order", Icon: "order.svg"},
+		{ID: "d5", Kind: "order", Icon: "medal_order"},
 	}
 	want := []string{"銅メダル1", "銅メダル2", "金メダル", "金メダル3", "勲章"}
 	for range 2 {

@@ -59,7 +59,7 @@ func TestNamedFieldBurnCompleteBodyAndMissingResetGate(t *testing.T) {
 	want := TargetCursor{Source: "item150", ActorID: "ally"}
 	c.Cursor = want
 	rng := &targetRNG{t: t, draws: []float64{0, 0}}
-	if err := s.ApplyNamedField(&c, "job-84-entry-4", rng); err != nil || s.actor("enemy").HP != 676 || s.actor("ally").HP != 1 || s.actor("self").Tension != 1.7 || s.Fields.Turns != 5 || c.AreaDamageCalls != 1 || s.actor("self").Icon != nativeFormIcon("job-84-ex", "female") {
+	if err := s.ApplyNamedField(&c, "job-84-entry-4", rng); err != nil || s.actor("enemy").HP != 676 || s.actor("ally").HP != 1 || s.actor("self").Tension != 1.7 || s.Fields.Turns != 5 || c.AreaDamageCalls != 1 || s.actor("self").Icon != burningAppearance("female") {
 		t.Fatal(err, s, c)
 	}
 	if c.Cursor != want || c.Death.Cursor != want {

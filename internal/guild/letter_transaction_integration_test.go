@@ -120,8 +120,8 @@ func TestGuildSettingsRefreshActivity(t *testing.T) {
 	for name, change := range map[string]func() error{
 		"color":     func() error { return f.service.UpdateColor(f.ctx, f.g.ID, f.leader.ID, guild.DefaultColor) },
 		"message":   func() error { return f.service.UpdateNotice(f.ctx, f.g.ID, f.leader.ID, "集合") },
-		"mark":      func() error { _, err := f.service.ChangeMark(f.ctx, f.g.ID, f.leader.ID, "7"); return err },
-		"wallpaper": func() error { _, err := f.service.ChangeWallpaper(f.ctx, f.g.ID, f.leader.ID, "farm"); return err },
+		"mark":      func() error { _, err := f.service.ChangeMark(f.ctx, f.g.ID, f.leader.ID, "mark_007"); return err },
+		"wallpaper": func() error { _, err := f.service.ChangeWallpaper(f.ctx, f.g.ID, f.leader.ID, "bg_farm"); return err },
 	} {
 		old := time.Now().UTC().Add(-24 * time.Hour)
 		if _, err := f.db.ExecContext(f.ctx, "UPDATE guilds SET last_active_at = ? WHERE id = ?", old, f.g.ID); err != nil {

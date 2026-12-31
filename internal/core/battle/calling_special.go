@@ -1,27 +1,13 @@
 package battle
 
 import (
-	"strconv"
 	"strings"
 
 	"github.com/witchcraze/party2re/internal/core/random"
 )
 
-func callingAppearance(h *LifetimeActor, job int) int {
-	for form := range 4 {
-		if h.Icon == "assets/images/placeholders/battle/helpers.svg#"+callingIdentity(job)+"-"+strconv.Itoa(form) {
-			return form
-		}
-	}
-	return -1
-}
-
 func callingArcher(h *LifetimeActor) bool {
-	form := callingAppearance(h, 80)
-	if form == 0 || form == 2 {
-		return true
-	}
-	return strings.HasPrefix(h.Icon, nativeFormIcon("job-55", "m")) || strings.HasPrefix(h.Icon, "job_55_m")
+	return callingAppearance(h, 80) == 2 || strings.HasPrefix(h.Icon, "job_55_m")
 }
 
 // CallingRandomReachable is the source's living-helper/appearance guard, before

@@ -141,7 +141,7 @@ func TestExtension165Partner(t *testing.T) {
 	}
 	// Appearance-only matches belong to FindCallingHelper, not this exact lookup.
 	if _, hit := run(BattleJobs{JobID: "job-59"}, func(s *LifetimeState) {
-		s.actor("ally").Icon = nativeFormIcon("job-39", "m")
+		s.actor("ally").Icon = "job_39_m"
 	}); hit != 0 {
 		t.Fatal("appearance", hit)
 	}

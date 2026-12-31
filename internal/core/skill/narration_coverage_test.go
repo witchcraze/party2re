@@ -34,7 +34,8 @@ func narrationFixtureFor(npc bool) (corebattle.LifetimeState, corebattle.Callbac
 	s.Actors[3].HP, s.Actors[3].MaxHP = 900, 900
 	maxHP := 1000
 	// Form ports stand in for the host's damage, whose facts other rows cover.
-	transformations := &corebattle.TransformationContext{EffectContext: e, RequesterGender: "m",
+	e.RequesterGender = "m"
+	transformations := &corebattle.TransformationContext{EffectContext: e,
 		AreaDamage: func(corebattle.TargetContext, float64, corebattle.CallbackCategory, bool, random.Generator) error {
 			return nil
 		}}
@@ -166,7 +167,7 @@ var narrationSetups = map[string]func(*corebattle.LifetimeState, *corebattle.Cal
 	},
 	// Its first form molts after the special.
 	"job-87-special": func(s *corebattle.LifetimeState, _ *corebattle.CallbackContext) {
-		s.Actors[2].RosterIdentity, s.Actors[2].Icon = "calling-87", "assets/images/placeholders/battle/helpers.svg#calling-87-0"
+		s.Actors[2].RosterIdentity, s.Actors[2].Icon = "calling-87", "mon_054"
 	},
 	// Job 73's shift gear needs the job in its slot and the amulet.
 	"job-73-gear-current":  shiftGear,
@@ -186,7 +187,7 @@ var narrationSetups = map[string]func(*corebattle.LifetimeState, *corebattle.Cal
 	"job-86-entry-4": func(s *corebattle.LifetimeState, _ *corebattle.CallbackContext) { s.Actors[0].SetHeldTool("") },
 	// The archer fairy's special, the forms in their own job and a box to retry.
 	"job-80-special": func(s *corebattle.LifetimeState, _ *corebattle.CallbackContext) {
-		s.Actors[2].RosterIdentity, s.Actors[2].Icon = "calling-80", "assets/images/placeholders/battle/helpers.svg#calling-80-0"
+		s.Actors[2].RosterIdentity, s.Actors[2].Icon = "calling-80", "job_55_m"
 	},
 	"job-82-form":    inJob("job-82"),
 	"job-300-form":   inJob("job-300"),

@@ -33,9 +33,9 @@ func TestMachineFamiliarReloadContinuesWithoutReplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	resumed := &corebattle.MachineFamiliarContext{DamageContext: corebattle.DamageContext{
-		EffectContext: corebattle.EffectContext{TargetContext: loaded.Target, RequesterLevel: &loaded.RequesterLevel},
+		EffectContext: corebattle.EffectContext{TargetContext: loaded.Target, RequesterLevel: &loaded.RequesterLevel, RequesterGender: loaded.RequesterGender},
 		GuaranteedHit: true, Defeat: nativeDefeatContext(corebattle.TargetContext{}),
-	}, RequesterGender: loaded.RequesterGender}
+	}}
 	var rebuilt BattleDefinitions
 	rebuilt.RegisterMachineFamiliar(resumed)
 	for _, run := range []struct {

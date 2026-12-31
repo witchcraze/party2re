@@ -115,7 +115,7 @@ func TestTreatmentChanceManifest(t *testing.T) {
 					t.Fatal(e, c)
 				}
 			case "job-45-entry-4":
-				if e.Attack != 60 || e.Defense != 48 || e.Icon != "assets/images/placeholders/battle/frog.svg" {
+				if e.Attack != 60 || e.Defense != 48 || e.Icon != "chr_022" {
 					t.Fatal(e, c)
 				}
 			case "job-45-entry-7":

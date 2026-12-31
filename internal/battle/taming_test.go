@@ -687,7 +687,7 @@ func TestExplicitCaptureResolvesCanonicalSpeciesID(t *testing.T) {
 			record: battle.DefeatedMonsterRecord{
 				MonsterID:   "nm10-slime",
 				SpeciesID:   "monster-002",
-				Icon:        "assets/images/placeholders/battle/monster-default.svg",
+				Icon:        "chr_098",
 				MonsterName: "スライム",
 			},
 			wantID: "monster-002",

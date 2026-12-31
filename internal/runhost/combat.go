@@ -76,7 +76,7 @@ func (su *combatSetup) playerOperation(responseEnabled bool) corebattle.PlayerOp
 		Tail: corebattle.PlayerTailContext{DamageContext: su.ports.damage, DefeatContext: su.ports.defeat},
 		Field: corebattle.NamedFieldContext{
 			DamageContext: su.ports.damage, Death: su.ports.defeat, Roster: su.contexts.Roster, Catalog: su.defs.Invocations,
-			RequesterGender: su.contexts.Fields.RequesterGender, RequesterIcon: su.contexts.Fields.RequesterIcon,
+			RequesterIcon: su.contexts.Fields.RequesterIcon,
 		},
 		ResponseEnabled: responseEnabled,
 	}

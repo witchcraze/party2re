@@ -73,7 +73,6 @@ func executeNPC406(t *testing.T, s *battle.LifetimeState, f *battle.CallbackCont
 // The appearance goes to the first resolved target only: when that pick has
 // fallen, the seal and slow re-resolve randomly but no participant changes form.
 func TestNPC406SnowfallSealsSlowsAndTransforms(t *testing.T) {
-	const snowman = "assets/images/placeholders/battle/snowman.svg#"
 	for _, row := range []struct {
 		name       string
 		fallen     bool
@@ -82,9 +81,9 @@ func TestNPC406SnowfallSealsSlowsAndTransforms(t *testing.T) {
 		icon       string
 		unaffected int
 	}{
-		{"first form", false, []float64{.69, 0, 0}, 3, snowman + "1", 1},
-		{"second form", false, []float64{.69, 0, .5, 0}, 3, snowman + "2", 1},
-		{"third form", false, []float64{0, 0, .5, .5}, 3, snowman + "3", 1},
+		{"first form", false, []float64{.69, 0, 0}, 3, "mon_930", 1},
+		{"second form", false, []float64{.69, 0, .5, 0}, 3, "mon_931", 1},
+		{"third form", false, []float64{0, 0, .5, .5}, 3, "mon_932", 1},
 		{"miss", false, []float64{.7}, -1, "", 1},
 		{"fallen pick", true, []float64{0, 0, 0, 0, 0}, 1, "", 3},
 	} {
@@ -205,7 +204,7 @@ func TestNPC406ReloadedActorActsIdentically(t *testing.T) {
 	if err := json.Unmarshal(data, &again); err != nil {
 		t.Fatal(err)
 	}
-	if !samePersisted(s, loaded) || !samePersisted(again, loaded) || loaded.Actors[3].Icon != "assets/images/placeholders/battle/snowman.svg#3" {
+	if !samePersisted(s, loaded) || !samePersisted(again, loaded) || loaded.Actors[3].Icon != "mon_932" {
 		t.Fatal(s.Actors[3], loaded.Actors[3])
 	}
 }

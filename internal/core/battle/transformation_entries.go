@@ -2,14 +2,10 @@ package battle
 
 import "strings"
 
-func nativeFormIcon(form, gender string) string {
-	return "assets/images/placeholders/battle/forms.svg#" + form + "-" + gender
-}
-
 // WingTransformationVariant selects the job-79 variant by the actor's current
 // appearance and the requesting player's gender.
 func (a LifetimeActor) WingTransformationVariant(requesterGender string) int {
-	if strings.Contains(a.Icon, nativeFormIcon("winged", requesterGender)) {
+	if strings.Contains(a.Icon, wingedAppearance(requesterGender)) {
 		return 1
 	}
 	return 0

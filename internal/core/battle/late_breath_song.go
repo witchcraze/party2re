@@ -26,7 +26,7 @@ func (a *LifetimeActor) heldBook() (kind string, ok bool) {
 // LateBreathSongBurn uses the requester's gender, independently of the actor's
 // original job. Save the result with frozen command input before fields change.
 func (a LifetimeActor) LateBreathSongBurn(field, requesterGender string) bool {
-	return field == "burn" && strings.Contains(a.Icon, nativeFormIcon("job-84-ex", requesterGender))
+	return field == "burn" && strings.Contains(a.Icon, burningAppearance(requesterGender))
 }
 
 func (s *LifetimeState) lateSongDamage(c *LateBreathSongContext, id, target string) TargetEffect {

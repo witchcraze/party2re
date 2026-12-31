@@ -95,7 +95,7 @@ func TestStoreTownCapacitySerializesBuilders(t *testing.T) {
 			expires = now.Add(-time.Hour)
 		}
 		if err := repo.SaveStore(ctx, store.Store{ID: fmt.Sprintf("filler-%d", i), CharacterID: owner.ID, TownID: "town1",
-			StoreName: fmt.Sprint(i), HouseStyle: "001", Wallpaper: "none", ExpiresAt: expires, CreatedAt: now, UpdatedAt: now}); err != nil {
+			StoreName: fmt.Sprint(i), HouseStyle: "001", Wallpaper: "bg_none", ExpiresAt: expires, CreatedAt: now, UpdatedAt: now}); err != nil {
 			t.Fatal(err)
 		}
 	}

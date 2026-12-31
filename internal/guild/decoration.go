@@ -19,18 +19,20 @@ func MedalKinds() []string { return append([]string(nil), medalKinds[:]...) }
 type Decoration struct {
 	ID        string    `json:"id"`
 	Kind      string    `json:"kind"`
-	Icon      string    `json:"icon"`
+	Icon      string    `json:"icon"` // follows from Kind
 	Ordinal   int       `json:"ordinal,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 }
 
 func NewMedalDecoration(kind string, at time.Time) Decoration {
 	return Decoration{
-		ID: id.New(), Kind: kind,
-		Icon:      "assets/images/placeholders/guild/" + strings.ReplaceAll(kind, "_", "-") + ".svg",
+		ID: id.New(), Kind: kind, Icon: MedalAppearance(kind),
 		CreatedAt: at.UTC(),
 	}
 }
+
+// MedalAppearance names a medal's image by asset ID, medal_<kind>.
+func MedalAppearance(kind string) string { return "medal_" + kind }
 
 // WinMedalPromotion returns the tiers cleared by a match win, the medal that
 // survives, and that tier's count including the new award.
@@ -67,7 +69,7 @@ func (s *Service) MakeGorgeous(ctx context.Context, characterID string) error {
 		}
 		for _, m := range members {
 			if m.CharacterID == characterID && !m.IsPending {
-				if err := s.repo.UpdateBgimg(txCtx, g.ID, "god.gif"); err != nil {
+				if err := s.repo.UpdateBgimg(txCtx, g.ID, "bg_god"); err != nil {
 					return err
 				}
 				return s.repo.AddDecoration(txCtx, g.ID, NewMedalDecoration(GoldMedal, s.nowFunc()))

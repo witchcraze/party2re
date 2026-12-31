@@ -6,8 +6,6 @@ import (
 	"sync"
 )
 
-const DefaultMonsterIcon = "assets/images/placeholders/character/character-default.svg"
-
 // SpeciesEntry registers a supported encounter definition in the shared species namespace.
 type SpeciesEntry struct {
 	SpeciesID string

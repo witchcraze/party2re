@@ -19,6 +19,8 @@ such as `chr_012`, never by a path, file extension, theme or URL. Where the orig
 numbers its images, the subject is that number, because some items draw one at random.
 Facilities and wallpapers for homes, shops and guilds share one background ID,
 `bg_<name>` (for example `bg_farm`), so the same painting is supplied once.
+Players choose a wallpaper or guild mark by its short name, such as `farm` or `12`,
+as in the original; commands and saved data carry the ID.
 Only the asset layer turns an ID into a URL. The [pack contract](../assets/packs.md)
 defines how a server chooses the image.
 Identify a monster or job by its own ID, never by parsing an appearance; the image

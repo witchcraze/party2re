@@ -7586,10 +7586,13 @@
                   "additionalProperties": false,
                   "properties": {
                     "wallpaper": {
-                      "description": "Wallpaper key; its price is deducted.",
+                      "description": "Wallpaper asset ID; its price is deducted.",
                       "type": "string",
                       "x-source": [
                         {
+                          "label": [
+                            "name"
+                          ],
                           "list": "/scene/data/wallpapers",
                           "price": {
                             "field": "price",
@@ -8667,7 +8670,11 @@
                       "type": "string",
                       "x-source": [
                         {
-                          "list": "/scene/data/marks"
+                          "label": [
+                            "name"
+                          ],
+                          "list": "/scene/data/marks",
+                          "value": "mark"
                         }
                       ]
                     }
@@ -8707,6 +8714,9 @@
                       "type": "string",
                       "x-source": [
                         {
+                          "label": [
+                            "name"
+                          ],
                           "list": "/scene/data/wallpapers",
                           "price": {
                             "field": "price",
@@ -10020,12 +10030,15 @@
                       "type": "string",
                       "x-source": [
                         {
+                          "label": [
+                            "name"
+                          ],
                           "list": "/scene/data/available_wallpapers",
                           "price": {
                             "field": "price",
                             "unit": "gold"
                           },
-                          "value": "name"
+                          "value": "wallpaper"
                         }
                       ]
                     }
@@ -16193,7 +16206,7 @@
           },
           "marks": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/GuildMarkChoice"
             },
             "type": "array"
           },
@@ -16334,6 +16347,24 @@
           "message",
           "points",
           "members"
+        ],
+        "type": "object"
+      },
+      "GuildMarkChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "mark": {
+            "description": "The mark's asset ID.",
+            "type": "string"
+          },
+          "name": {
+            "description": "The number a player types for it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mark",
+          "name"
         ],
         "type": "object"
       },
@@ -18986,7 +19017,7 @@
           },
           "available_wallpapers": {
             "items": {
-              "$ref": "#/components/schemas/StoreWallpaperInfo"
+              "$ref": "#/components/schemas/WallpaperChoice"
             },
             "type": [
               "array",
@@ -25968,22 +25999,6 @@
         ],
         "type": "object"
       },
-      "StoreWallpaperInfo": {
-        "additionalProperties": false,
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "price": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "name",
-          "price"
-        ],
-        "type": "object"
-      },
       "StoreWallpaperResult": {
         "additionalProperties": false,
         "properties": {
@@ -26478,15 +26493,21 @@
       "WallpaperChoice": {
         "additionalProperties": false,
         "properties": {
+          "name": {
+            "description": "What a player types for it.",
+            "type": "string"
+          },
           "price": {
             "type": "integer"
           },
           "wallpaper": {
+            "description": "The wallpaper's asset ID.",
             "type": "string"
           }
         },
         "required": [
           "wallpaper",
+          "name",
           "price"
         ],
         "type": "object"

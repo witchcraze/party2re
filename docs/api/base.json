@@ -8374,11 +8374,14 @@
                   "properties": {
                     "wallpaper": {
                       "type": "string",
-                      "description": "Wallpaper key; its price is deducted.",
+                      "description": "Wallpaper asset ID; its price is deducted.",
                       "x-source": [
                         {
                           "list": "/scene/data/wallpapers",
                           "value": "wallpaper",
+                          "label": [
+                            "name"
+                          ],
                           "price": {
                             "field": "price",
                             "unit": "gold"
@@ -9454,7 +9457,11 @@
                       "description": "Costs 3,000G; guild master only.",
                       "x-source": [
                         {
-                          "list": "/scene/data/marks"
+                          "list": "/scene/data/marks",
+                          "value": "mark",
+                          "label": [
+                            "name"
+                          ]
                         }
                       ]
                     }
@@ -9496,6 +9503,9 @@
                         {
                           "list": "/scene/data/wallpapers",
                           "value": "wallpaper",
+                          "label": [
+                            "name"
+                          ],
                           "price": {
                             "field": "price",
                             "unit": "gold"
@@ -10808,7 +10818,10 @@
                       "x-source": [
                         {
                           "list": "/scene/data/available_wallpapers",
-                          "value": "name",
+                          "value": "wallpaper",
+                          "label": [
+                            "name"
+                          ],
                           "price": {
                             "field": "price",
                             "unit": "gold"
@@ -19614,22 +19627,6 @@
         "type": "object",
         "additionalProperties": false
       },
-      "StoreWallpaperInfo": {
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "price": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "name",
-          "price"
-        ],
-        "type": "object",
-        "additionalProperties": false
-      },
       "PvPRoomDetail": {
         "properties": {
           "members": {
@@ -22353,7 +22350,7 @@
           },
           "available_wallpapers": {
             "items": {
-              "$ref": "#/components/schemas/StoreWallpaperInfo"
+              "$ref": "#/components/schemas/WallpaperChoice"
             },
             "type": [
               "array",
@@ -23277,7 +23274,12 @@
         "additionalProperties": false,
         "properties": {
           "wallpaper": {
-            "type": "string"
+            "type": "string",
+            "description": "The wallpaper's asset ID."
+          },
+          "name": {
+            "type": "string",
+            "description": "What a player types for it."
           },
           "price": {
             "type": "integer"
@@ -23285,7 +23287,26 @@
         },
         "required": [
           "wallpaper",
+          "name",
           "price"
+        ]
+      },
+      "GuildMarkChoice": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "mark": {
+            "type": "string",
+            "description": "The mark's asset ID."
+          },
+          "name": {
+            "type": "string",
+            "description": "The number a player types for it."
+          }
+        },
+        "required": [
+          "mark",
+          "name"
         ]
       },
       "GuildAssociationSceneData": {
@@ -23322,7 +23343,7 @@
           "marks": {
             "type": "array",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/GuildMarkChoice"
             }
           },
           "wallpapers": {

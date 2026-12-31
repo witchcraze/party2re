@@ -317,7 +317,7 @@ func (s *stubGuildService) Found(context.Context, string, string) (guild.Foundin
 func TestGetGuildListingIsAnonymousAndSanitized(t *testing.T) {
 	at := time.Date(2026, 11, 18, 15, 0, 0, 0, time.UTC)
 	svc := &stubGuildService{listing: guild.Listing{GeneratedAt: &at, Guilds: []guild.ListingEntry{{
-		Name: "銀の盾", Mark: "3", Color: "#33CCFF", Message: "よろしく", Points: 80,
+		Name: "銀の盾", Mark: "mark_003", Color: "#33CCFF", Message: "よろしく", Points: 80,
 		Members: []guild.ListingMember{{Name: "勇者", Title: guild.DefaultTitleLeader}},
 	}}}}
 	h, err := apihttp.NewTestHandler(&stubPlayerService{}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{}, apihttp.WithGuild(svc))

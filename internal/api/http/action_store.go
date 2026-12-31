@@ -11,6 +11,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/store"
+	"github.com/witchcraze/party2re/internal/wallpaper"
 )
 
 // StoreService is the Player Store surface used by the town scenes and commands.
@@ -175,7 +176,7 @@ func WithStore(service StoreService) Option {
 				service.ChangeStoreName(ctx, actor, p.StoreName)
 		}, storeActionRejection)(h)
 		withEchoCommand("store_wallpaper", func(ctx context.Context, actor string, p storeWallpaperRequest) (storeWallpaperResult, error) {
-			return storeWallpaperResult{p, commandEcho{target: p.Wallpaper, reply: fmt.Sprintf("の店の壁紙を「%s」に替えました。", p.Wallpaper), actorFirst: true}},
+			return storeWallpaperResult{p, commandEcho{target: wallpaper.Name(p.Wallpaper), reply: fmt.Sprintf("の店の壁紙を「%s」に替えました。", wallpaper.Name(p.Wallpaper)), actorFirst: true}},
 				service.ChangeWallpaper(ctx, actor, p.Wallpaper)
 		}, storeActionRejection)(h)
 		withEchoCommand("store_interior_add", func(ctx context.Context, actor string, p storeInteriorAddRequest) (storeInteriorResult, error) {

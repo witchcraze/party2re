@@ -30,7 +30,7 @@ var storeInputs = []struct{ action, params, args string }{
 	{"store_buy", `{"store_id":"store-1","sale_id":"sale-1"}`, "store-1 sale-1"},
 	{"store_trade", `{"store_id":"store-1","sale_id":"sale-1"}`, "store-1 sale-1"},
 	{"store_rename", `{"store_name":"新看板"}`, "新看板"},
-	{"store_wallpaper", `{"wallpaper":"farm"}`, "farm"},
+	{"store_wallpaper", `{"wallpaper":"bg_farm"}`, "bg_farm"},
 	{"store_interior_add", `{"furniture_id":"001"}`, "001"},
 	{"store_interior_rename", `{"interior_id":"int-1","name":"机"}`, "int-1 机"},
 	{"store_interior_clean", ``, ""},
@@ -54,7 +54,7 @@ func (f *storeGatewayFixture) BuildStore(ctx context.Context, actor, townID, sty
 	}
 	return &store.StoreCheckResult{
 		CharacterID: actor, OwnerName: "Hero", TownID: townID, TownName: "Town",
-		StoreName: "@Heroの店@", HouseStyle: style, Wallpaper: "none",
+		StoreName: "@Heroの店@", HouseStyle: style, Wallpaper: "bg_none",
 		ExpiresAt: time.Date(2026, 12, 31, 16, 0, 0, 0, time.UTC),
 	}, nil
 }
@@ -75,7 +75,7 @@ func TestStoreBuildPresentation(t *testing.T) {
 	}
 	want := store.StoreCheckResult{
 		CharacterID: "hero", OwnerName: "Hero", TownID: "town2", TownName: "Town",
-		StoreName: "@Heroの店@", HouseStyle: "005", Wallpaper: "none",
+		StoreName: "@Heroの店@", HouseStyle: "005", Wallpaper: "bg_none",
 		ExpiresAt: time.Date(2026, 12, 31, 16, 0, 0, 0, time.UTC),
 	}
 	if result.StoreCheckResult != want || result.Message != "Heroの店が完成しました。所有期限は1月1日1時です。" {
@@ -339,7 +339,7 @@ func TestStoreCommandsEcho(t *testing.T) {
 		{"store_buy", `{"store_id":"store-1","sale_id":"sale-1"}`, "＠かう>3", "はやぶさの剣を購入しました。"},
 		{"store_trade", `{"store_id":"store-1","sale_id":"sale-1"}`, "＠こうかん>3", "はやぶさの剣とやくそうの交換が成立しました。"},
 		{"store_rename", `{"store_name":"新看板"}`, "＠かんばん>新看板", "店の看板を「新看板」に掛け替えました。"},
-		{"store_wallpaper", `{"wallpaper":"farm"}`, "＠かべがみ>farm", "Heroの店の壁紙を「farm」に替えました。"},
+		{"store_wallpaper", `{"wallpaper":"bg_farm"}`, "＠かべがみ>farm", "Heroの店の壁紙を「farm」に替えました。"},
 		{"store_interior_add", `{"furniture_id":"001"}`, "＠いんてりあ>001", "インテリア「001」を店内に配置しました。"},
 		{"store_interior_rename", `{"interior_id":"int-1","name":"机"}`, "＠なづける>001＠なまえ>机", "インテリア「001」の名前を「机」にしました。"},
 		{"store_interior_clean", ``, "＠かたづけ", "店内のインテリアをすべて片付けました。"},

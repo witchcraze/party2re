@@ -11,7 +11,8 @@ func machineFamiliarFixture() (corebattle.LifetimeState, *corebattle.MachineFami
 	s, base, _ := hybridBreathFixture()
 	s.Actors[0].MaxMP = 200
 	s.Actors[1].MP, s.Actors[1].MaxMP = 100, 100
-	c := &corebattle.MachineFamiliarContext{DamageContext: base.DamageContext, RequesterGender: "f"}
+	c := &corebattle.MachineFamiliarContext{DamageContext: base.DamageContext}
+	c.RequesterGender = "f"
 	var d BattleDefinitions
 	d.RegisterMachineFamiliar(c)
 	return s, c, d

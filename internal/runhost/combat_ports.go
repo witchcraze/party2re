@@ -88,6 +88,9 @@ func (p *runPorts) callbacks(room RoomCombat, state *corebattle.LifetimeState, r
 	if damage == nil {
 		damage = &p.damage
 	}
+	if requester != nil {
+		damage.RequesterGender = string(requester.Gender)
+	}
 	d := *damage
 	actor := findActor(state.Actors, d.ActorID)
 	held := ""
@@ -107,10 +110,6 @@ func (p *runPorts) callbacks(room RoomCombat, state *corebattle.LifetimeState, r
 	}
 	if holder != nil && holder.HeldToolID != nil {
 		held = *holder.HeldToolID
-	}
-	gender := ""
-	if requester != nil {
-		gender = string(requester.Gender)
 	}
 	var summons Summons
 	if room.Summons != nil {
@@ -143,7 +142,7 @@ func (p *runPorts) callbacks(room RoomCombat, state *corebattle.LifetimeState, r
 		RebuildPool: summons.RebuildPool, StageLoaded: summons.StageLoaded,
 	}
 	resources := d
-	transform := &corebattle.TransformationContext{EffectContext: d.EffectContext, RequesterIcon: icon, RequesterGender: gender}
+	transform := &corebattle.TransformationContext{EffectContext: d.EffectContext, RequesterIcon: icon}
 	// The area hit continues from the transformation's bound call counts.
 	transform.AreaDamage = func(target corebattle.TargetContext, power float64, category corebattle.CallbackCategory, direct bool, rng random.Generator) error {
 		return p.applyEffectDamage(damage, &transform.EffectContext, target, func(area *corebattle.DamageContext) error {
@@ -178,7 +177,7 @@ func (p *runPorts) callbacks(room RoomCombat, state *corebattle.LifetimeState, r
 		RitualDance:         &corebattle.RitualDanceContext{DamageContext: d},
 		DualAgility:         &corebattle.DualAgilityContext{DamageContext: d, Status: p.status},
 		Transformations:     transform,
-		MachineFamiliar:     &corebattle.MachineFamiliarContext{DamageContext: d, RequesterGender: gender},
+		MachineFamiliar:     &corebattle.MachineFamiliarContext{DamageContext: d},
 		LateBreathSong:      &corebattle.LateBreathSongContext{DamageContext: d, BurnStrike: burn, Death: p.status},
 		Resources:           &resources,
 		EquippedExtensions:  &corebattle.EquippedExtensionContext{DamageContext: d, Death: p.defeat},
@@ -189,7 +188,7 @@ func (p *runPorts) callbacks(room RoomCombat, state *corebattle.LifetimeState, r
 		Status: p.status,
 		Reset:  reset,
 		Fields: &corebattle.NamedFieldContext{
-			DamageContext: d, Death: p.defeat, Roster: roster, RequesterGender: gender, RequesterIcon: icon,
+			DamageContext: d, Death: p.defeat, Roster: roster, RequesterIcon: icon,
 			NameKey: skill.OperationNameKey, EntryKey: func(id string) string { return skill.EntrySourceKey(id, false) },
 		},
 		Books: &corebattle.BookContext{DamageContext: d},

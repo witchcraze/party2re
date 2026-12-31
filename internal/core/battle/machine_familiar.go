@@ -7,7 +7,6 @@ import "github.com/witchcraze/party2re/internal/core/random"
 type MachineFamiliarContext struct {
 	DamageContext
 	Arguments
-	RequesterGender string
 }
 
 // ApplyMachineFamiliar executes intrinsic bodies, leaving listed costs and

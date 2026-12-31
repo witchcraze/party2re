@@ -1129,12 +1129,12 @@
     },
     "job_0_f": {
       "kind": "job",
-      "name": "----",
+      "name": "Shadow (female)",
       "display": "person"
     },
     "job_0_m": {
       "kind": "job",
-      "name": "----",
+      "name": "Shadow (male)",
       "display": "person"
     },
     "job_10_f": {

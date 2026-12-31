@@ -1,10 +1,11 @@
 package guild
 
 import (
+	"cmp"
 	"errors"
+	"fmt"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -40,7 +41,7 @@ const (
 	DefaultTitlePending       = "参加申請中"
 	DefaultColor              = "#FFFFFF"
 	NPCColor                  = "#FF69B4"
-	DefaultMark               = "0"
+	DefaultMark               = "mark_000"
 	RemovalTitle              = "追放"                // ＠あたえる with this title rejects an applicant or expels a member (guild.cgi:ataeru)
 	MarkChangeFee             = 3000                // Gold required to change guild mark (3,000G in join_guild.cgi)
 	InactivityDisbandDuration = 20 * 24 * time.Hour // 20 days of inactivity before automatic disbandment (join_guild.cgi:29)
@@ -140,14 +141,19 @@ func ValidateRoleTitle(title string) (string, error) {
 	return normalized, nil
 }
 
-// Marks lists every selectable mark in order: "0" to "65", as legacy icon/mark/000.gif-065.gif.
+// Marks lists every selectable mark's asset ID in order: mark_000 to mark_065.
 var Marks = func() []string {
 	marks := make([]string, 66)
 	for i := range marks {
-		marks[i] = strconv.Itoa(i)
+		marks[i] = fmt.Sprintf("mark_%03d", i)
 	}
 	return marks
 }()
+
+// MarkName is what players call and type a mark by: its number, such as "12" for mark_012.
+func MarkName(id string) string {
+	return cmp.Or(strings.TrimLeft(strings.TrimPrefix(id, "mark_"), "0"), "0")
+}
 
 // ValidateMark accepts exactly the offered Marks.
 func ValidateMark(mark string) error {
@@ -238,12 +244,11 @@ type Status struct {
 	CanAssign          bool
 }
 
-// LookupWallpaperPrice returns the file and price of an exact base name such as
-// "farm" (join_guild.cgi:104–106).
-func LookupWallpaperPrice(target string) (string, int, error) {
-	price, ok := wallpaper.Prices[target]
+// LookupWallpaperPrice returns the price of a wallpaper's asset ID.
+func LookupWallpaperPrice(id string) (int, error) {
+	price, ok := wallpaper.Prices[id]
 	if !ok {
-		return "", 0, ErrInvalidWallpaper
+		return 0, ErrInvalidWallpaper
 	}
-	return target + ".gif", price, nil
+	return price, nil
 }

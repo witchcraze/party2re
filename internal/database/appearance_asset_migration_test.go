@@ -109,3 +109,62 @@ func TestMonJobAssetIDMigration(t *testing.T) {
 		}
 	}
 }
+
+func TestRemainingAssetIDMigration(t *testing.T) {
+	db := database.CreateTestDatabase(t, "schema_migrations", "players", "characters", "character_depots", "depot_items",
+		"character_homes", "character_stores", "guilds", "guild_decorations", "character_monster_book", "runs", "replay_scenes", "challenge_hall_of_fame")
+	c, err := database.CreateTestCharacter(t.Context(), db, "RestMig")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := database.CreateTestCharacter(t.Context(), db, "RestMig2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const drawings = "assets/images/placeholders/battle/"
+	state := `{"actors": [{"Icon": "` + drawings + `forms.svg#winged-m", "Name": "assets/images/x"}, {"Icon": "` + drawings + `forms.svg#winged-f"}, {"Icon": "job_79_m"}, {"Icon": "` + drawings + `forms.svg#mechanical-f"}, {"Icon": "` + drawings + `forms.svg#job-84-ex-m"}, {"Icon": "` + drawings + `helpers.svg#calling-67-0"}], "RequesterIcon": "job_79_f"}`
+	for _, seed := range []string{
+		`ALTER TABLE guild_decorations ADD COLUMN IF NOT EXISTS icon VARCHAR(255) NOT NULL DEFAULT ''`,
+		`INSERT INTO character_homes (character_id, town_id, house_style, bgimg, updated_at) VALUES ('` + c.ID + `', 'town1', '001', 'stage26_4.gif', NOW()), ('` + other.ID + `', 'town1', '001', '', NOW())`,
+		`INSERT INTO character_stores (id, character_id, town_id, store_name, house_style, wallpaper, expires_at, created_at, updated_at) VALUES ('s1', '` + c.ID + `', 'town1', 'a', '001', 'farm', NOW(), NOW(), NOW()), ('s2', '` + other.ID + `', 'town1', 'b', '001', 'none', NOW(), NOW(), NOW())`,
+		`INSERT INTO guilds (id, name, leader_character_id, notice, mark, bgimg) VALUES ('g1', 'a', '` + c.ID + `', '', '7', 'god.gif'), ('g2', 'b', '` + other.ID + `', '', '65', '')`,
+		`INSERT INTO guild_decorations (id, guild_id, kind, icon, created_at) VALUES ('d1', 'g1', 'gold_medal', 'assets/images/placeholders/guild/gold-medal.svg', NOW())`,
+		`INSERT INTO character_monster_book (character_id, monster_id, monster_name, icon) VALUES ('` + c.ID + `', 'monster-190', 'a', 'assets/images/placeholders/character/character-default.svg'), ('` + c.ID + `', 'odd', 'b', 'assets/images/placeholders/character/character-default.svg'), ('` + c.ID + `', 'monster-002', 'c', 'mon_160')`,
+		`INSERT INTO runs (run_id, version, admission_json, state_json) VALUES ('rest-mig', 1, '{}', '` + state + `')`,
+		`INSERT INTO replay_scenes (run_id, seq, command_id, scene_json) VALUES ('rest-mig', 1, 'c', '{"members":[{"icon":"` + drawings + `frog.svg"}]}')`,
+		`INSERT INTO challenge_hall_of_fame (tier_id, party_name, members_json) VALUES ('t', 'p', '[{"icon":"` + drawings + `forms.svg#winged-f"}]')`,
+	} {
+		if _, err := db.Exec(seed); err != nil {
+			t.Fatal(err, seed)
+		}
+	}
+	data, err := os.ReadFile("../../migrations/199_remaining_asset_ids.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 { // re-running changes nothing
+		for stmt := range strings.SplitSeq(string(data), ";\n") {
+			if strings.TrimSpace(stmt) == "" {
+				continue
+			}
+			if _, err := db.Exec(stmt); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	for query, want := range map[string]string{
+		`SELECT GROUP_CONCAT(bgimg ORDER BY bgimg) FROM character_homes`:            ",bg_stage26_4",
+		`SELECT GROUP_CONCAT(wallpaper ORDER BY id) FROM character_stores`:          "bg_farm,bg_none",
+		`SELECT GROUP_CONCAT(mark, bgimg ORDER BY id) FROM guilds`:                  "mark_007bg_god,mark_065",
+		`SELECT kind FROM guild_decorations`:                                        "gold_medal",
+		`SELECT GROUP_CONCAT(icon ORDER BY monster_id) FROM character_monster_book`: "mon_160,mon_190,chr_098",
+		`SELECT state_json FROM runs WHERE run_id = 'rest-mig'`:                     `{"actors": [{"Icon": "job_79_m_change", "Name": "assets/images/x"}, {"Icon": "job_79_f_change"}, {"Icon": "job_79_m"}, {"Icon": "job_82_f_ex"}, {"Icon": "job_84_m_ex"}, {"Icon": "chr_098"}], "RequesterIcon": "job_79_f"}`,
+		`SELECT scene_json FROM replay_scenes`:                                      `{"members":[{"icon":"chr_098"}]}`,
+		`SELECT members_json FROM challenge_hall_of_fame`:                           `[{"icon":"job_79_f_change"}]`,
+	} {
+		var got string
+		if err := db.QueryRow(query).Scan(&got); err != nil || got != want {
+			t.Errorf("%s = %q, %v; want %q", query, got, err, want)
+		}
+	}
+}

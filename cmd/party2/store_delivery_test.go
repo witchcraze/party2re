@@ -56,7 +56,7 @@ func newStoreDeliveryFixture(t *testing.T, barter bool) storeDeliveryFixture {
 	}
 	now := time.Now().UTC()
 	st := store.Store{ID: id.New(), CharacterID: f.sender.ID, TownID: id.New(), StoreName: id.New(),
-		HouseStyle: "001", Wallpaper: "none", CreatedAt: now, UpdatedAt: now, ExpiresAt: now.Add(time.Hour)}
+		HouseStyle: "001", Wallpaper: "bg_none", CreatedAt: now, UpdatedAt: now, ExpiresAt: now.Add(time.Hour)}
 	if err := f.econ.storeRepo.SaveStore(ctx, st); err != nil {
 		t.Fatal(err)
 	}

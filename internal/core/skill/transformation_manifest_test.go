@@ -91,7 +91,7 @@ func TestTransformationManifestIntrinsicResults(t *testing.T) {
 					t.Fatal(a)
 				}
 			case "job-79-breath":
-				if calls != 1 || a.Icon != "assets/images/placeholders/battle/forms.svg#winged-m" {
+				if calls != 1 || a.Icon != "job_79_m_change" {
 					t.Fatal(calls, a)
 				}
 			case "job-79-speed":
@@ -99,7 +99,7 @@ func TestTransformationManifestIntrinsicResults(t *testing.T) {
 					t.Fatal(a, c)
 				}
 			case "job-82-form":
-				if a.Jobs.JobID != "job-300" || a.Jobs.OldJobID != "job-36" || a.Icon != "assets/images/placeholders/battle/forms.svg#mechanical-m" {
+				if a.Jobs.JobID != "job-300" || a.Jobs.OldJobID != "job-36" || a.Icon != "job_82_m_ex" {
 					t.Fatal(a)
 				}
 			case "job-300-tune":

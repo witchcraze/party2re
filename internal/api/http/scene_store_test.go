@@ -229,7 +229,7 @@ func TestStoreSceneOwnerChoices(t *testing.T) {
 			if status != 200 || data.DepotItems == nil || len(data.DepotItems) != tc.items || len(data.Wallpapers) != tc.wallpapers || len(data.Furniture) != tc.furniture {
 				t.Fatalf("%d items=%d wallpapers=%d furniture=%d", status, len(data.DepotItems), len(data.Wallpapers), len(data.Furniture))
 			}
-			if name == "owner" && (data.Wallpapers[0] != WallpaperChoice{"none", 0} || data.Furniture[0] != StoreFurniture{"001", store.InteriorPrice}) {
+			if name == "owner" && (data.Wallpapers[0] != wallpaper.Choice{Wallpaper: "bg_none", Name: "none"} || data.Furniture[0] != StoreFurniture{"001", store.InteriorPrice}) {
 				t.Fatalf("first choices: %+v %+v", data.Wallpapers[0], data.Furniture[0])
 			}
 		})

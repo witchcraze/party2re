@@ -106,7 +106,7 @@ func TestMachineFamiliarRejectsCompleteClosureBeforeEffects(t *testing.T) {
 func TestMachineFamiliarFullTablesKeepOtherOwners(t *testing.T) {
 	for _, reverse := range []bool{false, true} {
 		s, c, d := machineFamiliarFixture()
-		forms := &corebattle.TransformationContext{EffectContext: c.EffectContext, RequesterGender: c.RequesterGender}
+		forms := &corebattle.TransformationContext{EffectContext: c.EffectContext}
 		if reverse {
 			d = BattleDefinitions{}
 			d.RegisterTransformations(forms)
@@ -128,11 +128,11 @@ func TestMachineFamiliarFullTablesKeepOtherOwners(t *testing.T) {
 		}
 		f := corebattle.CallbackContext{TargetContext: c.TargetContext}
 		selectVariant := d.Invocations.JobTables[79].Select
-		s.Actors[0].Icon = "assets/images/placeholders/battle/forms.svg#winged-f"
+		s.Actors[0].Icon = "job_79_f_change"
 		if selectVariant(&s, &f) != 1 {
 			t.Fatal("variant did not use requester gender")
 		}
-		s.Actors[0].Icon = "assets/images/placeholders/battle/forms.svg#winged-m"
+		s.Actors[0].Icon = "job_79_m_change"
 		if selectVariant(&s, &f) != 0 {
 			t.Fatal("variant used actor appearance gender as requester")
 		}

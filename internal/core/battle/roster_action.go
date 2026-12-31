@@ -154,6 +154,7 @@ func (s *LifetimeState) ApplyRoster(c *RosterContext, id, targetID string, rng r
 					p.Form = 2
 				}
 			}
+			p.Icon = snowmanAppearances[p.Form]
 		}
 		return s.addToolHelper(c, id, p, rng)
 	}
@@ -301,7 +302,7 @@ func (s *LifetimeState) reviveCallingParty(c *RosterContext) bool {
 			a.Attack += 300
 			a.Agility += 300
 			s.Narrate(Narration{Kind: NarrateBackToLife, Target: id})
-			a.Icon = "assets/images/placeholders/battle/helpers.svg#revived"
+			a.Icon = revivedAppearance
 			applied = true
 		}
 	}

@@ -59,7 +59,7 @@ func (m Monster) NPCPayload() corebattle.LifetimeActor {
 	a.Attack, a.Defense, a.Agility = m.Attack, m.Defense, m.Agility
 	a.ExperienceReward, a.GoldReward = m.ExperienceReward, m.GoldReward
 	if a.Icon == "" {
-		a.Icon = DefaultMonsterIcon
+		a.Icon = corebattle.MonsterAppearance(a.SpeciesID)
 	}
 	ensureNPCDefaults(&a)
 	return a

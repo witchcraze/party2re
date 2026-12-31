@@ -187,7 +187,7 @@ func TestHelperRevivalBranchesBanAndReload(t *testing.T) {
 				s.actor("fallen").RosterIdentity, s.actor("fallen").HP = "calling-66", tc.namedHP
 			}
 			if tc.iconHP >= 0 {
-				s.actor("ally").Icon, s.actor("ally").HP = nativeFormIcon("job-66", ""), tc.iconHP
+				s.actor("ally").Icon, s.actor("ally").HP = "job_66_m", tc.iconHP
 			}
 			if err := s.ValidateRevivalAction(&c, "job-66-revive", &targetRNG{t: t}); err != nil {
 				t.Fatal(err)

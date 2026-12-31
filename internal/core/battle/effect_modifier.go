@@ -14,6 +14,7 @@ type EffectContext struct {
 	Item185Activated, BowEffect  bool
 	AdditionalEffect, ActorNPC   bool
 	RequesterLevel               *int
+	RequesterGender              string // the original's $m{sex}, whoever acts
 	// Damage's owner updates this context's DamageCalls after target/zero gates
 	// (_damage:8826–8831), including misses. The caller must not count again.
 	Damage func(TargetContext, TargetEffect, random.Generator) error

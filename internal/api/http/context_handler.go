@@ -149,7 +149,7 @@ func (h *Handler) playerContextResponse(ctx context.Context, result playercontex
 		Character: CharacterSnapshot{ID: c.ID, Name: c.Name, JobID: c.JobID, SP: c.SP, OldJobID: c.OldJobID, OldSP: c.OldSP, Level: c.Level,
 			HP: c.Stats.HP, MaxHP: c.Stats.MaxHP, MP: c.Stats.MP, MaxMP: c.Stats.MaxMP,
 			Gold: c.Money, Tired: c.Tired, IsDead: c.Stats.HP <= 0, IsSleeping: s.Sleeping, IconURL: profile.Profile.AvatarURL, ActionWaitMS: s.ActionWait.Milliseconds()},
-		Scene: SceneSnapshot{LocationID: s.LocationID, Title: "交流広場", Bgimg: "bg_town",
+		Scene: SceneSnapshot{LocationID: s.LocationID, Title: "交流広場", Bgimg: "bg_park",
 			BgimgURL: "data:image/svg+xml," + url.PathEscape(townBackgroundPlaceholder),
 			Dialogue: "広場へようこそ。次の行動を選んでください。", Speaker: &SceneSpeaker{Name: parkNPCName}, PlaceLog: []PlaceLogEntry{}, Members: []PlaceMember{}},
 		OngoingActions:   []OngoingActionSnapshot{},

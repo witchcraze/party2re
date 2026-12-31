@@ -3,12 +3,12 @@ package battle
 import "github.com/witchcraze/party2re/internal/core/random"
 
 func coverClonePayload(level int) HelperPayload {
-	p := HelperPayload{Identity: "cover-clone", Name: "分身", Stats: [5]float64{2.5*float64(level) + 5, 500, 350, 50, 150}}
+	p := HelperPayload{Identity: "cover-clone", Name: "分身", Icon: dummyAppearances[0], Stats: [5]float64{2.5*float64(level) + 5, 500, 350, 50, 150}}
 	if level >= 40 {
-		p.Form, p.Stats = 1, [5]float64{3*float64(level) + 5, 500, 400, 180, 80}
+		p.Form, p.Icon, p.Stats = 1, dummyAppearances[1], [5]float64{3*float64(level) + 5, 500, 400, 180, 80}
 	}
 	if level >= 70 {
-		p.Form, p.Stats = 2, [5]float64{3.5*float64(level) + 5, 500, 450, 200, 50}
+		p.Form, p.Icon, p.Stats = 2, dummyAppearances[2], [5]float64{3.5*float64(level) + 5, 500, 450, 200, 50}
 	}
 	return p
 }

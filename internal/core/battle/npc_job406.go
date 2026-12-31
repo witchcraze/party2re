@@ -1,12 +1,8 @@
 package battle
 
 import (
-	"strconv"
-
 	"github.com/witchcraze/party2re/internal/core/random"
 )
-
-const npc406Snowman = "assets/images/placeholders/battle/snowman.svg#"
 
 func npc406Pick(target string) TargetEffect {
 	return controlSymbol(target, "snowfall", CategoryUntyped)
@@ -65,15 +61,15 @@ func NPCJob406Definition(id string) CallbackDefinition {
 			if _, err := s.ApplyStatDown(&c.EffectContext, controlEffect(pick, .2, CategoryPhysical), StatAgility, rng); err != nil {
 				return err
 			}
-			form := 3
+			form := 2
 			if rng.Float64()*2 < 1 {
-				form = 1
+				form = 0
 			} else if rng.Float64()*2 < 1 {
-				form = 2
+				form = 1
 			}
 			// The form is written even when the seal or slow had no effect.
 			if t := s.actor(pick); t != nil {
-				t.Icon = npc406Snowman + strconv.Itoa(form)
+				t.Icon = snowmanAppearances[form]
 			}
 			s.Narrate(Narration{Kind: NarrateSnowman, Target: pick})
 			return nil

@@ -1,8 +1,6 @@
 package battle
 
 import (
-	"strings"
-
 	"github.com/witchcraze/party2re/internal/core/random"
 )
 
@@ -16,8 +14,8 @@ type BattleJobs struct {
 // a delegated/NPC actor differs. A nil damage hook leaves its callbacks unsupported.
 type TransformationContext struct {
 	EffectContext
-	RequesterIcon, RequesterGender string
-	AreaDamage                     func(TargetContext, float64, CallbackCategory, bool, random.Generator) error
+	RequesterIcon string
+	AreaDamage    func(TargetContext, float64, CallbackCategory, bool, random.Generator) error
 }
 
 type TransformationResult struct {
@@ -94,7 +92,7 @@ func (s *LifetimeState) ApplyTransformation(c *TransformationContext, id, target
 		}
 		s.Narrate(Narration{Kind: NarrateFormShifted, Actor: a.ID})
 		if id == "job-82-form" && !a.NPC {
-			a.Icon = nativeFormIcon("mechanical", c.RequesterGender)
+			a.Icon = mechanicalAppearance(c.RequesterGender)
 		}
 	case "job-300-tune":
 		for range 2 {
@@ -115,7 +113,7 @@ func (s *LifetimeState) ApplyTransformation(c *TransformationContext, id, target
 		a = s.actor(c.ActorID)
 		// Original predicate compares to the REQUESTER, including NPC actors.
 		if a.Icon == c.RequesterIcon {
-			a.Icon = nativeFormIcon("winged", c.RequesterGender)
+			a.Icon = wingedAppearance(c.RequesterGender)
 			r.Applied = true
 			s.Narrate(Narration{Kind: NarrateDragonForm, Actor: a.ID})
 		}
@@ -139,15 +137,6 @@ func (s *LifetimeState) recallJob(a *LifetimeActor, jobID string) bool {
 	a.Jobs.OldJobID, a.Jobs.OldSP = jobID, *sp
 	s.Narrate(Narration{Kind: NarrateJobMemory, Actor: a.ID, Job: jobID})
 	return true
-}
-
-// MonsterAppearance names a species' image by asset ID, mon_<number>
-// (docs/architecture/content-data.md#appearance-references).
-func MonsterAppearance(speciesID string) string {
-	if n, ok := strings.CutPrefix(speciesID, "monster-"); ok && n != "" {
-		return "mon_" + n
-	}
-	return "assets/images/placeholders/battle/monster-default.svg"
 }
 
 func (s *LifetimeState) copyParticipant(c *TransformationContext, id, targetID string, rng random.Generator) (TransformationResult, error) {

@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/wallpaper"
 )
 
 // GuildReader observes guilds and the actor's affiliation.
@@ -160,8 +161,8 @@ func WithGuild(g GuildService) Option {
 				if err != nil {
 					return GuildResult{}, err
 				}
-				message := gd.Name + "のマークは今から「" + p.Mark + "」です。いかがでしょうか？"
-				return GuildResult{commandEcho: commandEcho{target: p.Mark, reply: message}, NPCName: guildAssociationNPC, Message: message, Character: new(toCharacterResponse(char))}, nil
+				message := gd.Name + "のマークは今から「" + guild.MarkName(p.Mark) + "」です。いかがでしょうか？"
+				return GuildResult{commandEcho: commandEcho{target: guild.MarkName(p.Mark), reply: message}, NPCName: guildAssociationNPC, Message: message, Character: new(toCharacterResponse(char))}, nil
 			})
 		})
 		guildCommand(h, "guild_wallpaper", func(ctx context.Context, actor string, p guildWallpaperRequest) (GuildResult, error) {
@@ -170,8 +171,8 @@ func WithGuild(g GuildService) Option {
 				if err != nil {
 					return GuildResult{}, err
 				}
-				message := gd.Name + "の壁紙は今から「" + p.Wallpaper + "」です。いかがでしょうか？"
-				return GuildResult{commandEcho: commandEcho{target: p.Wallpaper, reply: message}, NPCName: guildAssociationNPC, Message: message, Character: new(toCharacterResponse(char))}, nil
+				message := gd.Name + "の壁紙は今から「" + wallpaper.Name(p.Wallpaper) + "」です。いかがでしょうか？"
+				return GuildResult{commandEcho: commandEcho{target: wallpaper.Name(p.Wallpaper), reply: message}, NPCName: guildAssociationNPC, Message: message, Character: new(toCharacterResponse(char))}, nil
 			})
 		})
 		guildCommand(h, "guild_leave", func(ctx context.Context, actor string, _ struct{}) (GuildResult, error) {

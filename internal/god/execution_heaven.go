@@ -97,7 +97,7 @@ func (s *Service) executeHeavenWish(
 			return err
 		}
 		economy.OnRollback(ctx, undo)
-		if err := s.homes.UpdateHomeWallpaper(ctx, char.ID, "god.gif"); err != nil {
+		if err := s.homes.UpdateHomeWallpaper(ctx, char.ID, "bg_god"); err != nil {
 			return err
 		}
 

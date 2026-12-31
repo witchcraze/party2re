@@ -3,7 +3,6 @@ package skill
 import (
 	"fmt"
 	"reflect"
-	"strings"
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
@@ -128,7 +127,7 @@ func TestCoverCloneCreationRequesterBoundaries(t *testing.T) {
 				if n := s.TakeNarration(); !reflect.DeepEqual(n, []corebattle.Narration{{Kind: corebattle.NarrateCloneMade, Actor: me}, {Kind: corebattle.NarrateCloneStatus, Actor: me, Status: corebattle.StatusDeadlyPoison}}) {
 					t.Fatal(n)
 				}
-				if [5]int{h.HP, h.MP, h.Attack, h.Defense, h.Agility} != values || h.SummonForm != row.form || h.Status != corebattle.StatusDeadlyPoison || s.Actors[0].Status != "" || h.BaseStats.Attack != h.Attack || h.ExperienceReward != row.level/2 || h.GoldReward != row.level/4 || !strings.HasPrefix(h.Icon, "assets/images/placeholders/battle/helpers.svg#cover-clone-") {
+				if [5]int{h.HP, h.MP, h.Attack, h.Defense, h.Agility} != values || h.SummonForm != row.form || h.Status != corebattle.StatusDeadlyPoison || s.Actors[0].Status != "" || h.BaseStats.Attack != h.Attack || h.ExperienceReward != row.level/2 || h.GoldReward != row.level/4 || h.Icon != fmt.Sprintf("item_%03d", row.form+1) {
 					t.Fatal(h, s.Actors[0])
 				}
 			})

@@ -42,7 +42,7 @@ func TestRevivalTargetHooksAndAbsorptionBeforeMPFormula(t *testing.T) {
 func TestRevivalNamedHelperPrecedenceAndRosterBridge(t *testing.T) {
 	s, c := revivalFixture()
 	s.actor("self").HP = 0
-	s.actor("ally").Icon = nativeFormIcon("job-66", "")
+	s.actor("ally").Icon = "job_66_m"
 	s.actor("enemy").RosterIdentity = "calling-66"
 	s.actor("enemy").HP = 0
 	if r, err := s.ApplyRevival(&c, "job-66-revive", "", &targetRNG{t: t}); err != nil || r.Applied {
