@@ -8,6 +8,8 @@ const english = (origin: string) => ({ cookies: [], origins: [{ origin, localSto
 
 export default defineConfig({
   testDir: "tests",
+  fullyParallel: true,
+  workers: process.env.CI ? 4 : undefined,
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? "github" : "list",
   use: { baseURL: "http://127.0.0.1:4173", storageState: english("http://127.0.0.1:4173") },

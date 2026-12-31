@@ -576,6 +576,20 @@ func TestCIWorkflow_RunsWholeSuiteWithoutResultCache(t *testing.T) {
 			t.Fatalf("ci.yml missing required sharded verification directive %q", want)
 		}
 	}
+	// Ensure web browser tests are sharded behind an always() gate and caches stay bounded.
+	for _, want := range []string{
+		"web-shard:",
+		"shard: [1, 2, 3, 4]",
+		"npx playwright test --shard=${{ matrix.shard }}/4",
+		"needs: [web-shard]",
+		"needs.web-shard.result != 'success'",
+		"actions/cache/restore@v6",
+		"actions/cache/save@v6",
+	} {
+		if !strings.Contains(ci, want) {
+			t.Fatalf("ci.yml missing required optimization directive %q", want)
+		}
+	}
 	if strings.Contains(ci, "< <(./scripts/ci_shard.sh") {
 		t.Fatal("ci.yml must not use bash process substitution for ci_shard.sh (loses exit code)")
 	}
@@ -689,6 +703,27 @@ func TestCIShard_PartitionsAllPackagesWithoutDuplicatesOrOmissions(t *testing.T)
 			}
 			if len(seen) != len(expected) {
 				t.Fatalf("partitioned package count = %d, want %d", len(seen), len(expected))
+			}
+			if count == 6 {
+				heaviest := []string{
+					"github.com/witchcraze/party2re/cmd/party2",
+					"github.com/witchcraze/party2re/internal/player",
+					"github.com/witchcraze/party2re/internal/architecture",
+					"github.com/witchcraze/party2re/internal/database",
+					"github.com/witchcraze/party2re/internal/adventure",
+					"github.com/witchcraze/party2re/internal/api/http",
+				}
+				used := make(map[int]string, len(heaviest))
+				for _, pkg := range heaviest {
+					s, ok := seen[pkg]
+					if !ok {
+						t.Fatalf("expected heavy package %s in partition", pkg)
+					}
+					if prev, dup := used[s]; dup {
+						t.Fatalf("heavy packages %s and %s assigned to the same shard %d", prev, pkg, s)
+					}
+					used[s] = pkg
+				}
 			}
 		})
 	}

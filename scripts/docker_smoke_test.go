@@ -439,4 +439,14 @@ func TestCIWorkflow_DockerSmokeRunsBuiltImage(t *testing.T) {
 			t.Fatalf("ci.yml missing %q", want)
 		}
 	}
+	smokeIdx := strings.Index(ci, "docker-smoke:")
+	smokeSection := ci[smokeIdx:]
+	if nextJob := strings.Index(smokeSection[1:], "\n  verify-shard:"); nextJob >= 0 {
+		smokeSection = smokeSection[:nextJob+1]
+	}
+	startIdx := strings.Index(smokeSection, "docker compose up -d mariadb valkey")
+	buildIdx := strings.Index(smokeSection, "docker build -f Dockerfile -t party2re:ci-smoke .")
+	if startIdx < 0 || buildIdx < 0 || startIdx > buildIdx {
+		t.Fatalf("docker-smoke must pre-start mariadb and valkey before docker build (startIdx=%d, buildIdx=%d)", startIdx, buildIdx)
+	}
 }
