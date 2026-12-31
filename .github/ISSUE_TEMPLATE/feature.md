@@ -7,17 +7,7 @@ labels: ["feature"]
 
 ## Goal
 
-<!-- What behavior or capability should be added? -->
-
-## Background
-
-<!-- Why is this needed? Include relevant game/design context. -->
-
-## Affected Components
-
-- **Packages / Modules**: `internal/<module>`
-- **Database Tables**: `<table_name>` (or "None")
-- **Legacy Reference**: `<file>.cgi` (if applicable)
+<!-- What should players or operators be able to do, and why? -->
 
 ## Scope
 
@@ -31,54 +21,17 @@ labels: ["feature"]
 
 ## Acceptance criteria
 
-<!-- Write observable, testable conditions. -->
+<!-- Observable, testable conditions. -->
 
 - [ ] 
 
 ## Tests
 
-<!-- What behavior should be covered by tests? -->
+## Where
 
-## Prerequisites & Feasibility
+<!-- Packages, database tables, public contracts and documents it touches. -->
 
-<!-- Are underlying domain models / infrastructure available? If not, detail prerequisite options. -->
+## Related
 
-- [ ] Feasible with existing codebase capabilities
-- [ ] Requires prerequisite infrastructure / specification alignment (detail below)
-
-## Architecture considerations
-
-<!-- Does this affect Core, Components, Feature Modules, interfaces, persistence, or dependency direction? -->
-
-- [ ] No architectural impact
-- [ ] Architectural impact — explain below
-
-## Documentation impact
-
-<!-- Identify explanations/contracts this change may make outdated, using
-     .agents/rules/02-documentation-sync.md. Update affected owner documents
-     in the implementation PR; detailed task history belongs in GitHub/Git. -->
-
-- [ ] No documentation update expected — explain why
-- [ ] Update affected explanations/contracts in implementation PR — list documents below
-
-Documentation content check ([rule 02](https://github.com/witchcraze/party2re/blob/main/.agents/rules/02-documentation-sync.md)):
-
-- [ ] Documents keep only enduring information their owner is responsible for under the AGENTS.md document hierarchy: necessary contracts, decisions and rationale, procedures and unresolved specifications; `docs/design/` keeps only what rule 02 §2's design document content criteria allow
-- [ ] Documents contain no implementation detail already expressed by source, tests or generated specifications, no second copy of a rule (link its owner), no reproducible inventories, and no status, progress or completion history owned by GitHub
-
-## Dependencies / licenses
-
-<!-- Identify new external dependencies or assets. If none, write "None". -->
-
-None
-
-## Relationships & Dependencies
-
-<!-- Manage dependencies and parent/sub-issue relationships natively:
-     - `gh issue edit <id> --add-blocked-by <id>`
-     - `gh issue edit <id> --parent <parent-id>`
-     Explain why prerequisites are needed, which requirements/contracts to adopt,
-     and how to verify them; reference the prerequisite Issue or owning document.
-     Do not repeat relationship-only lists, progress/resolution state, or full shared
-     specifications. Describe related Issues only where their relevance needs explanation. -->
+<!-- Why other Issues matter here. Link blockers and parents natively:
+     gh issue edit <id> --add-blocked-by <id>, --parent <id>. -->

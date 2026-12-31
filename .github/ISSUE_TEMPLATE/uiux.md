@@ -42,11 +42,6 @@ labels: ["UIUX"]
 - [ ] Breaks a documented rule:
 - [ ] Suggestion:
 
-## Affected Components
-
-- **Packages / Modules**: `web/`
-- **Other screens with the same cause**: <!-- List them here instead of filing one Issue per screen. -->
-
 ## Acceptance criteria
 
 <!-- Observable at the viewports and languages above. -->
@@ -57,17 +52,14 @@ labels: ["UIUX"]
 
 <!-- Which browser test should cover it, or why it needs a manual check. -->
 
-## Documentation impact
+## Where
 
-<!-- Assess under .agents/rules/02-documentation-sync.md. A suggestion that changes a rule updates its owner document in the implementation PR. -->
+<!-- Other screens with the same cause belong here, not in one Issue per screen. -->
 
-- [ ] None
-- [ ] Update affected explanations/contracts within implementation PR — list documents below
+## Related
 
-## Relationships & Dependencies
-
-<!-- Search open and closed Issues first. Link natively with `gh issue edit <id> --parent <id>` or `--add-blocked-by <id>`,
-     and explain here only why a prerequisite is needed. Add exactly one size label. -->
+<!-- Why other Issues matter here. Link blockers and parents natively:
+     gh issue edit <id> --add-blocked-by <id>, --parent <id>. -->
 
 ## Notes
 

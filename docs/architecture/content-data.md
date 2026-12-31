@@ -31,7 +31,7 @@ and jobs; and waiting for the manifest, because new code would keep adding paths
 
 ## Display names
 
-Review each name under [rule 00 §3](../../.agents/rules/00-migration-constraints.md#3-asset-and-intellectual-property-rules).
+Review each name under the [rules](../../AGENTS.md#always).
 Keep ordinary words, descriptive phrases, loanwords and mythological names.
 Use a neutral replacement for each distinctive term. One Japanese name serves
 [both browser locales](client-agent-api.md#browser-contract).

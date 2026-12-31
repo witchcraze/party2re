@@ -1,68 +1,13 @@
 ## Summary
 
-<!-- What does this PR change? Keep it concise. -->
-
-## Related Issue
+<!-- What changes for players, operators or developers, and why? -->
 
 Closes #
 
-## Affected Components
+## Checked
 
-- **Packages / Modules**: `internal/<module>`
-- **Database Tables / Migrations**: `migrations/<file>.sql` (or "None")
+<!-- Tests added or changed, commands run and what was tried by hand. Say what was not checked. -->
 
-## Scope
+## For the reviewer
 
-### In scope
-
-- 
-
-### Out of scope
-
-- 
-
-## Tests
-
-<!-- Describe tests added/changed and commands run. -->
-
-- [ ] Focused tests pass
-- [ ] Full test suite passes
-- [ ] Active issue re-checked prior to commit and all acceptance criteria verified with zero omissions
-
-## Legacy Specification Parity (Clean-room Audit)
-
-<!-- Required for feature/refactor PRs reconciling or implementing legacy game mechanics -->
-- [ ] **Legacy Reference**: Cited original Perl CGI path and line numbers (e.g. `party2/lib/guild.cgi:70-130`)
-- [ ] **Action & Parameter Parity**: Verified `@actions`, formulas, state flags (`$m{...}`), and probabilities match the legacy reference
-- [ ] **Zero Fictional Features**: Confirmed no divergent modern mobile-game/RPG conventions (unauthorized level-ups, fees, or instant shortcuts) were introduced
-
-## Architecture
-
-- [ ] No architectural impact
-- [ ] Architecture/design documentation updated
-- [ ] Architecture review completed, if required
-
-## Dependencies / licenses
-
-- [ ] No new dependency or asset
-- [ ] New dependencies/assets were reviewed for license and provenance
-
-## Documentation / status
-
-<!-- Assess which explanations this change makes outdated under
-     .agents/rules/02-documentation-sync.md. List affected owner documents,
-     or briefly explain why no update is needed. The frozen inventory is
-     historical reference; do not append per-Issue/PR completion records.
-     Briefly explain meaningful consolidation or necessary growth and its owner. -->
-
-- [ ] Documentation impact assessed
-- [ ] Affected explanations/contracts updated in this PR, or no update needed (explain below)
-
-Documentation content check ([rule 02](https://github.com/witchcraze/party2re/blob/main/.agents/rules/02-documentation-sync.md)):
-
-- [ ] Documents keep only enduring information their owner is responsible for under the AGENTS.md document hierarchy: necessary contracts, decisions and rationale, procedures and unresolved specifications; `docs/design/` keeps only what rule 02 §2's design document content criteria allow
-- [ ] Documents contain no implementation detail already expressed by source, tests or generated specifications, no second copy of a rule (link its owner), no reproducible inventories, and no status, progress or completion history owned by GitHub
-
-## Notes
-
-<!-- Anything reviewers should know. -->
+<!-- Decisions to look at, security-sensitive parts, new dependencies or assets with their licenses, documents changed. -->

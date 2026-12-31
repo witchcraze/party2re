@@ -153,7 +153,7 @@ func routeDestination(r *Run, cell byte, rng RandomSource) (int, json.RawMessage
 
 // nm14Pools are _data.cgi (main floor and _T), _dataP.cgi and _dataK.cgi with
 // their appearance weights and boss rosters; each gives the diver a different
-// custom skill. Distinctive names are replaced (rule 00 §3), reusing the shared
+// custom skill. Distinctive names are replaced, reusing the shared
 // catalog's.
 var nm14Pools = [3]EncounterPool{nativePool("nm14-main"), nativePool("nm14-pirate"), nativePool("nm14-canyon")}
 

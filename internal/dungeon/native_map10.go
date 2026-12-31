@@ -14,7 +14,7 @@ var nativeMap10Floors = [][]string{
 }
 
 // nm10Pool is _data.cgi's enemies with its appearance weights. Distinctive
-// names are replaced (rule 00 §3), reusing the shared catalog's replacements.
+// names are replaced, reusing the shared catalog's replacements.
 var nm10Pool = nativePool("nm10-tower")
 
 // Each floor file defines its own boss group.

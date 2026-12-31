@@ -10,7 +10,7 @@ import (
 	"github.com/witchcraze/party2re/internal/stagedata"
 )
 
-// replacedNames maps each franchise-distinctive legacy name (rule 00 §3) to
+// replacedNames maps each franchise-distinctive legacy name to
 // the one generic name every shipped catalog uses instead (#2402).
 var replacedNames = map[string]string{
 	"おおめだま": "巨大眼球", "ひくいどり": "火炎鳥", "アカテンダー": "紅トゲサボテン",

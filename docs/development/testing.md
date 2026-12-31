@@ -68,7 +68,7 @@ Changes are the difference from the merge base with the local `origin/main` ref,
 | Go file in a package | That package and every package whose code or tests depend on it, directly or transitively |
 | Other file at or below a package directory, including `go:embed` inputs and `testdata/` | Every package in an ancestor directory and their dependents, plus packages naming the file in a string literal |
 | Root `*.md` or `docs/**/*.md` file | Packages whose Go source has a string literal naming that file, and their dependents |
-| Other file in `.agents/`, `.arch/`, `.github/`, `.githooks/`, `assets/` or `docs/` | Packages whose Go source has a string literal naming that directory or file, and their dependents |
+| Other file in `.agents/`, `.github/`, `.githooks/`, `assets/` or `docs/` | Packages whose Go source has a string literal naming that directory or file, and their dependents |
 | Anything else, including `go.mod`, `go.sum`, `migrations/`, `compose.yaml`, `Makefile`, Dockerfiles and the selection logic | Full suite, with the reason printed |
 
 The full suite also runs when `origin/main`, the merge base or package data is unavailable. `internal/architecture` and `internal/core` run on every invocation because they read source across packages. A new test with that behavior belongs in `internal/architecture`; one placed elsewhere must be added to [`scripts/check_changed.sh`](../../scripts/check_changed.sh).
@@ -165,8 +165,8 @@ and `make check`; for direct host tests use
 
 [Battle Test Selection](../../.agents/rules/01-development-workflow.md#battle-test-selection)
 owns the mandatory criteria; [Battle design](../design/battle.md) owns gameplay
-and admission contracts. Verify expected behavior against the original or
-approved specification under the [migration rules](../../.agents/rules/00-migration-constraints.md).
+and admission contracts. Take expected behavior from the present
+tests and approved decisions.
 
 #### Layer responsibilities
 
@@ -242,9 +242,8 @@ The Issue that connects a mode's commands to the Gateway adds or extends that mo
 
 In-tree Go tests under [internal/architecture](../../internal/architecture/) and
 Core enforce architectural boundaries, transaction/lock usage, authentication wrappers, mutation encapsulation,
-error propagation and unused-definition checks. `make arch-lint`, `make lock-lint`
-and `make check` run the relevant suites. Their source owns the exact scope and
-exceptions; passing AST checks do not certify runtime locks or legacy parity.
+error propagation and unused-definition checks. `make lock-lint` and `make check` run the relevant suites. Their source owns the exact scope and
+exceptions; passing AST checks do not certify runtime locks.
 
 New checks use Go AST or isolated pinned Go analysis tools, synthetic positive/negative cases, and
 actionable file/line diagnostics. Avoid duplicating the checks' implementation in prose.

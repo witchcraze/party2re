@@ -1,51 +1,22 @@
-# AGENTS.md (Agent Operating Rules Index)
+# AGENTS.md
 
-This file serves as the root index for AI coding agents and human developers contributing to the Party2 reconstruction project.
+Rules for everyone who changes this repository, agents and people alike.
 
-To prevent context window flooding, the monolithic rules previously stored here have been split into modular, context-specific rule files located in the `.agents/rules/` directory.
+## Always
 
-Agents MUST read applicable modules before acting unless already loaded. Read `01` before any repository change and `00` before working on game behavior, game prose or legacy sources. Select other modules by the descriptions below. Do not load unrelated modules.
+- The present code and its tests define the game. A rule of the game changes only when an Issue decides it.
+- Never copy code, text, images or sound from the original Party2. Write names, dialogue and narration anew; [Japanese game prose](docs/design/japanese-game-prose.md) tells how.
+- Never use names that belong to a particular game, film or brand. Use an ordinary word instead.
 
-## Available Rule Modules
+## Rules by subject
 
-- **`.agents/rules/00-migration-constraints.md`**: Absolute constraints for transitioning from the original Party2 implementation (Clean-room rules, IP protection).
-- **`.agents/rules/01-development-workflow.md`**: Rules for Branching, PRs, Issue Templates, TDD, test database ownership/isolation, Token Budgeting, and Definition of Done.
-- **`.agents/rules/02-documentation-sync.md`**: Rules for maintaining the Single Source of Truth (SSOT) and synchronizing documents within Pull Requests.
-- **`.agents/rules/03-architecture.md`**: Guidelines for system architecture, modular monolith design, layer boundaries, API connections, and environment variable configuration.
-- **`.agents/rules/04-domain-modeling.md`**: Guidelines for modeling game logic, combat, progression, and scheduled actions.
-- **`.agents/rules/05-database-and-caching.md`**: Guidelines for database transaction boundaries (Unit of Work), pessimistic locking, and appropriate usage of Valkey (Redis).
-- **`.agents/rules/06-security.md`**: Guidelines for security reviews, authorization, input validation, and preventing common vulnerabilities.
-- **`.agents/rules/07-guidance-layer.md`**: Guidelines for managing the Guidance Layer (.arch/*.json), agent navigation, and automated verification.
+Read the first before any change, and the others when the work touches their subject:
 
-## Document hierarchy
+- [Development workflow](.agents/rules/01-development-workflow.md): branches, Issues, PRs, tests, test databases, definition of done
+- [Documentation](.agents/rules/02-documentation-sync.md): what is worth writing down, and where
+- [Architecture](.agents/rules/03-architecture.md): packages, layers, configuration, runtime primitives
+- [Domain modeling](.agents/rules/04-domain-modeling.md): characters, items, jobs, battle, scheduled work
+- [Database and caching](.agents/rules/05-database-and-caching.md): transactions, lock order, migrations, Valkey
+- [Security](.agents/rules/06-security.md): authorization, credentials, input
 
-Use the documents according to these roles:
-
-- `AGENTS.md` & `.agents/rules/*.md` — mandatory rules for agents and development.
-- `README.md` — human-facing project introduction.
-- `CONTRIBUTING.md` — human-facing contribution entry point.
-- `docs/architecture/` — enduring software architecture.
-- `docs/design/` — enduring game/domain design.
-- `docs/development/` — enduring development procedures.
-- `docs/operations/` — enduring procedures for operators of the published image.
-- `docs/migration/feature-inventory.md` — frozen reconstruction snapshot; historical reference.
-- GitHub Issues, labels and milestones — current gaps, limitations and planned work.
-- GitHub PRs and Git history — detailed change history.
-- `.github/ISSUE_TEMPLATE/` — mandatory ticket/review formats.
-
-Do not use GitHub Issues as substitutes for permanent architecture/design documentation.
-
-Update the owning documents when a change makes their explanations outdated, as defined in `.agents/rules/02-documentation-sync.md`. Do not append completion records for each Issue/PR or routinely update the frozen inventory. Use [`docs/README.md`](docs/README.md) to locate current contracts, gaps and historical evidence.
-
-For database tests, apply the [test database rules](.agents/rules/01-development-workflow.md#test-database-ownership-and-isolation); [`docs/development/testing.md`](docs/development/testing.md#51-database-ownership-and-isolation) owns the operating procedure and isolation examples.
-
-### Rules vs. Architecture Docs — Placement Criteria
-
-`.agents/rules/` MUST contain **prescriptive constraints only**:
-- Prescriptive rules directly governing agent behavior via MUST / NEVER / BANNED
-- Decision criteria and checklists required for judgment (e.g. decision trees)
-
-Place the following in `docs/architecture/`, NOT in `.agents/rules/`:
-- Design rationale and explanations of "why" constraints exist
-- Historical migration context and decision records
-- Detailed implementation patterns already enforced mechanically by linters
+Where documents are and what they own: [docs/README.md](docs/README.md). GitHub Issues hold what is open or planned, and Git holds the history.

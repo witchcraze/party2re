@@ -13,7 +13,7 @@ var nativeMap11Grid = []string{
 }
 
 // nm11Pool is the map file's regular enemies, drawn uniformly by the base
-// passage event. トンベリ is replaced (rule 00 §3).
+// passage event. トンベリ is replaced.
 var nm11Pool = nativePool("nm11-corridor")
 
 // nativeMap11Events are map11's events; each treasure loads one of stages

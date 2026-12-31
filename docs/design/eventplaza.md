@@ -11,6 +11,6 @@ The Event Plaza (`internal/eventplaza`, legacy `lib/event.cgi`) is the town plaz
 
 Decision ([#1248](https://github.com/witchcraze/party2re/issues/1248)): follow the original. The celebration is only the crowd left in the plaza; there is no toast, reward or separate banquet period.
 
-- **Departure:** generic names replace the original guest and prop names (rule 00 §3). Each still shows the subject the original drew, such as soup or a frog, from the [image packs](../assets/packs.md).
+- **Departure:** generic names replace the original guest and prop names. Each still shows the subject the original drew, such as soup or a frog, from the [image packs](../assets/packs.md).
 - The two-hour setting is decremented before use and the ordinary member window is added on top, so a guest leaves 65 to 125 minutes after the victory (`_win_vs_king.cgi:5,56–71`).
 - The candidate lists repeat a name (0-based guest slots 60 and 64, prop slots 20 and 24). Repeats weight the draw, and same-name rows collapse at the next cleanup.

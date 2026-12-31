@@ -1,4 +1,4 @@
-.PHONY: all check verify check-clean check-changed fmt vet openapi-sync openapi-check openapi-scaffold test test-integration test-docker test-stress bench smoke db-migrate db-reset up down setup-hooks arch-lint lock-lint run
+.PHONY: all check verify check-clean check-changed fmt vet openapi-sync openapi-check openapi-scaffold test test-integration test-docker test-stress bench smoke db-migrate db-reset up down setup-hooks lock-lint run
 
 PORT ?= 8080
 TEST_TIMEOUT ?= $(or $(PARTY2_TEST_TIMEOUT),$(if $(findstring -timeout,$(GOFLAGS)),,30m))
@@ -89,10 +89,6 @@ setup-hooks:
 	@git config core.hooksPath .githooks
 	@chmod +x .githooks/*
 	@echo "Git hooks configured successfully (.githooks)."
-
-arch-lint:
-	@echo "Validating .arch module guidance symbols against Go AST..."
-	@go test -v ./internal/architecture
 
 lock-lint:
 	@echo "Validating deterministic database row-lock acquisition hierarchy via Go AST..."

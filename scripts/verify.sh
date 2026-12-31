@@ -63,7 +63,7 @@ else
     docker compose run --rm app go test -count=1 ./internal/api/http -run "OpenAPI"
 fi
 
-echo "==> [4/7] Validating .arch Guidance Layer symbols and database row-lock hierarchy via Go AST..."
+echo "==> [4/7] Checking architecture rules and the row-lock order..."
 if command -v go >/dev/null 2>&1; then
     go test -count=1 ./internal/architecture
 else

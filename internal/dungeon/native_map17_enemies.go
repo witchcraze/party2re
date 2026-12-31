@@ -2,7 +2,7 @@ package dungeon
 
 var (
 	// nm17Outer is __data.cgi's @monsters with @appears; distinctive names are
-	// replaced (rule 00 §3). The source lists the stinger's old_sp twice; Perl
+	// replaced. The source lists the stinger's old_sp twice; Perl
 	// keeps the later 40 (__data.cgi:129–130).
 	nm17Outer = nativePool("nm17-outer")
 	// nm17Inner is ___data.cgi's @monsters with @appears.
