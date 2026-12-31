@@ -78,6 +78,7 @@ services:
 
   mariadb:
     image: mariadb:12.3
+    stop_grace_period: 5m # Docker kills it after 10 seconds otherwise, perhaps before everything is written
     # The image's own values. Raise the buffer pool if reads from disk are slow and memory is free.
     # Connections must cover PARTY2_DB_MAX_OPEN_CONNS and your own; each one also takes memory.
     # Leave innodb_flush_log_at_trx_commit at 1: any other value can lose play that was saved.
@@ -101,6 +102,7 @@ services:
 
   valkey:
     image: valkey/valkey:9-alpine
+    stop_grace_period: 5m # as for MariaDB
     # appendonly writes every change, by default once a second, so a crash loses about a second;
     # save adds snapshots. Rewriting either file needs free memory and disk.
     # There is no memory limit by default. If you add "--maxmemory", keep the default policy
@@ -281,30 +283,26 @@ Do not start the new image if `migrate.sh` reports an error.
 
 ### nginx, MariaDB and Valkey
 
-Do this regularly: it is how security fixes arrive. nginx holds no data, and replacing it
-interrupts play only for a moment:
+Do this regularly: it is how security fixes arrive.
 
 ```sh
-docker compose pull nginx
-docker compose up -d nginx
-```
-
-The stores hold the game, so make a [backup](backup-and-restore.md) first. Stop them after
-the server, and give them time to write everything:
-
-```sh
-docker compose pull mariadb valkey
-docker compose stop -t 60 app
-docker compose stop -t 300 mariadb valkey
+docker compose pull nginx mariadb valkey
 docker compose up -d
 ```
 
-The tags `12.3` and `9-alpine` bring only newer versions of the same series. Changing the
-number in `image` moves to another series, which can convert the data so that the old one no
-longer reads it. Read its release notes first, and for MariaDB set
+Only services with a newer image are replaced; the volumes keep the data, and the server keeps
+running and reconnects by itself. While a store is replaced, for some seconds, commands fail:
+players reload and check the result before they repeat one. Always name the services: a plain `docker compose pull` also fetches
+Party2, whose migrations would then be missing.
+
+**Backup.** The update works without one, but only a backup can undo an update that damaged
+the data, so [MariaDB recommends it](https://mariadb.com/docs/server/server-management/install-and-upgrade-mariadb/upgrading/platform-specific-upgrade-guides/upgrading-on-linux/upgrading-between-minor-versions-on-linux).
+A recent [regular backup](backup-and-restore.md) is enough here.
+
+**Another series.** The tags `12.3` and `9-alpine` bring only newer versions of the same series.
+Changing the number in `image` can convert the data so that the old version no longer reads
+it. Read the release notes and make a new backup first, and for MariaDB set
 [`MARIADB_AUTO_UPGRADE`](https://mariadb.com/kb/en/mariadb-server-docker-official-image-environment-variables/).
-To return after a failed upgrade, [restore the backup](backup-and-restore.md#restore), which
-also names the images it was made with.
 
 ## Troubleshooting
 
