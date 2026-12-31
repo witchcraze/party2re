@@ -4,7 +4,7 @@ The present code and its tests define the game; documents keep the decisions and
 
 | Location | Owns | How to verify |
 | --- | --- | --- |
-| [`AGENTS.md`](../AGENTS.md), [agent rules](../.agents/rules/) | Mandatory constraints and decision criteria | Check applicable rules before edits |
+| [`AGENTS.md`](../AGENTS.md) | Mandatory constraints and decision criteria | Check applicable rules before edits |
 | [`architecture/`](architecture/) | Component boundaries and persistence contracts | Composition roots, public interfaces, migrations |
 | [`design/README.md`](design/README.md) | Game rules, formulas, and state transitions | Code, tests and explicitly approved changes |
 | [`development/`](development/) | Repository workflows and validation | Makefile, scripts, hooks, CI |
@@ -23,6 +23,6 @@ and scheduling lifecycles in [architecture/valkey-keyspace.md](architecture/valk
 [development/releases.md](development/releases.md) owns version numbers and release steps;
 [assets/packs.md](assets/packs.md) defines image packs and links to the manifest.
 
-Use the [documentation maintenance rule](../.agents/rules/02-documentation-sync.md) for updates, additions and scoped consolidation. Permanent documents explain contracts and decisions; Issues/PRs and Git preserve detailed work history. Keep meaningful evidence and unresolved gaps with their owning explanation or linked Issue.
+Use the [document rules](../AGENTS.md#documents) for updates, additions and scoped consolidation. Permanent documents explain contracts and decisions; Issues/PRs and Git preserve detailed work history. Keep meaningful evidence and unresolved gaps with their owning explanation or linked Issue.
 
 Relative Markdown link and anchor checks ([`markdown_links_lint_test.go`](../internal/architecture/markdown_links_lint_test.go)) detect only structural drift. They do not validate gameplay formulas or every lock acquisition. Verification and any unresolved specification gaps should be recorded in the maintenance issue or PR.

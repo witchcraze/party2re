@@ -12,7 +12,7 @@ The number tells an operator what an upgrade asks of them:
 | :--- | :--- |
 | Patch, `1.0.1` | Fixes. No migration and no changed setting. |
 | Minor, `1.1.0` | New features, migrations and new settings. Present settings, image packs and API clients keep working. |
-| Major, `2.0.0` | Whatever needs the operator to act: a removed setting or API, a changed pack format, a rewritten [baseline](../../.agents/rules/05-database-and-caching.md#2-migrations). |
+| Major, `2.0.0` | Whatever needs the operator to act: a removed setting or API, a changed pack format, a rewritten [baseline](../../AGENTS.md#data). |
 
 The largest change since the last release decides. A fix that needs a migration makes a minor version.
 

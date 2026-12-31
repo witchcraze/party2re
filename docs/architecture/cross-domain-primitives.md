@@ -1,7 +1,7 @@
 # Cross-Domain Application Runtime Primitives
 
-See [runtime primitives](../../.agents/rules/03-architecture.md#10-runtime-primitives)
-for transaction selection. Features own prices and rules.
+An operation on one character's wallet runs in `economy.TransactionRunner`; one that
+touches several characters takes a `TransactionProvider`. Features own prices and rules.
 The [economy runner](../../internal/economy/runner.go) requires a transaction
 provider. It locks the character and, when needed, inventory for costs and grants.
 
@@ -17,7 +17,7 @@ root SQL transaction still holds its row locks, before SQL rollback releases
 them. Root commit errors propagate without compensation because the outcome may
 be indeterminate and the locks may already be released. Default `READ COMMITTED`
 isolation avoids secondary-index range gap locks and stale snapshots under
-MariaDB InnoDB. The [lock hierarchy](../../.agents/rules/05-database-and-caching.md#1-transactions-and-locking)
+MariaDB InnoDB. The [lock hierarchy](../../AGENTS.md#data)
 applies to acquisition; writes can reuse locks already held.
 
 If character deletion's shared market rows change before seller locking,

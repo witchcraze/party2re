@@ -18,7 +18,7 @@ func TestMigrationsAreNumberedInOrder(t *testing.T) {
 	form := regexp.MustCompile(`^\d{3}_[a-z0-9_]+\.sql$`)
 	for i, file := range files {
 		if want := fmt.Sprintf("%03d_", i+1); !form.MatchString(file) || file[:4] != want {
-			t.Errorf("%s must be named %s<change>.sql (05-database-and-caching.md §2)", file, want)
+			t.Errorf("%s must be named %s<change>.sql", file, want)
 		}
 	}
 }

@@ -127,8 +127,7 @@ func TestProhibitRootContextInHTTPHandlers(t *testing.T) {
 		t.Errorf("found forbidden root context invocation in HTTP presentation layer:\n  %s\n\n"+
 			"HTTP handlers and middlewares must never instantiate detached root contexts.\n"+
 			"Detached contexts discard client disconnect cancellations, request deadlines, auth session metadata, and ambient transaction scopes.\n"+
-			"Use r.Context() or propagate the incoming ctx instead.\n"+
-			"See .agents/rules/03-architecture.md Section 5.",
+			"Use r.Context() or propagate the incoming ctx instead.",
 			strings.Join(violationMsgs, "\n  "))
 	}
 }

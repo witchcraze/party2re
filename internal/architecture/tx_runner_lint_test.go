@@ -61,7 +61,7 @@ func checkFileTxRunnerRules(fset *token.FileSet, node *ast.File, filename string
 				violations = append(violations, txRunnerViolation{
 					file:    filename,
 					line:    pos.Line,
-					message: fmt.Sprintf("direct call to %s.RunInTx is prohibited in feature packages; route single-character operations through economy.TransactionRunner, or inject a TransactionProvider conforming to the lock hierarchy for P2P/multi-aggregate operations (.agents/rules/03-architecture.md §10)", ident.Name),
+					message: fmt.Sprintf("direct call to %s.RunInTx is prohibited in feature packages; route single-character operations through economy.TransactionRunner, or inject a TransactionProvider conforming to the lock hierarchy for P2P/multi-aggregate operations", ident.Name),
 				})
 				return true
 			}
@@ -70,7 +70,7 @@ func checkFileTxRunnerRules(fset *token.FileSet, node *ast.File, filename string
 				violations = append(violations, txRunnerViolation{
 					file:    filename,
 					line:    pos.Line,
-					message: "direct call to RunInTx on raw database handle is prohibited in feature packages; route single-character operations through economy.TransactionRunner, or inject a TransactionProvider conforming to the lock hierarchy for P2P/multi-aggregate operations (.agents/rules/03-architecture.md §10)",
+					message: "direct call to RunInTx on raw database handle is prohibited in feature packages; route single-character operations through economy.TransactionRunner, or inject a TransactionProvider conforming to the lock hierarchy for P2P/multi-aggregate operations",
 				})
 				return true
 			}
@@ -83,8 +83,7 @@ func checkFileTxRunnerRules(fset *token.FileSet, node *ast.File, filename string
 }
 
 // TestTxRunnerLint_NoDirectDatabaseRunInTx scans all feature packages in internal/
-// to ensure no feature service directly invokes database.RunInTx or raw db transactions,
-// enforcing .agents/rules/03-architecture.md §10.
+// to ensure no feature service directly invokes database.RunInTx or raw db transactions.
 func TestTxRunnerLint_NoDirectDatabaseRunInTx(t *testing.T) {
 	repoRoot := "../.."
 	internalDir := filepath.Join(repoRoot, "internal")
@@ -142,7 +141,7 @@ func TestTxRunnerLint_NoDirectDatabaseRunInTx(t *testing.T) {
 		for _, v := range allViolations {
 			buf.WriteString(fmt.Sprintf("%s:%d: %s\n", filepath.ToSlash(v.file), v.line, v.message))
 		}
-		buf.WriteString("\nAccording to .agents/rules/03-architecture.md §10:\n" +
+		buf.WriteString("\nHow to fix:\n" +
 			"- Single-character currency/inventory operations MUST route through economy.TransactionRunner (ExecuteTransaction).\n" +
 			"- Peer-to-peer (P2P) and multi-aggregate operations MUST inject a TransactionProvider interface conforming to the deterministic lock hierarchy (Rank 0->9).\n" +
 			"- Direct coupling via raw database.RunInTx or raw db handles in feature packages is strictly prohibited.\n")
@@ -274,7 +273,7 @@ var walletMedalMutationMethods = map[string]bool{
 
 // allowedWalletMutationFiles documents feature files permitted to invoke core
 // wallet/medal mutation methods outside a lexically enclosing ExecuteTransaction
-// callback per .agents/rules/03-architecture.md §10 (#4087).
+// callback.
 var allowedWalletMutationFiles = map[string]string{
 	// P2P, shared-aggregate (Rank-0), and multi-aggregate TransactionProvider callers:
 	"internal/battle/apply_rewards.go":     "multi-character post-battle settlement fallback",
@@ -319,7 +318,7 @@ func checkFileWalletMutationRules(fset *token.FileSet, node *ast.File, filename 
 				rawViolations = append(rawViolations, txRunnerViolation{
 					file:    filename,
 					line:    pos.Line,
-					message: fmt.Sprintf("wallet/medal mutation %s outside economy.TransactionRunner.ExecuteTransaction callback; route single-character wallet/medal writes through ExecuteTransaction (.agents/rules/03-architecture.md §10)", sel.Sel.Name),
+					message: fmt.Sprintf("wallet/medal mutation %s outside economy.TransactionRunner.ExecuteTransaction callback; route single-character wallet/medal writes through ExecuteTransaction", sel.Sel.Name),
 				})
 			}
 			if isExecuteTransactionCall(call) {
@@ -351,7 +350,7 @@ func checkFileWalletMutationRules(fset *token.FileSet, node *ast.File, filename 
 	return rawViolations, 0
 }
 
-// TestTxRunnerLint_WalletMutationsUseTransactionRunner enforces .agents/rules/03-architecture.md §10:
+// TestTxRunnerLint_WalletMutationsUseTransactionRunner checks that
 // single-character wallet and medal mutations in feature packages MUST run inside
 // economy.TransactionRunner.ExecuteTransaction, except explicitly allowlisted P2P,
 // shared-aggregate, multi-aggregate, or ExecuteTransaction-bound helper files.

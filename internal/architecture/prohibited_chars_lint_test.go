@@ -115,7 +115,7 @@ func localText(expr ast.Expr, literals map[string]string) string {
 }
 
 // TestProhibitLocalProhibitedCharacterSets keeps legacy prohibited-character
-// sets in the internal/validation profiles (.agents/rules/06-security.md §6).
+// sets in the internal/validation profiles.
 func TestProhibitLocalProhibitedCharacterSets(t *testing.T) {
 	repoRoot, err := filepath.Abs("../..")
 	if err != nil {

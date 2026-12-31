@@ -24,7 +24,7 @@ func TestHTTPErrorText(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, pos := range httpErrorText(file) {
-			t.Errorf("%s: map client messages in HTTP instead of forwarding error text (rule 03 §5)", fset.Position(pos))
+			t.Errorf("%s: map client messages in HTTP instead of forwarding error text", fset.Position(pos))
 		}
 	}
 }

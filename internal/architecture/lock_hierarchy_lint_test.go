@@ -14,7 +14,7 @@ import (
 )
 
 // LockRank represents the numeric level in the global pessimistic lock hierarchy.
-// Defined in .agents/rules/05-database-and-caching.md to mechanically eliminate database deadlocks.
+// AGENTS.md has the same order.
 type LockRank int
 
 const (

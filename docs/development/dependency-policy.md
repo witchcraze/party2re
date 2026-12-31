@@ -1,6 +1,6 @@
 # Dependency and License Policy
 
-New dependencies must satisfy the [dependency and license gate](../../.agents/rules/01-development-workflow.md#6-dependency-and-license-gate) and record their rationale and license in the Issue or PR.
+New dependencies must satisfy the [security rules](../../AGENTS.md#security) and record their rationale and license in the Issue or PR.
 
 ## License record
 

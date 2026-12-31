@@ -1,4 +1,4 @@
-//lint:file-ignore production-deadcode in-memory test adapter (05-database-and-caching.md §4)
+//lint:file-ignore production-deadcode in-memory test adapter
 
 package costume
 

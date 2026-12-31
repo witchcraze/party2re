@@ -135,8 +135,7 @@ func TestProhibitRawTimeSleep(t *testing.T) {
 	if len(violations) > 0 {
 		t.Errorf("found raw time.Sleep calls in production packages (must use context-aware delays with ctx.Done()):\n  %s\n\n"+
 			"Cooperative cancellation via context.Context is required to prevent blocking graceful shutdown and leaking goroutines.\n"+
-			"Use select with ctx.Done() and time.After(d) or time.NewTicker / time.NewTimer instead.\n"+
-			"See .agents/rules/03-architecture.md Section 12.",
+			"Use select with ctx.Done() and time.After(d) or time.NewTicker / time.NewTimer instead.",
 			strings.Join(violations, "\n  "))
 	}
 }

@@ -68,7 +68,7 @@ func checkFileBattleAdapterRules(fset *token.FileSet, node *ast.File, filename s
 						violations = append(violations, battleAdapterViolation{
 							file:    filename,
 							line:    pos.Line,
-							message: fmt.Sprintf("direct call to %s.%s is prohibited in feature packages; use battle.ParticipantBuilder (internal/battle) or battle.BuildParticipantFromDataWithRNG to include equipment stats, passives, and combat items (.agents/rules/03-architecture.md §11)", ident.Name, sel.Sel.Name),
+							message: fmt.Sprintf("direct call to %s.%s is prohibited in feature packages; use battle.ParticipantBuilder (internal/battle) or battle.BuildParticipantFromDataWithRNG to include equipment stats, passives, and combat items", ident.Name, sel.Sel.Name),
 						})
 						return true
 					}
@@ -81,7 +81,7 @@ func checkFileBattleAdapterRules(fset *token.FileSet, node *ast.File, filename s
 				violations = append(violations, battleAdapterViolation{
 					file:    filename,
 					line:    pos.Line,
-					message: "direct call to FromCharacter is prohibited in feature packages; use battle.ParticipantBuilder (internal/battle) or battle.BuildParticipantFromDataWithRNG to include equipment stats, passives, and combat items (.agents/rules/03-architecture.md §11)",
+					message: "direct call to FromCharacter is prohibited in feature packages; use battle.ParticipantBuilder (internal/battle) or battle.BuildParticipantFromDataWithRNG to include equipment stats, passives, and combat items",
 				})
 				return true
 			}
@@ -95,7 +95,7 @@ func checkFileBattleAdapterRules(fset *token.FileSet, node *ast.File, filename s
 					violations = append(violations, battleAdapterViolation{
 						file:    filename,
 						line:    pos.Line,
-						message: fmt.Sprintf("direct call to %s is prohibited in feature packages; use battle.ParticipantBuilder (internal/battle) or battle.BuildParticipantFromDataWithRNG to include equipment stats, passives, and combat items (.agents/rules/03-architecture.md §11)", ident.Name),
+						message: fmt.Sprintf("direct call to %s is prohibited in feature packages; use battle.ParticipantBuilder (internal/battle) or battle.BuildParticipantFromDataWithRNG to include equipment stats, passives, and combat items", ident.Name),
 					})
 					return true
 				}
@@ -156,7 +156,7 @@ func collectBattleAdapterViolations(repoRoot string) ([]battleAdapterViolation, 
 
 // TestBattleAdapterLint_NoDirectParticipantFromCharacterInFeatures scans all production Go code
 // across the repository to ensure no feature package directly invokes corebattle.ParticipantBuilder.FromCharacter
-// (or defensive guards for retired NewParticipantFromCharacter* helpers), enforcing .agents/rules/03-architecture.md §11.
+// (or defensive guards for retired NewParticipantFromCharacter* helpers).
 func TestBattleAdapterLint_NoDirectParticipantFromCharacterInFeatures(t *testing.T) {
 	allViolations, err := collectBattleAdapterViolations("../..")
 	if err != nil {
@@ -169,7 +169,7 @@ func TestBattleAdapterLint_NoDirectParticipantFromCharacterInFeatures(t *testing
 		for _, v := range allViolations {
 			buf.WriteString(fmt.Sprintf("%s:%d: %s\n", filepath.ToSlash(v.file), v.line, v.message))
 		}
-		buf.WriteString("\nAccording to .agents/rules/03-architecture.md §11:\n" +
+		buf.WriteString("\nHow to fix:\n" +
 			"- Combat features MUST route character participant creation through battle.ParticipantBuilder (internal/battle) or battle.BuildParticipantFromDataWithRNG.\n" +
 			"- Direct calls to corebattle.NewParticipantFromCharacter, NewParticipantFromCharacterWithHP, or FromCharacter bypass equipment calculation and passives, creating naked combatants.\n")
 		t.Errorf("%s", buf.String())

@@ -135,7 +135,7 @@ randomized tests report their seed for replay.
 
 ### 5.1 Database Ownership and Isolation
 
-The [workflow rule](../../.agents/rules/01-development-workflow.md#test-database-ownership-and-isolation) defines mandatory constraints. Ordinary DB-backed tests share the database selected by `PARTY2_DB_DSN` within one environment.
+The rules are in [AGENTS.md](../../AGENTS.md#tests). Ordinary DB-backed tests share the database selected by `PARTY2_DB_DSN` within one environment.
 
 SQL rows and Valkey keys can persist between verification runs or appear while tests run concurrently. Use the [reset procedure](development-environment.md#database-initialization-and-migration) to reclaim storage between runs.
 
@@ -163,9 +163,10 @@ and `make check`; for direct host tests use
 
 ### 5.3 Battle Test Selection
 
-[Battle Test Selection](../../.agents/rules/01-development-workflow.md#battle-test-selection)
-owns the mandatory criteria; [Battle design](../design/battle.md) owns gameplay
-and admission contracts. Take expected behavior from the present
+Pick cases by equivalence classes, boundaries and shared state, not the full product of
+jobs, skills and statuses. Cover the order of events for death and revival, reflection and
+cover, one-use defenses and equipment resets. [Battle design](../design/battle.md) owns
+gameplay and admission contracts. Take expected behavior from the present
 tests and approved decisions.
 
 #### Layer responsibilities
@@ -250,7 +251,6 @@ actionable file/line diagnostics. Avoid duplicating the checks' implementation i
 
 ## 7. Continuous Performance Verification & Benchmarking
 
-Functional test timeout constraints are owned by the [workflow rule](../../.agents/rules/01-development-workflow.md#unit--integration-test-time-budget-policy-vs-benchmarking).
 Measure performance separately with `testing.B`: `make bench` runs
 [scripts/benchmark.sh](../../scripts/benchmark.sh) and compares the result with the
 baseline recorded by `./scripts/benchmark.sh --record`, reporting a slowdown over 30%.
@@ -258,7 +258,7 @@ Both files stay in `.benchmarks/`, which Git ignores.
 
 ### 7.1 Valkey Cache Adoption
 
-The [storage rule](../../.agents/rules/05-database-and-caching.md#3-storage-authority) allows a cache only for a measured SQL bottleneck.
+[AGENTS.md](../../AGENTS.md#data) allows a cache only for a measured SQL bottleneck.
 This procedure decides whether public data has one. Keeping the current read path is a valid result.
 
 **Measure.** Compare the current path with the candidate on one synthetic dataset in a
@@ -311,8 +311,7 @@ CI runs on pushes to main and PR opening/synchronization/reopening against main.
 After retargeting a PR, use a supported trigger and confirm a passing run for the
 final head; an absent check is not a passing check. Before merge, verify native
 closing-Issue linkage (`gh pr view <number> --json closingIssuesReferences`);
-`Closes #...` links natively when the base is the default branch. Merge completion
-and related-ticket synchronization follow the [workflow rule](../../.agents/rules/01-development-workflow.md#2-issue-and-pr-workflow).
+`Closes #...` links natively when the base is the default branch.
 
 Investigate a CI failure against the pre-change baseline in isolated checkouts
 under matching conditions. Record revisions, commands and reproducible seed/input;

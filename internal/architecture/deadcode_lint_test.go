@@ -191,7 +191,7 @@ func TestDeadCodeOrphanedMethods(t *testing.T) {
 	unhandledOrphans := findOrphanedMethods(repoRoot, targets, repoFiles)
 
 	if len(unhandledOrphans) > 0 {
-		t.Errorf("Detected %d orphaned method(s) with zero callers across repository:\n  - %s\nMethods must be referenced or deleted (prohibited by .agents/rules/01-development-workflow.md Section 4).",
+		t.Errorf("Detected %d orphaned method(s) with zero callers across repository:\n  - %s\nMethods must be referenced or deleted.",
 			len(unhandledOrphans), strings.Join(unhandledOrphans, "\n  - "))
 	}
 

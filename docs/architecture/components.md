@@ -70,7 +70,7 @@ to a character. See the [scheduled work lifecycle](valkey-keyspace.md#scheduled-
 
 **Responsibility:** Explicit combat operations and post-battle state application, independent of callers (adventures, arena, GvG, bosses, dungeons, challenges):
 - **Explicit operations (`internal/core/battle`, `internal/core/skill`)**: Core runs a single player submission or selected NPC response against serializable battle facts. The NPC operation returns ordered defeats, new item consumption and a response seed scoped to the current request. The consumer supplies fresh callback ports and owns actor selection, rotation, reward settlement and durable writes.
-- **Battle Adapter (`internal/battle`)**: Bridges Character/Party entities to combat models and owns atomic post-battle state application under the [deterministic lock hierarchy](../../.agents/rules/05-database-and-caching.md#1-transactions-and-locking); direct un-adapted participant construction is blocked by [`battle_adapter_lint_test.go`](../../internal/architecture/battle_adapter_lint_test.go).
+- **Battle Adapter (`internal/battle`)**: Bridges Character/Party entities to combat models and owns atomic post-battle state application under the [deterministic lock hierarchy](../../AGENTS.md#data); direct un-adapted participant construction is blocked by [`battle_adapter_lint_test.go`](../../internal/architecture/battle_adapter_lint_test.go).
 - **Stage data (`internal/stagedata`)**: The legacy stage transcription (enemy templates with battle payloads, `@appears`, boss rosters, `@treasures`) and shared `add_monster` encounter roll used by Adventure, Challenge, and Dungeon, so no feature owns another's content.
 
 ### Run host
@@ -98,12 +98,11 @@ ports wired at startup. The run host owns durable execution after the
 
 ### Common Foundation Packages
 
-Shared cross-cutting packages follow [architecture rule §7](../../.agents/rules/03-architecture.md#7-shared-components);
-the authoritative list of packages features may import is `sharedFoundationPackages`
+Shared packages follow [AGENTS.md](../../AGENTS.md#structure); the authoritative list of packages features may import is `sharedFoundationPackages`
 in [`package_boundary_lint_test.go`](../../internal/architecture/package_boundary_lint_test.go).
 Two cross-feature contracts live here:
 
-- **Validation (`internal/validation`)**: The Gateway normalizes and checks every string parameter before decoding; services choose each field's profile at their boundary ([security rule §6](../../.agents/rules/06-security.md#6-text-input-validation)).
+- **Validation (`internal/validation`)**: The Gateway normalizes and checks every string parameter before decoding; services choose each field's profile at their boundary ([security rules](../../AGENTS.md#security)).
 - **Wallpaper catalog (`internal/wallpaper`)**: The wallpapers and prices that Guild, Store and Oracle offer.
 
 ---
@@ -111,7 +110,7 @@ Two cross-feature contracts live here:
 ## Feature Modules
 
 Cross-feature imports and direct `internal/database` imports from feature
-packages follow [architecture rule §4](../../.agents/rules/03-architecture.md#4-feature-boundaries)
+packages follow [AGENTS.md](../../AGENTS.md#structure)
 and are enforced by [`package_boundary_lint_test.go`](../../internal/architecture/package_boundary_lint_test.go).
 
 A feature owns its rules, state, persistence and public application contract.
@@ -129,7 +128,6 @@ These sources replace a manually maintained package/table inventory here.
 
 ## Composition Root
 
-`cmd/party2` wires typed settings ([architecture rule §8](../../.agents/rules/03-architecture.md#8-configuration))
-and store lifecycle ([database rule §7](../../.agents/rules/05-database-and-caching.md#7-startup-and-teardown)).
+`cmd/party2` wires typed settings and the store lifecycle.
 Full startup registers worker handlers and restores recurring reservations before
 starting the worker; domain hooks can be wired independently.

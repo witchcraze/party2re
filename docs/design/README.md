@@ -1,8 +1,8 @@
 # Domain Design Specifications & SSOT Index
 
-This directory serves as the **Single Source of Truth (SSOT)** for enduring game and domain rules in Party2 reconstruction (`party2re`), per [`.agents/rules/02-documentation-sync.md`](../../.agents/rules/02-documentation-sync.md).
+This directory serves as the **Single Source of Truth (SSOT)** for enduring game and domain rules in Party2 reconstruction (`party2re`).
 
-These documents keep the decisions and open gaps that [rule 02](../../.agents/rules/02-documentation-sync.md#2-documentation-role-and-timing) allows; formulas and parameters live in code and tests.
+These documents keep the decisions and open gaps that [AGENTS.md](../../AGENTS.md#documents) allows; formulas and parameters live in code and tests.
 
 ---
 

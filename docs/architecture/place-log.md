@@ -91,4 +91,4 @@ A round-0 room is already its battle room with its own log (`_battle.cgi:20`). A
 - **Only NPC rows or client-side rendering**: dropping actor rows loses the legacy look; client formatting duplicates server rules.
 - **Per-facility talk and inspect transport**: ~35 facilities would repeat the same command.
 - **Quest rooms in the Valkey place log**: post-commit appends can land out of commit order and Replay's comment window would span two stores.
-- **Quest-room narration rendered in the command**: domain results would carry display text (rule 03 §5) and duplicate string formatting at every effect site.
+- **Quest-room narration rendered in the command**: domain results would carry display text and duplicate string formatting at every effect site.

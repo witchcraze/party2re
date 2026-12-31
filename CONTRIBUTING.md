@@ -8,22 +8,22 @@ Party2 Re へのコントリビューションを歓迎します。Issue・PR �
 
 作業を始める前に、人間も AI エージェントも次の順に読んでください。
 
-1. [`AGENTS.md`](AGENTS.md) と、そこで作業内容に応じて指定される [`.agents/rules/`](.agents/rules/) のルール
+1. [`AGENTS.md`](AGENTS.md) — 開発の規則
 2. [`docs/README.md`](docs/README.md) — どの情報がどのドキュメントにあるか
 3. [`docs/development/development-environment.md`](docs/development/development-environment.md) — 開発環境の構築例
 
 ## テンプレートは必須です
 
 - Issue は必ず [`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE/) のテンプレートで作成してください。
-- PR は必ず [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md) を使い、チェック項目は実際に確認したものだけにチェックを入れてください。
+- PR は必ず [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md) を使い、確かめたことと、確かめていないことを書いてください。
 
-Issue・PR の運用ルールは [開発ワークフロー](.agents/rules/01-development-workflow.md#2-issue-and-pr-workflow) が正本です。
+Issue・PR の進め方は [`AGENTS.md`](AGENTS.md#issues-and-pull-requests) にあります。
 
 ## AI エージェントとの開発
 
 開発ルールは AI コーディングエージェントの利用を前提に整備しており、人間のコントリビューターにも同じルールが適用されます。AI の支援を受けた PR も歓迎しますが、内容の責任は提出者が負います。
 
-たとえば AI エージェントに「`AGENTS.md`・`docs/README.md`・`docs/development/development-environment.md` を読んで開発環境を構築して」「テンプレートに沿って Issue（PR）を作成して」と依頼できます。
+たとえば AI エージェントに「`AGENTS.md`・`docs/README.md`・`docs/development/development-environment.md` を読んで開発環境を構築して」「テンプレートに沿って Issue（PR）を作成して」と依頼できます。[`.agents/skills/`](.agents/skills/) には、Issueの作成と、着手からPRまでの手順があります。
 
 ## 脆弱性の報告
 

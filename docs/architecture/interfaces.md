@@ -4,7 +4,7 @@
 
 HTTP authenticates callers, enforces character ownership and presents
 client-safe responses. UI-independent application services own game rules. The
-[security rules](../../.agents/rules/06-security.md#2-api-authorization-boundary)
+[security rules](../../AGENTS.md#security)
 govern service authorization. Route schemas and security requirements are in
 [OpenAPI](../api/openapi.json).
 

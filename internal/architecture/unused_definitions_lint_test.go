@@ -342,7 +342,7 @@ func TestUnusedDefinitions(t *testing.T) {
 		}
 
 		if len(unhandledConsts) > 0 {
-			t.Errorf("Detected %d unused top-level constant(s) with zero references across repository:\n  - %s\nConstants must be referenced or deleted, or annotated with //lint:ignore <reason> (.agents/rules/01-development-workflow.md Section 4).",
+			t.Errorf("Detected %d unused top-level constant(s) with zero references across repository:\n  - %s\nConstants must be referenced or deleted, or annotated with //lint:ignore <reason>.",
 				len(unhandledConsts), strings.Join(unhandledConsts, "\n  - "))
 		}
 
@@ -367,7 +367,7 @@ func TestUnusedDefinitions(t *testing.T) {
 		}
 
 		if len(unhandledFields) > 0 {
-			t.Errorf("Detected %d unreferenced DTO/API struct field(s) with zero reads/writes across repository:\n  - %s\nFields must be referenced or deleted, or annotated with //lint:ignore <reason> for OpenAPI/wire compatibility (.agents/rules/01-development-workflow.md Section 4).",
+			t.Errorf("Detected %d unreferenced DTO/API struct field(s) with zero reads/writes across repository:\n  - %s\nFields must be referenced or deleted, or annotated with //lint:ignore <reason> for OpenAPI/wire compatibility.",
 				len(unhandledFields), strings.Join(unhandledFields, "\n  - "))
 		}
 
