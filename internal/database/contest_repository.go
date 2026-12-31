@@ -203,6 +203,7 @@ func (r *ContestRepository) SaveEntry(ctx context.Context, e contest.ContestEntr
 		INSERT INTO contest_entries (id, round, character_id, character_name, guild_id, guild_name, title, photo_id, capture_json, votes, ranking, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON DUPLICATE KEY UPDATE
+			`+keepOwner+`,
 			character_name = VALUES(character_name),
 			guild_id = VALUES(guild_id),
 			guild_name = VALUES(guild_name),
@@ -213,7 +214,7 @@ func (r *ContestRepository) SaveEntry(ctx context.Context, e contest.ContestEntr
 			ranking = VALUES(ranking),
 			updated_at = VALUES(updated_at)
 	`, e.ID, e.Round, e.CharacterID, e.CharacterName, e.GuildID, e.GuildName, e.Title, e.PhotoID, captureJSON, e.Votes, e.Ranking, e.CreatedAt, e.UpdatedAt)
-	return err
+	return itemOwnerError(err)
 }
 
 func (r *ContestRepository) FindEntryByIDForUpdate(ctx context.Context, id string) (contest.ContestEntry, error) {

@@ -27,6 +27,7 @@ func (r *FutureMemoryRepository) Save(ctx context.Context, memory corecharacter.
 			max_hp, max_mp, attack, defense, agility, over_level, created_at
 		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON DUPLICATE KEY UPDATE
+			`+keepOwner+`,
 			job_id = VALUES(job_id), old_job_id = VALUES(old_job_id),
 			level = VALUES(level), experience = VALUES(experience),
 			max_hp = VALUES(max_hp), max_mp = VALUES(max_mp),
@@ -36,7 +37,7 @@ func (r *FutureMemoryRepository) Save(ctx context.Context, memory corecharacter.
 		memory.ID, memory.CharacterID, memory.JobID, memory.OldJobID, memory.Level, memory.Experience,
 		memory.MaxHP, memory.MaxMP, memory.Attack, memory.Defense, memory.Agility, memory.OverLevel, memory.CreatedAt,
 	)
-	return err
+	return itemOwnerError(err)
 }
 
 func (r *FutureMemoryRepository) FindByCharacterID(ctx context.Context, characterID string) ([]corecharacter.FutureMemory, error) {

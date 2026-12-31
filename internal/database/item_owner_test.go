@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/witchcraze/party2re/internal/contest"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
@@ -287,6 +289,72 @@ func TestStoreAndPhotoWritesRejectAnotherCharactersRow(t *testing.T) {
 		}
 		if got.Capture.Title != "Owner Photo" || got.CharacterID != owner.ID {
 			t.Fatalf("owner photo mutated to %+v, want title=%q owner=%s", got, "Owner Photo", owner.ID)
+		}
+	})
+
+	t.Run("SaveEntry", func(t *testing.T) {
+		entry := contest.ContestEntry{
+			ID:            id.New(),
+			Round:         1_000_000_000 + rand.IntN(1_000_000_000), // apart from the rounds other tests hold
+			CharacterID:   owner.ID,
+			CharacterName: owner.Name,
+			Title:         "Owner Entry",
+			PhotoID:       id.New(),
+			CreatedAt:     now,
+			UpdatedAt:     now,
+		}
+		if err := contestRepo.SaveEntry(ctx, entry); err != nil {
+			t.Fatalf("SaveEntry(owner): %v", err)
+		}
+		entry.Votes = 3
+		if err := contestRepo.SaveEntry(ctx, entry); err != nil {
+			t.Fatalf("SaveEntry(owner, again): %v", err)
+		}
+
+		sameID, sameTitle := entry, entry
+		sameID.Title = "Hijacked Entry"
+		sameTitle.ID = id.New()
+		for name, foreign := range map[string]contest.ContestEntry{"id": sameID, "round and title": sameTitle} {
+			foreign.CharacterID, foreign.CharacterName, foreign.Votes = other.ID, other.Name, 99
+			err := contestRepo.SaveEntry(ctx, foreign)
+			if err == nil || !strings.Contains(err.Error(), "belongs to another character") {
+				t.Errorf("SaveEntry(foreign, same %s) err = %v, want owner mismatch error", name, err)
+			}
+			got, err := contestRepo.ListEntriesByRound(ctx, entry.Round)
+			if err != nil {
+				t.Fatalf("ListEntriesByRound: %v", err)
+			}
+			if len(got) != 1 || got[0].ID != entry.ID || got[0].CharacterID != owner.ID || got[0].CharacterName != owner.Name || got[0].Title != entry.Title || got[0].Votes != 3 {
+				t.Errorf("same %s left %+v, want only %+v", name, got, entry)
+			}
+		}
+	})
+
+	t.Run("SaveFutureMemory", func(t *testing.T) {
+		memories, err := NewFutureMemoryRepository(db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		memory := corecharacter.FutureMemory{ID: id.New(), CharacterID: owner.ID, JobID: "job-1", OldJobID: "job-2", Level: 10, CreatedAt: now}
+		if err := memories.Save(ctx, memory); err != nil {
+			t.Fatalf("Save(owner): %v", err)
+		}
+		memory.Level = 11
+		if err := memories.Save(ctx, memory); err != nil {
+			t.Fatalf("Save(owner, again): %v", err)
+		}
+
+		foreign := memory
+		foreign.CharacterID, foreign.Level = other.ID, 99
+		if err := memories.Save(ctx, foreign); err == nil || !strings.Contains(err.Error(), "belongs to another character") {
+			t.Errorf("Save(foreign) err = %v, want owner mismatch error", err)
+		}
+		got, err := memories.FindByCharacterID(ctx, owner.ID)
+		if err != nil {
+			t.Fatalf("FindByCharacterID: %v", err)
+		}
+		if len(got) != 1 || got[0].ID != memory.ID || got[0].Level != 11 || got[0].JobID != memory.JobID {
+			t.Errorf("owner memories = %+v, want only %+v", got, memory)
 		}
 	})
 }
