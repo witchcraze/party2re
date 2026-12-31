@@ -191,14 +191,18 @@ func TestTestServices_SelectsStackOrFallsBack(t *testing.T) {
 
 	for _, tc := range []struct {
 		name, upExit, want string
+		started            string // the last stack that was brought up
 		warns              bool
 	}{
-		{name: "stack starts", upExit: "0", want: "selected=/repo/compose.test.yaml|4407|7380"},
-		{name: "stack unavailable", upExit: "1", want: "selected=|3306|6379", warns: true},
+		{name: "stack starts", upExit: "0", want: "selected=/repo/compose.test.yaml|4407|7380", started: "/repo/compose.test.yaml"},
+		{name: "stack unavailable", upExit: "1", want: "selected=|3306|6379", started: "development", warns: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			binDir := t.TempDir()
-			fake := "#!/usr/bin/env bash\n[ \"$2\" = up ] && exit " + tc.upExit + "\nexit 0\n"
+			fake := `#!/usr/bin/env bash
+[ "$2" = up ] || exit 0
+echo "up=${COMPOSE_FILE:-development}"
+[ -z "${COMPOSE_FILE:-}" ] || exit ` + tc.upExit + "\n"
 			if err := os.WriteFile(filepath.Join(binDir, "docker"), []byte(fake), 0o755); err != nil {
 				t.Fatal(err)
 			}
@@ -206,6 +210,9 @@ func TestTestServices_SelectsStackOrFallsBack(t *testing.T) {
 			out, code := runCmd(t, t.TempDir(), env, "bash", "-c", probe, script)
 			if code != 0 || !strings.Contains(out, tc.want) {
 				t.Fatalf("code=%d, want %q:\n%s", code, tc.want, out)
+			}
+			if i := strings.LastIndex(out, "up="); i < 0 || !strings.HasPrefix(out[i:], "up="+tc.started+"\n") {
+				t.Fatalf("last started stack is not %s:\n%s", tc.started, out)
 			}
 			if strings.Contains(out, "WARNING") != tc.warns {
 				t.Fatalf("warning presence should be %v:\n%s", tc.warns, out)

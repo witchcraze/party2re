@@ -80,6 +80,13 @@ func TestMigrate(t *testing.T) {
 	}
 }
 
+func TestMigrateNeedsADatabaseName(t *testing.T) {
+	err := database.Migrate(t.Context(), database.DefaultConfig("user:pass@tcp(127.0.0.1:1)/"), migrations.Files, nil)
+	if err == nil || !strings.Contains(err.Error(), "name no database") {
+		t.Fatalf("Migrate without a database name = %v", err)
+	}
+}
+
 // Servers that start together apply each file once.
 func TestMigrateConcurrently(t *testing.T) {
 	db, cfg := emptyDatabase(t)

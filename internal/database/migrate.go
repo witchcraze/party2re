@@ -21,6 +21,9 @@ func Migrate(ctx context.Context, cfg Config, files fs.FS, starting func(version
 	if err != nil {
 		return err
 	}
+	if parsed.DBName == "" {
+		return errors.New("the database settings name no database")
+	}
 	parsed.MultiStatements = true
 	parsed.Timeout = cmp.Or(parsed.Timeout, defaultDialTimeout)
 	parsed.ReadTimeout, parsed.WriteTimeout = 0, 0 // rebuilding a large table outlasts any request
