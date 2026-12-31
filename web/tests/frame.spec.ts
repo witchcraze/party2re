@@ -11,7 +11,7 @@ const place = (last: number, first = 1, extra: Partial<Line> = {}, overrides: No
   town({
     ...overrides,
     scene: {
-      members: Array.from({ length: 12 }, (_, i) => ({ kind: "character" as const, name: `なかま${i}`, color: "#ffffff", icon_url: "", aura_effect: 0 })),
+      members: Array.from({ length: 12 }, (_, i) => ({ kind: "character" as const, name: `なかま${i}`, color: "#ffffff", icon: "", icon_url: "", aura_effect: 0 })),
       dialogue: "ようこそ。".repeat(20),
       place_log: Array.from({ length: last - first + 1 }, (_, i) => line(last - i, i === 0 ? extra : {})),
       ...overrides.scene,

@@ -12,6 +12,8 @@ import (
 const (
 	// UnknownAppearance stands for whoever has no appearance of its own.
 	UnknownAppearance = "chr_098"
+	// FallenAppearance is shown for anyone at 0 HP, over their own look and avatar.
+	FallenAppearance = "chr_099"
 
 	frogAppearance    = "chr_022"
 	revivedAppearance = "mon_040"

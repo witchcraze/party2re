@@ -144,7 +144,7 @@ function screenshot(id: string, title: string, overrides: Partial<Screenshot["ca
     created_at: "2026-12-15T00:00:00Z",
     capture: {
       title,
-      members: [{ kind: "character", name: "アリス", color: "#ff0000", icon_url: "", aura_effect: 0 }],
+      members: [{ kind: "character", name: "アリス", color: "#ff0000", icon: "", icon_url: "", aura_effect: 0 }],
       logs: [{ occurred_at: "2026-12-15T00:00:00Z", speaker_kind: "character", name: "アリス", color: "#ff0000", text: "こんにちは" }],
       ...overrides,
     },
@@ -218,7 +218,7 @@ test.describe("entry notice", () => {
     await stubPresence(page, 200, observation([]));
     await stubNotice(page, enabled, [
       screenshot("s1", markup, {
-        members: [{ kind: "character", name: markup, color: "red;background:url(javascript:window.pwned=1)", icon_url: "javascript:window.pwned=1", aura_effect: 0 }],
+        members: [{ kind: "character", name: markup, color: "red;background:url(javascript:window.pwned=1)", icon: "", icon_url: "javascript:window.pwned=1", aura_effect: 0 }],
         logs: [{ occurred_at: "2026-12-15T00:00:00Z", speaker_kind: "character", name: markup, color: "x", text: markup }],
       }),
     ]);

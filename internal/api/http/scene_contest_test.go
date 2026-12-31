@@ -340,11 +340,9 @@ func (s *roomMembersCharStub) GetPresentations(_ context.Context, ids []string) 
 	s.lastIDs = append([]string(nil), ids...)
 	out := make(map[string]character.Presentation, len(ids))
 	for _, id := range ids {
-		p, ok := s.presentations[id]
-		if !ok {
-			return nil, character.ErrNotFound
+		if p, ok := s.presentations[id]; ok {
+			out[id] = p
 		}
-		out[id] = p
 	}
 	return out, nil
 }
@@ -359,12 +357,13 @@ func TestRoomMembersBatchesPresentationReads(t *testing.T) {
 	h := &Handler{characters: stub}
 
 	actors := []RunActorView{
-		{ID: "p1", Name: "Alice"},
-		{ID: "npc-1", Name: "Slime", NPC: true},
-		{ID: "p2", Name: "Bob", TeamID: "#ff0000"},
+		{ID: "p1", Name: "Alice", Icon: "job_1_f"},
+		{ID: "npc-1", Name: "Slime", NPC: true, Icon: "mon_002", Boss: true},
+		{ID: "p2", Name: "Bob", TeamID: "#ff0000", Icon: "chr_012"},
+		{ID: "p1", Name: "Fallen", Icon: "chr_099"},
 	}
 	boxes := []RunBoxView{
-		{Name: "宝箱"},
+		{Name: "宝箱", Icon: "mon_900"},
 		{Name: "開いた箱", OpenedBy: "Alice"},
 	}
 
@@ -372,14 +371,15 @@ func TestRoomMembersBatchesPresentationReads(t *testing.T) {
 	if err != nil {
 		t.Fatalf("roomMembers: %v", err)
 	}
-	if stub.profileCalls != 0 || stub.presentationCalls != 1 || !slices.Equal(stub.lastIDs, []string{"p1", "p2"}) {
+	if stub.profileCalls != 0 || stub.presentationCalls != 1 || !slices.Equal(stub.lastIDs, []string{"p1", "p2", "p1"}) {
 		t.Fatalf("calls: profile=%d presentation=%d ids=%v", stub.profileCalls, stub.presentationCalls, stub.lastIDs)
 	}
 	want := []PlaceMember{
-		{Kind: "character", Name: "Alice", Color: "#112233", IconURL: "https://i.imgur.com/AbCdE.gif", AuraEffect: 5},
-		{Kind: "npc", Name: "@Slime", Color: npcColor},
-		{Kind: "character", Name: "Bob", Color: "#ff0000", IconURL: "", AuraEffect: 0},
-		{Kind: "npc", Name: "@宝箱", Color: npcColor},
+		{Kind: "character", Name: "Alice", Color: "#112233", Icon: "job_1_f", IconURL: "https://i.imgur.com/AbCdE.gif", AuraEffect: 5},
+		{Kind: "npc", Name: "@Slime", Color: npcColor, Icon: "mon_002", Boss: true},
+		{Kind: "character", Name: "Bob", Color: "#ff0000", Icon: "chr_012"},
+		{Kind: "character", Name: "Fallen", Color: "#112233", Icon: "chr_099", AuraEffect: 5}, // a grave has no avatar
+		{Kind: "npc", Name: "@宝箱", Color: npcColor, Icon: "mon_900"},
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("members = %+v, want %+v", got, want)

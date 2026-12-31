@@ -62,7 +62,7 @@ func TestFacilityScenePresentation(t *testing.T) {
 			result := playercontext.Result{Snapshot: playercontext.Snapshot{LocationID: tc.destination, SceneActions: choices}, AvailableActions: choices,
 				Navigation: &playercontext.NavigationObservation{Selection: playercontext.Selection{Destination: tc.destination}}}
 			service := contexttest.NewService(nil, nil, playercontext.WithNavigation(&gatewayNavigationStore{}, playercontext.SceneDefinition{ID: "town"}))
-			h := &Handler{placeLog: idlePlaceLog{}, placeMembers: idlePlaceMembers{}, statusHeader: plainStatusHeader{}, playerContext: service, sceneAdapters: map[string]sceneAdapter{
+			h := &Handler{placeLog: idlePlaceLog{}, placeMembers: idlePlaceMembers{}, appearances: unadorned{}, statusHeader: plainStatusHeader{}, playerContext: service, sceneAdapters: map[string]sceneAdapter{
 				tc.destination: {facility: f, read: func(context.Context, playercontext.Result) (any, error) { return tc.data, nil }},
 			}}
 			var response PlayerContextResponse
@@ -107,10 +107,10 @@ func TestFacilityScenePresentation(t *testing.T) {
 			}
 			wantMembers := []PlaceMember{}
 			if f.npc != nil && f.npc.name != "" && f.placeLog {
-				wantMembers = append(wantMembers, PlaceMember{Kind: "npc", Name: f.npc.name, Color: npcColor})
+				wantMembers = append(wantMembers, PlaceMember{Kind: "npc", Name: f.npc.name, Color: npcColor, Icon: facilityLooks[tc.destination].npc})
 			}
 			if tc.ramia {
-				wantMembers = append(wantMembers, PlaceMember{Kind: "npc", Name: altar.RamiaMemberName, Color: npcColor})
+				wantMembers = append(wantMembers, PlaceMember{Kind: "npc", Name: altar.RamiaMemberName, Color: npcColor, Icon: "chr_051"})
 			}
 			if !slices.Equal(response.Scene.Members, wantMembers) {
 				t.Fatalf("members: %+v, want %+v", response.Scene.Members, wantMembers)
@@ -155,7 +155,7 @@ func TestScenePresentationCannotAdmitCommands(t *testing.T) {
 					return SelectionSceneData{Parent: "town"}, nil
 				}
 			}
-			h := &Handler{placeLog: idlePlaceLog{}, placeMembers: idlePlaceMembers{}, statusHeader: plainStatusHeader{}, sceneAdapters: map[string]sceneAdapter{destination: adapter}, actionCommands: map[string]actionCommand{}}
+			h := &Handler{placeLog: idlePlaceLog{}, placeMembers: idlePlaceMembers{}, appearances: unadorned{}, statusHeader: plainStatusHeader{}, sceneAdapters: map[string]sceneAdapter{destination: adapter}, actionCommands: map[string]actionCommand{}}
 			for _, id := range []string{"scene_page", "shop_sell", "shop_purchase", "bank_deposit"} {
 				h.actionCommands[id] = actionCommand{prepare: func(json.RawMessage) (func(context.Context, string, string, playercontext.Result) (any, error), error) {
 					return nil, nil

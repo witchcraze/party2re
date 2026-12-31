@@ -64,15 +64,12 @@ func (s *RunService) recordEntry(r *Run, team string, requester corecharacter.Ch
 		}
 		icon := m.Icon
 		if m.HP <= 0 {
-			icon = fallenIcon
+			icon = corebattle.FallenAppearance
 		}
 		entry.Members = append(entry.Members, HallOfFameMember{CharacterID: m.ID, CharacterName: m.Name, Icon: icon, JobID: m.Jobs.JobID, OldJobID: m.Jobs.OldJobID, HP: m.HP, MP: m.MP, Attack: m.Attack, Defense: m.Defense, Agility: m.Agility})
 	}
 	return entry
 }
-
-// fallenIcon is the record icon of a fallen member.
-const fallenIcon = "chr_099"
 
 // spawn is set_monster (vs_challenge.cgi:57–70). Loading the stage file draws
 // the treasure threshold, then a random job once for the whole wave; the

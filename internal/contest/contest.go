@@ -59,6 +59,8 @@ type ScreenshotMember struct {
 	Kind       string `json:"kind"`
 	Name       string `json:"name"`
 	Color      string `json:"color"`
+	Icon       string `json:"icon"`
+	Boss       bool   `json:"boss,omitempty"`
 	IconURL    string `json:"icon_url"`
 	AuraEffect int    `json:"aura_effect"`
 }

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/validation"
@@ -62,6 +63,15 @@ func (p HomePet) DisplayName() string {
 		return strings.TrimSpace(p.MonsterID)
 	}
 	return DefaultCompanionName
+}
+
+// Appearance is the asset ID of the pet's picture. A visitor from heaven is kept
+// by its picture instead of a species.
+func (p HomePet) Appearance() string {
+	if strings.HasPrefix(p.MonsterID, "monster-") {
+		return corebattle.MonsterAppearance(p.MonsterID)
+	}
+	return p.MonsterID
 }
 
 // CompanionTalkResult represents the chosen phrase and speaker pet name.

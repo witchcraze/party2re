@@ -713,7 +713,7 @@ func TestPvPWaitingRoomSpectating(t *testing.T) {
 		t.Fatal(err)
 	}
 	view, err := waiting.SpectateRoom(ctx, "viewer", roomID)
-	if err != nil || view == nil || len(view.Actors) != 2 || !view.Actors[0].Leader || view.Actors[1].ID != bob.ID || !reflect.DeepEqual(view.Room, pvp.MatchObservation{Name: "Full", TargetWins: 3}) {
+	if err != nil || view == nil || len(view.Actors) != 2 || !view.Actors[0].Leader || view.Actors[1].ID != bob.ID || !reflect.DeepEqual(view.Room, pvp.MatchObservation{Name: "Full", TargetWins: 3, Background: "bg_stage0"}) {
 		t.Fatalf("spectation: %+v %v", view, err)
 	}
 	if after, err := rooms.GetRoom(ctx, roomID); err != nil || !reflect.DeepEqual(before, after) {

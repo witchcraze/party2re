@@ -8,6 +8,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/stagedata"
 )
 
 // GetActiveParty reads the live lobby and actor's membership without joining,
@@ -84,25 +85,26 @@ type WaitingRoomHeader struct {
 	Kind       string
 	StageName  string
 	RoundLimit int
+	Background string // asset ID
 }
 
-func (s *Service) waitingRoomHeader(kind, stageID string) WaitingRoomHeader {
+func (s *Service) waitingRoomHeader(kind, stageID, season string) WaitingRoomHeader {
 	switch kind {
 	case KindDungeon:
 		st, err := s.dungeonStages.FindDungeonStage(stageID)
 		if err == nil {
-			return WaitingRoomHeader{Kind: KindDungeon, StageName: cmp.Or(st.InitialFloorName, st.Name), RoundLimit: st.InitialRoundLimit}
+			return WaitingRoomHeader{Kind: KindDungeon, StageName: cmp.Or(st.InitialFloorName, st.Name), RoundLimit: st.InitialRoundLimit, Background: st.Background}
 		}
 		return WaitingRoomHeader{Kind: KindDungeon}
 	case KindChallenge:
 		st, err := s.challengeStages.FindChallengeStage(stageID)
 		if err == nil {
-			return WaitingRoomHeader{Kind: KindChallenge, StageName: st.Name}
+			return WaitingRoomHeader{Kind: KindChallenge, StageName: st.Name, Background: st.Background}
 		}
 		return WaitingRoomHeader{Kind: KindChallenge}
 	default:
 		if st, err := s.stages.FindLobbyStage(stageID); err == nil {
-			return WaitingRoomHeader{Kind: "normal", StageName: st.Name}
+			return WaitingRoomHeader{Kind: "normal", StageName: st.Name, Background: stagedata.Background(stageID, season)}
 		}
 		return WaitingRoomHeader{Kind: "normal"}
 	}
@@ -121,11 +123,12 @@ func (s *Service) WaitingRoom(ctx context.Context, lobbyID string) (*runhost.Wai
 	p := d.Party
 	actors := make([]runhost.ObservedActor, 0, len(d.Members))
 	for _, m := range d.Members {
-		actors = append(actors, runhost.ObservedActor{ID: m.CharacterID, Name: m.CharacterName, TeamID: "allies", HP: m.BattleActor.HP, MaxHP: m.BattleActor.MaxHP,
-			MP: m.BattleActor.MP, MaxMP: m.BattleActor.MaxMP, Leader: m.CharacterID == p.LeaderCharacterID, Header: runhost.ObserveHeader(&m.BattleActor)})
+		a := runhost.ObserveActor(m.BattleActor)
+		a.ID, a.Name, a.TeamID, a.Leader = m.CharacterID, m.CharacterName, "allies", m.CharacterID == p.LeaderCharacterID
+		actors = append(actors, a)
 	}
 	return &runhost.WaitingRoom{
-		Spectation:      runhost.Spectation{Kind: cmp.Or(p.Kind, "normal"), Name: p.Name, StageID: p.StageID, Mode: p.Mode, Speed: p.Speed, Actors: actors, Room: s.waitingRoomHeader(p.Kind, p.StageID)},
+		Spectation:      runhost.Spectation{Kind: cmp.Or(p.Kind, "normal"), Name: p.Name, StageID: p.StageID, Mode: p.Mode, Speed: p.Speed, Actors: actors, Room: s.waitingRoomHeader(p.Kind, p.StageID, p.Season)},
 		AllowSpectators: p.AllowSpectators, PasswordHash: p.PasswordHash,
 	}, nil
 }

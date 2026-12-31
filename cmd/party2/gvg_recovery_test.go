@@ -50,6 +50,10 @@ func (c gvgGatewayChars) GetProfile(ctx context.Context, id string) (character.P
 	return character.ProfileView{Character: ch}, err
 }
 
+func (gvgGatewayChars) GetPresentations(context.Context, []string) (map[string]character.Presentation, error) {
+	return nil, nil
+}
+
 // The Gateway is the only departure route, so a departure interrupted before its
 // mapping cleanup must stay reachable through context and gvg_leave.
 func TestGvGInterruptedDepartureRecoversThroughGateway(t *testing.T) {

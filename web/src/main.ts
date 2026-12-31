@@ -2,6 +2,7 @@ import "./style.css";
 import { initAccount, isAtDoor, isPlaying, renderAccount } from "./account";
 import { api, call } from "./api/client";
 import { initialLanguage, saveLanguage, t, type Language, type MessageKey } from "./i18n";
+import { readImages } from "./images";
 import { initNotice, refreshNotice, renderNotice } from "./notice";
 import { initPages, renderPages } from "./pages";
 import { renderPresence, type PresenceState } from "./presence";
@@ -50,4 +51,5 @@ async function refreshTop(): Promise<void> {
 initNotice(render);
 initAccount(render, refreshTop);
 initPages(render, refreshTop);
+void readImages(render);
 await refreshTop();

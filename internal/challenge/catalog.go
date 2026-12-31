@@ -52,6 +52,9 @@ type ChallengeTier struct {
 	Monsters []ChallengeMonster `json:"-"`
 }
 
+// Background is the asset ID of the picture behind the challenge (vs_challenge.cgi:15).
+func (t ChallengeTier) Background() string { return fmt.Sprintf("bg_challenge%s", t.ID) }
+
 type HallOfFameMember struct {
 	CharacterID   string `json:"character_id"`
 	CharacterName string `json:"character_name"`

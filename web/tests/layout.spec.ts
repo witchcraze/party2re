@@ -3,12 +3,12 @@ import { expect, test, type Page } from "@playwright/test";
 import { offer, play, presence, stubApi, town, type Context, openName } from "./support";
 
 const goods = Array.from({ length: 7 }, (_, i) => ({ item_definition_id: `weapon-${i}`, name: `長い名前の品物${i}`, retail_price: 100 * i, power: i, weight: i }));
-const people = ["あ", ...Array<string>(5).fill("W".repeat(8))].map((name, i) => ({ kind: "character" as const, name, color: "#ffffff", icon_url: "", aura_effect: i }));
+const people = ["あ", ...Array<string>(5).fill("W".repeat(8))].map((name, i) => ({ kind: "character" as const, name, color: "#ffffff", icon: "", icon_url: "", aura_effect: i }));
 const product = { type: "string", "x-source": [{ list: "/scene/data/products", value: "item_definition_id", label: ["name"], price: { field: "retail_price", unit: "gold" } }] };
 
 const shop: Context = town({
   scene: {
-    location_id: "shop_weapon", kind: "facility", title: "武器屋", dialogue: "W".repeat(120), speaker: { name: "店主", icon_url: "" },
+    location_id: "shop_weapon", kind: "facility", title: "武器屋", dialogue: "W".repeat(120), speaker: { name: "店主", icon: "" },
     data: { products: goods }, members: people,
     place_log: [{ occurred_at: "2026-12-16T00:00:00Z", speaker_kind: "character", name: "W".repeat(8), color: "#ffffff", text: "W".repeat(500), private: true }],
   },
@@ -105,7 +105,7 @@ test("a pressed button looks different from a hovered one", async ({ page }) => 
 for (const width of [360, 1280]) {
   test(`a crowd's names and the refresh button stay apart, ${width} wide`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
-    await play(page, town({ scene: { members: Array.from({ length: 30 }, (_, i) => ({ kind: "character" as const, name: `なまえ${i}`, color: "", icon_url: "", aura_effect: 0 })) } }));
+    await play(page, town({ scene: { members: Array.from({ length: 30 }, (_, i) => ({ kind: "character" as const, name: `なまえ${i}`, color: "", icon: "", icon_url: "", aura_effect: 0 })) } }));
     const refresh = (await page.locator("#play-reload").boundingBox())!;
     for (const name of await page.locator("#members .who").all()) {
       const { x, y, width: wide } = (await name.boundingBox())!;

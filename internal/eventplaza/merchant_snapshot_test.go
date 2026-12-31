@@ -19,7 +19,7 @@ func TestVisitorsAndCrowdSelectTheMerchant(t *testing.T) {
 			store := newMockSortedSetStore()
 			tracker := newTestTracker(t, store.Client())
 			// One of the four crowd rows has expired: it still counts but is not shown.
-			if err := tracker.AppendCrowd(ctx, []Presence{{"a", now}, {"b", now}, {"c", now}, {"gone", now.Add(-time.Hour)}}); err != nil {
+			if err := tracker.AppendCrowd(ctx, []Presence{{Name: "a", Marker: now}, {Name: "b", Marker: now}, {Name: "c", Marker: now}, {Name: "gone", Marker: now.Add(-time.Hour)}}); err != nil {
 				t.Fatal(err)
 			}
 			visitors := func(context.Context) (int, error) { return count - 4, nil }

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 )
@@ -68,6 +69,8 @@ type Floor struct {
 	events map[byte]mapEvent
 	// mine is the floor's mining (map16 さいくつ), nil where nothing is mined.
 	mine nativeEvent
+	// background replaces the dungeon's picture on this floor; nil or an empty ID keeps it.
+	background func(*Run) (string, error)
 }
 
 // FloorExit is a route or pitfall: the round carries over and the position is
@@ -128,6 +131,11 @@ func (d Dungeon) floorName(f Floor) string {
 		return f.Name
 	}
 	return d.Name
+}
+
+// Background is the asset ID of the picture behind the map's floors (vs_dungeon.cgi:25).
+func (d Dungeon) Background() string {
+	return fmt.Sprintf("bg_map%s", strings.TrimPrefix(d.ID, "native-map-"))
 }
 
 // InitialFloorHeader returns the round-0 floor display name and turn limit

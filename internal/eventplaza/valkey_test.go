@@ -134,7 +134,7 @@ func TestMerchantSnapshotBeforeCleanup(t *testing.T) {
 			store := newMockSortedSetStore()
 			tracker := newTestTracker(t, store.Client())
 			for i := 0; i < count; i++ {
-				if err := tracker.AppendCrowd(ctx, []Presence{{fmt.Sprint(i), now.Add(-PresenceWindow - time.Second)}}); err != nil {
+				if err := tracker.AppendCrowd(ctx, []Presence{{Name: fmt.Sprint(i), Marker: now.Add(-PresenceWindow - time.Second)}}); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -158,8 +158,8 @@ func TestPresenceGraceDuplicatesAndStaggeredDeparture(t *testing.T) {
 	tracker := newTestTracker(t, store.Client())
 	// The later duplicate must not extend the first retained guest's lifetime.
 	if err := tracker.AppendCrowd(ctx, []Presence{
-		{"Guest", start.Add(time.Hour)}, {"Guest", start.Add(7199 * time.Second)},
-		{"Decoration", start.Add(7199 * time.Second)},
+		{Name: "Guest", Marker: start.Add(time.Hour)}, {Name: "Guest", Marker: start.Add(7199 * time.Second)},
+		{Name: "Decoration", Marker: start.Add(7199 * time.Second)},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -191,7 +191,7 @@ func TestMerchantRowContributesToNextSelection(t *testing.T) {
 	// Ten stored rows collapse to nine guests plus the newly added merchant.
 	crowd := make([]Presence, 0, 10)
 	for i := 0; i < 9; i++ {
-		crowd = append(crowd, Presence{fmt.Sprint("guest", i), now.Add(time.Hour)})
+		crowd = append(crowd, Presence{Name: fmt.Sprint("guest", i), Marker: now.Add(time.Hour)})
 	}
 	crowd = append(crowd, crowd[0])
 	if err := tracker.AppendCrowd(ctx, crowd); err != nil {

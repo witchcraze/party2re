@@ -14,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/character"
 	"github.com/witchcraze/party2re/internal/contest"
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
@@ -258,13 +259,16 @@ func (h *Handler) roomMembers(ctx context.Context, actors []RunActorView, boxes 
 	}
 	members := make([]PlaceMember, 0, len(actors)+len(boxes))
 	for _, a := range actors {
-		m := PlaceMember{Kind: "npc", Name: "@" + strings.TrimPrefix(a.Name, "@"), Color: npcColor}
+		m := PlaceMember{Kind: "npc", Name: "@" + strings.TrimPrefix(a.Name, "@"), Color: npcColor, Icon: a.Icon, Boss: a.Boss}
 		if !a.NPC {
 			pres, ok := presentations[a.ID]
 			if !ok {
 				return nil, character.ErrNotFound
 			}
-			m = PlaceMember{Kind: "character", Name: a.Name, Color: pres.Color, IconURL: pres.AvatarURL, AuraEffect: pres.AuraEffect}
+			m = PlaceMember{Kind: "character", Name: a.Name, Color: pres.Color, Icon: a.Icon, IconURL: pres.AvatarURL, AuraEffect: pres.AuraEffect}
+			if a.Icon == corebattle.FallenAppearance {
+				m.IconURL = ""
+			}
 		}
 		if strings.HasPrefix(a.TeamID, "#") {
 			m.Color = a.TeamID
@@ -273,7 +277,7 @@ func (h *Handler) roomMembers(ctx context.Context, actors []RunActorView, boxes 
 	}
 	for _, b := range boxes {
 		if b.unopened() {
-			members = append(members, PlaceMember{Kind: "npc", Name: "@" + strings.TrimPrefix(b.Name, "@"), Color: npcColor})
+			members = append(members, PlaceMember{Kind: "npc", Name: "@" + strings.TrimPrefix(b.Name, "@"), Color: npcColor, Icon: b.Icon})
 		}
 	}
 	return members, nil

@@ -8,14 +8,16 @@ import (
 
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/stagedata"
 )
 
 // Actors shows the waiting members as the actors their match's run will show.
 func (d RoomDetail) Actors() []runhost.ObservedActor {
 	actors := make([]runhost.ObservedActor, 0, len(d.Members))
 	for _, m := range d.Members {
-		actors = append(actors, runhost.ObservedActor{ID: m.CharacterID, Name: m.CharacterName, TeamID: m.GuildColor,
-			HP: m.BattleActor.HP, MaxHP: m.BattleActor.MaxHP, MP: m.BattleActor.MP, MaxMP: m.BattleActor.MaxMP, Leader: m.CharacterID == d.Room.LeaderCharacterID, Header: runhost.ObserveHeader(&m.BattleActor)})
+		a := runhost.ObserveActor(m.BattleActor)
+		a.ID, a.Name, a.TeamID, a.Leader = m.CharacterID, m.CharacterName, m.GuildColor, m.CharacterID == d.Room.LeaderCharacterID
+		actors = append(actors, a)
 	}
 	return actors
 }
@@ -37,7 +39,7 @@ func (s *Service) WaitingRoom(ctx context.Context, roomID string) (*runhost.Wait
 	r := detail.Room
 	return &runhost.WaitingRoom{
 		Spectation: runhost.Spectation{Kind: runKind, Name: r.Name, StageID: strconv.Itoa(r.Stage), Speed: r.Speed, Actors: detail.Actors(),
-			Room: MatchObservation{Name: r.Name, TargetWins: r.TargetWins}},
+			Room: MatchObservation{Name: r.Name, TargetWins: r.TargetWins, Background: stagedata.Background(strconv.Itoa(r.Stage), "")}},
 		AllowSpectators: r.AllowSpectators, PasswordHash: r.PasswordHash,
 	}, nil
 }
@@ -86,7 +88,8 @@ func (s *Service) ReadActivity(ctx context.Context, _, characterID string) (*pla
 			a.Role = playercontext.RoleLeader
 		}
 		if gv.Room.Status == StatusRecruiting {
-			a.MatchRoom = &playercontext.MatchRoom{Name: gv.Room.Name, TargetWins: gv.Room.TargetWins, Actors: gv.Actors()}
+			a.MatchRoom = &playercontext.MatchRoom{Name: gv.Room.Name, TargetWins: gv.Room.TargetWins, Actors: gv.Actors(),
+				Room: MatchObservation{Name: gv.Room.Name, TargetWins: gv.Room.TargetWins, Background: stagedata.Background(strconv.Itoa(gv.Room.Stage), "")}}
 			// しらべる, さそう and かいし are offered to every member; only the leader's first かいし starts (vs_guild.cgi:31–58).
 			a.Actions = append(a.Actions, "player_inspect", "gvg_invite", "gvg_start")
 			a.Actions = append(a.Actions, playercontext.WaitingRoomTalkActions()...)

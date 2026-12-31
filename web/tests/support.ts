@@ -76,13 +76,22 @@ const context = town();
 export type Reply = { status: number; json?: unknown; body?: string } | "abort";
 export type Handlers = Record<string, Reply | Reply[]>; // "METHOD path" → replies in order; the last repeats
 
+/** The images' list where a test gives none: the background, a person and a foe that is large as a boss. */
+const assetImages = {
+  bg_park: { version: "b1", display: "background" },
+  chr_006: { version: "c1", display: "person" },
+  mon_002: { version: "m1", display: "small", boss_display: "large" },
+};
+
 /** Stubs every API route; unexpected calls fail the test instead of reaching a server. */
 export async function stubApi(page: Page, handlers: Handlers): Promise<Request[]> {
   const calls: Request[] = [];
+  await page.route("**/assets/images/**", (route) => route.fulfill({ contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"><path d="M0 0h16v9H0z"/></svg>` }));
   const queues = new Map(Object.entries(handlers).map(([key, reply]) => [key, Array.isArray(reply) ? [...reply] : [reply]]));
   const handle = async (route: Route) => {
     const request = route.request();
     const key = `${request.method()} ${new URL(request.url()).pathname}`;
+    if (key === "GET /api/v1/asset-images" && !(key in handlers)) return route.fulfill({ json: { images: assetImages } });
     calls.push(request);
     const queue = queues.get(key);
     if (!queue) return route.fulfill({ status: 599, json: { error: `unexpected ${key}` } });
@@ -175,8 +184,8 @@ export const plaza = town({
   },
   scene: {
     members: [
-      { kind: "npc", name: "@ガイド", color: "#ffff00", icon_url: "", aura_effect: 0 },
-      { kind: "character", name: markup, color: "red;background:url(javascript:1)", icon_url: "javascript:window.pwned=1", aura_effect: 0 },
+      { kind: "npc", name: "@ガイド", color: "#ffff00", icon: "", icon_url: "", aura_effect: 0 },
+      { kind: "character", name: markup, color: "red;background:url(javascript:1)", icon: "", icon_url: "javascript:window.pwned=1", aura_effect: 0 },
     ],
     place_log: [
       { occurred_at: "2026-12-16T00:00:00Z", speaker_kind: "character", name: markup, color: "red;background:url(javascript:1)", text: markup, private: false },
@@ -186,7 +195,7 @@ export const plaza = town({
   available_actions: [enter, say],
 });
 
-export const bank = town({ scene: { location_id: "bank", kind: "facility", title: "銀行", dialogue: "いらっしゃい", speaker: { name: "銀行員", icon_url: "" }, data: {} }, available_actions: [back] });
+export const bank = town({ scene: { location_id: "bank", kind: "facility", title: "銀行", dialogue: "いらっしゃい", speaker: { name: "銀行員", icon: "" }, data: {} }, available_actions: [back] });
 
 /** The quest list with nothing listed; tests override the rows they exercise. */
 export const questList = { stages: [], modes: ["normal" as const], challenge_stages: [], dungeon_stages: [], match_stages: [], parties: [], runs: [], sealing_rooms: [], arenas: [], guild_battles: [] };

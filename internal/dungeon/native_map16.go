@@ -23,6 +23,19 @@ var nativeMap16Floors = [4][]string{
 // to them in order (_1.cgi:45–52).
 var nm16Kinds = []string{"i", "j", "k", "l", "m", "n"}
 
+// nm16Crystals are the backgrounds that light the crystals of each kind met.
+var nm16Crystals = map[string]string{"i": "bg_map16_gibeon", "j": "bg_map16_ruby", "k": "bg_map16_sapphire", "l": "bg_map16_emerald", "m": "bg_map16_topaz", "n": "bg_map16_amethyst"}
+
+// nm16Background shows the crystal the original lays on top: of all the kinds
+// met, the first in order (map/16/_1.cgi:4–11, __2.cgi:4–11).
+func nm16Background(r *Run) (string, error) {
+	st, err := decodeMapState[map16State](r.MapState, "map16")
+	if err != nil || len(st.Kinds) == 0 {
+		return "", err
+	}
+	return nm16Crystals[slices.Min(st.Kinds)], nil
+}
+
 // map16State is the run's map16 progress; X and Y use per-symbol once-keys.
 type map16State struct {
 	// Site is the active mining site (B–H): entering it sets it and its
@@ -360,6 +373,7 @@ func nativeMap16() Dungeon {
 		FloorNumber: 2,
 		Pools:       []EncounterPool{nm16SpringPool},
 		SummonPool:  nm16SpringPool,
+		background:  nm16Background,
 		mine:        nm16Mine{crystal: nm16SpringCrystal, table: nm16SpringTreasure},
 		Exits:       map[byte]FloorExit{'2': {Variants: []int{3}, say: NarrateDeeperIn}},
 		Marks:       map[byte]string{'Y': "◎", 'E': "★", 'F': "★", 'G': "★", '2': "凸"},
@@ -375,6 +389,7 @@ func nativeMap16() Dungeon {
 		FloorNumber: 3,
 		Exits:       map[byte]FloorExit{'z': {Variants: []int{4}, say: NarrateFeetGlow}},
 		Marks:       map[byte]string{'V': "★", 'v': "宝"},
+		background:  nm16Background,
 		events: map[byte]mapEvent{
 			'V': {action: narrated{NarrateBossPresence, nm16Gate{}}, perSymbol: true}, 'z': {action: nm16Seal{}},
 			'v': {action: nm16GateTreasure, perSymbol: true},

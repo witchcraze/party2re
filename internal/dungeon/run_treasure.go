@@ -13,9 +13,6 @@ import (
 // treasureJob is job 78, whose acting member adds 1 + rand(2) chests (vs_dungeon.cgi:132).
 const treasureJob = "job-78"
 
-// fixedBoxNames are add_fixed_treasure's chest names (_npc_action.cgi:564–567).
-var fixedBoxNames = []string{"煤けた宝箱", "金の宝箱"}
-
 // stageTreasures are the @treasures tables of stages from..to (party2/stage/<n>.cgi).
 func stageTreasures(from, to int) []runhost.TreasurePools {
 	treasures, err := stagedata.Treasures()
@@ -69,7 +66,8 @@ func (s *RunService) placeTreasure(ctx context.Context, r *Run, actorID string, 
 	if t.fixed {
 		r.Boxes = make([]runhost.TreasureBox, count)
 		for i := range r.Boxes {
-			r.Boxes[i] = runhost.TreasureBox{ID: fmt.Sprintf("box-%d", i+1), Name: runhost.BoxName(fixedBoxNames[rng(len(fixedBoxNames))], i), ItemID: t.item, Fixed: true}
+			look := runhost.FixedBoxes[rng(len(runhost.FixedBoxes))]
+			r.Boxes[i] = runhost.TreasureBox{ID: fmt.Sprintf("box-%d", i+1), Name: runhost.BoxName(look.Name, i), Icon: look.Icon, ItemID: t.item, Fixed: true}
 		}
 	} else {
 		r.Boxes = runhost.GenerateTreasureBoxes(count, *t.pools, s.cfg.Clock.Now(), rng)

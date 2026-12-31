@@ -17,6 +17,7 @@ const ItemTreasurePocket = "item-215"
 type TreasureBox struct {
 	ID          string `json:"id"`
 	Name        string `json:"name"`
+	Icon        string `json:"icon,omitempty"`
 	OpenedBy    string `json:"opened_by,omitempty"`
 	Defeated    bool   `json:"defeated,omitempty"`
 	ItemID      string `json:"item_id,omitempty"`
@@ -43,6 +44,7 @@ func (b TreasureBox) defaultCombatActor() corebattle.LifetimeActor {
 		Participant: corebattle.Participant{
 			ID:        b.ID,
 			Name:      b.Name,
+			Icon:      b.Icon,
 			TeamID:    "enemies",
 			HP:        hp,
 			MaxHP:     hp,

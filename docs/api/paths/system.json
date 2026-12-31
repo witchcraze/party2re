@@ -57,6 +57,64 @@
       ]
     }
   },
+  "/api/v1/asset-images": {
+    "get": {
+      "description": "What a client needs to load images from `/assets/images/{id}` once and to reserve their space. It changes only when the server restarts with other packs.",
+      "operationId": "getAssetImages",
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetImages"
+              }
+            }
+          },
+          "description": "Every image (`Cache-Control: no-cache` with an `ETag`)",
+          "headers": {
+            "X-RateLimit-Limit": {
+              "$ref": "#/components/headers/X-RateLimit-Limit"
+            },
+            "X-RateLimit-Remaining": {
+              "$ref": "#/components/headers/X-RateLimit-Remaining"
+            },
+            "X-RateLimit-Reset": {
+              "$ref": "#/components/headers/X-RateLimit-Reset"
+            }
+          }
+        },
+        "304": {
+          "description": "Unchanged since the `If-None-Match` ETag",
+          "headers": {
+            "X-RateLimit-Limit": {
+              "$ref": "#/components/headers/X-RateLimit-Limit"
+            },
+            "X-RateLimit-Remaining": {
+              "$ref": "#/components/headers/X-RateLimit-Remaining"
+            },
+            "X-RateLimit-Reset": {
+              "$ref": "#/components/headers/X-RateLimit-Reset"
+            }
+          }
+        },
+        "429": {
+          "$ref": "#/components/responses/RateLimitExceeded"
+        },
+        "500": {
+          "$ref": "#/components/responses/Error",
+          "description": "Internal server error"
+        },
+        "503": {
+          "$ref": "#/components/responses/ServiceUnavailable"
+        }
+      },
+      "security": [],
+      "summary": "List the version and the size class of every image",
+      "tags": [
+        "System"
+      ]
+    }
+  },
   "/api/v1/asset-packs": {
     "get": {
       "description": "How the images in use were made and under which licenses, by pack in the order of priority. The last pack holds the fallbacks. Images that an earlier pack replaces are left out.",
@@ -201,6 +259,14 @@
           "schema": {
             "type": "string"
           }
+        },
+        {
+          "description": "The image's version from getAssetImages. Any other value, as after a change of packs, only loses the long caching.",
+          "in": "query",
+          "name": "v",
+          "schema": {
+            "type": "string"
+          }
         }
       ],
       "responses": {
@@ -222,7 +288,7 @@
               }
             }
           },
-          "description": "Image (`Cache-Control: no-cache` with an `ETag`)"
+          "description": "Image with an `ETag`; `Cache-Control: immutable` for a year when `v` is its present version, otherwise `no-cache`"
         },
         "304": {
           "description": "Unchanged since the `If-None-Match` ETag"

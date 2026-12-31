@@ -130,7 +130,7 @@ func TestPlayerContextHTTP_States(t *testing.T) {
 			if got.Character.ID != "hero" || got.Character.HP != tc.hp || got.Character.Gold != tc.gold || got.Character.IsDead != (tc.hp <= 0) || got.Character.IconURL != wantAvatar || got.Character.JobName != "戦士" {
 				t.Fatalf("incorrect snapshot: %+v", got.Character)
 			}
-			if got.Scene.LocationID != "town" || got.Scene.Title == "" || got.Scene.Dialogue == "" || got.Scene.Speaker == nil || !strings.HasPrefix(got.Scene.BgimgURL, "data:image/svg+xml,") {
+			if got.Scene.LocationID != "town" || got.Scene.Title == "" || got.Scene.Dialogue == "" || got.Scene.Speaker == nil || got.Scene.Speaker.Icon != "chr_006" || got.Scene.Bgimg != "bg_park" || got.Character.Icon != "chr_098" {
 				t.Fatalf("incomplete town scene: %+v", got.Scene)
 			}
 			if len(got.OngoingActions) != 0 {

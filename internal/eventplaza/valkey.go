@@ -73,7 +73,8 @@ func (t *ValkeyPresenceTracker) read(ctx context.Context, client valkeyReader) (
 		if err != nil {
 			return nil, err
 		}
-		rows = append(rows, Presence{Name: name, Marker: time.Unix(int64(value.Score), 0).UTC()})
+		name, icon, _ := strings.Cut(name, "|")
+		rows = append(rows, Presence{Name: name, Icon: icon, Marker: time.Unix(int64(value.Score), 0).UTC()})
 	}
 	return rows, nil
 }
@@ -107,6 +108,9 @@ func (t *ValkeyPresenceTracker) update(ctx context.Context, change func([]Presen
 				add := client.B().Zadd().Key(t.key).ScoreMember()
 				for i, row := range rows {
 					member := fmt.Sprintf("v1:%020d:%s", i, row.Name)
+					if row.Icon != "" {
+						member += "|" + row.Icon
+					}
 					add = add.ScoreMember(float64(row.Marker.Unix()), member)
 				}
 				commands = append(commands, add.Build())

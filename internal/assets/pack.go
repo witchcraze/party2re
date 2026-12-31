@@ -174,7 +174,8 @@ func loadPack(files fs.FS, shapes map[string]Shape) (loadedPack, error) {
 		if err != nil {
 			return p, fmt.Errorf("%s (%s): %w", id, img.File, err)
 		}
-		p.images[id] = Image{Files: files, Name: img.File, ETag: fmt.Sprintf(`"%x"`, sha256.Sum256(b))}
+		sum := fmt.Sprintf("%x", sha256.Sum256(b))
+		p.images[id] = Image{Files: files, Name: img.File, ETag: `"` + sum + `"`, Version: sum[:12]}
 	}
 	return p, nil
 }

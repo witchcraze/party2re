@@ -60,7 +60,7 @@ func TestActiveScenesOverrideSelectionAndNeverMutate(t *testing.T) {
 			}
 			router := f.router("rescue_request", timertest.NewMemoryService(), opts...)
 			status, observed := navigationGET(t, router)
-			if status != 200 || observed.Scene.Kind != "activity" || observed.Scene.LocationID != kind || observed.Scene.Title != tc.title || observed.Scene.Subject != nil || observed.Scene.Speaker != nil || observed.Scene.BgimgURL != "" || observed.AvailableActions == nil || observed.OngoingActions == nil || store.writes != 0 || f.executions != 0 {
+			if status != 200 || observed.Scene.Kind != "activity" || observed.Scene.LocationID != kind || observed.Scene.Title != tc.title || observed.Scene.Subject != nil || observed.Scene.Speaker != nil || observed.Scene.Bgimg != map[string]string{"casino": "bg_casino"}[kind] || observed.AvailableActions == nil || observed.OngoingActions == nil || store.writes != 0 || f.executions != 0 {
 				t.Fatalf("active GET: %d %+v", status, observed)
 			}
 			status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"rescue_request","params":{"reason":"stuck"}}`, nil)
@@ -123,8 +123,8 @@ func TestWaitingRoomScene(t *testing.T) {
 				got, other = other, got
 			}
 			want := &MatchRoomView{RoomName: "arena", TargetWins: 2, Actors: []RunActorView{
-				{ID: "hero", Name: "Hero", TeamID: "#FF3333", HP: new(999), HPPercent: 99},
-				{ID: "peer", Name: "Peer", HPPercent: 100, Leader: true},
+				{ID: "hero", Name: "Hero", TeamID: "#FF3333", IconURL: "avatar", HP: new(999), HPPercent: 99},
+				{ID: "peer", Name: "Peer", IconURL: "avatar", HPPercent: 100, Leader: true},
 			}, SelfVitality: &RunVitalityView{HP: 999, MaxHP: 1000, MaxMP: 6, Gems: []string{}}, KickTargets: []casino.KickTarget{{CharacterID: "peer", Name: "Peer"}}}
 			if status != 200 || observed.Scene.Title != "arena(2先勝) 0回戦目" || other != nil || !reflect.DeepEqual(got, want) {
 				t.Fatalf("waiting room: %d %q %+v", status, observed.Scene.Title, data)
@@ -166,8 +166,8 @@ func TestWaitingRoomScene(t *testing.T) {
 				status, observed := navigationGET(t, router)
 				data := decodeSceneData[ActivitySceneData](t, observed)
 				want := &MatchRoomView{RoomName: "lobby", Actors: []RunActorView{
-					{ID: "hero", Name: "Hero", TeamID: "allies", HP: new(999), HPPercent: 99},
-					{ID: "peer", Name: "Peer", TeamID: "allies", HPPercent: 100, Leader: true},
+					{ID: "hero", Name: "Hero", TeamID: "allies", IconURL: "avatar", HP: new(999), HPPercent: 99},
+					{ID: "peer", Name: "Peer", TeamID: "allies", IconURL: "avatar", HPPercent: 100, Leader: true},
 					{ID: "fallen", Name: "Fallen", TeamID: "allies", HP: new(0), HPPercent: 0},
 				}, SelfVitality: &RunVitalityView{HP: 999, MaxHP: 1000, MaxMP: 6, Gems: []string{}}, KickTargets: []casino.KickTarget{{CharacterID: "peer", Name: "Peer"}, {CharacterID: "fallen", Name: "Fallen"}}}
 				rawParty, _ := json.Marshal(data.Party)
@@ -366,7 +366,7 @@ func TestRunActivityDataMarksTheOtherTeamsOfAMatch(t *testing.T) {
 		}}
 		var result playercontext.Result
 		result.Run, result.Snapshot.Character.ID = obs, viewer
-		data, err := (&Handler{}).runActivityData(t.Context(), result)
+		data, err := (&Handler{characters: &roomMembersCharStub{}}).runActivityData(t.Context(), result)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -404,13 +404,14 @@ func TestRunActorViewsRequiresNonEmptyTeamForAlliedFallen(t *testing.T) {
 		{ID: "fallen-ally", Name: "FallenAlly", TeamID: "t1", HP: 0, MaxHP: 100},
 	}
 
-	views, self := runActorViews(actors, "hero")
-	if self == nil || len(views) != 2 || views[0].ID != "hero" || views[1].ID != "ally" {
+	h := &Handler{characters: &roomMembersCharStub{}}
+	views, self, err := h.runActorViews(t.Context(), actors, "hero")
+	if err != nil || self == nil || len(views) != 2 || views[0].ID != "hero" || views[1].ID != "ally" {
 		t.Fatalf("empty team viewer got views=%+v self=%+v", views, self)
 	}
 
-	views, self = runActorViews(actors, "ally")
-	if self == nil || len(views) != 3 || views[2].ID != "fallen-ally" {
+	views, self, err = h.runActorViews(t.Context(), actors, "ally")
+	if err != nil || self == nil || len(views) != 3 || views[2].ID != "fallen-ally" {
 		t.Fatalf("teamed viewer got views=%+v self=%+v", views, self)
 	}
 }

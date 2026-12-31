@@ -108,6 +108,9 @@ type Interior struct {
 	CreatedAt   time.Time `json:"created_at"`
 }
 
+// Appearance is the asset ID of the interior's picture (store.cgi:651).
+func (in Interior) Appearance() string { return "item_" + in.FurnitureID }
+
 // MaxListings calculates the listing capacity according to legacy formula:
 // 10 + overStore * 2 (10..20)
 func MaxListings(overStore int) int {

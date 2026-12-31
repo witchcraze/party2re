@@ -2,6 +2,7 @@ package http_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -92,6 +93,22 @@ func TestAssetImages(t *testing.T) {
 		}
 	}
 
+	versions := func() map[string]assets.Listing {
+		t.Helper()
+		library, err := assets.Open([]string{first, second})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return library.Listings()
+	}
+	listed := versions()
+	version := listed["chr_012"].Version
+	for query, cache := range map[string]string{"?v=" + version: "public, max-age=31536000, immutable", "?v=old": "no-cache", "?v=": "no-cache"} {
+		if rec := get(one+query, ""); rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != cache {
+			t.Errorf("%s: %d %q, want %q", query, rec.Code, rec.Header().Get("Cache-Control"), cache)
+		}
+	}
+
 	oneTag, otherTag := get(one, "").Header().Get("ETag"), get(other, "").Header().Get("ETag")
 	if rec := get(one, oneTag); oneTag == "" || rec.Code != http.StatusNotModified || rec.Body.Len() != 0 {
 		t.Errorf("unchanged image: %d with ETag %q", rec.Code, oneTag)
@@ -101,10 +118,37 @@ func TestAssetImages(t *testing.T) {
 	if rec := get(one, oneTag); rec.Code != http.StatusOK || rec.Body.String() != drawing("green") {
 		t.Errorf("replaced image: %d %s", rec.Code, rec.Body)
 	}
+	// Only the picture that changed gets another version.
+	relisted := versions()
+	if relisted["chr_012"].Version == version || relisted["chr_013"] != listed["chr_013"] {
+		t.Errorf("versions after the change: %+v", relisted["chr_012"])
+	}
 	if rec := get(other, otherTag); rec.Code != http.StatusNotModified {
 		t.Errorf("image kept across a restart: %d, want 304", rec.Code)
 	}
 	if rec := server()(http.MethodGet, one, oneTag); rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "green") {
 		t.Errorf("without packs: %d %s, want the fallback", rec.Code, rec.Body)
+	}
+}
+
+func TestAssetImageList(t *testing.T) {
+	router := newTestHandler(t, &stubPlayerService{}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{}).Router()
+	get := func(etag string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/asset-images", nil)
+		req.Header.Set("If-None-Match", etag)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		return rec
+	}
+	rec := get("")
+	var listed struct{ Images map[string]assets.Listing }
+	if err := json.Unmarshal(rec.Body.Bytes(), &listed); err != nil || rec.Header().Get("Cache-Control") != "no-cache" {
+		t.Fatalf("list: %d %v %q", rec.Code, err, rec.Header().Get("Cache-Control"))
+	}
+	if slime := listed.Images["mon_002"]; slime.Display != "small" || slime.BossDisplay != "large" || slime.Version == "" {
+		t.Errorf("mon_002 = %+v", slime)
+	}
+	if again := get(rec.Header().Get("ETag")); again.Code != http.StatusNotModified || again.Body.Len() != 0 {
+		t.Errorf("unchanged list: %d", again.Code)
 	}
 }

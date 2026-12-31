@@ -8,8 +8,15 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 )
 
-// OrdinaryBoxNames are add_treasure's chest names (_npc_action.cgi:508–516).
-var OrdinaryBoxNames = []string{"普通の宝箱", "大きい宝箱", "小さい宝箱", "黒い宝箱", "青い宝箱", "古い宝箱", "丸い宝箱"}
+// BoxLook is one kind of closed chest: its name and its image's asset ID.
+type BoxLook struct{ Name, Icon string }
+
+// OrdinaryBoxes are add_treasure's chests (_npc_action.cgi:508–516).
+var OrdinaryBoxes = []BoxLook{{"普通の宝箱", "mon_900"}, {"大きい宝箱", "mon_901"}, {"小さい宝箱", "mon_902"}, {"黒い宝箱", "mon_903"},
+	{"青い宝箱", "mon_904"}, {"古い宝箱", "mon_905"}, {"丸い宝箱", "mon_906"}}
+
+// FixedBoxes are add_fixed_treasure's chests (_npc_action.cgi:564–567).
+var FixedBoxes = []BoxLook{{"煤けた宝箱", "mon_907"}, {"金の宝箱", "mon_908"}}
 
 // TreasurePools are a stage's @treasures weapon, armor and tool tables.
 type TreasurePools struct {
@@ -44,7 +51,7 @@ func GenerateTreasureBoxes(count int, pools TreasurePools, now time.Time, rng fu
 	items := slices.Clone(pools.Items)
 	boxes := make([]TreasureBox, count)
 	for i := range count {
-		name := BoxName(OrdinaryBoxNames[rng(len(OrdinaryBoxNames))], i)
+		look := OrdinaryBoxes[rng(len(OrdinaryBoxes))]
 		items = append(items, dayOfWeekOrb(now, rng))
 		pool := items
 		switch v := rng(4) + 1; {
@@ -53,7 +60,7 @@ func GenerateTreasureBoxes(count int, pools TreasurePools, now time.Time, rng fu
 		case v == 2 && len(pools.Armors) > 0:
 			pool = pools.Armors
 		}
-		boxes[i] = TreasureBox{ID: fmt.Sprintf("box-%d", i+1), Name: name, ItemID: pool[rng(len(pool))]}
+		boxes[i] = TreasureBox{ID: fmt.Sprintf("box-%d", i+1), Name: BoxName(look.Name, i), Icon: look.Icon, ItemID: pool[rng(len(pool))]}
 	}
 	return boxes
 }

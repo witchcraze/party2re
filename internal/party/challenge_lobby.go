@@ -19,6 +19,7 @@ type ChallengeStage struct {
 	Name       string
 	MaxMembers int
 	NeedJoin   string
+	Background string // asset ID
 }
 
 // ChallengeStages supplies the Challenge stage facts needed by a lobby.

@@ -101,7 +101,7 @@ func (s Stage) BuildOrdinaryEncounter(catalog *MonsterCatalog, party []corebattl
 		for i, m := range bosses {
 			a := stagedata.ScaleEncounterActor(ordinaryActorTemplate(m, mode, true), len(party), 1, rng.Float64)
 			a.ID = fmt.Sprintf("%s-%d", encounterID, i)
-			a.TeamID = "enemies"
+			a.TeamID, a.Boss = "enemies", true
 			actors = append(actors, a)
 		}
 	}

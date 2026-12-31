@@ -1,0 +1,104 @@
+// How people, foes and places look: docs/architecture/browser-client.md#images.
+import { expect, test } from "@playwright/test";
+import type { components } from "../src/api/schema.gen";
+import { count, play, town, type Context } from "./support";
+
+type Schemas = components["schemas"];
+type Actor = Schemas["RunActorView"];
+
+test.use({ locale: "en-US" });
+
+const listKey = "GET /api/v1/asset-images";
+const person = (name: string, looks: Partial<Schemas["PlaceMember"]> = {}): Schemas["PlaceMember"] => ({ kind: "character", name, color: "#ffffff", icon: "job_6_f", icon_url: "", aura_effect: 0, ...looks });
+const actor = (id: string, looks: Partial<Actor> = {}): Actor => ({ id, name: id, icon: "job_6_f", icon_url: "", team_id: "", hp: 9, max_hp: 10, hp_percent: 90, npc: false, enemy: false, leader: false, ...looks });
+const foe = (id: string, looks: Partial<Actor> = {}) => actor(id, { icon: "mon_002", npc: true, enemy: true, ...looks });
+
+function battle(actors: Actor[], boxes: Schemas["RunBoxView"][] = [], bgimg = "bg_stage1"): Context {
+  const none = { experience: 0, gold: 0, crystals: 0 };
+  const at = "2026-12-16T00:00:00Z";
+  const data: Schemas["ActivitySceneData"] = {
+    activities: [{ kind: "adventure", id: "run-1", role: "actor", phase: "active", round: 1, revision: 0, actions: [] }],
+    run: { run_id: "run-1", version: 1, round: 1, speed: 3, leader_id: "char-1", actors, boxes, operations: [], ready_at: at, idle_at: at, server_time: at, recipient: { pending: none, conditional: none, applied: none, inspected: 0 } },
+  };
+  return town({ scene: { location_id: "adventure", kind: "activity", title: "キノコの森", bgimg, data } });
+}
+
+test("a place shows its background and everyone's look, named once", async ({ page }) => {
+  await page.route("https://i.imgur.com/**", (route) => route.abort());
+  await play(page, town({ scene: { bgimg: "bg_park", members: [
+    person("@町娘", { kind: "npc", icon: "chr_006" }),
+    person("モデル", { icon_url: "https://i.imgur.com/AbCdE12.gif" }),
+    person("ズル", { icon_url: "https://evil.example/a.gif" }),
+    person("だれか", { icon: "" }),
+  ] } }));
+  await expect(page.locator("#stage > .backdrop")).toHaveAttribute("src", "/assets/images/bg_park?v=b1");
+  const members = page.locator("#members .figure");
+  await expect(members.nth(0).locator("img")).toHaveAttribute("src", "/assets/images/chr_006?v=c1");
+  await expect(members.nth(2).locator("img")).toHaveAttribute("src", "/assets/images/job_6_f"); // not listed: asked for without a version
+  await expect(members.nth(3).locator(".art")).toHaveCount(0);
+  await expect(page.locator("#stage").getByRole("img")).toHaveCount(0); // the names say it all
+  await expect(members.nth(0).getByRole("button", { name: "@町娘", exact: true })).toBeVisible();
+  // An avatar that cannot be read leaves its space.
+  const [own, other] = [(await members.nth(1).locator(".art").boundingBox())!, (await members.nth(2).locator(".art").boundingBox())!];
+  expect([own.width, own.height]).toEqual([other.width, other.height]);
+});
+
+test("missing images and a missing list move nothing and hide no word", async ({ page, context }) => {
+  const scene = battle([actor("char-1"), foe("foe")]);
+  await play(page, scene);
+  const whole = await page.locator("#stage").boundingBox();
+  const bare = await context.newPage();
+  await play(bare, scene, { [listKey]: { status: 500, json: {} }, "GET /api/v1/characters/char-1/context": { status: 200, json: scene } });
+  await bare.route("**/assets/images/**", (route) => route.abort());
+  const lost = bare.waitForEvent("requestfailed");
+  await bare.locator("#play-reload").click();
+  await lost;
+  await expect(bare.locator("#foes")).toContainText("HP 9/10");
+  expect(await bare.locator("#stage").boundingBox()).toEqual(whole);
+});
+
+test("sizes follow the list: a boss is large, the same foe among others is not", async ({ page }) => {
+  await play(page, battle([actor("char-1"), foe("ふつう"), foe("ボス", { boss: true })]));
+  const size = async (name: string) => {
+    const box = (await page.locator(".fighter", { hasText: name }).locator(".art").boundingBox())!;
+    return [box.width, box.height];
+  };
+  const wide = page.viewportSize()!.width >= 1024;
+  expect(await size("ふつう")).toEqual(wide ? [48, 48] : [40, 40]);
+  expect(await size("ボス")).toEqual(wide ? [96, 96] : [80, 80]);
+});
+
+test("a changed form and a fall change only the picture and its words", async ({ page }) => {
+  await play(page, battle([actor("char-1"), foe("foe")]), {
+    "GET /api/v1/characters/char-1/context": { status: 200, json: battle([actor("char-1", { icon: "chr_099", hp: 0, hp_percent: 0 }), foe("foe", { icon: "chr_006" })], [{ id: "b", name: "普通の宝箱A", icon: "mon_900", defeated: false }], "") },
+  });
+  await expect(page.locator("#members img")).toHaveAttribute("src", "/assets/images/job_6_f");
+  await page.locator("#play-reload").click();
+  await expect(page.locator("#members img")).toHaveAttribute("src", "/assets/images/chr_099");
+  await expect(page.locator("#members .fallen")).toBeVisible();
+  await expect(page.locator("#foes img").first()).toHaveAttribute("src", "/assets/images/chr_006?v=c1");
+  await expect(page.locator("#foes img").last()).toHaveAttribute("src", "/assets/images/mon_900");
+  await expect(page.locator(".backdrop")).toHaveCount(0);
+});
+
+for (const width of [360, 768, 1280]) {
+  test(`a full battle fits ${width}px, ${width === 768 ? "bosses in rows beside the commands" : "four bosses abreast"}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    const names = ["一", "二", "三", "四"];
+    await play(page, battle([...names.map((n) => actor(`味方${n}`, { status: "sleep" })), ...names.map((n) => foe(`ボス${n}`, { boss: true }))]));
+    const tops = await page.locator("#foes .fighter").evaluateAll((cells) => new Set(cells.map((cell) => cell.getBoundingClientRect().top)).size);
+    expect(tops).toBe(width === 768 ? 2 : 1);
+    const side = width >= 1024 ? 96 : 80;
+    for (const art of await page.locator("#foes .art").all()) expect((await art.boundingBox())!.width).toBe(side);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  });
+}
+
+test("the list is read once a visit, and again only after it failed", async ({ page }) => {
+  const scene = town({ scene: { bgimg: "bg_park" } });
+  const calls = await play(page, scene, { [listKey]: [{ status: 500, json: {} }, { status: 200, json: { images: { bg_park: { version: "z9", display: "background" } } } }] });
+  await expect(page.locator(".backdrop")).toHaveAttribute("src", "/assets/images/bg_park?v=z9");
+  await page.locator("#play-reload").click();
+  await expect(page.locator("#play-reload")).toBeEnabled();
+  expect(count(calls, listKey)).toBe(2);
+});

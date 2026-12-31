@@ -19,10 +19,14 @@ import (
 type stageRoom struct{ s *RunService }
 
 // StageObservation identifies the catalog stage of an enrolled Challenge room.
-type StageObservation struct{ StageName string }
+type StageObservation struct {
+	StageName  string
+	Background string // asset ID
+}
 
 func (room stageRoom) observe(r *Run, _ string) any {
-	return StageObservation{StageName: room.s.cfg.Tiers[r.Admission.StageID].Name}
+	tier := room.s.cfg.Tiers[r.Admission.StageID]
+	return StageObservation{StageName: tier.Name, Background: tier.Background()}
 }
 
 // Prepare checks the room name and fixes the stage; Challenge has no season

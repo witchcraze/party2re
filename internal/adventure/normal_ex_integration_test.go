@@ -243,7 +243,7 @@ func TestNormalRunEXTreasureEntryAndSeparateClaims(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Solo: one EX chest from the spring pool and one fixed chest; the allowance reset.
-	want := []runhost.TreasureBox{{ID: "box-1", Name: "普通の宝箱A", ItemID: "item-043"}, {ID: "box-2", Name: "煤けた宝箱A", ItemID: "item-263", Fixed: true}}
+	want := []runhost.TreasureBox{{ID: "box-1", Name: "普通の宝箱A", Icon: "mon_900", ItemID: "item-043"}, {ID: "box-2", Name: "煤けた宝箱A", Icon: "mon_907", ItemID: "item-263", Fixed: true}}
 	if !reflect.DeepEqual(r.Boxes, want) || r.Recipients[c.ID].Inspected != 0 || r.Round != adventure.EXTreasureFloor {
 		t.Fatalf("EX treasure: %+v %+v", r.Boxes, r.Recipients[c.ID])
 	}

@@ -11,7 +11,9 @@ import (
 type ObservedActor struct {
 	ID, Name, TeamID, Face string
 	HP, MaxHP, MP, MaxMP   int
-	NPC, Enemy, Leader     bool
+	// Icon is the asset ID of the present form, or of the fallen at 0 HP (_battle.cgi:440).
+	Icon                     string
+	NPC, Enemy, Leader, Boss bool
 	ObservedState
 	Header ObservedHeader
 }
@@ -45,7 +47,10 @@ type ObservedField struct {
 // ObserveActor identifies non-player members even when a summon inherits a player's combat flag.
 func ObserveActor(a corebattle.LifetimeActor) ObservedActor {
 	member := ObservedActor{ID: a.ID, Name: a.Name, TeamID: a.TeamID, Face: a.Face, HP: a.HP, MaxHP: a.MaxHP,
-		MP: a.MP, MaxMP: a.MaxMP, NPC: a.NPC || a.RosterIdentity != "" || strings.HasPrefix(a.Name, "@"), Header: ObserveHeader(&a)}
+		MP: a.MP, MaxMP: a.MaxMP, NPC: a.NPC || a.RosterIdentity != "" || strings.HasPrefix(a.Name, "@"), Icon: a.Icon, Boss: a.Boss, Header: observeHeader(&a)}
+	if a.HP <= 0 {
+		member.Icon = corebattle.FallenAppearance
+	}
 	if a.Status != "" || a.Temporary != "" || a.Extended != "" {
 		member.ObservedState = ObservedState{Status: string(a.Status), Temporary: a.Temporary, Extended: a.Extended, ExtendedTurns: a.ExtendedTurns}
 	} else if a.Tension != 1 {
@@ -54,8 +59,8 @@ func ObserveActor(a corebattle.LifetimeActor) ObservedActor {
 	return member
 }
 
-// ObserveHeader reads a member's own header.
-func ObserveHeader(a *corebattle.LifetimeActor) ObservedHeader {
+// observeHeader reads a member's own header.
+func observeHeader(a *corebattle.LifetimeActor) ObservedHeader {
 	h := ObservedHeader{CMP: a.CMP, MaxCMP: a.MaxCMP, Attack: a.Attack, Defense: a.Defense, Agility: a.Agility}
 	if slices.Contains(a.ItemDefinitionIDs, "item-238") {
 		h.CMPTurns = new(a.CMPNeedCharge - a.CMPCharge + 1)

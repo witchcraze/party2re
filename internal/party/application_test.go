@@ -1199,7 +1199,7 @@ func TestWaitingRoom_HeaderVitalityAndFrozenGuard(t *testing.T) {
 		if err != nil || room == nil {
 			t.Fatalf("WaitingRoom = %+v, %v", room, err)
 		}
-		if room.Room != (WaitingRoomHeader{Kind: "normal", StageName: "はじまりの森"}) {
+		if room.Room != (WaitingRoomHeader{Kind: "normal", StageName: "はじまりの森", Background: "bg_stageforest"}) {
 			t.Fatalf("header = %+v", room.Room)
 		}
 		if len(room.Actors) != 2 || room.Actors[0].MP != 15 || room.Actors[0].MaxMP != 30 {

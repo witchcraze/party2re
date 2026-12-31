@@ -7,6 +7,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/stagedata"
 )
 
 // normalRunKind namespaces stage-run identities on the shared run host.
@@ -28,7 +29,10 @@ type NormalRun struct {
 func (r *NormalRun) Host() *runhost.State { return &r.State }
 
 // StageObservation is the room's current stage, which travel can change.
-type StageObservation struct{ StageName string }
+type StageObservation struct {
+	StageName  string
+	Background string // asset ID
+}
 
 // UnsealHook runs after a stage19 treasure creation commits (make_vs_king).
 // unsealers is the unsealing party, leader first; partyName is its quest name.
@@ -78,7 +82,9 @@ func NewNormalRunService(cfg NormalRunConfig) (*NormalRunService, error) {
 		Room:          room,
 		CombatRoom:    room,
 		Unsealed:      cfg.Unsealed,
-		ObserveRoom:   func(r *NormalRun, _ string) any { return StageObservation{StageName: r.Stage.Name} },
+		ObserveRoom: func(r *NormalRun, _ string) any {
+			return StageObservation{StageName: r.Stage.Name, Background: stagedata.Background(r.Stage.ID, r.Stage.Season)}
+		},
 		BattleSummary: true,
 		Scenes:        cfg.Scenes,
 		SceneView:     sceneView,

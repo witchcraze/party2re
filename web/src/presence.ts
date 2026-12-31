@@ -1,5 +1,6 @@
 import type { components } from "./api/schema.gen";
 import { t, translate, type Language } from "./i18n";
+import { art } from "./images";
 
 type Observation = components["schemas"]["PresenceObservation"];
 type Character = components["schemas"]["PresenceCharacter"];
@@ -9,8 +10,6 @@ export type PresenceState =
   | { kind: "loaded"; observation: Observation }
   | { kind: "failed"; errorKey: string };
 
-// The profile avatar contract; anything else is not loaded even if the server sends it.
-const avatarURL = /^https:\/\/i\.imgur\.com\/[A-Za-z0-9]{5,10}\.gif$/;
 const color = /^#[0-9A-Fa-f]{6}$/;
 
 /** Player text goes through textContent inside <bdi> so markup is inert and bidi input stays isolated. */
@@ -43,20 +42,24 @@ export function whoButton(name: string, shade: string, kind: "player" | "npc" | 
   return node;
 }
 
-/** A list item in the character's colour with its avatar, each only when it matches the contract. */
-export function characterItem(character: { color: string; icon_url: string }): HTMLLIElement {
+/** A list item in the character's colour, when that matches the contract, with how they look. */
+export function characterItem(character: { color: string; icon_url: string; icon?: string; boss?: boolean }): HTMLLIElement {
   const item = document.createElement("li");
   item.className = "person";
   if (color.test(character.color)) item.style.color = character.color;
-  if (avatarURL.test(character.icon_url)) {
-    const icon = document.createElement("img");
-    icon.src = character.icon_url;
-    icon.alt = "";
-    icon.width = 32;
-    icon.height = 32;
-    icon.referrerPolicy = "no-referrer";
-    item.append(icon);
-  }
+  item.append(...[art(character)].filter((node) => node !== undefined));
+  return item;
+}
+
+/** Someone standing in the place: the name on a dark ground over their picture, pressed as one. */
+export function figure(member: components["schemas"]["PlaceMember"]): HTMLLIElement {
+  const item = document.createElement("li");
+  item.className = "figure";
+  if (color.test(member.color)) item.style.color = member.color;
+  const cell = whoButton(member.name, "", member.kind === "npc" ? "npc" : "player");
+  const picture = art(member);
+  if (picture) cell.append(picture);
+  item.append(cell);
   return item;
 }
 

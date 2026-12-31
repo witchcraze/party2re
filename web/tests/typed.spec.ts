@@ -388,7 +388,7 @@ test("a battle's moves are commands of their own, with the target each one takes
   expect(new Set(sent.map((p) => p.command_id)).size).toBe(3);
 });
 
-const person = (name: string, kind: "character" | "npc" = "character") => ({ kind, name, color: "", icon_url: "", aura_effect: 0 });
+const person = (name: string, kind: "character" | "npc" = "character") => ({ kind, name, color: "", icon: "", icon_url: "", aura_effect: 0 });
 const who = (page: Page, name: string) => page.locator("#members .who, #foes .who").filter({ hasText: name });
 const visit = verb("ほーむ", offer("scene_home", "ほーむ", { owner_name: text }, ["owner_name"]), "navigation");
 const crowded = shop([...all, visit], { scene: { members: [person("@ブッキー", "npc"), person("ゆうしゃ"), person("まほこ")], place_log: [{ occurred_at: "2026-12-16T00:00:00Z", speaker_kind: "character", name: "ナイト", color: "", text: "やあ", private: false }], data: { products: [], items: products, batch_items: [], held: [] } as never } });

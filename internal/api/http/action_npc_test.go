@@ -3,11 +3,12 @@ package http
 import (
 	"context"
 	"encoding/json"
-	"github.com/witchcraze/party2re/internal/testutil/hometest"
 	"net/http"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/witchcraze/party2re/internal/testutil/hometest"
 
 	"github.com/witchcraze/party2re/internal/bank"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
@@ -213,7 +214,7 @@ func TestTownHubIsTheLegacyPark(t *testing.T) {
 
 	status, observation := navigationGET(t, router)
 	if status != 200 || observation.Scene.Title != "交流広場" || observation.Scene.Speaker == nil || observation.Scene.Speaker.Name != parkNPCName ||
-		len(observation.Scene.Members) == 0 || observation.Scene.Members[0] != (PlaceMember{Kind: "npc", Name: parkNPCName, Color: npcColor}) {
+		len(observation.Scene.Members) == 0 || observation.Scene.Members[0] != (PlaceMember{Kind: "npc", Name: parkNPCName, Color: npcColor, Icon: "chr_006"}) {
 		t.Fatalf("town scene: %d %+v", status, observation.Scene)
 	}
 	for _, action := range []string{"npc_talk", "npc_inspect", "park_divinate", "place_say"} {

@@ -43,7 +43,7 @@ func (s *Service) GetProfile(ctx context.Context, characterID string) (ProfileVi
 
 // GetPresentations retrieves room display attributes for all requested characters
 // in a single batch query. Missing profiles fall
-// back to default presentation values; missing characters return ErrNotFound.
+// back to default presentation values; missing characters are left out.
 func (s *Service) GetPresentations(ctx context.Context, characterIDs []string) (map[string]Presentation, error) {
 	if len(characterIDs) == 0 {
 		return map[string]Presentation{}, nil
@@ -61,16 +61,7 @@ func (s *Service) GetPresentations(ctx context.Context, characterIDs []string) (
 		unique = append(unique, id)
 	}
 
-	rows, err := s.repository.FindPresentationsByIDs(ctx, unique)
-	if err != nil {
-		return nil, err
-	}
-	for _, id := range unique {
-		if _, ok := rows[id]; !ok {
-			return nil, ErrNotFound
-		}
-	}
-	return rows, nil
+	return s.repository.FindPresentationsByIDs(ctx, unique)
 }
 
 // UpdateProfile replaces the character's legacy profile fields, as the legacy

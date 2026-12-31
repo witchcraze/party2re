@@ -1020,7 +1020,7 @@ type offeredEventPlazaStub struct {
 }
 
 func (s offeredEventPlazaStub) Observe(context.Context) (eventplaza.Plaza, error) {
-	return eventplaza.Plaza{Tier: 1, Crowd: []string{"祝賀客 01"}, Goods: s.goods}, nil
+	return eventplaza.Plaza{Tier: 1, Crowd: []eventplaza.Presence{{Name: "祝賀客 01"}}, Goods: s.goods}, nil
 }
 
 func observeEventPlazaScene(t *testing.T, goods []eventplaza.BazaarItem) map[string]any {

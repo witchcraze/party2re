@@ -407,7 +407,7 @@ func checkFixedTreasure(t *testing.T, d Dungeon, variant, x, y int, cell byte, i
 			t.Fatal(err)
 		}
 		if len(r.Boxes) != 2 || slices.ContainsFunc(r.Boxes, func(b runhost.TreasureBox) bool {
-			return b.ItemID != item || !b.Fixed || b.AllowanceKey != key || !slices.ContainsFunc(fixedBoxNames, func(name string) bool { return strings.HasPrefix(b.Name, name) })
+			return b.ItemID != item || !b.Fixed || b.AllowanceKey != key || !slices.ContainsFunc(runhost.FixedBoxes, func(l runhost.BoxLook) bool { return strings.HasPrefix(b.Name, l.Name) && b.Icon == l.Icon })
 		}) {
 			t.Fatal("fixed chests", r.Boxes)
 		}

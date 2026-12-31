@@ -94,7 +94,7 @@ func TestGodSceneFollowsTheRecordedVisit(t *testing.T) {
 					t.Fatalf("missing %s: %+v", action, observation.AvailableActions)
 				}
 			}
-			if !slices.Contains(observation.Scene.Members, PlaceMember{Kind: "npc", Name: tc.npc, Color: npcColor}) || store.writes != 0 || f.executions != 0 {
+			if !slices.Contains(observation.Scene.Members, PlaceMember{Kind: "npc", Name: tc.npc, Color: npcColor, Icon: "chr_052"}) || store.writes != 0 || f.executions != 0 {
 				t.Fatalf("members %+v writes %d executions %d", observation.Scene.Members, store.writes, f.executions)
 			}
 		})

@@ -7,6 +7,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 // ActivitySceneData retains owned facts and authorized feature projections;
@@ -31,21 +32,25 @@ type MatchRoomView struct {
 	// KickTargets are the other members, for きっく.
 	KickTargets []casino.KickTarget `json:"kick_targets"`
 
-	title string
+	title, background string
 }
 
-func newMatchRoomView(room *playercontext.MatchRoom, viewerID string) *MatchRoomView {
+func (h *Handler) matchRoomView(ctx context.Context, room *playercontext.MatchRoom, viewerID string) (*MatchRoomView, error) {
 	if room == nil {
-		return nil
+		return nil, nil
 	}
-	actors, self := runActorViews(room.Actors, viewerID)
+	actors, self, err := h.runActorViews(ctx, room.Actors, viewerID)
+	if err != nil {
+		return nil, err
+	}
 	targets := []casino.KickTarget{}
 	for _, a := range actors {
 		if a.ID != viewerID {
 			targets = append(targets, casino.KickTarget{CharacterID: a.ID, Name: a.Name})
 		}
 	}
-	return &MatchRoomView{RoomName: room.Name, Mode: room.Mode, TargetWins: room.TargetWins, Actors: actors, SelfVitality: self, KickTargets: targets, title: runTitle(room.Room, 0)}
+	return &MatchRoomView{RoomName: room.Name, Mode: room.Mode, TargetWins: room.TargetWins, Actors: actors, SelfVitality: self, KickTargets: targets,
+		title: runTitle(room.Room, 0), background: runBackground(room.Room, runhost.ObservedField{})}, nil
 }
 
 var activitySceneTitles = map[string]string{
@@ -79,6 +84,21 @@ func activitySceneTitle(kind string, data ActivitySceneData) string {
 	return activitySceneTitles[kind]
 }
 
+// activityBackground is the asset ID of the picture behind the activity;
+// sleep has none.
+func activityBackground(kind string, data ActivitySceneData) string {
+	if kind == "casino" {
+		return facilityLooks["casino"].background
+	}
+	if kind == "adventure" && data.Run != nil {
+		return data.Run.background
+	}
+	if room := map[string]*MatchRoomView{"party": data.Party, "pvp": data.PvP, "gvg": data.GvG}[kind]; room != nil {
+		return room.background
+	}
+	return ""
+}
+
 func (h *Handler) composeActivityScene(ctx context.Context, result playercontext.Result, response *PlayerContextResponse) (bool, error) {
 	facts := result.Snapshot.ActiveActivities()
 	if len(facts) == 0 {
@@ -93,11 +113,11 @@ func (h *Handler) composeActivityScene(ctx context.Context, result playercontext
 		case "adventure":
 			data.Run, err = h.runActivityData(ctx, result)
 		case "party":
-			data.Party = newMatchRoomView(facts[i].MatchRoom, result.Snapshot.Character.ID)
+			data.Party, err = h.matchRoomView(ctx, facts[i].MatchRoom, result.Snapshot.Character.ID)
 		case "pvp":
-			data.PvP = newMatchRoomView(facts[i].MatchRoom, result.Snapshot.Character.ID)
+			data.PvP, err = h.matchRoomView(ctx, facts[i].MatchRoom, result.Snapshot.Character.ID)
 		case "gvg":
-			data.GvG = newMatchRoomView(facts[i].MatchRoom, result.Snapshot.Character.ID)
+			data.GvG, err = h.matchRoomView(ctx, facts[i].MatchRoom, result.Snapshot.Character.ID)
 		}
 		if err != nil {
 			return true, err
@@ -108,7 +128,7 @@ func (h *Handler) composeActivityScene(ctx context.Context, result playercontext
 	if _, named := activitySceneTitles[kind]; !named {
 		return true, fmt.Errorf("activity location %q has no scene", kind)
 	}
-	scene := SceneSnapshot{Kind: "activity", LocationID: kind, Title: activitySceneTitle(kind, data), Dialogue: "現在の活動を確認してください。", Data: data, Support: SceneSupport{Observation: "details", Actions: []SceneActionSupport{}}, PlaceLog: []PlaceLogEntry{}, Members: []PlaceMember{}}
+	scene := SceneSnapshot{Kind: "activity", LocationID: kind, Title: activitySceneTitle(kind, data), Bgimg: activityBackground(kind, data), Dialogue: "現在の活動を確認してください。", Data: data, Support: SceneSupport{Observation: "details", Actions: []SceneActionSupport{}}, PlaceLog: []PlaceLogEntry{}, Members: []PlaceMember{}}
 	if kind == "activity_conflict" {
 		scene.Kind = "activity_conflict"
 	}

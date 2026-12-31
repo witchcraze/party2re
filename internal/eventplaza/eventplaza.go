@@ -42,7 +42,7 @@ type BazaarItem struct {
 type Plaza struct {
 	Tier  int
 	Goods []BazaarItem
-	Crowd []string
+	Crowd []Presence
 }
 
 // PresenceTracker stores the crowd and merchant rows. The visitors argument adds
@@ -224,7 +224,7 @@ func (s *Service) Observe(ctx context.Context) (Plaza, error) {
 	plaza := Plaza{Tier: merchantTier(len(rows) + visitors)}
 	for _, row := range activeRows(rows, s.clock.Now()) {
 		if row.Name != merchantRow {
-			plaza.Crowd = append(plaza.Crowd, row.Name)
+			plaza.Crowd = append(plaza.Crowd, row)
 		}
 	}
 	plaza.Goods, err = s.goods(ctx, plaza.Tier)

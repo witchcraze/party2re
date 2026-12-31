@@ -44,7 +44,7 @@ func (f *plazaFixture) Visit(ctx context.Context) (context.Context, bool, error)
 }
 
 func (f *plazaFixture) Observe(context.Context) (eventplaza.Plaza, error) {
-	p := eventplaza.Plaza{Tier: f.tier, Crowd: []string{"祝賀客 01"}}
+	p := eventplaza.Plaza{Tier: f.tier, Crowd: []eventplaza.Presence{{Name: "祝賀客 01", Icon: "chr_007"}}}
 	if f.tier > 0 {
 		p.Goods = []eventplaza.BazaarItem{plazaHerb}
 	}

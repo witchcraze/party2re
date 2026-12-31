@@ -33,6 +33,7 @@ func gatewayStubs() map[string]apihttp.Option {
 		"placeLog":       apihttp.WithPlaceLog(idlePlaceLog{}),
 		"speech":         apihttp.WithSpeech(struct{ apihttp.SpeechService }{}),
 		"placeMembers":   apihttp.WithPlaceMembers(idlePlaceMembers{}),
+		"appearances":    apihttp.WithAppearances(idlePlaceMembers{}),
 		"playerContext":  apihttp.WithPlayerContext(contexttest.NewService(nil, nil, inTown())),
 		"statusHeader":   apihttp.WithStatusHeader(idleStatusHeader{}),
 		"activity":       apihttp.WithActivity(idleActivity{}),
@@ -189,3 +190,5 @@ type idleMaintenance struct{ apihttp.MaintenanceService }
 func (idleMaintenance) GetStatus(context.Context) (maintenance.Status, error) {
 	return maintenance.Status{}, nil
 }
+
+func (idlePlaceMembers) GetActiveAppearance(context.Context, string) (string, error) { return "", nil }

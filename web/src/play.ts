@@ -4,7 +4,8 @@ import { aim, further, readText, toward, written, type Bound, type Offer, type P
 import { byId, element, fill, markCut, named } from "./dom";
 import { t, translate, type EnglishKey, type Language, type MessageKey } from "./i18n";
 import { followLog, initLog, renderLog, resetLog } from "./log";
-import { characterItem, playerText, whoButton } from "./presence";
+import { listedImages, readImages, setBackdrop } from "./images";
+import { figure, playerText } from "./presence";
 import { viewOf, type Entry, type SceneView } from "./scenes";
 import { byKind } from "./scenes/moves";
 import { nameOver } from "./scenes/records";
@@ -87,7 +88,7 @@ let open: string | undefined; // the opened name's key; kept while the action wa
 const forms = new Map<string, { from: string; node: HTMLElement | undefined }>(); // drawn controls with what they were drawn from, so that a refresh keeps what was filled in
 let opening: { key: string; text: string } | undefined; // what pressing a command's name wrote
 let unfocused: HTMLElement | undefined; // the button that lost the focus to a running request
-let drawn: { context: Context; language: Language; offer: Action | undefined } | undefined;
+let drawn: { context: Context; language: Language; offer: Action | undefined; images: ReturnType<typeof listedImages> } | undefined;
 let offered: string | undefined; // what the drawn controls were built from; unset to rebuild them
 let outcome: Outcome | undefined; // the last command's own result
 let shownPlace: string | undefined; // the place whose commands are drawn; another one starts over
@@ -111,6 +112,7 @@ function accept(next: Context): void {
   if (!unfinished || waitOf(next) > unfinished + 1) waitFull = waitOf(next); // a refresh during a wait keeps its gauge
   refreshAt = receivedAt + refreshEvery * 1000;
   schedule();
+  void readImages(() => render()); // again after a failure at the start
 }
 
 /** Reads by GET at the sleep deadline or the action wait's end. Sleep waits for an explicit Wake. */
@@ -655,12 +657,6 @@ function renderStatus(character: Context["character"], scene: Context["scene"]):
       return row;
     }),
   );
-}
-
-function memberItem(member: Context["scene"]["members"][number]): HTMLLIElement {
-  const item = characterItem(member);
-  item.append(whoButton(member.name, "", member.kind === "npc" ? "npc" : "player"));
-  return item;
 }
 
 /** The values at a slash-separated path; "*" steps into every child, and lists there are flattened. */
@@ -1357,12 +1353,13 @@ function renderScene(scene: Context["scene"]): void {
   if (moved) byId("commands").scrollTop = 0;
   byId("playing").classList.toggle("detailed", details.length > 0); // more to read than to say
   byId("scene-standing").replaceChildren(...(view.standing?.(scene, language, context!.character) ?? []));
-  byId("members").replaceChildren(...(roster?.members ?? scene.members.map(memberItem)));
+  byId("members").replaceChildren(...(roster?.members ?? scene.members.map(figure)));
   const foes = byId("foes");
   foes.className = byId("members").className = roster ? "plain fighters" : "plain row";
   foes.setAttribute("aria-label", t(language, "play.foes"));
   foes.replaceChildren(...(roster?.foes ?? []));
   foes.hidden = foes.childElementCount === 0;
+  setBackdrop(byId("stage"), scene.bgimg);
   renderLog(scene.place_log, context!.character.name, language, moved);
   const say = offerOf("place_say");
   byId("say").hidden = !say && commandsHere.length === 0;
@@ -1382,8 +1379,8 @@ export function renderPlay(current: Language): void {
   byId("logout").hidden = !mayLeave(context.scene);
   const offer = offeredActionOf(outcome);
   // Rebuilding only for a new observation keeps typed input across unrelated renders.
-  if (drawn?.context !== context || drawn.language !== language || drawn.offer !== offer) {
-    drawn = { context, language, offer };
+  if (drawn?.context !== context || drawn.language !== language || drawn.offer !== offer || drawn.images !== listedImages()) {
+    drawn = { context, language, offer, images: listedImages() };
     renderStatus(context.character, context.scene);
     renderScene(context.scene);
   }

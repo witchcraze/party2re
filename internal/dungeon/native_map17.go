@@ -347,6 +347,7 @@ func nativeMap17() Dungeon {
 		Exits:       map[byte]FloorExit{'u': {Variants: []int{1}, say: NarrateUpstairs}},
 		Marks:       map[byte]string{'u': "凸", 'V': "◇", 'Y': "○", 'h': "宝", 'i': "宝", 'j': "宝", 'k': "宝", 'n': "☆"},
 		events:      nm17Underground,
+		background:  func(*Run) (string, error) { return "bg_map17_under", nil },
 	}
 	room := Floor{
 		FloorNumber: 2,

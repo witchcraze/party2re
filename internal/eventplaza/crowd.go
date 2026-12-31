@@ -10,6 +10,7 @@ import (
 type Presence struct {
 	Name   string
 	Marker time.Time
+	Icon   string // asset ID
 }
 
 const merchantRow = "merchant:traveling"
@@ -39,6 +40,19 @@ func crowdPropName(slot int) string {
 	return fmt.Sprintf("祝いの品 %02d", 1+crowdPropIdentity(slot))
 }
 
+// crowdGuestAppearance is one of the townspeople and costumes 1–38 (_win_vs_king.cgi:17,61).
+func crowdGuestAppearance(rng interface{ Intn(int) int }) string {
+	return fmt.Sprintf("chr_%03d", 1+rng.Intn(38))
+}
+
+// crowdPropAppearances is the picture of each prop slot (_win_vs_king.cgi:20–54).
+var crowdPropAppearances = [32]string{
+	"item_010", "item_010", "item_010", "item_011", "item_020", "item_020", "item_020", "item_023",
+	"item_023", "item_023", "item_021", "item_021", "item_022", "item_021", "item_016", "item_016",
+	"item_016", "item_015", "item_015", "item_015", "chr_023", "chr_023", "chr_023", "chr_023",
+	"chr_023", "chr_022", "chr_022", "chr_022", "chr_022", "chr_019", "chr_019", "chr_019",
+}
+
 // RecordVictoryCrowd appends the temporary guests and props after a successful sealing.
 func (s *Service) RecordVictoryCrowd(ctx context.Context) error {
 	now := s.clock.Now()
@@ -48,15 +62,17 @@ func (s *Service) RecordVictoryCrowd(ctx context.Context) error {
 	// 64/31 identities with duplicate slots (60/64 and 20/24) preserving legacy weights.
 	for _, group := range []struct {
 		nameGen func(int) string
+		icon    func(slot int) string
 		count   int
 		slots   int
 	}{
-		{crowdGuestName, guests, 65},
-		{crowdPropName, props, 32},
+		{crowdGuestName, func(int) string { return crowdGuestAppearance(s.rng) }, guests, 65},
+		{crowdPropName, func(slot int) string { return crowdPropAppearances[slot] }, props, len(crowdPropAppearances)},
 	} {
 		for i := 0; i < group.count; i++ {
 			marker := now.Add(time.Duration(3600+s.rng.Intn(3600)) * time.Second)
-			crowd = append(crowd, Presence{Name: group.nameGen(s.rng.Intn(group.slots)), Marker: marker})
+			slot := s.rng.Intn(group.slots)
+			crowd = append(crowd, Presence{Name: group.nameGen(slot), Marker: marker, Icon: group.icon(slot)})
 		}
 	}
 	return s.presenceTracker.AppendCrowd(ctx, crowd)

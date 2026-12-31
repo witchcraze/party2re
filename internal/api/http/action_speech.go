@@ -176,7 +176,7 @@ func (h *Handler) registerInvite(action string, kind placelog.InviteKind) {
 			}
 			out := InviteCandidates{Message: "招待する相手を選んでください。", Candidates: make([]PlaceMember, 0, len(res.Candidates))}
 			for _, m := range res.Candidates {
-				out.Candidates = append(out.Candidates, PlaceMember{Kind: "character", Name: m.Name, Color: m.Color, IconURL: m.IconURL, AuraEffect: m.AuraEffect})
+				out.Candidates = append(out.Candidates, placeMember(m))
 			}
 			return out, nil
 		}, nil

@@ -29,6 +29,7 @@ func (h *Handler) Router() http.Handler {
 	mux.HandleFunc("GET /{$}", h.handleWebIndex)
 	mux.HandleFunc("GET /assets/{file}", h.handleWebAsset)
 	mux.HandleFunc("GET /assets/images/{id}", h.handleAssetImage)
+	mux.HandleFunc("GET /api/v1/asset-images", h.handleGetAssetImages)
 	mux.HandleFunc("GET /api/v1/asset-packs", h.handleGetAssetPacks)
 
 	mux.HandleFunc("POST /players", h.handleRegisterPlayer)

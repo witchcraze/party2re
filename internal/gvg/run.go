@@ -6,6 +6,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/stagedata"
 )
 
 // runKind namespaces GvG run identities on the shared run host.
@@ -48,7 +49,8 @@ type MatchObservation struct {
 	TargetWins int
 	Wins       map[string]int
 	// Guilds are the guilds that took part by color, kept by the run.
-	Guilds map[string]MatchGuild
+	Guilds     map[string]MatchGuild
+	Background string // asset ID
 }
 
 func (r *Run) Host() *runhost.State { return &r.State }
@@ -97,7 +99,7 @@ func NewRunService(cfg RunConfig) (*RunService, error) {
 		Room:       room,
 		CombatRoom: room,
 		ObserveRoom: func(r *Run, _ string) any {
-			return MatchObservation{Name: r.Admission.Name, TargetWins: r.TargetWins, Wins: r.Wins, Guilds: r.Guilds}
+			return MatchObservation{Name: r.Admission.Name, TargetWins: r.TargetWins, Wins: r.Wins, Guilds: r.Guilds, Background: stagedata.Background(r.Admission.StageID, "")}
 		},
 	})
 	if err != nil {
