@@ -18,7 +18,7 @@ Run `go mod download && go run ./scripts/notices` and, in `web/`, `npm ci && npm
 
 ## Project license
 
-Candidate project licenses are MIT, Apache-2.0, and AGPLv3, with the final choice decided once implementation dependencies settle (see [`README.md`](../../README.md#ライセンス)).
+The software is licensed under the [MIT License](../../LICENSE). Contributions come under [the same terms](../../CONTRIBUTING.md#ライセンス).
 
 ## No unknown provenance
 
