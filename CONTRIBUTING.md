@@ -25,6 +25,10 @@ Issue・PR の運用ルールは [開発ワークフロー](.agents/rules/01-dev
 
 たとえば AI エージェントに「`AGENTS.md`・`docs/README.md`・`docs/development/development-environment.md` を読んで開発環境を構築して」「テンプレートに沿って Issue（PR）を作成して」と依頼できます。
 
+## 脆弱性の報告
+
+公開のIssueには書かず、[`SECURITY.md`](SECURITY.md) の方法で知らせてください。
+
 ## ライセンス
 
 コントリビューションは、プロジェクトと同じ [MIT License](LICENSE) の下で提供されるものとします。

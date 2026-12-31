@@ -23,6 +23,7 @@ Authentication and logging contracts live in [architecture/interfaces.md](archit
 and scheduling lifecycles in [architecture/valkey-keyspace.md](architecture/valkey-keyspace.md#scheduled-work-lifecycle).
 [development/testing.md](development/testing.md) owns local/CI verification and benchmarking;
 [development/environment-variables.md](development/environment-variables.md) owns runtime settings;
+[development/releases.md](development/releases.md) owns version numbers and release steps;
 [assets/packs.md](assets/packs.md) defines image packs and links to the manifest.
 
 Use the [documentation maintenance rule](../.agents/rules/02-documentation-sync.md) for updates, additions and scoped consolidation. Permanent documents explain contracts and decisions; Issues/PRs and Git preserve detailed work history. Keep meaningful evidence and unresolved gaps with their owning explanation or linked Issue. A frozen inventory is not current coverage certification.
