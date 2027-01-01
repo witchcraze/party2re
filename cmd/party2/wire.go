@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"log/slog"
 	"time"
 
 	valkeygo "github.com/valkey-io/valkey-go"
@@ -42,6 +41,7 @@ type appWiring struct {
 func wireApp(
 	db *sql.DB,
 	valkeyClient valkeygo.Client,
+	library *assets.Library,
 	cfg Config,
 	logger logging.Logger,
 ) (*appWiring, error) {
@@ -97,7 +97,7 @@ func wireApp(
 		return nil, err
 	}
 
-	apiHandler, err := newHTTPHandler(cfg, logger, core, econ, cmbt, soc, misc)
+	apiHandler, err := newHTTPHandler(cfg, logger, library, core, econ, cmbt, soc, misc)
 	if err != nil {
 		return nil, err
 	}
@@ -202,6 +202,7 @@ func wireHooks(
 func newHTTPHandler(
 	cfg Config,
 	logger logging.Logger,
+	library *assets.Library,
 	core *coreServices,
 	econ *econServices,
 	cmbt *cmbtServices,
@@ -215,15 +216,6 @@ func newHTTPHandler(
 	shareCards, err := character.NewShareCardService(character.ShareCardService{Profiles: core.charService, Players: core.playerRepo, Equipment: inspector, Presence: core.presence, Activity: core.activity, Homes: homeShareCardSource{homes: soc.home}, Members: soc.placeMembers})
 	if err != nil {
 		return nil, err
-	}
-	library, err := assets.Open(cfg.AssetPacks, cfg.PackHours...)
-	if err != nil {
-		return nil, fmt.Errorf("PARTY2_ASSET_PACKS, PARTY2_PACK_HOURS: %w", err)
-	}
-	for _, p := range library.Packs() {
-		if len(p.Unknown) > 0 {
-			logger.Warn(context.Background(), "assets.unknown_ids", slog.String("pack", p.ID), slog.Any("ids", p.Unknown))
-		}
 	}
 	opts := []http.Option{
 		http.WithLogger(logger),

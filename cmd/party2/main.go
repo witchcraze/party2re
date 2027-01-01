@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/assets"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/valkey"
@@ -73,8 +74,19 @@ func runWithConfig(ctx context.Context, cfg Config, logger logging.Logger) error
 	}
 	logger.Info(ctx, "valkey.connected", slog.String("addr", cfg.Valkey.Address))
 
+	library, err := assets.Open(cfg.AssetPacks, cfg.PackHours...)
+	if err != nil {
+		return fmt.Errorf("PARTY2_ASSET_PACKS, PARTY2_PACK_HOURS: %w", err)
+	}
+	defer library.Close()
+	for _, p := range library.Packs() {
+		if len(p.Unknown) > 0 {
+			logger.Warn(ctx, "assets.unknown_ids", slog.String("pack", p.ID), slog.Any("ids", p.Unknown))
+		}
+	}
+
 	// 1. Wire all application services, hooks, and HTTP handler
-	app, err := wireApp(db, valkeyClient, cfg, logger)
+	app, err := wireApp(db, valkeyClient, library, cfg, logger)
 	if err != nil {
 		return err
 	}

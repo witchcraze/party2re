@@ -48,6 +48,7 @@ func TestAssetImages(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		t.Cleanup(func() { _ = library.Close() })
 		limiter := &stubRateLimiter{allowFn: func(context.Context, string, int64, time.Duration) (ratelimit.Result, error) {
 			return ratelimit.Result{}, nil
 		}}
@@ -99,6 +100,7 @@ func TestAssetImages(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		t.Cleanup(func() { _ = library.Close() })
 		listings, _ := library.Listings("")
 		return listings
 	}
@@ -164,6 +166,7 @@ func TestAssetHours(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		t.Cleanup(func() { _ = library.Close() })
 		rec := httptest.NewRecorder()
 		newTestHandler(t, &stubPlayerService{}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{},
 			apihttp.WithAssets(library)).Router().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))

@@ -20,6 +20,7 @@ import (
 
 	valkeygo "github.com/valkey-io/valkey-go"
 	apihttp "github.com/witchcraze/party2re/internal/api/http"
+	"github.com/witchcraze/party2re/internal/assets"
 	"github.com/witchcraze/party2re/internal/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	core_scheduling "github.com/witchcraze/party2re/internal/core/scheduling"
@@ -273,7 +274,11 @@ func (a *scenarioApp) restart() {
 	if a.configure != nil {
 		a.configure(&cfg)
 	}
-	app, err := wireApp(a.db, a.valkey, cfg, logging.Nop())
+	library, err := assets.Open(nil)
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	app, err := wireApp(a.db, a.valkey, library, cfg, logging.Nop())
 	if err != nil {
 		a.t.Fatal(err)
 	}

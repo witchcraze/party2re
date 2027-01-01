@@ -3,6 +3,7 @@ package assets
 import (
 	"embed"
 	json "encoding/json/v2"
+	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -98,30 +99,37 @@ type Hour struct {
 	Pack string `json:"pack"`
 }
 
-// Library holds an image for every ID in the manifest.
+// Library holds an image for every ID in the manifest. Close it after use.
 type Library struct {
 	images   map[string]Image
 	own      map[string]map[string]Image // what each pack has, by the pack's ID
 	subjects map[string]Subject
 	packs    []Pack
 	hours    []Hour
+	roots    []*os.Root
 }
 
 // Open checks the packs in dirs, the first with the highest priority, and
 // leaves the IDs none of them has to the fallback of their kind. The packs must
 // not change while the library is in use.
-func Open(dirs []string, hours ...Hour) (*Library, error) {
+func Open(dirs []string, hours ...Hour) (_ *Library, err error) {
 	list, err := readManifest()
 	if err != nil {
 		return nil, err
 	}
 	shapes := list.shapes()
 	l := &Library{images: make(map[string]Image, len(list.Images)), own: map[string]map[string]Image{}, subjects: list.Images, hours: hours}
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, l.Close())
+		}
+	}()
 	for _, dir := range dirs {
 		root, err := os.OpenRoot(dir)
 		if err != nil {
 			return nil, fmt.Errorf("asset pack: %w", err)
 		}
+		l.roots = append(l.roots, root)
 		p, err := loadPack(root.FS(), shapes)
 		if err != nil {
 			return nil, fmt.Errorf("asset pack %s: %w", dir, err)
@@ -130,6 +138,11 @@ func Open(dirs []string, hours ...Hour) (*Library, error) {
 			return nil, fmt.Errorf("asset pack %s: an earlier pack has the same ID %s", dir, p.ID)
 		}
 		l.add(p, list, func(id string) string { return id })
+		if len(l.own[p.ID]) == 0 { // nothing to serve from it, even by its name
+			if err := root.Close(); err != nil {
+				return nil, fmt.Errorf("asset pack %s: %w", dir, err)
+			}
+		}
 	}
 	for _, h := range hours {
 		if l.own[h.Pack] == nil {
@@ -153,6 +166,15 @@ func Open(dirs []string, hours ...Hour) (*Library, error) {
 		return nil, fmt.Errorf("a kind of image has no fallback")
 	}
 	return l, nil
+}
+
+// Close releases the directories of the packs, whose images then no longer open. It is safe to repeat.
+func (l *Library) Close() error {
+	var errs []error
+	for _, root := range l.roots {
+		errs = append(errs, root.Close())
+	}
+	return errors.Join(errs...)
 }
 
 // add gives the listed IDs still without an image the one p has under key. A pack
