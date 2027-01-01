@@ -27,8 +27,8 @@ func Migrate(ctx context.Context, cfg Config, files fs.FS, starting func(version
 	parsed.MultiStatements = true
 	parsed.Timeout = cmp.Or(parsed.Timeout, defaultDialTimeout)
 	parsed.ReadTimeout, parsed.WriteTimeout = 0, 0 // rebuilding a large table outlasts any request
-	if parsed.Params == nil {
-		parsed.Params = make(map[string]string)
+	if err := useUTC(parsed); err != nil {
+		return err
 	}
 	parsed.Params["lock_wait_timeout"] = "60" // instead of a day, when something else holds a table
 	connector, err := mysql.NewConnector(parsed)
