@@ -42,6 +42,8 @@ func (r *stubQuestRepo) List(_ context.Context) ([]Quest, error) {
 	return list, nil
 }
 
+func (r *stubQuestRepo) LockBoard(context.Context) error { return nil }
+
 func (r *stubQuestRepo) ListExpired(_ context.Context, now time.Time) ([]Quest, error) {
 	var list []Quest
 	for _, q := range r.quests {

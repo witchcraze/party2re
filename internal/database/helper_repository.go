@@ -80,6 +80,17 @@ func (r *HelperRepository) ListExpired(ctx context.Context, now time.Time) ([]he
 	return r.list(ctx, "expires_at < ?", now)
 }
 
+// LockBoard locks the board's own row, creating it on first use. One statement
+// does both: a SELECT ... FOR UPDATE of a missing row would let two callers
+// deadlock on the gap.
+func (r *HelperRepository) LockBoard(ctx context.Context) error {
+	_, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `
+		INSERT INTO helper_board_lock (id) VALUES (1)
+		ON DUPLICATE KEY UPDATE id = id
+	`)
+	return err
+}
+
 // Delete removes a request so that it can be exchanged for a replacement.
 func (r *HelperRepository) Delete(ctx context.Context, id string) error {
 	res, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `DELETE FROM helper_quests WHERE id = ?`, id)

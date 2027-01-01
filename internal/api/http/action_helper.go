@@ -16,6 +16,8 @@ import (
 // HelperService is the helper quest surface used by its scene and helper_complete.
 type HelperService interface {
 	ListQuests(ctx context.Context, now time.Time) ([]helperquest.Quest, error)
+	// EnsureQuest puts a first request on an empty board.
+	EnsureQuest(ctx context.Context, now time.Time) error
 	CompleteQuest(ctx context.Context, characterID, questID string, now time.Time) (helperquest.CompletionResult, error)
 }
 
@@ -163,6 +165,10 @@ func helperActionRejection(err error) (int, ErrorDetail) {
 // 手助けクエスト keeps its legacy title; the clerk uses a clean-room name.
 var helperFacility = facility{
 	title: "手助けクエスト", read: (*Handler).helperSceneData, placeLog: true,
+	// Reading the scene never writes, so the visit supplies an empty board.
+	visiting: func(h *Handler, ctx context.Context) (context.Context, error) {
+		return ctx, h.helpers.EnsureQuest(ctx, time.Now().UTC())
+	},
 	npc: &npcProfile{name: "@ミモザ", words: []string{
 		"困りごとを抱えた人からの頼みごとを引き受けているの。何でも気軽に見ていってね。",
 		"品物や魔物を探している人がいるの。頼まれたものを届けてもらえると助かるわ。",

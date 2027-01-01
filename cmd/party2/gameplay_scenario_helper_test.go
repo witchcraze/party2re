@@ -15,14 +15,36 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 )
 
+// A new server's board has one request for whoever opens it, and the same one
+// after a restart.
+func TestGameplayScenario_FirstHelperQuest(t *testing.T) {
+	t.Parallel()
+	a := newIsolatedScenarioApp(t)
+	token, hero := a.register()
+	type helperData struct {
+		Quests []helperquest.Quest `json:"quests"`
+	}
+	entered := a.command(token, hero, "scene_enter", map[string]any{"destination": "helper"}, http.StatusOK).Context
+	first := sceneData[helperData](t, entered).Quests
+	if len(first) != 1 {
+		t.Fatalf("new board: %+v", first)
+	}
+	a.restart()
+	a.elapseActionWait(hero)
+	again := a.command(token, hero, "presence_refresh", map[string]any{}, http.StatusOK).Context
+	if got := sceneData[helperData](t, again).Quests; !reflect.DeepEqual(got, first) {
+		t.Fatalf("board after a restart: %+v, want %+v", got, first)
+	}
+}
+
 func TestGameplayScenario_HelperQuestCompletion(t *testing.T) {
 	t.Parallel()
 	a := newIsolatedScenarioApp(t)
 	ctx := context.Background()
 	token, hero := a.register()
 
-	// No command supplies the initial board (#1226); seed one ordinary request
-	// and its materials. helper.cgi:22-31,181-211 permits 3 herbs for item 128.
+	// The first request of an empty board is drawn at random, so seed an ordinary
+	// one and its materials. helper.cgi:22-31,181-211 permits 3 herbs for item 128.
 	now := time.Now().UTC().Truncate(time.Second)
 	quest := helperquest.Quest{
 		ID: id.New(), Title: "いざというときの備えその1", Kind: helperquest.KindItem,
