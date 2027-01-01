@@ -251,7 +251,7 @@ function renderScene(scene: Context["scene"]): void {
   }
   const extra = offeredActionOf(play.outcome);
   // The same offers keep their controls, so a rejection or a refresh loses nothing the player typed.
-  const offers = JSON.stringify([play.language, look(), place, scene.data, play.context!.character.held, play.context!.available_actions, extra]);
+  const offers = JSON.stringify([play.language, look(), place, scene.data, scene.support, play.context!.character.held, play.context!.available_actions, extra]);
   if (offers !== play.offered) {
     play.offered = offers;
     const next = extra ? [...play.context!.available_actions, extra] : play.context!.available_actions;

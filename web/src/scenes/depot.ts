@@ -13,6 +13,7 @@ export const depot: SceneView<SceneAt<"facility", "depot">> = {
     if (data.pending_remittances.length) stored.unshift([t(language, "play.collect"), {}]);
     let count = t(language, "play.depotCount", { count: data.item_count, capacity: data.capacity });
     if (data.ex_depot > 0) count += ` / ${t(language, "play.depotExpanded", { count: data.ex_depot })}`;
+    if (data.next_expansion_cost !== null) count += ` / ${t(language, "play.depotCost", { price: data.next_expansion_cost })}`;
     return [element("p", count), choices("depot_withdraw", stored)];
   },
 };

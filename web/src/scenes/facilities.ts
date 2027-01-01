@@ -139,14 +139,21 @@ export const chapel: SceneView<Facility<"chapel">> = {
   },
 };
 
+export const namingHall: SceneView<Facility<"naming_hall">> = {
+  controls: ({ data }, { language }) => facts(t(language, "fact.nameFee", { price: data.name_change_cost }), t(language, "fact.genderFee", { price: data.gender_change_cost })),
+};
+
 export const jobTemple: SceneView<Facility<"job">> = {
   controls({ data }, { language }) {
     const was = data.previous_job;
-    return facts(
-      t(language, "fact.sp", { sp: data.sp }),
-      was && `${was.name} ${t(language, "fact.sp", { sp: was.sp })}`,
-      storedStats(data, language),
-    );
+    return [
+      ...facts(
+        t(language, "fact.sp", { sp: data.sp }),
+        was && `${was.name} ${t(language, "fact.sp", { sp: was.sp })}`,
+        storedStats(data, language),
+      ),
+      ...(data.jobs.length ? facts(t(language, "fact.jobReset")) : []),
+    ];
   },
   rowDetail(row, _price, language) {
     const m = row as Schemas["JobFutureMemory"];

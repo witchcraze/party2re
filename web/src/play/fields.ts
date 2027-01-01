@@ -105,7 +105,7 @@ export function draw(action: string, input: Input): Field | undefined {
   const drawn = input.typed ? typed(input) : select(input, choices!);
   if (!drawn) return undefined;
   const [field, read] = drawn;
-  field.name = name;
+  field.name = property.format === "passphrase" ? "passphrase" : name; // password managers also answer a field named password
   const node = labelled(text, field);
   if (input.typed && choices?.length) {
     const samples = element("datalist");

@@ -224,7 +224,7 @@ func TestGuildAssociationOffersCommandsByAffiliation(t *testing.T) {
 			f, store, _, router := newGuildFixture(t, "join_guild", tc.member, tc.role)
 			status, observation := navigationGET(t, router)
 			data := decodeSceneData[GuildAssociationSceneData](t, observation)
-			if status != 200 || observation.Scene.Title != "ギルド" || len(data.Guilds) != 1 || len(data.Marks) != 66 || data.Wallpapers[0].Price != 0 ||
+			if status != 200 || observation.Scene.Title != "ギルド" || len(data.Guilds) != 1 || len(data.Marks) != 66 || data.CreationFee != guild.CreationFee || data.Wallpapers[0].Price != 0 ||
 				(data.Affiliation != nil) != tc.member {
 				t.Fatalf("scene: %d %+v", status, data)
 			}

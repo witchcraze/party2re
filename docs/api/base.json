@@ -3600,7 +3600,7 @@
                     "password": {
                       "type": "string",
                       "description": "The room password (合言葉); for a one-member room it gates only run_spectate. It is not part of the command identity.",
-                      "format": "password",
+                      "format": "passphrase",
                       "x-source": "player"
                     },
                     "mode": {
@@ -3706,7 +3706,7 @@
                     "password": {
                       "type": "string",
                       "description": "合言葉; omit for none.",
-                      "format": "password",
+                      "format": "passphrase",
                       "x-source": "player"
                     },
                     "allow_spectators": {
@@ -3793,7 +3793,7 @@
                     "password": {
                       "type": "string",
                       "description": "合言葉; omit for none.",
-                      "format": "password",
+                      "format": "passphrase",
                       "x-source": "player"
                     },
                     "allow_spectators": {
@@ -3875,7 +3875,7 @@
                     "password": {
                       "type": "string",
                       "description": "The room password (合言葉); for a one-member room it gates only run_spectate. It is not part of the command identity.",
-                      "format": "password",
+                      "format": "passphrase",
                       "x-source": "player"
                     }
                   },
@@ -3965,7 +3965,7 @@
                     "password": {
                       "type": "string",
                       "description": "合言葉; omit for none.",
-                      "format": "password",
+                      "format": "passphrase",
                       "x-source": "player"
                     },
                     "allow_spectators": {
@@ -4047,7 +4047,7 @@
                     "password": {
                       "type": "string",
                       "description": "The room password (合言葉); for a one-member room it gates only run_spectate. It is not part of the command identity.",
-                      "format": "password",
+                      "format": "passphrase",
                       "x-source": "player"
                     }
                   },
@@ -4090,7 +4090,7 @@
                     },
                     "password": {
                       "type": "string",
-                      "format": "password",
+                      "format": "passphrase",
                       "x-source": "player"
                     }
                   },
@@ -4217,7 +4217,7 @@
                     },
                     "password": {
                       "type": "string",
-                      "format": "password",
+                      "format": "passphrase",
                       "x-source": "player"
                     }
                   },
@@ -5859,7 +5859,7 @@
                       "type": "string",
                       "writeOnly": true,
                       "description": "Join password; omit for none.",
-                      "format": "password",
+                      "format": "passphrase",
                       "x-source": "player"
                     },
                     "allow_spectators": {
@@ -5978,7 +5978,7 @@
                     "password": {
                       "type": "string",
                       "writeOnly": true,
-                      "format": "password",
+                      "format": "passphrase",
                       "x-source": "player"
                     }
                   },
@@ -6444,7 +6444,7 @@
                       "type": "string",
                       "writeOnly": true,
                       "description": "Join password; omit for none.",
-                      "format": "password",
+                      "format": "passphrase",
                       "x-source": "player"
                     },
                     "allow_spectators": {
@@ -6555,7 +6555,7 @@
                     "password": {
                       "type": "string",
                       "writeOnly": true,
-                      "format": "password",
+                      "format": "passphrase",
                       "x-source": "player"
                     }
                   },
@@ -6892,7 +6892,7 @@
                     },
                     "password": {
                       "type": "string",
-                      "format": "password",
+                      "format": "passphrase",
                       "x-source": "player"
                     }
                   },
@@ -6932,7 +6932,7 @@
                     },
                     "password": {
                       "type": "string",
-                      "format": "password",
+                      "format": "passphrase",
                       "x-source": "player"
                     }
                   },
@@ -7004,7 +7004,7 @@
                     },
                     "password": {
                       "type": "string",
-                      "format": "password",
+                      "format": "passphrase",
                       "x-source": "player"
                     }
                   },
@@ -15384,6 +15384,18 @@
               "recovery"
             ],
             "description": "Present for service-verified activity continuations/recovery. entry_eligible is false for these controls."
+          },
+          "blocked_by": {
+            "type": "string",
+            "enum": [
+              "dead",
+              "fatigue"
+            ],
+            "description": "Why the character cannot run the command until it has slept: HP 0 or exhaustion. Absent when neither stops it."
+          },
+          "verb": {
+            "type": "string",
+            "description": "Present with blocked_by: the command's name after ＠, as in an offer's verb."
           }
         },
         "required": [
@@ -23502,6 +23514,10 @@
             "items": {
               "$ref": "#/components/schemas/WallpaperChoice"
             }
+          },
+          "creation_fee": {
+            "type": "integer",
+            "description": "The gold guild_create charges."
           }
         },
         "required": [
@@ -23510,7 +23526,8 @@
           "guilds",
           "page",
           "marks",
-          "wallpapers"
+          "wallpapers",
+          "creation_fee"
         ]
       },
       "GuildRoomSceneData": {

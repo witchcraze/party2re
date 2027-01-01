@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { actionKey, back, commands, offer, play, questList, town, type Action, type Context, type Reply, speakIn, openName, inForm } from "./support";
+import { actionKey, back, commands, offer, play, questList, town, type Action, type Context, type Reply, speakIn, openName, inForm, offerAll } from "./support";
 
 test.describe("Rooms", () => {
   test.use({ locale: "en-US" });
@@ -79,6 +79,15 @@ test.describe("Rooms", () => {
     await expect.poll(() => commands(calls)).toEqual([{ action: "pvp_create", params: { name: "とうぎ", stage: 3, bet: 10, max_members: 8, target_wins: 1 } }]);
   });
 
+  test("a new room's password is typed in sight, in its form only", async ({ page }) => {
+    await play(page, quest({}, [offerAll("gvg_create", "ギルド戦をつくる")]));
+    const field = page.locator("#actions input[name=passphrase]");
+    await expect(field).toHaveJSProperty("type", "text");
+    await expect(field).toHaveAttribute("autocomplete", "off");
+    await page.locator("#say-text").fill("＠Open a guild battle>せんそう");
+    await expect(page.locator("#say-hint")).not.toContainText("Password");
+  });
+
   test("listed rooms are joined or watched by their rows, a locked room with its password", async ({ page }) => {
     const calls = await play(page, rooms, { [actionKey]: [ok("pvp_join", rooms), ok("gvg_join", rooms), ok("run_spectate", rooms), ok("sealing_join", rooms)] });
     await expect(page.locator("#actions [name=room_id], #actions [name=run_id]")).toHaveCount(0);
@@ -99,7 +108,10 @@ test.describe("Rooms", () => {
 
     const settle = () => expect(page.locator("#play-reload")).toBeEnabled();
     await openName(page, "Join an arena");
-    await group("Join an arena").getByLabel("Password for あそび").fill("secret");
+    const phrase = group("Join an arena").getByLabel("Password for あそび");
+    await expect(phrase).toHaveJSProperty("type", "text"); // no password manager answers a word that friends share
+    await expect(phrase).toHaveAttribute("autocomplete", "off");
+    await phrase.fill("secret");
     await group("Join an arena").getByRole("button").click();
     await settle();
     await openName(page, "Join a guild battle");

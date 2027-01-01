@@ -93,7 +93,7 @@ const views: SceneViews = {
   "facility/join_guild": places.guildAssociation,
   "facility/lottery": facilities.lottery,
   "facility/medal": facilities.medal,
-  "facility/naming_hall": controlsOnly,
+  "facility/naming_hall": facilities.namingHall,
   "facility/oracle": controlsOnly,
   "facility/plantation": facilities.plantation,
   "facility/quest": questBoard,

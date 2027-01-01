@@ -55,6 +55,7 @@ type GuildAssociationSceneData struct {
 	Selected    *GuildView         `json:"selected,omitempty"`
 	Marks       []GuildMarkChoice  `json:"marks"`
 	Wallpapers  []wallpaper.Choice `json:"wallpapers"`
+	CreationFee int                `json:"creation_fee"`
 
 	status guild.Status
 }
@@ -124,7 +125,7 @@ func (h *Handler) guildAssociationSceneData(ctx context.Context, r playercontext
 	}
 	limit := cmp.Or(n.Limit, 20)
 	data := GuildAssociationSceneData{Parent: "town", Affiliation: affiliation, Guilds: []guild.Guild{},
-		Page: ScenePage{Mode: "offset", Offset: n.Offset, Limit: limit}, Marks: guildMarkChoices, Wallpapers: wallpaper.Choices, status: status}
+		Page: ScenePage{Mode: "offset", Offset: n.Offset, Limit: limit}, Marks: guildMarkChoices, Wallpapers: wallpaper.Choices, CreationFee: guild.CreationFee, status: status}
 	if status.Selected != nil {
 		view := toGuildView(*status.Selected)
 		data.Selected = &view

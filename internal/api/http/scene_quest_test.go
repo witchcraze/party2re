@@ -214,6 +214,36 @@ func (s questTierStub) AvailableTiers(jobLevel int) []challenge.ChallengeTier {
 
 // The ＠チャレンジ form (quest.cgi:418–429) creates a stage-fixed Challenge
 // room; the stage, not the client, sets its cap and join condition.
+// The quest list names what sleep must cure, which the original said only when
+// the command was sent (quest.cgi check_create_quest).
+func TestQuestSceneSaysWhatKeepsTheCharacterHome(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		hp, tired int
+		want      string
+	}{{"ready", 1, 99, ""}, {"dead", 0, 0, "dead"}, {"exhausted", 1, 100, "fatigue"}, {"both", 0, 100, "fatigue"}} {
+		t.Run(tc.name, func(t *testing.T) {
+			f, store := newGatewayFixture(t), &gatewayNavigationStore{}
+			h, quest := questRouter(t, f, store, &partyLobbyStub{})
+			store.selection = quest
+			f.char.Stats.HP, f.char.Tired = tc.hp, tc.tired
+			status, obs := navigationGET(t, h.Router())
+			verb := ""
+			if tc.want != "" {
+				verb = "パーティー"
+			}
+			if want := (SceneActionSupport{Action: "adventure_start", EntryEligible: tc.want == "", BlockedBy: tc.want, Verb: verb}); status != 200 || !slices.Contains(obs.Scene.Support.Actions, want) {
+				t.Fatalf("support: %d %+v, want %+v", status, obs.Scene.Support.Actions, want)
+			}
+			for _, a := range obs.Scene.Support.Actions {
+				if a.Action == "scene_back" && a.BlockedBy != "" {
+					t.Fatalf("leaving is blocked: %+v", a)
+				}
+			}
+		})
+	}
+}
+
 func TestQuestSceneCreatesChallengeRooms(t *testing.T) {
 	f, store := newGatewayFixture(t), &gatewayNavigationStore{}
 	f.char.JobLevel = 4

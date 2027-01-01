@@ -78,8 +78,11 @@ test.describe("Town facilities", () => {
 
   const pick = (action: string, input: string, type = id) => offer(action, action, { [input]: type }, [input]);
   const integer = { type: "integer" };
-  type Shown = { facts?: string; buttons?: string[]; tables?: string[][] };
+  type Shown = { facts?: string | string[]; buttons?: string[]; tables?: string[][] };
+  const jobReset = "Changing job returns you to level 1 with 0 experience and halves max HP, max MP, attack, defense and agility (10 at least).";
+  const names: Schemas["NamingHallSceneData"] = { ...town_, gender: "f", name_change_cost: 500000, gender_change_cost: 10000 };
   const places: [string, Context, Shown][] = [
+    ["naming hall", facility("naming_hall", names, offer("name_change", "なまえ", { name: id }, ["name"])), { facts: "Changing name: 500000G / Changing gender: 10000G", buttons: ["Change name"] }],
     ["bank", facility("bank", bankData, pick("bank_withdraw", "amount", integer)), { facts: "Savings: 5000G", buttons: ["5000G", "1000G", "Withdraw"] }],
     ["empty bank account", facility("bank", { ...bankData, deposit: 0 }, pick("bank_withdraw", "amount", integer)), { facts: "Savings: 0G", buttons: ["Withdraw"] }],
     ["blacksmith", facility("blacksmith", smith, pick("blacksmith_seal", "seal_id", integer), pick("blacksmith_withdraw", "slot", integer)), { facts: "90 crystals / Seal: 爪", buttons: ["爪 50 crystals 攻撃力+10", "どうのつるぎ"] }],
@@ -104,12 +107,12 @@ test.describe("Town facilities", () => {
     ["gem store", facility("gemstore", gems, pick("gemstore_buy", "gem_id"), pick("gemstore_sell", "item_id"), pick("gemstore_synthesize", "recipe_id")), { facts: "Gem box: 1/10", buttons: ["サファイア 80G", "ルビー 40G", "オパール = ルビー × やくそう"] }],
     ["event plaza", facility("eventplaza", merchant, pick("eventplaza_buy", "item_id")), { buttons: ["ちず 60G"] }],
     ["chapel", facility("chapel", prayers, pick("chapel_pray", "blessing")), { facts: "Prayer: お金がほしい", buttons: ["お金がほしい"] }],
-    ["job temple", facility("job", temple, pick("job_change", "job_id"), pick("job_future_recall", "memory_id")), { facts: "SP 7 / 戦士 SP 3 / Attack 11 Defense 12 Agility 13 (without gear)", buttons: ["僧侶", "僧侶 戦士 Lv40 HP 300 MP 200 Attack 31 Defense 32 Agility 33"] }],
+    ["job temple", facility("job", temple, pick("job_change", "job_id"), pick("job_future_recall", "memory_id")), { facts: ["SP 7 / 戦士 SP 3 / Attack 11 Defense 12 Agility 13 (without gear)", jobReset], buttons: ["僧侶", "僧侶 戦士 Lv40 HP 300 MP 200 Attack 31 Defense 32 Agility 33"] }],
   ];
   for (const [name, context, { facts, buttons = [], tables = [] }] of places) {
     test(`${name} shows what the original lists before the choice`, async ({ page }) => {
       await play(page, context);
-      await expect(page.locator("#actions p")).toHaveText(facts === undefined ? [] : [facts]);
+      await expect(page.locator("#actions p")).toHaveText(facts ?? []);
       const shown: string[] = [];
       for (const name of await page.locator("#names button[aria-pressed]:not([data-tab=more])").all()) {
         await name.click();
@@ -140,7 +143,7 @@ test.describe("Town facilities", () => {
       facility("blackmarket", { ...dark, u_rare_points: 0 }),
       facility("blacksmith", { ...smith, weapon: null, weapon_seal_id: 0 }),
     ];
-    const shown = [[], [], ["SP 7 / Attack 11 Defense 12 Agility 13 (without gear)"], ["Orbs: None"], ["Rare points: 9"], ["90 crystals"]];
+    const shown = [[], [], ["SP 7 / Attack 11 Defense 12 Agility 13 (without gear)", jobReset], ["Orbs: None"], ["Rare points: 9"], ["90 crystals"]];
     await play(page, empty[0]!, { [contextKey]: empty.slice(1).map((json) => ({ status: 200, json })) });
     for (const [i, facts] of shown.entries()) {
       if (i > 0) await page.locator("#play-reload").click();
@@ -216,6 +219,13 @@ test.describe("Town facilities", () => {
     await expect(page.locator("#play-result li")).toHaveText(["はずれです"]);
     await spin.click();
     await expect(page.locator("#play-result li")).toHaveCount(0);
+  });
+
+  test("a job is changed only after a warning that it cannot be undone", async ({ page }) => {
+    await play(page, facility("job", temple, { ...offer("job_change", "てんしょく", { job_id: id }, ["job_id"]), category: "growth" }));
+    await expect(page.locator("#actions p").last()).toHaveText(jobReset);
+    await page.locator("#actions").getByRole("button", { name: "僧侶" }).click();
+    await expect(page.locator("#say-hint")).toHaveText("This cannot be undone. Send to run it.");
   });
 
   test("job recall offers separate current and previous job lists", async ({ page }) => {

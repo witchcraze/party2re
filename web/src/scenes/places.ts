@@ -28,7 +28,7 @@ function guild({ guild, members }: Schemas["GuildView"], language: Language): HT
 }
 
 export const guildAssociation: SceneView<SceneAt<"facility" | "subject", "join_guild">> = {
-  controls: ({ data }, { language }) => (data.affiliation ? [line(...phraseWith(t(language, "fact.guild"), data.affiliation.guild.name))] : []),
+  controls: ({ data }, { language }) => (data.affiliation ? [line(...phraseWith(t(language, "fact.guild"), data.affiliation.guild.name))] : facts(t(language, "fact.guildFee", { price: data.creation_fee }))),
   details({ data: { guilds, selected } }, language) {
     if (!selected) return [stacked(table(t(language, "fact.guilds"), ["record.name", "record.points", "record.message"], guilds.map((g) => [pictured({ icon: g.mark }, playerText(g.name)), g.points, g.notice]), language))];
     const name = element("h4");

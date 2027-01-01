@@ -96,6 +96,9 @@ type SceneActionSupport struct {
 	Action        string `json:"action"`
 	EntryEligible bool   `json:"entry_eligible"`
 	Mode          string `json:"mode,omitempty"`
+	// BlockedBy is the playercontext.Restriction on the command, which Verb then names.
+	BlockedBy string `json:"blocked_by,omitempty"`
+	Verb      string `json:"verb,omitempty"`
 }
 
 type SceneDestination struct {
@@ -294,7 +297,11 @@ func (h *Handler) composeSelectedScene(ctx context.Context, result playercontext
 			continue
 		}
 		eligible := slices.Contains(result.AvailableActions, def.ID)
-		scene.Support.Actions = append(scene.Support.Actions, SceneActionSupport{Action: def.ID, EntryEligible: eligible})
+		support := SceneActionSupport{Action: def.ID, EntryEligible: eligible, BlockedBy: playercontext.Restriction(def, &result.Snapshot)}
+		if support.BlockedBy != "" {
+			support.Verb = def.LegacyVerb
+		}
+		scene.Support.Actions = append(scene.Support.Actions, support)
 		if !eligible {
 			continue
 		}
