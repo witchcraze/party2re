@@ -2,7 +2,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import manifest from "../../internal/assets/manifest.json" with { type: "json" };
 import type { components } from "../src/api/schema.gen";
-import { actionKey, commands, count, hero, inForm, logOut, offer, openName, play, questList, signedIn, stubApi, town, type Context } from "./support";
+import { actionKey, commands, count, hero, inForm, logOut, offer, openName, play, questList, signedIn, stubApi, town, type Context, say } from "./support";
 
 type Schemas = components["schemas"];
 type Actor = Schemas["RunActorView"];
@@ -64,9 +64,10 @@ test("sizes follow the list: a boss is large, the same foe among others is not",
     const box = (await page.locator(".fighter", { hasText: name }).locator(".art").boundingBox())!;
     return [box.width, box.height];
   };
-  const wide = page.viewportSize()!.width >= 1024;
-  expect(await size("ふつう")).toEqual(wide ? [48, 48] : [40, 40]);
-  expect(await size("ボス")).toEqual(wide ? [96, 96] : [80, 80]);
+  const { width, height } = page.viewportSize()!;
+  const near = width >= 1280 ? height / 10 : 40; // as large as the height allows
+  expect(await size("ふつう")).toEqual([near, near]);
+  expect(await size("ボス")).toEqual([2 * near, 2 * near]);
 });
 
 test("a changed form and a fall change only the picture and its words", async ({ page }) => {
@@ -97,11 +98,50 @@ for (const width of [360, 768, 1280]) {
     }
     const tops = await page.locator("#foes .fighter").evaluateAll((cells) => new Set(cells.map((cell) => cell.getBoundingClientRect().top)).size);
     expect(tops).toBe(width === 768 ? 2 : 1);
-    const side = width >= 1024 ? 96 : 80;
+    const side = width === 1280 ? 160 : 80;
     for (const art of await page.locator("#foes .art").all()) expect((await art.boundingBox())!.width).toBe(side);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   });
 }
+
+for (const [width, height, near] of [[1024, 768, 61], [1280, 800, 80], [1920, 1080, 80]] as const) {
+  test(`a party of four and large foes stand near and whole at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const four = ["一", "二", "三", "四"];
+    const long = { hp: 1234, max_hp: 9999, status: "paralysis" };
+    await play(page, { ...battle([...four.map((n) => actor(`味方${n}`, long)), ...four.map((n) => foe(`とてもながいボス${n}`, { boss: true, ...long }))]), available_actions: [say] });
+    const widths = (side: string) => page.locator(`${side} .art`).evaluateAll((all) => [...new Set(all.map((art) => Math.round(art.getBoundingClientRect().width)))]);
+    expect(await widths("#members")).toEqual([near]);
+    expect(await widths("#foes")).toEqual([Math.round(2 * (near === 61 ? 61.44 : near))]);
+    // Nothing of the battle is scrolled away, and the box stays in sight below the newest line.
+    expect(await page.locator(".place").evaluate((place) => place.scrollHeight - place.clientHeight)).toBeLessThanOrEqual(0);
+    await expect(page.locator("#say-text")).toBeInViewport({ ratio: 1 });
+    expect((await page.locator(".talk").boundingBox())!.height).toBeGreaterThan(120);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  });
+}
+
+test("five foes on a side keep the usual size and width, though they are large", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const bosses = (n: number) => battle([actor("char-1"), ...Array.from({ length: n }, (_, i) => foe(`ボス${i}`, { boss: true }))]);
+  await play(page, bosses(4), { "GET /api/v1/characters/char-1/context": { status: 200, json: bosses(5) } });
+  const widths = () => page.locator("#foes .fighter").first().evaluate((cell) => [cell, cell.querySelector(".art")!].map((node) => node.getBoundingClientRect().width));
+  expect(await widths()).toEqual([160, 160]);
+  await page.locator("#play-reload").click();
+  await expect(page.locator("#foes .fighter")).toHaveCount(5);
+  expect(await widths()).toEqual([136, 96]);
+});
+
+test("a crowd keeps its size, so that everyone stays in sight", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const crowd = (n: number) => town({ scene: { bgimg: "bg_park", members: Array.from({ length: n }, (_, i) => person(`客${i}`)) } });
+  await play(page, crowd(8), { "GET /api/v1/characters/char-1/context": { status: 200, json: crowd(9) } });
+  const width = async () => (await page.locator("#members .art").first().boundingBox())!.width;
+  expect(await width()).toBe(80);
+  await page.locator("#play-reload").click();
+  await expect(page.locator("#members .art")).toHaveCount(9);
+  expect(await width()).toBe(48);
+});
 
 test("words stay readable on any background, and whoever is aimed at is framed without hiding it", async ({ page }) => {
   const teams = ["#FF3333", "#6666FF", "#CC66FF", "#CCCCCC"]; // internal/pvp's darkest among them
