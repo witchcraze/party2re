@@ -45,11 +45,11 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-languag
 
 /** The top page's public reads, again on each return to it. */
 async function refreshTop(): Promise<void> {
+  void readImages(render); // again after a failure at the start
   await Promise.all([refreshPresence(), refreshNotice()]);
 }
 
 initNotice(render);
 initAccount(render, refreshTop);
 initPages(render, refreshTop);
-void readImages(render);
 await refreshTop();

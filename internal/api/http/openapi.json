@@ -914,6 +914,29 @@
       "AssetImages": {
         "additionalProperties": false,
         "properties": {
+          "hours": {
+            "description": "The pack the top page shows first from each hour on, in the order of the hours and by the client's own clock. The last one stays until the first one of the next day. Absent when the operator set none.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "from": {
+                  "maximum": 23,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "pack": {
+                  "description": "The value for `pack` in an image's address.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "from",
+                "pack"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "images": {
             "additionalProperties": {
               "$ref": "#/components/schemas/AssetImage"
@@ -27491,7 +27514,7 @@
     },
     "/api/v1/asset-packs": {
       "get": {
-        "description": "How the images in use were made and under which licenses, by pack in the order of priority. The last pack holds the fallbacks. Images that an earlier pack replaces are left out.",
+        "description": "How the images in use were made and under which licenses, by pack in the order of priority. The last pack holds the fallbacks. Images that an earlier pack replaces are left out, except in a pack that the top page shows at some hour.",
         "operationId": "getAssetPacks",
         "responses": {
           "200": {
@@ -27961,7 +27984,7 @@
     },
     "/assets/images/{id}": {
       "get": {
-        "description": "The image of the first pack that supplies the ID, or the fallback of its kind. Served during maintenance and not rate limited.",
+        "description": "The image of the first pack that supplies the ID, or the fallback of its kind. With `pack`, that pack comes before the others. Served during maintenance and not rate limited.",
         "operationId": "getAssetImage",
         "parameters": [
           {
@@ -27969,6 +27992,14 @@
             "in": "path",
             "name": "id",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "ID of a pack from getAssetPacks to look in first. The answer is `404` for any other value.",
+            "in": "query",
+            "name": "pack",
             "schema": {
               "type": "string"
             }

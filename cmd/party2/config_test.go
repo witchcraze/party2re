@@ -5,9 +5,11 @@ import (
 	"maps"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/assets"
 	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/valkey"
@@ -154,6 +156,27 @@ func TestConfigFromEnv(t *testing.T) {
 		} {
 			if got := parseAssetPacks(raw); !slices.Equal(got, want) {
 				t.Errorf("parseAssetPacks(%q) = %q, want %q", raw, got, want)
+			}
+		}
+	})
+
+	t.Run("PARTY2_PACK_HOURS parsing", func(t *testing.T) {
+		for raw, want := range map[string][]assets.Hour{
+			"": nil, " ": nil, "16:lantern": {{From: 16, Pack: "lantern"}},
+			"19:moonflower, 4:dewdrop ,0:a": {{From: 0, Pack: "a"}, {From: 4, Pack: "dewdrop"}, {From: 19, Pack: "moonflower"}},
+		} {
+			if got, err := parsePackHours(raw); err != nil || !slices.Equal(got, want) {
+				t.Errorf("parsePackHours(%q) = %v, %v, want %v", raw, got, err, want)
+			}
+		}
+		t.Setenv("PARTY2_MAX_PLAYERS", "")
+		for _, raw := range []string{"24:a", "-1:a", "x:a", "4", "4:", ":a", "4:a,", "4:a,04:b"} {
+			if got, err := parsePackHours(raw); err == nil {
+				t.Errorf("parsePackHours(%q) = %v, want an error", raw, got)
+			}
+			t.Setenv("PARTY2_PACK_HOURS", raw)
+			if _, err := ConfigFromEnv(); err == nil || !strings.Contains(err.Error(), "PARTY2_PACK_HOURS") {
+				t.Errorf("startup with %q: %v", raw, err)
 			}
 		}
 	})

@@ -176,6 +176,15 @@ with this line in `crontab -e`. It updates nothing but the packs:
 - **Another style:** write another [published pack](https://github.com/witchcraze/party2re_image/releases)
   instead of `sunflower`. Use one style at a time: the first pack that has an image supplies it,
   so a second style would fill the gaps of the first.
+- **A top page that changes with the time of day:** mount more styles in the same way, each with its
+  two lines and its service, add them to the end of `PARTY2_ASSET_PACKS`, and name their hours. Only
+  the top page changes, by each player's own clock. For example, with `lantern` from 16:00 to 4:00:
+
+  ```yaml
+  PARTY2_ASSET_PACKS: /packs/pictures,/packs/marks,/packs/evening
+  PARTY2_PACK_HOURS: "4:sunflower,16:lantern"
+  ```
+
 - **No packs:** remove `PARTY2_ASSET_PACKS`, both mounts, the services `pictures` and `marks` and
   the two lines `x-pictures` and `x-marks`. Every image is then the fallback.
 - **Registry not reachable:** the running server is not affected, but `docker compose up -d` stops with

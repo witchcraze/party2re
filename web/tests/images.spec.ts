@@ -240,3 +240,35 @@ test("rooms carry marks before the words that say the same, and every image name
   await expect.poll(() => asked.size).toBeGreaterThan(5);
   expect([...asked].filter((image) => !(image in manifest.images))).toEqual([]);
 });
+
+test("the top page is drawn by the pack of the hour on the player's clock", async ({ page }) => {
+  const hours = [{ from: 4, pack: "dewdrop" }, { from: 9, pack: "sunflower" }, { from: 19, pack: "moonflower" }];
+  const images = { bg_park: { version: "b1", display: "background" } };
+  await stubApi(page, { ...signedIn, [listKey]: { status: 200, json: { images, hours } } });
+  const sources = () => page.locator("#front img").evaluateAll((all) => [...new Set(all.map((image) => image.getAttribute("src")!.split("?")[1]))]);
+  // Before the first hour, the last pack of the day before still stands.
+  for (const [clock, pack] of [["03:59", "moonflower"], ["04:00", "dewdrop"], ["08:59", "dewdrop"], ["09:00", "sunflower"], ["19:00", "moonflower"], ["00:00", "moonflower"]]) {
+    await page.clock.setFixedTime(new Date(`2026-12-16T${clock}:00`));
+    await page.goto("/");
+    await expect(page.locator("#front .art")).toHaveCount(4);
+    expect(await sources(), clock).toEqual([`pack=${pack}`]);
+  }
+  // A page left open follows at its next drawing.
+  await page.clock.setFixedTime(new Date("2026-12-16T09:00:00"));
+  await page.evaluate(() => void (location.hash = "#jobs"));
+  await expect(page.locator("#page")).toBeVisible();
+  await page.goBack();
+  await expect.poll(sources).toEqual(["pack=sunflower"]);
+});
+
+test("the top page shows its pictures on a later visit when the list failed at first", async ({ page }) => {
+  const calls = await stubApi(page, { ...signedIn, [listKey]: [{ status: 503, json: {} }, { status: 200, json: { images: { bg_park: { version: "z9", display: "background" } } } }] });
+  await page.goto("/");
+  await expect(page.locator("#online-count")).not.toBeEmpty();
+  await expect(page.locator("#front img")).toHaveCount(0);
+  await page.evaluate(() => void (location.hash = "#jobs"));
+  await expect(page.locator("#page")).toBeVisible();
+  await page.goBack();
+  await expect(page.locator("#front .backdrop")).toHaveAttribute("src", "/assets/images/bg_park?v=z9");
+  expect(count(calls, listKey)).toBe(2);
+});

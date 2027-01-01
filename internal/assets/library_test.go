@@ -26,7 +26,7 @@ func TestLibrary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, found := l.Image("new_12"); found {
+	if _, found := l.Image("new_12", ""); found {
 		t.Error("an unknown ID has an image")
 	}
 	packs := l.Packs()
@@ -44,7 +44,7 @@ func TestLibrary(t *testing.T) {
 	for _, p := range packs {
 		for _, u := range p.Units {
 			for _, id := range u.Images {
-				if _, found := l.Image(id); !found || credited[id] {
+				if _, found := l.Image(id, ""); !found || credited[id] {
 					t.Errorf("%s: found=%v credited twice=%v", id, found, credited[id])
 				}
 				credited[id] = true
@@ -54,6 +54,42 @@ func TestLibrary(t *testing.T) {
 	list, err := readManifest()
 	if err != nil || len(credited) != len(list.Images) {
 		t.Errorf("%d of %d images are credited, err=%v", len(credited), len(list.Images), err)
+	}
+
+	// A pack with an hour comes first when it is asked for, and the order of priority fills its gaps.
+	l, err = Open([]string{first, second}, Hour{From: 16, Pack: "second"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	from := func(id, pack string) string {
+		t.Helper()
+		img, found := l.Image(id, pack)
+		if !found {
+			return ""
+		}
+		for name, own := range l.own {
+			if own[id] == img {
+				return name
+			}
+		}
+		t.Fatalf("%s of %q is from no pack", id, pack)
+		return ""
+	}
+	for _, c := range []struct{ id, pack, want string }{
+		{"chr_012", "", "first"}, {"chr_012", "second", "second"}, {"chr_013", "first", "second"},
+		{"bg_farm", "second", "fallback"}, {"chr_012", "fallback", "fallback"},
+		{"chr_012", "third", ""}, {"new_12", "first", ""},
+	} {
+		if got := from(c.id, c.pack); got != c.want {
+			t.Errorf("%s with %q is from %q, want %q", c.id, c.pack, got, c.want)
+		}
+	}
+	// The hour shows an image that the first pack otherwise replaces, so its makers are credited too.
+	if u := l.Packs()[1].Units; len(u) != 1 || !slices.Equal(u[0].Images, []string{"chr_012", "chr_013"}) {
+		t.Errorf("second with an hour: %+v", u)
+	}
+	if _, err := Open([]string{first}, Hour{From: 4, Pack: "second"}); err == nil || !strings.Contains(err.Error(), "second") {
+		t.Errorf("an hour of a pack not in use: %v", err)
 	}
 
 	broken := packed("broken", `"chr_012":{"file":"lost.svg","unit":"pen"}`)

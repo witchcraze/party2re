@@ -11,7 +11,8 @@ The server looks up each [asset ID](../architecture.md#content)
 in the administrator's pack order. The first match wins. The standard pack has
 no special priority and can be omitted. With no match, including when no pack
 is installed, use the project's [fallback](../../internal/assets/fallback/) for that kind. An unknown ID is never
-served. Only the server chooses the pack. Players share the same selection.
+served. Only the server chooses the pack, and players share the same selection.
+The administrator can give the top page [other packs by the hour](../operations/deployment.md#image-packs).
 Pack contents never affect game rules, eligibility or random draws.
 
 ## Reading the manifest

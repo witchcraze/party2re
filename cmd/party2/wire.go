@@ -215,9 +215,9 @@ func newHTTPHandler(
 	if err != nil {
 		return nil, err
 	}
-	library, err := assets.Open(cfg.AssetPacks)
+	library, err := assets.Open(cfg.AssetPacks, cfg.PackHours...)
 	if err != nil {
-		return nil, fmt.Errorf("PARTY2_ASSET_PACKS: %w", err)
+		return nil, fmt.Errorf("PARTY2_ASSET_PACKS, PARTY2_PACK_HOURS: %w", err)
 	}
 	for _, p := range library.Packs() {
 		if len(p.Unknown) > 0 {

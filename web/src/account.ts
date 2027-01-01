@@ -2,7 +2,7 @@ import { api, call, outcomeUnknown, runAction, setSession, type Failure } from "
 import type { components } from "./api/schema.gen";
 import { byId } from "./dom";
 import { t, translate, type Language, type MessageKey } from "./i18n";
-import { art, listedImages, setBackdrop } from "./images";
+import { art, listedImages, packNow, setBackdrop } from "./images";
 import { playerText, type PresenceState } from "./presence";
 import { closePlay, holdPlay, initPlay, openPlay, renderPlay } from "./play";
 import { closeTokens, initTokens, openTokens, renderTokens } from "./tokens";
@@ -41,6 +41,7 @@ let door: "login" | "register" | undefined = "login"; // the top page's form, wh
 let notice: string[] = [];
 let faults: Record<string, string> = {}; // by the field's name, until it is changed
 let cast = ""; // who stands on the top page
+let castPack = ""; // and how they are drawn at this hour
 let render = (): void => {};
 let refreshTop = async (): Promise<void> => {};
 
@@ -248,10 +249,12 @@ function renderFront(): void {
   const next = view.kind === "registered" ? look(view.character.job_id, view.character.gender)
     : door === "register" ? look(String(chosen.get("job_id")), String(chosen.get("gender")))
     : door === "login" ? "job_1_m job_6_f job_4_m job_3_f" : cast;
-  if (front.hidden || !listedImages() || next === cast) return;
+  const pack = packNow();
+  if (front.hidden || !listedImages() || !next || (next === cast && pack === castPack)) return;
   cast = next;
-  setBackdrop(front, "bg_park");
-  byId("cast").replaceChildren(...cast.split(" ").flatMap((icon) => art({ icon }) ?? []));
+  castPack = pack;
+  setBackdrop(front, "bg_park", pack);
+  byId("cast").replaceChildren(...cast.split(" ").flatMap((icon) => art({ icon, pack }) ?? []));
 }
 
 export function renderAccount(language: Language, presence: PresenceState): void {

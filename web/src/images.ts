@@ -5,6 +5,7 @@ import { element } from "./dom";
 type Listed = components["schemas"]["AssetImages"]["images"];
 
 let images: Listed | undefined;
+let hours: NonNullable<components["schemas"]["AssetImages"]["hours"]> = [];
 let reading = false;
 
 /** Every image's version and size, once they are read; another object once they are. */
@@ -18,13 +19,20 @@ export async function readImages(done: () => void): Promise<void> {
   reading = false;
   if (!result.ok || !result.data) return;
   images = result.data.images;
+  hours = result.data.hours ?? [];
   done();
 }
 
-/** An image's address, which its version lets the browser keep without asking again. */
-function address(id: string): string {
+/** The pack of this hour on the player's own clock, or none when one order serves all day. The last one of a day stays until the first of the next. */
+export function packNow(): string {
+  const hour = new Date().getHours();
+  return (hours.filter(({ from }) => from <= hour).at(-1) ?? hours.at(-1))?.pack ?? "";
+}
+
+/** An image's address, which its version lets the browser keep without asking again. The list holds no versions for a named pack, so the browser checks those each time. */
+export function address(id: string, pack = ""): string {
   const version = images?.[id]?.version;
-  return `/assets/images/${encodeURIComponent(id)}${version ? `?v=${version}` : ""}`;
+  return `/assets/images/${encodeURIComponent(id)}${pack ? `?pack=${encodeURIComponent(pack)}` : version ? `?v=${version}` : ""}`;
 }
 
 /** An image without words, as its name or place stands beside it; one that cannot be read shows nothing. In a long list it is read as it comes into sight. */
@@ -36,16 +44,16 @@ const avatarURL = /^https:\/\/i\.imgur\.com\/[A-Za-z0-9]{5,10}\.gif$/;
 /** What stands without the list for a kind whose space is not a person's. */
 const usual: Record<string, string> = { item: "item", house: "item", mark: "mark", state: "mark", medal: "mark" };
 
-export type Looks = { icon?: string; icon_url?: string; boss?: boolean; aura_effect?: number; curse?: number };
+export type Looks = { icon?: string; icon_url?: string; boss?: boolean; pack?: string; aura_effect?: number; curse?: number };
 
 /** How someone or something looks: a player's avatar, or else the image, in the space of its size class. An aura or a curse changes nothing of that space. */
-export function art({ icon = "", icon_url = "", boss = false, aura_effect: aura = 0, curse = 0 }: Looks, lazy = false): HTMLElement | undefined {
+export function art({ icon = "", icon_url = "", boss = false, pack = "", aura_effect: aura = 0, curse = 0 }: Looks, lazy = false): HTMLElement | undefined {
   const avatar = avatarURL.test(icon_url);
   if (!avatar && !icon) return undefined;
   const listed = avatar ? undefined : images?.[icon];
   const frame = element("span");
   frame.className = `art ${(boss && listed?.boss_display) || listed?.display || (!avatar && usual[icon.split("_")[0]!]) || "person"}`;
-  const image = picture(avatar ? icon_url : address(icon), lazy);
+  const image = picture(avatar ? icon_url : address(icon, pack), lazy);
   if (avatar) image.referrerPolicy = "no-referrer";
   const layer = (id: string, name: string) => Object.assign(picture(address(id), lazy), { className: name });
   // A curse stands in the aura's place: both layers at first, then the rear one alone, then the front one.
@@ -71,8 +79,8 @@ export const marks = (names: string[]): HTMLElement[] => names.flatMap((name) =>
 export const pace = (speed: number): string => `speed_${speed < 18 ? "sakusaku" : speed === 18 ? "mattari" : "jikkuri"}`;
 
 /** Puts the place's background behind what stands in it; the same one stays as it is. */
-export function setBackdrop(stage: HTMLElement, id: string): void {
-  const src = id && address(id);
+export function setBackdrop(stage: HTMLElement, id: string, pack = ""): void {
+  const src = id && address(id, pack);
   const shown = stage.querySelector<HTMLImageElement>(":scope > .backdrop");
   if (shown?.getAttribute("src") === src) return;
   shown?.remove();

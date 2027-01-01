@@ -26660,6 +26660,29 @@
               "$ref": "#/components/schemas/AssetImage"
             },
             "description": "Every image by its asset ID."
+          },
+          "hours": {
+            "type": "array",
+            "description": "The pack the top page shows first from each hour on, in the order of the hours and by the client's own clock. The last one stays until the first one of the next day. Absent when the operator set none.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "from",
+                "pack"
+              ],
+              "properties": {
+                "from": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 23
+                },
+                "pack": {
+                  "type": "string",
+                  "description": "The value for `pack` in an image's address."
+                }
+              }
+            }
           }
         }
       },

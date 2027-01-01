@@ -2,7 +2,7 @@ import { api, call, type Failure } from "./api/client";
 import type { components, operations } from "./api/schema.gen";
 import { element, markCut } from "./dom";
 import { t, translate, type Language, type MessageKey } from "./i18n";
-import { pictured } from "./images";
+import { address, pictured } from "./images";
 import { coloredName, phraseWith, playerText, screenshot } from "./presence";
 import { day, deadline, facts } from "./scenes/facilities";
 import { amount, externalLink, monsterTable, parseHttpUrl, profileLines, recordOf, stacked, table } from "./scenes/records";
@@ -368,15 +368,15 @@ function closed(label: string, draw: () => HTMLElement[]): HTMLElement {
   return node;
 }
 
-/** One image beside its ID, which its address ends with. */
-function shown(id: string): HTMLElement {
-  const picture = Object.assign(element("img"), { loading: "lazy", alt: "", src: `/assets/images/${id}` });
+/** One image of a pack beside its ID. */
+function shown(id: string, pack: string): HTMLElement {
+  const picture = Object.assign(element("img"), { loading: "lazy", alt: "", src: address(id, pack) });
   const node = element("li");
   node.append(picture, " ", id);
   return node;
 }
 
-function credit(unit: Schemas["AssetCredit"], language: Language): HTMLElement {
+function credit(unit: Schemas["AssetCredit"], pack: string, language: Language): HTMLElement {
   const node = element("dl");
   const row = (label: MessageKey, ...parts: (string | HTMLElement)[]) => {
     const words = element("dd");
@@ -395,7 +395,7 @@ function credit(unit: Schemas["AssetCredit"], language: Language): HTMLElement {
   const images = () => {
     const list = element("ul");
     list.className = "plain gallery";
-    list.append(...unit.images.map(shown));
+    list.append(...unit.images.map((id) => shown(id, pack)));
     return [list];
   };
   const section = element("section");
@@ -407,7 +407,7 @@ function credit(unit: Schemas["AssetCredit"], language: Language): HTMLElement {
 /** Where every image in use comes from. */
 const images = reads(
   () => api.GET("/api/v1/asset-packs"),
-  ({ packs }, language) => packs.filter(({ units }) => units.length).flatMap(({ name, version, units }) => [title(playerText(`${name} ${version}`)), ...units.map((unit) => credit(unit, language))]),
+  ({ packs }, language) => packs.filter(({ units }) => units.length).flatMap(({ id, name, version, units }) => [title(playerText(`${name} ${version}`)), ...units.map((unit) => credit(unit, id, language))]),
 );
 
 export const pages: Record<string, Page> = {
