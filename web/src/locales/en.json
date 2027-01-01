@@ -226,6 +226,7 @@
   "play.hint.form": "Fill in the form and send it.",
   "play.hint.held": "Not sent. Write the command at the start.",
   "play.log": "Log",
+  "play.reloadSoon": "Too many requests. The screen reloads by itself in a moment.",
   "play.ready": "Ready for the next action.",
   "play.waitFor": "Next action in {seconds}s.",
   "play.timer": "{label}: {seconds}s left.",

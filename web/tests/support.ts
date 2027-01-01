@@ -73,7 +73,7 @@ export function town(overrides: { character?: Partial<Context["character"]>; sce
 
 const context = town();
 
-export type Reply = { status: number; json?: unknown; body?: string } | "abort";
+export type Reply = { status: number; json?: unknown; body?: string; headers?: Record<string, string> } | "abort";
 export type Handlers = Record<string, Reply | Reply[]>; // "METHOD path" → replies in order; the last repeats
 
 /** The images' list where a test gives none: the background, a person and a foe that is large as a boss. */
@@ -97,7 +97,7 @@ export async function stubApi(page: Page, handlers: Handlers): Promise<Request[]
     if (!queue) return route.fulfill({ status: 599, json: { error: `unexpected ${key}` } });
     const reply = queue.length > 1 ? queue.shift()! : queue[0]!;
     if (reply === "abort") return route.abort();
-    return route.fulfill({ status: reply.status, json: reply.json, body: reply.body, contentType: reply.body ? "text/html" : undefined });
+    return route.fulfill({ status: reply.status, headers: reply.headers, json: reply.json, body: reply.body, contentType: reply.body ? "text/html" : undefined });
   };
   await page.route("**/api/**", handle);
   await page.route("**/players", handle);

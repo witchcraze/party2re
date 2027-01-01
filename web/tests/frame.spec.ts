@@ -1,6 +1,6 @@
 // The play screen's frame (docs/style.md): what stays in sight, and what a refresh must not disturb.
 import { expect, test, type Page } from "@playwright/test";
-import { actionKey, commands, contextKey, enter, login, play, say, town, type Context, logOut } from "./support";
+import { actionKey, commands, contextKey, count, enter, login, play, say, town, type Context, logOut } from "./support";
 
 test.use({ locale: "en-US" });
 
@@ -149,6 +149,42 @@ test("a refresh during a wait keeps the gauge's progress, and a new wait starts 
   await page.clock.runFor(30_000);
   await refresh(page);
   expect(await share()).toBeLessThan(0.1); // even a wait shorter than the last one
+});
+
+const refused = { status: 429, headers: { "Retry-After": "17" }, json: { error: { code: "RATE_LIMIT_EXCEEDED", message: "slow down" } } };
+const reloadsSoon = "Could not load the game state. Too many requests. The screen reloads by itself in a moment.";
+
+test("a read refused for too many requests is repeated after the time the server names, which brings the commands back", async ({ page }) => {
+  await page.clock.install();
+  const waiting = town({ character: { action_wait_ms: 1000 }, available_actions: [say] });
+  const calls = await play(page, waiting, { [contextKey]: [refused, refused, observed(town({ available_actions: [enter, say] }))] });
+  const reads = () => count(calls, contextKey);
+  const go = page.locator("#names [data-tab=move]");
+  for (const n of [1, 2]) {
+    await page.clock.runFor(n === 1 ? 1_500 : 17_500);
+    await expect.poll(reads).toBe(n);
+    await expect(page.locator("#play-status")).toHaveText(reloadsSoon);
+    await expect(go).toHaveCount(0);
+    await page.clock.runFor(10_000); // not before its time
+    expect(reads()).toBe(n);
+  }
+  await page.clock.runFor(7_500);
+  await expect(go).toHaveCount(1);
+  await expect(page.locator("#play-status")).toBeEmpty();
+  expect(reads()).toBe(3);
+});
+
+test("a command refused for too many requests stays in the box and is not sent again", async ({ page }) => {
+  await page.clock.install();
+  const here = place(3);
+  const calls = await play(page, here, { [actionKey]: refused, [contextKey]: [refused, observed(here)] });
+  await page.locator("#say-text").fill("hello");
+  await page.locator("#say [type=submit]").click();
+  await expect(page.locator("#play-status")).toHaveText(reloadsSoon);
+  await page.clock.runFor(17_500);
+  await expect(page.locator("#play-status")).toBeEmpty();
+  await expect(page.locator("#say-text")).toHaveValue("hello");
+  expect(commands(calls)).toHaveLength(1);
 });
 
 test("the first words in a silent place are read out, and another place's log is not", async ({ page }) => {
