@@ -194,3 +194,6 @@ func (idleMaintenance) GetStatus(context.Context) (maintenance.Status, error) {
 }
 
 func (idlePlaceMembers) GetActiveAppearance(context.Context, string) (string, error) { return "", nil }
+func (idlePlaceMembers) GetActiveAppearances(context.Context, []string) (map[string]string, error) {
+	return nil, nil
+}

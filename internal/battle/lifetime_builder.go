@@ -46,14 +46,21 @@ func ResolveActorAppearance(ctx context.Context, provider AppearanceProvider, ch
 		if err != nil {
 			return "", err
 		}
-		if trimmed := strings.TrimSpace(worn); trimmed != "" {
-			return trimmed, nil
-		}
+		return ActorAppearance(worn, char.JobID, char.Gender), nil
 	}
-	if jobIcon := corecharacter.JobAppearance(char.JobID, char.Gender); jobIcon != "" {
-		return jobIcon, nil
+	return ActorAppearance("", char.JobID, char.Gender), nil
+}
+
+// ActorAppearance is ResolveActorAppearance for a worn appearance already read,
+// empty when none is worn.
+func ActorAppearance(worn, jobID string, gender corecharacter.Gender) string {
+	if trimmed := strings.TrimSpace(worn); trimmed != "" {
+		return trimmed
 	}
-	return DefaultActorIcon, nil
+	if jobIcon := corecharacter.JobAppearance(jobID, gender); jobIcon != "" {
+		return jobIcon
+	}
+	return DefaultActorIcon
 }
 
 // BuildLifetimeActor shares the equipment-aware participant builder. The

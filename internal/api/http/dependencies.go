@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/witchcraze/party2re/internal/assets"
-	"github.com/witchcraze/party2re/internal/battle"
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/playercontext"
@@ -22,7 +21,7 @@ type Handler struct {
 	sceneAdapters   map[string]sceneAdapter
 	placeLog        PlaceLog
 	placeMembers    PlaceMembers
-	appearances     battle.AppearanceProvider
+	appearances     AppearanceService
 	speech          SpeechService
 	actionCommands  map[string]actionCommand
 	players         PlayerService

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -203,4 +204,17 @@ func TestCharacterMemoryRepositoryKeepsNewestEntries(t *testing.T) {
 		t.Fatal(err)
 	}
 	check(other.ID, character.MaxMemories, "next", "seed-0007")
+
+	// Dropping entries waits for no other character, whose action may be waiting for this one.
+	if err := database.RunInTx(ctx, db, func(txCtx context.Context) error {
+		if err := repo.AppendMemory(txCtx, other.ID, corecharacter.MemoryWish, "unfinished"); err != nil {
+			return err
+		}
+		hang, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		return add(hang, "meanwhile")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	check(owner.ID, character.MaxMemories, "meanwhile", "seed-0011")
 }
