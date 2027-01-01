@@ -82,18 +82,20 @@ test.describe("Adventure", () => {
   ] as const) {
     test(`the quest list says why a character stays home: ${blocked_by}`, async ({ page }) => {
       const ready = quest();
-      const actions = [{ action: "adventure_start", entry_eligible: false, blocked_by, verb: "パーティー" }, { action: "scene_back", entry_eligible: true }];
+      const actions = [{ action: "adventure_start", entry_eligible: false, blocked_by, verb: "パーティー" }, { action: "casino_slot", entry_eligible: false, blocked_by, verb: "＄{bet}すろっと" }, { action: "scene_back", entry_eligible: true }];
       const kept = town({ character, scene: { ...ready.scene, support: { observation: "details", actions } }, available_actions: [back] });
       await play(page, kept, { [contextKey]: { status: 200, json: ready } });
       await expect(page.locator("#actions p")).toHaveText(reason);
       const box = page.locator("#say-text");
       const hint = page.locator("#say-hint");
-      for (const text of ["＠パーティー>もういちど", "@Set out"]) {
+      for (const text of ["＠パーティー>もういちど", "@Set out", "＠＄10すろっと"]) {
         await box.fill(text);
         await expect(hint).toHaveText(reason);
       }
-      await box.fill("＠そらをとぶ");
-      await expect(hint).toHaveText("This command cannot be used here.");
+      for (const text of ["＠そらをとぶ", "＠パーティーごっこ", "＠＄10すろっとごっこ"]) {
+        await box.fill(text);
+        await expect(hint).toHaveText("This command cannot be used here.");
+      }
       await box.fill("");
       await page.locator("#play-reload").click();
       await expect(page.locator("#names button").first()).toHaveText("Set out");
