@@ -211,6 +211,7 @@ jobs:
         run: go run ./scripts/migrate
 
       # -count=1 is required: the restored build cache would otherwise replay test results.
+      # -coverpkg also credits a package with what the tests of other packages run in it.
       - name: Run shard tests with atomic coverage
         env:
           PARTY2_DB_DSN: party2:party2@tcp(127.0.0.1:3307)/party2?parseTime=true&readTimeout=60s&innodb_lock_wait_timeout=50
@@ -223,7 +224,7 @@ jobs:
             exit 1
           fi
           mapfile -t shard_pkgs <<< "$shard_output"
-          go test -timeout=30m -count=1 -coverprofile=coverage.out -covermode=atomic "${shard_pkgs[@]}"
+          go test -timeout=30m -count=1 -coverprofile=coverage.out -covermode=atomic -coverpkg=./cmd/...,./internal/... "${shard_pkgs[@]}"
 
       - name: Upload shard coverage
         uses: actions/upload-artifact@v7
@@ -267,17 +268,16 @@ jobs:
             echo "Expected 6 shard coverage profiles, found ${#files[@]}" >&2
             exit 1
           fi
-          {
-            echo "mode: atomic"
-            for f in "${files[@]}"; do
-              mode_line=$(head -n 1 "$f")
-              if [ "$mode_line" != "mode: atomic" ]; then
-                echo "Unexpected coverage mode in $f: $mode_line" >&2
-                exit 1
-              fi
-              tail -n +2 "$f"
-            done
-          } > coverage.out
+          # Every test binary lists the blocks of all packages in it, so add up their counts. Test helpers are no production code.
+          awk '
+            FNR == 1 { if ($0 == "mode: atomic") valid++; next }
+            $1 !~ "/testutil/" { count[$1 " " $2] += $3 }
+            END {
+              if (valid != ARGC - 1) { print "Expected mode: atomic in every shard profile" > "/dev/stderr"; exit 1 }
+              print "mode: atomic"
+              fflush() # the header comes before what sort writes
+              for (block in count) printf "%s %.0f\n", block, count[block] | "LC_ALL=C sort"
+            }' "${files[@]}" > coverage.out
           rm -rf .coverage-shards
           go tool cover -func=coverage.out | tee coverage.txt
 
