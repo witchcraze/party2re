@@ -4,6 +4,8 @@ import { actionLabel, choicesOf, type Input, inputLabel, inputsOf, type Property
 import { mayLeave } from "./names";
 import { type Action, play, sources } from "./state";
 
+/** An account's password or a room's 合言葉, which only a form asks for. */
+const isSecret = ({ format }: Property) => format === "password" || format === "passphrase";
 const slotKinds = ["listed", "number", "who", "words"] as const; // the order they are typed in
 
 /** The offered command as the box reads it: under its ＠ name and its labels, or once per value where the name is a value's. */
@@ -11,7 +13,7 @@ function typedOffers(action: Action, special: boolean): Offer[] {
   if (inputsOf(action, {}).some((i) => i.required && unlisted(i))) return [];
   const label = actionLabel(action);
   const labels = [label, action.label, ...(["ja", "en"] as const).map((l) => actionLabel(action, l))];
-  const secret = Object.entries(action.params_schema.properties as Record<string, Property>).some(([name, p]) => p.format === "password" && action.params_schema.required.includes(name));
+  const secret = Object.entries(action.params_schema.properties as Record<string, Property>).some(([name, p]) => isSecret(p) && action.params_schema.required.includes(name));
   // A thing the server already settled, as the one item in hand, is still named: ＠うる>品物.
   const only = special ? [] : Object.entries(action.params_template ?? {}).flatMap(([name, value]): Input[] => {
     const property = (action.params_schema.properties as Record<string, Property>)[name];
@@ -20,7 +22,7 @@ function typedOffers(action: Action, special: boolean): Offer[] {
   });
   const offer = (names: string[], fixed: Record<string, unknown>, title: string): Offer => {
     // What only a combined or stored operation adds is left to the form, and so is a room's optional password.
-    const left = (chosen: Record<string, unknown>) => inputsOf(action, { ...fixed, ...chosen }).filter((i) => !(i.name in fixed) && !unlisted(i) && i.property.format !== "password" && !/^(second|follow_up)_/.test(i.name));
+    const left = (chosen: Record<string, unknown>) => inputsOf(action, { ...fixed, ...chosen }).filter((i) => !(i.name in fixed) && !unlisted(i) && !isSecret(i.property) && !/^(second|follow_up)_/.test(i.name));
     const complex = only.length + left({}).length > 2 || left({}).some(({ property: p }) => p.items || p.additionalProperties || p.type === "boolean" || p.format === "date-time");
     const slots = (chosen: Record<string, unknown>) =>
       [...only, ...left(chosen)]

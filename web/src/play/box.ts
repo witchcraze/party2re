@@ -1,4 +1,4 @@
-import { aim, type Bound, further, type Pick, type Reading, readText, toward, written } from "../command";
+import { aim, type Bound, commands, further, type Pick, type Reading, readText, toward, written } from "../command";
 import { byId } from "../dom";
 import { type MessageKey, t, translate } from "../i18n";
 import { followLog } from "../log";
@@ -48,9 +48,9 @@ const atOnce = (action: Action) =>
   ["navigation", "npc"].includes(action.category) ||
   ["alchemy_recipes", "casino_room_spectate", "home_letter_read", "home_notice_ack", "home_theme", "home_wake", "oracle_blackmarket", "player_inspect", "presence_refresh", "run_spectate", "shop_secretshop"].includes(action.action);
 
-/** Commands that throw away something the player cannot get back alone. */
+/** Commands that lose something the player cannot get back alone. */
 export const isGrave = (action: Action | undefined) =>
-  ["blackmarket_sacrifice", "contest_photo_delete", "farm_release", "guild_disband", "guild_leave", "home_letter_delete", "home_phrase_forget", "store_interior_clean"].includes(action?.action ?? "");
+  ["blackmarket_sacrifice", "contest_photo_delete", "farm_release", "guild_disband", "guild_leave", "home_letter_delete", "home_phrase_forget", "job_change", "store_interior_clean"].includes(action?.action ?? "");
 
 /** On a touch screen the box is focused, which opens the keyboard, only when asked for. */
 function rest(typing: boolean): void {
@@ -141,6 +141,8 @@ export function renderBox(): void {
   const spoken = offerOf("place_say");
   const say = (key: string, vars?: Record<string, string | number>) => t(play.language, `play.${key}` as MessageKey, vars);
   const grave = read.kind === "ready" && isGrave(sources.get(read.offer));
+  // A command that only sleep brings back is known here, though it is not offered.
+  const blocked = none && play.context!.scene.support.actions.find((a) => a.blocked_by && [a.verb!, translate(play.language, `action.${a.action}`, "")].some((name) => name && commands(box().value, name)));
   const hints: Record<Reading["kind"], () => string> = {
     empty: () => "",
     speech: () => (spoken ? "" : say("hint.unknown")),
@@ -153,7 +155,7 @@ export function renderBox(): void {
       const { of, picks } = read as Extract<Reading, { kind: "pick" }>;
       if (of !== undefined) return say((none ? "hint.none" : "hint.rows"), { of, count: picks.length });
       if (!none) return say("hint.commands", { count: picks.length });
-      return say((left(waitOf(play.context!)) > 0 ? "hint.wait" : "hint.unknown"));
+      return say(blocked ? `rest.${blocked.blocked_by}` : left(waitOf(play.context!)) > 0 ? "hint.wait" : "hint.unknown");
     },
   };
   const hint = hints[read.kind]();

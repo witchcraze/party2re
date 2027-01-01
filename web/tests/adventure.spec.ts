@@ -76,6 +76,33 @@ test.describe("Adventure", () => {
   const ids = (calls: Request[]) => commands(calls).map((c) => (c.params as { command_id?: string }).command_id);
   const settled = (page: Page) => expect(page.locator("#play-reload")).toBeEnabled();
 
+  for (const [blocked_by, character, reason] of [
+    ["dead", { hp: 0, is_dead: true }, "You cannot go adventuring with 0 HP. Use “Rest” at home to recover."],
+    ["fatigue", { tired: 100 }, "You are too tired to adventure or gamble. Use “Rest” at home to recover."],
+  ] as const) {
+    test(`the quest list says why a character stays home: ${blocked_by}`, async ({ page }) => {
+      const ready = quest();
+      const actions = [{ action: "adventure_start", entry_eligible: false, blocked_by, verb: "パーティー" }, { action: "casino_slot", entry_eligible: false, blocked_by, verb: "＄{bet}すろっと" }, { action: "scene_back", entry_eligible: true }];
+      const kept = town({ character, scene: { ...ready.scene, support: { observation: "details", actions } }, available_actions: [back] });
+      await play(page, kept, { [contextKey]: { status: 200, json: ready } });
+      await expect(page.locator("#actions p")).toHaveText(reason);
+      const box = page.locator("#say-text");
+      const hint = page.locator("#say-hint");
+      for (const text of ["＠パーティー>もういちど", "@Set out", "＠＄10すろっと"]) {
+        await box.fill(text);
+        await expect(hint).toHaveText(reason);
+      }
+      for (const text of ["＠そらをとぶ", "＠パーティーごっこ", "＠＄10すろっとごっこ"]) {
+        await box.fill(text);
+        await expect(hint).toHaveText("This command cannot be used here.");
+      }
+      await box.fill("");
+      await page.locator("#play-reload").click();
+      await expect(page.locator("#names button").first()).toHaveText("Set out");
+      await expect(page.locator("#actions p")).toHaveCount(0);
+    });
+  }
+
   test("つくる offers only the listed stages and starts a solo run with a minted identity", async ({ page }) => {
     const floor0 = run(0, [["advance", "すすむ"]]);
     const calls = await play(page, quest(), { [actionKey]: ok("adventure_start", receipt(0, { round: 0 }), floor0) });

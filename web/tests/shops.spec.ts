@@ -52,7 +52,12 @@ test.describe("Shops and Depot", () => {
     await expect(page.getByRole("group", { name: "Choose" }).getByRole("button")).toHaveText(["こんぼう"]);
   });
 
-  function depot(items: Schemas["DepotSceneItem"][], held: Partial<Context["character"]["held"]> = {}, pending: Schemas["DepotRemittance"][] = [], more: { ex_depot?: number; actions?: Action[]; offset?: number } = {}): Context {
+  test("a Depot that cannot grow names no price", async ({ page }) => {
+    await play(page, depot([], {}, [], { ex_depot: 5, cost: null }));
+    await expect(page.locator("#actions p")).toHaveText("Stored: 0 / 5 / Expanded 5 times");
+  });
+
+  function depot(items: Schemas["DepotSceneItem"][], held: Partial<Context["character"]["held"]> = {}, pending: Schemas["DepotRemittance"][] = [], more: { ex_depot?: number; cost?: number | null; actions?: Action[]; offset?: number } = {}): Context {
     const data: Schemas["DepotSceneData"] = {
       parent: "town",
       character_id: "char-1",
@@ -61,7 +66,7 @@ test.describe("Shops and Depot", () => {
       item_count: items.length,
       items,
       page: { mode: "offset", offset: more.offset ?? 0, limit: 20, next: null },
-      next_expansion_cost: 200000,
+      next_expansion_cost: more.cost === undefined ? 200000 : more.cost,
       pending_remittances: pending,
     };
     return town({
@@ -149,13 +154,13 @@ test.describe("Shops and Depot", () => {
     const calls = await play(page, depot([], { weapon: club, item: herb }), {
       [actionKey]: [reply("depot_deposit", depot([stored], { item: herb })), reply("depot_withdraw", depot([], { weapon: club, item: herb }))],
     });
-    await expect(page.locator("#actions p")).toHaveText("Stored: 0 / 5");
+    await expect(page.locator("#actions p")).toHaveText("Stored: 0 / 5 / Expanding costs 200000G");
     await expect(page.getByRole("group", { name: "Deposit" }).getByRole("button")).toHaveText(["こんぼう", "やくそう ×3"]);
     await expect(page.getByRole("group", { name: "Withdraw" })).toHaveCount(0); // nothing stored
     await expect(page.locator("#actions input")).toHaveCount(0);
 
     await page.getByRole("group", { name: "Deposit" }).getByRole("button", { name: "こんぼう" }).click();
-    await expect(page.locator("#actions p")).toHaveText("Stored: 1 / 5");
+    await expect(page.locator("#actions p")).toHaveText("Stored: 1 / 5 / Expanding costs 200000G");
     await expect(page.locator("#status-list dd").nth(7)).toHaveText("None");
     await openName(page, "Withdraw");
     await page.getByRole("group", { name: "Withdraw" }).getByRole("button", { name: "こんぼう" }).click();
@@ -194,7 +199,7 @@ test.describe("Shops and Depot", () => {
     await openName(page, "Sell");
     await expect(goods(page).getByRole("row")).toHaveText([/^Item\s*Price\s*Several$/, /^こんぼう\s*25G$/, /^やくそう ×3\s*12G$/, /^lost$/]); // a row without a value is listed by name alone
     await goods(page).getByRole("button", { name: "こんぼう" }).click();
-    await expect(page.locator("#actions p")).toHaveText("Stored: 2 / 5");
+    await expect(page.locator("#actions p")).toHaveText("Stored: 2 / 5 / Expanding costs 200000G");
 
     const batch = goods(page);
     await expect(batch.getByRole("checkbox")).toHaveCount(2);
@@ -202,7 +207,7 @@ test.describe("Shops and Depot", () => {
     await batch.getByLabel("やくそう ×3 12G").check();
     await batch.getByLabel("lost").check();
     await page.getByRole("button", { name: "Sell several" }).click();
-    await expect(page.locator("#actions p")).toHaveText("Stored: 1 / 5");
+    await expect(page.locator("#actions p")).toHaveText("Stored: 1 / 5 / Expanding costs 200000G");
     expect(commands(calls)).toEqual([
       { action: "depot_sell", params: { item_id: "s-1" } },
       { action: "depot_sell_batch", params: { item_ids: ["s-2", "s-3"] } },
@@ -219,7 +224,7 @@ test.describe("Shops and Depot", () => {
     await openName(page, "Sell");
     await goods(page).getByLabel("こんぼう 25G").check();
     await page.getByRole("button", { name: "Sell several" }).click();
-    await expect(page.locator("#actions p")).toHaveText("Stored: 0 / 5");
+    await expect(page.locator("#actions p")).toHaveText("Stored: 0 / 5 / Expanding costs 200000G");
     await expect(page.locator("#play-status")).not.toBeEmpty();
     await expect(goods(page)).toHaveCount(0);
     expect(commands(calls)).toHaveLength(1);
@@ -229,14 +234,14 @@ test.describe("Shops and Depot", () => {
   test("a carried item is sent to a typed recipient, and the header counts expansions", async ({ page }) => {
     const before = depot([], { weapon: club, item: herb }, [], { ex_depot: 2, actions: [send] });
     const calls = await play(page, before, { [actionKey]: [reply("depot_send_item", depot([], { item: herb }, [], { actions: [send] }))] });
-    await expect(page.locator("#actions p")).toHaveText("Stored: 0 / 5 / Expanded 2 times");
+    await expect(page.locator("#actions p")).toHaveText("Stored: 0 / 5 / Expanded 2 times / Expanding costs 200000G");
     const form = page.locator("form.action", { has: page.getByRole("button", { name: "Send" }) });
     await openName(page, "Send");
     await expect(form.getByLabel("Item").locator("option")).toHaveText(["こんぼう", "やくそう ×3"]);
     await form.getByLabel("Item").selectOption({ label: "やくそう ×3" });
     await form.getByLabel("To").fill("なかま");
     await form.getByRole("button", { name: "Send" }).click();
-    await expect(page.locator("#actions p")).toHaveText("Stored: 0 / 5"); // no expansion, no count
+    await expect(page.locator("#actions p")).toHaveText("Stored: 0 / 5 / Expanding costs 200000G"); // no expansion, no count
     await expect(form.getByLabel("Item").locator("option")).toHaveText(["やくそう ×3"]);
     expect(commands(calls)).toEqual([{ action: "depot_send_item", params: { item_id: "i-1", recipient_name: "なかま" } }]);
   });

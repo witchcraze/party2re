@@ -34,6 +34,19 @@ func defaultEvaluators() []Evaluator {
 	return []Evaluator{DeadGate{}, FatigueGate{}, SleepGate{}, LocationGate{}}
 }
 
+// Restriction names what sleep must cure before the character can run action,
+// "fatigue" or "dead", and is empty when neither stops it. Fatigue comes first,
+// as the original's message does (lib/quest.cgi check_create_quest).
+func Restriction(action ActionDefinition, snapshot *Snapshot) string {
+	switch {
+	case !(FatigueGate{}).Allows(action, snapshot):
+		return "fatigue"
+	case !(DeadGate{}).Allows(action, snapshot):
+		return "dead"
+	}
+	return ""
+}
+
 // Evaluate returns eligible top-level ActionIDs in catalog order. Execution
 // services still validate request-specific amounts, items and other prerequisites.
 func Evaluate(snapshot Snapshot) []string {

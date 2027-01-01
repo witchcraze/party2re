@@ -89,7 +89,7 @@ test.describe("Guilds, contest and stores", () => {
   const boss: Schemas["GuildMemberView"] = { character_id: "char-1", name: "ゆうしゃ", title: "ギルマス", role: "leader", pending: false };
   const applicant: Schemas["GuildMemberView"] = { character_id: "char-2", name: "しんじん", title: "参加申請中", role: "member", pending: true };
   const view: Schemas["GuildView"] = { guild, members: [boss, applicant], decorations: [] };
-  const association: Schemas["GuildAssociationSceneData"] = { parent: "town", affiliation: null, guilds: [guild], page: page_, marks: [], wallpapers: [] };
+  const association: Schemas["GuildAssociationSceneData"] = { parent: "town", affiliation: null, guilds: [guild], page: page_, marks: [], wallpapers: [], creation_fee: 5000 };
   const room: Schemas["GuildRoomSceneData"] = { parent: "town", view, is_leader: true, assignable: [applicant], color_samples: [] };
   const assign = offer("guild_assign", "あたえる", { member_id: id, title: id }, ["member_id", "title"]);
 
@@ -127,6 +127,7 @@ test.describe("Guilds, contest and stores", () => {
     const selected = scene("subject", "join_guild", { ...association, guilds: [], selected: view }, apply);
     const calls = await play(page, scene("facility", "join_guild", association, select), { [actionKey]: [ok("scene_select", selected), ok("guild_apply", selected)] });
     expect(await rows(page)).toEqual([["Name", "Points", "Message"], [markup, "70", "今夜<b>集合</b>"]]);
+    await expect(page.locator("#actions p")).toHaveText("Founding a guild: 5000G");
     await page.locator("#actions button", { hasText: "onerror" }).click();
     await expect(page.locator("#scene-details h4")).toHaveText(markup);
     await expect(page.locator("#scene-details h4 bdi")).toHaveCSS("color", "rgb(51, 204, 255)");

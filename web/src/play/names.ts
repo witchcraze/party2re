@@ -59,7 +59,9 @@ export const mayLeave = ({ kind, location_id }: Context["scene"]) => location_id
 export function drawNames(scene: Context["scene"], view: SceneView, actions: Action[], extra: Action | undefined): void {
   const bound = new Map<string, HTMLElement>(); // the lists that the scene draws itself
   const rows = view.controls?.(scene, { language: play.language, choices: (id, entries) => choices(bound, id, entries) }) ?? [];
-  play.facts = rows.filter((node) => node !== undefined && ![...bound.values()].includes(node)) as HTMLElement[];
+  const tired = scene.support.actions.find((a) => a.blocked_by)?.blocked_by;
+  play.facts = tired ? [element("p", t(play.language, `play.rest.${tired}`))] : [];
+  play.facts.push(...rows.filter((node) => node !== undefined && ![...bound.values()].includes(node)) as HTMLElement[]);
   const find = (id: string) => actions.find((a) => a !== extra && a.action === id);
   const goods = view.goods && find(view.goods.one) ? view.goods : undefined;
   const plain = (action: Action) => !bound.has(action.action) && !view.bound?.includes(action.action) && inputsOf(action, {}).every((i) => !i.required && unlisted(i));

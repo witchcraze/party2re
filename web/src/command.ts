@@ -57,6 +57,16 @@ function after(text: string, name: string, open = false): string | undefined {
   return text.slice(from[start.length]);
 }
 
+/** Whether the text is the command of this ＠ name, where {param} stands for any value. */
+export function commands(text: string, name: string): boolean {
+  const command = after(text.trimStart(), "＠", true);
+  if (command === undefined) return false;
+  const [head, tail] = name.split(/\{\w+\}/) as [string, string?];
+  if (tail === undefined) return after(command, name) !== undefined;
+  const rest = after(command, head, true);
+  return rest !== undefined && equal(rest).split(/[\s>]/)[0]!.endsWith(equal(tail));
+}
+
 /** The offers whose longest name the text starts with, and what follows that name. */
 function named(text: string, offers: Offer[]): { offer: Offer; tail: string; name: string }[] {
   const hits = offers.flatMap((offer) => offer.names.flatMap((name) => {

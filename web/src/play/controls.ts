@@ -81,7 +81,7 @@ export function choices(bound: Map<string, HTMLElement>, id: string, entries: En
       row.prepend(...marks(signs));
       if (locked === undefined) return row;
       // The original prefills ＠あいことば> after a locked room's name.
-      const password = Object.assign(element("input"), { type: "password", required: true, autocomplete: "off" });
+      const password = Object.assign(element("input"), { type: "text", name: "passphrase", required: true, autocomplete: "off" });
       password.setAttribute("aria-label", t(play.language, "play.passwordOf", { room: locked }));
       const form = element("form");
       form.className = "action";
