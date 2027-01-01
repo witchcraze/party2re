@@ -8,24 +8,38 @@ import (
 	"testing"
 )
 
-func TestLibrary(t *testing.T) {
-	packed := func(id string, images string) string {
-		dir := t.TempDir()
-		body := example[:strings.Index(example, `"images"`)] + `"images":{` + images + `}}`
-		body = strings.Replace(body, `"id":"ink"`, `"id":"`+id+`"`, 1)
-		for name, data := range map[string]string{"pack.json": body, "a.svg": mark} {
-			if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0600); err != nil {
-				t.Fatal(err)
-			}
+// packed writes a pack with the images and returns its directory.
+func packed(t *testing.T, id, images string) string {
+	t.Helper()
+	dir := t.TempDir()
+	body := example[:strings.Index(example, `"images"`)] + `"images":{` + images + `}}`
+	body = strings.Replace(body, `"id":"ink"`, `"id":"`+id+`"`, 1)
+	for name, data := range map[string]string{"pack.json": body, "a.svg": mark} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0600); err != nil {
+			t.Fatal(err)
 		}
-		return dir
 	}
-	first := packed("first", `"chr_012":{"file":"a.svg","unit":"mix"},"new_12":{"file":"a.svg","unit":"pen"}`)
-	second := packed("second", `"chr_012":{"file":"a.svg","unit":"pen"},"chr_013":{"file":"a.svg","unit":"pen"}`)
-	l, err := Open([]string{first, second})
+	return dir
+}
+
+func opened(t *testing.T, dirs []string, hours ...Hour) *Library {
+	t.Helper()
+	l, err := Open(dirs, hours...)
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() {
+		if err := l.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	return l
+}
+
+func TestLibrary(t *testing.T) {
+	first := packed(t, "first", `"chr_012":{"file":"a.svg","unit":"mix"},"new_12":{"file":"a.svg","unit":"pen"}`)
+	second := packed(t, "second", `"chr_012":{"file":"a.svg","unit":"pen"},"chr_013":{"file":"a.svg","unit":"pen"}`)
+	l := opened(t, []string{first, second})
 	if _, found := l.Image("new_12", ""); found {
 		t.Error("an unknown ID has an image")
 	}
@@ -57,10 +71,7 @@ func TestLibrary(t *testing.T) {
 	}
 
 	// A pack with an hour comes first when it is asked for, and the order of priority fills its gaps.
-	l, err = Open([]string{first, second}, Hour{From: 16, Pack: "second"})
-	if err != nil {
-		t.Fatal(err)
-	}
+	l = opened(t, []string{first, second}, Hour{From: 16, Pack: "second"})
 	from := func(id, pack string) string {
 		t.Helper()
 		img, found := l.Image(id, pack)
@@ -97,14 +108,11 @@ func TestLibrary(t *testing.T) {
 
 	// A pack that draws the square can be chosen, and then shows what an earlier pack replaces.
 	wide := `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"/>`
-	third := packed("third", `"bg_park":{"file":"b.svg","unit":"pen"},"chr_012":{"file":"a.svg","unit":"pen"}`)
+	third := packed(t, "third", `"bg_park":{"file":"b.svg","unit":"pen"},"chr_012":{"file":"a.svg","unit":"pen"}`)
 	if err := os.WriteFile(filepath.Join(third, "b.svg"), []byte(wide), 0600); err != nil {
 		t.Fatal(err)
 	}
-	l, err = Open([]string{first, third})
-	if err != nil {
-		t.Fatal(err)
-	}
+	l = opened(t, []string{first, third})
 	if got := l.Themes(); len(got) != 1 || got[0].ID != "third" {
 		t.Errorf("themes: %+v", got)
 	}
@@ -112,16 +120,81 @@ func TestLibrary(t *testing.T) {
 		t.Errorf("credits of a theme: %+v", u)
 	}
 
-	if _, err := Open([]string{packed(strings.Repeat("a", 255), `"chr_012":{"file":"a.svg","unit":"pen"}`)}); err != nil {
-		t.Errorf("the longest ID: %v", err)
-	}
-	broken := packed("broken", `"chr_012":{"file":"lost.svg","unit":"pen"}`)
-	long := packed(strings.Repeat("a", 256), `"chr_012":{"file":"a.svg","unit":"pen"}`)
-	twin := packed("first", `"chr_013":{"file":"a.svg","unit":"pen"}`) // a theme is known by its pack's ID alone
+	opened(t, []string{packed(t, strings.Repeat("a", 255), `"chr_012":{"file":"a.svg","unit":"pen"}`)}) // the longest ID
+	broken := packed(t, "broken", `"chr_012":{"file":"lost.svg","unit":"pen"}`)
+	long := packed(t, strings.Repeat("a", 256), `"chr_012":{"file":"a.svg","unit":"pen"}`)
+	twin := packed(t, "first", `"chr_013":{"file":"a.svg","unit":"pen"}`) // a theme is known by its pack's ID alone
 	for _, dir := range []string{"", filepath.Join(first, "missing"), t.TempDir(), broken, long, twin} {
 		// The log hides quoted text, and the operator needs the reason.
 		if _, err := Open([]string{first, dir}); err == nil || !strings.Contains(err.Error(), dir) || strings.ContainsAny(err.Error(), "\"'`") {
 			t.Errorf("%q: %v", dir, err)
+		}
+	}
+}
+
+func TestLibraryClose(t *testing.T) {
+	const descriptors = "/proc/self/fd"
+	if _, err := os.Stat(descriptors); err != nil {
+		t.Skip("open directories can only be counted through /proc")
+	}
+	open := func(dir string) (count int) {
+		t.Helper()
+		want, err := os.Stat(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		entries, err := os.ReadDir(descriptors)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range entries {
+			if got, err := os.Stat(filepath.Join(descriptors, e.Name())); err == nil && os.SameFile(got, want) {
+				count++
+			}
+		}
+		return count
+	}
+	first := packed(t, "first", `"chr_012":{"file":"a.svg","unit":"pen"}`)
+	replaced := packed(t, "replaced", `"chr_012":{"file":"a.svg","unit":"pen"}`)
+	unlisted := packed(t, "unlisted", `"new_12":{"file":"a.svg","unit":"pen"}`)
+	broken := packed(t, "broken", `"chr_012":{"file":"lost.svg","unit":"pen"}`)
+
+	l := opened(t, []string{first, replaced, unlisted})
+	// A pack that an earlier one fully replaces is still served by its name.
+	for dir, want := range map[string]int{first: 1, replaced: 1, unlisted: 0} {
+		if got := open(dir); got != want {
+			t.Errorf("%s is open %d times, want %d", dir, got, want)
+		}
+	}
+	for _, pack := range []string{"first", "replaced"} {
+		img, _ := l.Image("chr_012", pack)
+		if _, err := readFile(img.Files, img.Name); err != nil {
+			t.Errorf("image of %s: %v", pack, err)
+		}
+	}
+	for range 2 {
+		if err := l.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if open(first)+open(replaced) != 0 {
+		t.Error("a closed library keeps a directory open")
+	}
+
+	for _, c := range []struct {
+		dirs  []string
+		hours []Hour
+	}{
+		{dirs: []string{first, broken}},
+		{dirs: []string{first, first}},
+		{dirs: []string{first, filepath.Join(first, "missing")}},
+		{dirs: []string{first}, hours: []Hour{{From: 4, Pack: "second"}}},
+	} {
+		if _, err := Open(c.dirs, c.hours...); err == nil {
+			t.Fatalf("%v with %v opened", c.dirs, c.hours)
+		}
+		if open(first)+open(broken) != 0 {
+			t.Errorf("failing on %v with %v keeps a directory open", c.dirs, c.hours)
 		}
 	}
 }
