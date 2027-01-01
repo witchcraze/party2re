@@ -360,7 +360,8 @@ func TestStoreOutage_RejectsRequestsUntilRecovery(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			registered = 0
 			setOutage(outage)
-			for _, request := range [][2]string{{http.MethodPost, "/players"}, {http.MethodPost, "/sessions"}, {http.MethodGet, "/characters/c1"}} {
+			// Operators monitor /api/v1/registration in place of a readiness endpoint (#5020), so it must not become a system path.
+			for _, request := range [][2]string{{http.MethodPost, "/players"}, {http.MethodPost, "/sessions"}, {http.MethodGet, "/characters/c1"}, {http.MethodGet, "/api/v1/registration"}} {
 				rec := serve(request[0], request[1])
 				if rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), "INTERNAL_SERVER_ERROR") || strings.Contains(rec.Body.String(), "10.0.0.5") {
 					t.Errorf("%v: got %d %s", request, rec.Code, rec.Body)
