@@ -55,6 +55,9 @@
     --person: 2.5rem; /* the sizes of images, wider from 64rem */
     --medium: 3.75rem;
     --large: 5rem;
+    --near: var(--person); /* whoever a wide place shows nearer, as large as the height allows */
+    --near-medium: calc(1.5 * var(--near));
+    --near-large: calc(2 * var(--near));
     --item: 2rem;
     --mark-size: 1rem;
     --seat: 1.625rem; /* eight around a card table on a phone */
@@ -68,6 +71,7 @@
     --panel-battle: 13rem;
     --around: 22.5rem; /* what a full battle leaves: the band, the newest line, a row of commands and the box */
     --fighter-width: 8.5rem;
+    --fighter-large: max(8.5rem, 2 * var(--near));
     --fighter-least: 4.25rem; /* four abreast on the narrowest phone */
     --panel-width: 18rem; /* the commands beside the log */
     --panel-wide: 26rem;
@@ -100,8 +104,16 @@
       --person: 3rem;
       --medium: 4.5rem;
       --large: 6rem;
+      --near: clamp(3rem, 8dvh, 4rem);
+      --around: 18rem; /* the commands stand beside the battle */
       --stage: 26dvh; /* a wide place would show only a strip */
       --front: 8rem;
+    }
+  }
+
+  @media (width >= 80rem) {
+    :root {
+      --near: clamp(3rem, 10dvh, 5rem);
     }
   }
 }
@@ -1785,6 +1797,22 @@
 
     .stage > .fighters:not(:has(> :nth-child(4))) {
       flex-basis: calc(2 * var(--fighter-width));
+    }
+
+    /* A few stand nearer; a crowd and a card table keep the size of a list. */
+    .place > .stage > ul:not(:has(.card, > :nth-child(9)), .fighters:has(> :nth-child(5))) {
+      --person: var(--near);
+      --medium: var(--near-medium);
+      --large: var(--near-large);
+    }
+
+    .place > .stage > .fighters:has(.art.large) {
+      --fighter-width: var(--fighter-large);
+    }
+
+    /* Three so wide take a row of their own. */
+    .place > .stage > .fighters:has(.art.large):has(> :nth-child(3)) {
+      flex-basis: 100%;
     }
 
     .play,
