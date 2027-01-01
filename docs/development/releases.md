@@ -26,15 +26,15 @@ migration. A new major version accepts the last state of the one before.
 
 ## Making a release
 
-Work through this list from the top. The owner approves the number and the notes before step 5,
-because a tag and its image never change.
+Work through this list from the top. Nothing is public before step 5, and a tag and its image never
+change after it.
 
 1. **Choose the commit and the number.** CI and Publish have passed on that commit of `main`. This
    shows what operators will notice:
 
    ```sh
    git log --oneline v1.2.2..origin/main
-   git diff --stat v1.2.2..origin/main -- migrations docs/development/environment-variables.md docs/api/base.json
+   git diff --stat v1.2.2..origin/main -- migrations docs/development/environment-variables.md docs/api/openapi.json
    ```
 
 2. **Look at the open `bug` Issues.** Each is fixed first, or named in the notes, or does not concern
@@ -45,20 +45,16 @@ because a tag and its image never change.
    - on a copy of a database of the last release, [restored](../operations/backup-and-restore.md#restore)
      under another project name: it starts, and an old account can log in and play.
 4. **Write the notes.** Fill in a copy of [the form](../../.github/release-notes.md): keep every heading,
-   write 「なし」 where nothing applies, and put the version into the links. GitHub adds the list of
-   merged pull requests below it, sorted by their labels:
-
-   ```sh
-   gh release create v1.2.3 --draft --target <commit> --title v1.2.3 --notes-file notes.md --generate-notes
-   ```
-
-5. **Publish**, after the approval. If the version starts a new `0.x` or a new major version, first
-   merge a PR that sets the tag in both commands of the deployment guide to it, such as `0.2` or `2`,
-   and release that commit: the image exists only some minutes later.
+   write 「なし」 where nothing applies, and put the version into the links. Ask the owner to approve
+   them and the number.
+5. **Publish.** If the version starts a new `0.x` or a new major version, first merge a PR that sets
+   both image references in the deployment guide to it, such as `0.2` or `2`. Release that commit
+   once its CI and Publish have passed, without delay: until then the guide names a missing image.
+   GitHub adds the list of merged pull requests below the notes, sorted by their labels.
 
    ```sh
    git tag v1.2.3 <commit> && git push origin v1.2.3
-   gh release edit v1.2.3 --draft=false
+   gh release create v1.2.3 --verify-tag --title v1.2.3 --notes-file notes.md --generate-notes
    ```
 
 6. **Check what was published.** When the Publish workflow has finished, the image exists for both
