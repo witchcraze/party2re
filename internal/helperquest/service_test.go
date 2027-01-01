@@ -49,6 +49,8 @@ func (r *mockQuestRepo) List(_ context.Context) ([]helperquest.Quest, error) {
 	return list, nil
 }
 
+func (r *mockQuestRepo) LockBoard(context.Context) error { return nil }
+
 func (r *mockQuestRepo) ListExpired(_ context.Context, now time.Time) ([]helperquest.Quest, error) {
 	var list []helperquest.Quest
 	for _, q := range r.quests {

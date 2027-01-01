@@ -186,7 +186,7 @@ func TestCompleteQuest_EmptyStoreStaysEmpty(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(repo.quests) != 0 {
-		t.Fatalf("empty store gained %d requests; initial supply is zero (#1226)", len(repo.quests))
+		t.Fatalf("empty store gained %d requests; only EnsureQuest supplies a first one", len(repo.quests))
 	}
 }
 

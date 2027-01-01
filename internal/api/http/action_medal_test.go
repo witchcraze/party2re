@@ -24,6 +24,7 @@ type medalHelperFixture struct {
 	quests                   []helperquest.Quest
 	completion               helperquest.CompletionResult
 	completedID, claimedItem string
+	ensured                  int
 }
 
 func (f *medalHelperFixture) GetRewards() []medal.Reward {
@@ -38,6 +39,11 @@ func (f *medalHelperFixture) Claim(ctx context.Context, actor, itemID string) (c
 
 func (f *medalHelperFixture) ListQuests(context.Context, time.Time) ([]helperquest.Quest, error) {
 	return f.quests, f.questsErr
+}
+
+func (f *medalHelperFixture) EnsureQuest(context.Context, time.Time) error {
+	f.ensured++
+	return nil
 }
 
 func (f *medalHelperFixture) CompleteQuest(ctx context.Context, actor, questID string, _ time.Time) (helperquest.CompletionResult, error) {
@@ -199,5 +205,17 @@ func TestMedalAndHelperCommandErrors(t *testing.T) {
 				t.Fatalf("error mapping: %d %s", status, got)
 			}
 		})
+	}
+}
+
+// Arriving supplies an empty board, and a later GET writes nothing.
+func TestVisitingTheHelperBoardSuppliesIt(t *testing.T) {
+	f := newMedalHelperFixture(t)
+	_, router := f.router(t, "town")
+	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_enter","params":{"destination":"helper"}}`, nil); status != 200 || f.ensured != 1 {
+		t.Fatalf("enter: %d %s, ensured %d", status, raw["error"], f.ensured)
+	}
+	if status, _ := navigationGET(t, router); status != 200 || f.ensured != 1 {
+		t.Fatalf("GET: %d, ensured %d", status, f.ensured)
 	}
 }

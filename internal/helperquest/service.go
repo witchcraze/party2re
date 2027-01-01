@@ -21,6 +21,8 @@ type QuestRepository interface {
 	List(ctx context.Context) ([]Quest, error)
 	// ListExpired reads requests whose deadline is before now, without locking.
 	ListExpired(ctx context.Context, now time.Time) ([]Quest, error)
+	// LockBoard serializes the creation of a first request until the transaction ends.
+	LockBoard(ctx context.Context) error
 	// Delete removes a request that is being exchanged for a replacement.
 	Delete(ctx context.Context, id string) error
 }
@@ -129,6 +131,30 @@ func (s *Service) SetRandomSource(r random.Source) { //lint:ignore production-de
 // ListQuests reads the board, including expired requests that callers can still complete.
 func (s *Service) ListQuests(ctx context.Context, _ time.Time) ([]Quest, error) {
 	return s.quests.List(ctx)
+}
+
+// EnsureQuest puts one request on an empty board, which the one-for-one exchange
+// then keeps going. The original needed a file that its administrator supplied and
+// that is lost, so how many requests it began with is unknown.
+// Transaction: RunInTx
+// Lock Order: helper_board_lock(0)
+func (s *Service) EnsureQuest(ctx context.Context, now time.Time) error {
+	if quests, err := s.quests.List(ctx); err != nil || len(quests) > 0 {
+		return err
+	}
+	return s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
+		if err := s.quests.LockBoard(txCtx); err != nil {
+			return err
+		}
+		if quests, err := s.quests.List(txCtx); err != nil || len(quests) > 0 {
+			return err
+		}
+		first, err := GenerateQuest(s.randomSource, now, s.lookupMonster)
+		if err != nil {
+			return err
+		}
+		return s.quests.Save(txCtx, first)
+	})
 }
 
 // GetActiveHelperItemIDs returns the targets of all open requests.
