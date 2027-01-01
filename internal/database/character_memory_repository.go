@@ -44,18 +44,35 @@ func (r *CharacterMemoryRepository) AppendMemory(ctx context.Context, characterI
 		} else if n == 0 {
 			return corecharacter.ErrNotFound
 		}
-		_, err = executor.ExecContext(ctx, `
-			DELETE FROM character_memories
-			WHERE character_id = ? AND id <= (
-				SELECT id FROM (
-					SELECT id FROM character_memories
-					WHERE character_id = ?
-					ORDER BY id DESC
-					LIMIT 1 OFFSET ?
-				) AS newest_dropped
-			)
-		`, characterID, characterID, character.MaxMemories)
-		return err
+		// Deleting by primary key locks only these rows. A DELETE that searches for
+		// them may scan the table and wait for the entries of other characters.
+		rows, err := executor.QueryContext(ctx, `
+			SELECT id FROM character_memories
+			WHERE character_id = ?
+			ORDER BY id DESC
+			LIMIT 18446744073709551615 OFFSET ?
+		`, characterID, character.MaxMemories)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		var dropped []uint64
+		for rows.Next() {
+			var id uint64
+			if err := rows.Scan(&id); err != nil {
+				return err
+			}
+			dropped = append(dropped, id)
+		}
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		for _, id := range dropped {
+			if _, err := executor.ExecContext(ctx, `DELETE FROM character_memories WHERE id = ? AND character_id = ?`, id, characterID); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 }
 
