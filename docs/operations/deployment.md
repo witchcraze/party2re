@@ -9,18 +9,21 @@ host. Contributors use the [development page](../development/README.md) instead.
 
 | Tag | Content |
 | :--- | :--- |
-| `main` | Latest build of the `main` branch |
-| `sha-<7-digit commit>` | One specific `main` or release commit |
-| `1` | Newest release of version 1: fixes and new features, without work for you |
-| `1.2` | Newest `1.2.x`: fixes only, and none once `1.3` is out |
+| `main` | Newest build of the `main` branch, made at every merge: also changes that are in no release yet |
+| `latest` | Newest release, whatever its number. A trial version does not count |
+| `1` | Newest release of version 1. Before version 1 there is no tag `0` |
+| `1.2` | Newest `1.2.x`: fixes only, and none once `1.3` is out. The same holds for `0.1` |
 | `1.2.3` | Exactly this release |
-| `latest` | Newest release, which may be a new major version that needs work |
 | `1.2.3-rc.1` | A trial version before a release |
-| `0.1` | Before version 1: newest `0.1.x`, fixes only. There is no tag `0`, as `0.2` may need work from you |
+| `sha-<7-digit commit>` | One specific `main` or release commit |
+
+Any upgrade may need work from you. The
+[release notes](https://github.com/witchcraze/party2re/releases) name it; what only `main` has is
+in the [merged pull requests](https://github.com/witchcraze/party2re/pulls?q=is%3Apr+is%3Amerged).
+Which tag you follow, and when you upgrade, is your decision.
 
 Only the newest release is fixed. You may skip versions within a major version, but before a
-new major version, upgrade to the last release of the previous one. The
-[release notes](https://github.com/witchcraze/party2re/releases) name what an upgrade changes.
+new major version, upgrade to the last release of the previous one.
 
 The image contains only the server binary, which also creates and updates its database: no shell.
 One container serves HTTP and runs the scheduled work. Run a single instance;
