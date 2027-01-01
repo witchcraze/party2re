@@ -18,8 +18,8 @@ export const wear = (chosen: string | undefined): void => void (theme = chosen);
 
 const packOf = (chosen = "@default"): string => (chosen === "@hours" ? packNow() : chosen === "@default" ? "" : chosen);
 
-/** What decides how the same scene is drawn; another value asks for another drawing. */
-export const look = (): string => `${packOf(theme)} ${lists.has("")}`;
+/** What decides how the same scene is drawn; another value asks for another drawing. The theme counts beside its pack, as the list of themes marks the one worn. */
+export const look = (): string => `${theme} ${packOf(theme)} ${lists.has("")}`;
 
 /** Reads the list, and that of the theme, unless it is here or under way. Without it images still show, only checked each time and in the common size. */
 export async function readImages(done: () => void): Promise<void> {

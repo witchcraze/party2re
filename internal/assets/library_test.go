@@ -112,8 +112,13 @@ func TestLibrary(t *testing.T) {
 		t.Errorf("credits of a theme: %+v", u)
 	}
 
+	if _, err := Open([]string{packed(strings.Repeat("a", 255), `"chr_012":{"file":"a.svg","unit":"pen"}`)}); err != nil {
+		t.Errorf("the longest ID: %v", err)
+	}
 	broken := packed("broken", `"chr_012":{"file":"lost.svg","unit":"pen"}`)
-	for _, dir := range []string{"", filepath.Join(first, "missing"), t.TempDir(), broken} {
+	long := packed(strings.Repeat("a", 256), `"chr_012":{"file":"a.svg","unit":"pen"}`)
+	twin := packed("first", `"chr_013":{"file":"a.svg","unit":"pen"}`) // a theme is known by its pack's ID alone
+	for _, dir := range []string{"", filepath.Join(first, "missing"), t.TempDir(), broken, long, twin} {
 		// The log hides quoted text, and the operator needs the reason.
 		if _, err := Open([]string{first, dir}); err == nil || !strings.Contains(err.Error(), dir) || strings.ContainsAny(err.Error(), "\"'`") {
 			t.Errorf("%q: %v", dir, err)

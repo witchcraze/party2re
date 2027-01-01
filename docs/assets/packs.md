@@ -98,7 +98,7 @@ with your own before publishing.
 
 All fields shown are required. Use unique keys and no extra fields except
 `license_text`. Pack, unit and image IDs start with an ASCII letter or digit
-and may also contain underscores and hyphens. Choose a stable pack ID and
+and may also contain underscores and hyphens, up to 255 characters. Choose a stable pack ID and
 a new nonempty version string per release. The integer format versions of
 manifest and pack change independently for incompatible revisions.
 

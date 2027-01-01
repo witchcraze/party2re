@@ -333,3 +333,13 @@ test("the theme keeps its pictures by version, loads none twice and ends with th
   await expect(page.getByRole("button", { name: "@Log in" })).toBeVisible();
   expect(await packs(page, "#front")).toEqual([null]);
 });
+
+test("the mark follows a theme changed elsewhere, even to one that looks the same now", async ({ page }) => {
+  const list = { status: 200, json: { images: { bg_park: { version: "b1", display: "background" } }, hours: [{ from: 0, pack: "p2" }] } };
+  await play(page, atHome("p2"), { [listKey]: list, "GET /api/v1/characters/char-1/context": { status: 200, json: atHome("@hours") } });
+  await openName(page, "Change theme");
+  await expect(inForm(page, "夕暮れのランタン")).toHaveAttribute("aria-pressed", "true");
+  await page.locator("#play-reload").click();
+  await expect(inForm(page, "時間帯にあわせる")).toHaveAttribute("aria-pressed", "true");
+  await expect(inForm(page, "夕暮れのランタン")).toHaveAttribute("aria-pressed", "false");
+});

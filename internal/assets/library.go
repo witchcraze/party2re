@@ -126,6 +126,9 @@ func Open(dirs []string, hours ...Hour) (*Library, error) {
 		if err != nil {
 			return nil, fmt.Errorf("asset pack %s: %w", dir, err)
 		}
+		if l.own[p.ID] != nil {
+			return nil, fmt.Errorf("asset pack %s: an earlier pack has the same ID %s", dir, p.ID)
+		}
 		l.add(p, list, func(id string) string { return id })
 	}
 	for _, h := range hours {
@@ -174,9 +177,7 @@ func (l *Library) add(p loadedPack, list Manifest, key func(id string) string) {
 		unit := p.Images[key(id)].Unit
 		used[unit] = append(used[unit], id)
 	}
-	if l.own[p.ID] == nil {
-		l.own[p.ID] = own
-	}
+	l.own[p.ID] = own
 	credits := Pack{ID: p.ID, Name: p.Name, Version: p.Version, Units: []Credit{}, Unknown: p.unknown}
 	for _, unit := range slices.Sorted(maps.Keys(used)) {
 		credits.Units = append(credits.Units, Credit{ID: unit, Unit: p.Units[unit], Images: used[unit]})
