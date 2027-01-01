@@ -362,6 +362,22 @@ The official guides explain each value: MariaDB's
 [persistence](https://valkey.io/topics/persistence/); Go's
 [memory limit](https://go.dev/doc/gc-guide).
 
+## Monitoring
+
+To learn of a failure before the players tell you, let a monitor of your choice request
+`https://game.example/api/v1/registration` once a minute:
+
+| Answer | Meaning |
+| :--- | :--- |
+| `200` | The server and both stores work, and Valkey accepts writes. |
+| `429` | Not a failure: too many requests came from the address that the monitor shares. |
+| `500` | A store fails. See [Troubleshooting](#troubleshooting). |
+| `503` | Maintenance is on. |
+| Another or none | nginx, the network or the server itself fails. |
+
+`/health` stays at `200` while a store fails. Let neither address restart `app` by itself:
+the server reconnects without that, and cannot start while a store fails.
+
 ## Troubleshooting
 
 These commands only read and are safe on a running stack. Do not publish the log:

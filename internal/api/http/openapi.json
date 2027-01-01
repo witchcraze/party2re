@@ -29139,7 +29139,7 @@
                 }
               }
             },
-            "description": "Service is healthy",
+            "description": "The server is running. Its stores are not checked.",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"

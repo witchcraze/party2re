@@ -48,6 +48,7 @@ func TestGetRegistration(t *testing.T) {
 			}
 		})
 	}
+	// Operators monitor this address to learn of a failed database (#5020).
 	if w := getRegistration(t, WithRegistration(fakePopulation{err: errors.New("boom")}, 0)); w.Code != http.StatusInternalServerError {
 		t.Fatalf("failed count: %d %s", w.Code, w.Body)
 	}
