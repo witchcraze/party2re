@@ -16,6 +16,7 @@ host. Contributors use the [development page](../development/README.md) instead.
 | `1.2.3` | Exactly this release |
 | `latest` | Newest release, which may be a new major version that needs work |
 | `1.2.3-rc.1` | A trial version before a release |
+| `0.1` | Before version 1: newest `0.1.x`, fixes only. There is no tag `0`, as `0.2` may need work from you |
 
 Only the newest release is fixed. You may skip versions within a major version, but before a
 new major version, upgrade to the last release of the previous one. The
