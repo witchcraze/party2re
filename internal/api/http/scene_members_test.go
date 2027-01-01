@@ -147,6 +147,73 @@ func TestMovingLeavesThePlace(t *testing.T) {
 	}
 }
 
+// A move lists the actor in the new place at once, as legacy auto_reload loads
+// that place (lib/system.cgi idou); the GET that follows writes nothing.
+func TestMovingListsTheActorInTheNewPlace(t *testing.T) {
+	facility := func(id string) placelog.Place { return placelog.Place{Kind: placelog.KindFacility, ID: id} }
+	home := func(owner string) placelog.Place { return placelog.Place{Kind: "home", ID: owner} }
+	for _, tc := range []struct {
+		name, body string
+		from       playercontext.Selection
+		left, want placelog.Place
+	}{
+		{"scene_enter", `{"action":"scene_enter","params":{"destination":"home"}}`, playercontext.Selection{Destination: "town"}, facility("town"), home("hero")},
+		{"scene_home", `{"action":"scene_home","params":{"owner_name":"Other"}}`, playercontext.Selection{Destination: "town"}, facility("town"), home("other")},
+		{"scene_back", `{"action":"scene_back"}`, playercontext.Selection{Destination: "home"}, home("hero"), facility("town")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			members := &fakePlaceMembers{byPlace: map[placelog.Place][]placelog.Member{}}
+			_, store, router := homeSceneRouter(t, WithPlaceMembers(members))
+			store.selection = tc.from
+			status, raw := gatewayRequest(t, router, "hero", "session", "application/json", tc.body, nil)
+			if status != 200 {
+				t.Fatalf("move: %d %s", status, raw["error"])
+			}
+			if !slices.Equal(members.refreshed, []placelog.Place{tc.left, tc.want}) || len(members.byPlace[tc.left]) != 0 {
+				t.Fatalf("refreshed %v, left behind %v", members.refreshed, members.byPlace[tc.left])
+			}
+			var moved PlayerContextResponse
+			if err := json.Unmarshal(raw["context"], &moved); err != nil {
+				t.Fatal(err)
+			}
+			status, observed := navigationGET(t, router)
+			for source, got := range map[string][]PlaceMember{"response": moved.Scene.Members, "GET": observed.Scene.Members} {
+				characters := slices.DeleteFunc(slices.Clone(got), func(m PlaceMember) bool { return m.Kind != "character" })
+				if status != 200 || len(characters) != 1 || characters[0].Name != members.refreshedAs[1].Name {
+					t.Fatalf("%s: %d %+v", source, status, got)
+				}
+			}
+			if len(members.refreshed) != 2 {
+				t.Fatalf("GET wrote: %v", members.refreshed)
+			}
+		})
+	}
+}
+
+// closedPlace refuses new entries to one place.
+type closedPlace struct {
+	*fakePlaceMembers
+	place placelog.Place
+}
+
+func (c closedPlace) Refresh(ctx context.Context, p placelog.Place, m placelog.Member, now time.Time) error {
+	if p == c.place {
+		return errors.New("valkey down")
+	}
+	return c.fakePlaceMembers.Refresh(ctx, p, m, now)
+}
+
+// The move has committed, so a failed arrival reports only the lost observation.
+func TestArrivalRefreshFailureKeepsTheMove(t *testing.T) {
+	members := closedPlace{&fakePlaceMembers{}, placelog.Place{Kind: placelog.KindFacility, ID: "town"}}
+	_, _, router := actionWaitRouterWith(t, "bank", timertest.NewMemoryService(), playercontext.DefaultActionWait, WithPlaceMembers(members))
+	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_back"}`, nil)
+	var detail ErrorDetail
+	if err := json.Unmarshal(raw["context_error"], &detail); err != nil || status != 200 || detail.Code != "CONTEXT_REFRESH_FAILED" || string(raw["context"]) != "null" {
+		t.Fatalf("arrival failure: %d %s %v", status, raw, err)
+	}
+}
+
 func TestActivitySceneOffersPresenceRefreshAndEmptyMembers(t *testing.T) {
 	f := newGatewayFixture(t)
 	facts := []playercontext.Activity{{Kind: "gvg", ID: "run", Role: "member", Phase: "in_progress", Actions: []string{}}}

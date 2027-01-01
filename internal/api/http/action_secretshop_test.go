@@ -84,7 +84,7 @@ func (f *secretShopGatewayFixture) Get(ctx context.Context, id string) (corechar
 
 func (f *secretShopGatewayFixture) PurchaseItem(ctx context.Context, id, itemID string) (*secretshop.PurchaseResult, error) {
 	f.checkContext(ctx)
-	if f.requestContext != nil && ctx != f.requestContext {
+	if f.requestContext != nil && ctx.Value(struct{}{}) != f.requestContext.Value(struct{}{}) {
 		f.t.Fatal("purchase lost request context")
 	}
 	if id != "hero" {

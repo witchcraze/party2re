@@ -91,19 +91,54 @@ func placeMember(m placelog.Member) PlaceMember {
 	return PlaceMember{Kind: "character", Name: m.Name, Color: m.Color, Icon: m.Icon, IconURL: m.IconURL, AuraEffect: m.AuraEffect}
 }
 
+// listedPlaceKey holds the placelog.Place whose member list the command's
+// preflight refreshed, zero where the actor's place keeps none.
+type listedPlaceKey struct{}
+
+// memberPlace is the place that lists the actor, or zero where none does. An
+// unavailable scene has no place; its member entry simply expires. A casino room
+// keeps no member list (_casino.cgi read_member); its roster is the room view.
+func (h *Handler) memberPlace(ctx context.Context, current playercontext.Result) (placelog.Place, error) {
+	_, inRoom := activityFact(current, "casino")
+	if inRoom || !h.sceneAdapters[current.Snapshot.LocationID].placeLog || (current.Navigation != nil && current.Navigation.Unavailable) {
+		return placelog.Place{}, nil
+	}
+	return h.scenePlace(ctx, current)
+}
+
+// refreshArrivedMember lists the actor in the place a command moved it to, as
+// legacy auto_reload loads the new place at once (lib/system.cgi idou).
+func (h *Handler) refreshArrivedMember(ctx context.Context, current playercontext.Result) (context.Context, error) {
+	from, ran := ctx.Value(listedPlaceKey{}).(placelog.Place)
+	if !ran {
+		return ctx, nil
+	}
+	place, err := h.memberPlace(ctx, current)
+	if err != nil || place == from {
+		return ctx, err
+	}
+	return h.listPlaceMember(ctx, current, place)
+}
+
 // refreshPlaceMember lists the actor in its current place before a command
 // runs, as legacy read_member precedes the action (party.cgi:19-20). The command
 // must run with the returned context.
 func (h *Handler) refreshPlaceMember(ctx context.Context, current playercontext.Result) (context.Context, error) {
-	characterID, location := current.Snapshot.Character.ID, current.Snapshot.LocationID
-	// An unavailable scene has no place; its member entry simply expires. A casino
-	// room keeps no member list (_casino.cgi read_member); its roster is the room view.
-	_, inRoom := activityFact(current, "casino")
-	if inRoom || !h.sceneAdapters[location].placeLog || (current.Navigation != nil && current.Navigation.Unavailable) {
+	place, err := h.memberPlace(ctx, current)
+	if err != nil {
+		return ctx, err
+	}
+	return h.listPlaceMember(context.WithValue(ctx, listedPlaceKey{}, place), current, place)
+}
+
+// listPlaceMember lists the actor in place, its current memberPlace.
+func (h *Handler) listPlaceMember(ctx context.Context, current playercontext.Result, place placelog.Place) (context.Context, error) {
+	if place == (placelog.Place{}) {
 		return ctx, nil
 	}
+	characterID, location := current.Snapshot.Character.ID, current.Snapshot.LocationID
+	var err error
 	if visiting := h.sceneAdapters[location].visiting; visiting != nil {
-		var err error
 		if ctx, err = visiting(h, ctx); err != nil {
 			return ctx, err
 		}
@@ -113,10 +148,6 @@ func (h *Handler) refreshPlaceMember(ctx context.Context, current playercontext.
 		return ctx, err
 	}
 	icon, err := battle.ResolveActorAppearance(ctx, h.appearances, profile.Character)
-	if err != nil {
-		return ctx, err
-	}
-	place, err := h.scenePlace(ctx, current)
 	if err != nil {
 		return ctx, err
 	}

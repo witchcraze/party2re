@@ -234,6 +234,19 @@ func TestCasinoRoomEntryLeavesTheLobbyMembers(t *testing.T) {
 	}
 }
 
+// Leaving a room, which is no scene_* move, lists the actor in the lobby at once.
+func TestCasinoRoomLeaveListsTheActorInTheLobby(t *testing.T) {
+	f, _, members, router := casinoLogRouter(t)
+	f.room("mine", casino.GameTypeIndian, true)
+	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"casino_room_leave","params":{"room_id":"mine"}}`, nil)
+	if status != 200 {
+		t.Fatalf("leave: %d %s", status, raw["error"])
+	}
+	if !slices.Equal(members.refreshed, []placelog.Place{casinoLobbyPlace}) || len(members.byPlace[casinoLobbyPlace]) != 1 {
+		t.Fatalf("lobby members after leaving: refreshed %+v rows %+v", members.refreshed, members.byPlace)
+	}
+}
+
 // A definite place-log append failure rejects with 500 EXECUTION_FAILED and
 // leaves the casino room's idle deadline and member LastActionAt unchanged.
 func TestCasinoRoomSpeechAppendFailurePreservesIdleDeadline(t *testing.T) {

@@ -2,6 +2,7 @@ package http
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -34,7 +35,13 @@ type plazaFixture struct {
 type fixtureVisitTierKey struct{}
 
 func (f *plazaFixture) Visit(ctx context.Context) (context.Context, bool, error) {
-	if len(f.members.refreshed) != f.visits {
+	arrivals := 0
+	for _, p := range f.members.refreshed {
+		if p.ID == "eventplaza" {
+			arrivals++
+		}
+	}
+	if arrivals != f.visits {
 		f.t.Fatal("the actor was refreshed before the plaza counted its rows")
 	}
 	f.visits++
@@ -93,6 +100,20 @@ func memberNames(members []PlaceMember) string {
 		names = append(names, m.Kind+":"+m.Name)
 	}
 	return strings.Join(names, ",")
+}
+
+// Arriving loads the plaza's page, which counts a visit (event.cgi:14-24).
+func TestEnteringTheEventPlazaCountsAsAVisit(t *testing.T) {
+	f := newPlazaFixture(t, 0, 0)
+	_, router := f.router(t, "town")
+	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_enter","params":{"destination":"eventplaza"}}`, nil)
+	var moved PlayerContextResponse
+	if err := json.Unmarshal(raw["context"], &moved); err != nil || status != 200 {
+		t.Fatalf("enter: %d %s %v", status, raw, err)
+	}
+	if got := memberNames(moved.Scene.Members); f.visits != 1 || got != "npc:祝賀客 01,character:勇者" {
+		t.Fatalf("visits %d, members %s", f.visits, got)
+	}
 }
 
 func TestEventPlazaSceneObservesTheMerchant(t *testing.T) {
