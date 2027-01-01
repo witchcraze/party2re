@@ -137,6 +137,6 @@ const views: SceneViews = {
 };
 
 export function viewOf(scene: Scene): SceneView {
-  const any = views as Partial<Record<string, SceneView>>;
-  return any[`${scene.kind}/${scene.location_id}`] ?? any[`${scene.kind}/*`] ?? controlsOnly;
+  const lookup = views as Partial<Record<string, SceneView>>;
+  return lookup[`${scene.kind}/${scene.location_id}`] ?? lookup[`${scene.kind}/*`] ?? controlsOnly;
 }
