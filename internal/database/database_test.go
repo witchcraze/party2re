@@ -241,6 +241,32 @@ func TestOpenWithConfig_LockWaitMustEndBeforeRead(t *testing.T) {
 	}
 }
 
+func TestOpenWithConfig_TimesAreUTC(t *testing.T) {
+	for params, valid := range map[string]bool{
+		"": true, "?loc=UTC": true, "?loc=Asia%2FTokyo": false,
+		"?time_zone=%27%2B09%3A00%27": false, "?TIME_ZONE=%27SYSTEM%27": false,
+	} {
+		db, err := OpenWithConfig(DefaultConfig("party2:secret@tcp(example:3306)/party2" + params))
+		if (err == nil) != valid {
+			t.Errorf("%q: got error %v, want valid=%t", params, err, valid)
+		}
+		if db != nil {
+			db.Close()
+		}
+	}
+
+	// The server's own time zone must not matter, so the session names its own.
+	db := OpenTestDB(t)
+	var zone string
+	var now time.Time
+	if err := db.QueryRow("SELECT @@session.time_zone, NOW(6)").Scan(&zone, &now); err != nil {
+		t.Fatal(err)
+	}
+	if zone != "+00:00" || time.Since(now).Abs() > time.Minute {
+		t.Fatalf("session time zone %q reads NOW() as %v", zone, now)
+	}
+}
+
 // stallingProxy forwards to the database until stalled, then accepts data without answering.
 type stallingProxy struct {
 	net.Listener

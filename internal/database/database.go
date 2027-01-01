@@ -101,6 +101,24 @@ func ConfigFromEnvironment() (Config, error) {
 	return cfg, nil
 }
 
+// useUTC makes the database's clock agree with the driver, which reads and writes every
+// time as UTC: NOW() and a column's default would else be off by the server's time zone.
+func useUTC(cfg *mysql.Config) error {
+	if cfg.Loc != time.UTC {
+		return errors.New("loc in the database settings must be UTC or left out: times are kept in UTC")
+	}
+	for name := range cfg.Params {
+		if strings.EqualFold(name, "time_zone") {
+			return errors.New("time_zone in the database settings must be left out: times are kept in UTC")
+		}
+	}
+	if cfg.Params == nil {
+		cfg.Params = make(map[string]string)
+	}
+	cfg.Params["time_zone"] = "'+00:00'"
+	return nil
+}
+
 func boundedConnector(dsn string) (driver.Connector, error) {
 	cfg, err := mysql.ParseDSN(dsn)
 	if err != nil {
@@ -134,8 +152,8 @@ func boundedConnector(dsn string) (driver.Connector, error) {
 	if time.Duration(lockWait)*time.Second >= cfg.ReadTimeout {
 		return nil, fmt.Errorf("%s (%ds) in the database settings must be shorter than readTimeout (%s)", lockWaitParam, lockWait, cfg.ReadTimeout)
 	}
-	if cfg.Params == nil {
-		cfg.Params = make(map[string]string)
+	if err := useUTC(cfg); err != nil {
+		return nil, err
 	}
 	cfg.Params[lockWaitParam] = strconv.FormatUint(lockWait, 10)
 	return mysql.NewConnector(cfg)

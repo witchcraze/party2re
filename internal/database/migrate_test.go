@@ -121,3 +121,16 @@ func emptyDatabase(t *testing.T) (*sql.DB, database.Config) {
 	}
 	return db, database.DefaultConfig(dsn.FormatDSN())
 }
+
+// The first contest round and every column's default take their time from the migration's session.
+func TestMigrationsRunInUTC(t *testing.T) {
+	db, cfg := emptyDatabase(t)
+	files := fstest.MapFS{"001_zone.sql": {Data: []byte("CREATE TABLE zone AS SELECT @@session.time_zone AS name")}}
+	if err := database.Migrate(t.Context(), cfg, files, func(string) {}); err != nil {
+		t.Fatal(err)
+	}
+	var zone string
+	if err := db.QueryRow("SELECT name FROM zone").Scan(&zone); err != nil || zone != "+00:00" {
+		t.Fatalf("migration time zone = %q, %v", zone, err)
+	}
+}
