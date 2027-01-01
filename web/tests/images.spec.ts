@@ -121,6 +121,17 @@ for (const [width, height, near] of [[1024, 768, 61], [1280, 800, 80], [1920, 10
   });
 }
 
+test("five foes on a side keep the usual size and width, though they are large", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const bosses = (n: number) => battle([actor("char-1"), ...Array.from({ length: n }, (_, i) => foe(`ボス${i}`, { boss: true }))]);
+  await play(page, bosses(4), { "GET /api/v1/characters/char-1/context": { status: 200, json: bosses(5) } });
+  const widths = () => page.locator("#foes .fighter").first().evaluate((cell) => [cell, cell.querySelector(".art")!].map((node) => node.getBoundingClientRect().width));
+  expect(await widths()).toEqual([160, 160]);
+  await page.locator("#play-reload").click();
+  await expect(page.locator("#foes .fighter")).toHaveCount(5);
+  expect(await widths()).toEqual([136, 96]);
+});
+
 test("a crowd keeps its size, so that everyone stays in sight", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const crowd = (n: number) => town({ scene: { bgimg: "bg_park", members: Array.from({ length: n }, (_, i) => person(`客${i}`)) } });

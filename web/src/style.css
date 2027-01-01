@@ -1806,7 +1806,7 @@
       --large: var(--near-large);
     }
 
-    .place > .stage > .fighters:has(.art.large) {
+    .place > .stage > .fighters:has(.art.large):not(:has(> :nth-child(5))) {
       --fighter-width: var(--fighter-large);
     }
 
