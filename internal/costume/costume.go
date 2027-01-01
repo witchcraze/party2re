@@ -15,6 +15,8 @@ type ActiveCostume struct {
 // Repository defines storage operations for character active costume state.
 type Repository interface {
 	GetActiveCostume(ctx context.Context, characterID string) (*ActiveCostume, error)
+	// GetActiveCostumes reads many at once; whoever wears none is not in the map.
+	GetActiveCostumes(ctx context.Context, characterIDs []string) (map[string]*ActiveCostume, error)
 	SaveActiveCostume(ctx context.Context, costume ActiveCostume) error
 	ClearActiveCostume(ctx context.Context, characterID string) error
 	ClearActiveCostumeWithClaim(ctx context.Context, characterID, claimCategory, claimToken string) (bool, error)

@@ -46,6 +46,20 @@ func (r *MemoryCostumeRepository) GetActiveCostume(_ context.Context, characterI
 	return &res, nil
 }
 
+// GetActiveCostumes retrieves the active costumes of many characters from memory.
+func (r *MemoryCostumeRepository) GetActiveCostumes(_ context.Context, characterIDs []string) (map[string]*ActiveCostume, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	costumes := make(map[string]*ActiveCostume)
+	for _, id := range characterIDs {
+		if c, ok := r.costumes[id]; ok {
+			costumes[id] = &c
+		}
+	}
+	return costumes, nil
+}
+
 // SaveActiveCostume stores active costume state in memory.
 func (r *MemoryCostumeRepository) SaveActiveCostume(_ context.Context, costume ActiveCostume) error {
 	r.mu.Lock()

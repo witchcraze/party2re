@@ -73,6 +73,18 @@ func (a costumeAppearanceAdapter) GetActiveAppearance(ctx context.Context, chara
 	return active.Icon, nil
 }
 
+func (a costumeAppearanceAdapter) GetActiveAppearances(ctx context.Context, characterIDs []string) (map[string]string, error) {
+	costumes, err := a.repo.GetActiveCostumes(ctx, characterIDs)
+	if err != nil {
+		return nil, err
+	}
+	icons := make(map[string]string, len(costumes))
+	for id, c := range costumes {
+		icons[id] = c.Icon
+	}
+	return icons, nil
+}
+
 func newCmbtServices(
 	db *sql.DB,
 	core *coreServices,

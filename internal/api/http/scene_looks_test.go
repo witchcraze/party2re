@@ -2,6 +2,10 @@ package http
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/assets"
@@ -40,9 +44,69 @@ func TestFacilityLooks(t *testing.T) {
 	}
 }
 
-type costumed struct{}
+type costumed struct{ unadorned }
 
 func (costumed) GetActiveAppearance(context.Context, string) (string, error) { return "chr_012", nil }
+
+// wardrobe answers only batched reads and counts them.
+type wardrobe struct {
+	AppearanceService
+	worn  map[string]string
+	err   error
+	calls int
+}
+
+func (w *wardrobe) GetActiveAppearances(context.Context, []string) (map[string]string, error) {
+	w.calls++
+	return w.worn, w.err
+}
+
+// A list reads all costumes at once, and never shows default looks when they cannot be read.
+func TestListsReadCostumesOnce(t *testing.T) {
+	characters := &roomMembersCharStub{presentations: map[string]character.Presentation{
+		"worn": {JobID: "job-01", Gender: "m"}, "plain": {JobID: "job-06", Gender: "f"}, "jobless": {},
+	}}
+	ids := []string{"worn", "plain", "jobless", "gone"}
+	want := []string{"chr_012", "job_6_f", "chr_098", ""}
+	var rows []character.PresenceSnapshot
+	var members []casino.MemberObservation
+	for _, id := range ids {
+		rows = append(rows, character.PresenceSnapshot{CharacterID: id})
+		members = append(members, casino.MemberObservation{CharacterID: id})
+	}
+	costumes := &wardrobe{worn: map[string]string{"worn": "chr_012"}}
+	h := &Handler{appearances: costumes, characters: characters, presence: &fakePresence{rows: rows}}
+	presence := func() *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		h.handleGetPresence(w, httptest.NewRequest(http.MethodGet, "/api/v1/presence", nil))
+		return w
+	}
+
+	w := presence()
+	var got struct {
+		Characters []presenceCharacter `json:"characters"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || w.Code != http.StatusOK || len(got.Characters) != len(ids) || costumes.calls != 1 {
+		t.Fatalf("presence: %d %s, %d costume reads, %v", w.Code, w.Body, costumes.calls, err)
+	}
+	room, err := h.casinoMembers(t.Context(), casino.RoomView{Members: members})
+	if err != nil || costumes.calls != 2 {
+		t.Fatalf("casino: %v, %d costume reads", err, costumes.calls-1)
+	}
+	for i, id := range ids {
+		if got.Characters[i].Icon != want[i] || room[i].Icon != want[i] {
+			t.Errorf("%s looks %q online and %q in the casino, want %q", id, got.Characters[i].Icon, room[i].Icon, want[i])
+		}
+	}
+
+	costumes.err = errors.New("store down")
+	if w := presence(); w.Code != http.StatusInternalServerError {
+		t.Errorf("presence without costumes: %d %s", w.Code, w.Body)
+	}
+	if _, err := h.casinoMembers(t.Context(), casino.RoomView{Members: members}); !errors.Is(err, costumes.err) {
+		t.Errorf("casino without costumes: %v", err)
+	}
+}
 
 // A costume precedes the job's look, as $m{icon} does.
 func TestCostumeIsSeenInPlace(t *testing.T) {

@@ -11,6 +11,7 @@ import (
 
 	"github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/costume"
+	"github.com/witchcraze/party2re/internal/testutil"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
 
@@ -85,6 +86,55 @@ func TestValkeyCostumeRepository_GetActiveCostume(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected unmarshal error on corrupt JSON")
 	}
+}
+
+func TestValkeyCostumeRepository_GetActiveCostumes(t *testing.T) {
+	for name, tc := range map[string]struct {
+		ids    []string
+		result valkey.ValkeyResult
+		ok     bool
+		want   [][]string
+	}{
+		"no characters": {nil, valkeytest.MakeErrorResult(errors.New("must not be read")), true, nil},
+		"one read for all": {[]string{"c1", "c2"}, valkeytest.MakeStringSliceResult([]string{`{"icon":"a"}`, `{"icon":"b"}`}), true,
+			[][]string{{"MGET", "party2:costume:active:c1", "party2:costume:active:c2"}}},
+		"store down": {[]string{"c1"}, valkeytest.MakeErrorResult(errors.New("store down")), false,
+			[][]string{{"MGET", "party2:costume:active:c1"}}},
+		"malformed": {[]string{"c1"}, valkeytest.MakeStringSliceResult([]string{"{"}), false,
+			[][]string{{"MGET", "party2:costume:active:c1"}}},
+		"missing value": {[]string{"c1", "c2"}, valkeytest.MakeStringSliceResult([]string{`{"icon":"a"}`}), false,
+			[][]string{{"MGET", "party2:costume:active:c1", "party2:costume:active:c2"}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			client := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(context.Context, valkey.Completed) valkey.ValkeyResult { return tc.result }))
+			got, err := costume.NewValkeyCostumeRepository(client).GetActiveCostumes(t.Context(), tc.ids)
+			if (err == nil) != tc.ok || (tc.ok && len(got) != len(tc.ids)) {
+				t.Fatalf("got %v, %v", got, err)
+			}
+			if commands := client.RecordedCommandStrings(); len(commands) != len(tc.want) || (len(tc.want) > 0 && !reflect.DeepEqual(commands, tc.want)) {
+				t.Fatalf("commands %v, want %v", commands, tc.want)
+			}
+		})
+	}
+}
+
+// Whoever wears no costume is left out, in either store.
+func TestGetActiveCostumesMixed(t *testing.T) {
+	check := func(t *testing.T, repo costume.Repository) {
+		for id, icon := range map[string]string{"c1": "chr_012", "c3": "chr_001"} {
+			if err := repo.SaveActiveCostume(t.Context(), costume.ActiveCostume{CharacterID: id, Icon: icon}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		got, err := repo.GetActiveCostumes(t.Context(), []string{"c1", "c2", "c3"})
+		if err != nil || len(got) != 2 || got["c1"] == nil || got["c1"].Icon != "chr_012" || got["c3"] == nil || got["c3"].Icon != "chr_001" {
+			t.Fatalf("got %v, %v", got, err)
+		}
+	}
+	t.Run("memory", func(t *testing.T) { check(t, costume.NewMemoryCostumeRepository()) })
+	t.Run("valkey", func(t *testing.T) {
+		check(t, costume.NewValkeyCostumeRepository(testutil.OpenIsolatedValkey(t, "party2:test:costume:")))
+	})
 }
 
 func TestValkeyCostumeRepository_SaveActiveCostume(t *testing.T) {

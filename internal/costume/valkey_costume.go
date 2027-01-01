@@ -5,6 +5,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/valkey-io/valkey-go"
@@ -56,6 +57,40 @@ func (r *ValkeyCostumeRepository) GetActiveCostume(ctx context.Context, characte
 		return nil, err
 	}
 	return &c, nil
+}
+
+// GetActiveCostumes retrieves the active costumes of many characters in one read.
+func (r *ValkeyCostumeRepository) GetActiveCostumes(ctx context.Context, characterIDs []string) (map[string]*ActiveCostume, error) {
+	costumes := make(map[string]*ActiveCostume)
+	if len(characterIDs) == 0 {
+		return costumes, nil
+	}
+	keys := make([]string, len(characterIDs))
+	for i, id := range characterIDs {
+		keys[i] = valkeyCostumeKeyPrefix + id
+	}
+	values, err := r.client.Do(ctx, r.client.B().Mget().Key(keys...).Build()).ToArray()
+	if err != nil {
+		return nil, fmt.Errorf("read active costumes: %w", err)
+	}
+	if len(values) != len(characterIDs) {
+		return nil, fmt.Errorf("read active costumes: %d values for %d characters", len(values), len(characterIDs))
+	}
+	for i, value := range values {
+		if value.IsNil() {
+			continue
+		}
+		raw, err := value.AsBytes()
+		if err != nil {
+			return nil, fmt.Errorf("read active costume of %q: %w", characterIDs[i], err)
+		}
+		var c ActiveCostume
+		if err := json.Unmarshal(raw, &c); err != nil {
+			return nil, fmt.Errorf("decode active costume of %q: %w", characterIDs[i], err)
+		}
+		costumes[characterIDs[i]] = &c
+	}
+	return costumes, nil
 }
 
 // SaveActiveCostume stores active costume state in Valkey without a time-based expiry.

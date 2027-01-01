@@ -332,4 +332,7 @@ func TestProductionWiring_WornAppearanceOnBoardsAndAdapter(t *testing.T) {
 	if got, err := adapter.GetActiveAppearance(ctx, unworn.ID); err != nil || got != "" {
 		t.Fatalf("GetActiveAppearance(unworn) = %q, %v; want empty", got, err)
 	}
+	if got, err := adapter.GetActiveAppearances(ctx, []string{worn.ID, unworn.ID}); err != nil || len(got) != 1 || got[worn.ID] != "chr_012" {
+		t.Fatalf("GetActiveAppearances = %v, %v; want only chr_012", got, err)
+	}
 }
