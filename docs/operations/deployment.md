@@ -176,14 +176,14 @@ with this line in `crontab -e`. It updates nothing but the packs:
 - **Another style:** write another [published pack](https://github.com/witchcraze/party2re_image/releases)
   instead of `sunflower`. Use one style at a time: the first pack that has an image supplies it,
   so a second style would fill the gaps of the first.
-- **No packs:** remove `PARTY2_ASSET_PACKS`, both mounts and the services `pictures` and `marks`.
-  Every image is then the fallback.
+- **No packs:** remove `PARTY2_ASSET_PACKS`, both mounts, the services `pictures` and `marks` and
+  the two lines `x-pictures` and `x-marks`. Every image is then the fallback.
 - **Registry not reachable:** the running server is not affected, but `docker compose up -d` stops with
   an error. `docker compose up -d --pull missing` uses the packs that are already here.
 - **Without image mounts:** they need Docker Engine 28 and Docker Compose 2.35 or later. Otherwise,
   and without Docker, unpack the zip files of the releases and name their directories in
-  `PARTY2_ASSET_PACKS`. With Docker, mount them by `- ./packs:/packs:ro`. This also serves for
-  your own pack. Stop the server before you change the files, because it reads them only at startup.
+  `PARTY2_ASSET_PACKS`. With Docker, remove the same parts as for no packs, except the variable, and
+  mount the directories by `- ./packs:/packs:ro`. This also serves for your own pack. Stop the server before you change the files, because it reads them only at startup.
 
 The server never downloads a pack. Browsers fetch only the images that changed.
 
