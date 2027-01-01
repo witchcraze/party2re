@@ -21,7 +21,7 @@ cp compose.yaml "$b/"
 docker compose ps -q | xargs docker inspect --format '{{ .Image }}' |
   xargs docker image inspect --format '{{ index .RepoDigests 0 }}' > "$b/images"
 
-trap 'docker compose up -d' EXIT
+trap 'docker compose up -d --pull missing' EXIT # also starts when the registry of the image packs is down
 docker compose stop -t 60 app # ends requests and scheduled work before the stores stop
 docker compose stop -t 300 mariadb valkey
 docker compose run --rm -T --no-deps --entrypoint tar mariadb -C /var/lib/mysql -czf - . > "$b/mariadb.tar.gz"
@@ -58,7 +58,7 @@ where it is written: without it, Compose uses the original volumes.
    ```
 
 2. Use the backup's `compose.yaml`: MariaDB keeps the passwords of its volume. Set each
-   `image` to its line in `images`.
+   `image` to its line in `images`. The image packs have no line there and can stay as they are.
 
 3. Stop the old server. Then save its project name, which you need to return to it, and the account
    changes since the backup, which [you must repeat later](#what-a-restore-cannot-recover). `down`
@@ -100,7 +100,7 @@ where it is written: without it, Compose uses the original volumes.
 
    ```sh
    echo COMPOSE_PROJECT_NAME=party2-restored >> .env
-   docker compose config | grep -x 'name: party2-restored' && docker compose up -d
+   docker compose config | grep -x 'name: party2-restored' && docker compose up -d --pull missing
    ```
 
    If it prints nothing, a shell variable overrides `.env`: run `unset COMPOSE_PROJECT_NAME`,
@@ -113,7 +113,7 @@ and switch the servers. Play since the restore is then lost:
 ```sh
 docker compose -p party2-restored stop
 docker compose -p party2-restored down
-docker compose -p "$(cat original-project)" up -d
+docker compose -p "$(cat original-project)" up -d --pull missing
 ```
 
 ## When not to start the server
