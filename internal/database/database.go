@@ -105,7 +105,7 @@ func ConfigFromEnvironment() (Config, error) {
 // time as UTC: NOW() and a column's default would else be off by the server's time zone.
 func useUTC(cfg *mysql.Config) error {
 	if cfg.Loc != time.UTC {
-		return errors.New("loc in the database settings must be left out: times are kept in UTC")
+		return errors.New("loc in the database settings must be UTC or left out: times are kept in UTC")
 	}
 	for name := range cfg.Params {
 		if strings.EqualFold(name, "time_zone") {
