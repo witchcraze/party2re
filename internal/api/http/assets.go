@@ -22,7 +22,7 @@ func WithAssets(library *assets.Library) Option {
 }
 
 func (h *Handler) handleAssetImage(w http.ResponseWriter, r *http.Request) {
-	img, ok := h.assets.Image(r.PathValue("id"))
+	img, ok := h.assets.Image(r.PathValue("id"), r.URL.Query().Get("pack"))
 	if !ok {
 		http.NotFound(w, r)
 		return
@@ -37,9 +37,14 @@ func (h *Handler) handleAssetImage(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleGetAssetImages lists the version and the display of every image, which
-// a client reads once per visit and revalidates by ETag.
+// a client reads once per visit and revalidates by ETag, with the packs of the
+// hours when the administrator set them.
 func (h *Handler) handleGetAssetImages(w http.ResponseWriter, r *http.Request) {
-	body, err := json.Marshal(map[string]any{"images": h.assets.Listings()})
+	list := map[string]any{"images": h.assets.Listings()}
+	if hours := h.assets.Hours(); len(hours) > 0 {
+		list["hours"] = hours
+	}
+	body, err := json.Marshal(list)
 	if err != nil {
 		writeServerError(w, http.StatusInternalServerError, err)
 		return

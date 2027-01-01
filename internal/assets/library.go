@@ -88,23 +88,31 @@ type Credit struct {
 	Images []string `json:"images"`
 }
 
+// Hour puts a pack before the others on the top page from an hour of the day until the next one's.
+type Hour struct {
+	From int    `json:"from"`
+	Pack string `json:"pack"`
+}
+
 // Library holds an image for every ID in the manifest.
 type Library struct {
 	images   map[string]Image
+	own      map[string]map[string]Image // what each pack has, by the pack's ID
 	listings map[string]Listing
 	packs    []Pack
+	hours    []Hour
 }
 
 // Open checks the packs in dirs, the first with the highest priority, and
 // leaves the IDs none of them has to the fallback of their kind. The packs must
 // not change while the library is in use.
-func Open(dirs []string) (*Library, error) {
+func Open(dirs []string, hours ...Hour) (*Library, error) {
 	list, err := readManifest()
 	if err != nil {
 		return nil, err
 	}
 	shapes := list.shapes()
-	l := &Library{images: make(map[string]Image, len(list.Images))}
+	l := &Library{images: make(map[string]Image, len(list.Images)), own: map[string]map[string]Image{}, hours: hours}
 	for _, dir := range dirs {
 		root, err := os.OpenRoot(dir)
 		if err != nil {
@@ -115,6 +123,11 @@ func Open(dirs []string) (*Library, error) {
 			return nil, fmt.Errorf("asset pack %s: %w", dir, err)
 		}
 		l.add(p, list, func(id string) string { return id })
+	}
+	for _, h := range hours {
+		if l.own[h.Pack] == nil {
+			return nil, fmt.Errorf("hour %d: no asset pack has the ID %s", h.From, h.Pack)
+		}
 	}
 	kinds := map[string]Shape{}
 	for id, img := range list.Images {
@@ -140,17 +153,28 @@ func Open(dirs []string) (*Library, error) {
 	return l, nil
 }
 
-// add gives the listed IDs still without an image the one p has under key.
+// add gives the listed IDs still without an image the one p has under key. A pack
+// with an hour shows all its images then, so all of them are credited.
 func (l *Library) add(p loadedPack, list Manifest, key func(id string) string) {
+	timed := slices.ContainsFunc(l.hours, func(h Hour) bool { return h.Pack == p.ID })
+	own := map[string]Image{}
 	used := map[string][]string{}
 	for _, id := range slices.Sorted(maps.Keys(list.Images)) {
 		img, found := p.images[key(id)]
-		if _, taken := l.images[id]; taken || !found {
+		if !found {
 			continue
 		}
-		l.images[id] = img
+		own[id] = img
+		if _, taken := l.images[id]; !taken {
+			l.images[id] = img
+		} else if !timed {
+			continue
+		}
 		unit := p.Images[key(id)].Unit
 		used[unit] = append(used[unit], id)
+	}
+	if l.own[p.ID] == nil {
+		l.own[p.ID] = own
 	}
 	credits := Pack{ID: p.ID, Name: p.Name, Version: p.Version, Units: []Credit{}, Unknown: p.unknown}
 	for _, unit := range slices.Sorted(maps.Keys(used)) {
@@ -159,11 +183,23 @@ func (l *Library) add(p loadedPack, list Manifest, key func(id string) string) {
 	l.packs = append(l.packs, credits)
 }
 
-// Image finds the image of an ID. An ID the manifest does not list has none.
-func (l *Library) Image(id string) (Image, bool) {
+// Image finds the image of an ID, in the named pack before the others. An empty
+// name keeps the order of priority. An ID the manifest does not list has no image,
+// and neither has a pack that is not in use.
+func (l *Library) Image(id, pack string) (Image, bool) {
+	own, known := l.own[pack]
+	if pack != "" && !known {
+		return Image{}, false
+	}
+	if img, ok := own[id]; ok {
+		return img, true
+	}
 	img, ok := l.images[id]
 	return img, ok
 }
+
+// Hours are the packs of the top page by the hour they start at, empty when one order serves all day.
+func (l *Library) Hours() []Hour { return l.hours }
 
 // Listings lists every image by its ID.
 func (l *Library) Listings() map[string]Listing { return l.listings }

@@ -27,7 +27,7 @@ func TestFacilityLooks(t *testing.T) {
 			t.Errorf("%s: a named character %t, its picture %q", id, named, look.npc)
 		}
 		for _, icon := range []string{look.background, look.npc} {
-			if _, listed := library.Image(icon); icon != "" && !listed {
+			if _, listed := library.Image(icon, ""); icon != "" && !listed {
 				t.Errorf("%s shows %s, which the list lacks", id, icon)
 			}
 		}

@@ -152,3 +152,51 @@ func TestAssetImageList(t *testing.T) {
 		t.Errorf("unchanged list: %d", again.Code)
 	}
 }
+
+// The top page changes with the hour, and an image of a named pack never comes from another one's cached address.
+func TestAssetHours(t *testing.T) {
+	day := writePack(t, t.TempDir(), map[string]string{"chr_012": "white"})
+	night := writePack(t, t.TempDir(), map[string]string{"chr_012": "black"})
+	body, err := os.ReadFile(filepath.Join(night, "pack.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(night, "pack.json"), []byte(strings.Replace(string(body), `"id":"test"`, `"id":"night"`, 1)), 0600); err != nil {
+		t.Fatal(err)
+	}
+	get := func(path string, hours ...assets.Hour) *httptest.ResponseRecorder {
+		t.Helper()
+		library, err := assets.Open([]string{day, night}, hours...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rec := httptest.NewRecorder()
+		newTestHandler(t, &stubPlayerService{}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{},
+			apihttp.WithAssets(library)).Router().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		return rec
+	}
+	version := func(pack string) string {
+		return strings.Trim(get("/assets/images/chr_012?pack="+pack).Header().Get("ETag"), `"`)[:12]
+	}
+	for query, want := range map[string]struct{ fill, cache string }{
+		"":                                  {"white", "no-cache"},
+		"?pack=test":                        {"white", "no-cache"},
+		"?pack=night":                       {"black", "no-cache"},
+		"?pack=night&v=" + version("night"): {"black", "public, max-age=31536000, immutable"},
+		"?pack=night&v=" + version("test"):  {"black", "no-cache"},
+	} {
+		if rec := get("/assets/images/chr_012" + query); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), want.fill) || rec.Header().Get("Cache-Control") != want.cache {
+			t.Errorf("%q: %d %q %s, want %+v", query, rec.Code, rec.Header().Get("Cache-Control"), rec.Body, want)
+		}
+	}
+	if rec := get("/assets/images/chr_012?pack=dawn"); rec.Code != http.StatusNotFound || strings.Contains(rec.Body.String(), "night") {
+		t.Errorf("a pack not in use: %d %s, want 404 without the others' names", rec.Code, rec.Body)
+	}
+	const list = "/api/v1/asset-images"
+	if body := get(list).Body.String(); strings.Contains(body, "hours") {
+		t.Errorf("without hours the list names some")
+	}
+	if body := get(list, assets.Hour{From: 19, Pack: "night"}).Body.String(); !strings.Contains(body, `"hours":[{"from":19,"pack":"night"}]`) {
+		t.Errorf("the list does not name the hours")
+	}
+}

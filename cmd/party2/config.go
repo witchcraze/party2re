@@ -8,12 +8,14 @@ import (
 	"math"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 	"unicode"
 
 	"github.com/witchcraze/party2re/internal/api/http"
+	"github.com/witchcraze/party2re/internal/assets"
 	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/database"
@@ -70,6 +72,8 @@ type Config struct {
 	RescuePenalty time.Duration
 	// AssetPacks are the directories of image packs, the first with the highest priority.
 	AssetPacks []string
+	// PackHours are the packs the top page shows first by the hour, in the order of the hours.
+	PackHours []assets.Hour
 	// InactivityRetention is the legacy $auto_delete_day; zero disables inactivity deletion.
 	InactivityRetention time.Duration
 }
@@ -120,6 +124,11 @@ func ConfigFromEnv() (Config, error) {
 	inactivityRetention, err := parseInactivityRetention(os.Getenv("PARTY2_INACTIVITY_DELETE_ENABLED"), os.Getenv("PARTY2_INACTIVITY_RETENTION_DAYS"))
 	if err != nil {
 		return Config{}, err
+	}
+
+	packHours, err := parsePackHours(os.Getenv("PARTY2_PACK_HOURS"))
+	if err != nil {
+		return Config{}, fmt.Errorf("invalid PARTY2_PACK_HOURS: %w", err)
 	}
 
 	return Config{
@@ -177,6 +186,7 @@ func ConfigFromEnv() (Config, error) {
 		RescuePenalty:       rescuePenalty,
 		InactivityRetention: inactivityRetention,
 		AssetPacks:          parseAssetPacks(os.Getenv("PARTY2_ASSET_PACKS")),
+		PackHours:           packHours,
 	}, nil
 }
 
@@ -190,6 +200,28 @@ func parseAssetPacks(raw string) []string {
 		dirs[i] = strings.TrimSpace(dir)
 	}
 	return dirs
+}
+
+// parsePackHours reads pairs such as 4:dewdrop,16:lantern and sorts them by the hour.
+func parsePackHours(raw string) ([]assets.Hour, error) {
+	if strings.TrimSpace(raw) == "" {
+		return nil, nil
+	}
+	var hours []assets.Hour
+	for pair := range strings.SplitSeq(raw, ",") {
+		from, pack, _ := strings.Cut(pair, ":")
+		hour, err := strconv.Atoi(strings.TrimSpace(from))
+		pack = strings.TrimSpace(pack)
+		if err != nil || hour < 0 || hour > 23 || pack == "" {
+			return nil, fmt.Errorf("expected an hour from 0 to 23, a colon and a pack ID, got %s", pair)
+		}
+		if slices.ContainsFunc(hours, func(h assets.Hour) bool { return h.From == hour }) {
+			return nil, fmt.Errorf("hour %d is given twice", hour)
+		}
+		hours = append(hours, assets.Hour{From: hour, Pack: pack})
+	}
+	slices.SortFunc(hours, func(a, b assets.Hour) int { return a.From - b.From })
+	return hours, nil
 }
 
 // parsePublicBaseURL returns the URL without a trailing slash; empty disables share pages.
