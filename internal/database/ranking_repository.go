@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"strings"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -15,7 +16,11 @@ import (
 // ActiveCostumeReader reads a character's currently worn appearance (costume or wish).
 type ActiveCostumeReader interface {
 	GetActiveCostume(ctx context.Context, characterID string) (*costume.ActiveCostume, error)
+	GetActiveCostumes(ctx context.Context, characterIDs []string) (map[string]*costume.ActiveCostume, error)
 }
+
+// costumeReadLimit bounds one costume read, since the player list has no limit.
+const costumeReadLimit = 500
 
 type RankingRepository struct {
 	db       *sql.DB
@@ -42,6 +47,23 @@ func (r *RankingRepository) readWornAppearance(ctx context.Context, characterID 
 		return "", err
 	}
 	return strings.TrimSpace(active.Icon), nil
+}
+
+// readWornAppearances reads the appearances of a whole list; whoever wears none is not in the map.
+func (r *RankingRepository) readWornAppearances(ctx context.Context, characterIDs []string) (map[string]string, error) {
+	icons := make(map[string]string)
+	for ids := range slices.Chunk(characterIDs, costumeReadLimit) {
+		costumes, err := r.costumes.GetActiveCostumes(ctx, ids)
+		if err != nil {
+			return nil, err
+		}
+		for id, active := range costumes {
+			if icon := strings.TrimSpace(active.Icon); icon != "" {
+				icons[id] = icon
+			}
+		}
+	}
+	return icons, nil
 }
 
 func (r *RankingRepository) resolveAppearance(ctx context.Context, characterID, jobID, gender string) (string, error) {
@@ -119,13 +141,17 @@ func (r *RankingRepository) queryBoard(ctx context.Context, limit int, score, ex
 		return nil, err
 	}
 	_ = rows.Close()
+	ids := make([]string, len(entries))
+	for i, e := range entries {
+		ids[i] = e.CharacterID
+	}
+	worn, err := r.readWornAppearances(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
 	for i := range entries {
-		worn, err := r.readWornAppearance(ctx, entries[i].CharacterID)
-		if err != nil {
-			return nil, err
-		}
-		if worn != "" {
-			entries[i].Icon = worn
+		if icon, ok := worn[entries[i].CharacterID]; ok {
+			entries[i].Icon = icon
 		}
 	}
 	return entries, nil

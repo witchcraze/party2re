@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -20,6 +21,48 @@ type failingCostumeReader struct {
 
 func (f failingCostumeReader) GetActiveCostume(context.Context, string) (*costume.ActiveCostume, error) {
 	return nil, f.err
+}
+
+func (f failingCostumeReader) GetActiveCostumes(context.Context, []string) (map[string]*costume.ActiveCostume, error) {
+	return nil, f.err
+}
+
+// countingCostumeReader records how many characters each read asks for.
+type countingCostumeReader struct {
+	ActiveCostumeReader
+	reads []int
+}
+
+func (c *countingCostumeReader) GetActiveCostume(ctx context.Context, characterID string) (*costume.ActiveCostume, error) {
+	c.reads = append(c.reads, 1)
+	return c.ActiveCostumeReader.GetActiveCostume(ctx, characterID)
+}
+
+func (c *countingCostumeReader) GetActiveCostumes(ctx context.Context, characterIDs []string) (map[string]*costume.ActiveCostume, error) {
+	c.reads = append(c.reads, len(characterIDs))
+	return c.ActiveCostumeReader.GetActiveCostumes(ctx, characterIDs)
+}
+
+// The player list has no limit, so its costumes are read in bounded parts that lose nobody.
+func TestReadWornAppearancesInParts(t *testing.T) {
+	costumes := costume.NewMemoryCostumeRepository()
+	reader := &countingCostumeReader{ActiveCostumeReader: costumes}
+	ids := make([]string, 2*costumeReadLimit+1)
+	for i := range ids {
+		ids[i] = fmt.Sprint("c", i)
+		if err := costumes.SaveActiveCostume(t.Context(), costume.ActiveCostume{CharacterID: ids[i], Icon: "look-" + ids[i]}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	worn, err := (&RankingRepository{costumes: reader}).readWornAppearances(t.Context(), ids)
+	if err != nil || len(worn) != len(ids) || !slices.Equal(reader.reads, []int{costumeReadLimit, costumeReadLimit, 1}) {
+		t.Fatalf("%d appearances in reads of %v, %v", len(worn), reader.reads, err)
+	}
+	for _, id := range ids {
+		if worn[id] != "look-"+id {
+			t.Fatalf("%s wears %q", id, worn[id])
+		}
+	}
 }
 
 func TestRankingRepository_WornAndUnwornAppearances(t *testing.T) {
@@ -39,7 +82,8 @@ func TestRankingRepository_WornAndUnwornAppearances(t *testing.T) {
 
 	ctx := context.Background()
 	costumeRepo := costume.NewValkeyCostumeRepository(client)
-	rankingRepo, err := NewRankingRepository(db, costumeRepo)
+	reader := &countingCostumeReader{ActiveCostumeReader: costumeRepo}
+	rankingRepo, err := NewRankingRepository(db, reader)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,6 +151,9 @@ func TestRankingRepository_WornAndUnwornAppearances(t *testing.T) {
 	}
 	if listIcons[worn.ID] != "chr_012" || listIcons[unworn.ID] != "job_2_f" {
 		t.Fatalf("player list icons = worn:%q unworn:%q, want chr_012 / job_2_f", listIcons[worn.ID], listIcons[unworn.ID])
+	}
+	if !slices.Equal(reader.reads, []int{2, 2}) {
+		t.Fatalf("costume reads = %v, want one for the board and one for the player list", reader.reads)
 	}
 
 	// 3. Hall of Fame (RecordLegend)
