@@ -13,6 +13,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/theme"
 )
 
 // WithPlayerContext configures the existing observation query service.
@@ -39,6 +40,8 @@ type PlayerContextResponse struct {
 	Scene            SceneSnapshot           `json:"scene"`
 	OngoingActions   []OngoingActionSnapshot `json:"ongoing_actions"`
 	AvailableActions []ContextAction         `json:"available_actions"`
+	// Theme draws the observer's own screen; it is left out while the administrator's order does.
+	Theme string `json:"theme,omitempty"`
 }
 
 type CharacterSnapshot struct {
@@ -165,6 +168,11 @@ func (h *Handler) playerContextResponse(ctx context.Context, result playercontex
 		return PlayerContextResponse{}, err
 	}
 	response.Character.Held, response.Character.Attack, response.Character.Defense, response.Character.Agility = header.Held, header.Attack, header.Defense, header.Agility
+	if worn, err := h.themes.Current(ctx, c.ID); err != nil {
+		return PlayerContextResponse{}, err
+	} else if worn != theme.Default {
+		response.Theme = worn
+	}
 	if s.Sleeping {
 		// Include pending wake recovery even after the duration lock expires;
 		// waking remains an explicit command.

@@ -45,7 +45,8 @@ type Unit struct {
 	Record string `json:"record"`
 }
 
-var identifier = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]*$`)
+// players.theme holds a pack's ID, so this length is the column's.
+var identifier = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]{0,254}$`)
 
 func blank(s string) bool { return strings.TrimSpace(s) == "" }
 

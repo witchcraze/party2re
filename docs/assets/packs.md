@@ -11,8 +11,10 @@ The server looks up each [asset ID](../architecture.md#content)
 in the administrator's pack order. The first match wins. The standard pack has
 no special priority and can be omitted. With no match, including when no pack
 is installed, use the project's [fallback](../../internal/assets/fallback/) for that kind. An unknown ID is never
-served. Only the server chooses the pack, and players share the same selection.
-The administrator can give the top page [other packs by the hour](../operations/deployment.md#image-packs).
+served. The administrator chooses the packs in use, and can give the top page
+[another one by the hour](../operations/deployment.md#image-packs). A player can choose which of
+them comes first on their own screen, with `＠けしき` at home. A pack is offered there once it has
+`bg_park`, the square where play begins. What it lacks comes from the administrator's order.
 Pack contents never affect game rules, eligibility or random draws.
 
 ## Reading the manifest
@@ -96,7 +98,7 @@ with your own before publishing.
 
 All fields shown are required. Use unique keys and no extra fields except
 `license_text`. Pack, unit and image IDs start with an ASCII letter or digit
-and may also contain underscores and hyphens. Choose a stable pack ID and
+and may also contain underscores and hyphens, up to 255 characters. Choose a stable pack ID and
 a new nonempty version string per release. The integer format versions of
 manifest and pack change independently for incompatible revisions.
 

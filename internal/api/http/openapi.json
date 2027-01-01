@@ -3759,6 +3759,50 @@
             "if": {
               "properties": {
                 "action": {
+                  "const": "home_theme",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "params": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "theme": {
+                      "description": "ID of a theme the scene lists. It changes only the chooser's own screen.",
+                      "type": "string",
+                      "x-source": [
+                        {
+                          "label": [
+                            "name"
+                          ],
+                          "list": "/scene/data/themes",
+                          "value": "id"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "theme"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "params"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
                   "const": "home_image_update",
                   "type": "string"
                 }
@@ -13206,6 +13250,27 @@
             "if": {
               "properties": {
                 "action": {
+                  "const": "home_theme"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/HomeTheme"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
                   "const": "home_image_update"
                 }
               },
@@ -17874,6 +17939,13 @@
           "parent": {
             "const": "town"
           },
+          "themes": {
+            "description": "The themes home_theme takes, offered only in the owner's home; empty otherwise and while there is nothing to choose.",
+            "items": {
+              "$ref": "#/components/schemas/HomeTheme"
+            },
+            "type": "array"
+          },
           "view": {
             "$ref": "#/components/schemas/HomeView"
           }
@@ -17882,7 +17954,8 @@
           "parent",
           "view",
           "destinations",
-          "color_samples"
+          "color_samples",
+          "themes"
         ],
         "type": "object"
       },
@@ -17950,6 +18023,23 @@
           "home_character_id",
           "character_name",
           "message"
+        ],
+        "type": "object"
+      },
+      "HomeTheme": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "ID of a pack from getAssetPacks, `@default` for the operator's order, or `@hours` for the packs of the top page by the hour.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
         ],
         "type": "object"
       },
@@ -20015,6 +20105,10 @@
           },
           "scene": {
             "$ref": "#/components/schemas/SceneSnapshot"
+          },
+          "theme": {
+            "description": "The theme that draws the observer's own screen: the `pack` to ask images and their list with, or `@hours` for the pack of the hour as on the top page. Absent while the operator's order does. Nobody else sees it.",
+            "type": "string"
           }
         },
         "required": [
@@ -27458,6 +27552,16 @@
       "get": {
         "description": "What a client needs to load images from `/assets/images/{id}` once and to reserve their space. It changes only when the server restarts with other packs.",
         "operationId": "getAssetImages",
+        "parameters": [
+          {
+            "description": "ID of a pack from getAssetPacks to look in first, as in an image's address. Without it the list follows the operator's order.",
+            "in": "query",
+            "name": "pack",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -27494,6 +27598,10 @@
               }
             }
           },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "No pack in use has this ID"
+          },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
           },
@@ -27514,7 +27622,7 @@
     },
     "/api/v1/asset-packs": {
       "get": {
-        "description": "How the images in use were made and under which licenses, by pack in the order of priority. The last pack holds the fallbacks. Images that an earlier pack replaces are left out, except in a pack that the top page shows at some hour.",
+        "description": "How the images in use were made and under which licenses, by pack in the order of priority. The last pack holds the fallbacks. Images that an earlier pack replaces are left out, except in a pack that can come first, as a theme or at its hour on the top page.",
         "operationId": "getAssetPacks",
         "responses": {
           "200": {

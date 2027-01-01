@@ -21,6 +21,7 @@ import (
 	"github.com/witchcraze/party2re/internal/ratelimit"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil/contexttest"
+	"github.com/witchcraze/party2re/internal/theme"
 )
 
 // gatewayStubs supplies every service the Gateway requires, by Handler field.
@@ -62,6 +63,7 @@ func gatewayStubs() map[string]apihttp.Option {
 		"homes":          apihttp.WithHome(idleHomes{}),
 		"customSkills":   apihttp.WithCustomSkill(struct{ apihttp.CustomSkillService }{}),
 		"homeImages":     apihttp.WithHomeImage(struct{ apihttp.HomeImageService }{}),
+		"themes":         apihttp.WithThemes(theme.NewService(nil, false, nil)),
 		"eventplaza":     apihttp.WithEventPlaza(struct{ apihttp.EventPlazaService }{}),
 		"secretshop":     apihttp.WithSecretShop(struct{ apihttp.SecretShopService }{}),
 		"tavern":         apihttp.WithTavern(struct{ apihttp.TavernService }{}),

@@ -17,6 +17,7 @@ import (
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/testutil/contexttest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
+	"github.com/witchcraze/party2re/internal/theme"
 )
 
 // activityTx stands in for the root transaction: a commit records the pending save.
@@ -114,7 +115,7 @@ func TestActionGatewayReportsUnrecordedSaveAsUnknown(t *testing.T) {
 func TestInvalidProfileInputRecordsNoSave(t *testing.T) {
 	for _, executionErr := range []error{character.ErrUnknownBioField, character.ErrBioValueTooLong, character.ErrBioValueInvalid} {
 		f, activity := newGatewayFixture(t), &activityTx{}
-		h := &Handler{logger: logging.Nop(), players: f, characters: f, homes: f, jobs: idleJobs{}, placeLog: idlePlaceLog{}, placeMembers: idlePlaceMembers{}, appearances: unadorned{}, statusHeader: plainStatusHeader{}, playerContext: contexttest.NewService(f, timertest.NewMemoryService(), StandingIn("town"))}
+		h := &Handler{logger: logging.Nop(), players: f, characters: f, homes: f, jobs: idleJobs{}, placeLog: idlePlaceLog{}, placeMembers: idlePlaceMembers{}, appearances: unadorned{}, statusHeader: plainStatusHeader{}, themes: theme.NewService(nil, false, nil), playerContext: contexttest.NewService(f, timertest.NewMemoryService(), StandingIn("town"))}
 		activity.option(t)(h)
 		status, detail := homeProfileRejection(executionErr)
 		w := httptest.NewRecorder()

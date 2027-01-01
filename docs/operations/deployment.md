@@ -174,11 +174,12 @@ with this line in `crontab -e`. It updates nothing but the packs:
 - **Keep or go back to a version:** write its number instead of `latest` in the first lines of the
   example. A numbered version never changes.
 - **Another style:** write another [published pack](https://github.com/witchcraze/party2re_image/releases)
-  instead of `sunflower`. Use one style at a time: the first pack that has an image supplies it,
-  so a second style would fill the gaps of the first.
-- **A top page that changes with the time of day:** mount more styles in the same way, each with its
-  two lines and its service, add them to the end of `PARTY2_ASSET_PACKS`, and name their hours. Only
-  the top page changes, by each player's own clock. For example, with `lantern` from 16:00 to 4:00:
+  instead of `sunflower`.
+- **Several styles to choose from:** mount more styles in the same way, each with its two lines and
+  its service, and add them to the end of `PARTY2_ASSET_PACKS`. The first one stays what everybody
+  sees. Each player can choose another for their own screen, with `＠けしき` at home.
+- **A top page that changes with the time of day:** with several styles in use, name their hours.
+  Each player's own clock counts. For example, with `lantern` from 16:00 to 4:00:
 
   ```yaml
   PARTY2_ASSET_PACKS: /packs/pictures,/packs/marks,/packs/evening

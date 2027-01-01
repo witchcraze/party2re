@@ -1,7 +1,7 @@
 import { further } from "./command";
 import { byId, element } from "./dom";
 import { type EnglishKey, type Language, type MessageKey, t, translate } from "./i18n";
-import { listedImages, setBackdrop } from "./images";
+import { look, setBackdrop, wear } from "./images";
 import { initLog, renderLog, resetLog } from "./log";
 import { box, firstChoice, leaving, mayEnter, pressWho, reading, renderBox, submitBox, write } from "./play/box";
 import { readPage } from "./play/controls";
@@ -18,7 +18,7 @@ export { openMenu } from "./play/names";
 
 let tick: ReturnType<typeof setInterval> | undefined;
 let unfocused: HTMLElement | undefined; // the button that lost the focus to a running request
-let drawn: { context: Context; language: Language; offer: Action | undefined; images: ReturnType<typeof listedImages> } | undefined;
+let drawn: { context: Context; language: Language; offer: Action | undefined; look: string } | undefined;
 let shownPlace: string | undefined; // the place whose commands are drawn; another one starts over
 let told: { outcome: Outcome | undefined; language: Language } | undefined; // the result last drawn
 
@@ -71,6 +71,7 @@ export function closePlay(): void {
   play.epoch++;
   clearTimeout(play.poll);
   clearInterval(tick);
+  wear(undefined); // the top page is drawn by the hour again
   play.characterId = play.context = drawn = play.offered = play.outcome = undefined;
   play.busy = play.refreshing = play.held = play.missed = play.ended = false;
   play.awaiting = undefined;
@@ -250,7 +251,7 @@ function renderScene(scene: Context["scene"]): void {
   }
   const extra = offeredActionOf(play.outcome);
   // The same offers keep their controls, so a rejection or a refresh loses nothing the player typed.
-  const offers = JSON.stringify([play.language, Boolean(listedImages()), place, scene.data, play.context!.character.held, play.context!.available_actions, extra]);
+  const offers = JSON.stringify([play.language, look(), place, scene.data, play.context!.character.held, play.context!.available_actions, extra]);
   if (offers !== play.offered) {
     play.offered = offers;
     const next = extra ? [...play.context!.available_actions, extra] : play.context!.available_actions;
@@ -322,8 +323,8 @@ export function renderPlay(current: Language): void {
   byId("logout").hidden = !mayLeave(play.context.scene);
   const offer = offeredActionOf(play.outcome);
   // Rebuilding only for a new observation keeps typed input across unrelated renders.
-  if (drawn?.context !== play.context || drawn.language !== play.language || drawn.offer !== offer || drawn.images !== listedImages()) {
-    drawn = { context: play.context, language: play.language, offer, images: listedImages() };
+  if (drawn?.context !== play.context || drawn.language !== play.language || drawn.offer !== offer || drawn.look !== look()) {
+    drawn = { context: play.context, language: play.language, offer, look: look() };
     renderStatus(play.context.character, play.context.scene);
     renderScene(play.context.scene);
   }

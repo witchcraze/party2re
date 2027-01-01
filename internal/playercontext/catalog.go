@@ -172,6 +172,8 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 	},
 	// Own-home living actions (home.cgi:73-105); the Home scene admits them only in the actor's own home.
 	{ID: "home_color", LegacyVerb: "からー", Label: "からー", Category: "home", OperationID: "executeCharacterAction", RequiredParams: []string{"color"}, RequiredGates: GateSleepCheck | GateLocationCheck},
+	// Not in the original: it changes only how the player's own screen is drawn, so nobody is told and nothing waits.
+	{ID: "home_theme", LegacyVerb: "けしき", WaitExempt: WaitPrivate, Label: "けしき", Category: "home", OperationID: "executeCharacterAction", RequiredParams: []string{"theme"}, RequiredGates: GateSleepCheck | GateLocationCheck},
 	{ID: "home_item_use", LegacyVerb: "つかう", Label: "つかう", Category: "home", OperationID: "executeCharacterAction", RequiredParams: []string{"instance_id"}, RequiredGates: GateSleepCheck | GateLocationCheck},
 	{ID: "home_phrase_teach", LegacyVerb: "ことばをおしえる", Label: "ことばをおしえる", Category: "home", OperationID: "executeCharacterAction", RequiredParams: []string{"phrase"}, RequiredGates: GateSleepCheck | GateLocationCheck},
 	{ID: "home_phrase_forget", LegacyVerb: "ことばをわすれさせる", Label: "ことばをわすれさせる", Category: "home", OperationID: "executeCharacterAction", RequiredParams: []string{"phrase_id"}, RequiredGates: GateSleepCheck | GateLocationCheck},

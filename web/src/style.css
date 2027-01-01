@@ -51,6 +51,7 @@
     --form-width: 24rem;
     --command-width: 10rem;
     --card-width: 13rem;
+    --theme: 7.5rem; /* the least width of a theme to choose */
     --person: 2.5rem; /* the sizes of images, wider from 64rem */
     --medium: 3.75rem;
     --large: 5rem;
@@ -1101,6 +1102,40 @@
     flex-wrap: wrap;
     gap: var(--s2);
     max-width: 100%;
+  }
+
+  /* Themes are chosen by their looks; as many as there are wrap, and only the list scrolls. */
+  .commands fieldset:has(> .theme) {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--theme), 1fr));
+    width: 100%;
+  }
+
+  .theme {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+    padding: var(--s1);
+    overflow-wrap: anywhere;
+  }
+
+  .sample {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: end;
+    width: 100%;
+    height: calc(1.75 * var(--person));
+  }
+
+  /* Color alone does not tell the chosen one. */
+  .theme[aria-pressed="true"]::after {
+    content: "✓" / "";
+    position: absolute;
+    inset: var(--s1) var(--s1) auto auto;
+    padding-inline: var(--s1);
+    background: var(--ground);
   }
 
   /* The play screen fills the visible height; its log and commands scroll inside it. */

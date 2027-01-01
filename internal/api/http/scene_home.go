@@ -14,6 +14,8 @@ type HomeSceneData struct {
 	Destinations []SceneDestination `json:"destinations"`
 	// ColorSamples are the ＠からー sample palette, offered in the owner's home.
 	ColorSamples []HomeColorSample `json:"color_samples"`
+	// Themes are the choices of ＠けしき, offered in the owner's home.
+	Themes []HomeTheme `json:"themes"`
 }
 
 type HomeColorSample struct {
@@ -49,10 +51,11 @@ func (h *Handler) homeSceneData(ctx context.Context, r playercontext.Result) (an
 	if err != nil {
 		return nil, err
 	}
-	data := HomeSceneData{Parent: "town", View: view, Destinations: []SceneDestination{}, ColorSamples: []HomeColorSample{}}
+	data := HomeSceneData{Parent: "town", View: view, Destinations: []SceneDestination{}, ColorSamples: []HomeColorSample{}, Themes: []HomeTheme{}}
 	destinations := homeRecordScenes
 	if view.IsOwner {
 		data.ColorSamples = homeColorSamples
+		data.Themes = homeThemes(h.themes.Choices())
 		destinations = append(slices.Clone(homeRecordScenes), "home_inbox", "home_outbox", "home_notices", "home_custom_skill")
 		ok, err := h.enterable(ctx, r, "home_image")
 		if err != nil {
@@ -116,9 +119,13 @@ var (
 	homeFacility = facility{title: "自宅",
 		read: (*Handler).homeSceneData, npc: &npcProfile{talk: homeTalk}, placeLog: true,
 		present: func(_ *Handler, _ context.Context, _ playercontext.Result, data any) scenePresentation {
-			view := data.(HomeSceneData).View
+			home := data.(HomeSceneData)
+			view := home.View
 			title := view.Owner.Name + "の家"
 			p := scenePresentation{title: &title, background: view.Home.BgImg}
+			if len(home.Themes) == 0 {
+				p.hide = append(p.hide, "home_theme")
+			}
 			for _, pet := range view.ResidentPets {
 				p.members = append(p.members, PlaceMember{Kind: "npc", Name: pet.DisplayName(), Color: npcColor, Icon: pet.Appearance()})
 			}

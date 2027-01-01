@@ -1,5 +1,5 @@
 import { api, call, type Failure, outcomeUnknown } from "../api/client";
-import { readImages } from "../images";
+import { readImages, wear } from "../images";
 import type { Outcome } from "../scenes/run";
 import { tokenIssued } from "../tokens";
 import { box, renderBox, submitBox, write } from "./box";
@@ -9,6 +9,7 @@ import { type Context, forms, left, type Notice, play, type Schemas, waitOf } fr
 export function accept(next: Context): void {
   const unfinished = play.context ? left(waitOf(play.context)) : 0;
   play.context = next;
+  wear(next.theme);
   play.receivedAt = Date.now();
   if (!unfinished || waitOf(next) > unfinished + 1) play.waitFull = waitOf(next); // a refresh during a wait keeps its gauge
   play.refreshAt = play.receivedAt + play.refreshEvery * 1000;

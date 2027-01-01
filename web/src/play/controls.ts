@@ -1,6 +1,6 @@
 import { element, fill, named } from "../dom";
 import { type MessageKey, t } from "../i18n";
-import { listedImages, marks } from "../images";
+import { look, marks } from "../images";
 import { type Entry, type SceneView, viewOf } from "../scenes";
 import { byKind } from "../scenes/moves";
 import { nameOver } from "../scenes/records";
@@ -115,7 +115,7 @@ export function previousPage(scene: Context["scene"]): HTMLElement | undefined {
 
 /** The control drawn earlier, with what the player filled in, unless what it is drawn from changed. */
 export function keep(key: string, from: unknown, build: (old?: HTMLElement) => HTMLElement | undefined): HTMLElement | undefined {
-  const text = JSON.stringify([play.language, Boolean(listedImages()), from]);
+  const text = JSON.stringify([play.language, look(), from]);
   const old = forms.get(key);
   if (old?.from === text) return old.node;
   const node = build(old?.node);

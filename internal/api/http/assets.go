@@ -40,7 +40,12 @@ func (h *Handler) handleAssetImage(w http.ResponseWriter, r *http.Request) {
 // a client reads once per visit and revalidates by ETag, with the packs of the
 // hours when the administrator set them.
 func (h *Handler) handleGetAssetImages(w http.ResponseWriter, r *http.Request) {
-	list := map[string]any{"images": h.assets.Listings()}
+	images, known := h.assets.Listings(r.URL.Query().Get("pack"))
+	if !known {
+		writeAppError(w, http.StatusNotFound, "ASSET_PACK_UNKNOWN", "No image pack in use has this ID.")
+		return
+	}
+	list := map[string]any{"images": images}
 	if hours := h.assets.Hours(); len(hours) > 0 {
 		list["hours"] = hours
 	}

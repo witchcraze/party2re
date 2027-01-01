@@ -29,6 +29,7 @@ import (
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/ranking"
 	"github.com/witchcraze/party2re/internal/scheduling"
+	"github.com/witchcraze/party2re/internal/theme"
 	"github.com/witchcraze/party2re/web"
 )
 
@@ -278,6 +279,7 @@ func newHTTPHandler(
 		http.WithHome(soc.home),
 		http.WithCustomSkill(cmbt.customSkill),
 		http.WithHomeImage(core.charService),
+		http.WithThemes(newThemes(library, core.playerRepo)),
 		http.WithEventPlaza(misc.eventplaza),
 		http.WithSecretShop(misc.secretshop),
 		http.WithTavern(misc.tavern),
@@ -307,6 +309,14 @@ func newHTTPHandler(
 	)
 
 	return http.NewHandler(players, core.charService, cmbt.adv, econ.shop, opts...)
+}
+
+func newThemes(library *assets.Library, store theme.Store) *theme.Service {
+	var packs []theme.Choice
+	for _, p := range library.Themes() {
+		packs = append(packs, theme.Choice{ID: p.ID, Name: p.Name})
+	}
+	return theme.NewService(packs, len(library.Hours()) > 0, store)
 }
 
 type monsterTamerAdapter struct {

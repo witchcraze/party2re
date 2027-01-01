@@ -211,6 +211,24 @@ func (r *PlayerRepository) UpdateLastLogin(ctx context.Context, id string, ip st
 	return err
 }
 
+// Theme is the theme the character's player chose, empty before any choice.
+func (r *PlayerRepository) Theme(ctx context.Context, characterID string) (string, error) {
+	var theme string
+	err := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx,
+		`SELECT p.theme FROM players p JOIN characters c ON c.player_id = p.id WHERE c.id = ?`, characterID).Scan(&theme)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrPlayerNotFound
+	}
+	return theme, err
+}
+
+// SetTheme keeps updated_at, which tells the administrator of the last login.
+func (r *PlayerRepository) SetTheme(ctx context.Context, characterID, theme string) error {
+	_, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx,
+		`UPDATE players SET theme = ?, updated_at = updated_at WHERE id = (SELECT player_id FROM characters WHERE id = ?)`, theme, characterID)
+	return err
+}
+
 func (r *PlayerRepository) Delete(ctx context.Context, id string) error {
 	if coreplayer.IsReservedPlayerID(id) {
 		return nil

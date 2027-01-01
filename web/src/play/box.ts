@@ -43,10 +43,10 @@ export function submitBox(): void {
   else if (read.kind === "form" || (read.kind === "pick" && read.picks.length)) firstChoice()?.focus();
 }
 
-/** Commands that only move or look need no second press; the rest are written into the box and sent from there. */
+/** Commands that only move or look, or change only the look, need no second press; the rest are written into the box and sent from there. */
 const atOnce = (action: Action) =>
   ["navigation", "npc"].includes(action.category) ||
-  ["alchemy_recipes", "casino_room_spectate", "home_letter_read", "home_notice_ack", "home_wake", "oracle_blackmarket", "player_inspect", "presence_refresh", "run_spectate", "shop_secretshop"].includes(action.action);
+  ["alchemy_recipes", "casino_room_spectate", "home_letter_read", "home_notice_ack", "home_theme", "home_wake", "oracle_blackmarket", "player_inspect", "presence_refresh", "run_spectate", "shop_secretshop"].includes(action.action);
 
 /** Commands that throw away something the player cannot get back alone. */
 export const isGrave = (action: Action | undefined) =>
