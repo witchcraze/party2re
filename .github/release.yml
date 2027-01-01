@@ -1,16 +1,15 @@
-# .github/release.yml
-
+# The list that `gh release create --generate-notes` adds, sorted by the labels of the pull requests.
 changelog:
   categories:
-    - title: Enhancement 🎉
+    - title: 新しくできること
       labels:
-        - enhancement
-    - title: Bug Fix 🐛
+        - feature
+    - title: 見た目と使いやすさ
+      labels:
+        - UIUX
+    - title: 直したこと
       labels:
         - bug
-    - title: Migration 🏠
-      labels:
-        - migration
-    - title: Other Changes
+    - title: そのほか
       labels:
         - "*"

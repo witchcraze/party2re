@@ -18,6 +18,7 @@ Rules for everyone who changes this repository, agents and people alike. The tes
 - One Issue is one goal that can be reviewed by itself. A PR may close several related ones: say why, and write `Closes #<number>` for each.
 - `status/needs-spec` waits for a decision. Express order and grouping with GitHub's blocked-by and sub-issue links.
 - When a change makes an open Issue misleading, correct its body.
+- Give a PR the type label of its Issue (`feature`, `bug`, `UIUX` ...): the release notes are sorted by it.
 - Branch from an up-to-date `main` as `<type>/<issue>-<short-name>`. PRs are squash-merged under a Conventional Commits title, and the branch is deleted.
 - Before opening a PR, check every acceptance criterion of each Issue it closes. Report only what you ran, and say what you did not check.
 - A maintainer approves every merge, after CI has passed on the PR's last commit. Point out changes to authorization, secrets, input checks, rate limits or logging of personal data.
