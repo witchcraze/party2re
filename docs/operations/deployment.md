@@ -370,6 +370,7 @@ To learn of a failure before the players tell you, let a monitor of your choice 
 | Answer | Meaning |
 | :--- | :--- |
 | `200` | The server and both stores work, and Valkey accepts writes. |
+| `429` | Not a failure: too many requests came from the address that the monitor shares. |
 | `500` | A store fails. See [Troubleshooting](#troubleshooting). |
 | `503` | Maintenance is on. |
 | Another or none | nginx, the network or the server itself fails. |
