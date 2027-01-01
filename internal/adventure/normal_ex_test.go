@@ -123,8 +123,8 @@ func TestEXEntryGatesPreserveStateAndDraws(t *testing.T) {
 		setup func(*NormalRun)
 		want  error
 	}{
-		{"ordinary end without marker", func(r *NormalRun) { r.EXUnlocked = false }, ErrInvalidFloorAction},
-		{"marker on non-EX destination", func(r *NormalRun) { r.Stage.ID, r.Stage.EX = "stage-15", nil }, ErrInvalidFloorAction},
+		{"ordinary end without marker", func(r *NormalRun) { r.EXUnlocked = false }, ErrQuestFinished},
+		{"marker on non-EX destination", func(r *NormalRun) { r.Stage.ID, r.Stage.EX = "stage-15", nil }, ErrQuestFinished},
 		{"unopened chest", func(r *NormalRun) { r.Boxes = []runhost.TreasureBox{{ID: "box"}} }, ErrInvalidFloorAction},
 		{"missing roster", func(r *NormalRun) { cp := *r.Stage.Ordinary; cp.EXRoster = nil; r.Stage.Ordinary = &cp }, corebattle.ErrChoiceUnavailable},
 		{"missing EX pool", func(r *NormalRun) { ex := *r.Stage.EX; ex.TreasureItems, r.Round, r.Stage.EX = nil, EXBossFloor, &ex }, corebattle.ErrChoiceUnavailable},
@@ -134,13 +134,13 @@ func TestEXEntryGatesPreserveStateAndDraws(t *testing.T) {
 			e.ID, e.TeamID, e.HP = "boss", "enemies", 9
 			r.Battle.Actors, r.Enemies = append(r.Battle.Actors, e), []string{"boss"}
 		}, ErrInvalidFloorAction},
-		{"terminal13", func(r *NormalRun) { r.Round = EXBossFloor + 1 }, ErrInvalidFloorAction},
+		{"terminal13", func(r *NormalRun) { r.Round = EXBossFloor + 1 }, ErrQuestFinished},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s, r, rng := exFixture(t, "stage-23")
 			tc.setup(r)
 			before, _ := json.Marshal(r)
-			if err := s.advance(context.Background(), r, "a"); !errors.Is(err, tc.want) {
+			if err := s.advance(context.Background(), r, "a"); !errors.Is(err, tc.want) || errors.Is(err, ErrQuestFinished) != (tc.want == ErrQuestFinished) {
 				t.Fatal(err)
 			}
 			after, _ := json.Marshal(r)

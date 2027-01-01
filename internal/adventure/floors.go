@@ -2,6 +2,7 @@ package adventure
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/witchcraze/party2re/internal/runhost"
 )
@@ -14,8 +15,10 @@ const (
 )
 
 var (
-	ErrNoParticipants       = runhost.ErrNoParticipants
-	ErrInvalidFloorAction   = runhost.ErrInvalidAction
+	ErrNoParticipants     = runhost.ErrNoParticipants
+	ErrInvalidFloorAction = runhost.ErrInvalidAction
+	// ErrQuestFinished answers ＠すすむ where no floor follows (vs_monster.cgi susumu).
+	ErrQuestFinished        = fmt.Errorf("%w: the quest is finished", ErrInvalidFloorAction)
 	ErrLeaderOnly           = errors.New("only the party leader can advance the floor")
 	ErrTreasureLimitReached = runhost.ErrTreasureLimitReached
 	ErrUnconsciousCharacter = runhost.ErrActorUnconscious

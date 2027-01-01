@@ -53,6 +53,8 @@ func TestRejectionSitesUseConsistentMessageLanguage(t *testing.T) {
 		{"spectateRejection not allowed", spectateRejection, runhost.ErrSpectatorsNotAllowed, 403, "SPECTATE_NOT_ALLOWED", "Spectators are not allowed in this quest."},
 		{"spectateRejection password mismatch", spectateRejection, runhost.ErrInvalidPassword, 403, "SPECTATE_PASSWORD_MISMATCH", "The spectator password is incorrect."},
 		{"runRejection job recall", runRejection, &runhost.JobRecallSelectionError{ActorName: "Hero"}, 422, "RUN_JOB_RECALL_UNAVAILABLE", "Hero has no recorded jobs to recall."},
+		{"runRejection quest finished", runRejection, adventure.ErrQuestFinished, 422, "RUN_FINISHED", "The quest is over. Use Flee to leave the room."},
+		{"runRejection invalid floor action", runRejection, adventure.ErrInvalidFloorAction, 422, "RUN_OPERATION_UNAVAILABLE", "That operation is not available now."},
 		{"runRejection unavailable", runRejection, runhost.ErrUnavailable, 422, "RUN_OPERATION_UNAVAILABLE", "That operation is not available now."},
 		{"runRejection choice unavailable", runRejection, corebattle.ErrChoiceUnavailable, 422, "RUN_OPERATION_UNAVAILABLE", "That operation is not available now."},
 		{"runRejection travel in an unknown mode", runRejection, fmt.Errorf("%w: %w", corebattle.ErrChoiceUnavailable, adventure.ErrInvalidCrawlMode), 422, "RUN_OPERATION_UNAVAILABLE", "That operation is not available now."},
