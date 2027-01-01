@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -553,6 +554,83 @@ func extractDockerfileCMD(t *testing.T, dockerfilePath string) []string {
 	return nil
 }
 
+// ciRunBlock returns the shell script of a step in ci.yml.
+func ciRunBlock(t *testing.T, ci, step string) string {
+	t.Helper()
+	_, rest, found := strings.Cut(ci, "- name: "+step+"\n")
+	_, rest, hasScript := strings.Cut(rest, "        run: |\n")
+	if !found || !hasScript {
+		t.Fatalf("could not locate the script of step %q in ci.yml", step)
+	}
+	var block []string
+	for _, line := range strings.Split(rest, "\n") {
+		if line != "" && !strings.HasPrefix(line, "          ") {
+			break
+		}
+		block = append(block, strings.TrimPrefix(line, "          "))
+	}
+	return strings.Join(block, "\n")
+}
+
+func TestCIWorkflow_MergesCoverage(t *testing.T) {
+	ci, err := os.ReadFile(filepath.Join("..", ".github", "workflows", "ci.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := ciRunBlock(t, string(ci), "Merge coverage profiles and generate summary")
+	const pkg = "github.com/witchcraze/party2re/internal/"
+	merge := func(t *testing.T, lastProfile string) (dir, out string, code int) {
+		t.Helper()
+		fix := setupVerifyFixture(t, false) // its go only records the call
+		for shard := range 6 {
+			profile := "mode: atomic\n" + pkg + "assets/image.go:1.1,2.2 3 0\n"
+			switch shard {
+			case 1:
+				profile += pkg + "assets/image.go:1.1,2.2 3 4000000000\n" + pkg + "testutil/stress.go:1.1,2.2 5 0\n" + pkg + "database/testutil/db.go:1.1,2.2 5 0\n"
+			case 5:
+				profile = lastProfile
+			}
+			shardDir := filepath.Join(fix.root, ".coverage-shards", fmt.Sprintf("coverage-shard-%d", shard))
+			if err := os.MkdirAll(shardDir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(shardDir, "coverage.out"), []byte(profile), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		// GitHub runs a step without pipefail.
+		out, code = runCmd(t, fix.root, fix.env, "bash", "-e", "-c", script)
+		return fix.root, out, code
+	}
+
+	dir, out, code := merge(t, "mode: atomic\n"+pkg+"assets/image.go:1.1,2.2 3 2\n"+pkg+"assets/image.go:3.1,4.2 1 0\n")
+	if code != 0 {
+		t.Fatalf("merge failed (code %d):\n%s", code, out)
+	}
+	merged, err := os.ReadFile(filepath.Join(dir, "coverage.out"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	header, blocks, _ := strings.Cut(strings.TrimSpace(string(merged)), "\n")
+	got := strings.Split(blocks, "\n")
+	slices.Sort(got)
+	want := []string{pkg + "assets/image.go:1.1,2.2 3 4000000002", pkg + "assets/image.go:3.1,4.2 1 0"}
+	if header != "mode: atomic" || !slices.Equal(got, want) {
+		t.Errorf("merged profile:\n%s\nwant blocks %q", merged, want)
+	}
+	if out, err := exec.Command("go", "tool", "cover", "-func="+filepath.Join(dir, "coverage.out")).CombinedOutput(); err != nil {
+		t.Errorf("go tool cover rejects the merged profile: %v\n%s", err, out)
+	}
+
+	for name, profile := range map[string]string{"another mode": "mode: set\n", "an empty profile": ""} {
+		t.Run(name, func(t *testing.T) {
+			if _, out, code := merge(t, profile); code == 0 {
+				t.Errorf("the merge accepts it:\n%s", out)
+			}
+		})
+	}
+}
+
 func TestCIWorkflow_RunsWholeSuiteWithoutResultCache(t *testing.T) {
 	ciBytes, err := os.ReadFile(filepath.Join("..", ".github", "workflows", "ci.yml"))
 	if err != nil {
@@ -565,7 +643,7 @@ func TestCIWorkflow_RunsWholeSuiteWithoutResultCache(t *testing.T) {
 		"verify-shard:",
 		"shard: [0, 1, 2, 3, 4, 5]",
 		`shard_output=$(./scripts/ci_shard.sh "${{ matrix.shard }}" 6)`,
-		"go test -timeout=30m -count=1 -coverprofile=coverage.out -covermode=atomic",
+		"go test -timeout=30m -count=1 -coverprofile=coverage.out -covermode=atomic -coverpkg=./cmd/...,./internal/...",
 		"verify:",
 		"needs: [verify-shard]",
 		"if: ${{ always() }}",
@@ -639,25 +717,7 @@ func TestCIWorkflow_RunsWholeSuiteWithoutResultCache(t *testing.T) {
 
 	// Regression test: verify the actual CI shard shell block aborts before `go test` when ci_shard.sh fails after partial stdout.
 	t.Run("shard step aborts on partial ci_shard failure", func(t *testing.T) {
-		marker := "        run: |\n"
-		stepMarker := "- name: Run shard tests with atomic coverage"
-		idx := strings.Index(ci, stepMarker)
-		if idx < 0 {
-			t.Fatalf("could not locate %q in ci.yml", stepMarker)
-		}
-		rest := ci[idx:]
-		runIdx := strings.Index(rest, marker)
-		if runIdx < 0 {
-			t.Fatalf("could not locate run block in %q", stepMarker)
-		}
-		var blockLines []string
-		for _, line := range strings.Split(rest[runIdx+len(marker):], "\n") {
-			if line != "" && !strings.HasPrefix(line, "          ") {
-				break
-			}
-			blockLines = append(blockLines, strings.TrimPrefix(line, "          "))
-		}
-		script := strings.ReplaceAll(strings.Join(blockLines, "\n"), "${{ matrix.shard }}", "0")
+		script := strings.ReplaceAll(ciRunBlock(t, ci, "Run shard tests with atomic coverage"), "${{ matrix.shard }}", "0")
 
 		fix := setupVerifyFixture(t, false)
 		shardScript, err := os.ReadFile("ci_shard.sh")
