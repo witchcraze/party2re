@@ -296,7 +296,8 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Build this commit under the tag that the example uses
-        run: docker build -t "$(sed -n 's/^    image: \(ghcr.io\/witchcraze\/party2re:.*\)/\1/p' docs/operations/deployment.md)" .
+        run: |
+          docker build -t "$(sed -n 's/^    image: \(ghcr.io\/witchcraze\/party2re:.*\)/\1/p' docs/operations/deployment.md)" .
 
       - name: Start the documented example and fetch the images and credits of its packs
         run: |
