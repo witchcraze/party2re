@@ -69,13 +69,17 @@ func (r *RankingRepository) GetPlayerList(ctx context.Context) ([]ranking.Player
 		return nil, err
 	}
 	_ = rows.Close()
+	ids := make([]string, len(entries))
+	for i, e := range entries {
+		ids[i] = e.CharacterID
+	}
+	worn, err := r.readWornAppearances(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
 	for i := range entries {
-		worn, err := r.readWornAppearance(ctx, entries[i].CharacterID)
-		if err != nil {
-			return nil, err
-		}
-		if worn != "" {
-			entries[i].Icon = worn
+		if icon, ok := worn[entries[i].CharacterID]; ok {
+			entries[i].Icon = icon
 		}
 	}
 	return entries, nil
