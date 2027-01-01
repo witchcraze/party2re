@@ -712,6 +712,9 @@ func TestCORS_AllowedOrigin(t *testing.T) {
 	if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "https://app.party2.game" {
 		t.Errorf("Access-Control-Allow-Origin = %q, want %q", got, "https://app.party2.game")
 	}
+	if got := rec.Header().Get("Access-Control-Expose-Headers"); !strings.Contains(got, "Retry-After") {
+		t.Errorf("a client elsewhere cannot read Retry-After: %q", got)
+	}
 	if got := rec.Header().Get("Vary"); got != "Origin" {
 		t.Errorf("Vary = %q, want %q", got, "Origin")
 	}

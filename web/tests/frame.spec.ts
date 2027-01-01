@@ -1,6 +1,6 @@
 // The play screen's frame (docs/style.md): what stays in sight, and what a refresh must not disturb.
 import { expect, test, type Page } from "@playwright/test";
-import { actionKey, commands, contextKey, enter, login, play, say, town, type Context, logOut } from "./support";
+import { actionKey, commands, contextKey, count, enter, inMenu, login, play, say, town, type Context, logOut } from "./support";
 
 test.use({ locale: "en-US" });
 
@@ -149,6 +149,67 @@ test("a refresh during a wait keeps the gauge's progress, and a new wait starts 
   await page.clock.runFor(30_000);
   await refresh(page);
   expect(await share()).toBeLessThan(0.1); // even a wait shorter than the last one
+});
+
+const refused = { status: 429, headers: { "Retry-After": "17" }, json: { error: { code: "RATE_LIMIT_EXCEEDED", message: "slow down" } } };
+const reloadsSoon = "Could not load the game state. Too many requests. The screen reloads by itself in a moment.";
+
+/** Signs in under a clock that only the test moves. */
+const stopped = async (page: Page, context: Context, handlers: Parameters<typeof play>[2]) => {
+  await page.clock.install({ time: new Date("2026-12-16T00:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-12-16T01:00:00Z"));
+  const calls = await play(page, context, handlers);
+  return { calls, reads: () => count(calls, contextKey) };
+};
+/** Reads the refusal before the clock goes on, as its time counts from there. */
+const isRefused = async (page: Page, reads: () => number, n: number) => {
+  await expect.poll(reads).toBe(n);
+  await expect(page.locator("#play-reload")).toBeEnabled();
+  await expect(page.locator("#play-status")).toHaveText(reloadsSoon);
+};
+
+test("a read refused for too many requests is repeated after the time the server names, which brings the commands back", async ({ page }) => {
+  const waiting = town({ character: { action_wait_ms: 1000 }, available_actions: [say] });
+  const { reads } = await stopped(page, waiting, { [contextKey]: [refused, refused, observed(town({ available_actions: [enter, say] }))] });
+  const go = page.locator("#names [data-tab=move]");
+  await page.clock.runFor(1_100);
+  for (const n of [1, 2]) {
+    await isRefused(page, reads, n);
+    await expect(go).toHaveCount(0);
+    await page.clock.runFor(16_900);
+    expect(reads()).toBe(n);
+    await page.clock.runFor(100);
+  }
+  await expect(go).toHaveCount(1);
+  await expect(page.locator("#play-status")).toBeEmpty();
+  expect(reads()).toBe(3);
+});
+
+for (const [named, headers, wait] of [["the time the server names", { "Retry-After": "17" }, 17_000], ["a minute where no time is named", {}, 60_000]] as const) {
+  test(`the automatic refresh waits ${named} as well`, async ({ page }) => {
+    const here = place(3);
+    const { reads } = await stopped(page, here, { [contextKey]: [{ ...refused, headers }, observed(here)] });
+    await inMenu(page, () => page.getByLabel("Auto refresh").selectOption("10"));
+    await page.clock.runFor(11_000);
+    await isRefused(page, reads, 1);
+    await page.clock.runFor(wait - 1_100);
+    expect(reads()).toBe(1);
+    await page.clock.runFor(1_100);
+    await expect(page.locator("#play-status")).toBeEmpty();
+    expect(reads()).toBe(2);
+  });
+}
+
+test("a command refused for too many requests stays in the box and is not sent again", async ({ page }) => {
+  const here = place(3);
+  const { calls, reads } = await stopped(page, here, { [actionKey]: refused, [contextKey]: [refused, observed(here)] });
+  await page.locator("#say-text").fill("hello");
+  await page.locator("#say [type=submit]").click();
+  await isRefused(page, reads, 1);
+  await page.clock.runFor(17_000);
+  await expect(page.locator("#play-status")).toBeEmpty();
+  await expect(page.locator("#say-text")).toHaveValue("hello");
+  expect(commands(calls)).toHaveLength(1);
 });
 
 test("the first words in a silent place are read out, and another place's log is not", async ({ page }) => {

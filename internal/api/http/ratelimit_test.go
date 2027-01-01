@@ -805,3 +805,17 @@ func TestRateLimitMiddleware_BearerTokenHashedInKey(t *testing.T) {
 		t.Fatalf("different tokens collided on key %q", authKeys[0])
 	}
 }
+
+// Playing without a pause never meets the limit, even with
+// PARTY2_ACTION_WAIT_SECONDS=1, while registration and login stay strict.
+func TestDefaultLimitsLeaveRoomForSteadyPlay(t *testing.T) {
+	cfg := apihttp.DefaultRateLimitConfig()
+	const requestsPerAction, shortestWait, players = 2, time.Second, 5
+	steady := requestsPerAction * int64(cfg.GeneralWindow/shortestWait)
+	if cfg.GeneralLimit <= steady || cfg.IPLimit < players*cfg.GeneralLimit || cfg.IPWindow != cfg.GeneralWindow {
+		t.Fatalf("steady play needs more than %d requests: %+v", steady, cfg)
+	}
+	if cfg.PublicLimit != 10 || cfg.PublicWindow != time.Minute {
+		t.Fatalf("registration and login limit changed: %+v", cfg)
+	}
+}

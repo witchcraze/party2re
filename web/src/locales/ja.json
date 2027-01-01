@@ -228,6 +228,7 @@
   "play.hint.form": "フォームに入れて送ってください。",
   "play.hint.held": "まだ送っていません。コマンドは文の先頭に書いてください。",
   "play.log": "ログ",
+  "play.reloadSoon": "アクセスが集中しています。しばらくすると自動で読み直します。",
   "play.ready": "次の行動ができます。",
   "play.waitFor": "次の行動まで {seconds} 秒",
   "play.timer": "{label}：残り {seconds} 秒",

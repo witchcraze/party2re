@@ -22,14 +22,16 @@ type RateLimitConfig struct {
 	IPWindow      time.Duration
 }
 
-// DefaultRateLimitConfig returns standard default rate limits.
+// DefaultRateLimitConfig returns the limits every server uses. The general one
+// leaves room for the browser's two requests per action, the command and the read
+// when its wait ends, at the shortest wait that can be configured, one second.
 func DefaultRateLimitConfig() RateLimitConfig {
 	return RateLimitConfig{
 		PublicLimit:   10,
 		PublicWindow:  time.Minute,
-		GeneralLimit:  60,
+		GeneralLimit:  150,
 		GeneralWindow: time.Minute,
-		IPLimit:       300,
+		IPLimit:       750, // five players behind one address
 		IPWindow:      time.Minute,
 	}
 }
