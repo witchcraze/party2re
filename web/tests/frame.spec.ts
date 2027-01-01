@@ -1,6 +1,6 @@
 // The play screen's frame (docs/style.md): what stays in sight, and what a refresh must not disturb.
 import { expect, test, type Page } from "@playwright/test";
-import { actionKey, commands, contextKey, count, enter, login, play, say, town, type Context, logOut } from "./support";
+import { actionKey, commands, contextKey, count, enter, inMenu, login, play, say, town, type Context, logOut } from "./support";
 
 test.use({ locale: "en-US" });
 
@@ -173,6 +173,22 @@ test("a read refused for too many requests is repeated after the time the server
   await expect(page.locator("#play-status")).toBeEmpty();
   expect(reads()).toBe(3);
 });
+
+for (const [named, headers, wait] of [["the time the server names", { "Retry-After": "17" }, 17], ["a minute where no time is named", {}, 60]] as const) {
+  test(`the automatic refresh waits ${named} as well`, async ({ page }) => {
+    await page.clock.install();
+    const here = place(3);
+    const calls = await play(page, here, { [contextKey]: [{ ...refused, headers }, observed(here)] });
+    await inMenu(page, () => page.getByLabel("Auto refresh").selectOption("10"));
+    await page.clock.runFor(11_000);
+    await expect(page.locator("#play-status")).toHaveText(reloadsSoon);
+    await page.clock.runFor((wait - 3) * 1000);
+    expect(count(calls, contextKey)).toBe(1);
+    await page.clock.runFor(4_000);
+    await expect(page.locator("#play-status")).toBeEmpty();
+    expect(count(calls, contextKey)).toBe(2);
+  });
+}
 
 test("a command refused for too many requests stays in the box and is not sent again", async ({ page }) => {
   await page.clock.install();

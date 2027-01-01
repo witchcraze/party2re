@@ -68,6 +68,7 @@ async function reload(keep: Notice[] = [], keepOutcome = false): Promise<boolean
     // Without this read the commands would stay hidden. Nothing that was sent is sent again.
     clearTimeout(play.poll);
     play.poll = setTimeout(due, result.retryAfter * 1000);
+    play.refreshAt = Math.max(play.refreshAt, Date.now() + result.retryAfter * 1000); // the chosen interval waits as well
     play.notice = [...keep.filter(({ key }) => key !== result.key), { key: "account.contextFailed" }, { key: "play.reloadSoon" }];
   }
   play.render();

@@ -43,7 +43,9 @@ export async function call<T>(request: () => Promise<{ data?: T; error?: unknown
     if (response.ok) return { ok: true, data: data as T };
     // A non-JSON error body (such as a proxy's HTML 502) arrives as a string.
     const code = errorCode(error);
-    const retryAfter = response.status === 429 ? Number(response.headers.get("Retry-After")) || 1 : undefined;
+    // A proxy may refuse without saying for how long; the server counts by the minute.
+    const named = Number(response.headers.get("Retry-After"));
+    const retryAfter = response.status !== 429 ? undefined : named > 0 ? Math.min(named, 3600) : 60;
     return { ok: false, key: code ? `error.${code}` : `error.http.${response.status}`, status: response.status, body: error, retryAfter };
   } catch (err) {
     return { ok: false, key: err instanceof TypeError ? "error.network" : "error.unknown" };
