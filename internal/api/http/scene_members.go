@@ -117,22 +117,27 @@ func (h *Handler) refreshArrivedMember(ctx context.Context, current playercontex
 	if err != nil || place == from {
 		return ctx, err
 	}
-	return h.refreshPlaceMember(ctx, current)
+	return h.listPlaceMember(ctx, current, place)
 }
 
 // refreshPlaceMember lists the actor in its current place before a command
 // runs, as legacy read_member precedes the action (party.cgi:19-20). The command
 // must run with the returned context.
 func (h *Handler) refreshPlaceMember(ctx context.Context, current playercontext.Result) (context.Context, error) {
-	characterID, location := current.Snapshot.Character.ID, current.Snapshot.LocationID
 	place, err := h.memberPlace(ctx, current)
 	if err != nil {
 		return ctx, err
 	}
-	ctx = context.WithValue(ctx, listedPlaceKey{}, place)
+	return h.listPlaceMember(context.WithValue(ctx, listedPlaceKey{}, place), current, place)
+}
+
+// listPlaceMember lists the actor in place, its current memberPlace.
+func (h *Handler) listPlaceMember(ctx context.Context, current playercontext.Result, place placelog.Place) (context.Context, error) {
 	if place == (placelog.Place{}) {
 		return ctx, nil
 	}
+	characterID, location := current.Snapshot.Character.ID, current.Snapshot.LocationID
+	var err error
 	if visiting := h.sceneAdapters[location].visiting; visiting != nil {
 		if ctx, err = visiting(h, ctx); err != nil {
 			return ctx, err

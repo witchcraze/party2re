@@ -394,6 +394,17 @@ func TestGuildRoomPresenceKeepsGuildActive(t *testing.T) {
 	}
 }
 
+// Entering the room is enough; it needs no further command.
+func TestEnteringTheGuildRoomKeepsGuildActive(t *testing.T) {
+	f, _, members, router := newGuildFixture(t, "town", true, guild.RoleMember)
+	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("scene_enter", `{"destination":"guild"}`), nil); status != 200 {
+		t.Fatalf("%d %s", status, raw)
+	}
+	if want := []placelog.Place{{Kind: placelog.KindFacility, ID: "town"}, {Kind: "guild", ID: "g1"}}; !slices.Equal(f.presences, []string{"g1"}) || !slices.Equal(members.refreshed, want) {
+		t.Fatalf("presence %v place %v", f.presences, members.refreshed)
+	}
+}
+
 func TestGuildRoomTalkShowsMessageOrRoster(t *testing.T) {
 	f, _, _, router := newGuildFixture(t, "guild", true, guild.RoleMember)
 	f.g.Notice = "今夜集合"
