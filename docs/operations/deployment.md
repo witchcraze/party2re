@@ -228,8 +228,8 @@ upstream party2 {
     zone party2 64k;
     resolver 127.0.0.11 valid=10s; # Docker's DNS, because an upgrade can give app a new address
     server app:8080 resolve;
-    # nginx keeps connections to app open by default (since 1.29.7). The server closes an idle
-    # one after 60s, so nginx must do it earlier.
+    # Since 1.29.7, nginx keeps connections to app open without proxy_http_version or a
+    # Connection header. The server closes an idle one after 60s, so nginx must do it earlier.
     keepalive_timeout 30s;
 }
 
@@ -460,7 +460,8 @@ needs the full size of the volumes again, and each local backup its compressed s
 ## Existing MariaDB and Valkey
 
 To use servers you already run, create an empty database, whose user may create and change
-tables, and pass both addresses:
+tables, and pass both addresses. MariaDB must be 10.10 or later: older versions lack the collation
+`utf8mb4_uca1400_ai_ci`, and the server stops at startup with `Unknown collation`.
 
 ```sh
 docker run --rm -p 127.0.0.1:8080:8080 \
