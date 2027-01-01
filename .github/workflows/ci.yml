@@ -275,7 +275,8 @@ jobs:
             END {
               if (valid != ARGC - 1) { print "Expected mode: atomic in every shard profile" > "/dev/stderr"; exit 1 }
               print "mode: atomic"
-              for (block in count) printf "%s %.0f\n", block, count[block]
+              fflush() # the header comes before what sort writes
+              for (block in count) printf "%s %.0f\n", block, count[block] | "LC_ALL=C sort"
             }' "${files[@]}" > coverage.out
           rm -rf .coverage-shards
           go tool cover -func=coverage.out | tee coverage.txt

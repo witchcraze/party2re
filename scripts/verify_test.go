@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -603,7 +602,7 @@ func TestCIWorkflow_MergesCoverage(t *testing.T) {
 		return fix.root, out, code
 	}
 
-	dir, out, code := merge(t, "mode: atomic\n"+pkg+"assets/image.go:1.1,2.2 3 2\n"+pkg+"assets/image.go:3.1,4.2 1 0\n")
+	dir, out, code := merge(t, "mode: atomic\n"+pkg+"assets/image.go:1.1,2.2 3 2\n"+pkg+"assets/image.go:3.1,4.2 1 0\n"+pkg+"assets/pack.go:9.1,9.2 1 1\n"+pkg+"alchemy/alchemy.go:5.1,6.2 1 1\n"+pkg+"altar/altar.go:7.1,8.2 1 1\n")
 	if code != 0 {
 		t.Fatalf("merge failed (code %d):\n%s", code, out)
 	}
@@ -611,12 +610,11 @@ func TestCIWorkflow_MergesCoverage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	header, blocks, _ := strings.Cut(strings.TrimSpace(string(merged)), "\n")
-	got := strings.Split(blocks, "\n")
-	slices.Sort(got)
-	want := []string{pkg + "assets/image.go:1.1,2.2 3 4000000002", pkg + "assets/image.go:3.1,4.2 1 0"}
-	if header != "mode: atomic" || !slices.Equal(got, want) {
-		t.Errorf("merged profile:\n%s\nwant blocks %q", merged, want)
+	// Sorted, so that the profiles of two runs can be compared.
+	want := "mode: atomic\n" + pkg + "alchemy/alchemy.go:5.1,6.2 1 1\n" + pkg + "altar/altar.go:7.1,8.2 1 1\n" +
+		pkg + "assets/image.go:1.1,2.2 3 4000000002\n" + pkg + "assets/image.go:3.1,4.2 1 0\n" + pkg + "assets/pack.go:9.1,9.2 1 1\n"
+	if string(merged) != want {
+		t.Errorf("merged profile:\n%s\nwant:\n%s", merged, want)
 	}
 	if out, err := exec.Command("go", "tool", "cover", "-func="+filepath.Join(dir, "coverage.out")).CombinedOutput(); err != nil {
 		t.Errorf("go tool cover rejects the merged profile: %v\n%s", err, out)
