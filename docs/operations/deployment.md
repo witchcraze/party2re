@@ -38,6 +38,10 @@ Commented lines show a default or an optional setting. Start without changing th
 x-logging: &logging
   driver: local # rotates by itself; Docker's default driver, json-file, grows without limit
 
+# The image packs. "latest" follows new versions; a number such as 0.1.0 stays. See "Image packs".
+x-pictures: &pictures ghcr.io/witchcraze/party2re-pack-sunflower:latest # people, monsters and places
+x-marks: &marks ghcr.io/witchcraze/party2re-pack-crest:latest # small marks that go with any style
+
 services:
   # One Go process that also serves the built JavaScript and CSS; there is no Node.js service.
   app:
@@ -48,6 +52,8 @@ services:
       # Only nginx may say who the client is. Never trust a whole network here: anyone
       # who connects from it could then invent an address and escape the rate limits.
       PARTY2_TRUSTED_PROXIES: 10.213.0.10
+      # The image packs mounted below, the preferred one first.
+      PARTY2_ASSET_PACKS: /packs/pictures,/packs/marks
       # Share pages need the public HTTPS address.
       # PARTY2_PUBLIC_BASE_URL: https://game.example
       # Connections to MariaDB. Raise it only if requests wait for a connection (Troubleshooting).
@@ -64,9 +70,16 @@ services:
     ports:
       # This host only: plain HTTP carries passwords. "8080:8080" would open it to everyone.
       - "127.0.0.1:8080:8080"
+    volumes:
+      - { type: image, source: *pictures, target: /packs/pictures }
+      - { type: image, source: *marks, target: /packs/marks }
     stop_grace_period: 30s # the server finishes running requests and scheduled work for up to 20 seconds
     restart: unless-stopped # also after a reboot; the volumes keep the data
     logging: *logging
+
+  # These two never run. They make "docker compose up -d" look for a newer pack, which a mount alone does not.
+  pictures: { image: *pictures, pull_policy: always, scale: 0 }
+  marks: { image: *marks, pull_policy: always, scale: 0 }
 
   # Optional: starts only with COMPOSE_PROFILES=https. See "HTTPS with nginx" for its settings.
   nginx:
@@ -145,24 +158,38 @@ sessions and [scheduled work](../architecture.md#where-state-lives).
 ## Image packs
 
 The container image contains no art, only a plain fallback for each kind of
-image, so that every pack keeps its own license and version. To use
-[image packs](../assets/packs.md), put each unpacked directory next to
-`compose.yaml` and add to the `app` service:
+image, so that every pack keeps its own license and version. The example mounts
+two [image packs](../assets/packs.md) that are published as images of their own:
+one for people, monsters and places, and `crest` for the small marks.
 
-```yaml
-    environment:
-      PARTY2_ASSET_PACKS: /packs/mine,/packs/other
-    volumes:
-      - ./packs:/packs:ro
+Every `docker compose up -d` compares the packs with the published ones. Only when a pack
+changed does it download it and replace the server's container, which takes some seconds.
+To receive new images without doing anything, let the host run it every night, for example
+with this line in `crontab -e`. It updates nothing but the packs:
+
+```text
+0 5 * * * cd /path/to/party2 && docker compose up -d --quiet-pull
 ```
 
-The first pack that has an image supplies it, so list the preferred pack first.
-The server never downloads a pack and reads them only at startup: stop it before
-changing their files, then start it. Browsers fetch only the images that changed.
+- **Keep or go back to a version:** write its number instead of `latest` in the first lines of the
+  example. A numbered version never changes.
+- **Another style:** write another [published pack](https://github.com/witchcraze/party2re_image/releases)
+  instead of `sunflower`. Use one style at a time: the first pack that has an image supplies it,
+  so a second style would fill the gaps of the first.
+- **No packs:** remove `PARTY2_ASSET_PACKS`, both mounts and the services `pictures` and `marks`.
+  Every image is then the fallback.
+- **Registry not reachable:** the running server is not affected, but `docker compose up -d` stops with
+  an error. `docker compose up -d --pull missing` uses the packs that are already here.
+- **Without image mounts:** they need Docker Engine 28 and Docker Compose 2.35 or later. Otherwise,
+  and without Docker, unpack the zip files of the releases and name their directories in
+  `PARTY2_ASSET_PACKS`. With Docker, mount them by `- ./packs:/packs:ro`. This also serves for
+  your own pack. Stop the server before you change the files, because it reads them only at startup.
+
+The server never downloads a pack. Browsers fetch only the images that changed.
 
 The public page of image credits shows how each image in use was made, its
-creator, license and required credits. Before using a pack, check that its
-licenses allow you to publish it.
+creator, license and required credits. Each published pack also holds them in `LICENSE.txt`
+and `pack.json`. Before using a pack, check that its licenses allow you to publish it.
 
 ## First start
 
@@ -260,7 +287,7 @@ server without nginx, remove `COMPOSE_PROFILES=https` from `.env` and run
 ## Upgrade
 
 Every image stays at the version that was downloaded, whatever its tag says: neither a
-restart nor `docker compose up -d` fetches a newer one. Upgrade Party2 and the services
+restart nor `docker compose up -d` fetches a newer one, except for the [image packs](#image-packs). Upgrade Party2 and the services
 around it separately, so that you know which one caused a problem.
 
 ### Party2

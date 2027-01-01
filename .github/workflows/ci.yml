@@ -289,3 +289,28 @@ jobs:
             coverage.out
             coverage.txt
           if-no-files-found: error
+
+  deployment-example:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build this commit under the tag that the example uses
+        run: docker build -t ghcr.io/witchcraze/party2re:main .
+
+      - name: Start the documented example and fetch the images and credits of its packs
+        run: |
+          mkdir "$RUNNER_TEMP/example"
+          sed -n '/^```yaml$/,/^```$/p' docs/operations/deployment.md | sed '1d;/^```$/,$d' > "$RUNNER_TEMP/example/compose.yaml"
+          cd "$RUNNER_TEMP/example"
+          docker compose up -d --quiet-pull
+          server=http://127.0.0.1:8080
+          curl -fsS --retry 60 --retry-delay 1 --retry-all-errors -o packs.json "$server/api/v1/asset-packs" || { docker compose logs app; exit 1; }
+          want=$(docker compose config --format json | jq -r '.services.app.volumes[] | select(.type == "image") | .source | capture("party2re-pack-(?<id>.+):") | .id')
+          [ -n "$want" ] && [ "$(jq -r '.packs[].id | select(. != "fallback")' packs.json)" = "$want" ]
+          for pack in $want; do
+            jq -e --arg id "$pack" '.packs[] | select(.id == $id) | .units | length > 0 and all(.license_text != "")' packs.json
+            image=$(jq -r --arg id "$pack" '.packs[] | select(.id == $id) | .units[0].images[0]' packs.json)
+            curl -fsS -o "$pack.image" "$server/assets/images/$image"
+            test -s "$pack.image"
+          done
