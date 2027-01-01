@@ -297,6 +297,17 @@ func buildOfferedValueRows(t *testing.T) []offeredValueRow {
 			},
 		},
 		{
+			name: "home_theme.theme", command: "home_theme", input: "theme",
+			observe: func(t *testing.T) map[string]any {
+				_, _, router := homeSceneRouter(t, WithThemes(offeredThemes))
+				return navigationGETMap(t, router)
+			},
+			accept: func(v any) error {
+				_, err := offeredThemes.Choose(t.Context(), "hero", v.(string))
+				return err
+			},
+		},
+		{
 			name: "home_image_update.aura_effect", command: "home_image_update", input: "aura_effect",
 			observe: func(t *testing.T) map[string]any {
 				f, store, router := homeSceneRouter(t, withFixtureHomeImage)

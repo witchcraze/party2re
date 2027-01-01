@@ -1,6 +1,6 @@
 import { element } from "../dom";
 import { t, translate } from "../i18n";
-import { art } from "../images";
+import { art, sample } from "../images";
 import { at, type Choice, type Input, inputLabel, keyOf, type List, type Property, rowText, startOf } from "./inputs";
 import { play } from "./state";
 
@@ -124,8 +124,14 @@ export function group(label: string, nodes: HTMLElement[]): HTMLElement {
   return node;
 }
 
-/** A button whose value is known by its looks, as the original lists guild marks, houses and interiors. */
+/** A button whose value is known by its looks, as the original lists guild marks, houses and interiors. A theme shows itself, and which one is worn. */
 export function showing(node: HTMLButtonElement, name: string, value: unknown): HTMLButtonElement {
+  if (name === "theme") {
+    node.className = "theme";
+    node.setAttribute("aria-pressed", String(value === (play.context!.theme ?? "@default")));
+    node.prepend(sample(String(value)));
+    return node;
+  }
   const prefix = { mark: "", house_style: "house_", furniture_id: "item_" }[name];
   const picture = prefix === undefined ? undefined : art({ icon: `${prefix}${String(value)}` }, true);
   if (picture) node.prepend(picture);

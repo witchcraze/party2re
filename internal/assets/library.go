@@ -88,6 +88,10 @@ type Credit struct {
 	Images []string `json:"images"`
 }
 
+// square is the background of the place where play begins. A pack that has it draws
+// people and places, so it can be a theme; one of marks alone has none.
+const square = "bg_park"
+
 // Hour puts a pack before the others on the top page from an hour of the day until the next one's.
 type Hour struct {
 	From int    `json:"from"`
@@ -98,7 +102,7 @@ type Hour struct {
 type Library struct {
 	images   map[string]Image
 	own      map[string]map[string]Image // what each pack has, by the pack's ID
-	listings map[string]Listing
+	subjects map[string]Subject
 	packs    []Pack
 	hours    []Hour
 }
@@ -112,7 +116,7 @@ func Open(dirs []string, hours ...Hour) (*Library, error) {
 		return nil, err
 	}
 	shapes := list.shapes()
-	l := &Library{images: make(map[string]Image, len(list.Images)), own: map[string]map[string]Image{}, hours: hours}
+	l := &Library{images: make(map[string]Image, len(list.Images)), own: map[string]map[string]Image{}, subjects: list.Images, hours: hours}
 	for _, dir := range dirs {
 		root, err := os.OpenRoot(dir)
 		if err != nil {
@@ -145,18 +149,15 @@ func Open(dirs []string, hours ...Hour) (*Library, error) {
 	if len(l.images) != len(list.Images) {
 		return nil, fmt.Errorf("a kind of image has no fallback")
 	}
-	l.listings = make(map[string]Listing, len(l.images))
-	for id, img := range l.images {
-		subject := list.Images[id]
-		l.listings[id] = Listing{Version: img.Version, Display: subject.Display, BossDisplay: subject.BossDisplay}
-	}
 	return l, nil
 }
 
 // add gives the listed IDs still without an image the one p has under key. A pack
-// with an hour shows all its images then, so all of them are credited.
+// that can come first, as a theme or at its hour, then shows all its images, so all
+// of them are credited.
 func (l *Library) add(p loadedPack, list Manifest, key func(id string) string) {
-	timed := slices.ContainsFunc(l.hours, func(h Hour) bool { return h.Pack == p.ID })
+	_, whole := p.images[square]
+	whole = whole || slices.ContainsFunc(l.hours, func(h Hour) bool { return h.Pack == p.ID })
 	own := map[string]Image{}
 	used := map[string][]string{}
 	for _, id := range slices.Sorted(maps.Keys(list.Images)) {
@@ -167,7 +168,7 @@ func (l *Library) add(p loadedPack, list Manifest, key func(id string) string) {
 		own[id] = img
 		if _, taken := l.images[id]; !taken {
 			l.images[id] = img
-		} else if !timed {
+		} else if !whole {
 			continue
 		}
 		unit := p.Images[key(id)].Unit
@@ -201,8 +202,24 @@ func (l *Library) Image(id, pack string) (Image, bool) {
 // Hours are the packs of the top page by the hour they start at, empty when one order serves all day.
 func (l *Library) Hours() []Hour { return l.hours }
 
-// Listings lists every image by its ID.
-func (l *Library) Listings() map[string]Listing { return l.listings }
+// Listings lists every image by its ID, as Image finds it in the named pack before
+// the others. A pack that is not in use has no list.
+func (l *Library) Listings(pack string) (map[string]Listing, bool) {
+	if _, known := l.own[pack]; pack != "" && !known {
+		return nil, false
+	}
+	listings := make(map[string]Listing, len(l.subjects))
+	for id, subject := range l.subjects {
+		img, _ := l.Image(id, pack)
+		listings[id] = Listing{Version: img.Version, Display: subject.Display, BossDisplay: subject.BossDisplay}
+	}
+	return listings, true
+}
+
+// Themes are the packs that can draw a whole screen, in the order of priority.
+func (l *Library) Themes() []Pack {
+	return slices.DeleteFunc(slices.Clone(l.packs[:len(l.packs)-1]), func(p Pack) bool { _, found := l.own[p.ID][square]; return !found }) // the last one is the fallback
+}
 
 // Packs credits every image in use, in the order of priority and the fallbacks last.
 func (l *Library) Packs() []Pack { return l.packs }

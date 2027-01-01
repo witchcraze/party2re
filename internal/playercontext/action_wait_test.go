@@ -92,6 +92,10 @@ func TestCatalogWaitDispositions(t *testing.T) {
 			if def.WaitExempt != WaitReload {
 				t.Errorf("%s: legacy clears notices while rendering the own home (home.cgi:49-68)", def.ID)
 			}
+		case def.ID == "home_theme":
+			if def.WaitExempt != WaitPrivate {
+				t.Errorf("%s: Go-only, and it changes only the player's own screen, free to try again and again", def.ID)
+			}
 		case def.ID == "home_token_issue":
 			if def.WaitExempt != WaitPrivate {
 				t.Errorf("%s: Go-only, and its secret may reach nobody but the caller", def.ID)

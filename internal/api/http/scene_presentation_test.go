@@ -16,6 +16,7 @@ import (
 	"github.com/witchcraze/party2re/internal/store"
 	"github.com/witchcraze/party2re/internal/tavern"
 	"github.com/witchcraze/party2re/internal/testutil/contexttest"
+	"github.com/witchcraze/party2re/internal/theme"
 )
 
 // These vectors pin the presentation adjustments independently of facility reads.
@@ -46,7 +47,7 @@ func TestFacilityScenePresentation(t *testing.T) {
 		{name: "store visitor", destination: "town1", data: StoreSceneData{Details: store.StoreDetails{Store: store.Store{StoreName: "store"}}}, title: "store", hidden: []string{"scene_page"}},
 		{name: "store owner", destination: "town1", data: StoreSceneData{Details: store.StoreDetails{Store: store.Store{StoreName: "store"}}, IsOwner: true}, title: "store", hidden: []string{"scene_page"}},
 		{name: "district", destination: "town1", data: TownDistrictSceneData{}, hidden: []string{"scene_page"}},
-		{name: "home", destination: "home", data: HomeSceneData{View: home.HomeView{Owner: home.HomeOwner{Name: "hero"}}}, title: "heroの家", hidden: []string{"scene_page"}},
+		{name: "home", destination: "home", data: HomeSceneData{View: home.HomeView{Owner: home.HomeOwner{Name: "hero"}}}, title: "heroの家", hidden: []string{"home_theme", "scene_page"}},
 		{name: "oracle", destination: "oracle", data: OracleSceneData{}, hidden: []string{"oracle_blackmarket", "scene_page"}},
 		{name: "tavern no delivery", destination: "tavern", data: TavernSceneData{}, hidden: []string{"tavern_delivery_cancel", "scene_page"}},
 		{name: "tavern delivery", destination: "tavern", data: TavernSceneData{Delivery: &tavern.DeliveryReservation{}}, hidden: []string{"scene_page"}},
@@ -62,7 +63,7 @@ func TestFacilityScenePresentation(t *testing.T) {
 			result := playercontext.Result{Snapshot: playercontext.Snapshot{LocationID: tc.destination, SceneActions: choices}, AvailableActions: choices,
 				Navigation: &playercontext.NavigationObservation{Selection: playercontext.Selection{Destination: tc.destination}}}
 			service := contexttest.NewService(nil, nil, playercontext.WithNavigation(&gatewayNavigationStore{}, playercontext.SceneDefinition{ID: "town"}))
-			h := &Handler{placeLog: idlePlaceLog{}, placeMembers: idlePlaceMembers{}, appearances: unadorned{}, statusHeader: plainStatusHeader{}, playerContext: service, sceneAdapters: map[string]sceneAdapter{
+			h := &Handler{placeLog: idlePlaceLog{}, placeMembers: idlePlaceMembers{}, appearances: unadorned{}, statusHeader: plainStatusHeader{}, themes: theme.NewService(nil, false, nil), playerContext: service, sceneAdapters: map[string]sceneAdapter{
 				tc.destination: {facility: f, read: func(context.Context, playercontext.Result) (any, error) { return tc.data, nil }},
 			}}
 			var response PlayerContextResponse
@@ -155,7 +156,7 @@ func TestScenePresentationCannotAdmitCommands(t *testing.T) {
 					return SelectionSceneData{Parent: "town"}, nil
 				}
 			}
-			h := &Handler{placeLog: idlePlaceLog{}, placeMembers: idlePlaceMembers{}, appearances: unadorned{}, statusHeader: plainStatusHeader{}, sceneAdapters: map[string]sceneAdapter{destination: adapter}, actionCommands: map[string]actionCommand{}}
+			h := &Handler{placeLog: idlePlaceLog{}, placeMembers: idlePlaceMembers{}, appearances: unadorned{}, statusHeader: plainStatusHeader{}, themes: theme.NewService(nil, false, nil), sceneAdapters: map[string]sceneAdapter{destination: adapter}, actionCommands: map[string]actionCommand{}}
 			for _, id := range []string{"scene_page", "shop_sell", "shop_purchase", "bank_deposit"} {
 				h.actionCommands[id] = actionCommand{prepare: func(json.RawMessage) (func(context.Context, string, string, playercontext.Result) (any, error), error) {
 					return nil, nil

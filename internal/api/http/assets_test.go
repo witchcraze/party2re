@@ -99,7 +99,8 @@ func TestAssetImages(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return library.Listings()
+		listings, _ := library.Listings("")
+		return listings
 	}
 	listed := versions()
 	version := listed["chr_012"].Version
@@ -193,6 +194,12 @@ func TestAssetHours(t *testing.T) {
 		t.Errorf("a pack not in use: %d %s, want 404 without the others' names", rec.Code, rec.Body)
 	}
 	const list = "/api/v1/asset-images"
+	if !strings.Contains(get(list+"?pack=night").Body.String(), version("night")) || strings.Contains(get(list).Body.String(), version("night")) {
+		t.Errorf("a pack's list does not hold its own versions")
+	}
+	if rec := get(list + "?pack=dawn"); rec.Code != http.StatusNotFound || strings.Contains(rec.Body.String(), "night") {
+		t.Errorf("the list of a pack not in use: %d %s", rec.Code, rec.Body)
+	}
 	if body := get(list).Body.String(); strings.Contains(body, "hours") {
 		t.Errorf("without hours the list names some")
 	}

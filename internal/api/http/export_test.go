@@ -32,6 +32,7 @@ import (
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/secretshop"
 	"github.com/witchcraze/party2re/internal/testutil/contexttest"
+	"github.com/witchcraze/party2re/internal/theme"
 )
 
 // OpenAPISpec returns the embedded OpenAPI 3.1 JSON specification bytes for package http_test.
@@ -64,6 +65,7 @@ func NewTestHandler(players PlayerService, characters CharacterService, adventur
 	setDefault[CasinoService](&h.casino, idleCasino{})
 	setDefault[JobService](&h.jobs, idleJobs{})
 	setDefault[HomeService](&h.homes, idleHomes{})
+	setDefault[ThemeService](&h.themes, theme.NewService(nil, false, nil))
 	setDefault[MaintenanceService](&h.maintenance, idleMaintenance{})
 	setDefault[StatusHeaderReader](&h.statusHeader, plainStatusHeader{})
 	setDefault[RunService](&h.runs, idleRuns{})

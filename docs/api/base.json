@@ -3192,6 +3192,10 @@
             "items": {
               "$ref": "#/components/schemas/ContextAction"
             }
+          },
+          "theme": {
+            "type": "string",
+            "description": "The theme that draws the observer's own screen: the `pack` to ask images and their list with, or `@hours` for the pack of the hour as on the top page. Absent while the operator's order does. Nobody else sees it."
           }
         },
         "required": [
@@ -4356,6 +4360,50 @@
                   "additionalProperties": false,
                   "required": [
                     "color"
+                  ]
+                }
+              },
+              "required": [
+                "params"
+              ]
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "type": "string",
+                  "const": "home_theme"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "params": {
+                  "type": "object",
+                  "properties": {
+                    "theme": {
+                      "type": "string",
+                      "description": "ID of a theme the scene lists. It changes only the chooser's own screen.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/themes",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "theme"
                   ]
                 }
               },
@@ -13824,6 +13872,27 @@
               "type": "object",
               "properties": {
                 "action": {
+                  "const": "home_theme"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/HomeTheme"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
                   "const": "home_image_update"
                 }
               },
@@ -15567,13 +15636,21 @@
                 "color"
               ]
             }
+          },
+          "themes": {
+            "type": "array",
+            "description": "The themes home_theme takes, offered only in the owner's home; empty otherwise and while there is nothing to choose.",
+            "items": {
+              "$ref": "#/components/schemas/HomeTheme"
+            }
           }
         },
         "required": [
           "parent",
           "view",
           "destinations",
-          "color_samples"
+          "color_samples",
+          "themes"
         ]
       },
       "HomeMailboxSceneData": {
@@ -25707,6 +25784,23 @@
         },
         "required": [
           "color"
+        ]
+      },
+      "HomeTheme": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID of a pack from getAssetPacks, `@default` for the operator's order, or `@hours` for the packs of the top page by the hour."
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
         ]
       },
       "HomeForgetResult": {

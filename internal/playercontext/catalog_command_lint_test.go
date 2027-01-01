@@ -85,6 +85,7 @@ func TestCatalog_GatewayContracts(t *testing.T) {
 		{"home_sleep", "target_home_id", "string", true},
 		{"home_wake", "", "", false},
 		{"home_color", "color", "string", true},
+		{"home_theme", "theme", "string", true},
 		{"home_item_use", "instance_id", "string", true},
 		{"home_phrase_teach", "phrase", "string", true},
 		{"home_phrase_forget", "phrase_id", "string", true},

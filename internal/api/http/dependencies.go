@@ -37,6 +37,7 @@ type Handler struct {
 	publicBaseURL   string
 	adventures      AdventureService
 	homeImages      HomeImageService
+	themes          ThemeService
 	shops           ShopService
 	medals          MedalService
 	helpers         HelperService

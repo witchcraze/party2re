@@ -14,7 +14,7 @@ var (
 	placeLogActions         = []string{"place_say", "place_whisper", "place_screenshot"}
 	npcActions              = []string{"npc_talk", "npc_inspect"}
 	placeNPCActions         = slices.Concat(placeLogActions, npcActions)
-	homeOwnerActions        = []string{"home_sleep", "home_color", "home_item_use", "home_phrase_teach", "home_phrase_forget", "home_notice_ack", "home_letter_send", "home_token_issue"}
+	homeOwnerActions        = []string{"home_sleep", "home_color", "home_item_use", "home_phrase_teach", "home_phrase_forget", "home_notice_ack", "home_letter_send", "home_theme", "home_token_issue"}
 	guildAssociationActions = []string{"guild_create", "guild_mark", "guild_wallpaper", "guild_leave", "guild_disband"}
 	townDistrictActions     = []string{"house_build", "store_build"}
 	storeVisitorActions     = []string{"store_buy", "store_trade"}

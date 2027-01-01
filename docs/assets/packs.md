@@ -11,8 +11,10 @@ The server looks up each [asset ID](../architecture.md#content)
 in the administrator's pack order. The first match wins. The standard pack has
 no special priority and can be omitted. With no match, including when no pack
 is installed, use the project's [fallback](../../internal/assets/fallback/) for that kind. An unknown ID is never
-served. Only the server chooses the pack, and players share the same selection.
-The administrator can give the top page [other packs by the hour](../operations/deployment.md#image-packs).
+served. The administrator chooses the packs in use, and can give the top page
+[another one by the hour](../operations/deployment.md#image-packs). A player can choose which of
+them comes first on their own screen, with `＠けしき` at home. A pack is offered there once it has
+`bg_park`, the square where play begins. What it lacks comes from the administrator's order.
 Pack contents never affect game rules, eligibility or random draws.
 
 ## Reading the manifest

@@ -407,6 +407,7 @@ const results: ResultViews = {
   home_phrase_teach: logged,
   home_profile_update: fixed("play.profileUpdated"),
   home_sleep: logged,
+  home_theme: (r, language) => [interpolatePlayers(t(language, "play.themeChanged"), { name: r.name })],
   home_token_issue: () => [], // the token view reveals it
   home_wake: message,
   house_build: logged,

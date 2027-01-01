@@ -1,8 +1,8 @@
 // How people, foes and places look: docs/style.md.
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import manifest from "../../internal/assets/manifest.json" with { type: "json" };
 import type { components } from "../src/api/schema.gen";
-import { count, hero, offer, openName, play, questList, signedIn, stubApi, town, type Context } from "./support";
+import { actionKey, commands, count, hero, inForm, logOut, offer, openName, play, questList, signedIn, stubApi, town, type Context } from "./support";
 
 type Schemas = components["schemas"];
 type Actor = Schemas["RunActorView"];
@@ -271,4 +271,65 @@ test("the top page shows its pictures on a later visit when the list failed at f
   await page.goBack();
   await expect(page.locator("#front .backdrop")).toHaveAttribute("src", "/assets/images/bg_park?v=z9");
   expect(count(calls, listKey)).toBe(2);
+});
+
+const names = ["朝のしずく", "昼のひまわり", "夕暮れのランタン", "月夜のよるがお", ...Array.from({ length: 10 }, (_, i) => `とても長い名前のけしきその${i + 1}番目`)];
+const themes = [{ id: "@default", name: "おまかせ" }, { id: "@hours", name: "時間帯にあわせる" }, ...names.map((name, i) => ({ id: `p${i}`, name }))];
+/** One's own home with the themes on offer, while one of them is worn. */
+function atHome(theme?: string): Context {
+  const choose = { ...offer("home_theme", "けしき", { theme: { type: "string" } }, ["theme"]), verb: "けしき", category: "home" };
+  return town({ theme, scene: { location_id: "home", kind: "facility", title: "ゆうしゃの家", bgimg: "bg_park", members: [person("だれか")], data: { themes } }, available_actions: [choose, offer("place_say", "発言する", { text: { type: "string", minLength: 1 } }, ["text"])] });
+}
+const done = (theme: string) => ({ status: 200, json: { success: true, action: "home_theme", result: themes.find(({ id }) => id === theme)!, context: atHome(theme === "@default" ? undefined : theme) } });
+const packs = (page: Page, where: string) => page.locator(`${where} img`).evaluateAll((all) => [...new Set(all.map((image) => new URL((image as HTMLImageElement).src).searchParams.get("pack")))]);
+
+test("a theme is chosen by its looks at one press, and then draws the whole screen", async ({ page }) => {
+  const calls = await play(page, atHome(), { [actionKey]: [done("p2"), done("@default")] });
+  await openName(page, "Change theme");
+  const choice = (name: string) => inForm(page, name);
+  await expect(page.locator("#actions .theme")).toHaveCount(themes.length);
+  await expect(choice("おまかせ")).toHaveAttribute("aria-pressed", "true");
+  expect(await packs(page, "#stage")).toEqual([null]);
+  expect(await packs(page, "#actions .theme:nth-of-type(5)")).toEqual(["p2"]); // each shows its own pictures
+  await choice("夕暮れのランタン").click();
+  await expect(choice("夕暮れのランタン")).toHaveAttribute("aria-pressed", "true");
+  await expect(choice("おまかせ")).toHaveAttribute("aria-pressed", "false");
+  expect(commands(calls)).toEqual([{ action: "home_theme", params: { theme: "p2" } }]);
+  expect(await packs(page, "#stage")).toEqual(["p2"]);
+  await expect(page.locator("#play-result")).toHaveText("Your screen now shows “夕暮れのランタン”.");
+  await choice("おまかせ").click();
+  await expect.poll(() => packs(page, "#stage")).toEqual([null]);
+});
+
+test("more than ten themes stay in reach, and typing narrows them by a part of the name", async ({ page }) => {
+  const calls = await play(page, atHome("p13"), { [actionKey]: done("p3") });
+  await openName(page, "Change theme");
+  const last = page.locator("#actions .theme").last();
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
+  await expect(last).toHaveAttribute("aria-pressed", "true");
+  for (const kept of ["#say-text", "#stage"]) await expect(page.locator(kept)).toBeInViewport(); // only the list scrolls
+  for (const box of await page.locator("#actions .theme").evaluateAll((all) => all.map((node) => [node.scrollWidth - node.clientWidth, node.clientHeight, node.clientWidth]))) {
+    expect(box[0], "a name is cut").toBeLessThanOrEqual(0);
+    expect(Math.min(box[1]!, box[2]!)).toBeGreaterThanOrEqual(44);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await page.locator("#say-text").fill("＠けしき>よるがお");
+  await expect(page.locator("#candidates button")).toHaveText(["月夜のよるがお"]);
+  await page.locator("#candidates button").click();
+  await expect.poll(() => commands(calls)).toEqual([{ action: "home_theme", params: { theme: "p3" } }]);
+});
+
+test("the theme keeps its pictures by version, loads none twice and ends with the visit", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (request) => void (request.url().includes("/assets/images/bg_park") && asked.push(new URL(request.url()).search)));
+  await play(page, atHome("lantern"), { "GET /api/v1/characters/char-1/context": { status: 200, json: atHome("lantern") } });
+  await expect.poll(() => packs(page, "#stage")).toEqual(["lantern"]);
+  const first = asked.filter((search) => search.includes("lantern")).length;
+  await page.locator("#play-reload").click();
+  await expect(page.locator("#play-reload")).toBeEnabled();
+  expect(asked.filter((search) => search.includes("lantern"))).toHaveLength(first);
+  await logOut(page);
+  await expect(page.getByRole("button", { name: "@Log in" })).toBeVisible();
+  expect(await packs(page, "#front")).toEqual([null]);
 });

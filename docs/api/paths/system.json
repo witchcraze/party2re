@@ -61,6 +61,16 @@
     "get": {
       "description": "What a client needs to load images from `/assets/images/{id}` once and to reserve their space. It changes only when the server restarts with other packs.",
       "operationId": "getAssetImages",
+      "parameters": [
+        {
+          "description": "ID of a pack from getAssetPacks to look in first, as in an image's address. Without it the list follows the operator's order.",
+          "in": "query",
+          "name": "pack",
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
       "responses": {
         "200": {
           "content": {
@@ -97,6 +107,10 @@
             }
           }
         },
+        "404": {
+          "$ref": "#/components/responses/Error",
+          "description": "No pack in use has this ID"
+        },
         "429": {
           "$ref": "#/components/responses/RateLimitExceeded"
         },
@@ -117,7 +131,7 @@
   },
   "/api/v1/asset-packs": {
     "get": {
-      "description": "How the images in use were made and under which licenses, by pack in the order of priority. The last pack holds the fallbacks. Images that an earlier pack replaces are left out, except in a pack that the top page shows at some hour.",
+      "description": "How the images in use were made and under which licenses, by pack in the order of priority. The last pack holds the fallbacks. Images that an earlier pack replaces are left out, except in a pack that can come first, as a theme or at its hour on the top page.",
       "operationId": "getAssetPacks",
       "responses": {
         "200": {

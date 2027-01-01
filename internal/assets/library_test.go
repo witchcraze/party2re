@@ -88,8 +88,28 @@ func TestLibrary(t *testing.T) {
 	if u := l.Packs()[1].Units; len(u) != 1 || !slices.Equal(u[0].Images, []string{"chr_012", "chr_013"}) {
 		t.Errorf("second with an hour: %+v", u)
 	}
+	if len(l.Themes()) != 0 {
+		t.Errorf("packs without a place to stand in are themes: %+v", l.Themes())
+	}
 	if _, err := Open([]string{first}, Hour{From: 4, Pack: "second"}); err == nil || !strings.Contains(err.Error(), "second") {
 		t.Errorf("an hour of a pack not in use: %v", err)
+	}
+
+	// A pack that draws the square can be chosen, and then shows what an earlier pack replaces.
+	wide := `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"/>`
+	third := packed("third", `"bg_park":{"file":"b.svg","unit":"pen"},"chr_012":{"file":"a.svg","unit":"pen"}`)
+	if err := os.WriteFile(filepath.Join(third, "b.svg"), []byte(wide), 0600); err != nil {
+		t.Fatal(err)
+	}
+	l, err = Open([]string{first, third})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := l.Themes(); len(got) != 1 || got[0].ID != "third" {
+		t.Errorf("themes: %+v", got)
+	}
+	if u := l.Packs()[1].Units; len(u) != 1 || !slices.Equal(u[0].Images, []string{"bg_park", "chr_012"}) {
+		t.Errorf("credits of a theme: %+v", u)
 	}
 
 	broken := packed("broken", `"chr_012":{"file":"lost.svg","unit":"pen"}`)

@@ -586,3 +586,41 @@ func TestPlayerRepositoryListSortLdate(t *testing.T) {
 		}
 	}
 }
+
+func TestPlayerRepositoryThemeBelongsToTheAccount(t *testing.T) {
+	db, ctx := OpenTestDB(t), context.Background()
+	repo, err := NewPlayerRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids, players []string
+	for _, name := range []string{"Themed", "Plain"} {
+		c, err := CreateTestCharacter(ctx, db, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		RegisterCharacterCleanup(t, db, c)
+		ids, players = append(ids, c.ID), append(players, c.PlayerID)
+	}
+	login := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	if err := repo.UpdateLastLogin(ctx, players[0], "", login); err != nil {
+		t.Fatal(err)
+	}
+	for _, chosen := range []string{"lantern", "lantern", "@default"} {
+		if err := repo.SetTheme(ctx, ids[0], chosen); err != nil {
+			t.Fatal(err)
+		}
+		for i, want := range []string{chosen, ""} {
+			if got, err := repo.Theme(ctx, ids[i]); err != nil || got != want {
+				t.Errorf("character %d has %q, %v, want %q", i, got, err, want)
+			}
+		}
+	}
+	// The administrator reads updated_at as the last login.
+	if p, err := repo.FindByID(ctx, players[0]); err != nil || !p.UpdatedAt.Equal(login) {
+		t.Errorf("updated_at = %v, %v, want the last login", p.UpdatedAt, err)
+	}
+	if _, err := repo.Theme(ctx, "missing"); !errors.Is(err, ErrPlayerNotFound) {
+		t.Errorf("no such character: %v", err)
+	}
+}
