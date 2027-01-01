@@ -75,9 +75,10 @@ func assertGatewayResultCharacter(t *testing.T, result json.RawMessage, char cor
 	}
 }
 
+// checkContext accepts a context derived from the request.
 func (f *gatewayFixture) checkContext(ctx context.Context) {
 	f.t.Helper()
-	if f.expectedContext != nil && ctx != f.expectedContext {
+	if f.expectedContext != nil && ctx.Value(struct{}{}) != f.expectedContext.Value(struct{}{}) {
 		f.t.Fatal("request context was not propagated")
 	}
 }

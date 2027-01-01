@@ -143,7 +143,6 @@ func TestHomeShareCardProductionWiring(t *testing.T) {
 	}
 	a.command(guestToken, guest, "scene_home", map[string]any{"owner_name": ownerName}, nethttp.StatusOK)
 	a.elapseActionWait(guest)
-	a.command(guestToken, guest, "presence_refresh", map[string]any{}, nethttp.StatusOK)
 	for range 2 {
 		if body := get(); !strings.Contains(body, guestName) || strings.Contains(body, guest) {
 			t.Fatalf("visitor row: %s", body)

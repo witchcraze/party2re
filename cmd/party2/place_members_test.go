@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	nethttp "net/http"
 	"slices"
 	"testing"
 
@@ -144,5 +145,39 @@ func TestLogoutSkipsPATPlaceMemberRemoval(t *testing.T) {
 		if err := s.Logout(context.Background(), token); err != nil || !players.loggedOut || players.authCalled || len(members.left) != 0 {
 			t.Fatalf("token %q: err=%v loggedOut=%v authCalled=%v left=%v", token, err, players.loggedOut, players.authCalled, members.left)
 		}
+	}
+}
+
+// Whoever moves is seen in the new place at once, without a further command, as
+// legacy auto_reload loads that place (lib/system.cgi idou).
+func TestMoverIsSeenByOthersInTheNewPlace(t *testing.T) {
+	t.Parallel()
+	a := newScenarioApp(t)
+	_, _, watcherToken, watcher := a.registerAccount(true)
+	_, name, token, mover := a.registerAccount(true)
+	a.command(watcherToken, watcher, "scene_enter", map[string]any{"destination": "tavern"}, nethttp.StatusOK)
+	seen := func() int {
+		t.Helper()
+		var observed http.PlayerContextResponse
+		a.call(watcherToken, nethttp.MethodGet, "/api/v1/characters/"+watcher+"/context", "", nethttp.StatusOK, &observed)
+		count := 0
+		for _, m := range observed.Scene.Members {
+			if m.Name == name {
+				count++
+			}
+		}
+		return count
+	}
+	if n := seen(); n != 0 {
+		t.Fatalf("listed %d times before arriving", n)
+	}
+	a.command(token, mover, "scene_enter", map[string]any{"destination": "tavern"}, nethttp.StatusOK)
+	if n := seen(); n != 1 {
+		t.Fatalf("listed %d times after arriving", n)
+	}
+	a.elapseActionWait(mover)
+	a.command(token, mover, "scene_back", map[string]any{}, nethttp.StatusOK)
+	if n := seen(); n != 0 {
+		t.Fatalf("listed %d times after leaving", n)
 	}
 }

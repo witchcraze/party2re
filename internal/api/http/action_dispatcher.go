@@ -392,6 +392,9 @@ func (h *Handler) refreshActionContext(r *http.Request, playerID, charID, action
 	ctx := r.Context()
 	failure := &ErrorDetail{Code: "CONTEXT_REFRESH_FAILED", Message: "Could not refresh state. Reload context without resending the action."}
 	result, err := h.playerContext.Query(ctx, charID, playerID)
+	if err == nil {
+		ctx, err = h.refreshArrivedMember(ctx, result)
+	}
 	if err != nil {
 		h.logger.Error(ctx, "http.action.context_refresh", err, slog.String("action", action), slog.String("character_id", charID))
 		return nil, failure
