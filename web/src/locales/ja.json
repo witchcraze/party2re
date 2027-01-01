@@ -1074,6 +1074,7 @@
   "error.RUN_NOT_FOUND": "そのクエストの部屋は見つかりません。",
   "error.RUN_NOT_LEADER": "この操作を行えるのはパーティーリーダーだけです。",
   "error.RUN_NO_TREASURE": "開けられる宝箱はもう残っていません。",
+  "error.RUN_FINISHED": "冒険は終わりました。「にげる」で部屋を出てください。",
   "error.RUN_OPERATION_UNAVAILABLE": "その操作は今は行えません。",
   "error.RUN_PLACE_HELD": "この部屋にまだ名前が残っているため、参加できません。見学してから「戻る」を選ぶと、部屋を抜けられます。",
   "error.RUN_ROSTER_INVALID": "メンバー構成や定員の条件を満たしていないため、行えません。",

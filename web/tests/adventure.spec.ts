@@ -103,6 +103,16 @@ test.describe("Adventure", () => {
     });
   }
 
+  test("advancing past the last floor says that the quest is over and how to leave", async ({ page }) => {
+    const last = run(3, [["advance", "すすむ"]]);
+    await play(page, last, { [actionKey]: { status: 422, json: { success: false, error: { code: "RUN_FINISHED", message: "x" }, context: last } } });
+    await move(page, "すすむ");
+    await expect(page.locator("#play-status")).toHaveText("The quest is over. Use Flee to leave the room.");
+    await expect(page.locator("#names").getByRole("button", { name: "Flee" })).toBeVisible();
+    await speakIn(page, "日本語");
+    await expect(page.locator("#play-status")).toHaveText("冒険は終わりました。「にげる」で部屋を出てください。");
+  });
+
   test("つくる offers only the listed stages and starts a solo run with a minted identity", async ({ page }) => {
     const floor0 = run(0, [["advance", "すすむ"]]);
     const calls = await play(page, quest(), { [actionKey]: ok("adventure_start", receipt(0, { round: 0 }), floor0) });

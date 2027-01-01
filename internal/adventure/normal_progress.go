@@ -23,7 +23,7 @@ func (s *NormalRunService) advance(ctx context.Context, r *NormalRun, actorID st
 		return ErrInvalidFloorAction
 	case r.Round < TreasureRoomFloor:
 	case !r.HasEX() || r.Round > EXBossFloor: // ordinary end at 11, terminal 13
-		return ErrInvalidFloorAction
+		return ErrQuestFinished
 	case r.Round == EXBossFloor && len(r.Stage.exTreasureItems()) == 0,
 		r.Round == TreasureRoomFloor && (r.Stage.Ordinary == nil || len(r.Stage.Ordinary.EXRoster) == 0):
 		return corebattle.ErrChoiceUnavailable

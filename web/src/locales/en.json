@@ -1262,6 +1262,7 @@
   "error.RUN_NOT_FOUND": "Run not found.",
   "error.RUN_NOT_LEADER": "Only the party leader can do that.",
   "error.RUN_NO_TREASURE": "No unopened treasure box remains.",
+  "error.RUN_FINISHED": "The quest is over. Use Flee to leave the room.",
   "error.RUN_OPERATION_UNAVAILABLE": "That operation is not available now.",
   "error.RUN_PLACE_HELD": "Your name is still in this room, so you cannot join. Watch the room, then go back to leave it.",
   "error.RUN_ROSTER_INVALID": "The run roster is not admissible.",
