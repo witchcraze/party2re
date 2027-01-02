@@ -122,7 +122,8 @@ function standing({ field, dungeon, pvp, gvg }: Facts, language: Language): HTML
 /** The owned run. */
 export const run: SceneView<SceneAt<"activity", "adventure">> = {
   first: ["run_operation", "run_chest"],
-  each: ["run_operation"],
+  // What everyone can always do keeps its place; the skills after it come and go with the MP.
+  each: { run_operation: ["attack", "defend", "tension", "tool"] },
   roster: ({ data }, language) => roster(data.run, language),
   status: ({ data }, language, character) => (data.run ? header(data.run, language, { character, vitality: data.run.self_vitality }) : []),
   standing: ({ data }, language) => (data.run ? standing(data.run, language) : []),

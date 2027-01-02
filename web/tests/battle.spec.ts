@@ -123,6 +123,62 @@ test.describe("Battle screen", () => {
     await expect(page.locator("#actions [name^=second_], #actions [name^=follow_up_]")).toHaveCount(0);
   });
 
+  // Two jobs' skills and the basics, in the server's order; a skill is not offered while the MP falls short.
+  const learned = ["火球", "守備低下", "閃熱", "幻惑霧", "大火球", "睡眠術", "大閃熱", "巨大火球", "いやしのまほうじん", "しょうこんのじゅじゅつ", "治癒", "旋風", "中治癒", "大旋風", "蘇生", "完全治癒"];
+  const grown = (most = 30): Context => {
+    const own: Run["operations"] = [
+      ...learned.map((name, i) => ({ operation: `skill-${i}`, name, kind: "battle" as const, mp_cost: 2 * i || 1, submittable: true })).filter((o) => o.mp_cost <= most),
+      ...[["attack", "こうげき"], ["defend", "ぼうぎょ"], ["tension", "てんしょん"]].map(([operation, name]) => ({ operation: operation!, name: name!, kind: "battle" as const, mp_cost: 0, submittable: true })),
+    ];
+    return fight({}, act({ operation: { ...text, ...enumOf(...own.map((o) => o.operation)) }, target_id: { ...text, ...enumOf("char-1", "foe") } }), own);
+  };
+  const listed = (page: Page) => page.locator("#actions .moves button");
+
+  for (const [width, height, size, abreast] of [[320, 800, "100%", 3], [360, 800, "100%", 3], [640, 1600, "200%", 3], [1280, 800, "100%", 4]] as const) {
+    test(`a grown character's moves stand in even columns, the basics first, ${width} wide at ${size}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await play(page, grown());
+      await page.evaluate((to) => void (document.documentElement.style.fontSize = to), size);
+      await expect(listed(page)).toHaveCount(19);
+      const boxes = await listed(page).evaluateAll((all) => all.map((node) => { const { x, y, width } = node.getBoundingClientRect(); return { x: Math.round(x), y: Math.round(y), width: Math.round(width), cut: node.scrollWidth > node.clientWidth }; }));
+      expect(new Set(boxes.map((one) => one.width)).size).toBe(1);
+      expect(boxes.filter((one) => one.y === boxes[0]!.y)).toHaveLength(abreast);
+      expect(boxes.some((one) => one.cut)).toBe(false);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+      if (size !== "100%") return;
+      for (let i = 0; i < (width === 1280 ? 19 : 9); i++) await expect(listed(page).nth(i)).toBeInViewport({ ratio: 0.95 });
+    });
+  }
+
+  test("the basics stay where they are while skills come and go with the MP", async ({ page }) => {
+    await play(page, grown(), { [contextKey]: { status: 200, json: grown(5) } });
+    const basics = async () => Promise.all([0, 1, 2].map(async (i) => [await listed(page).nth(i).textContent(), await listed(page).nth(i).boundingBox()]));
+    const before = await basics();
+    expect(before.map(([name]) => name)).toEqual(["こうげき", "ぼうぎょ", "てんしょん"]);
+    await page.locator("#play-reload").click();
+    await expect(listed(page)).toHaveCount(6);
+    expect((await basics()).map(([name]) => name)).toEqual(before.map(([name]) => name));
+  });
+
+  test("the list comes back where a move was chosen, for the next turn too", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await play(page, grown(), { [actionKey]: ok("run_operation", grown(), receipt) });
+    const panel = page.locator("#commands");
+    const top = () => panel.evaluate((node) => node.scrollTop);
+    const last = page.locator("#actions").getByRole("button", { name: /^完全治癒/ });
+    await last.scrollIntoViewIfNeeded();
+    const before = await top();
+    expect(before).toBeGreaterThan(50);
+    await last.click();
+    await expect(page.locator("#candidates button")).toHaveCount(2); // whom to aim at, from the top
+    await page.locator("#candidates button").last().click();
+    expect(await top()).toBe(before);
+    await page.locator("#say [type=submit]").click();
+    await expect(page.locator("#say-text")).toHaveValue("");
+    await expect(page.locator("#play-reload")).toBeEnabled();
+    expect(await top()).toBe(before);
+  });
+
   test("a second operation and a follow-up are asked for where the server takes them", async ({ page }) => {
     const none = { follow_up_operation: false, follow_up_target_id: false };
     const choice = { ...text, ...enumOf("attack", "magic") };

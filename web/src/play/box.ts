@@ -9,6 +9,8 @@ import { show } from "./names";
 import { execute } from "./requests";
 import { type Action, forms, offerOf, play, resting, sending, sentBy, sources, waitOf } from "./state";
 
+let leftAt: { key: string | undefined; top: number } | undefined; // the open list and its scroll position, while choices stand in its place
+
 export const box = () => byId<HTMLInputElement>("say-text");
 export const reading = (): Reading => readText(box().value, play.commandsHere, play.bound);
 
@@ -209,7 +211,15 @@ export function renderBox(): void {
   if (form && form.key !== play.open) show(form.key);
   const fold = play.asked && play.asked.action !== before && forms.get(foldOf(play.asked))?.node;
   if (fold instanceof HTMLDetailsElement) fold.open = true;
-  byId("commands").classList.toggle("picking", candidates.childElementCount > 0);
+  // The choices take the list's place; it comes back where the player left it, for the next turn too.
+  const panel = byId("commands");
+  const picking = candidates.childElementCount > 0;
+  if (picking && !panel.classList.contains("picking")) leftAt = { key: play.open, top: panel.scrollTop };
+  panel.classList.toggle("picking", picking);
+  if (!picking && leftAt) {
+    if (leftAt.key === play.open) panel.scrollTop = leftAt.top;
+    leftAt = undefined;
+  }
   byId("playing").classList.toggle("choosing", read.kind !== "empty" && read.kind !== "speech");
 
   const runs = read.kind !== "empty" && read.kind !== "speech";
