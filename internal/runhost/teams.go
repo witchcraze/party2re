@@ -52,8 +52,11 @@ const (
 const maxCountedRound = 10
 
 // MatchStanding tells how the match stands and, where it has one, the color
-// that won the round or the match. It changes nothing.
+// that won the round or the match; both are empty before round 1. It changes nothing.
 func (r *State) MatchStanding(paid bool, wins map[string]int, target int) (MatchState, string) {
+	if r.Round == 0 {
+		return "", ""
+	}
 	if paid {
 		for color, n := range wins {
 			if n >= target {

@@ -334,6 +334,16 @@ test.describe("Battle screen", () => {
     }
   });
 
+  test("whoever can only press かいし sees no empty list while it does nothing", async ({ page }) => {
+    const start = { operation: "start", name: "かいし", kind: "room" as const, mp_cost: 0, submittable: true };
+    const at = (state: "fighting" | "round_won") => fight({ pvp: { room_name: "しあい", target_wins: 2, wins: [], state } }, act({ operation: { ...text, ...enumOf("start") } }), [start]);
+    await play(page, at("fighting"), { [contextKey]: { status: 200, json: at("round_won") } });
+    await expect(page.locator("#names button").first()).toBeVisible();
+    await expect(page.locator("#actions .moves")).toHaveCount(0);
+    await refresh(page);
+    await expect(page.locator("#actions .moves").getByRole("button")).toHaveText(["かいし"]);
+  });
+
   for (const [width, height] of [[360, 800], [1280, 800]] as const) {
     test(`four against four fit the screen at ${width}×${height}, and a foe is attacked in two presses`, async ({ page }) => {
       await page.setViewportSize({ width, height });

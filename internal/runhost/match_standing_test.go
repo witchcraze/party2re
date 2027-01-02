@@ -17,6 +17,7 @@ func TestMatchStanding(t *testing.T) {
 		want      MatchState
 		winner    string
 	}{
+		"before round 1":                    {red: 1, blue: 1, target: 1},
 		"both stand":                        {red: 1, blue: 1, round: 1, target: 1, want: MatchFighting},
 		"one stands, for the match":         {red: 1, round: 1, target: 1, want: MatchWon, winner: "red"},
 		"one stands, short of the target":   {blue: 1, round: 2, target: 2, wins: map[string]int{"red": 1}, want: MatchRoundWon, winner: "blue"},

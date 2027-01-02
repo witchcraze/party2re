@@ -172,7 +172,9 @@ export function eachValue(action: Action, leading: string[], idle: string[]): (H
   return [
     keep(`${action.action} each`, [basis(action), idle], () => {
       const place = ({ value }: Choice) => (leading.includes(String(value)) ? leading.indexOf(String(value)) : leading.length);
-      const node = group(actionLabel(action), input.choices!.filter(({ value }) => !idle.includes(String(value))).sort((a, b) => place(a) - place(b)).map(({ value, text, name }) => {
+      const offered = input.choices!.filter(({ value }) => !idle.includes(String(value)));
+      if (!offered.length) return undefined;
+      const node = group(actionLabel(action), offered.sort((a, b) => place(a) - place(b)).map(({ value, text, name }) => {
         const row = rowButton(action, { [input.name]: value }, text);
         if (text.startsWith(`${name} `)) row.replaceChildren(name, " ", element("small", text.slice(name.length + 1)));
         return row;
