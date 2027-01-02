@@ -150,33 +150,62 @@ test.describe("Battle screen", () => {
     });
   }
 
-  test("the basics stay where they are while skills come and go with the MP", async ({ page }) => {
-    await play(page, grown(), { [contextKey]: { status: 200, json: grown(5) } });
-    const basics = async () => Promise.all([0, 1, 2].map(async (i) => [await listed(page).nth(i).textContent(), await listed(page).nth(i).boundingBox()]));
-    const before = await basics();
-    expect(before.map(([name]) => name)).toEqual(["こうげき", "ぼうぎょ", "てんしょん"]);
-    await page.locator("#play-reload").click();
-    await expect(listed(page)).toHaveCount(6);
-    expect((await basics()).map(([name]) => name)).toEqual(before.map(([name]) => name));
-  });
+  for (const [width, height] of [[360, 800], [1280, 800]] as const) {
+    test(`the basics stay where they are while skills come and go with the MP, ${width} wide`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await play(page, grown(), { [contextKey]: { status: 200, json: grown(5) } });
+      const basics = async () => Promise.all([0, 1, 2].map(async (i) => [await listed(page).nth(i).textContent(), await listed(page).nth(i).boundingBox()]));
+      const before = await basics();
+      expect(before.map(([name]) => name)).toEqual(["こうげき", "ぼうぎょ", "てんしょん"]);
+      await page.locator("#play-reload").click();
+      await expect(listed(page)).toHaveCount(6);
+      expect(await basics()).toEqual(before);
+    });
+  }
 
-  test("the list comes back where a move was chosen, for the next turn too", async ({ page }) => {
+  /** Scrolls down to the last move and presses it among eight fighters, whose names need scrolling as well. */
+  const chooseLast = async (page: Page) => {
     await page.setViewportSize({ width: 360, height: 800 });
-    await play(page, grown(), { [actionKey]: ok("run_operation", grown(), receipt) });
-    const panel = page.locator("#commands");
-    const top = () => panel.evaluate((node) => node.scrollTop);
+    const top = () => page.locator("#commands").evaluate((node) => node.scrollTop);
     const last = page.locator("#actions").getByRole("button", { name: /^完全治癒/ });
     await last.scrollIntoViewIfNeeded();
     const before = await top();
     expect(before).toBeGreaterThan(50);
     await last.click();
-    await expect(page.locator("#candidates button")).toHaveCount(2); // whom to aim at, from the top
+    await expect(page.locator("#candidates button")).toHaveCount(8);
+    expect(await page.locator("#commands").evaluate((node) => node.scrollHeight - node.clientHeight)).toBeGreaterThan(20);
+    expect(await top()).toBe(0); // whom to aim at, from the first
+    return { before, top };
+  };
+  const eight = (most?: number) => {
+    const context = grown(most);
+    const fighters = ["char-1", "c2", "c3", "c4", "foe", "f2", "f3", "f4"].map((id, i) => actor(id, `せんし${id}`, { enemy: i > 3 }));
+    (context.scene.data as { run: Run }).run.actors = fighters;
+    (context.available_actions[0]!.params_schema.properties as Record<string, object>).target_id = { ...(context.available_actions[0]!.params_schema.properties as Record<string, object>).target_id, ...enumOf(...fighters.map((one) => one.id)) };
+    return context;
+  };
+
+  test("the list comes back where a move was chosen, for the next turn too", async ({ page }) => {
+    await play(page, eight(), { [actionKey]: ok("run_operation", eight(), receipt) });
+    const { before, top } = await chooseLast(page);
     await page.locator("#candidates button").last().click();
     expect(await top()).toBe(before);
     await page.locator("#say [type=submit]").click();
     await expect(page.locator("#say-text")).toHaveValue("");
     await expect(page.locator("#play-reload")).toBeEnabled();
     expect(await top()).toBe(before);
+  });
+
+  test("another place's list starts at its top, whatever was being chosen", async ({ page }) => {
+    // There the chosen move is unknown, so the choices close by themselves.
+    const elsewhere = eight(29);
+    elsewhere.scene.subject = { target_kind: "room", target_id: "another" };
+    await play(page, eight(), { [contextKey]: { status: 200, json: elsewhere } });
+    const { top } = await chooseLast(page);
+    await page.locator("#play-reload").click();
+    await expect(page.locator("#candidates button")).toHaveCount(0);
+    await expect(listed(page)).toHaveCount(18);
+    expect(await top()).toBe(0);
   });
 
   test("a second operation and a follow-up are asked for where the server takes them", async ({ page }) => {

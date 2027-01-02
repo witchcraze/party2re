@@ -44,7 +44,6 @@
     --text-site: 1.75rem;
 
     --tap: 2.75rem; /* the smallest pressable side */
-    --tap-wide: 3.5rem; /* where a few take the place of many */
     --tick: 1.25rem;
     --bar: 0.5rem;
     --bar-width: 5rem;
@@ -1179,10 +1178,6 @@
 
   /* Where there is room, no list but the longest moves the kinds below it. */
   @container (height >= 24rem) {
-    .moves:not(:has(> button:nth-of-type(13))) > button {
-      min-height: var(--tap-wide);
-    }
-
     .places {
       min-height: calc(3 * var(--tap) + 2 * var(--s2));
     }

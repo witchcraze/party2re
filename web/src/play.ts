@@ -91,7 +91,7 @@ export function closePlay(): void {
   show(undefined);
   byId("names").replaceChildren();
   forms.clear(); // a left view keeps no typed password
-  play.opening = undefined;
+  play.opening = play.leftAt = undefined;
   unfocused = undefined;
   play.lastSent = "";
   play.commandsHere = [];
@@ -295,7 +295,10 @@ function renderScene(scene: Context["scene"]): void {
     play.open = (start ?? (idle ? move ?? play.tabs.find((tab) => tab.nodes.length) : undefined))?.key;
   }
   show(play.open);
-  if (moved) byId("commands").scrollTop = 0;
+  if (moved) {
+    byId("commands").scrollTop = 0;
+    play.leftAt = undefined;
+  }
   byId("playing").classList.toggle("detailed", details.length > 0); // more to read than to say
   byId("playing").classList.toggle("stocked", Boolean(view.goods));
   byId("scene-standing").replaceChildren(...(view.standing?.(scene, play.language, play.context!.character) ?? []));
