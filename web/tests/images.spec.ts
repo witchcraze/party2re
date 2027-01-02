@@ -128,7 +128,8 @@ const sides = (party: number, foes: number, boss = false, round = 1): Context =>
   context.available_actions = [say];
   return context;
 };
-const widthOf = (page: Page, side: string) => page.locator(`${side} .art`).first().evaluate((art) => art.getBoundingClientRect().width);
+// Found and measured in one step, as a redraw in between would leave a picture without any width.
+const widthOf = (page: Page, side: string) => page.evaluate((art) => document.querySelector(art)!.getBoundingClientRect().width, `${side} .art`);
 /** Who reaches into another one, out of the place or under its title. */
 const collisions = (page: Page) => page.evaluate(() => {
   const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
@@ -157,6 +158,7 @@ for (const [width, height, sizes] of near) {
       if (i) await page.locator("#play-reload").click();
       await expect(page.locator("#foes .fighter")).toHaveCount(foes);
       await expect(page.locator("#members .fighter")).toHaveCount(party);
+      await expect(page.locator("#play-reload")).toBeEnabled(); // as many may have fought before
       expect(await widthOf(page, "#members")).toBeCloseTo(person, 0);
       expect(await widthOf(page, "#foes")).toBeCloseTo(boss ? 2 * person : person, 0);
       expect(await collisions(page)).toEqual([]);
