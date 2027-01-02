@@ -28,7 +28,13 @@ function guild({ guild, members }: Schemas["GuildView"], language: Language): HT
 }
 
 export const guildAssociation: SceneView<SceneAt<"facility" | "subject", "join_guild">> = {
-  controls: ({ data }, { language }) => (data.affiliation ? [line(...phraseWith(t(language, "fact.guild"), data.affiliation.guild.name))] : facts(t(language, "fact.guildFee", { price: data.creation_fee }))),
+  first: ["guild_apply"],
+  // The chosen guild opens on applying to it, not on founding another.
+  bound: ["guild_apply"],
+  controls: ({ data: { affiliation, creation_fee, selected } }, { language, choices }) => [
+    ...(affiliation ? [line(...phraseWith(t(language, "fact.guild"), affiliation.guild.name))] : facts(t(language, "fact.guildFee", { price: creation_fee }))),
+    choices("guild_apply", selected ? [[selected.guild.name, {}]] : []),
+  ],
   details({ data: { guilds, selected } }, language) {
     if (!selected) return [stacked(table(t(language, "fact.guilds"), ["record.name", "record.points", "record.message"], guilds.map((g) => [pictured({ icon: g.mark }, playerText(g.name)), g.points, g.notice]), language))];
     const name = element("h4");

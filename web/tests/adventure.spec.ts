@@ -305,8 +305,7 @@ test.describe("Party", () => {
     },
     ["name", "stage_id", "speed", "max_members"],
   );
-  const select = offer("scene_select", "選ぶ", { target_kind: { type: "string", enum: ["party"] }, target_id: { type: "string" } }, ["target_kind", "target_id"]);
-  const join = offer("party_join", "参加する", { ...pinned, password: { type: "string" } }, ["party_id"], template);
+  const join = offer("party_join", "参加する", { party_id: { type: "string" }, password: { type: "string" } }, ["party_id"]);
   const start = offer("party_start", "冒険を始める", pinned, ["party_id"], template);
   const leave = offer("party_leave", "パーティーを離れる", pinned, ["party_id"], template);
   const invite = offer("party_invite", "冒険者をさそう", { ...pinned, recipient_name: { type: "string" }, text: { type: "string" } }, ["party_id"], template);
@@ -316,16 +315,15 @@ test.describe("Party", () => {
   const row = {
     id: "party-1", name: "たんけん", stage_id: "stage-00", stage_name: "はじまりの森", mode: "hard", speed: 3, status: "recruiting", max_members: 4, current_members: 1, need_join: "joblv_3_u",
     has_password: false, allow_spectators: true, leader_character_id: "char-1", leader_name: "ゆうしゃ", member_names: ["ゆうしゃ"], created_at: "2026-12-16T00:00:00Z",
-    select_params: { target_kind: "party", target_id: "party-1" },
+    join_params: { party_id: "party-1" },
   };
   const as = (me: { id: string; name: string }) => ({ id: me.id, name: me.name });
   const quest = (me = leader, parties: unknown[] = []) =>
     town({
       character: as(me),
       scene: { location_id: "quest", kind: "facility", title: "冒険中のパーティー", data: { ...questList, stages: [{ id: "stage-00", name: "はじまりの森" }, { id: "stage-01", name: "ゆうれいの城" }], parties } },
-      available_actions: [create, select, back],
+      available_actions: [create, join, back],
     });
-  const selected = town({ character: as(ally), scene: { location_id: "quest", kind: "subject", title: "たんけん", data: { party: row, join_params: template } }, available_actions: [join, back] });
   /** The waiting lobby as the viewer sees it: only the leader is offered start and きっく. */
   const lobby = (me: typeof leader, actors: (typeof leader)[]) => {
     const actions = me.leader ? [leave, invite, start, kick] : [leave, invite];
@@ -380,11 +378,8 @@ test.describe("Party", () => {
     await expect(first.locator("#members li")).toHaveText(["ゆうしゃ HP 7/11"]);
     await expect(first.getByRole("group", { name: "Remove a member" })).toHaveCount(0); // nobody else to remove
 
-    const memberCalls = await enter(second, ally, quest(ally, [row]), [ok("scene_select", {}, selected), ok("party_join", {}, lobby(ally, [leader, ally]))], [{ status: 200, json: run(ally) }]);
-    await openName(second, "Choose");
-    await second.getByRole("group", { name: "Choose" }).getByRole("button", { name: "Waiting たんけん Brisk Hard はじまりの森 [1/4] Beginners ゆうしゃ" }).click();
-    await openName(second, "Join");
-    await inForm(second, "Join").click();
+    const memberCalls = await enter(second, ally, quest(ally, [row]), [ok("party_join", {}, lobby(ally, [leader, ally]))], [{ status: 200, json: run(ally) }]);
+    await second.getByRole("group", { name: "Join" }).getByRole("button", { name: "Waiting たんけん Brisk Hard はじまりの森 [1/4] Beginners ゆうしゃ" }).click();
     await expect(second.locator("#members li")).toHaveText(["ゆうしゃ HP 7/11", "なかま HP 9/9"]);
     await expect(second.getByRole("button", { name: "Start the adventure" })).toHaveCount(0);
     await expect(second.getByRole("group", { name: "Remove a member" })).toHaveCount(0);
@@ -407,8 +402,8 @@ test.describe("Party", () => {
       { action: "party_create", params: { name: "たんけん", stage_id: "stage-00", speed: 3, max_members: 4, mode: "normal", allow_spectators: true } },
       { action: "party_start", params: template },
     ]);
-    expect(commands(memberCalls).map((c) => c.action)).toEqual(["scene_select", "party_join", "run_operation"]);
-    expect(commands(memberCalls)[0]!.params).toEqual(row.select_params);
+    expect(commands(memberCalls).map((c) => c.action)).toEqual(["party_join", "run_operation"]);
+    expect(commands(memberCalls)[0]!.params).toEqual(row.join_params);
     // Every command the member sends acts as the member.
     expect(memberCalls.filter((r) => r.url().endsWith("/actions")).every((r) => new URL(r.url()).pathname === "/api/v1/characters/char-2/actions")).toBe(true);
   });

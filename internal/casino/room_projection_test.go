@@ -361,71 +361,9 @@ func TestListRoomPageAndSummaryResolveNamesInOneRead(t *testing.T) {
 		t.Fatalf("empty page = (%v, %t, %v, reads=%d)", empty, hasNext, err, chars.batchReads)
 	}
 
-	// Selected room resolves only that room in 1 batch read.
-	chars.batchReads = 0
-	selected, err := svc.GetRoomSummary(ctx, "r1")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if chars.batchReads != 1 || chars.singleReads != 0 {
-		t.Fatalf("selected reads: batch=%d single=%d, want 1/0", chars.batchReads, chars.singleReads)
-	}
-	if selected.LeaderName != "Alice" || !reflect.DeepEqual(selected.MemberNames, []string{"Alice", "Bob", "Carol"}) {
-		t.Fatalf("selected summary = %+v", selected)
-	}
-	if _, err := svc.GetRoomSummary(ctx, "missing"); !errors.Is(err, casino.ErrRoomNotFound) {
-		t.Fatalf("missing summary err = %v, want ErrRoomNotFound", err)
-	}
-
 	// Name-read failure propagates.
 	chars.err = errors.New("db unavailable")
 	if _, _, err := svc.ListRoomPage(ctx, 0, 2); !errors.Is(err, chars.err) {
 		t.Fatalf("ListRoomPage error = %v, want %v", err, chars.err)
-	}
-	if _, err := svc.GetRoomSummary(ctx, "r1"); !errors.Is(err, chars.err) {
-		t.Fatalf("GetRoomSummary error = %v, want %v", err, chars.err)
-	}
-}
-
-type failingRoomListRepo struct {
-	casino.RoomRepository
-	err error
-}
-
-func (r failingRoomListRepo) ListActiveRooms(ctx context.Context) ([]casino.RoomDetail, error) {
-	if r.err != nil {
-		return nil, r.err
-	}
-	return r.RoomRepository.ListActiveRooms(ctx)
-}
-
-func TestService_HasRoom(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	base := casinotest.NewMemoryRoomRepository()
-	if err := base.CreateRoom(ctx, casino.Room{ID: "open", Name: "Open", Status: casino.RoomStatusWaiting, UpdatedAt: time.Now()}, casino.RoomMember{RoomID: "open", CharacterID: "c1"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := base.CreateRoom(ctx, casino.Room{ID: "closed", Name: "Closed", Status: casino.RoomStatusDisbanded, UpdatedAt: time.Now()}, casino.RoomMember{RoomID: "closed", CharacterID: "c2"}); err != nil {
-		t.Fatal(err)
-	}
-	repo := &failingRoomListRepo{RoomRepository: base}
-	svc, err := casino.NewService(newMockPrizeCasinoRepo(), casinotest.WithStubs(), casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(repo))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if ok, err := svc.HasRoom(ctx, "actor", "open"); err != nil || !ok {
-		t.Fatalf("active room = (%t, %v), want (true, nil)", ok, err)
-	}
-	if ok, err := svc.HasRoom(ctx, "actor", "closed"); err != nil || ok {
-		t.Fatalf("disbanded room = (%t, %v), want (false, nil)", ok, err)
-	}
-	if ok, err := svc.HasRoom(ctx, "actor", "missing"); err != nil || ok {
-		t.Fatalf("missing room = (%t, %v), want (false, nil)", ok, err)
-	}
-	repo.err = errors.New("room store down")
-	if ok, err := svc.HasRoom(ctx, "actor", "open"); ok || !errors.Is(err, repo.err) {
-		t.Fatalf("read failure = (%t, %v), want (false, %v)", ok, err, repo.err)
 	}
 }

@@ -108,9 +108,12 @@ var offeredValueExceptions = map[string]string{
 	"exile_oppose.target_name":               "active exile petition target name",
 
 	// Live rooms, runs, navigation subjects, and dynamic combat/casino controls.
-	"scene_select.target_id":               "live selectable subject ID (rooms, stores, guilds, items, parties)",
+	"scene_select.target_id":               "live selectable subject ID (stores, guilds, items)",
 	"sealing_join.run_id":                  "live sealing run ID",
 	"run_spectate.room_id":                 "live spectatable room or run ID",
+	"party_join.party_id":                  "live waiting party ID",
+	"casino_room_join.room_id":             "live casino room ID",
+	"casino_room_spectate.room_id":         "live casino room ID",
 	"pvp_join.room_id":                     "live PvP arena room ID",
 	"gvg_join.room_id":                     "live GvG battle room ID",
 	"party_kick.target_character_id":       "active party member character ID",

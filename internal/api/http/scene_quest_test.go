@@ -104,14 +104,7 @@ func questRouter(t *testing.T, f *gatewayFixture, store *gatewayNavigationStore,
 	t.Helper()
 	service := contexttest.NewService(f, timertest.NewMemoryService(), testNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true},
-		playercontext.SceneDefinition{ID: "quest", Parent: "town", SubjectKind: "party", Pageable: true,
-			SubjectAvailable: func(ctx context.Context, _, target string) (bool, error) {
-				_, err := lobbies.GetPartySummary(ctx, target)
-				if errors.Is(err, party.ErrNotFound) {
-					return false, nil
-				}
-				return err == nil, err
-			}},
+		playercontext.SceneDefinition{ID: "quest", Parent: "town", Pageable: true},
 	))
 	opts = append([]Option{WithNormalRuns(&runStub{t: t}), WithParty(lobbies), WithQuestStages(questStageStub{{ID: "stage-00", Name: "はじまりの森"}, {ID: "stage-15", Name: "鏡の世界"}}), WithPlayerContext(service)}, opts...)
 	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, navigationShopService{}, opts...)
@@ -143,10 +136,10 @@ func TestQuestSceneListsLobbiesAndCreatesOrJoins(t *testing.T) {
 	status, obs := navigationGET(t, router)
 	data := decodeSceneData[QuestSceneData](t, obs)
 	if status != 200 || obs.Scene.LocationID != "quest" || len(data.Stages) != 2 || data.Stages[0].ID != "stage-00" || len(data.Parties) != 2 ||
-		!slices.Equal(data.Parties[0].MemberNames, []string{"Lead", "Ally"}) || data.Parties[0].SelectParams == nil || *data.Parties[0].SelectParams != (playercontext.Subject{Kind: "party", ID: "open"}) || data.Parties[1].SelectParams != nil {
+		!slices.Equal(data.Parties[0].MemberNames, []string{"Lead", "Ally"}) || data.Parties[0].JoinParams == nil || data.Parties[0].JoinParams.PartyID != "open" || data.Parties[1].JoinParams != nil {
 		t.Fatalf("quest scene: %d %+v", status, data)
 	}
-	if got := actionIDs(obs.AvailableActions); !slices.Contains(got, "adventure_start") || !slices.Contains(got, "party_create") || slices.Contains(got, "party_join") {
+	if got := actionIDs(obs.AvailableActions); !slices.Contains(got, "adventure_start") || !slices.Contains(got, "party_create") || !slices.Contains(got, "party_join") {
 		t.Fatalf("quest choices: %v", got)
 	}
 	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"party_create","params":{"name":"Q","stage_id":"stage-00","speed":3,"max_members":2,"need_join":"hp_100_o","password":"pw"}}`, nil); status != 200 || !slices.Equal(lobbies.calls, []string{"create/hero/Q/stage-00/3/2/hp_100_o/pw"}) {
@@ -167,25 +160,15 @@ func TestQuestSceneListsLobbiesAndCreatesOrJoins(t *testing.T) {
 		t.Fatalf("mode create: %d %s %v", status, raw, lobbies.calls)
 	}
 
-	// Selecting a lobby is not joining; party_join is bound to the selection.
+	// A listed lobby is joined at once, as ＠さんか>name is (quest.cgi:166).
 	lobbies.calls = nil
-	store.selection = playercontext.Selection{Destination: "quest", Subject: playercontext.Subject{Kind: "party", ID: "open"}}
-	status, obs = navigationGET(t, router)
-	selected := decodeSceneData[QuestSelectedSceneData](t, obs)
-	join := slices.IndexFunc(obs.AvailableActions, func(a ContextAction) bool { return a.Action == "party_join" })
-	if status != 200 || obs.Scene.Title != "Open" || selected.JoinParams.PartyID != "open" || join < 0 || obs.AvailableActions[join].ParamsTemplate["party_id"] != "open" || len(lobbies.calls) != 0 {
-		t.Fatalf("selected: %d %+v", status, obs)
-	}
-	if status, _ := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"party_join","params":{"party_id":"full"}}`, nil); status == 200 || len(lobbies.calls) != 0 {
-		t.Fatalf("unbound join accepted: %d", status)
-	}
 	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"party_join","params":{"party_id":"open","password":"pw"}}`, nil); status != 200 || !slices.Equal(lobbies.calls, []string{"join/open/hero/pw"}) {
 		t.Fatalf("join: %d %s %v", status, raw, lobbies.calls)
 	}
 
 	// A full lobby is listed but not joinable (quest.cgi:159–163).
-	store.selection = playercontext.Selection{Destination: "quest", Subject: playercontext.Subject{Kind: "party", ID: "full"}}
-	if _, obs = navigationGET(t, router); slices.Contains(actionIDs(obs.AvailableActions), "party_join") {
+	lobbies.parties = lobbies.parties[1:]
+	if _, obs = navigationGET(t, router); len(decodeSceneData[QuestSceneData](t, obs).Parties) != 1 || slices.Contains(actionIDs(obs.AvailableActions), "party_join") {
 		t.Fatalf("full lobby offered join: %v", actionIDs(obs.AvailableActions))
 	}
 }
@@ -272,7 +255,6 @@ func TestQuestSceneCreatesChallengeRooms(t *testing.T) {
 	if status != 200 || len(rows) != 1 || rows[0].Kind != party.KindChallenge {
 		t.Fatalf("challenge row: %d %+v", status, rows)
 	}
-	store.selection.Subject = playercontext.Subject{Kind: "party", ID: "open"}
 	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"party_join","params":{"party_id":"open"}}`, nil); status != 422 || !strings.Contains(string(raw["error"]), "join while a level-up is pending") {
 		t.Fatalf("joiner stocked level-up: %d %s", status, raw)
 	}
@@ -295,9 +277,6 @@ func TestQuestPartyEntryPlaceLog(t *testing.T) {
 			speed := map[string]int{"party_create": 3, "dungeon_create": 18, "challenge_create": 25}[tc.action]
 			lobbies.created = party.PartyDetail{Party: party.Party{ID: "new", Name: "PublicRoom", Speed: speed, MaxMembers: 2, PasswordHash: "verifier"},
 				Members: []party.Member{}, StageName: "PublicStage"}
-			if tc.action == "party_join" {
-				store.selection.Subject = playercontext.Subject{Kind: "party", ID: "open"}
-			}
 			body := fmt.Sprintf(`{"action":%q,"params":%s}`, tc.action, tc.params)
 			if status, raw := gatewayRequest(t, h.Router(), "hero", "session", "application/json", body, nil); status != 200 || strings.Contains(string(raw["result"]), "verifier") {
 				t.Fatalf("status %d, result %s", status, raw)
@@ -460,9 +439,6 @@ func TestQuestCreateJoinRejections(t *testing.T) {
 			log := &fakePlaceLog{}
 			h, quest := questRouter(t, f, store, lobbies, WithPlaceLog(log))
 			store.selection = quest
-			if strings.Contains(tc.body, `"party_join"`) {
-				store.selection.Subject = playercontext.Subject{Kind: "party", ID: "open"}
-			}
 			status, raw := gatewayRequest(t, h.Router(), "hero", "session", "application/json", tc.body, nil)
 			if status != tc.status || (tc.err != nil) != (len(lobbies.calls) == 1) || log.writes != 0 {
 				t.Fatalf("status %d calls %v %s", status, lobbies.calls, raw)
@@ -908,7 +884,7 @@ func TestSoloQuestStartPlaceLogAnnouncement(t *testing.T) {
 	})
 }
 
-// quest.cgi:154–167: open waiting rooms offer ＠さんか (select_params/join_params)
+// quest.cgi:154–167: open waiting rooms offer ＠さんか (join_params)
 // and never ＠けんがく; full waiting rooms and started runs offer ＠けんがく
 // (spectate_params) only when AllowSpectators is true, and are still listed
 // without either params when closed to visitors (見学×).
@@ -946,9 +922,9 @@ func TestQuestSceneSplitsRoomsByJoinAndWatch(t *testing.T) {
 	data := decodeSceneData[QuestSceneData](t, obs)
 
 	if len(data.Parties) != 3 ||
-		!reflect.DeepEqual(data.Parties[0].SelectParams, &playercontext.Subject{Kind: "party", ID: "p-open"}) || data.Parties[0].SpectateParams != nil ||
-		data.Parties[1].SelectParams != nil || !reflect.DeepEqual(data.Parties[1].SpectateParams, &QuestSpectateParams{RoomID: "p-full"}) ||
-		data.Parties[2].SelectParams != nil || data.Parties[2].SpectateParams != nil {
+		!reflect.DeepEqual(data.Parties[0].JoinParams, &QuestPartyParams{PartyID: "p-open"}) || data.Parties[0].SpectateParams != nil ||
+		data.Parties[1].JoinParams != nil || !reflect.DeepEqual(data.Parties[1].SpectateParams, &QuestSpectateParams{RoomID: "p-full"}) ||
+		data.Parties[2].JoinParams != nil || data.Parties[2].SpectateParams != nil {
 		t.Fatalf("parties = %+v", data.Parties)
 	}
 	if len(data.Arenas) != 3 ||

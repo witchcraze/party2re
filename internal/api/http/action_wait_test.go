@@ -136,11 +136,11 @@ func TestNavigationActionWaitMatrix(t *testing.T) {
 		{ID: "shop_weapon", Parent: "town", SubjectKind: "item", Pageable: true, SubjectAvailable: anyAvailable},
 		{ID: "join_guild", Parent: "town", SubjectKind: "guild", Pageable: true, SubjectAvailable: anyAvailable},
 		{ID: "guild", Parent: "town"},
-		{ID: "quest", Parent: "town", SubjectKind: "party", Pageable: true, SubjectAvailable: anyAvailable},
+		{ID: "quest", Parent: "town", Pageable: true},
 		{ID: "spectate", Parent: "quest", SubjectKind: "room", Confined: true, ObserveSubject: func(context.Context, string, string) (any, error) { return struct{}{}, nil },
 			AdmitSubject: func(context.Context, string, string) error { return nil }},
 		{ID: "replay", Parent: "quest", Pageable: true},
-		{ID: "casino", Parent: "town", SubjectKind: "room", Pageable: true, SubjectAvailable: anyAvailable},
+		{ID: "casino", Parent: "town", Pageable: true},
 		{ID: "town1", Parent: "town", SubjectKind: "store", SubjectAvailable: anyAvailable},
 		{ID: "home", Parent: "town", SubjectKind: "home", SubjectAvailable: anyAvailable, SubjectOwned: ownedHome},
 		{ID: "home_collection", Parent: "home", InheritsSubject: true},
@@ -236,8 +236,6 @@ func TestNavigationActionWaitMatrix(t *testing.T) {
 		{"select item in shop", playercontext.Selection{Destination: "shop_weapon"}, `{"action":"scene_select","params":{"target_kind":"item","target_id":"w1"}}`, false},
 		{"select item in secretshop", playercontext.Selection{Destination: "secretshop"}, `{"action":"scene_select","params":{"target_kind":"item","target_id":"s1"}}`, false},
 		{"select guild in join_guild", playercontext.Selection{Destination: "join_guild"}, `{"action":"scene_select","params":{"target_kind":"guild","target_id":"g1"}}`, false},
-		{"select party in quest", playercontext.Selection{Destination: "quest"}, `{"action":"scene_select","params":{"target_kind":"party","target_id":"p1"}}`, false},
-		{"select room in casino", playercontext.Selection{Destination: "casino"}, `{"action":"scene_select","params":{"target_kind":"room","target_id":"r1"}}`, false},
 		{"select store in town1 (＠はいる)", playercontext.Selection{Destination: "town1"}, `{"action":"scene_select","params":{"target_kind":"store","target_id":"st1"}}`, false},
 
 		// Every scene_back parent and subject deselection.
@@ -265,8 +263,6 @@ func TestNavigationActionWaitMatrix(t *testing.T) {
 		{"back deselect shop item", playercontext.Selection{Destination: "shop_weapon", Subject: playercontext.Subject{Kind: "item", ID: "w1"}}, `{"action":"scene_back","params":{}}`, false},
 		{"back deselect secretshop item", playercontext.Selection{Destination: "secretshop", Subject: playercontext.Subject{Kind: "item", ID: "s1"}}, `{"action":"scene_back","params":{}}`, false},
 		{"back deselect guild", playercontext.Selection{Destination: "join_guild", Subject: playercontext.Subject{Kind: "guild", ID: "g1"}}, `{"action":"scene_back","params":{}}`, false},
-		{"back deselect party", playercontext.Selection{Destination: "quest", Subject: playercontext.Subject{Kind: "party", ID: "p1"}}, `{"action":"scene_back","params":{}}`, false},
-		{"back deselect casino room", playercontext.Selection{Destination: "casino", Subject: playercontext.Subject{Kind: "room", ID: "r1"}}, `{"action":"scene_back","params":{}}`, false},
 	}
 
 	for _, tc := range cases {

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -19,9 +20,6 @@ func TestCasinoConfirmedCommandsSurviveFailedObservation(t *testing.T) {
 		t.Run(command, func(t *testing.T) {
 			f := newCasinoSceneFixture(t)
 			f.room("room", casino.GameTypeHighLow, command != "casino_room_join")
-			if command == "casino_room_join" {
-				f.store.selection.Subject = playercontext.Subject{Kind: "room", ID: "room"}
-			}
 			f.reads.mutated = func() {
 				f.reads.viewErr = errors.New("detail refresh failed")
 				f.accounts.err = errors.New("lobby refresh failed")
@@ -43,12 +41,8 @@ func TestCasinoConfirmedCommandsSurviveFailedObservation(t *testing.T) {
 				t.Fatal("failed GET hid error or replayed command")
 			}
 			f.reads.viewErr, f.accounts.err = nil, nil
-			writes := 0
-			if command == "casino_room_join" {
-				writes = 1 // the entry itself returns the selection to the lobby
-			}
 			status, observed := navigationGET(t, router)
-			if status != 200 || f.reads.mutation != 1 || f.store.writes != writes {
+			if status != 200 || f.reads.mutation != 1 || f.store.writes != 0 {
 				t.Fatalf("GET recovery: %d %+v", status, observed)
 			}
 			if command == "casino_room_leave" {
@@ -67,7 +61,6 @@ func TestCasinoConfirmedCommandsSurviveFailedObservation(t *testing.T) {
 func TestCasinoAdmissionAndLifetimeRemainServiceOwned(t *testing.T) {
 	f := newCasinoSceneFixture(t)
 	f.room("room", casino.GameTypeIndian, false)
-	f.store.selection.Subject = playercontext.Subject{Kind: "room", ID: "room"}
 	router := f.router()
 	ctx := context.Background()
 	before, err := f.rooms.GetRoom(ctx, "room")
@@ -100,16 +93,16 @@ func TestCasinoAdmissionAndLifetimeRemainServiceOwned(t *testing.T) {
 		t.Fatalf("spectator gate: %v", err)
 	}
 	_, observed := navigationGET(t, router)
-	if decodeSceneData[CasinoSelectedSceneData](t, observed).SpectateParams != nil {
-		t.Fatal("disabled spectator candidate")
+	if rooms := decodeSceneData[CasinoLobbySceneData](t, observed).Rooms; len(rooms) != 1 || rooms[0].SpectateParams != nil || slices.Contains(actionIDs(observed.AvailableActions), "casino_room_spectate") {
+		t.Fatalf("disabled spectator candidate: %+v", rooms)
 	}
 	// Expiry is feature-owned lifecycle cleanup, separate from gameplay mutation.
 	after.UpdatedAt = time.Now().Add(-timer.DefaultIdleTimeout - time.Minute)
 	if err := f.rooms.UpdateRoom(ctx, *after); err != nil {
 		t.Fatal(err)
 	}
-	if status, observed := navigationGET(t, router); status != 200 || observed.Scene.Kind != "selection_unavailable" {
-		t.Fatalf("expired selection: %d %+v", status, observed)
+	if status, observed := navigationGET(t, router); status != 200 || len(decodeSceneData[CasinoLobbySceneData](t, observed).Rooms) != 0 || slices.Contains(actionIDs(observed.AvailableActions), "casino_room_join") {
+		t.Fatalf("expired room: %d %+v", status, observed)
 	}
 	if f.store.writes != 0 {
 		t.Fatal("GET cleared or renewed selection")
@@ -166,9 +159,6 @@ func TestCasinoLobbyWindowAndEmptyArrays(t *testing.T) {
 	data := decodeSceneData[CasinoLobbySceneData](t, observed)
 	if len(data.Rooms) != 10 || data.Page.Next != nil || data.WindowLimit != 100 {
 		t.Fatalf("bounded final page: %+v", data)
-	}
-	if status, _ := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_select","params":{"target_kind":"room","target_id":"room-104"}}`, nil); status != 404 {
-		t.Fatalf("selection outside public window: %d", status)
 	}
 }
 

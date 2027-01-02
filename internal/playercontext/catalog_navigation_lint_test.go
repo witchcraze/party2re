@@ -27,7 +27,7 @@ func TestCatalogNavigationContracts(t *testing.T) {
 				t.Fatal("scene_home owner_name drift")
 			}
 		case "scene_select":
-			if !slices.Equal(params.Properties["target_kind"].Enum, []any{"item", "room", "store", "party", "guild"}) || params.Properties["target_id"].Pattern != `^[a-zA-Z0-9_-]{1,128}$` {
+			if !slices.Equal(params.Properties["target_kind"].Enum, []any{"item", "store", "guild"}) || params.Properties["target_id"].Pattern != `^[a-zA-Z0-9_-]{1,128}$` {
 				t.Fatal("subject registry/bound drift")
 			}
 		case "scene_page":

@@ -2,14 +2,14 @@ import type { SceneAt } from "../api/client";
 import type { components } from "../api/schema.gen";
 import { element } from "../dom";
 import { t, translate, type Language } from "../i18n";
-import { art, pace, pictured } from "../images";
+import { art, marks, pace, pictured } from "../images";
 import { playerText, whoButton } from "../presence";
 import { facts } from "./facilities";
 import type { Entry, SceneView } from "./index";
 import { plate } from "./run";
 
 type Schemas = components["schemas"];
-type Room = Schemas["CasinoRoomSummary"];
+type Room = Schemas["CasinoLobbyRoom"];
 
 const coins = (amount: number, language: Language) => t(language, "unit.coin", { price: amount });
 const wallet = ({ menu }: { menu: Schemas["CasinoMenu"] }, language: Language) =>
@@ -35,26 +35,28 @@ function terms(room: Room, language: Language): string {
 }
 
 export const lobby: SceneView<SceneAt<"facility", "casino">> = {
-  first: ["casino_slot", "scene_select"],
-  bound: ["scene_select", "casino_slot"],
-  controls: ({ data }, { language, choices }) => [
-    ...wallet(data, language),
-    choices("casino_slot", data.menu.slot_bet_rates.map((bet) => [coins(bet, language), { bet }])),
-    choices("scene_select", data.rooms.map((room) => [terms(room, language), room.select_params, undefined, signs(room)])),
-  ],
-};
-
-/** A chosen room: ＠さんか while a seat is free, ＠けんがく where visitors are allowed. */
-export const selected: SceneView<SceneAt<"subject", "casino">> = {
-  bound: ["casino_room_join", "casino_room_spectate"],
+  first: ["casino_slot", "casino_room_join", "casino_room_spectate"],
+  bound: ["casino_room_join", "casino_room_spectate", "casino_slot"],
   controls({ data }, { language, choices }) {
-    const { room } = data;
-    const entry: Entry = [terms(room, language), {}, room.has_password ? room.name : undefined, signs(room)];
+    const rooms = (params: "join_params" | "spectate_params") =>
+      data.rooms.flatMap((room) => (room[params] ? [[terms(room, language), room[params], room.has_password ? room.name : undefined, signs(room)] satisfies Entry] : []));
     return [
       ...wallet(data, language),
-      room.participant_count < room.max_players ? choices("casino_room_join", [entry]) : undefined,
-      data.spectate_params ? choices("casino_room_spectate", [entry]) : undefined,
+      choices("casino_slot", data.menu.slot_bet_rates.map((bet) => [coins(bet, language), { bet }])),
+      choices("casino_room_join", rooms("join_params")),
+      choices("casino_room_spectate", rooms("spectate_params")),
     ];
+  },
+  details({ data }, language) {
+    // The original still lists a room that takes nobody, marked 見学×.
+    const closed = data.rooms.filter((room) => !room.join_params && !room.spectate_params);
+    const list = element("ul");
+    list.append(...closed.map((room) => {
+      const item = element("li");
+      item.append(...marks(signs(room)), terms(room, language));
+      return item;
+    }));
+    return closed.length ? [list] : [];
   },
 };
 

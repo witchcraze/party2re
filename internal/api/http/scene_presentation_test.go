@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/altar"
-	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/shop"
@@ -37,9 +36,8 @@ func TestFacilityScenePresentation(t *testing.T) {
 		{name: "blackmarket", destination: "blackmarket", data: BlackMarketSceneData{Page: page}, command: "scene_page", template: map[string]any{"destination": "", "offset": 20, "limit": 20}},
 		{name: "fleamarket", destination: "fleamarket", data: FleaMarketSceneData{Page: page}, command: "scene_page", template: map[string]any{"destination": "", "offset": 20, "limit": 20}},
 		{name: "depot", destination: "depot", data: DepotSceneData{Page: page}, command: "scene_page", template: map[string]any{"destination": "", "offset": 20, "limit": 20}},
-		{name: "casino lobby", destination: "casino", data: CasinoLobbySceneData{Page: page}, command: "scene_page", template: map[string]any{"destination": "", "offset": 20, "limit": 20}},
-		{name: "casino closed", destination: "casino", data: CasinoSelectedSceneData{Room: casino.RoomSummary{Name: "cards"}}, title: "cards", hidden: []string{"casino_room_spectate", "scene_page"}},
-		{name: "casino open", destination: "casino", data: CasinoSelectedSceneData{Room: casino.RoomSummary{Name: "cards"}, SpectateParams: &CasinoRoomParams{}}, title: "cards", hidden: []string{"scene_page"}},
+		{name: "casino without rooms", destination: "casino", data: CasinoLobbySceneData{Page: page}, hidden: []string{"casino_room_join", "casino_room_spectate"}, command: "scene_page", template: map[string]any{"destination": "", "offset": 20, "limit": 20}},
+		{name: "casino open", destination: "casino", data: CasinoLobbySceneData{Rooms: []CasinoLobbyRoom{{JoinParams: &CasinoRoomParams{}}, {SpectateParams: &CasinoRoomParams{}}}}, hidden: []string{"scene_page"}},
 		{name: "shop catalog", destination: "shop_weapon", data: ShopCatalogSceneData{ShopSceneInfo: ShopSceneInfo{Title: "weapons"}, Page: page}, title: "weapons", hidden: []string{"shop_sell"}, command: "scene_page", template: map[string]any{"destination": "", "offset": 20, "limit": 20}},
 		{name: "shop product", destination: "shop_weapon", data: ShopProductSceneData{ShopSceneInfo: ShopSceneInfo{Title: "weapon", SaleOffer: &shop.SaleOffer{ItemInstanceID: "sale-item"}}}, title: "weapon", hidden: []string{"scene_page"}, command: "shop_sell", template: map[string]any{"shop_type": "weapon", "item_instance_id": "sale-item"}},
 		{name: "secret catalog", destination: "secretshop", data: SecretShopCatalogSceneData{SecretShopSceneInfo: SecretShopSceneInfo{Title: "secret"}, Page: page}, title: "secret", command: "scene_page", template: map[string]any{"destination": "", "offset": 20, "limit": 20}},

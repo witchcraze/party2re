@@ -73,8 +73,7 @@ func (a *scenarioApp) dungeonParty(leaderToken, leader, memberToken, member, sta
 	if i < 0 || parties[i].Kind != "dungeon" {
 		a.t.Fatalf("Dungeon lobby not listed: %+v", parties)
 	}
-	a.offered(memberToken, member, quest, "scene_select", parties[i].SelectParams, http.StatusOK)
-	a.offered(memberToken, member, a.context(memberToken, member), "party_join", nil, http.StatusOK)
+	a.offered(memberToken, member, quest, "party_join", parties[i].JoinParams, http.StatusOK)
 	a.elapseActionWait(leader)
 	a.elapseActionWait(member)
 	started := a.runCommand(leaderToken, leader, a.runContext(leaderToken, leader), "dungeon_party_start", nil, http.StatusOK)

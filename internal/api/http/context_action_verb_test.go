@@ -36,7 +36,7 @@ func TestContextAction_PublishesTheVerb(t *testing.T) {
 }
 
 func TestContextAction_NamesASelectionByWhatItOpens(t *testing.T) {
-	for kind, want := range map[string]string{"store": "はいる", "party": "さんか", "room": "さんか", "item": "", "guild": ""} {
+	for kind, want := range map[string]string{"store": "はいる", "item": "", "guild": ""} {
 		action, err := new(Handler).contextAction(t.Context(), "scene_select", map[string]any{"target_kind": kind}, playercontext.Result{})
 		if err != nil || action.Verb != want {
 			t.Errorf("selecting a %s = ＠%q, %v; want %q", kind, action.Verb, err, want)

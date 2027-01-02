@@ -428,16 +428,16 @@ test("rooms carry marks before the words that say the same, and every image name
     if (id) asked.add(id);
   });
   const room = { round: 0, max_members: 4, has_password: false, allow_spectators: true, member_names: ["あるじ"], leader_name: "あるじ", current_members: 1, created_at: "2026-12-16T00:00:00Z", status: "recruiting" };
-  const party = { ...room, id: "p", leader_character_id: "c", stage_id: "d", stage_name: "地下迷宮", kind: "dungeon" as const, speed: 18, mode: "hard", select_params: { target_kind: "party", target_id: "p" }, name: "ふかく" };
+  const party = { ...room, id: "p", leader_character_id: "c", stage_id: "d", stage_name: "地下迷宮", kind: "dungeon" as const, speed: 18, mode: "hard", join_params: { party_id: "p" }, name: "ふかく" };
   const run = { ...room, room_id: "r", kind: "challenge" as const, stage_id: "0", stage_name: "最弱逆襲", speed: 25, name: "しれん", spectate_params: { room_id: "r" } };
   const id = { type: "string" };
   await play(page, town({
     scene: { location_id: "quest", kind: "facility", title: "q", data: { ...questList, parties: [party], runs: [run] } },
-    available_actions: [offer("scene_select", "選ぶ", { target_kind: { type: "string", enum: ["party"] }, target_id: id }, ["target_kind", "target_id"]), offer("run_spectate", "けんがく", { room_id: id }, ["room_id"])],
+    available_actions: [offer("party_join", "さんか", { party_id: id }, ["party_id"]), offer("run_spectate", "けんがく", { room_id: id }, ["room_id"])],
   }));
   const row = (name: string) => page.locator("#actions").getByRole("button", { name });
   const signs = (name: string) => row(name).locator("img").evaluateAll((all) => all.map((image) => image.getAttribute("src")!.split("/").pop()));
-  await openName(page, "Choose");
+  await openName(page, "Join");
   await expect(row("ふかく")).toHaveAccessibleName("Waiting ふかく Relaxed Hard Dungeon 地下迷宮 [1/4] あるじ");
   expect(await signs("ふかく")).toEqual(["state_waiting", "state_speed_mattari", "state_mode_hard", "state_dungeon"]);
   expect((await row("ふかく").locator(".art").first().boundingBox())!.width).toBe(16);

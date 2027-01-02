@@ -101,9 +101,9 @@ func TestCreateParty_AdmitsOnlyUnlockedModes(t *testing.T) {
 			if _, err := svc.JoinParty(ctx, detail.Party.ID, "joiner", ""); err != nil {
 				t.Fatalf("joiner without the unlock: %v", err)
 			}
-			row, err := svc.GetPartySummary(ctx, detail.Party.ID)
-			if err != nil || row.Mode != tc.want {
-				t.Fatalf("quest-list mode = %q, %v, want %q", row.Mode, err, tc.want)
+			page, err := svc.ListParties(ctx, StatusRecruiting, 20, 0)
+			if err != nil || len(page.Items) != 1 || page.Items[0].Mode != tc.want {
+				t.Fatalf("quest list = %+v, %v, want mode %q", page, err, tc.want)
 			}
 		})
 	}

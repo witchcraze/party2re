@@ -46,11 +46,6 @@ func loadContextParamsSchemas() map[string]json.RawMessage {
 	return schemas
 }
 
-// selectVerbs names the selection that opens a listed row by the command that
-// does so in legacy (_town.cgi:12, quest.cgi:190, casino.cgi:95); an item or a
-// guild is only looked at, which has no name.
-var selectVerbs = map[string]string{"store": "はいる", "party": "さんか", "room": "さんか"}
-
 func (h *Handler) contextAction(ctx context.Context, id string, template map[string]any, result playercontext.Result) (ContextAction, error) {
 	def, ok := actionDefinition(id)
 	if !ok {
@@ -122,9 +117,9 @@ func (h *Handler) contextAction(ctx context.Context, id string, template map[str
 		style = "primary"
 	}
 	verb := def.LegacyVerb
-	if id == "scene_select" {
-		kind, _ := template["target_kind"].(string)
-		verb = selectVerbs[kind]
+	// A store is entered by its listed row (_town.cgi:12); an item or a guild is only looked at, which has no name.
+	if id == "scene_select" && template["target_kind"] == "store" {
+		verb = "はいる"
 	}
 	return ContextAction{Action: id, Verb: verb, Label: def.Label, Category: def.Category, Style: style,
 		RequiredParams: append([]string{}, def.RequiredParams...), ParamsSchema: encoded, ParamsTemplate: template,

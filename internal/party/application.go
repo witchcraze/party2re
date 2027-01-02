@@ -120,15 +120,6 @@ func NewService(
 	return s, nil
 }
 
-// HasParty reports whether partyID exists.
-func (s *Service) HasParty(ctx context.Context, _, partyID string) (bool, error) {
-	_, err := s.repo.GetParty(ctx, partyID)
-	if errors.Is(err, ErrNotFound) {
-		return false, nil
-	}
-	return err == nil, err
-}
-
 // GetParty retrieves detailed party information including all members.
 func (s *Service) GetParty(ctx context.Context, partyID string) (PartyDetail, error) {
 	p, err := s.repo.GetParty(ctx, partyID)
@@ -159,17 +150,6 @@ func (s *Service) ListParties(ctx context.Context, status string, limit, offset 
 		items[i].StageName = s.stageName(items[i].Kind, items[i].StageID)
 	}
 	return pagination.NewPage(items, total, limit, offset), nil
-}
-
-// GetPartySummary returns one lobby's public list row.
-func (s *Service) GetPartySummary(ctx context.Context, partyID string) (PartySummary, error) {
-	detail, err := s.GetParty(ctx, partyID)
-	if err != nil {
-		return PartySummary{}, err
-	}
-	summary := newSummary(detail.Party, detail.Members)
-	summary.StageName = s.stageName(summary.Kind, summary.StageID)
-	return summary, nil
 }
 
 // JoinParty joins a character into an existing recruiting party.

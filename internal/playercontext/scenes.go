@@ -123,15 +123,11 @@ func DefaultSceneActions(sceneID string) (actions, subjectActions, ownedSubjectA
 	case "home_image":
 		return []string{"home_image_update"}, nil, nil
 	case "quest":
-		return withSharedActions([]string{"adventure_start", "party_create", "challenge_create", "challenge_start", "dungeon_create", "dungeon_start", "pvp_create", "gvg_create", "pvp_join", "gvg_join", "run_spectate", "sealing_join"}, placeLogActions),
-			withSharedActions([]string{"party_join"}, placeLogActions),
-			nil
+		return withSharedActions([]string{"adventure_start", "party_create", "challenge_create", "challenge_start", "dungeon_create", "dungeon_start", "pvp_create", "gvg_create", "party_join", "pvp_join", "gvg_join", "run_spectate", "sealing_join"}, placeLogActions), nil, nil
 	case "spectate":
 		return slices.Clone(placeLogActions), nil, nil
 	case "casino":
-		return withSharedActions([]string{"casino_slot", "casino_exchange", "casino_prize_exchange", "casino_room_create"}, placeNPCActions),
-			withSharedActions([]string{"casino_room_join", "casino_room_spectate"}, placeNPCActions),
-			nil
+		return withSharedActions([]string{"casino_slot", "casino_exchange", "casino_prize_exchange", "casino_room_create", "casino_room_join", "casino_room_spectate"}, placeNPCActions), nil, nil
 	default:
 		if shopType, ok := strings.CutPrefix(sceneID, "shop_"); ok {
 			a, s := shopSceneActions(shopType)
@@ -159,9 +155,7 @@ type SceneProviders struct {
 	HomeImageCanEnter     func(ctx context.Context, c character.Character) (bool, error)
 	GuildAvailable        func(ctx context.Context, actorID, guildID string) (bool, error)
 	GuildCanEnter         func(ctx context.Context, c character.Character) (bool, error)
-	PartyAvailable        func(ctx context.Context, actorID, partyID string) (bool, error)
 	SpectateRooms         runhost.Spectating
-	CasinoAvailable       func(ctx context.Context, actorID, roomID string) (bool, error)
 	TownIDs               []string
 	StoreAvailable        func(ctx context.Context, townID, storeID string) (bool, error)
 	StoreOwned            func(ctx context.Context, actorID, storeID string) (bool, error)
@@ -176,7 +170,7 @@ func DefaultScenes(p SceneProviders) []SceneDefinition {
 		p.SecretShopEligible == nil || p.SecretShopAvailable == nil ||
 		p.HomeAvailable == nil || p.HomeOwned == nil || p.HomeImageCanEnter == nil ||
 		p.GuildAvailable == nil || p.GuildCanEnter == nil ||
-		p.PartyAvailable == nil || p.SpectateRooms == nil || p.CasinoAvailable == nil {
+		p.SpectateRooms == nil {
 		panic("playercontext: missing required scene provider")
 	}
 	if len(p.TownIDs) > 0 && (p.StoreAvailable == nil || p.StoreOwned == nil) {
@@ -232,12 +226,12 @@ func DefaultScenes(p SceneProviders) []SceneDefinition {
 		{ID: "home_adventure_record", Parent: "home", InheritsSubject: true},
 		{ID: "home_custom_skill", Parent: "home", OwnedParentOnly: true},
 		{ID: "home_image", Parent: "home", OwnedParentOnly: true, CanEnter: p.HomeImageCanEnter},
-		{ID: "quest", Parent: LocationTown, SubjectKind: "party", Pageable: true, SubjectAvailable: p.PartyAvailable},
+		{ID: "quest", Parent: LocationTown, Pageable: true},
 		// ＠けんがく: run_spectate confines the actor to a room it may watch.
 		{ID: "spectate", Parent: "quest", SubjectKind: "room", Confined: true, ObserveSubject: ObserveSpectatedRoom(p.SpectateRooms), AdmitSubject: p.SpectateRooms.AdmitSpectator},
 		// The exit result's [> Replay window (_battle.cgi:1269-1277).
 		{ID: "replay", Parent: "quest", Pageable: true},
-		{ID: "casino", Parent: LocationTown, SubjectKind: "room", Pageable: true, SubjectAvailable: p.CasinoAvailable},
+		{ID: "casino", Parent: LocationTown, Pageable: true},
 	}
 	for i := range scenes {
 		scenes[i].Actions, scenes[i].SubjectActions, scenes[i].OwnedSubjectActions = DefaultSceneActions(scenes[i].ID)

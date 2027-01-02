@@ -128,7 +128,6 @@ func (s *Service) AdmitCommand(ctx context.Context, req CommandAdmissionRequest)
 func (a CommandAdmission) Complete(ctx context.Context, outcome CommandOutcome) error {
 	if outcome.Succeeded && a.Action.LeavesPlace {
 		a.s.departPlace(ctx, a.Current.Snapshot.Character.ID)
-		a.s.deselect(ctx, a.Current.Snapshot.Character.ID, a.Current.Navigation)
 	}
 	if !a.shouldRelease(outcome) {
 		return nil
@@ -170,16 +169,11 @@ func SelectionBoundParams(n Selection, actorID string) map[string]map[string]any
 			return nil
 		}
 		return map[string]map[string]any{"guild_apply": {"guild_id": n.Subject.ID}}
-	case n.Destination == "quest":
-		return map[string]map[string]any{"party_join": {"party_id": n.Subject.ID}}
 	case n.Destination == "secretshop":
 		if n.Subject == (Subject{}) {
 			return nil
 		}
 		return map[string]map[string]any{"secretshop_purchase": {"item_id": n.Subject.ID}}
-	case n.Destination == "casino":
-		room := map[string]any{"room_id": n.Subject.ID}
-		return map[string]map[string]any{"casino_room_join": room, "casino_room_spectate": room}
 	case strings.HasPrefix(n.Destination, "shop_"):
 		kind := strings.TrimPrefix(n.Destination, "shop_")
 		bound := make(map[string]map[string]any, 3)

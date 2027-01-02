@@ -66,15 +66,6 @@ func (s *partyLobbyStub) JoinParty(_ context.Context, partyID, actor, password s
 	return party.PartyDetail{Party: party.Party{ID: partyID}, Members: []party.Member{}}, s.err
 }
 
-func (s *partyLobbyStub) GetPartySummary(_ context.Context, id string) (party.PartySummary, error) {
-	for _, p := range s.parties {
-		if p.ID == id {
-			return p, nil
-		}
-	}
-	return party.PartySummary{}, party.ErrNotFound
-}
-
 func (s *partyLobbyStub) ListParties(_ context.Context, status string, limit, offset int) (pagination.Page[party.PartySummary], error) {
 	if status != party.StatusRecruiting {
 		return pagination.Page[party.PartySummary]{}, errors.New("quest scene must list recruiting lobbies")
@@ -252,14 +243,7 @@ func TestPartyKickSetsActionWaitAndQuestPlaceLog(t *testing.T) {
 		playercontext.WithActionWait(waits, playercontext.DefaultActionWait),
 		testNavigation(nav,
 			playercontext.SceneDefinition{ID: "town", Pageable: true},
-			playercontext.SceneDefinition{ID: "quest", Parent: "town", SubjectKind: "party", Pageable: true,
-				SubjectAvailable: func(ctx context.Context, _, target string) (bool, error) {
-					_, err := partySvc.GetPartySummary(ctx, target)
-					if errors.Is(err, party.ErrNotFound) {
-						return false, nil
-					}
-					return err == nil, err
-				}},
+			playercontext.SceneDefinition{ID: "quest", Parent: "town", Pageable: true},
 		),
 		playercontext.WithActivities(func(ctx context.Context, _, actor string) ([]playercontext.Activity, error) {
 			p, m, err := partySvc.GetActiveParty(ctx, actor)
@@ -480,20 +464,13 @@ func TestPartyJoinPreservesAppliedMembershipWhenRosterRefreshFails(t *testing.T)
 	waits := timertest.NewMemoryService()
 	nav := selectionsByActor{}
 	for _, actor := range []string{"ally", "other", "rejected"} {
-		nav[actor] = playercontext.Selection{Destination: "quest", Subject: playercontext.Subject{Kind: "party", ID: created.Party.ID}}
+		nav[actor] = playercontext.Selection{Destination: "quest"}
 	}
 	pc := contexttest.NewService(f, waits,
 		playercontext.WithActionWait(waits, playercontext.DefaultActionWait),
 		testNavigation(nav,
 			playercontext.SceneDefinition{ID: "town", Pageable: true},
-			playercontext.SceneDefinition{ID: "quest", Parent: "town", SubjectKind: "party", Pageable: true,
-				SubjectAvailable: func(ctx context.Context, _, target string) (bool, error) {
-					_, err := partySvc.GetPartySummary(ctx, target)
-					if errors.Is(err, party.ErrNotFound) {
-						return false, nil
-					}
-					return err == nil, err
-				}},
+			playercontext.SceneDefinition{ID: "quest", Parent: "town", Pageable: true},
 		),
 		playercontext.WithActivities(func(ctx context.Context, _, actor string) ([]playercontext.Activity, error) {
 			p, m, err := partySvc.GetActiveParty(ctx, actor)
@@ -622,15 +599,12 @@ func TestPartyJoinPreservesAppliedMembershipWhenRosterRefreshFails(t *testing.T)
 		t.Fatalf("failed AddMember left reverse lookup: %v", err)
 	}
 
-	// 4. ＠にげる leads a joiner back to the quest list, not to the party chosen there (_battle.cgi:1184–1186).
+	// 4. ＠にげる leads a joiner back to the quest list (_battle.cgi:1184–1186).
 	if _, err := partySvc.LeaveParty(ctx, created.Party.ID, "ally"); err != nil {
 		t.Fatal(err)
 	}
 	if left, err := pc.Query(ctx, "ally", "p-ally"); err != nil || left.Navigation.Selection != (playercontext.Selection{Destination: "quest"}) {
 		t.Fatalf("left to %+v err=%v", left.Navigation, err)
-	}
-	if nav["rejected"].Subject.ID != created.Party.ID {
-		t.Fatalf("a refused join dropped the chosen party: %+v", nav["rejected"])
 	}
 }
 
@@ -888,14 +862,7 @@ func TestPartyCreateAndJoinBusyActorVsHandedOffLobby(t *testing.T) {
 	pc := contexttest.NewService(f, waits,
 		testNavigation(nav,
 			playercontext.SceneDefinition{ID: "town", Pageable: true},
-			playercontext.SceneDefinition{ID: "quest", Parent: "town", SubjectKind: "party", Pageable: true,
-				SubjectAvailable: func(ctx context.Context, _, target string) (bool, error) {
-					_, err := partySvc.GetPartySummary(ctx, target)
-					if errors.Is(err, party.ErrNotFound) {
-						return false, nil
-					}
-					return err == nil, err
-				}},
+			playercontext.SceneDefinition{ID: "quest", Parent: "town", Pageable: true},
 		),
 	)
 	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, navigationShopService{},
@@ -912,7 +879,6 @@ func TestPartyCreateAndJoinBusyActorVsHandedOffLobby(t *testing.T) {
 	}
 	assertGatewayError(t, got, "PARTY_ACTOR_BUSY")
 
-	nav.selection.Subject = playercontext.Subject{Kind: "party", ID: openLobby.Party.ID}
 	status, got = gatewayRequest(t, router, "busy", "p-busy", "application/json",
 		`{"action":"party_join","params":{"party_id":"`+openLobby.Party.ID+`"}}`, nil)
 	if status != http.StatusConflict {
@@ -920,7 +886,6 @@ func TestPartyCreateAndJoinBusyActorVsHandedOffLobby(t *testing.T) {
 	}
 	assertGatewayError(t, got, "PARTY_ACTOR_BUSY")
 
-	nav.selection.Subject = playercontext.Subject{Kind: "party", ID: handedLobby.ID}
 	status, got = gatewayRequest(t, router, "free", "p-free", "application/json",
 		`{"action":"party_join","params":{"party_id":"`+handedLobby.ID+`"}}`, nil)
 	if status != http.StatusConflict {

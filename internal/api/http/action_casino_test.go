@@ -272,7 +272,7 @@ func TestCasinoGatewayRoomGame(t *testing.T) {
 
 // ＠にげる leads a participant and a visitor alike back to the lobby
 // (_casino.cgi:193–194), and so does a watched room that closes.
-func TestCasinoGatewayLeavingAChosenRoomReturnsToTheLobby(t *testing.T) {
+func TestCasinoGatewayLeavingARoomReturnsToTheLobby(t *testing.T) {
 	for _, tc := range []struct {
 		entry  string
 		closes bool
@@ -287,7 +287,6 @@ func TestCasinoGatewayLeavingAChosenRoomReturnsToTheLobby(t *testing.T) {
 					t.Fatalf("%s: %d %s", body, status, raw["error"])
 				}
 			}
-			post(`{"action":"scene_select","params":{"target_kind":"room","target_id":"room"}}`)
 			post(`{"action":"` + tc.entry + `","params":{"room_id":"room","password":"secret"}}`)
 			if tc.closes {
 				if _, err := f.service.LeaveRoom(context.Background(), "room", "peer-room"); err != nil {
@@ -311,13 +310,12 @@ func TestCasinoGatewayEntryRejections(t *testing.T) {
 	}{
 		{"wrong password", "casino_room_join", `{"room_id":"room","password":"guess"}`, 403, "CASINO_INVALID_PASSWORD"},
 		{"spectate wrong password", "casino_room_spectate", `{"room_id":"room","password":"guess"}`, 403, "CASINO_INVALID_PASSWORD"},
-		{"other room", "casino_room_join", `{"room_id":"other","password":"secret"}`, 409, "ACTION_UNAVAILABLE"},
+		{"other room", "casino_room_join", `{"room_id":"other","password":"secret"}`, 404, "CASINO_ROOM_NOT_FOUND"},
 		{"spectate", "casino_room_spectate", `{"room_id":"room","password":"secret"}`, 200, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newCasinoSceneFixture(t)
 			f.room("room", casino.GameTypeIndian, false)
-			f.store.selection.Subject = playercontext.Subject{Kind: "room", ID: "room"}
 			status, raw := gatewayRequest(t, f.router(), "hero", "session", "application/json", `{"action":"`+tc.action+`","params":`+tc.params+`}`, nil)
 			var e struct{ Error ErrorDetail }
 			if err := json.Unmarshal(mustJSON(t, raw), &e); err != nil || status != tc.status || e.Error.Code != tc.code {
@@ -422,10 +420,7 @@ func newMultiActorKickFixture(t *testing.T) (f *casinoSceneFixture, waits *fault
 	}
 	f.reads = &casinoSceneReads{CasinoService: f.service, departures: f.service, f: f.gatewayFixture}
 	gw := &multiActorGateway{gatewayFixture: f.gatewayFixture, peer: peer}
-	scene := playercontext.SceneDefinition{ID: "casino", Parent: "town", Pageable: true, SubjectKind: "room", SubjectAvailable: func(ctx context.Context, _, id string) (bool, error) {
-		rows, err := f.service.ListRooms(ctx)
-		return slices.ContainsFunc(rows, func(r casino.RoomSummary) bool { return r.ID == id }), err
-	}}
+	scene := playercontext.SceneDefinition{ID: "casino", Parent: "town", Pageable: true}
 	pc := contexttest.NewService(gw, waits, testNavigation(f.store, playercontext.SceneDefinition{ID: "town"}, scene), playercontext.WithActivities(f.readActivities), casinoDepartureRecovery(f.reads.RecoverCharacterDeparture), playercontext.WithActionWait(waits, playercontext.DefaultActionWait))
 	rescueCmd := withActionCommand("rescue_request", func(ctx context.Context, id string, p rescueActionParams) (any, error) {
 		return f.execute(ctx, id, 0)
@@ -1041,10 +1036,7 @@ func TestCasinoKickPlaceLog(t *testing.T) {
 			t.Fatal(err)
 		}
 		gw := &casinoKickLogGateway{multiActorGateway: &multiActorGateway{gatewayFixture: f.gatewayFixture, peer: peer}, other: other}
-		scene := playercontext.SceneDefinition{ID: "casino", Parent: "town", Pageable: true, SubjectKind: "room", SubjectAvailable: func(ctx context.Context, _, id string) (bool, error) {
-			rows, err := f.service.ListRooms(ctx)
-			return slices.ContainsFunc(rows, func(r casino.RoomSummary) bool { return r.ID == id }), err
-		}}
+		scene := playercontext.SceneDefinition{ID: "casino", Parent: "town", Pageable: true}
 		pc := contexttest.NewService(gw, waits, testNavigation(f.store, playercontext.SceneDefinition{ID: "town"}, scene), playercontext.WithActivities(f.readActivities), casinoDepartureRecovery(f.service.RecoverCharacterDeparture), playercontext.WithActionWait(waits, playercontext.DefaultActionWait))
 		h, err := NewTestHandler(gw, gw, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPlayerContext(pc), WithCasino(f.service), WithPlaceLog(placeLog))
 		if err != nil {

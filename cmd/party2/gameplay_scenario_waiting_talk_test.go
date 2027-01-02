@@ -101,8 +101,7 @@ func TestGameplayScenario_WaitingRoomTalk(t *testing.T) {
 	if i < 0 {
 		t.Fatalf("lobby not listed: %+v", rows)
 	}
-	a.offered(memberToken, member, quest, "scene_select", rows[i].SelectParams, http.StatusOK)
-	a.offered(memberToken, member, a.context(memberToken, member), "party_join", nil, http.StatusOK)
+	a.offered(memberToken, member, quest, "party_join", rows[i].JoinParams, http.StatusOK)
 	a.offered(watcherToken, watcher, a.enter(watcherToken, watcher, a.context(watcherToken, watcher), "quest"), "run_spectate", map[string]any{"room_id": partyID}, http.StatusOK)
 	a.enter(otherToken, other, a.context(otherToken, other), "quest")
 	for _, id := range []string{leader, member, watcher, other} {

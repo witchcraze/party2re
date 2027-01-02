@@ -54,15 +54,13 @@ func TestGameplayScenario_ChallengeRoomLobby(t *testing.T) {
 		t.Fatalf("room row: %+v", row)
 	}
 	// A joiner needs no job change (add_member).
-	a.offered(memberToken, member, quest, "scene_select", row.SelectParams, http.StatusOK)
-	a.offered(memberToken, member, a.context(memberToken, member), "party_join", nil, http.StatusOK)
-	quest, row = find(thirdToken, third)
-	if row.SelectParams != nil {
-		t.Fatalf("a room full at the stage cap offers select_params: %+v", row)
+	a.offered(memberToken, member, quest, "party_join", row.JoinParams, http.StatusOK)
+	_, row = find(thirdToken, third)
+	if row.JoinParams != nil {
+		t.Fatalf("a room full at the stage cap offers join_params: %+v", row)
 	}
-	a.offered(thirdToken, third, quest, "scene_select", map[string]any{"target_id": row.ID}, http.StatusOK)
-	if a.context(thirdToken, third).offers("party_join") {
-		t.Fatal("a room full at the stage cap offers party_join")
+	if late := a.command(thirdToken, third, "party_join", map[string]any{"party_id": row.ID}, http.StatusConflict); late.Error.Code != "PARTY_FULL" {
+		t.Fatalf("joining a full room: %+v", late.Error)
 	}
 
 	// The room offers its own start, never the Adventure Party's.
@@ -88,7 +86,7 @@ func TestGameplayScenario_ChallengeRoomLobby(t *testing.T) {
 	}
 	list := sceneData[struct {
 		Parties []questPartyRow `json:"parties"`
-	}](t, a.command(thirdToken, third, "scene_back", map[string]any{}, http.StatusOK).Context).Parties
+	}](t, a.context(thirdToken, third)).Parties
 	if i := slices.IndexFunc(list, func(p questPartyRow) bool { return p.Name == questRoom }); runs != 0 || i < 0 || len(list[i].MemberNames) != 2 {
 		t.Fatalf("rejected start changed state: runs=%d rooms=%+v", runs, list)
 	}
@@ -301,8 +299,7 @@ func TestGameplayScenario_ChallengeRun(t *testing.T) {
 	if i < 0 {
 		t.Fatalf("room not listed: %+v", parties)
 	}
-	a.offered(memberToken, member, quest, "scene_select", parties[i].SelectParams, http.StatusOK)
-	a.offered(memberToken, member, a.context(memberToken, member), "party_join", nil, http.StatusOK)
+	a.offered(memberToken, member, quest, "party_join", parties[i].JoinParams, http.StatusOK)
 	a.elapseActionWait(leader)
 	a.elapseActionWait(member)
 

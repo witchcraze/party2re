@@ -38,8 +38,7 @@ func TestGameplayScenario_RoundZeroRunKick(t *testing.T) {
 	if i < 0 {
 		t.Fatalf("lobby not listed: %+v", parties)
 	}
-	a.offered(memberToken, member, quest, "scene_select", parties[i].SelectParams, http.StatusOK)
-	a.offered(memberToken, member, a.context(memberToken, member), "party_join", nil, http.StatusOK)
+	a.offered(memberToken, member, quest, "party_join", parties[i].JoinParams, http.StatusOK)
 	a.elapseActionWait(leader)
 	a.elapseActionWait(member)
 	started := a.runCommand(leaderToken, leader, a.runContext(leaderToken, leader), "party_start", nil, http.StatusOK)
@@ -126,8 +125,7 @@ func TestGameplayScenario_RoundZeroRunKickOverlappingReplay(t *testing.T) {
 	if i < 0 {
 		t.Fatalf("lobby not listed: %+v", parties)
 	}
-	a.offered(memberToken, member, quest, "scene_select", parties[i].SelectParams, http.StatusOK)
-	a.offered(memberToken, member, a.context(memberToken, member), "party_join", nil, http.StatusOK)
+	a.offered(memberToken, member, quest, "party_join", parties[i].JoinParams, http.StatusOK)
 	a.elapseActionWait(leader)
 	a.elapseActionWait(member)
 	started := a.runCommand(leaderToken, leader, a.runContext(leaderToken, leader), "party_start", nil, http.StatusOK)
