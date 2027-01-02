@@ -10,6 +10,7 @@ import { arrive, fighters, showChanges } from "./play/motion";
 import { drawNames, mayLeave, openMenu, show } from "./play/names";
 import { readCommands, rebind } from "./play/offers";
 import { accept, execute, refresh } from "./play/requests";
+import { initSpeech, renderSpeech } from "./play/speech";
 import { type Action, type Context, forms, left, offerOf, play, resting, type Schemas, waitOf } from "./play/state";
 import { figure, playerText } from "./presence";
 import { viewOf } from "./scenes";
@@ -103,6 +104,7 @@ export function initPlay(onRender: () => void, onSessionEnded: () => void): void
   play.render = onRender;
   play.sessionEnded = onSessionEnded;
   initLog();
+  initSpeech();
   // The original's 更新 also counts as being here, which a plain read never does.
   byId("play-reload").addEventListener("click", () => void refresh(offerOf("presence_refresh") ? () => execute("presence_refresh", {}) : undefined));
   byId("menu-toggle").addEventListener("click", () => openMenu(byId("play-menu").hidden));
@@ -250,12 +252,6 @@ function renderScene(scene: Context["scene"]): void {
   const generic = scene.kind === "selection_unavailable" || scene.title === translate("ja", key, "");
   byId("scene-title").replaceChildren(generic ? translate(play.language, key, scene.title) : playerText(scene.title));
   const roster = view.roster?.(scene, play.language, play.context!.character);
-  const dialogue = byId("scene-dialogue");
-  dialogue.replaceChildren();
-  if (scene.dialogue) {
-    if (scene.speaker) dialogue.append(playerText(scene.speaker.name), t(play.language, "mark.colon"));
-    dialogue.append(playerText(scene.dialogue));
-  }
   const extra = offeredActionOf(play.outcome);
   // The same offers keep their controls, so a rejection or a refresh loses nothing the player typed.
   const offers = JSON.stringify([play.language, look(), place, scene.data, scene.support, play.context!.character.held, play.context!.available_actions, extra]);
@@ -320,6 +316,7 @@ function renderScene(scene: Context["scene"]): void {
   stage.dataset.abreast = String(most);
   stage.classList.toggle("broad", broad);
   if (last) showChanges(stage, foes, last);
+  renderSpeech(scene, play.language, moved);
   setBackdrop(stage, scene.bgimg);
   if (moved) arrive(stage);
   renderLog(scene.place_log, play.context!.character.name, play.language, moved);

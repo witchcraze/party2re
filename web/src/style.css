@@ -60,6 +60,7 @@
        counts; medium and large foes take more room, so beside them everyone stands a little further off. */
     --near: var(--person);
     --near-place: var(--person);
+    --near-heard: var(--near-place); /* below a bubble */
     --near-one: var(--person);
     --near-one-large: var(--person);
     --near-two: var(--person);
@@ -73,6 +74,9 @@
     --item: 2rem;
     --mark-size: 1rem;
     --seat: 1.625rem; /* eight around a card table on a phone */
+    --speech: 4.25rem; /* three lines in a bubble: fifty letters on the narrowest phone */
+    --bubble: 26rem;
+    --tail: 0.5rem;
     --stage: 18dvh; /* enough of a place's background to know it */
     --front: 4.25rem; /* leaves the introduction and the whole login form in sight */
     --crowd: 20rem; /* the players online, before their list scrolls */
@@ -116,6 +120,7 @@
   @media (width < 48rem) {
     :root {
       --near-place: clamp(2.5rem, 24dvh - 6rem, 3.5rem);
+      --near-heard: clamp(2.5rem, 24dvh - 7.5rem, 3.5rem);
       --near-one: clamp(2.5rem, 24dvh - 6rem, 6rem);
       --near-one-large: clamp(2.5rem, 24dvh - 6rem, 4.5rem);
       --near-two: clamp(2.5rem, 24dvh - 6rem, 4rem);
@@ -140,6 +145,8 @@
       --around: 18rem; /* the commands stand beside the log */
       --stage: 30dvh; /* a wide place would show only a strip */
       --stage-low: 22dvh; /* where there is more to read */
+      --near-low: clamp(3rem, 9dvh, 5.5rem); /* so that a bubble fits in it too */
+      --speech: 3rem; /* wide enough for fifty letters in two lines */
       --front: 8rem;
     }
   }
@@ -1395,6 +1402,41 @@
     padding-block: var(--s1);
   }
 
+  /* What someone of the place says, above everyone's names. Its room stays while they are silent. */
+  .stage > .speech {
+    order: -1;
+    flex: 1 0 100%;
+    display: flex;
+    align-items: end;
+    min-height: var(--speech);
+    padding-bottom: var(--tail);
+    font-size: var(--text-small);
+    line-height: 1.3;
+  }
+
+  .bubble {
+    position: relative;
+    z-index: 1; /* before an aura that reaches up behind it */
+    max-width: min(100%, var(--bubble));
+    padding: 0.125rem var(--s2);
+    border: var(--edge);
+    background: var(--ground);
+    color: var(--ink-strong);
+  }
+
+  .bubble::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: var(--at);
+    width: var(--tail);
+    height: var(--tail);
+    border: var(--edge);
+    border-width: 0 1px 1px 0;
+    background: inherit;
+    transform: translate(-50%, 50%) rotate(45deg);
+  }
+
   /* Eight at a card table fit a phone. */
   .stage:has(.card),
   .plate:has(> .card) {
@@ -1898,6 +1940,10 @@
     --near: var(--near-place);
   }
 
+  .stage[data-abreast]:has(> .speech):not(:has(.figure:nth-child(5))) {
+    --near: var(--near-heard);
+  }
+
   .stage[data-abreast="1"]:has(.fighter) {
     --near: var(--near-one);
   }
@@ -2026,10 +2072,15 @@
 
     .play:is(.detailed, .stocked) {
       --stage: var(--stage-low);
+      --near-heard: var(--near-low);
     }
 
     .stage[data-abreast]:not(:has(.fighter, .figure:nth-child(9))) {
       --near: var(--near-place);
+    }
+
+    .stage[data-abreast]:has(> .speech):not(:has(.figure:nth-child(9))) {
+      --near: var(--near-heard);
     }
 
     /* Each side is as wide as those in it: the foes on the right, the party on the left. */
