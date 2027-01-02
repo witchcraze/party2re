@@ -60,7 +60,7 @@ export function drawNames(scene: Context["scene"], view: SceneView, actions: Act
   const bound = new Map<string, HTMLElement>(); // the lists that the scene draws itself
   const way = (destination: string, text: string) => {
     const enter = actions.find((a) => a.action === "scene_enter");
-    if (!enter) return undefined;
+    if (!enter || !inputsOf(enter, {}).some((input) => input.choices?.some(({ value }) => value === destination))) return undefined;
     const told = Object.assign(element("p"), { className: "notice" });
     told.append(rowButton(enter, { destination }, text));
     return told;

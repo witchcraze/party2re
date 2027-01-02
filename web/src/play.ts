@@ -295,9 +295,10 @@ function renderScene(scene: Context["scene"]): void {
   shownPlace = place;
   const details = view.details?.(scene, play.language, readPage) ?? [];
   byId("scene-details").replaceChildren(...details);
-  const now = view.now?.(scene);
+  const wanted = view.now?.(scene);
+  const tab = wanted && play.tabs.find((tab) => tab.nodes.length && tab.actions.some(({ action }) => action === wanted));
+  const now = tab ? wanted : undefined; // what is not offered yet comes up when it is
   if (moved || now !== play.now) {
-    const tab = now && play.tabs.find((tab) => tab.nodes.length && tab.actions.some(({ action }) => action === now));
     if (tab && !document.activeElement?.matches("#actions :is(input, select)")) play.open = tab.key; // not while a form is filled in
     play.now = now;
   }

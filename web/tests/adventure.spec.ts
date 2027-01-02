@@ -24,7 +24,7 @@ test.describe("Adventure", () => {
 
   const hero = { id: "char-1", name: "ゆうしゃ", icon: "job_6_f", icon_url: "", team_id: "", hp: 11, max_hp: 11, hp_percent: 100, npc: false, enemy: false, leader: true };
   const slime = { id: "m-1", name: "@スライム", icon: "mon_002", icon_url: "", team_id: "", hp_percent: 40, npc: true, enemy: true, leader: false };
-  const chest = { id: "box-1", name: "@普通の宝箱A", icon: "mon_900", defeated: true };
+  const chest = { id: "box-1", name: "@普通の宝箱A", icon: "mon_900", defeated: false };
 
   /** A solo run at a version; operations and boxes decide which run commands are offered. */
   function run(version: number, operations: [string, string][], boxes: Schemas["RunBoxView"][] = [], actors: Schemas["RunActorView"][] = [hero]): Context {
@@ -205,7 +205,7 @@ test.describe("Adventure", () => {
     const moves: [string, string][] = [["attack", "こうげき"]];
     const other = { ...chest, id: "box-2", name: "@普通の宝箱B" };
     const open = (box: typeof chest) => ({ ...box, item_name: "やくそう", opened_by: "ゆうしゃ" });
-    const rooms = [run(3, moves, [chest, other], [hero, slime]), run(4, moves, [chest, other]), run(5, moves, [open(chest), other]), run(6, moves, [open(chest), open(other)])];
+    const rooms = [run(3, moves, [chest, other], [hero, slime]), run(4, moves, [chest, other]), run(5, moves, [open(chest), other]), run(6, moves, [open(chest), open(other)]), run(7, moves, [chest])];
     await play(page, rooms[0]!, { [contextKey]: rooms.slice(1).map((json) => ({ status: 200, json })) });
     const pressed = page.locator("#names [aria-pressed=true]");
     const reload = async () => {
@@ -224,6 +224,8 @@ test.describe("Adventure", () => {
     await openName(page, "Search a chest");
     await reload();
     await expect(pressed).toHaveText("Act"); // nothing is left to search
+    await reload();
+    await expect(pressed).toHaveText("Search a chest"); // the next floor of chests, without a fight between
   });
 
   test("an empty chest is left to the log", async ({ page }) => {

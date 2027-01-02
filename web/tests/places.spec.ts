@@ -200,6 +200,13 @@ test.describe("Guilds, contest and stores", () => {
     await expect(page.getByRole("button", { name: /Unread letters/ })).toHaveCount(0); // once they are read
   });
 
+  test("nothing new is told where the way to it is not offered", async ({ page }) => {
+    const enter = offer("scene_enter", "いどう", { destination: { type: "string", enum: ["bank"] } }, ["destination"]);
+    await play(page, scene("facility", "home", { view: { private: { items: [], notices: [], phrases: [], unread_letter_count: 2 } } } as never, enter));
+    await expect(page.locator("#names")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Unread letters/ })).toHaveCount(0);
+  });
+
   test("a member sees the roster without the master's controls, and the association names the guild", async ({ page }) => {
     const member = scene("facility", "guild", { ...room, is_leader: false, assignable: [], view: { ...view, guild: { ...guild, notice: "" } } });
     const lobby = scene("facility", "join_guild", { ...association, guilds: [], affiliation: { guild, role: "member", title: "隊長" } });
