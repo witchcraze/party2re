@@ -135,6 +135,7 @@ func (p *runParts) addRound(r runhost.RoundResult) {
 		p.add(partPlain, "今回は優勝パーティーが決まらなかった…")
 	case r.Payout != nil:
 		p.add(partReward, fmt.Sprintf("優勝した%sへ賞金%d Gが贈られた！", strings.Join(r.Payout.Names, "、"), r.Payout.Share))
+		p.add(partPlain, "賞金は預かり所に届いている。")
 	case r.Champions != nil:
 		p.add(partPlain, fmt.Sprintf("%sの所属する「%sギルド」が優勝を果たした！", strings.Join(r.Champions.Names, "、"), r.Champions.Guild))
 	}

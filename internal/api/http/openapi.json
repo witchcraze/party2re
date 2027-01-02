@@ -18776,9 +18776,38 @@
           "room_name": {
             "type": "string"
           },
+          "state": {
+            "description": "How the match stands; absent before round 1. round_won and drawn: start goes on to the next round. match_won: start settles the match. finished and limit: the room is only left.",
+            "enum": [
+              "fighting",
+              "round_won",
+              "match_won",
+              "drawn",
+              "finished",
+              "limit"
+            ],
+            "type": "string"
+          },
           "target_wins": {
             "minimum": 1,
             "type": "integer"
+          },
+          "winner": {
+            "additionalProperties": false,
+            "description": "The team that won the round or the match, where one has.",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "team_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "team_id",
+              "name"
+            ],
+            "type": "object"
           },
           "wins": {
             "description": "Teams with a counted win.",

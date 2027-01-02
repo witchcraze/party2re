@@ -54,6 +54,10 @@ type runObserved struct {
 					RoomName   string      `json:"room_name"`
 					TargetWins int         `json:"target_wins"`
 					Wins       []matchWins `json:"wins"`
+					State      string      `json:"state"`
+					Winner     *struct {
+						Name string `json:"name"`
+					} `json:"winner"`
 				} `json:"pvp"`
 				Operations []struct {
 					Operation   string `json:"operation"`

@@ -50,6 +50,8 @@ All kinds accept PNG (`.png`), JPEG (`.jpg` or `.jpeg`) and static SVG
 (`.svg`). Match the extension to the content. Backgrounds are
 between 16:9 and 3:1 wide and everything else is square. Choose the resolution and format for your art.
 The [browser sizes](../style.md#画像) guide production.
+Draw monsters facing left and everyone else facing right: in a fight the
+browser mirrors whoever would turn their back on the other side.
 Prefer transparency around characters and SVG for small marks. The checker
 does not require particular pixel dimensions or transparency.
 

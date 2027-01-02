@@ -2,8 +2,8 @@ import type { SceneAt } from "../api/client";
 import type { components } from "../api/schema.gen";
 import { element } from "../dom";
 import { t, translate, type Language, type MessageKey } from "../i18n";
-import { art } from "../images";
-import { coloredName, playerText, whoButton } from "../presence";
+import { art, facing } from "../images";
+import { coloredName, phraseWith, playerText, whoButton } from "../presence";
 import type { SceneView } from "./index";
 
 type Schemas = components["schemas"];
@@ -51,7 +51,7 @@ export function memberItem(m: Member, shade: string, language: Language, cell?: 
 
 function roster(room: { actors: Schemas["RunActorView"][]; boxes?: Schemas["RunBoxView"][]; run_id?: string; round?: number } | undefined, language: Language) {
   if (!room) return undefined;
-  const actors = (enemy: boolean) => room.actors.filter((a) => a.enemy === enemy).map((a) => memberItem(a, a.team_id, language, whoButton(a.name, a.team_id, enemy ? "foe" : a.npc ? "npc" : "player", a.id), art(a)));
+  const actors = (enemy: boolean) => room.actors.filter((a) => a.enemy === enemy).map((a) => memberItem(a, a.team_id, language, whoButton(a.name, a.team_id, enemy ? "foe" : a.npc ? "npc" : "player", a.id), facing(a, enemy)));
   const boxes = (room.boxes ?? []).map((b) => {
     const item = element("li");
     const cell = whoButton(b.name, "", "box", b.id);
@@ -61,6 +61,16 @@ function roster(room: { actors: Schemas["RunActorView"][]; boxes?: Schemas["RunB
     return item;
   });
   return { foes: [...actors(true), ...boxes], members: actors(false), battle: room.run_id && `${room.run_id} ${room.round}` };
+}
+
+/** What the viewer of a match has to do next, as the server tells how it stands. */
+function guidance({ pvp, gvg }: Facts, language: Language, hp: number | undefined): HTMLElement[] {
+  const { state, winner } = pvp ?? gvg ?? {};
+  const key = state === "fighting" ? hp === 0 && "play.match.fallen" : state && (`play.match.${state}` as const);
+  if (!key) return [];
+  const told = Object.assign(element("p"), { className: "notice" });
+  told.append(...phraseWith(t(language, key), winner ? translate(language, `team_color.${pvp ? winner.team_id : ""}`, winner.name) : ""));
+  return [told];
 }
 
 /** The battle header's facts beyond the status every scene shows; a spectator has none of its own. */
@@ -123,7 +133,9 @@ export const run: SceneView<SceneAt<"activity", "adventure">> = {
   roster: ({ data }, language) => roster(data.run, language),
   sides: ({ data }) => ([["play.foes", true], ["play.allies", false]] as const).map(([label, enemy]) => [label, (data.run?.actors ?? []).filter((a) => a.enemy === enemy).map((a) => a.id)]),
   status: ({ data }, language, character) => (data.run ? header(data.run, language, { character, vitality: data.run.self_vitality }) : []),
-  standing: ({ data }, language) => (data.run ? standing(data.run, language) : []),
+  standing: ({ data }, language) => (data.run ? [...guidance(data.run, language, data.run.self_vitality?.hp), ...standing(data.run, language)] : []),
+  // The server takes かいし only between the rounds of a match.
+  idle: ({ data: { run } }) => (["fighting", "finished", "limit"].includes((run?.pvp ?? run?.gvg)?.state ?? "") ? ["start"] : []),
   // What an operation costs follows its name.
   rowDetail(row, _price, language) {
     const { mp_cost } = row as Partial<Schemas["RunOperationView"]>;

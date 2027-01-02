@@ -2,7 +2,7 @@ import type { SceneAt } from "../api/client";
 import type { components } from "../api/schema.gen";
 import { element } from "../dom";
 import { t, type Language } from "../i18n";
-import { art, setBackdrop } from "../images";
+import { facing, setBackdrop } from "../images";
 import { logLine, playerText } from "../presence";
 import type { SceneView } from "./index";
 import { memberItem } from "./run";
@@ -21,7 +21,7 @@ function sceneNodes(scene: components["schemas"]["ReplayScene"], language: Langu
   const side = (foes: boolean) => {
     const list = Object.assign(element("ul"), { className: "plain fighters" });
     // The party shares one colour; the others keep the default.
-    list.append(...scene.members.filter((m) => (m.team === "enemies") === foes).map((m) => memberItem(m, m.npc ? "" : (scene.color ?? ""), language, undefined, art(m))));
+    list.append(...scene.members.filter((m) => (m.team === "enemies") === foes).map((m) => memberItem(m, m.npc ? "" : (scene.color ?? ""), language, undefined, facing(m, foes))));
     if (foes) list.setAttribute("aria-label", t(language, "play.foes"));
     list.hidden = !list.childElementCount;
     return list;
