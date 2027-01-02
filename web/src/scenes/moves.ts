@@ -16,6 +16,8 @@ const kindOf: Record<Destination, Kind> = {
   home_collection: "home", home_monster_book: "home", home_job_master: "home", home_adventure_record: "home",
 };
 const order = Object.keys(kindOf);
+/** Where a place stands in every list; one this client does not know yet is last. */
+const rank = ({ value }: { value: unknown }) => (order.includes(String(value)) ? order.indexOf(String(value)) : order.length);
 
 /** What the first equipment, a quest and a rest need; each counts as visited twice, so that one stray visit replaces none of them. */
 const firstUsual: Destination[] = ["shop_weapon", "shop_armor", "shop_item", "depot", "quest", "home"];
@@ -34,8 +36,9 @@ function visits(): string[] {
   }
 }
 
-/** Remembers in this browser alone where the player chose to go. */
+/** Remembers in this browser alone where the player chose to go; what stands beside the usual places anyway is no habit. */
 export function visited(place: string): void {
+  if ((near as string[]).includes(place)) return;
   try {
     localStorage.setItem(storageKey, JSON.stringify([...visits(), place].slice(-remembered)));
   } catch {
@@ -46,7 +49,7 @@ export function visited(place: string): void {
 /** The offered destinations: those visited most, those reached only from here, and all of them by kind. Each list keeps one order, so that a place stays where the player learned it; one this client does not know yet is still listed. */
 export function sortPlaces<T extends { value: unknown }>(places: T[]): { usual: T[]; near: T[]; kinds: [Kind, T[]][] } {
   const known = kindOf as Partial<Record<string, Kind>>;
-  const sorted = [...places].sort((a, b) => order.indexOf(String(a.value)) - order.indexOf(String(b.value)));
+  const sorted = [...places].sort((a, b) => rank(a) - rank(b));
   const isNear = ({ value }: T) => (near as unknown[]).includes(value);
   const seen: unknown[] = [...firstUsual, ...firstUsual, ...visits()];
   const times = ({ value }: T) => seen.filter((place) => place === value).length;

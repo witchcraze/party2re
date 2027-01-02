@@ -82,6 +82,22 @@ test("a usual place that cannot be entered now leaves its room to the next one",
   await expect(shown(page)).toHaveText(["Weapon Shop", "Armor Shop", "Depot", "Adventuring Parties", "Old Monster Keeper", "Home"]);
 });
 
+test("a place newer than this client stands last among the usual ones, as its kind does", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("party2.places", JSON.stringify(["somewhere_new", "somewhere_new", "somewhere_new"])));
+  await play(page, at("town", ["somewhere_new"]));
+  await expect(shown(page)).toHaveText([...first.slice(1), "somewhere_new"]);
+});
+
+test("looking through the rooms of a home makes no habit forgotten", async ({ page }) => {
+  const home = at("home", ["home_inbox"]);
+  await play(page, home, { [actionKey]: entered(home, home) });
+  await openName(page, "Go to");
+  await move(page, "Frequent", "Inbox");
+  await openName(page, "Go to");
+  await move(page, "Frequent", "Depot");
+  expect(await page.evaluate(() => localStorage.getItem("party2.places"))).toBe(JSON.stringify(["depot"]));
+});
+
 for (const broken of ["refuses", "holds something else"]) {
   test(`the first places serve while the storage ${broken}`, async ({ page }) => {
     await page.addInitScript((refuses) => {
