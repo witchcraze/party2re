@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { actionKey, back, bank, commands, contextKey, count, entered, japanese, login, markup, offer, plaza, play, say, signedIn, stubApi, town, type Reply, inMenu, speakIn, logOut, openName, inForm } from "./support";
+import { actionKey, back, bank, commands, contextKey, count, entered, japanese, login, markup, offer, plaza, play, say, signedIn, stubApi, town, type Reply, inMenu, speakIn, logOut, openName, inForm, waiting } from "./support";
 
 const wake = offer("home_wake", "起きる");
 const rescue = offer("rescue_request", "救助", { reason: { type: "string" } }, ["reason"]);
@@ -246,39 +246,16 @@ test.describe("English", () => {
     await expect(page.locator("#scene-title")).toHaveText("ゆうしゃパーティー");
   });
 
-  test("the end of the action wait is read by GET and its commands appear", async ({ page }) => {
+  test("the end of the action wait is read by GET, once", async ({ page }) => {
     await page.clock.install();
-    const waiting = town({ character: { action_wait_ms: 4000 }, available_actions: [say] });
-    const ready = { ...plaza, character: { ...plaza.character, action_wait_ms: 0 } };
-    const calls = await play(page, waiting, { [contextKey]: { status: 200, json: ready } });
-    await expect(page.getByRole("group", { name: "Go to" })).toHaveCount(0);
+    const calls = await play(page, waiting(plaza, 4000), { [contextKey]: { status: 200, json: { ...plaza, character: { ...plaza.character, action_wait_ms: 0 } } } });
     await page.clock.fastForward(3000);
     expect(count(calls, contextKey)).toBe(0);
     await page.clock.fastForward(2000);
-    await expect(page.getByRole("group", { name: "Go to" }).getByRole("button")).toHaveText(["Bank", "Home"]);
+    await expect(page.locator("#play-reload")).toBeEnabled();
     await page.clock.fastForward(60_000);
     expect(count(calls, contextKey)).toBe(1);
     expect(commands(calls)).toHaveLength(0);
-  });
-
-  test("a move that starts an action wait re-offers destination commands when the wait ends", async ({ page }) => {
-    await page.clock.install();
-    const readyPlaza = { ...plaza, character: { ...plaza.character, action_wait_ms: 0 } };
-    const waitingBank = { ...bank, character: { ...bank.character, action_wait_ms: 4000 }, available_actions: [] };
-    const readyBank = { ...bank, character: { ...bank.character, action_wait_ms: 0 }, available_actions: [back] };
-    const calls = await play(page, readyPlaza, {
-      [actionKey]: { status: 200, json: { success: true, action: "scene_enter", result: {}, context: waitingBank } },
-      [contextKey]: { status: 200, json: readyBank },
-    });
-    await page.getByRole("button", { name: "Bank" }).click();
-    await expect(page.locator("#scene-title")).toHaveText("Bank");
-    await expect(page.getByRole("button", { name: "Back" })).toHaveCount(0);
-    await page.clock.fastForward(3000);
-    expect(count(calls, contextKey)).toBe(0);
-    await page.clock.fastForward(2000);
-    await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
-    expect(count(calls, contextKey)).toBe(1);
-    expect(commands(calls)).toEqual([{ action: "scene_enter", params: { destination: "bank" } }]);
   });
 
   test("the chosen refresh interval reads by GET only, restarting with each context and pausing for a pending command", async ({ page }) => {

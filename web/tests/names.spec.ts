@@ -1,6 +1,6 @@
 // The command names and what they open (docs/style.md).
 import { expect, test, type Page } from "@playwright/test";
-import { actionKey, back, commands, contextKey, offer, offerAll, openName, play, say, speakIn, town, type Action, type Context, type Reply } from "./support";
+import { actionKey, back, commands, contextKey, offer, offerAll, openName, play, say, speakIn, town, type Action, type Context, type Reply, waiting } from "./support";
 
 test.use({ locale: "en-US" });
 
@@ -225,14 +225,13 @@ test("a command named in the box opens its own form among those that share its n
 test("an opened form and what it holds outlive refreshes and the action wait", async ({ page }) => {
   const send = offerAll("depot_send_money", "送る");
   const depot = (gold: number, items = stored) => at("depot", { ...depotData, items }, [send, offerAll("depot_withdraw", "引き出す"), offerAll("depot_sell_batch", "まとめて")], { gold });
-  const waiting = { ...depot(3), character: { ...depot(3).character, action_wait_ms: 60_000 }, available_actions: [say] };
   const read = (context: Context): Reply => ({ status: 200, json: context });
-  await play(page, depot(1), { [contextKey]: [read(depot(2, stored.slice(1))), read(waiting), read(depot(4))] });
+  await play(page, depot(1), { [contextKey]: [read(depot(2, stored.slice(1))), read(waiting(depot(3))), read(depot(4))] });
   await openName(page, "Send gold");
   const form = page.locator("#actions form");
   await form.getByLabel("To").fill("まほこ");
   await form.locator("[name=amount]").fill("70");
-  for (const [names, gold] of [[5, 2], [1, 3], [5, 4]] as const) {
+  for (const [names, gold] of [[5, 2], [5, 3], [5, 4]] as const) {
     await page.locator("#play-reload").dispatchEvent("click"); // as an automatic refresh, without moving the focus
     await expect(page.locator("#status-list dd").nth(3)).toHaveText(`${gold}G`);
     await expect(page.locator("#names button")).toHaveCount(names);
@@ -255,9 +254,9 @@ test("the one 更新 also counts as being here where the server takes it", async
 test("opening the rest writes nothing, whichever command stands first in it", async ({ page }) => {
   const rescue = offer("rescue_request", "緊急救出要請", { reason: text }, ["reason"]);
   const asleep = town({ character: { is_sleeping: true }, scene: { location_id: "sleep", kind: "activity", title: "休息中", data: { activities: [] } }, available_actions: [rescue] });
-  const waiting = { ...at("bank", { deposit: 0, money: 0 }, [], { action_wait_ms: 60_000 }), available_actions: [rescue, say] };
+  const bare = waiting({ ...at("bank", { deposit: 0, money: 0 }, []), available_actions: [rescue, say] });
   const gone = town({ scene: { location_id: "shop_weapon", kind: "selection_unavailable", title: "", data: { parent: "town" } }, available_actions: [back, looks[1]!, say] });
-  await play(page, asleep, { [contextKey]: [waiting, gone].map((json) => ({ status: 200, json })) });
+  await play(page, asleep, { [contextKey]: [bare, gone].map((json) => ({ status: 200, json })) });
   for (const [title, label] of [["Sleeping", "Reason"], ["bank", "Reason"], ["The selected target is not available.", "Player"]] as const) {
     if (title !== "Sleeping") await page.locator("#play-reload").click();
     await expect(page.locator("#scene-title")).toHaveText(title);

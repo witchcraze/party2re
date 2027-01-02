@@ -1,6 +1,6 @@
 // The box runs commands (docs/style.md). What each text means is command.spec.ts's; this is what the page then shows and sends.
 import { expect, test, type Page } from "@playwright/test";
-import { actionKey, commands, contextKey, offer, play, say, speakIn, town, type Action, type Context, type Reply, openName } from "./support";
+import { actionKey, commands, contextKey, offer, play, say, speakIn, town, type Action, type Context, type Reply, openName, waiting } from "./support";
 
 test.use({ locale: "en-US" });
 
@@ -171,13 +171,13 @@ test("a command drawn by its scene is opened by its label too", async ({ page })
 });
 
 test("during the wait speech is sent and a command stays until it can run", async ({ page }) => {
-  const calls = await enterPlay(page, { [actionKey]: done("place_say", shop([say], { character: { action_wait_ms: 60_000 } })), [contextKey]: { status: 200, json: shop() } }, shop([say], { character: { action_wait_ms: 60_000 } }));
+  const calls = await enterPlay(page, { [actionKey]: done("place_say", waiting(shop())), [contextKey]: { status: 200, json: shop() } }, waiting(shop()));
   await send(page, "まってるよ");
   await expect(box(page)).toHaveValue("");
   await send(page, "＠かう>ヒノキの棒");
   await expect(hint(page)).toHaveText("次の行動まで、コマンドは送れません。");
   await expect(page.locator("#timers li").first()).toHaveText(/^次の行動まで \d+ 秒$/);
-  await send(page, "ひみつ＠ささやき>まほこ"); // the whisper is not offered now, and still not said aloud
+  await send(page, "ひみつ＠ささやき>まほこ"); // the whisper waits as well, and is not said aloud
   await expect(box(page)).toHaveValue("ひみつ＠ささやき>まほこ");
   await box(page).fill("＠かう>ヒノキの棒");
   await page.locator("#play-reload").dispatchEvent("click");
@@ -186,9 +186,8 @@ test("during the wait speech is sent and a command stays until it can run", asyn
 });
 
 test("logging out is typed like any command, also during the wait and asleep", async ({ page }) => {
-  const waiting = shop([say], { character: { action_wait_ms: 60_000 } });
   const asleep = town({ scene: { kind: "activity", location_id: "sleep" }, character: { is_sleeping: true } });
-  for (const [context, words] of [[shop(), "＠ろぐあうと"], [waiting, "@Log out"], [asleep, "＠ろぐあうと"]] as const) {
+  for (const [context, words] of [[shop(), "＠ろぐあうと"], [waiting(shop()), "@Log out"], [asleep, "＠ろぐあうと"]] as const) {
     const calls = await enterPlay(page, {}, context);
     await box(page).fill(words.slice(0, 3));
     await expect(picks(page).filter({ hasText: "ろぐあうと" })).toHaveCount(1);
@@ -510,8 +509,8 @@ test("words already written survive every press", async ({ page }) => {
 
 test("a refresh keeps what was pressed and drops what is no longer offered", async ({ page }) => {
   const odd = { ...products[1]!, id: "w3", name: "竹の槍", select_params: { target_kind: "item", target_id: "w3" }, purchase_params: { item_definition_id: "w3" } };
-  const stall = (actions = [buy, whisper, ...inspect, visit, say], wait = 0) => shop(actions, { character: { action_wait_ms: wait }, scene: { members: [person("まほこ")], data: { items: [...products, odd], batch_items: [], held: [] } as never } });
-  const calls = await enterPlay(page, { [actionKey]: done("shop_purchase", stall()), [contextKey]: [{ status: 200, json: { ...stall(), scene: { ...stall().scene, title: "べつの名前" } } }, { status: 200, json: stall([whisper, ...inspect, say]) }, { status: 200, json: stall([say], 60_000) }] }, stall());
+  const stall = (actions = [buy, whisper, ...inspect, visit, say]) => shop(actions, { scene: { members: [person("まほこ")], data: { items: [...products, odd], batch_items: [], held: [] } as never } });
+  const calls = await enterPlay(page, { [actionKey]: done("shop_purchase", stall()), [contextKey]: [{ status: 200, json: { ...stall(), scene: { ...stall().scene, title: "べつの名前" } } }, { status: 200, json: stall([whisper, ...inspect, say]) }, { status: 200, json: stall([say]) }] }, stall());
   const refresh = async () => {
     const read = page.waitForResponse((r) => r.url().endsWith("/context"));
     await page.locator("#play-reload").dispatchEvent("click");
@@ -534,8 +533,8 @@ test("a refresh keeps what was pressed and drops what is no longer offered", asy
   await expect(picks(page).filter({ hasText: "しらべる" })).toHaveCount(0);
 });
 
-test("during the wait a press names the command it would be", async ({ page }) => {
-  await enterPlay(page, {}, { ...crowded, character: { ...crowded.character, action_wait_ms: 60_000 }, available_actions: [say] });
+test("during the wait a press writes its command as at any time", async ({ page }) => {
+  await enterPlay(page, {}, waiting(crowded));
   await who(page, "@ブッキー").click();
   await expect(box(page)).toHaveValue("＠はなす");
   await expect(hint(page)).toHaveText("次の行動まで、コマンドは送れません。");

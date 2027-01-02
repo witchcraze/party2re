@@ -127,7 +127,8 @@ func (h *Handler) contextAction(ctx context.Context, id string, template map[str
 		verb = selectVerbs[kind]
 	}
 	return ContextAction{Action: id, Verb: verb, Label: def.Label, Category: def.Category, Style: style,
-		RequiredParams: append([]string{}, def.RequiredParams...), ParamsSchema: encoded, ParamsTemplate: template}, nil
+		RequiredParams: append([]string{}, def.RequiredParams...), ParamsSchema: encoded, ParamsTemplate: template,
+		Waits: !(playercontext.ActionWaitGate{}).Allows(def, &result.Snapshot)}, nil
 }
 
 // enterable separates a destination the actor may not enter, or one the

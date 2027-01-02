@@ -20,6 +20,7 @@ export const offerOf = (id: string) => play.context?.available_actions.find((a) 
 /** Seconds left on a countdown observed at receivedAt. */
 export const left = (seconds: number) => Math.max(0, Math.ceil(seconds - (Date.now() - play.receivedAt) / 1000));
 
+/** Seconds until the character can act again, by the action wait or the run's pace. */
 export const waitOf = (observed: Context) => Math.max(observed.character.action_wait_ms / 1000, viewOf(observed.scene).wait?.(observed.scene) ?? 0);
 
 /** What the play view knows and its parts share. */
@@ -38,10 +39,11 @@ export const play = {
   refreshEvery: 0, // the chosen 更新 interval in seconds
   refreshAt: 0, // when the next automatic GET is due; each new context restarts it, as a page load did
   poll: undefined as ReturnType<typeof setTimeout> | undefined,
+  lift: undefined as ReturnType<typeof setTimeout> | undefined, // draws the end of a wait that no read follows
   tabs: [] as Tab[], // the command names of the drawn scene
   facts: [] as HTMLElement[], // what the place says about itself, above whatever is open
   pager: [] as HTMLElement[], // turns the pages of the place's own lists
-  open: undefined as string | undefined, // the opened name's key; kept while the action wait hides it
+  open: undefined as string | undefined, // the opened name's key
   opening: undefined as { key: string; text: string } | undefined, // what pressing a command's name wrote
   offered: undefined as string | undefined, // what the drawn controls were built from; unset to rebuild them
   outcome: undefined as Outcome | undefined, // the last command's own result
@@ -51,8 +53,28 @@ export const play = {
   beside: undefined as { text: string; picks: Pick[]; of?: string } | undefined, // what else can be done with the person just pressed, or given to the command (of) just pressed
   asked: undefined as Action | undefined, // the command whose form the box opened
   lastSent: "",
+  waits: new Set<string>(), // the offered commands that can be chosen now and run once the wait is over
   waitFull: 0, // the action wait when context arrived, which the gauge fills over
   language: "en" as Language,
   render: (): void => {},
   sessionEnded: (): void => {},
 };
+
+/** Whether the command is refused until the wait is over, as is one that only the last result offers. */
+export const resting = (action: string) => play.context !== undefined && left(waitOf(play.context)) > 0 && (play.waits.has(action) || !offerOf(action));
+
+// What only writes into the box can be prepared at any time, so it sends nothing.
+const senders = new WeakMap<Element, () => string | undefined>();
+
+/** Notes which command a press of the button sends by itself. */
+export function sending<T extends HTMLElement>(node: T, command: () => string | undefined): T {
+  senders.set(node, command);
+  return node;
+}
+
+/** Whether a press of the button would be refused or lost now. */
+export function unpressable(node: Element): boolean {
+  if (play.busy) return true;
+  const command = senders.get(node)?.();
+  return command !== undefined && resting(command);
+}

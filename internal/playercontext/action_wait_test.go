@@ -15,22 +15,26 @@ import (
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
-func TestActionWaitGateBlocksAllButRecovery(t *testing.T) {
-	waiting := Snapshot{ActionWait: time.Second, Sleeping: true, CanWake: true, Character: character.Character{Stats: character.Stats{HP: 0}}}
-	got := Evaluate(waiting)
-	for _, id := range got {
-		def, _ := findAction(id)
-		if def.WaitExempt != WaitRecovery && def.WaitExempt != WaitReload {
-			t.Fatalf("%s offered during the wait", id)
+// The original lists the place's commands throughout the wait and refuses them
+// when sent (lib/system.cgi:603-609,645-648), so the wait hides none and adds none.
+func TestActionWaitHidesNoCommandAndHoldsAllButRecovery(t *testing.T) {
+	for name, snapshot := range map[string]Snapshot{
+		"town":     {LocationID: LocationTown, SceneActions: []string{"scene_enter", "npc_talk"}, Character: character.Character{Stats: character.Stats{HP: 10}}},
+		"sleeping": {Sleeping: true, CanWake: true, Character: character.Character{Stats: character.Stats{HP: 0}}},
+		"party":    {Activities: []Activity{{Kind: "party", Actions: []string{"party_leave"}}}},
+	} {
+		waiting := snapshot
+		waiting.ActionWait = time.Second
+		if got, want := Evaluate(waiting), Evaluate(snapshot); !slices.Equal(got, want) {
+			t.Errorf("%s: %v during the wait, %v after it", name, got, want)
 		}
 	}
-	if !slices.Contains(got, "home_wake") || !slices.Contains(got, "rescue_request") {
-		t.Fatalf("recovery actions must stay available during the wait: %v", got)
-	}
-	// Continuations are gated too: legacy rejects every registered action.
-	party := Snapshot{ActionWait: time.Second, Activities: []Activity{{Kind: "party", Actions: []string{"party_leave"}}}}
-	if slices.Contains(Evaluate(party), "party_leave") {
-		t.Fatal("continuation offered during the wait")
+	waiting := Snapshot{ActionWait: time.Second}
+	for id, want := range map[string]bool{"home_wake": true, "rescue_request": true, "place_say": true, "presence_refresh": true, "scene_enter": false, "place_whisper": false, "party_leave": false} {
+		def, _ := findAction(id)
+		if got := (ActionWaitGate{}).Allows(def, &waiting); got != want {
+			t.Errorf("%s runs during the wait: %v, want %v", id, got, want)
+		}
 	}
 }
 
@@ -178,7 +182,7 @@ func TestQueryReadsAndClaimsActionWait(t *testing.T) {
 
 	enabled := newTestService(waitChars{}, timers, WithNavigation(&navigationStore{}, SceneDefinition{ID: LocationTown, Actions: []string{"home_notice_ack", "place_say"}}), WithActionWait(timers, DefaultActionWait))
 	r, err := enabled.Query(ctx, "c", "p")
-	if err != nil || r.Snapshot.ActionWait != 3*time.Second || !slices.Equal(r.AvailableActions, []string{"home_notice_ack", "place_say", "rescue_request", "presence_enter", "presence_refresh"}) {
+	if err != nil || r.Snapshot.ActionWait != 3*time.Second || !slices.Equal(r.AvailableActions, []string{"scene_enter", "home_notice_ack", "place_say", "player_inspect", "rescue_request", "presence_enter", "presence_refresh"}) {
 		t.Fatalf("enabled read: %v %v %v", r.Snapshot.ActionWait, r.AvailableActions, err)
 	}
 	claim, ok, err := enabled.ClaimActionWait(ctx, "c", 0)
@@ -223,7 +227,7 @@ func TestActionWaitExpiresWithTimer(t *testing.T) {
 	if _, ok, err := s.ClaimActionWait(ctx, "c", 0); err != nil || !ok {
 		t.Fatal(ok, err)
 	}
-	if r, err := s.Query(ctx, "c", "p"); err != nil || r.Snapshot.ActionWait <= 0 || slices.Contains(r.AvailableActions, "scene_enter") {
+	if r, err := s.Query(ctx, "c", "p"); err != nil || r.Snapshot.ActionWait <= 0 || !slices.Contains(r.AvailableActions, "scene_enter") {
 		t.Fatalf("inside the wait: %v %v %v", r.Snapshot.ActionWait, r.AvailableActions, err)
 	}
 	time.Sleep(400 * time.Millisecond)

@@ -8,6 +8,9 @@ import { type Context, forms, left, type Notice, play, type Schemas, waitOf } fr
 
 export function accept(next: Context): void {
   const unfinished = play.context ? left(waitOf(play.context)) : 0;
+  // Kept apart, so that the end of a wait changes no offer and redraws nothing.
+  play.waits = new Set(next.available_actions.flatMap(({ action, waits }) => (waits ? [action] : [])));
+  for (const offered of next.available_actions) delete offered.waits;
   play.context = next;
   wear(next.theme);
   play.receivedAt = Date.now();
@@ -21,9 +24,12 @@ export function accept(next: Context): void {
 function schedule(): void {
   clearTimeout(play.poll);
   const delays = play.context!.ongoing_actions.filter((a) => !a.is_ready).map((a) => a.remaining_seconds + 1);
-  // The action wait hides gated commands; its end is read like any deadline.
+  // What others did meanwhile is read when the character can act again.
   if (play.context!.character.action_wait_ms > 0) delays.push(play.context!.character.action_wait_ms / 1000 + 0.1);
   if (delays.length) play.poll = setTimeout(due, Math.min(...delays) * 1000);
+  clearTimeout(play.lift);
+  const wait = waitOf(play.context!);
+  if (wait > 0) play.lift = setTimeout(() => play.render(), wait * 1000 + 150); // after that read has begun, which draws it as well
 }
 
 function due(): void {
@@ -65,7 +71,7 @@ async function reload(keep: Notice[] = [], keepOutcome = false): Promise<boolean
   }
   play.notice = result.ok ? keep : [...keep, { key: "account.contextFailed" }, { key: result.key }];
   if (!result.ok && result.retryAfter !== undefined) {
-    // Without this read the commands would stay hidden. Nothing that was sent is sent again.
+    // Nothing that was sent is sent again.
     clearTimeout(play.poll);
     play.poll = setTimeout(due, result.retryAfter * 1000);
     play.refreshAt = Math.max(play.refreshAt, Date.now() + result.retryAfter * 1000); // the chosen interval waits as well

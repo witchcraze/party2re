@@ -47,8 +47,10 @@ func Restriction(action ActionDefinition, snapshot *Snapshot) string {
 	return ""
 }
 
-// Evaluate returns eligible top-level ActionIDs in catalog order. Execution
-// services still validate request-specific amounts, items and other prerequisites.
+// Evaluate returns eligible top-level ActionIDs in catalog order, those that the
+// action wait holds back included: as in the original, whoever waits sees what can
+// be done next (lib/system.cgi:603-609). Execution services still validate
+// request-specific amounts, items and other prerequisites.
 func Evaluate(snapshot Snapshot) []string {
 	return evaluate(DefaultCatalog, &snapshot, defaultEvaluators())
 }
@@ -57,9 +59,6 @@ func evaluate(catalog []ActionDefinition, snapshot *Snapshot, evaluators []Evalu
 	ids := make([]string, 0, len(catalog))
 	location := activityLocation(snapshot.ActiveActivities())
 	for _, action := range catalog {
-		if !(ActionWaitGate{}).Allows(action, snapshot) {
-			continue
-		}
 		if action.ActivityKind != "" {
 			if continuationAllowed(action, snapshot, location) {
 				ids = append(ids, action.ID)

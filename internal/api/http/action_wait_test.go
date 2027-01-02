@@ -353,9 +353,13 @@ func TestActionWaitIsReadOnlyForGET(t *testing.T) {
 	if status != 200 || observation.Character.ActionWaitMS <= 0 {
 		t.Fatalf("GET during wait: %d %+v", status, observation.Character)
 	}
+	waits := make(map[string]bool)
 	for _, a := range observation.AvailableActions {
-		if a.Action == "bank_deposit" || a.Action == "scene_back" {
-			t.Fatalf("%s offered during the wait", a.Action)
+		waits[a.Action] = a.Waits
+	}
+	for action, want := range map[string]bool{"bank_deposit": true, "scene_back": true, "place_say": false, "presence_refresh": false} {
+		if got, offered := waits[action]; !offered || got != want {
+			t.Errorf("%s during the wait: offered %v, waits %v, want %v", action, offered, got, want)
 		}
 	}
 	if remaining, _ := timers.GetRemainingLock(context.Background(), timer.CategoryActionWait, "hero"); remaining <= 30*time.Second {

@@ -168,9 +168,8 @@ const isRefused = async (page: Page, reads: () => number, n: number) => {
   await expect(page.locator("#play-status")).toHaveText(reloadsSoon);
 };
 
-test("a read refused for too many requests is repeated after the time the server names, which brings the commands back", async ({ page }) => {
-  const waiting = town({ character: { action_wait_ms: 1000 }, available_actions: [say] });
-  const { reads } = await stopped(page, waiting, { [contextKey]: [refused, refused, observed(town({ available_actions: [enter, say] }))] });
+test("a read refused for too many requests is repeated after the time the server names", async ({ page }) => {
+  const { reads } = await stopped(page, town({ character: { action_wait_ms: 1000 }, available_actions: [say] }), { [contextKey]: [refused, refused, observed(town({ available_actions: [enter, say] }))] });
   const go = page.locator("#names [data-tab=move]");
   await page.clock.runFor(1_100);
   for (const n of [1, 2]) {
