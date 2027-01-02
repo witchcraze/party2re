@@ -60,6 +60,20 @@ test("the one thing a command is about is still named", async ({ page }) => {
   expect(commands(calls)).toEqual([{ action: "shop_sell", params: { shop_type: "weapon", item_instance_id: "i1" } }]);
 });
 
+test("what is used at home is an item, what is kept at the ranch a monster", async ({ page }) => {
+  const use = verb("つかう", offer("home_item_use", "つかう", { instance_id: text }, ["instance_id"]));
+  const release = verb("わかれる", offer("farm_release", "わかれる", { instance_id: text }, ["instance_id"]));
+  const home = town({ scene: { location_id: "home", kind: "facility", title: "ゆうしゃの家", data: { view: { private: { items: [{ instance_id: "i1", name: "やくそう", quantity: 1 }, { instance_id: "i2", name: "せいすい", quantity: 1 }] } } } }, available_actions: [use, say] });
+  const farm = town({ scene: { location_id: "farm", kind: "facility", title: "牧場", data: { box_monsters: [{ id: "m1", custom_name: "ぷるん" }, { id: "m2", custom_name: "ころん" }] } as never }, available_actions: [release, say] });
+  await enterPlay(page, { [contextKey]: { status: 200, json: farm } }, home);
+  await box(page).fill("＠つかう");
+  await expect(hint(page)).toHaveText("アイテムの候補：2件");
+  await box(page).fill("");
+  await page.locator("#play-reload").click();
+  await box(page).fill("＠わかれる");
+  await expect(hint(page)).toHaveText("モンスターの候補：2件");
+});
+
 test("the lists narrow while a command is typed, and give the other commands back", async ({ page }) => {
   await enterPlay(page);
   const actions = page.locator("#actions");

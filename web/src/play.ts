@@ -154,13 +154,17 @@ export function initPlay(onRender: () => void, onSessionEnded: () => void): void
     const all = [...byId("candidates").querySelectorAll<HTMLElement>("button")];
     (step ? all[all.indexOf(document.activeElement as HTMLElement) + step] ?? (step < 0 ? box() : undefined) : box())?.focus();
   });
-  // The browser would word a refused field in its own language.
-  byId("actions").addEventListener("invalid", ({ target }) => {
+  // The browser would word a refused field in its own language, also in a message that stays open while typing.
+  const word = ({ target }: Event): void => {
     const field = target as HTMLInputElement;
     field.setCustomValidity(""); // its own fault remains, if any
     field.setCustomValidity(faultOf(field));
-  }, true);
-  byId("actions").addEventListener("input", ({ target }) => (target as HTMLInputElement).setCustomValidity(""));
+  };
+  for (const type of ["invalid", "input"]) byId("actions").addEventListener(type, word, true);
+  // Safari ignores the scroll margins that keep a field's name in sight when the focus moves. A press, or a button given its focus back, moves nothing.
+  byId("actions").addEventListener("focusin", ({ target }) => {
+    if (target !== unfocused && !(target as HTMLElement).matches(":active")) (target as HTMLElement).scrollIntoView({ block: "nearest" });
+  });
   // A list's headings stay in sight right below the names, which take one line or more.
   new ResizeObserver(() => byId("commands").style.setProperty("--names", `${byId("names").offsetHeight}px`)).observe(byId("names"));
   // Phones that lay the keyboard over the page report it only here.

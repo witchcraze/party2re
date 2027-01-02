@@ -8,18 +8,26 @@ type Entry = components["schemas"]["PlaceLogEntry"];
 let keys: string[] = []; // what the drawn lines say, oldest first
 let atEnd = true; // the reader follows the newest line
 let top = 0; // the last seen scroll position
+let size = ""; // and the heights it was seen at
+
+function note(view: HTMLElement): void {
+  top = view.scrollTop;
+  size = `${view.clientHeight}/${view.scrollHeight}`;
+}
 
 const toEnd = (): void => {
-  byId("log-view").scrollTop = byId("log-view").scrollHeight;
+  const view = byId("log-view");
+  view.scrollTop = view.scrollHeight;
+  note(view);
 };
 
 /** Notes whether the reader still follows the newest line. */
 function readPosition(): void {
   const view = byId("log-view");
   if (view.clientHeight === 0) return; // a hidden log has no position to keep
-  // Only scrolling back leaves the end; lines that wrap anew also move it away.
-  atEnd = view.scrollHeight - view.scrollTop - view.clientHeight < 8 || (atEnd && view.scrollTop >= top);
-  top = view.scrollTop;
+  // Only the reader's scrolling back leaves the end; the browser also moves the position when a height changes.
+  atEnd = view.scrollHeight - view.scrollTop - view.clientHeight < 8 || (atEnd && (view.scrollTop >= top || size !== `${view.clientHeight}/${view.scrollHeight}`));
+  note(view);
   if (atEnd) byId("log-new").hidden = true;
 }
 

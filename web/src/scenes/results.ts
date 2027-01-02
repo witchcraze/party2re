@@ -26,7 +26,7 @@ function runReceipt(r: Schemas["RunReceipt"] | null, language: Language): Line[]
   if (!r) return [];
   const lines: Line[] = [];
   if (r.blocked_by_status) lines.push(t(language, "play.blocked", { status: translate(language, `status.${r.blocked_by_status}`, r.blocked_by_status) }));
-  if (r.box) lines.push(t(language, `play.box.${r.box.delivered_to ?? "seen"}` as MessageKey, { box: r.box.name, item: r.box.item_name ?? "" }));
+  if (r.box?.item_name) lines.push(t(language, `play.box.${r.box.delivered_to ?? "seen"}` as MessageKey, { box: r.box.name, item: r.box.item_name })); // the log tells of an empty one
   for (const tame of r.monster_tames ?? []) lines.push(tame.message);
   if (r.disposition === "exit") {
     lines.push(t(language, "play.escaped"));
@@ -51,10 +51,9 @@ function runReceipt(r: Schemas["RunReceipt"] | null, language: Language): Line[]
   return lines;
 }
 
-function invite(r: Schemas["InviteResult"]): Line[] {
-  // An invitation without a recipient lists who is present.
-  return "candidates" in r ? [r.message, ...r.candidates.map((c) => playerText(c.name))] : [];
-}
+/** An invitation waits in the lobby's log; without a recipient it lists who is there. The words are the same wherever the other is, so they give no place away. */
+const invite = (lobby: "quest" | "casino") => (r: Schemas["InviteResult"], language: Language): Line[] =>
+  "candidates" in r ? [r.message, ...r.candidates.map((c) => playerText(c.name))] : [t(language, "play.invited", { place: t(language, `destination.${lobby}`) })];
 
 function npc(r: Schemas["NPCResult"]): Line[] {
   return r.private && r.dialogue ? [r.dialogue] : [];
@@ -185,7 +184,7 @@ const results: ResultViews = {
   casino_prize_exchange: logged,
   casino_room_action: logged,
   casino_room_create: logged,
-  casino_room_invite: invite,
+  casino_room_invite: invite("casino"),
   casino_room_join: logged,
   casino_room_kick: logged,
   casino_room_leave: logged,
@@ -242,7 +241,7 @@ const results: ResultViews = {
   guild_message: logged,
   guild_wallpaper: logged,
   gvg_create: logged,
-  gvg_invite: invite,
+  gvg_invite: invite("quest"),
   gvg_join: logged,
   gvg_kick: logged,
   gvg_leave: roomLeave,
@@ -277,7 +276,7 @@ const results: ResultViews = {
   oracle_wallpaper: logged,
   park_divinate: logged,
   party_create: logged,
-  party_invite: invite,
+  party_invite: invite("quest"),
   party_join: logged,
   party_kick: logged,
   party_leave: roomLeave,
@@ -293,7 +292,7 @@ const results: ResultViews = {
   presence_enter: logged,
   presence_refresh: logged,
   pvp_create: logged,
-  pvp_invite: invite,
+  pvp_invite: invite("quest"),
   pvp_join: logged,
   pvp_kick: logged,
   pvp_leave: roomLeave,
@@ -302,7 +301,7 @@ const results: ResultViews = {
   rescue_request: (r, language) => [t(language, r.penalty_seconds > 0 ? "play.rescued" : "play.rescueUnneeded")],
   run_chest: runReceipt,
   run_exit: runReceipt,
-  run_invite: invite,
+  run_invite: invite("quest"),
   run_operation: runReceipt,
   run_recover: runReceipt,
   run_spectate: message,

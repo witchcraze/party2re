@@ -201,6 +201,16 @@ test.describe("Adventure", () => {
     expect(new Set(ids(calls)).size).toBe(3);
   });
 
+  test("an empty chest is left to the log", async ({ page }) => {
+    const empty = { ...chest, item_name: "", opened_by: "ゆうしゃ" };
+    const calls = await play(page, run(4, [["advance", "すすむ"]], [chest]), { [actionKey]: ok("run_chest", receipt(5, { box: { id: chest.id, name: chest.name } }), run(5, [["advance", "すすむ"]], [empty])) });
+    await openName(page, "Search a chest");
+    await page.getByRole("group", { name: "Search a chest" }).getByRole("button", { name: chest.name }).click();
+    await expect.poll(() => commands(calls)).toHaveLength(1);
+    await expect(page.locator("#play-reload")).toBeEnabled();
+    await expect(page.locator("#play-result li")).toHaveCount(0);
+  });
+
   test("exit summary formats Japanese labels", async ({ page }) => {
     const advance: [string, string][] = [["advance", "すすむ"]];
     const summaryExit = receipt(4, {
@@ -405,11 +415,15 @@ test.describe("Party", () => {
 
   test("a stale lobby keeps the rejection with the refreshed room, and invitations list their candidates", async ({ page }) => {
     const candidates = { message: "招待する相手を選んでください。", candidates: [{ kind: "character", name: "たびびと", color: "#fff", icon: "", icon_url: "", aura_effect: 0 }] };
-    await enter(page, leader, lobby(leader, [leader, ally]), [ok("party_invite", candidates, lobby(leader, [leader, ally])), rejected("PARTY_NOT_MEMBER", lobby(leader, [leader]))]);
+    await enter(page, leader, lobby(leader, [leader, ally]), [ok("party_invite", candidates, lobby(leader, [leader, ally])), ok("party_invite", { text: "＠さそう>たびびと", private: true }, lobby(leader, [leader, ally])), rejected("PARTY_NOT_MEMBER", lobby(leader, [leader]))]);
     await openName(page, "Invite");
     await inForm(page, "Invite").click();
     await expect(page.locator("#play-result li")).toHaveText(["招待する相手を選んでください。", "たびびと"]);
     await expect(page.locator("#play-result li bdi")).toHaveText(["たびびと"]); // a player name stays isolated
+    await openName(page, "Invite");
+    await page.locator("#actions [name=recipient_name]").fill("たびびと");
+    await inForm(page, "Invite").click();
+    await expect(page.locator("#play-result li")).toHaveText(["Your invitation is written at Adventuring Parties. They can read it there now, or the next time they come."]);
     await openName(page, "Remove a member");
     await page.getByRole("group", { name: "Remove a member" }).getByRole("button", { name: "なかま" }).click();
     await expect(page.locator("#play-status")).not.toBeEmpty();

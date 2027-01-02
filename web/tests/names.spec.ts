@@ -115,6 +115,9 @@ test("a number out of range is refused in the page's language", async ({ page })
     await page.locator("#actions form [type=submit]").click();
     expect(await amount.evaluate((node: HTMLInputElement) => node.validationMessage)).toBe(message);
   }
+  await amount.fill("51"); // Firefox shows the new fault in the message that is still open
+  expect(await amount.evaluate((node: HTMLInputElement) => node.validationMessage)).toBe("Enter 50 or less.");
+  await amount.fill("");
   await amount.pressSequentially("1e"); // no number, though not empty
   await page.locator("#actions form [type=submit]").click();
   expect(await amount.evaluate((node: HTMLInputElement) => node.validationMessage)).toBe("Enter a whole number.");
@@ -262,6 +265,30 @@ test("a destination keeps the focus while the place around it is refreshed", asy
   await read;
   await expect(page.locator("#play-reload")).toBeEnabled();
   await expect(depot).toBeFocused();
+});
+
+test("a button that gets the focus back after a refusal does not take back what the player scrolled", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 420 });
+  const bank = at("bank", { deposit: 1, money: 0 }, []);
+  await play(page, bank, { [contextKey]: { status: 200, json: bank }, [actionKey]: { status: 422, json: { success: false, error: { code: "INVALID_REQUEST", message: "x" } } } });
+  await openName(page, "Go to");
+  let answer = (): void => undefined;
+  const asked = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/actions", async (route) => {
+    await asked;
+    await route.fallback();
+  });
+  const pressed = page.locator("#actions").getByRole("button", { name: "Depot" }).first();
+  await pressed.focus();
+  await page.keyboard.press("Enter");
+  await expect(pressed).toBeDisabled();
+  const panel = page.locator("#commands");
+  await panel.evaluate((node) => (node.scrollTop = node.scrollHeight));
+  const top = await panel.evaluate((node) => node.scrollTop);
+  await expect(pressed).not.toBeInViewport();
+  answer();
+  await expect(pressed).toBeFocused();
+  expect(await panel.evaluate((node) => node.scrollTop)).toBe(top);
 });
 
 test("switching tabs over speech or moving places does not hide later typed candidates", async ({ page }) => {
