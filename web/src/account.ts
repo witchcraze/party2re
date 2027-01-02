@@ -272,6 +272,7 @@ export function renderAccount(language: Language, presence: PresenceState): void
   restriction.hidden = door !== "login" || !restricted;
   if (presence.kind === "loaded") restriction.textContent = t(language, "login.restricted", { limit: presence.observation.login_limit });
   byId("register-form").hidden = door !== "register";
+  byId("game").classList.toggle("enrolling", door === "register");
   renderForms(language);
   renderFront();
   byId("retry").hidden = view.kind !== "stalled";

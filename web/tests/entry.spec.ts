@@ -277,7 +277,8 @@ test.describe("entry notice freshness", () => {
   });
 });
 
-for (const [width, height] of [[360, 800], [1280, 800]] as const) for (const locale of ["ja-JP", "en-US"]) {
+// 1366×650 is what a small laptop's browser leaves of its screen.
+for (const [width, height] of [[360, 800], [768, 1024], [1024, 768], [1366, 650], [1280, 800]] as const) for (const locale of ["ja-JP", "en-US"]) {
   test.describe(`${width}×${height} ${locale}`, () => {
     test.use({ locale, viewport: { width, height }, ...(locale === "ja-JP" && japanese) });
     test("the introduction, the login form and the way to register are in sight at once", async ({ page }) => {

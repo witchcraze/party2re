@@ -37,7 +37,7 @@
   "login.unknown": "Could not confirm the login result.",
   "field.name": "Player",
   "field.password": "Password",
-  "field.message": "Message",
+  "field.message": "Message (optional, everyone sees it)",
   "field.job": "Job",
   "field.gender": "Gender",
   "field.reveal": "Show password",

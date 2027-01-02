@@ -337,6 +337,42 @@ test("the top page opens on the square, where the one being registered already s
   await expect(front).toBeHidden();
 });
 
+for (const [width, height] of [[360, 640], [768, 1024], [1366, 650]] as const) {
+  test(`who is being registered is in sight while the job and the gender are chosen, ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await stubApi(page, signedIn);
+    await page.goto("/");
+    await page.getByRole("button", { name: "Register" }).click();
+    const look = page.locator("#front .art");
+    for (const field of [page.locator("#register-job"), page.locator("#register-form input[value=f]")]) {
+      await field.scrollIntoViewIfNeeded();
+      await expect(look).toBeInViewport({ ratio: 1 });
+      await expect(field).toBeInViewport({ ratio: 1 });
+    }
+    // Going back up by keyboard, no field hides behind the picture.
+    await page.locator("#register-form [type=submit]").focus();
+    for (let i = 0; i < 5; i++) {
+      await page.keyboard.press("Shift+Tab");
+      const covered = await page.evaluate(() => {
+        const field = document.activeElement!.getBoundingClientRect();
+        const top = document.elementFromPoint(field.left + field.width / 2, Math.max(field.top, 0) + 2);
+        return Boolean(top?.closest("#front"));
+      });
+      expect(covered).toBe(false);
+    }
+    await expect(page.locator("#register-username")).toBeFocused();
+  });
+}
+
+test("above an open keyboard the picture leaves the room to the form", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 400 });
+  await stubApi(page, signedIn);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Register" }).click();
+  await page.locator("#register-job").scrollIntoViewIfNeeded();
+  await expect(page.locator("#front")).not.toBeInViewport();
+});
+
 test("the top page keeps its layout without the images' list", async ({ page, context }) => {
   await stubApi(page, signedIn);
   await page.goto("/");

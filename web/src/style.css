@@ -81,6 +81,7 @@
     --tail: 0.5rem;
     --stage: 18dvh; /* enough of a place's background to know it */
     --front: 4.25rem; /* leaves the introduction and the whole login form in sight */
+    --front-beside: min(18rem, 40dvh);
     --crowd: 20rem; /* the players online, before their list scrolls */
     --page-width: 60rem;
     --play-width: 80rem;
@@ -1064,13 +1065,26 @@
   }
 
   @media (width >= 48rem) {
+    /* What the game is on the left, the way in on the right; a form as tall as a laptop's window starts at its top. */
     .door {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, var(--form-width));
+      grid-template: "front entry" "intro entry" 1fr "pages online" / minmax(0, 1fr) minmax(0, var(--form-width));
       column-gap: var(--s5);
     }
 
-    .door > :is(.directory, .whole) {
+    .door > .intro {
+      grid-area: intro;
+    }
+
+    .door > .entry {
+      grid-area: entry;
+    }
+
+    .door > .directory {
+      grid-area: pages;
+    }
+
+    .door > .whole {
       grid-column: 1 / -1;
     }
   }
@@ -1517,7 +1531,6 @@
 
   /* The top page opens on the square where play begins. */
   .front {
-    grid-column: 1 / -1;
     margin-inline: calc(-1 * var(--s4));
     justify-content: center;
     --stage: var(--front);
@@ -1530,13 +1543,53 @@
     --size: var(--medium);
   }
 
-  .entry h2 {
+  :is(.entry, .intro) h2 {
     margin-top: var(--s2);
   }
 
   /* So low a strip would else show the ground alone. */
   .front > .backdrop {
     object-position: 50% 55%;
+  }
+
+  /* Who is being registered stays in sight while their job is chosen, but not above an open keyboard. */
+  @media (height >= 32rem) {
+    .enrolling > .front {
+      position: sticky;
+      top: 0;
+      z-index: 4;
+    }
+
+    :root:has(.enrolling) {
+      scroll-padding-top: calc(var(--front) + var(--tap)); /* a field and its name stay clear of it */
+    }
+  }
+
+  @media (width >= 48rem) {
+    .door > .front {
+      --stage: var(--front-beside);
+      grid-area: front;
+      align-self: start;
+      margin-inline-end: 0;
+    }
+
+    .enrolling > .front {
+      grid-row: 1 / span 2;
+    }
+
+    :root:has(.enrolling) {
+      scroll-padding-top: 0;
+    }
+  }
+
+  @media (width >= 64rem) {
+    .door > .front .art {
+      --size: var(--near-four);
+    }
+
+    .door > .front .art:only-child {
+      --size: var(--near-one);
+    }
   }
 
   .standing {

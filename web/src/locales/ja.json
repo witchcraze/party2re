@@ -37,7 +37,7 @@
   "login.unknown": "ログインの結果を確認できませんでした。",
   "field.name": "プレイヤー",
   "field.password": "パスワード",
-  "field.message": "メッセージ",
+  "field.message": "メッセージ（任意・全員に見えます）",
   "field.job": "職業",
   "field.gender": "性別",
   "field.reveal": "パスワードを表示",
