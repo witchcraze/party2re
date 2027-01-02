@@ -1,11 +1,11 @@
 import { byId, element, fill, markCut } from "../dom";
 import { t } from "../i18n";
 import type { SceneView } from "../scenes";
-import { box, isGrave, pressRow, replaceable, rowButton, sentByRow, write } from "./box";
+import { box, isGrave, pressRow, replaceable, rowButton, sentByRow, unpressable, write } from "./box";
 import { basis, choices, control, destinations, drawnControl, eachValue, folded, goodsTable, keep, previousPage, underLabel } from "./controls";
 import { button } from "./fields";
 import { actionLabel, inputsOf, unlisted } from "./inputs";
-import { type Action, type Context, play, sending, sources, type Tab, unpressable } from "./state";
+import { type Action, type Context, play, sending, sources, type Tab } from "./state";
 
 /** Opens a command by its name, which is also written where one choice from the list completes it. */
 function pressTab(tab: Tab): void {

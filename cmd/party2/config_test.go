@@ -263,11 +263,15 @@ func TestConfigFromEnv(t *testing.T) {
 			{"PARTY2_EXILE_ACQUITTAL_SLEEP_SECONDS", 432000, func(c Config) int { return int(c.Exile.AcquittalSleep / time.Second) }},
 			{"PARTY2_EXILE_CANCEL_WAIT_SECONDS", 10800, func(c Config) int { return int(c.Exile.CancelWait / time.Second) }},
 		} {
+			zero := setting.def
+			if setting.name == "PARTY2_ACTION_WAIT_SECONDS" {
+				zero = 0 // the one period that can be turned off
+			}
 			for _, tc := range []struct {
 				envVal   string
 				expected int
 			}{
-				{"", setting.def}, {"abc", setting.def}, {"0", setting.def}, {"-1", setting.def},
+				{"", setting.def}, {"abc", setting.def}, {"0", zero}, {"-1", setting.def},
 				{"99999999999999999999", setting.def}, {"1", 1}, {" 999 ", 999},
 			} {
 				t.Run(setting.name+"="+tc.envVal, func(t *testing.T) {

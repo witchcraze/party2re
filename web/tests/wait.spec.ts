@@ -156,3 +156,53 @@ test("who asks for less motion sees the button change once, without filling", as
   await expect(run(page)).toHaveAttribute("aria-disabled", "true");
   expect(await run(page).evaluate((node) => { const { animationName, transform } = getComputedStyle(node, "::before"); return [animationName, transform]; })).toEqual(["none", "matrix(0, 0, 0, 1, 0, 0)"]);
 });
+
+// A server can be set to ask for no wait, so nothing but the browser tells a double click from two commands.
+test.describe("without a wait", () => {
+  const give = { ...offer("chapel_offer", "ささげる", { amount: { type: "integer", minimum: 1, default: 10 } }, ["amount"]), category: "facility" };
+  const chapel = town({ scene: { location_id: "eventplaza", kind: "facility", title: "イベント広場", data: {} }, available_actions: [give, enter, say] });
+  const done = (action: string) => ({ status: 200, json: { success: true, action, result: {}, context: chapel } });
+
+  test("a double click runs a command once, and the next one follows soon", async ({ page }) => {
+    const calls = await play(page, chapel, { [actionKey]: done("chapel_offer") });
+    const send = page.locator("#actions [type=submit]");
+    // The second press comes as soon as the first one's reply is drawn.
+    await page.evaluate(async () => {
+      const press = () => document.querySelector<HTMLButtonElement>("#actions [type=submit]")!.click();
+      press();
+      while (document.querySelector<HTMLButtonElement>("#play-reload")!.disabled) await new Promise(requestAnimationFrame);
+      press();
+    });
+    await expect(send).toBeEnabled();
+    expect(commands(calls)).toHaveLength(1);
+    await send.click();
+    await expect.poll(() => commands(calls).length).toBe(2);
+  });
+
+  test("the button comes back whatever the clock says, and also when the screen could not be read", async ({ page }) => {
+    await play(page, chapel, { [actionKey]: [done("chapel_offer"), { status: 200, json: { success: true, action: "chapel_offer", result: {} } }], [contextKey]: { status: 500, json: {} } });
+    const send = page.locator("#actions [type=submit]");
+    await page.evaluate(async () => {
+      document.querySelector<HTMLButtonElement>("#actions [type=submit]")!.click();
+      while (document.querySelector<HTMLButtonElement>("#play-reload")!.disabled) await new Promise(requestAnimationFrame);
+      const now = Date.now;
+      Date.now = () => now() - 1000; // as a timer that fires early, or a clock that is set back
+    });
+    await expect(send).toBeEnabled();
+    await send.click();
+    await expect(page.locator("#play-status")).not.toBeEmpty();
+    await expect(send).toBeEnabled();
+  });
+
+  test("moving and looking again need not pause", async ({ page }) => {
+    await play(page, chapel, { [actionKey]: done("scene_enter") });
+    await openName(page, "Go to");
+    const states = await page.evaluate(async () => {
+      const bank = () => [...document.querySelectorAll<HTMLButtonElement>("#actions button")].find((node) => node.textContent === "Bank")!;
+      bank().click();
+      while (document.querySelector<HTMLButtonElement>("#play-reload")!.disabled) await new Promise(requestAnimationFrame);
+      return bank().disabled;
+    });
+    expect(states).toBe(false);
+  });
+});

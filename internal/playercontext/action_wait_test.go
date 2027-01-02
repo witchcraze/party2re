@@ -172,14 +172,6 @@ func TestQueryReadsAndClaimsActionWait(t *testing.T) {
 	ctx := context.Background()
 	timers := &waitTimers{remaining: map[string]time.Duration{timer.CategoryActionWait: 3 * time.Second}}
 
-	disabled := newTestService(waitChars{}, timers, inTown(), WithActionWait(timers, 0))
-	if r, err := disabled.Query(ctx, "c", "p"); err != nil || r.Snapshot.ActionWait != 0 {
-		t.Fatalf("disabled wait must not be read: %v %v", r.Snapshot.ActionWait, err)
-	}
-	if claim, ok, err := disabled.ClaimActionWait(ctx, "c", 0); err != nil || !ok || claim.Release(ctx) != nil || len(timers.claims) != 0 {
-		t.Fatalf("disabled wait must not be written: %v %v %v", ok, err, timers.claims)
-	}
-
 	enabled := newTestService(waitChars{}, timers, WithNavigation(&navigationStore{}, SceneDefinition{ID: LocationTown, Actions: []string{"home_notice_ack", "place_say"}}), WithActionWait(timers, DefaultActionWait))
 	r, err := enabled.Query(ctx, "c", "p")
 	if err != nil || r.Snapshot.ActionWait != 3*time.Second || !slices.Equal(r.AvailableActions, []string{"scene_enter", "home_notice_ack", "place_say", "player_inspect", "rescue_request", "presence_enter", "presence_refresh"}) {
@@ -199,14 +191,9 @@ func TestQueryReadsAndClaimsActionWait(t *testing.T) {
 		t.Fatalf("a pace replaces the default: %v %v %v", ok, err, timers.claims)
 	}
 	until := time.Date(2026, 11, 16, 12, 0, 0, 0, time.UTC)
-	imposer := NewActionWaitImposer(timers, DefaultActionWait)
+	imposer := NewActionWaitImposer(timers)
 	if err := imposer.ImposeActionWaitUntil(ctx, "k", until); err != nil || timers.claims[2] != "impose:action_wait:k:2026-11-16T12:00:00Z" {
 		t.Fatalf("impose: %v %v", err, timers.claims)
-	}
-	for _, disabledImposer := range []ActionWaitImposer{{}, NewActionWaitImposer(timers, 0)} {
-		if err := disabledImposer.ImposeActionWaitUntil(ctx, "k", until); err != nil || len(timers.claims) != 3 {
-			t.Fatalf("disabled wait must not be imposed: %v %v", err, timers.claims)
-		}
 	}
 	timers.err = errors.New("down")
 	if _, err := enabled.Query(ctx, "c", "p"); err == nil {
@@ -217,6 +204,46 @@ func TestQueryReadsAndClaimsActionWait(t *testing.T) {
 	}
 	if err := imposer.ImposeActionWaitUntil(ctx, "k", until); err == nil {
 		t.Fatal("an impose failure must be reported to the caller")
+	}
+}
+
+// A server without a wait after commands still paces a casino room and keeps a
+// kicked member waiting: both are rules of play, not the pause between commands.
+func TestNoActionWaitKeepsTheRoomsPaceAndTheKick(t *testing.T) {
+	ctx := context.Background()
+	timers := timertest.NewMemoryService()
+	s := newTestService(waitChars{}, timers, inTown(), WithActionWait(timers, 0))
+	admit := func(charID, action string, activities ...Activity) error {
+		t.Helper()
+		r, err := s.Query(ctx, charID, "p")
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Snapshot.Activities, r.AvailableActions = activities, []string{action}
+		_, err = s.AdmitCommand(ctx, CommandAdmissionRequest{Action: action, Current: r})
+		return err
+	}
+	waits := func(err error) bool {
+		var refused *AdmissionError
+		return errors.As(err, &refused) && refused.Reason == AdmissionActionWait
+	}
+	for range 2 {
+		if err := admit("town", "npc_talk"); err != nil {
+			t.Fatalf("a command in town follows at once: %v", err)
+		}
+	}
+	table := Activity{Kind: "casino", Actions: []string{"casino_room_action"}, Pace: 10 * time.Second}
+	if err := admit("table", "casino_room_action", table); err != nil {
+		t.Fatalf("the first move: %v", err)
+	}
+	if err := admit("table", "casino_room_action", table); !waits(err) {
+		t.Fatalf("a move within the room's pace: %v", err)
+	}
+	if err := NewActionWaitImposer(timers).ImposeActionWaitUntil(ctx, "kicked", time.Now().Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if err := admit("kicked", "npc_talk"); !waits(err) {
+		t.Fatalf("a command after a kick: %v", err)
 	}
 }
 

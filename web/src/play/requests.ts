@@ -112,6 +112,11 @@ export async function execute(action: string, params: Record<string, unknown>, t
   }
   play.outcome = result.ok && !issue ? ({ action: result.data.action || action, result: result.data.result } as Outcome) : undefined;
   if (result.ok) {
+    clearTimeout(play.settling);
+    play.settling = setTimeout(() => {
+      play.settling = undefined;
+      play.render();
+    }, 300);
     play.offered = undefined; // the command took effect, so its form starts over
     if (text !== undefined) {
       play.lastSent = text;

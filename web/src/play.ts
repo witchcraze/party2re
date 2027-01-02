@@ -3,14 +3,14 @@ import { byId, element } from "./dom";
 import { type EnglishKey, type Language, type MessageKey, t, translate } from "./i18n";
 import { look, setBackdrop, wear } from "./images";
 import { initLog, renderLog, resetLog } from "./log";
-import { box, firstChoice, leaving, mayEnter, pressWho, reading, renderBox, submitBox, write } from "./play/box";
+import { box, firstChoice, leaving, mayEnter, pressWho, reading, renderBox, submitBox, unpressable, write } from "./play/box";
 import { readPage } from "./play/controls";
 import type { Property } from "./play/inputs";
 import { arrive, fighters, showChanges } from "./play/motion";
 import { drawNames, mayLeave, openMenu, show } from "./play/names";
 import { readCommands, rebind } from "./play/offers";
 import { accept, execute, refresh } from "./play/requests";
-import { type Action, type Context, forms, left, offerOf, play, resting, type Schemas, unpressable, waitOf } from "./play/state";
+import { type Action, type Context, forms, left, offerOf, play, resting, type Schemas, waitOf } from "./play/state";
 import { figure, playerText } from "./presence";
 import { viewOf } from "./scenes";
 import { offeredActionOf, type Outcome, resultLines } from "./scenes/run";
@@ -73,6 +73,8 @@ export function closePlay(): void {
   play.epoch++;
   clearTimeout(play.poll);
   clearTimeout(play.lift);
+  clearTimeout(play.settling);
+  play.settling = undefined;
   clearInterval(tick);
   wear(undefined); // the top page is drawn by the hour again
   play.characterId = play.context = drawn = play.offered = play.outcome = undefined;

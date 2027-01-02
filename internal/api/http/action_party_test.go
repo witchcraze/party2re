@@ -236,7 +236,7 @@ func TestPartyKickSetsActionWaitAndQuestPlaceLog(t *testing.T) {
 	placeLog := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
 	partySvc, err := party.NewService(repo, f, partyTestStageCatalog{}, adventure.CalculateExitFatigue,
 		partytest.WithStubs(f),
-		party.WithKickLog(kicksTo(placeLog, f)), party.WithActionWait(playercontext.NewActionWaitImposer(waits, playercontext.DefaultActionWait)), party.WithTransactionProvider(txtest.Passthrough{}))
+		party.WithKickLog(kicksTo(placeLog, f)), party.WithActionWait(playercontext.NewActionWaitImposer(waits)), party.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -863,7 +863,7 @@ func TestPartyCreateAndJoinBusyActorVsHandedOffLobby(t *testing.T) {
 	repo := newMemoryPartyRepo()
 	partySvc, err := party.NewService(repo, f, partyTestStageCatalog{}, adventure.CalculateExitFatigue,
 		partytest.WithStubs(f),
-		party.WithActionWait(playercontext.NewActionWaitImposer(waits, playercontext.DefaultActionWait)),
+		party.WithActionWait(playercontext.NewActionWaitImposer(waits)),
 		party.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)

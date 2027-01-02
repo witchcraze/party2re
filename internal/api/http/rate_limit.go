@@ -24,7 +24,8 @@ type RateLimitConfig struct {
 
 // DefaultRateLimitConfig returns the limits every server uses. The general one
 // leaves room for the browser's two requests per action, the command and the read
-// when its wait ends, at the shortest wait that can be configured, one second.
+// when its wait ends, at a wait of one second. Without a wait no read follows, and
+// this limit alone paces a player.
 func DefaultRateLimitConfig() RateLimitConfig {
 	return RateLimitConfig{
 		PublicLimit:   10,

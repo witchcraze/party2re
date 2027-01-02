@@ -264,7 +264,7 @@ func TestPvPKickGateway(t *testing.T) {
 		waits:          make(map[string]time.Time),
 	}
 	rooms := pvptest.NewMemoryRoomRepository()
-	svc, err := pvp.NewService(rooms, store, pvptest.WithStubs(), pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithActionWait(playercontext.NewActionWaitImposer(store, 4*time.Second)), pvp.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := pvp.NewService(rooms, store, pvptest.WithStubs(), pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithActionWait(playercontext.NewActionWaitImposer(store)), pvp.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -428,7 +428,7 @@ func TestPvPKickPlaceLog(t *testing.T) {
 	}
 	rooms := pvptest.NewMemoryRoomRepository()
 	placeLog := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
-	svc, err := pvp.NewService(rooms, store, pvptest.WithStubs(), pvp.WithKickLog(kicksTo(placeLog, store)), pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithActionWait(playercontext.NewActionWaitImposer(store, playercontext.DefaultActionWait)), pvp.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := pvp.NewService(rooms, store, pvptest.WithStubs(), pvp.WithKickLog(kicksTo(placeLog, store)), pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithActionWait(playercontext.NewActionWaitImposer(store)), pvp.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -843,7 +843,7 @@ func TestPvPKickRecoveryPlaceLog(t *testing.T) {
 			}
 			rooms := pvptest.NewMemoryRoomRepository()
 			placeLog := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
-			svc, err := pvp.NewService(rooms, store, pvptest.WithStubs(), pvp.WithKickLog(kicksTo(placeLog, store)), pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithActionWait(playercontext.NewActionWaitImposer(store, playercontext.DefaultActionWait)), pvp.WithTransactionProvider(txtest.Passthrough{}))
+			svc, err := pvp.NewService(rooms, store, pvptest.WithStubs(), pvp.WithKickLog(kicksTo(placeLog, store)), pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithActionWait(playercontext.NewActionWaitImposer(store)), pvp.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}

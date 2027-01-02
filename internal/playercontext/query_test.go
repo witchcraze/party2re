@@ -37,10 +37,13 @@ func (r *queryReaders) FindByID(ctx context.Context, id string) (character.Chara
 }
 
 func (r *queryReaders) GetRemainingLock(ctx context.Context, category, id string) (time.Duration, error) {
-	if category != timer.CategorySleep {
-		return 0, errors.New("wrong remaining timer category")
+	switch category {
+	case timer.CategorySleep:
+		return r.remaining, r.read(ctx, id, "sleep")
+	case timer.CategoryActionWait:
+		return 0, ctx.Err()
 	}
-	return r.remaining, r.read(ctx, id, "sleep")
+	return 0, errors.New("wrong remaining timer category")
 }
 
 func TestQuery_ReadStateAndAvailability(t *testing.T) {

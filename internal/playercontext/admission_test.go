@@ -440,7 +440,7 @@ func TestAdmitCommandTokenOwnershipAndConcurrentClaims(t *testing.T) {
 				t.Fatalf("first admit: %v", err)
 			}
 			// Simulate lock replacement (e.g., kick imposing a wait or expiry + another command's claim).
-			imposer := NewActionWaitImposer(timers, time.Minute)
+			imposer := NewActionWaitImposer(timers)
 			if err := imposer.ImposeActionWaitUntil(ctx, charID, time.Now().Add(2*time.Minute)); err != nil {
 				t.Fatalf("impose: %v", err)
 			}
