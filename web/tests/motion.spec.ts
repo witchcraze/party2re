@@ -67,6 +67,7 @@ test("only those whose HP changed move, once, and a hidden HP gives no number", 
   await expect(page.locator("#members")).not.toContainText("12"); // nothing is read out beyond the HP itself
   await speakIn(page, "日本語"); // draws everyone again
   await expect(marks).toHaveCount(0);
+  await settled(page);
   expect(await refresh(page)).toMatchObject(nothing);
 });
 
@@ -74,7 +75,7 @@ test("the marks go by themselves, so that nothing plays again when the place com
   await play(page, battle([actor("char-1", 50), foe("foe", 50)]), then(battle([actor("char-1", 40), foe("foe", 30)])));
   expect((await refresh(page)).hurt).toHaveLength(2);
   await expect(page.locator("#stage :is(.hurt, .moving, [data-change])")).toHaveCount(0);
-  expect(await page.locator("#stage").evaluate((stage) => stage.getAnimations({ subtree: true }).length)).toBe(0);
+  await settled(page);
 });
 
 test("a fallen foe fades in its place, and the next one can be aimed at meanwhile", async ({ page }) => {
