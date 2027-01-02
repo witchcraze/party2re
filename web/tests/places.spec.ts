@@ -151,11 +151,53 @@ test.describe("Guilds, contest and stores", () => {
     const there = scene("facility", "guild", room, assign);
     const calls = await play(page, there, { [actionKey]: ok("guild_assign", there) });
     await expect(page.locator("#scene-details p")).toHaveText(["70 points", "今夜<b>集合</b>"]);
-    await expect(page.locator("#actions p")).toContainText("追放");
+    await expect(page.locator("#actions p")).toHaveText(["Applied to join: しんじん", /追放/]);
     await expect(page.locator("#actions option")).toHaveText(["しんじん 参加申請中"]);
     await page.getByLabel("Role").fill("見習い");
     await page.locator("#actions form button").click();
     await expect.poll(() => commands(calls)).toEqual([{ action: "guild_assign", params: { member_id: "char-2", title: "見習い" } }]);
+  });
+
+  test("an application is told and opens the way to answer it, but never takes a form from under the master's hands", async ({ page }) => {
+    const callout = offer("guild_callout", "よびかける", { text: id }, ["text"]);
+    const quiet = scene("facility", "guild", { ...room, assignable: [{ ...applicant, pending: false, title: "隊長" }] }, callout, assign);
+    const asked = scene("facility", "guild", room, callout, assign);
+    await play(page, quiet, { [contextKey]: [quiet, asked, quiet, asked].map((json) => ({ status: 200, json })) });
+    const pressed = page.locator("#names [aria-pressed=true]");
+    const reload = async () => {
+      const read = page.waitForResponse((r) => r.url().endsWith("/context"));
+      await page.locator("#play-reload").dispatchEvent("click"); // as an automatic refresh, without moving the focus
+      await read;
+      await expect(page.locator("#play-reload")).toBeEnabled();
+    };
+    const call = (await page.locator("#names button").first().textContent())!;
+    await expect(pressed).toHaveText(call);
+    await expect(page.locator("#actions .notice")).toHaveCount(0);
+    await page.locator("#actions [name=text]").fill("あつまれ");
+    await reload();
+    await reload(); // somebody applies while the master writes
+    await expect(page.locator("#actions .notice")).toHaveText("Applied to join: しんじん");
+    await expect(pressed).toHaveText(call);
+    await expect(page.locator("#actions [name=text]")).toHaveValue("あつまれ");
+    await reload();
+    await page.locator("#say-text").focus();
+    await reload();
+    await expect(page.locator("#actions [name=member_id]")).toBeVisible();
+    await expect(pressed).not.toHaveText(call);
+  });
+
+  test("letters not read yet are told at home, and one press leads to them", async ({ page }) => {
+    const enter = offer("scene_enter", "いどう", { destination: { type: "string", enum: ["home_inbox", "bank"] } }, ["destination"]);
+    const write = offer("home_letter_send", "てがみ", { recipient_name: id, content: id }, ["recipient_name", "content"]);
+    const home = (unread_letter_count: number) => scene("facility", "home", { view: { private: { items: [], notices: [], phrases: [], unread_letter_count } } } as never, enter, write);
+    const calls = await play(page, home(2), { [contextKey]: { status: 200, json: home(0) }, [actionKey]: ok("scene_enter", home(0)) });
+    const told = page.getByRole("button", { name: "Unread letters: 2" });
+    await expect(told).toBeInViewport();
+    expect((await told.boundingBox())!.y + (await told.boundingBox())!.height).toBeLessThanOrEqual((await page.locator("#actions form").first().boundingBox())!.y); // on a line of its own, above the form
+    await expect(page.locator("#actions [name=recipient_name]")).toBeVisible();
+    await told.click();
+    await expect.poll(() => commands(calls)).toEqual([{ action: "scene_enter", params: { destination: "home_inbox" } }]);
+    await expect(page.getByRole("button", { name: /Unread letters/ })).toHaveCount(0); // once they are read
   });
 
   test("a member sees the roster without the master's controls, and the association names the guild", async ({ page }) => {

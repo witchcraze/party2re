@@ -849,6 +849,8 @@
   "fact.guilds": "Guilds",
   "fact.roster": "Members",
   "fact.points": "{points} points",
+  "fact.unreadLetters": "Unread letters: {count}",
+  "fact.applicants": "Applied to join: {name}",
   "fact.pending": "Applied to join",
   "fact.assign": "Any role admits a member who applied to join. The role 追放 refuses an applicant or expels a member.",
   "fact.contest": "Photo contest no. {round}, voting until {at}",

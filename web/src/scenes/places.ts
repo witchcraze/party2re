@@ -44,8 +44,14 @@ export const guildAssociation: SceneView<SceneAt<"facility" | "subject", "join_g
 };
 
 export const guildRoom: SceneView<SceneAt<"facility", "guild">> = {
+  now: ({ data }) => (data.assignable.some((m) => m.pending) ? "guild_assign" : undefined),
   // The original explains above its list that a title admits an applicant and one certain word expels (guild.cgi ataeru).
-  controls: ({ data }, { language }) => (data.assignable.length ? facts(t(language, "fact.assign")) : []),
+  controls({ data: { assignable } }, { language }) {
+    const pending = assignable.filter((m) => m.pending).map((m) => m.name);
+    const told = line(...phraseWith(t(language, "fact.applicants"), pending.join(" / ")));
+    told.className = "notice";
+    return [...(pending.length ? [told] : []), ...(assignable.length ? facts(t(language, "fact.assign")) : [])];
+  },
   details: ({ data }, language) => guild(data.view, language),
 };
 

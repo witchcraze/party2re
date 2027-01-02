@@ -118,6 +118,8 @@ export const run: SceneView<SceneAt<"activity", "adventure">> = {
   first: ["run_operation", "run_chest"],
   // What everyone can always do keeps its place; the skills after it come and go with the MP.
   each: { run_operation: ["attack", "defend", "tension", "tool"] },
+  // With chests and no foe there is nothing to fight; the search is offered while it can open one.
+  now: ({ data: { run } }) => (run?.boxes.length && !run.actors.some((a) => a.enemy) ? "run_chest" : undefined),
   roster: ({ data }, language) => roster(data.run, language),
   sides: ({ data }) => ([["play.foes", true], ["play.allies", false]] as const).map(([label, enemy]) => [label, (data.run?.actors ?? []).filter((a) => a.enemy === enemy).map((a) => a.id)]),
   status: ({ data }, language, character) => (data.run ? header(data.run, language, { character, vitality: data.run.self_vitality }) : []),

@@ -58,7 +58,14 @@ export const mayLeave = ({ kind, location_id }: Context["scene"]) => location_id
 /** Draws the command names, the place's own first, with what each one opens. A command this client does not know is the place's own. */
 export function drawNames(scene: Context["scene"], view: SceneView, actions: Action[], extra: Action | undefined): void {
   const bound = new Map<string, HTMLElement>(); // the lists that the scene draws itself
-  const rows = view.controls?.(scene, { language: play.language, choices: (id, entries) => choices(bound, id, entries) }) ?? [];
+  const way = (destination: string, text: string) => {
+    const enter = actions.find((a) => a.action === "scene_enter");
+    if (!enter) return undefined;
+    const told = Object.assign(element("p"), { className: "notice" });
+    told.append(rowButton(enter, { destination }, text));
+    return told;
+  };
+  const rows = view.controls?.(scene, { language: play.language, choices: (id, entries) => choices(bound, id, entries), way }) ?? [];
   const tired = scene.support.actions.find((a) => a.blocked_by)?.blocked_by;
   play.facts = tired ? [element("p", t(play.language, `play.rest.${tired}`))] : [];
   play.facts.push(...rows.filter((node) => node !== undefined && ![...bound.values()].includes(node)) as HTMLElement[]);
@@ -79,7 +86,8 @@ export function drawNames(scene: Context["scene"], view: SceneView, actions: Act
 
   const hidden = ["place_say", "presence_enter", "presence_refresh", "scene_page", ...(goods ? [goods.many] : [])];
   const isMove = ({ action }: Action) => moves.includes(action) && !bound.has(action); // a district's houses are its own
-  const first = (action: Action) => (view.first?.includes(action.action) ? view.first.indexOf(action.action) : (view.first?.length ?? 0));
+  const now = view.now?.(scene);
+  const first = (action: Action) => (action.action === now ? -1 : view.first?.includes(action.action) ? view.first.indexOf(action.action) : (view.first?.length ?? 0));
   const own = actions
     .filter((a) => a === extra || !(hidden.includes(a.action) || isMove(a) || isAside(a)))
     .sort((a, b) => first(a) - first(b))

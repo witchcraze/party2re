@@ -661,6 +661,8 @@
   "fact.guilds": "ギルド一覧",
   "fact.roster": "メンバー",
   "fact.points": "{points}Point",
+  "fact.unreadLetters": "未読の手紙：{count}通",
+  "fact.applicants": "参加申請：{name}",
   "fact.pending": "参加申請中",
   "fact.assign": "「参加申請中」の人には役職名を入力して加入を認めます。「追放」と入力すると、申請者なら申請を断り、所属中の人ならギルドから追放します。",
   "fact.contest": "第{round}回フォトコンテスト【投票は{at}まで】",
