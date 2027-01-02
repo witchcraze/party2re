@@ -611,6 +611,7 @@
   "param.guild_id": "Guild",
   "param.house_style": "House style",
   "param.instance_id": "Monster",
+  "param.home_item_use.instance_id": "Item",
   "param.interior_id": "Interior",
   "param.item_definition_id": "Item",
   "param.item_ids": "Items",

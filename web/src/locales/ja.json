@@ -443,6 +443,7 @@
   "param.guild_id": "ギルド",
   "param.house_style": "家の形",
   "param.instance_id": "モンスター",
+  "param.home_item_use.instance_id": "アイテム",
   "param.interior_id": "インテリア",
   "param.item_definition_id": "アイテム",
   "param.item_ids": "アイテム",

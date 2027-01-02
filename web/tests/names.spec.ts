@@ -115,6 +115,9 @@ test("a number out of range is refused in the page's language", async ({ page })
     await page.locator("#actions form [type=submit]").click();
     expect(await amount.evaluate((node: HTMLInputElement) => node.validationMessage)).toBe(message);
   }
+  await amount.fill("51"); // Firefox shows the new fault in the message that is still open
+  expect(await amount.evaluate((node: HTMLInputElement) => node.validationMessage)).toBe("Enter 50 or less.");
+  await amount.fill("");
   await amount.pressSequentially("1e"); // no number, though not empty
   await page.locator("#actions form [type=submit]").click();
   expect(await amount.evaluate((node: HTMLInputElement) => node.validationMessage)).toBe("Enter a whole number.");

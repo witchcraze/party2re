@@ -26,7 +26,7 @@ function runReceipt(r: Schemas["RunReceipt"] | null, language: Language): Line[]
   if (!r) return [];
   const lines: Line[] = [];
   if (r.blocked_by_status) lines.push(t(language, "play.blocked", { status: translate(language, `status.${r.blocked_by_status}`, r.blocked_by_status) }));
-  if (r.box) lines.push(t(language, `play.box.${r.box.delivered_to ?? "seen"}` as MessageKey, { box: r.box.name, item: r.box.item_name ?? "" }));
+  if (r.box?.item_name) lines.push(t(language, `play.box.${r.box.delivered_to ?? "seen"}` as MessageKey, { box: r.box.name, item: r.box.item_name })); // the log tells of an empty one
   for (const tame of r.monster_tames ?? []) lines.push(tame.message);
   if (r.disposition === "exit") {
     lines.push(t(language, "play.escaped"));

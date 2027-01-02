@@ -72,6 +72,33 @@ test("an older line being read stays in place, and new lines are announced by a 
   await expect(view).toBeFocused();
 });
 
+test("a keyboard or a turned phone never leaves the newest line, and a reader who scrolled back stays", async ({ page }) => {
+  await play(page, place(20), { [contextKey]: [observed(place(21, 2)), observed(place(22, 3))] });
+  const view = page.locator("#log-view");
+  const left = () => view.evaluate((node) => Math.abs(Math.round(node.scrollHeight - node.scrollTop - node.clientHeight)));
+  const settle = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))); // a scroll is reported a frame late
+  const turn = async () => {
+    for (const [width, height] of [[360, 420], [360, 800], [800, 360], [360, 800]] as const) {
+      await page.setViewportSize({ width, height });
+      await settle();
+    }
+  };
+  for (let i = 0; i < 6; i++) {
+    await turn();
+    await expect.poll(left, `turn ${i}`).toBe(0);
+  }
+  await refresh(page);
+  await expect(page.locator("#place-log li").last()).toContainText("line 21");
+  await expect(page.locator("#place-log li").last()).toBeInViewport();
+  await expect(page.locator("#log-new")).toBeHidden();
+  await view.evaluate((node) => (node.scrollTop = 0));
+  await settle();
+  await turn();
+  await refresh(page);
+  await expect(page.locator("#log-new")).toBeVisible();
+  expect(await left()).toBeGreaterThan(100);
+});
+
 test("one's own words are followed, and words that failed stay in the box", async ({ page }) => {
   const calls = await play(page, place(30), {
     [actionKey]: ["abort", { status: 200, json: { success: true, action: "place_say", result: {}, context: place(31, 2, { name: "ゆうしゃ", text: "やあ" }) } }],
