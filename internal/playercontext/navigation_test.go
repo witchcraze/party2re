@@ -30,7 +30,7 @@ func TestConstructorsRequireDependencies(t *testing.T) {
 		"disabled wait's writer": func() { newTestService(r, r, inTown(), WithActionWait(nil, 0)) },
 		"sleep status":           func() { newTestService(r, r, inTown(), WithSleepStatus(nil)) },
 		"place departure":        func() { newTestService(r, r, inTown(), WithPlaceDeparture(nil)) },
-		"imposer's writer":       func() { NewActionWaitImposer(nil, DefaultActionWait) },
+		"imposer's writer":       func() { NewActionWaitImposer(nil) },
 		"god scene without forfeit": func() {
 			newTestService(r, r, WithNavigation(&navigationStore{}, SceneDefinition{ID: LocationTown}, SceneDefinition{ID: "god", Parent: LocationTown}))
 		},

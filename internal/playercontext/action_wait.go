@@ -29,8 +29,8 @@ func (ActionWaitGate) Allows(action ActionDefinition, snapshot *Snapshot) bool {
 	return snapshot.ActionWait <= 0 || action.WaitExempt == WaitRecovery || action.WaitExempt == WaitSpeech || action.WaitExempt == WaitReload
 }
 
-// WithActionWait configures the legacy action wait. A non-positive duration
-// disables it.
+// WithActionWait configures the legacy action wait. With a non-positive duration
+// a command starts none; a room's pace and a kick still hold the character.
 func WithActionWait(writer ActionWaitWriter, duration time.Duration) func(*Service) {
 	return func(s *Service) { s.waitWriter, s.waitDuration = writer, duration }
 }
@@ -62,15 +62,15 @@ type ActionWaitClaim struct {
 // ClaimActionWait atomically starts the wait before a wait-starting command
 // runs, so concurrent commands cannot all pass the read-only check. Like legacy
 // `$m{wt} = $time + $act_time`, the wait is measured from the request start.
-// ok is false while another wait is held; a disabled wait always succeeds.
+// ok is false while another wait is held; a command without a wait always succeeds.
 // A positive pace replaces the default duration.
 func (s *Service) ClaimActionWait(ctx context.Context, charID string, pace time.Duration) (claim ActionWaitClaim, ok bool, err error) {
-	if s.waitDuration <= 0 {
-		return ActionWaitClaim{}, true, nil
-	}
 	duration := s.waitDuration
 	if pace > 0 {
 		duration = pace
+	}
+	if duration <= 0 {
+		return ActionWaitClaim{}, true, nil
 	}
 	token := id.New()
 	ok, err = s.waitWriter.TryLockWithToken(ctx, timer.CategoryActionWait, charID, token, duration)
@@ -95,28 +95,21 @@ func (c ActionWaitClaim) Release(ctx context.Context) error {
 }
 
 // ActionWaitImposer extends a character's action wait until an absolute
-// deadline when action waits are enabled; the zero value imposes nothing.
-type ActionWaitImposer struct {
-	writer  ActionWaitWriter
-	enabled bool
-}
+// deadline, also where commands themselves start no wait.
+type ActionWaitImposer struct{ writer ActionWaitWriter }
 
-// NewActionWaitImposer returns an imposer enabled only when duration is
-// positive; it panics without a writer.
-func NewActionWaitImposer(writer ActionWaitWriter, duration time.Duration) ActionWaitImposer {
+// NewActionWaitImposer panics without a writer.
+func NewActionWaitImposer(writer ActionWaitWriter) ActionWaitImposer {
 	if writer == nil {
 		panic("playercontext: action wait writer is required")
 	}
-	return ActionWaitImposer{writer: writer, enabled: duration > 0}
+	return ActionWaitImposer{writer: writer}
 }
 
 // ImposeActionWaitUntil extends charID's wait at least until the given deadline
 // and supersedes any in-flight claim token, preserving any longer active wait
-// and avoiding reviving expired deadlines; a disabled wait imposes nothing.
+// and avoiding reviving expired deadlines.
 func (w ActionWaitImposer) ImposeActionWaitUntil(ctx context.Context, charID string, until time.Time) error {
-	if !w.enabled {
-		return nil
-	}
 	if err := w.writer.ImposeLockUntil(ctx, timer.CategoryActionWait, charID, until); err != nil {
 		return fmt.Errorf("impose action wait: %w", err)
 	}

@@ -59,7 +59,7 @@ type Config struct {
 	PlaceLog placelog.Config
 	// PlaceMemberTTL is the legacy $limit_member_time.
 	PlaceMemberTTL time.Duration
-	// ActionWait is the legacy $act_time applied after successful commands.
+	// ActionWait is the legacy $act_time applied after successful commands; zero lets the next one follow at once.
 	ActionWait time.Duration
 	// KickWait is the action wait a kick imposes.
 	KickWait time.Duration
@@ -170,7 +170,7 @@ func ConfigFromEnv() (Config, error) {
 			AcquittalSleep: resolvePeriod("PARTY2_EXILE_ACQUITTAL_SLEEP_SECONDS", os.Getenv("PARTY2_EXILE_ACQUITTAL_SLEEP_SECONDS"), exile.DefaultWaits().AcquittalSleep, time.Second),
 			CancelWait:     resolvePeriod("PARTY2_EXILE_CANCEL_WAIT_SECONDS", os.Getenv("PARTY2_EXILE_CANCEL_WAIT_SECONDS"), exile.DefaultWaits().CancelWait, time.Second),
 		},
-		ActionWait: resolvePeriod("PARTY2_ACTION_WAIT_SECONDS", os.Getenv("PARTY2_ACTION_WAIT_SECONDS"), playercontext.DefaultActionWait, time.Second),
+		ActionWait: resolveActionWait(os.Getenv("PARTY2_ACTION_WAIT_SECONDS")),
 		KickWait:   resolvePeriod("PARTY2_KICK_WAIT_SECONDS", os.Getenv("PARTY2_KICK_WAIT_SECONDS"), timer.DefaultKickWait, time.Second),
 		RoomIdle: timer.RoomIdle{
 			Timeout: resolvePeriod("PARTY2_ROOM_IDLE_SECONDS", os.Getenv("PARTY2_ROOM_IDLE_SECONDS"), timer.DefaultIdleTimeout, time.Second),
@@ -303,6 +303,14 @@ func resolvePeriod(name, raw string, def, unit time.Duration) time.Duration {
 		return def
 	}
 	return time.Duration(n) * unit
+}
+
+// resolveActionWait is resolvePeriod, except that 0 turns the wait off.
+func resolveActionWait(raw string) time.Duration {
+	if strings.TrimSpace(raw) == "0" {
+		return 0
+	}
+	return resolvePeriod("PARTY2_ACTION_WAIT_SECONDS", raw, playercontext.DefaultActionWait, time.Second)
 }
 
 // resolveSpeeds reads the seconds of the three speed options in order. It returns

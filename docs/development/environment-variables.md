@@ -40,7 +40,7 @@ Unless a row states otherwise, a limit, wait or period is a positive integer and
 | `PARTY2_HOME_LETTER_WAIT_SECONDS` | Seconds before a sender can follow their own latest letter in the same inbox (default `30`). | `5` |
 | `PARTY2_HOME_SLEEP_BASE_SECONDS` | Base sleep duration in seconds before population scaling (default `300`). Unset or empty uses `300`; any other value must be a positive integer whose triple fits a Go duration, otherwise startup fails. | `120` |
 | `PARTY2_RESCUE_SLEEP_SECONDS` | Seconds of sleep a rescue adds (default `600`), independent of the Home sleep base. Unset or empty uses `600`; any other value must be a positive integer up to `2147483647`, otherwise startup fails. | `60` |
-| `PARTY2_ACTION_WAIT_SECONDS` | Seconds every Gateway command except rescue, wake, speech and `presence_refresh` is blocked after a successful command (default `4`). | `2` |
+| `PARTY2_ACTION_WAIT_SECONDS` | Seconds every Gateway command except rescue, wake, speech and `presence_refresh` is blocked after a successful command (default `4`). `0` lets the next command follow at once; the pace of battles and casino rooms and the wait after a kick stay. | `2` |
 | `PARTY2_KICK_WAIT_SECONDS` | Action wait in seconds a kick (`きっく`) imposes on the removed member in every room and run (default `60`). | `10` |
 | `PARTY2_ROOM_IDLE_SECONDS` | Seconds without activity after which a casino room, waiting quest room or run is cleaned up (default `1800`). An open room may keep its old limit until its next activity. | `120` |
 | `PARTY2_ROOM_IDLE_SLEEP_SECONDS` | Seconds its members then sleep, counted from each member's last save (default `3600`). A value below the idle time leaves an inactive member no sleep. | `600` |

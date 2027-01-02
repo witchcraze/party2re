@@ -64,7 +64,7 @@ func wireApp(
 	soc.placeLog = placelog.New(valkeyClient, cfg.PlaceLog)
 	soc.kickLog = placelog.KickLog{Log: soc.placeLog, Speakers: core.charRepo, Rows: http.KickRows}
 	soc.placeMembers = placelog.NewMembers(valkeyClient, cfg.PlaceMemberTTL)
-	soc.actionWait = playercontext.NewActionWaitImposer(soc.timer, cfg.ActionWait)
+	soc.actionWait = playercontext.NewActionWaitImposer(soc.timer)
 	soc.kickWait = cfg.KickWait
 	soc.roomIdle = cfg.RoomIdle
 	soc.battleSpeeds, soc.casinoSpeeds = cfg.BattleSpeeds, cfg.CasinoSpeeds

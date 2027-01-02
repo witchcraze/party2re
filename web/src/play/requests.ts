@@ -28,8 +28,9 @@ function schedule(): void {
   if (play.context!.character.action_wait_ms > 0) delays.push(play.context!.character.action_wait_ms / 1000 + 0.1);
   if (delays.length) play.poll = setTimeout(due, Math.min(...delays) * 1000);
   clearTimeout(play.lift);
-  const wait = waitOf(play.context!);
-  if (wait > 0) play.lift = setTimeout(() => play.render(), wait * 1000 + 150); // after that read has begun, which draws it as well
+  const wait = waitOf(play.context!) * 1000;
+  const lift = Math.max(wait && wait + 150, play.steadyAt - Date.now()); // after that read has begun, which draws it as well
+  if (lift > 0) play.lift = setTimeout(() => play.render(), lift);
 }
 
 function due(): void {
@@ -112,6 +113,7 @@ export async function execute(action: string, params: Record<string, unknown>, t
   }
   play.outcome = result.ok && !issue ? ({ action: result.data.action || action, result: result.data.result } as Outcome) : undefined;
   if (result.ok) {
+    play.steadyAt = Date.now() + 300;
     play.offered = undefined; // the command took effect, so its form starts over
     if (text !== undefined) {
       play.lastSent = text;

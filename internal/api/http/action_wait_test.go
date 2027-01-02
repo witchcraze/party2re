@@ -449,7 +449,7 @@ func TestGatewayActionWaitUnknownOutcomeFailedClaimTokenOwnershipAndConcurrency(
 		f, timers, router := actionWaitRouter(t, "bank")
 		f.repositoryErr = errors.New("boom")
 		f.afterExecute = func() {
-			imposer := playercontext.NewActionWaitImposer(timers, time.Minute)
+			imposer := playercontext.NewActionWaitImposer(timers)
 			if err := imposer.ImposeActionWaitUntil(ctx, "hero", time.Now().Add(time.Minute)); err != nil {
 				t.Errorf("impose: %v", err)
 			}

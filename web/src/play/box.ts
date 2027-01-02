@@ -7,7 +7,7 @@ import { button } from "./fields";
 import { paramsOf } from "./inputs";
 import { show } from "./names";
 import { execute } from "./requests";
-import { type Action, forms, offerOf, play, resting, sending, sources, waitOf } from "./state";
+import { type Action, forms, offerOf, play, resting, sending, sentBy, sources, waitOf } from "./state";
 
 export const box = () => byId<HTMLInputElement>("say-text");
 export const reading = (): Reading => readText(box().value, play.commandsHere, play.bound);
@@ -47,6 +47,15 @@ export function submitBox(): void {
 const atOnce = (action: Action) =>
   ["navigation", "npc"].includes(action.category) ||
   ["alchemy_recipes", "casino_room_spectate", "home_letter_read", "home_notice_ack", "home_theme", "home_wake", "oracle_blackmarket", "player_inspect", "presence_refresh", "run_spectate", "shop_secretshop"].includes(action.action);
+
+/** Whether a press of the button would be refused, lost, or the second one of a double click: a server without waits would run the command twice. */
+export function unpressable(node: Element): boolean {
+  if (play.busy) return true;
+  const command = sentBy(node);
+  if (command === undefined) return false;
+  const offer = offerOf(command);
+  return resting(command) || (Date.now() < play.steadyAt && !(offer && atOnce(offer)));
+}
 
 /** Commands that lose something the player cannot get back alone. */
 export const isGrave = (action: Action | undefined) =>

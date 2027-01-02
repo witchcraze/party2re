@@ -251,13 +251,24 @@ func casinoDepartureRecovery(recover func(context.Context, string) error) func(*
 	}})
 }
 
+// unpaced lets one test play move after move: it grants every wait and keeps none.
+type unpaced struct{ playercontext.ActionWaitWriter }
+
+func (unpaced) TryLockWithToken(context.Context, string, string, string, time.Duration) (bool, error) {
+	return true, nil
+}
+
+func (unpaced) ReleaseLockWithToken(context.Context, string, string, string) (bool, error) {
+	return true, nil
+}
+
 func (f *casinoSceneFixture) router(options ...Option) http.Handler {
 	scene := playercontext.SceneDefinition{ID: "casino", Parent: "town", Pageable: true, SubjectKind: "room", SubjectAvailable: func(ctx context.Context, _, id string) (bool, error) {
 		rows, err := f.service.ListRooms(ctx)
 		return slices.ContainsFunc(rows, func(r casino.RoomSummary) bool { return r.ID == id }), err
 	}}
 	var timers timer.Service = timertest.NewMemoryService()
-	wait := playercontext.WithActionWait(timers, 0)
+	wait := playercontext.WithActionWait(unpaced{}, 0)
 	if f.waits != nil {
 		timers, wait = *f.waits, playercontext.WithActionWait(*f.waits, playercontext.DefaultActionWait)
 	}

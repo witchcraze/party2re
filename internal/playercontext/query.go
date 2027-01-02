@@ -99,11 +99,9 @@ func (s *Service) query(ctx context.Context, charID, ownerID string) (Result, er
 	if err != nil {
 		return Result{}, fmt.Errorf("load context sleep timer: %w", err)
 	}
-	var wait time.Duration
-	if s.waitDuration > 0 {
-		if wait, err = s.timers.GetRemainingLock(ctx, timer.CategoryActionWait, charID); err != nil {
-			return Result{}, fmt.Errorf("load context action wait: %w", err)
-		}
+	wait, err := s.timers.GetRemainingLock(ctx, timer.CategoryActionWait, charID)
+	if err != nil {
+		return Result{}, fmt.Errorf("load context action wait: %w", err)
 	}
 	snapshot := Snapshot{
 		ActionWait:     wait,

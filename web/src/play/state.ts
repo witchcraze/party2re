@@ -54,6 +54,7 @@ export const play = {
   asked: undefined as Action | undefined, // the command whose form the box opened
   lastSent: "",
   waits: new Set<string>(), // the offered commands that can be chosen now and run once the wait is over
+  steadyAt: 0, // when a second press of the button that sent the last command has passed
   waitFull: 0, // the action wait when context arrived, which the gauge fills over
   language: "en" as Language,
   render: (): void => {},
@@ -72,9 +73,5 @@ export function sending<T extends HTMLElement>(node: T, command: () => string | 
   return node;
 }
 
-/** Whether a press of the button would be refused or lost now. */
-export function unpressable(node: Element): boolean {
-  if (play.busy) return true;
-  const command = senders.get(node)?.();
-  return command !== undefined && resting(command);
-}
+/** The command that a press of the button sends by itself. */
+export const sentBy = (node: Element): string | undefined => senders.get(node)?.();
