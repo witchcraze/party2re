@@ -35,6 +35,7 @@ export function memberItem(m: Member, shade: string, language: Language, cell?: 
     cell.append(coloredName(m.name, shade));
   }
   cell.classList.add("fighter");
+  if (m.hp !== undefined) cell.dataset.hp = String(m.hp); // what the next drawing is compared with
   const fallen = m.fallen || m.hp === 0;
   cell.classList.toggle("fallen", fallen);
   const gauge = Object.assign(element("meter"), { max: 100, value: m.hp_percent });

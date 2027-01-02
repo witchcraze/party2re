@@ -1906,6 +1906,72 @@
     height: calc(var(--host) * var(--near));
   }
 
+  /* What an action changed, shown once: the script sets these marks and takes them away. */
+  .hurt > img:not(.aura) {
+    animation: flinch 0.25s;
+  }
+
+  .art[data-change]::after {
+    content: attr(data-change) / "";
+    position: absolute;
+    bottom: 0; /* beside the feet, as it would hide a small face */
+    left: 75%;
+    z-index: 1;
+    padding: 0 var(--s1);
+    background: var(--ground);
+    color: var(--recovery);
+    font-weight: bold;
+    white-space: nowrap;
+    opacity: 0;
+    translate: -50%;
+    animation: rise 0.9s;
+  }
+
+  .hurt[data-change]::after {
+    color: var(--bad);
+  }
+
+  /* Of a foe who fades only the picture is left, as its last HP is no longer true. */
+  li[inert] .plate {
+    visibility: hidden;
+  }
+
+  .moving::-webkit-meter-optimum-value {
+    animation: run 0.4s;
+  }
+
+  .moving::-moz-meter-bar {
+    animation: run 0.4s;
+  }
+
+  @keyframes flinch {
+    25% {
+      translate: -3px;
+    }
+
+    75% {
+      translate: 3px;
+    }
+  }
+
+  @keyframes rise {
+    from,
+    70% {
+      opacity: 1;
+    }
+
+    to {
+      opacity: 0;
+      translate: -50% -0.5rem;
+    }
+  }
+
+  @keyframes run {
+    from {
+      width: var(--from);
+    }
+  }
+
   .stage[data-abreast] > .row {
     justify-content: center;
     align-items: end;
