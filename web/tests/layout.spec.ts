@@ -109,6 +109,38 @@ for (const [name, entries] of [["with rows", 1], ["without rows", 0]] as const) 
   });
 }
 
+for (const width of [320, 360, 768, 1024, 1280]) {
+  test(`the top page holds together in each of its states, ${width} wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    const box = async (part: string) => (await page.locator(part).boundingBox())!;
+    const whole = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+    await screens.top!(page);
+    const [front, login] = [await box("#front"), await box("#login-form")];
+    if (width < 768) expect(login.y).toBeGreaterThan(front.y + front.height);
+    else {
+      expect(login.x).toBeGreaterThanOrEqual(front.x + front.width); // beside the picture, from its top
+      expect(login.y).toBeLessThan(front.y + front.height);
+    }
+    await whole();
+    // The keyboard goes as the eye does: the introduction first, then the form.
+    await page.locator("#show-register").focus();
+    await page.keyboard.press("Tab");
+    await expect(page.locator("#login-username")).toBeFocused();
+    await page.locator("#login-form [type=submit]").click(); // with nothing filled in, each field says so
+    await expect(page.locator("#login-password-fault")).not.toBeEmpty();
+    await whole();
+    await page.locator("#show-register").click();
+    if (width >= 768) expect((await box("#register-form")).x).toBeGreaterThanOrEqual(front.x + front.width);
+    await whole();
+
+    await page.unrouteAll();
+    await stubApi(page, { "GET /api/v1/presence": presence(999) });
+    await page.reload();
+    await expect(page.locator("#login-restricted")).toBeVisible();
+    await whole();
+  });
+}
+
 test("a pressed button looks different from a hovered one", async ({ page }) => {
   await screens.top!(page);
   for (const button of [page.getByRole("button", { name: "Register" }), page.getByRole("button", { name: "@Log in" })]) {
