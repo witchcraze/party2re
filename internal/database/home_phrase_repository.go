@@ -29,18 +29,35 @@ func (r *HomeRepository) AddCompanionPhrase(ctx context.Context, phrase home.Com
 		`, phrase.ID, phrase.CharacterID, phrase.Phrase, phrase.CreatedAt.UTC()); err != nil {
 			return err
 		}
-		_, err = executor.ExecContext(txCtx, `
-			DELETE FROM character_companion_phrases
-			WHERE character_id = ? AND id NOT IN (
-				SELECT id FROM (
-					SELECT id FROM character_companion_phrases
-					WHERE character_id = ?
-					ORDER BY created_at DESC, id DESC
-					LIMIT ?
-				) AS newest
-			)
-		`, phrase.CharacterID, phrase.CharacterID, limit)
-		return err
+		// Deleting by primary key locks only these rows. A DELETE that searches for
+		// them may scan the table and wait for the phrases of other characters.
+		rows, err := executor.QueryContext(txCtx, `
+			SELECT id FROM character_companion_phrases
+			WHERE character_id = ?
+			ORDER BY created_at DESC, id DESC
+			LIMIT 18446744073709551615 OFFSET ?
+		`, phrase.CharacterID, limit)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		var dropped []string
+		for rows.Next() {
+			var id string
+			if err := rows.Scan(&id); err != nil {
+				return err
+			}
+			dropped = append(dropped, id)
+		}
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		for _, id := range dropped {
+			if _, err := executor.ExecContext(txCtx, `DELETE FROM character_companion_phrases WHERE id = ? AND character_id = ?`, id, phrase.CharacterID); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 }
 
