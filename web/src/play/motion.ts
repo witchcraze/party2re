@@ -10,7 +10,7 @@ export function fighters(stage: HTMLElement): Map<string, Fighter> {
     [...stage.querySelectorAll<HTMLElement>(".fighter[data-value]:has(meter)")].map((cell) => {
       const item = cell.parentElement!;
       const { value, hp } = cell.dataset;
-      return [value!, { item, cell, place: [...item.parentElement!.children].indexOf(item), hp: hp === undefined ? undefined : Number(hp), percent: cell.querySelector("meter")!.value }];
+      return [value!, { item, cell, place: [...item.parentElement!.children].filter((one) => !one.matches("[inert]")).indexOf(item), hp: hp === undefined ? undefined : Number(hp), percent: cell.querySelector("meter")!.value }];
     }),
   );
 }

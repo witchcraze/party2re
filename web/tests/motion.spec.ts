@@ -44,6 +44,16 @@ const refresh = (page: Page) => page.evaluate(async () => {
 });
 /** Waits until coming into the place has been shown. */
 const settled = (page: Page) => expect.poll(() => page.locator("#stage").evaluate((stage) => stage.getAnimations({ subtree: true }).length)).toBe(0);
+/** Holds the fading still, as far as a test needs it to look around. */
+const hold = (page: Page) =>
+  page.evaluate(() => {
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (...args) {
+      const animation = animate.apply(this, args);
+      if (this.matches("li")) Object.assign(window, { held: animation }), animation.pause();
+      return animation;
+    };
+  });
 const nothing = { changes: {}, hurt: [], gauges: [], fading: 0, moving: 0 };
 
 test("only those whose HP changed move, once, and a hidden HP gives no number", async ({ page }) => {
@@ -71,15 +81,7 @@ test("a fallen foe fades in its place, and the next one can be aimed at meanwhil
   await play(page, battle([actor("char-1", 50), foe("first", 9), foe("second", 50)]), then(battle([actor("char-1", 50), foe("second", 50)])));
   const place = () => page.locator('#foes [data-value="second"]').evaluate((cell) => cell.getBoundingClientRect().left);
   const stood = await place();
-  // Holds the fading still, as far as a test needs it to look around.
-  await page.evaluate(() => {
-    const animate = Element.prototype.animate;
-    Element.prototype.animate = function (...args) {
-      const animation = animate.apply(this, args);
-      if (this.matches("li")) Object.assign(window, { held: animation }), animation.pause();
-      return animation;
-    };
-  });
+  await hold(page);
   expect(await refresh(page)).toMatchObject({ changes: {}, hurt: [], fading: 1, grown: 0 });
   expect(await place()).toBe(stood);
   await expect(page.locator("#foes").getByRole("button")).toHaveCount(1);
@@ -89,6 +91,16 @@ test("a fallen foe fades in its place, and the next one can be aimed at meanwhil
   await expect(page.locator("#say-text")).toHaveValue("＠こうげき>second");
   await page.evaluate(() => (window as unknown as { held: Animation }).held.finish());
   await expect(page.locator("#foes li")).toHaveCount(1);
+});
+
+test("a foe who falls while another one fades keeps its place too", async ({ page }) => {
+  const left = (...ids: string[]) => battle([actor("char-1", 50), ...ids.map((id) => foe(id, 50))]);
+  await play(page, left("a", "b", "c"), then(left("b", "c"), left("c")));
+  await hold(page);
+  await refresh(page);
+  await expect(page.locator("#foes li")).toHaveText([/^a /, /^b /, /^c /]);
+  await refresh(page);
+  await expect(page.locator("#foes li")).toHaveText([/^b /, /^c /]);
 });
 
 test("the last foe to fall leaves no empty side behind", async ({ page }) => {
