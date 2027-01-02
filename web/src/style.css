@@ -324,7 +324,7 @@
       background: var(--main-hover);
     }
 
-    button:where(.grave, .grave *):enabled:hover {
+    button:where(.panel [type="submit"], .grave, .grave *):enabled:hover {
       background: var(--hover);
     }
 

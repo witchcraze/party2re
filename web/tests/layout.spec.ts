@@ -130,10 +130,12 @@ for (const [width, height] of [[360, 800], [1280, 800]] as const) {
     const brightest = () => page.evaluate(() => {
       const probe = document.createElement("i");
       document.body.append(probe);
-      probe.style.backgroundColor = "var(--main)";
-      const main = getComputedStyle(probe).backgroundColor;
+      const main = ["var(--main)", "var(--main-hover)"].map((colour) => {
+        probe.style.backgroundColor = colour;
+        return getComputedStyle(probe).backgroundColor;
+      });
       probe.remove();
-      return [...document.querySelectorAll("button")].filter((node) => node.checkVisibility() && getComputedStyle(node).backgroundColor === main).map((node) => node.textContent);
+      return [...document.querySelectorAll("button")].filter((node) => node.checkVisibility() && main.includes(getComputedStyle(node).backgroundColor)).map((node) => node.textContent);
     });
     await screens.top!(page);
     expect(await brightest()).toEqual(["@Log in"]);
@@ -149,6 +151,10 @@ for (const [width, height] of [[360, 800], [1280, 800]] as const) {
       await openName(page, name);
       await page.locator("#say-text").fill("");
       expect(await brightest(), name).toEqual([await send.textContent()]);
+      for (const button of await page.locator(".panel [type=submit]:visible").all()) {
+        await button.hover();
+        expect(await brightest(), `${name}, pointed at`).toEqual([await send.textContent()]);
+      }
     }
   });
 }
