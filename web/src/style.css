@@ -63,14 +63,15 @@
     --near: var(--person);
     --near-place: var(--person);
     --near-heard: var(--near-place); /* below a bubble */
+    --near-many: var(--person); /* five to eight in a place */
     --near-one: var(--person);
     --near-one-large: var(--person);
     --near-two: var(--person);
     --near-two-large: var(--person);
     --near-three: var(--person);
+    --near-three-large: var(--person);
     --near-four: var(--person);
     --near-four-large: var(--person);
-    --host: 1; /* how much larger than its guests whoever belongs to a place is */
     --wing: var(--s3); /* what keeps a few fighters from the edges */
 
     --item: 2rem;
@@ -120,36 +121,49 @@
     --rim: drop-shadow(0 0 1px #ffffff); /* parts a dark figure from a dark place */
   }
 
-  /* Between these two widths the commands stand beside the place and leave no room to come nearer. */
-  @media (width < 48rem) {
+  @media (width < 64rem) {
     :root {
-      --near-place: clamp(2.5rem, 24dvh - 6rem, 3.5rem);
-      --near-heard: clamp(2.5rem, 24dvh - 7.5rem, 3.5rem);
+      --near-place: clamp(2.5rem, 24dvh - 6rem, 4.375rem);
+      --near-heard: clamp(2.5rem, 24dvh - 6.5rem, 4.375rem);
       --near-one: clamp(2.5rem, 24dvh - 6rem, 6rem);
       --near-one-large: clamp(2.5rem, 24dvh - 6rem, 4.5rem);
       --near-two: clamp(2.5rem, 24dvh - 6rem, 4rem);
-      --host: 1.25;
+    }
+  }
+
+  /* The commands stand beside the place, which has the height to come nearer. */
+  @media (48rem <= width < 64rem) {
+    :root {
+      --near-place: clamp(2.5rem, 24dvh - 6rem, 6rem);
+      --near-heard: var(--near-place);
+      --near-two: clamp(2.5rem, 24dvh - 6rem, 5.5rem);
+      --near-two-large: clamp(2.5rem, 24dvh - 6rem, 3.5rem);
+      --near-three: clamp(2.5rem, 24dvh - 6rem, 4rem);
+      --stage: 22dvh;
+      --fighter-width: 6.5rem; /* three abreast beside one */
     }
   }
 
   @media (width >= 64rem) {
     :root {
-      --host: 1.25;
       --person: 3rem;
       --medium: 4.5rem;
       --large: 6rem;
-      --near-place: clamp(3rem, 11dvh, 5.5rem);
-      --near-one: clamp(3rem, 16dvh, 8rem);
-      --near-one-large: var(--near-one);
-      --near-two: clamp(3rem, 12dvh, 6rem);
-      --near-two-large: var(--near-two);
-      --near-three: var(--near-two);
+      --near-place: clamp(3rem, 30dvh - 2.5rem, 10rem);
+      --near-heard: clamp(3rem, 30dvh - 5rem, 10rem);
+      --near-many: clamp(3rem, 11dvh, 5.5rem);
+      --near-one: clamp(3rem, 18dvh, 9rem);
+      --near-one-large: clamp(3rem, 16dvh, 8rem);
+      --near-two: var(--near-one-large);
+      --near-two-large: clamp(3rem, 12dvh, 6rem);
+      --near-three: clamp(3rem, 14dvh, 7rem);
+      --near-three-large: var(--near-two-large);
       --near-four: clamp(3rem, 8dvh, 4rem);
       --near-four-large: var(--near-four);
       --around: 18rem; /* the commands stand beside the log */
       --stage: 30dvh; /* a wide place would show only a strip */
-      --stage-low: 22dvh; /* where there is more to read */
-      --near-low: clamp(3rem, 9dvh, 5.5rem); /* so that a bubble fits in it too */
+      --stage-low: 25dvh; /* where there is more to read */
+      --near-low: clamp(3rem, 25dvh - 5rem, 10rem); /* so that a bubble fits in it too */
       --speech: 3rem; /* wide enough for fifty letters in two lines */
       --front: 8rem;
     }
@@ -157,10 +171,13 @@
 
   @media (width >= 80rem) {
     :root {
-      --near-place: clamp(3rem, 14dvh, 7rem);
+      --near-many: clamp(3rem, 14dvh, 7rem);
       --near-one: clamp(3rem, 20dvh, 10rem);
-      --near-two: clamp(3rem, 16dvh, 8.5rem);
-      --near-four: clamp(3rem, 12dvh, 8.5rem);
+      --near-one-large: var(--near-one);
+      --near-two: var(--near-one);
+      --near-two-large: clamp(3rem, 16dvh, 8.5rem);
+      --near-three: clamp(3rem, 18dvh, 9rem);
+      --near-four: clamp(3rem, 14dvh, 8.5rem);
       --near-four-large: clamp(3rem, 10dvh, 5rem);
       --wing: 5rem;
     }
@@ -1532,7 +1549,7 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: 50% 80%;
+    object-position: 50% 65%;
   }
 
   /* The top page opens on the square where play begins. */
@@ -1574,9 +1591,21 @@
   @media (width >= 48rem) {
     .door > .front {
       --stage: var(--front-beside);
+      container-type: inline-size;
       grid-area: front;
       align-self: start;
       margin-inline-end: 0;
+    }
+
+    /* Four fill the width; the one who is being registered comes nearer. */
+    .door > .front .art {
+      width: min(7.5rem, (100cqw - 3rem) / 4);
+      height: min(7.5rem, (100cqw - 3rem) / 4);
+    }
+
+    .door > .front .art:only-child {
+      width: min(10rem, var(--front-beside) - 1rem);
+      height: min(10rem, var(--front-beside) - 1rem);
     }
 
     .enrolling > .front {
@@ -1589,13 +1618,6 @@
   }
 
   @media (width >= 64rem) {
-    .door > .front .art {
-      --size: var(--near-four);
-    }
-
-    .door > .front .art:only-child {
-      --size: var(--near-one);
-    }
   }
 
   .standing {
@@ -2045,6 +2067,11 @@
       grid-template-columns: repeat(auto-fit, var(--fighter-width));
     }
 
+    /* A large foe is wider than its words. */
+    .stage.broad > .fighters {
+      grid-template-columns: repeat(auto-fit, minmax(var(--fighter-width), 1fr));
+    }
+
     /* The foes, who come first, keep to the right even in a row of their own. */
     .fighters:has(+ .fighters) {
       justify-content: end;
@@ -2109,6 +2136,10 @@
     --near: var(--near-three);
   }
 
+  .stage.broad[data-abreast="3"]:has(.fighter) {
+    --near: var(--near-three-large);
+  }
+
   .stage[data-abreast="4"]:has(.fighter) {
     --near: var(--near-four);
   }
@@ -2133,11 +2164,6 @@
     height: calc(2 * var(--near));
   }
 
-  /* Whoever belongs to the place stands before a few guests. */
-  .stage[data-abreast]:not(:has(.figure:nth-child(9))) .figure > [data-kind="npc"] > .art.person {
-    width: calc(var(--host) * var(--near));
-    height: calc(var(--host) * var(--near));
-  }
 
   /* What an action changed, shown once: the script sets these marks and takes them away. */
   .hurt > img:not(.aura) {
@@ -2220,12 +2246,8 @@
       --near-heard: var(--near-low);
     }
 
-    .stage[data-abreast]:not(:has(.fighter, .figure:nth-child(9))) {
-      --near: var(--near-place);
-    }
-
-    .stage[data-abreast]:has(> .speech):not(:has(.figure:nth-child(9))) {
-      --near: var(--near-heard);
+    .stage[data-abreast]:has(.figure:nth-child(5)):not(:has(.figure:nth-child(9))) {
+      --near: var(--near-many);
     }
 
     /* Each side is as wide as those in it: the foes on the right, the party on the left. */
