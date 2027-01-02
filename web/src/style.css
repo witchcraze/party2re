@@ -55,9 +55,20 @@
     --person: 2.5rem; /* the sizes of images, wider from 64rem */
     --medium: 3.75rem;
     --large: 5rem;
-    --near: var(--person); /* whoever a wide place shows nearer, as large as the height allows */
-    --near-medium: calc(1.5 * var(--near));
-    --near-large: calc(2 * var(--near));
+
+    /* Whoever stands in a place, larger the fewer they are and as far as the height allows. In a battle the larger side
+       counts; medium and large foes take more room, so beside them everyone stands a little further off. */
+    --near: var(--person);
+    --near-place: clamp(2.5rem, 24dvh - 6rem, 3.5rem);
+    --near-one: clamp(2.5rem, 24dvh - 6rem, 6rem);
+    --near-one-large: clamp(2.5rem, 24dvh - 6rem, 4.5rem);
+    --near-two: clamp(2.5rem, 24dvh - 6rem, 4rem);
+    --near-two-large: var(--person);
+    --near-three: var(--person);
+    --near-four: var(--person);
+    --near-four-large: var(--person);
+    --wing: var(--s3); /* what keeps a few fighters from the edges */
+
     --item: 2rem;
     --mark-size: 1rem;
     --seat: 1.625rem; /* eight around a card table on a phone */
@@ -71,10 +82,10 @@
     --panel-battle: 13rem;
     --around: 22.5rem; /* what a full battle leaves: the band, the newest line, a row of commands and the box */
     --fighter-width: 8.5rem;
-    --fighter-large: max(8.5rem, 2 * var(--near));
     --fighter-least: 4.25rem; /* four abreast on the narrowest phone */
     --panel-width: 18rem; /* the commands beside the log */
     --panel-wide: 26rem;
+    --panel-widest: 30rem;
     --log-least: 4.5rem;
     --low: 5rem; /* a region that gives way on a low screen */
 
@@ -104,16 +115,29 @@
       --person: 3rem;
       --medium: 4.5rem;
       --large: 6rem;
-      --near: clamp(3rem, 8dvh, 4rem);
-      --around: 18rem; /* the commands stand beside the battle */
-      --stage: 26dvh; /* a wide place would show only a strip */
+      --near-place: clamp(3rem, 11dvh, 5.5rem);
+      --near-one: clamp(3rem, 16dvh, 8rem);
+      --near-one-large: var(--near-one);
+      --near-two: clamp(3rem, 12dvh, 6rem);
+      --near-two-large: var(--near-two);
+      --near-three: var(--near-two);
+      --near-four: clamp(3rem, 8dvh, 4rem);
+      --near-four-large: var(--near-four);
+      --around: 18rem; /* the commands stand beside the log */
+      --stage: 30dvh; /* a wide place would show only a strip */
+      --stage-low: 22dvh; /* where there is more to read */
       --front: 8rem;
     }
   }
 
   @media (width >= 80rem) {
     :root {
-      --near: clamp(3rem, 10dvh, 5rem);
+      --near-place: clamp(3rem, 14dvh, 7rem);
+      --near-one: clamp(3rem, 20dvh, 10rem);
+      --near-two: clamp(3rem, 16dvh, 8.5rem);
+      --near-four: clamp(3rem, 12dvh, 8.5rem);
+      --near-four-large: clamp(3rem, 10dvh, 5rem);
+      --wing: 5rem;
     }
   }
 }
@@ -1261,38 +1285,58 @@
 
   .place {
     grid-area: place;
-    max-height: 30dvh;
-    padding: var(--s1) var(--s3);
+    max-height: 33dvh; /* a few people and two lines of words */
+    padding: 0 var(--s3);
     border-bottom: var(--edge);
     background: var(--panel);
     overflow-y: auto;
   }
 
-  /* Beside the title, whatever else the place shows. */
-  .place {
-    position: relative;
-    min-height: calc(var(--tap) + 2 * var(--s1));
+  .place > p:not(:empty) {
+    padding-block: var(--s1);
   }
 
-  .place > h3 {
-    min-height: var(--tap); /* the button beside it reaches no lower */
-    padding-inline-end: calc(2 * var(--tap));
+  /* The picture reaches up behind the title, which stands on a ground of its own. */
+  .view {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-auto-rows: max-content; /* a full side would else reach over the title */
+    gap: var(--s1);
+    margin-inline: calc(-1 * var(--s3));
+    padding: var(--s1) var(--s3) 0;
+  }
+
+  .view > h3 {
+    justify-self: start;
+    max-width: calc(100% - 2 * var(--tap)); /* the button beside it */
+    min-height: var(--tap);
+    padding-inline: var(--s2);
+    border: var(--edge-soft);
+    background: var(--ground);
     align-content: center;
   }
 
-  .place > button {
+  .view > button {
     position: absolute;
     inset: var(--s1) var(--s2) auto auto;
+  }
+
+  .view > .stage {
+    position: static; /* so that its background fills the view */
+    isolation: auto;
+  }
+
+  .standing > p {
+    justify-self: start;
+    padding-inline: var(--s2);
+    background: var(--ground);
   }
 
   /* A battle shows everyone, then what stands around them; its map goes beside them where there is room. */
   .place:has(.fighter) {
     background: var(--below);
     background-color: var(--panel);
-    display: grid;
-    gap: var(--s1);
-    grid-auto-rows: max-content; /* a full side would else reach over the title */
-    align-content: start;
     max-height: calc(var(--view, 100dvh) - var(--around));
   }
 
@@ -1760,11 +1804,11 @@
       justify-content: end;
     }
 
-    .place:has(.fighter):has(.map) {
+    .view:has(.map) {
       grid-template-columns: minmax(0, 1fr) auto;
     }
 
-    .place > .standing > .map {
+    .view > .standing > .map {
       grid-area: 1 / 2 / span 5;
       margin-top: calc(var(--tap) + var(--s1));
     }
@@ -1790,35 +1834,122 @@
     }
   }
 
+  /* data-abreast counts the larger side of a battle, or the people of a place; a broad battle has medium or large foes. */
+  .stage[data-abreast]:not(:has(.fighter, .figure:nth-child(5))) {
+    --near: var(--near-place);
+  }
+
+  .stage[data-abreast="1"]:has(.fighter) {
+    --near: var(--near-one);
+  }
+
+  .stage.broad[data-abreast="1"]:has(.fighter) {
+    --near: var(--near-one-large);
+  }
+
+  .stage[data-abreast="2"]:has(.fighter) {
+    --near: var(--near-two);
+  }
+
+  .stage.broad[data-abreast="2"]:has(.fighter) {
+    --near: var(--near-two-large);
+  }
+
+  .stage[data-abreast="3"]:has(.fighter) {
+    --near: var(--near-three);
+  }
+
+  .stage[data-abreast="4"]:has(.fighter) {
+    --near: var(--near-four);
+  }
+
+  .stage.broad[data-abreast="4"]:has(.fighter) {
+    --near: var(--near-four-large);
+  }
+
+  /* A card table keeps its seats. */
+  .stage[data-abreast]:not(:has(.card)) :is(.art:not(.item, .mark), .aura) {
+    width: var(--near);
+    height: var(--near);
+  }
+
+  .stage[data-abreast]:not(:has(.card)) :is(.art.medium, .aura) {
+    width: calc(1.5 * var(--near));
+    height: calc(1.5 * var(--near));
+  }
+
+  .stage[data-abreast]:not(:has(.card)) .art.large {
+    width: calc(2 * var(--near));
+    height: calc(2 * var(--near));
+  }
+
+  /* Whoever belongs to the place stands before a few guests. */
+  .stage[data-abreast]:not(:has(.figure:nth-child(9))) [data-kind="npc"] > .art.person {
+    width: calc(1.25 * var(--near));
+    height: calc(1.25 * var(--near));
+  }
+
+  .stage[data-abreast] > .row {
+    justify-content: center;
+    align-items: end;
+  }
+
   @media (width >= 64rem) {
     .place {
-      max-height: 40dvh;
+      max-height: 46dvh;
     }
 
-    .stage > .fighters:not(:has(> :nth-child(4))) {
-      flex-basis: calc(2 * var(--fighter-width));
+    .play:is(.detailed, .stocked) {
+      --stage: var(--stage-low);
     }
 
-    /* A few stand nearer; a crowd and a card table keep the size of a list. */
-    .place > .stage > ul:not(:has(.card, > :nth-child(9)), .fighters:has(> :nth-child(5))) {
-      --person: var(--near);
-      --medium: var(--near-medium);
-      --large: var(--near-large);
+    .stage[data-abreast]:not(:has(.fighter, .figure:nth-child(9))) {
+      --near: var(--near-place);
     }
 
-    .place > .stage > .fighters:has(.art.large):not(:has(> :nth-child(5))) {
-      --fighter-width: var(--fighter-large);
+    /* Each side is as wide as those in it: the foes on the right, the party on the left. */
+    .stage[data-abreast] > .fighters:not(:has(.card)) {
+      display: flex;
+      flex: 0 1 auto;
+      flex-wrap: wrap;
+      margin-inline-start: auto;
     }
 
-    /* Three so wide take a row of their own. */
-    .place > .stage > .fighters:has(.art.large):has(> :nth-child(3)) {
-      flex-basis: 100%;
+    .stage[data-abreast] > .fighters + .fighters:not(:has(.card)) {
+      margin-inline: 0 auto;
+    }
+
+    .stage[data-abreast] > .fighters:not(:has(.card)) > li {
+      width: var(--fighter-width);
+    }
+
+    .stage[data-abreast] > .fighters:has(.medium) > li {
+      width: max(var(--fighter-width), 1.5 * var(--near));
+    }
+
+    .stage[data-abreast] > .fighters:has(.large) > li {
+      width: max(var(--fighter-width), 2 * var(--near));
+    }
+
+    .stage:is([data-abreast="1"], [data-abreast="2"], [data-abreast="3"]):has(.fighter):not(.broad, :has(.card)) {
+      padding-inline: var(--wing);
     }
 
     .play,
     .play.detailed {
-      grid-template-columns: minmax(0, 1fr) var(--panel-wide);
+      grid-template:
+        "band band" auto
+        "place place" auto
+        "talk panel" minmax(var(--log-least), 1fr)
+        "say panel" auto / minmax(0, 1fr) var(--panel-wide);
       border-inline: var(--edge);
+    }
+  }
+
+  @media (width >= 80rem) {
+    .play,
+    .play.detailed {
+      grid-template-columns: minmax(0, 1fr) var(--panel-widest);
     }
   }
 
@@ -1841,7 +1972,8 @@
       grid-template-rows: auto auto minmax(var(--log-least), 1fr) minmax(0, var(--low)) auto;
     }
 
-    .place > :not(h3, button) {
+    .place > :not(.view),
+    .view > :not(h3, button) {
       display: none;
     }
 
@@ -1861,6 +1993,7 @@
   .map {
     order: 1;
     margin: 0;
+    background: var(--ground);
     font-size: var(--text);
     line-height: 1;
     overflow-x: auto;
