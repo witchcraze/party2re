@@ -2442,7 +2442,7 @@
     padding-inline: var(--s3);
     background: var(--ground);
     color: var(--accent);
-    font-size: 1.75rem;
+    font-size: var(--text-site);
     font-variant-numeric: tabular-nums;
   }
 

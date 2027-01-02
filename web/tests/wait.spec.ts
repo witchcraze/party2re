@@ -234,8 +234,7 @@ for (const [width, height] of [[360, 800], [1366, 650]] as const) {
     await page.clock.runFor(60_000);
     await expect(left).toHaveText(/^(1:0[0-3]|0:5[89]) left$/);
     await page.clock.runFor(70_000);
-    await expect(left).toHaveText("Good morning");
-    await openName(page, "Wake up");
+    await expect(left).toHaveText("Good morning"); // and the way up opens by itself, over what was open
     await page.locator("#actions").getByRole("button", { name: "Wake up" }).click();
     await expect.poll(() => commands(calls)).toEqual([{ action: "home_wake", params: {} }]);
   });

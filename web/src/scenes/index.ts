@@ -75,6 +75,7 @@ const home: SceneView<SceneAt<"facility" | "subject", "home">> = {
 /** Asleep: how long still, and the way up once it is over. What is only for trouble stays behind its name. */
 const sleep: SceneView<SceneAt<"activity", "sleep">> = {
   bound: ["home_wake"],
+  now: () => "home_wake",
   controls(_, { language, choices }) {
     const wake = choices("home_wake", [[t(language, "play.sleep.wake"), {}]]);
     return [element("p", t(language, wake ? "play.sleep.rested" : "play.sleep.asleep")), wake];

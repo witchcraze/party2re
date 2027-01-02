@@ -110,6 +110,13 @@ test("one's turn at the casino is told when it comes", async ({ page }) => {
   await expect(page.locator("#timers")).toHaveText("Ready for the next action.");
 });
 
+test("who joined during a casino's game is told the same in the place and above the box", async ({ page }) => {
+  await play(page, table("waiting"));
+  const told = (await page.locator("#scene-standing p").last().textContent())!;
+  expect(told).not.toBe("Waiting for the others.");
+  await expect(page.locator("#timers")).toHaveText(told);
+});
+
 const plaza = town({ available_actions: [say] });
 for (const [name, context, reads] of [
   ["a run with a friend", run(1), 12],

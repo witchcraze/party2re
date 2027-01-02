@@ -223,7 +223,6 @@ test.describe("English", () => {
     expect(count(calls, contextKey)).toBe(1); // ready sleep waits for the player, never an automatic wake
     expect(commands(calls)).toHaveLength(1);
 
-    await up.click();
     await inForm(page, "Wake up").click();
     await expect(page.locator("#scene-title")).toHaveText("Plaza");
     expect(commands(calls)[1]).toEqual({ action: "home_wake", params: {} });

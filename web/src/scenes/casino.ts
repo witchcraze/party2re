@@ -90,18 +90,20 @@ function seat(m: Member, { data: { casino } }: Table, own: boolean, language: La
   return item;
 }
 
+const awaited = (m: Member, language: Language) => t(language, m.action === "waiting" ? "fact.nextGame" : "fact.othersMove");
+
 /** What a game asks of the viewer now; everyone at the table moves at once. */
 function turn(m: Member | undefined, language: Language): HTMLElement[] {
   if (!m || m.is_spectator) return [];
   if (m.action === "") return [Object.assign(element("p", t(language, "fact.yourMove")), { className: "notice" })];
-  return [element("p", t(language, m.action === "waiting" ? "fact.nextGame" : "fact.othersMove"))];
+  return [element("p", awaited(m, language))];
 }
 
 export const casinoRoom: SceneView<Table> = {
   first: ["casino_room_action", "casino_room_start", "casino_room_invite"],
   waits({ data: { casino } }, language, { id }) {
     const own = casino?.view.members.find((m) => m.character_id === id);
-    return casino?.view.room.round && own && own.action !== "" ? t(language, "fact.othersMove") : undefined;
+    return casino?.view.room.round && own && !own.is_spectator && own.action !== "" ? awaited(own, language) : undefined;
   },
   shared: () => true,
   roster(scene, language, { id }) {

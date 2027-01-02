@@ -2,7 +2,7 @@ import type { SceneAt } from "../api/client";
 import type { components } from "../api/schema.gen";
 import { element } from "../dom";
 import { t, type Language } from "../i18n";
-import { facing, setBackdrop } from "../images";
+import { facing, setBackdrop, sizeOf } from "../images";
 import { logLine, playerText } from "../presence";
 import type { SceneView } from "./index";
 import { memberItem } from "./run";
@@ -36,7 +36,7 @@ function sceneNodes(scene: Scene, alike: Scene[], language: Language): HTMLEleme
   const stage = Object.assign(element("div"), { className: "stage" });
   stage.append(side(true), side(false));
   stage.dataset.abreast = String(Math.max(...alike.flatMap((one) => [sideOf(one, true).length, sideOf(one, false).length])));
-  stage.classList.toggle("broad", stage.querySelector(".medium, .large") !== null);
+  stage.classList.toggle("broad", alike.some(({ members }) => members.some((m) => ["medium", "large"].includes(sizeOf(m)))));
   setBackdrop(stage, scene.background ?? "");
   return [title, stage, log];
 }

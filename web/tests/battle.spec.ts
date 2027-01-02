@@ -684,6 +684,24 @@ test.describe("Battle screen", () => {
     }
   });
 
+  test("a Replay's people keep their size after the one large foe of the floor has fallen", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const member = (name: string, team: string, more = {}) => ({ name, hp: 5, max_hp: 10, hp_percent: 50, npc: false, icon: "job_6_f", team, ...more });
+    const own = member("ゆうしゃ", "allies"), small = member("こもの", "enemies", { icon: "mon_002", npc: true }), boss = member("ボス", "enemies", { icon: "mon_002", npc: true, boss: true });
+    const context = replayAt(1, 2);
+    Object.assign(context.scene.data as ReplayData, { total: 2, scenes: [[own, small, small, boss], [own, small, small]].map((members) => ({ title: "平原 10階", members, comments: [] })), page: { mode: "offset", offset: 0, limit: 20, next: null } });
+    await play(page, context);
+    const { number } = player(page);
+    const width = () => page.locator(".shown .fighter", { hasText: "ゆうしゃ" }).locator(".art").evaluate((art) => art.getBoundingClientRect().width);
+    await expect(page.locator(".shown .fighter")).toHaveCount(4);
+    await expect(page.locator(".shown .art.large")).toHaveCount(1);
+    const before = await width();
+    await number.fill("2");
+    await number.press("Enter");
+    await expect(page.locator(".shown .fighter")).toHaveCount(3);
+    expect(await width()).toBe(before);
+  });
+
   test("a waiting room can be watched before it starts", async ({ page }) => {
     const lobby = { room_name: "たんけん", mode: "calm", actors: [actors[0]!], kick_targets: [] };
     await play(page, town({ scene: { location_id: "spectate", kind: "subject", title: "たんけん", data: { operations: [], lobby } } }));
