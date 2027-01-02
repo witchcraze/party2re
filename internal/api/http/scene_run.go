@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"maps"
 	"slices"
 	"time"
 
@@ -71,35 +70,13 @@ func runRoomFacts(mode string, field runhost.ObservedField, room any) RunRoomFac
 	}
 	switch room := room.(type) {
 	case pvp.MatchObservation:
-		facts.PvP = newMatchView(room.Name, room.TargetWins, room.Wins, pvp.TeamColorName)
+		facts.PvP = newMatchView(room.Name, room.TargetWins, room.Wins, room.State, room.Winner, pvp.TeamColorName)
 	case gvg.MatchObservation:
-		facts.GvG = newMatchView(room.Name, room.TargetWins, room.Wins, func(color string) string { return room.Guilds[color].Name })
+		facts.GvG = newMatchView(room.Name, room.TargetWins, room.Wins, room.State, room.Winner, func(color string) string { return room.Guilds[color].Name })
 	case dungeon.RoomObservation:
 		facts.Dungeon = &room
 	}
 	return facts
-}
-
-// MatchView is a PvP or GvG match header and tally.
-type MatchView struct {
-	RoomName   string      `json:"room_name"`
-	TargetWins int         `json:"target_wins"`
-	Wins       []MatchWins `json:"wins"`
-}
-
-// MatchWins is one team's counted wins; a team without one is omitted.
-type MatchWins struct {
-	TeamID string `json:"team_id"`
-	Name   string `json:"name"`
-	Wins   int    `json:"wins"`
-}
-
-func newMatchView(name string, targetWins int, wins map[string]int, team func(color string) string) *MatchView {
-	view := &MatchView{RoomName: name, TargetWins: targetWins, Wins: []MatchWins{}}
-	for _, color := range slices.Sorted(maps.Keys(wins)) {
-		view.Wins = append(view.Wins, MatchWins{TeamID: color, Name: team(color), Wins: wins[color]})
-	}
-	return view
 }
 
 type RunActorView struct {

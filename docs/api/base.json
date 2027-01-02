@@ -26185,6 +26185,35 @@
                 "wins"
               ]
             }
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "fighting",
+              "round_won",
+              "match_won",
+              "drawn",
+              "finished",
+              "limit"
+            ],
+            "description": "How the match stands; absent before round 1. round_won and drawn: start goes on to the next round. match_won: start settles the match. finished and limit: the room is only left."
+          },
+          "winner": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "The team that won the round or the match, where one has.",
+            "properties": {
+              "team_id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "team_id",
+              "name"
+            ]
           }
         },
         "required": [

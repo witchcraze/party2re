@@ -45,6 +45,8 @@ type MatchGuild struct {
 
 // MatchObservation contains the public match facts.
 type MatchObservation struct {
+	State      runhost.MatchState // empty before round 1
+	Winner     string             // the color that won the round or the match, if one has
 	Name       string
 	TargetWins int
 	Wins       map[string]int
@@ -99,7 +101,8 @@ func NewRunService(cfg RunConfig) (*RunService, error) {
 		Room:       room,
 		CombatRoom: room,
 		ObserveRoom: func(r *Run, _ string) any {
-			return MatchObservation{Name: r.Admission.Name, TargetWins: r.TargetWins, Wins: r.Wins, Guilds: r.Guilds, Background: stagedata.Background(r.Admission.StageID, "")}
+			state, winner := r.MatchStanding(r.Paid, r.Wins, r.TargetWins)
+			return MatchObservation{State: state, Winner: winner, Name: r.Admission.Name, TargetWins: r.TargetWins, Wins: r.Wins, Guilds: r.Guilds, Background: stagedata.Background(r.Admission.StageID, "")}
 		},
 	})
 	if err != nil {

@@ -64,6 +64,8 @@ const avatarURL = /^https:\/\/i\.imgur\.com\/[A-Za-z0-9]{5,10}\.gif$/;
 /** What stands without the list for a kind whose space is not a person's. */
 const usual: Record<string, string> = { item: "item", house: "item", mark: "mark", state: "mark", medal: "mark" };
 
+const grave = "chr_099"; // shown for anyone who has fallen
+
 export type Looks = { icon?: string; icon_url?: string; boss?: boolean; pack?: string; aura_effect?: number; curse?: number };
 
 /** How someone or something looks: a player's avatar, or else the image, in the space of its size class. An aura or a curse changes nothing of that space. */
@@ -81,6 +83,15 @@ export function art({ icon = "", icon_url = "", boss = false, pack, aura_effect:
   else if (!curse && aura) frame.append(layer(`effect_${String(aura).padStart(2, "0")}`, "aura"));
   frame.append(image);
   if (curse === 1 || curse === 3) frame.append(layer("effect_901", "curse"));
+  return frame;
+}
+
+/** How one side of a fight looks at the other: the pictures of monsters face left, all others right, and only a grave faces nowhere. */
+export function facing(looks: Looks, left: boolean): HTMLElement | undefined {
+  const frame = art(looks);
+  const { icon = "", icon_url = "" } = looks;
+  const faces = !avatarURL.test(icon_url) && icon.startsWith("mon_");
+  frame?.classList.toggle("turned", faces !== left && (icon !== grave || avatarURL.test(icon_url)));
   return frame;
 }
 

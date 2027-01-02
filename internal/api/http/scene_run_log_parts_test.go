@@ -50,7 +50,7 @@ func TestRunLogParts(t *testing.T) {
 		"an empty treasure": {row: runhost.LogRow{Entry: speaker, Treasure: &runhost.TreasureResult{Opener: "Hero"}}, text: "宝箱を開けたが、中は空だった。"},
 		"a prize": {
 			runhost.LogRow{Entry: speaker, Round: &runhost.RoundResult{Payout: &runhost.Payout{Names: []string{"Hero"}, Share: 7}, Started: 2}},
-			"優勝したHeroへ賞金7 Gが贈られた！第 2 ラウンド試合開始！", parts{{partReward, "優勝したHeroへ賞金7 Gが贈られた！"}, {partPlain, "第 2 ラウンド試合開始！"}},
+			"優勝したHeroへ賞金7 Gが贈られた！賞金は預かり所に届いている。第 2 ラウンド試合開始！", parts{{partReward, "優勝したHeroへ賞金7 Gが贈られた！"}, {partPlain, "賞金は預かり所に届いている。第 2 ラウンド試合開始！"}},
 		},
 	} {
 		got := runLogEntries([]runhost.LogRow{tc.row})[0]

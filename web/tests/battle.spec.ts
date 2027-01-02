@@ -284,6 +284,66 @@ test.describe("Battle screen", () => {
   };
   const sideways = (page: Page) => page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight]);
 
+  test("the two sides of a fight look at each other, whatever way they were drawn", async ({ page }) => {
+    const both = [
+      actor("char-1", "ゆうしゃ", { aura_effect: 2 }), actor("pet", "なかまのまもの", { icon: "mon_002", npc: true }),
+      actor("rival", "あいて", { enemy: true, icon: "job_6_f", curse: 2 }), actor("foe", "てき", { enemy: true }), actor("grave", "はか", { enemy: true, icon: "chr_099", hp: 0 }),
+    ];
+    const context = fight();
+    (context.scene.data as Schemas["ActivitySceneData"]).run!.actors = both;
+    await play(page, context);
+    const turned = (name: string) => cell(page, name).locator(".art > img").evaluateAll((all) => all.map((image) => getComputedStyle(image).scale === "-1 1"));
+    expect(await turned("ゆうしゃ")).toEqual([false, false]); // with the aura
+    expect(await turned("なかまのまもの")).toEqual([true]);
+    expect(await turned("あいて")).toEqual([true, true]); // with the curse
+    expect(await turned("てき")).toEqual([false]);
+    expect(await turned("はか")).toEqual([false]);
+    await expect(page.locator(".plate").first()).toHaveCSS("scale", "none"); // words are never mirrored
+  });
+
+  test("a match tells both sides how it stands and what to do next", async ({ page }) => {
+    const start = { operation: "start", name: "かいし", kind: "room" as const, mp_cost: 0, submittable: true };
+    const action = act({ operation: { ...text, ...enumOf("attack", "start") } });
+    const red = { team_id: "#FF3333", name: "レッド" };
+    const at = (state: "fighting" | "round_won" | "match_won" | "drawn" | "finished" | "limit" | undefined, hp = 9, kind: "pvp" | "gvg" = "pvp") => {
+      const winner = state && ["round_won", "match_won", "finished"].includes(state) ? red : undefined;
+      const context = fight({ [kind]: { room_name: "しあい", target_wins: 2, wins: [], ...(state && { state }), ...(winner && { winner }) } }, action, [operations[0]!, start]);
+      (context.scene.data as Schemas["ActivitySceneData"]).run!.self_vitality!.hp = hp;
+      return { status: 200, json: context };
+    };
+    const steps: [ReturnType<typeof at>, string[], boolean][] = [
+      [at("fighting", 0), ["You have fallen. Waiting for the round to be decided."], false],
+      [at("round_won"), ["Red wins the round! かいし goes on to the next one."], true],
+      [at("round_won", 0), ["Red wins the round! かいし goes on to the next one."], true],
+      [at("drawn", 0), ["A draw. かいし goes on to the next round."], true],
+      [at("match_won"), ["Red wins! かいし settles the match."], true],
+      [at("finished"), ["The match is over: Red won it. Flee to leave the room."], false],
+      [at("finished", 0, "gvg"), ["The match is over: レッド won it. Flee to leave the room."], false],
+      [at("limit"), ["The match ended undecided. Flee to leave the room."], false],
+      [at(undefined), [], true],
+    ];
+    await play(page, at("fighting").json, { [contextKey]: steps.map(([reply]) => reply) });
+    const told = page.locator("#scene-standing .notice");
+    const kaishi = page.locator("#actions .moves").getByRole("button", { name: "かいし" });
+    await expect(told).toHaveCount(0);
+    await expect(kaishi).toHaveCount(0);
+    for (const [, words, offered] of steps) {
+      await refresh(page);
+      await expect(told).toHaveText(words);
+      await expect(kaishi).toHaveCount(offered ? 1 : 0);
+    }
+  });
+
+  test("whoever can only press かいし sees no empty list while it does nothing", async ({ page }) => {
+    const start = { operation: "start", name: "かいし", kind: "room" as const, mp_cost: 0, submittable: true };
+    const at = (state: "fighting" | "round_won") => fight({ pvp: { room_name: "しあい", target_wins: 2, wins: [], state } }, act({ operation: { ...text, ...enumOf("start") } }), [start]);
+    await play(page, at("fighting"), { [contextKey]: { status: 200, json: at("round_won") } });
+    await expect(page.locator("#names button").first()).toBeVisible();
+    await expect(page.locator("#actions .moves")).toHaveCount(0);
+    await refresh(page);
+    await expect(page.locator("#actions .moves").getByRole("button")).toHaveText(["かいし"]);
+  });
+
   for (const [width, height] of [[360, 800], [1280, 800]] as const) {
     test(`four against four fit the screen at ${width}×${height}, and a foe is attacked in two presses`, async ({ page }) => {
       await page.setViewportSize({ width, height });

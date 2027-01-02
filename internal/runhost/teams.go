@@ -36,6 +36,50 @@ func (r *State) livingTeams() []string {
 	return colors
 }
 
+// MatchState is how a match stands, as a later かいし would find it.
+type MatchState string
+
+const (
+	MatchFighting MatchState = "fighting"  // several teams stand
+	MatchRoundWon MatchState = "round_won" // one team stands; かいし counts it and starts the next round
+	MatchWon      MatchState = "match_won" // one team stands for the target; かいし settles the match
+	MatchDrawn    MatchState = "drawn"     // nobody stands; かいし starts the next round
+	MatchFinished MatchState = "finished"  // settled; the room is only left
+	MatchLimit    MatchState = "limit"     // past the last counted round; the room is only left
+)
+
+// maxCountedRound is checked before the tally, so round 11 is played but never counted.
+const maxCountedRound = 10
+
+// MatchStanding tells how the match stands and, where it has one, the color
+// that won the round or the match; both are empty before round 1. It changes nothing.
+func (r *State) MatchStanding(paid bool, wins map[string]int, target int) (MatchState, string) {
+	if r.Round == 0 {
+		return "", ""
+	}
+	if paid {
+		for color, n := range wins {
+			if n >= target {
+				return MatchFinished, color
+			}
+		}
+		return MatchFinished, ""
+	}
+	if r.Round > maxCountedRound {
+		return MatchLimit, ""
+	}
+	switch alive := r.livingTeams(); {
+	case len(alive) == 0:
+		return MatchDrawn, ""
+	case len(alive) > 1:
+		return MatchFighting, ""
+	case wins[alive[0]]+1 >= target:
+		return MatchWon, alive[0]
+	default:
+		return MatchRoundWon, alive[0]
+	}
+}
+
 // TeamMatch is a team room's match state and the mode's own rules for a later
 // かいし. Wins is updated in place; the errors stay mode-owned.
 type TeamMatch struct {
@@ -67,8 +111,7 @@ func (s *Service[R, P]) teamKaishi(ctx context.Context, r *State, actor string, 
 	if m.Paid {
 		return Effects{}, m.Finished
 	}
-	// Checked before the tally, so round 11 is played but never counted.
-	if r.Round > 10 {
+	if r.Round > maxCountedRound {
 		return Effects{}, m.RoundLimit(r.Round)
 	}
 	var fx Effects

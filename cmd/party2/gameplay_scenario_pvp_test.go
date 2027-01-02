@@ -293,12 +293,24 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 			t.Fatalf("%s did not fell the rival: %+v", step, fallen)
 		}
 	}
+	// Winner and loser read the same standing.
+	assertStanding := func(want, winner string) {
+		t.Helper()
+		for _, m := range []struct{ token, id string }{{leaderToken, leader}, {rivalToken, rival}} {
+			pvp := a.runContext(m.token, m.id).Scene.Data.Run.PvP
+			if pvp == nil || pvp.State != want || (pvp.Winner != nil) != (winner != "") || winner != "" && pvp.Winner.Name != winner {
+				t.Fatalf("standing = %+v, want %q %q", pvp, want, winner)
+			}
+		}
+	}
+	assertStanding("fighting", "")
 	// The leader's first かいし was its action, so the blow waits out its interval.
 	a.expireRunInterval(runID, leader)
 	sureHit()
 	before := a.runContext(leaderToken, leader)
 	attacked := a.runCommand(leaderToken, leader, before, "run_operation", map[string]any{"command_id": "blow", "operation": "attack", "target_id": rival}, http.StatusOK)
 	assertRivalFelled("round 1 blow", attacked)
+	assertStanding("round_won", "レッド")
 	// A lost handoff response is resolved by resending the identical pvp_start,
 	// even after later commands: it returns the original receipt and moves no gold.
 	startParams := map[string]any{"room_id": roomID}
@@ -334,6 +346,7 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 	if counted.Result.Round != 2 {
 		t.Fatalf("counted round: %+v", counted.Result)
 	}
+	assertStanding("fighting", "")
 	assertMatchBattleRows(t, a, runID, leader, rival)
 	// SQL owns the tally and its room-log row across a restart, including for the other member.
 	a.restart()
@@ -347,19 +360,21 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 	sureHit()
 	finalBlow := a.runCommand(leaderToken, leader, a.runContext(leaderToken, leader), "run_operation", map[string]any{"command_id": "final-blow", "operation": "attack", "target_id": rival}, http.StatusOK)
 	assertRivalFelled("round 2 blow", finalBlow)
+	assertStanding("match_won", "レッド")
 	afterRestart := a.runContext(rivalToken, rival)
 	pay := map[string]any{"command_id": "pay", "operation": "start"}
 	paid := a.runCommand(rivalToken, rival, afterRestart, "run_operation", pay, http.StatusOK)
 	if paid.Result.Version != finalBlow.Result.Version+1 || paid.Result.Round != 2 {
 		t.Fatalf("payout: %+v", paid.Result)
 	}
-	wantNotice := "優勝した" + leaderName + "へ賞金200 Gが贈られた！"
+	wantNotice := "優勝した" + leaderName + "へ賞金200 Gが贈られた！賞金は預かり所に届いている。"
 	for _, observed := range []runObserved{paid.Context, a.runContext(leaderToken, leader)} {
 		run := observed.Scene.Data.Run
 		if log := observed.Scene.PlaceLog; run == nil || run.Version != paid.Result.Version || run.PvP == nil || !slices.Equal(run.PvP.Wins, []matchWins{{pvp.ColorRed, "レッド", 2}}) || len(log) == 0 || log[0].Text != wantNotice {
 			t.Fatalf("payout observation: %+v / %+v", run, observed.Scene.PlaceLog)
 		}
 	}
+	assertStanding("finished", "レッド")
 	// An identical retry returns the stored receipt and pays nothing more.
 	if replay := a.runCommand(rivalToken, rival, afterRestart, "run_operation", pay, http.StatusOK); replay.Result != paid.Result {
 		t.Fatalf("payout replay: %+v / %+v", replay.Result, paid.Result)

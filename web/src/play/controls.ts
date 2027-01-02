@@ -165,14 +165,16 @@ function refill(form: HTMLElement, old: HTMLElement): void {
 }
 
 /** A button for each value of the input that names the command, the leading ones first, and the whole form for what a press cannot give. */
-export function eachValue(action: Action, leading: string[]): (HTMLElement | undefined)[] {
+export function eachValue(action: Action, leading: string[], idle: string[]): (HTMLElement | undefined)[] {
   const inputs = inputsOf(action, {}).filter((i) => !unlisted(i));
   const input = inputs.find((i) => action.verb === `{${i.name}}`);
   if (!input || inputs.length < 2) return [drawnControl(action)];
   return [
-    keep(`${action.action} each`, basis(action), () => {
+    keep(`${action.action} each`, [basis(action), idle], () => {
       const place = ({ value }: Choice) => (leading.includes(String(value)) ? leading.indexOf(String(value)) : leading.length);
-      const node = group(actionLabel(action), [...input.choices!].sort((a, b) => place(a) - place(b)).map(({ value, text, name }) => {
+      const offered = input.choices!.filter(({ value }) => !idle.includes(String(value)));
+      if (!offered.length) return undefined;
+      const node = group(actionLabel(action), offered.sort((a, b) => place(a) - place(b)).map(({ value, text, name }) => {
         const row = rowButton(action, { [input.name]: value }, text);
         if (text.startsWith(`${name} `)) row.replaceChildren(name, " ", element("small", text.slice(name.length + 1)));
         return row;

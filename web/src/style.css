@@ -763,6 +763,11 @@
     filter: var(--rim);
   }
 
+  /* The sides of a fight look at each other, whatever way the picture was drawn. */
+  .art.turned > img {
+    scale: -1 1;
+  }
+
   /* Both lie on the picture's own space, so nothing around it moves. */
   .art > :is(.aura, .curse) {
     position: absolute;

@@ -849,7 +849,7 @@ func TestRunGatewayRoomLog(t *testing.T) {
 		{npc(runhost.LogRow{Round: &runhost.RoundResult{Round: 1, Draw: true, Started: 2}}), "＠", "第1ラウンドは引き分けに終わった！\n第 2 ラウンド試合開始！"},
 		{npc(runhost.LogRow{Round: &runhost.RoundResult{Round: 1, Tally: []runhost.TeamWins{{Team: "レッド", Wins: 1}, {Team: "ブルー", Wins: 2}}, Started: 2}}), "＠", "レッド 1勝 / ブルー 2勝 / 第 2 ラウンド試合開始！"},
 		{npc(runhost.LogRow{Round: &runhost.RoundResult{Round: 3, Payout: &runhost.Payout{Share: 50}}}), "＠", "今回は優勝パーティーが決まらなかった…"},
-		{npc(runhost.LogRow{Round: &runhost.RoundResult{Round: 3, Payout: &runhost.Payout{Names: []string{"A", "B"}, Share: 50}}}), "＠", "優勝したA、Bへ賞金50 Gが贈られた！"},
+		{npc(runhost.LogRow{Round: &runhost.RoundResult{Round: 3, Payout: &runhost.Payout{Names: []string{"A", "B"}, Share: 50}}}), "＠", "優勝したA、Bへ賞金50 Gが贈られた！賞金は預かり所に届いている。"},
 		{npc(runhost.LogRow{Round: &runhost.RoundResult{Round: 3, Champions: &runhost.Champions{Names: []string{"A", "B"}, Guild: "Alpha"}}}), "＠", "A、Bの所属する「Alphaギルド」が優勝を果たした！"},
 	} {
 		f.runs.obs.Log = []runhost.LogRow{tc.row}
