@@ -267,6 +267,30 @@ test("a destination keeps the focus while the place around it is refreshed", asy
   await expect(depot).toBeFocused();
 });
 
+test("a button that gets the focus back after a refusal does not take back what the player scrolled", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 420 });
+  const bank = at("bank", { deposit: 1, money: 0 }, []);
+  await play(page, bank, { [contextKey]: { status: 200, json: bank }, [actionKey]: { status: 422, json: { success: false, error: { code: "INVALID_REQUEST", message: "x" } } } });
+  await openName(page, "Go to");
+  let answer = (): void => undefined;
+  const asked = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/actions", async (route) => {
+    await asked;
+    await route.fallback();
+  });
+  const pressed = page.locator("#actions").getByRole("button", { name: "Depot" }).first();
+  await pressed.focus();
+  await page.keyboard.press("Enter");
+  await expect(pressed).toBeDisabled();
+  const panel = page.locator("#commands");
+  await panel.evaluate((node) => (node.scrollTop = node.scrollHeight));
+  const top = await panel.evaluate((node) => node.scrollTop);
+  await expect(pressed).not.toBeInViewport();
+  answer();
+  await expect(pressed).toBeFocused();
+  expect(await panel.evaluate((node) => node.scrollTop)).toBe(top);
+});
+
 test("switching tabs over speech or moving places does not hide later typed candidates", async ({ page }) => {
   const armorShop = at("shop_armor", { items: products.slice(0, 3), batch_items: products.slice(0, 3) }, [verb("かう", offerAll("shop_purchase", "店でアイテム購入", { shop_type: "armor" }))]);
   await play(page, places.shop!.context, { [contextKey]: { status: 200, json: armorShop } });
