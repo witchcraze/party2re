@@ -73,13 +73,15 @@ export function closePlay(): void {
   play.epoch++;
   clearTimeout(play.poll);
   clearTimeout(play.lift);
+  clearTimeout(play.settling);
+  play.settling = undefined;
   clearInterval(tick);
   wear(undefined); // the top page is drawn by the hour again
   play.characterId = play.context = drawn = play.offered = play.outcome = undefined;
   play.busy = play.refreshing = play.held = play.missed = play.ended = false;
   play.awaiting = undefined;
   play.notice = [];
-  play.refreshEvery = play.steadyAt = 0;
+  play.refreshEvery = 0;
   byId<HTMLSelectElement>("play-refresh").value = "0";
   told = shownPlace = fought = undefined;
   resetLog(); // a left view keeps no whispers

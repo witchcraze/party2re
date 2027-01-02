@@ -54,7 +54,7 @@ export function unpressable(node: Element): boolean {
   const command = sentBy(node);
   if (command === undefined) return false;
   const offer = offerOf(command);
-  return resting(command) || (Date.now() < play.steadyAt && !(offer && atOnce(offer)));
+  return resting(command) || (play.settling !== undefined && !(offer && atOnce(offer)));
 }
 
 /** Commands that lose something the player cannot get back alone. */

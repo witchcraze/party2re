@@ -179,6 +179,21 @@ test.describe("without a wait", () => {
     await expect.poll(() => commands(calls).length).toBe(2);
   });
 
+  test("the button comes back whatever the clock says, and also when the screen could not be read", async ({ page }) => {
+    await play(page, chapel, { [actionKey]: [done("chapel_offer"), { status: 200, json: { success: true, action: "chapel_offer", result: {} } }], [contextKey]: { status: 500, json: {} } });
+    const send = page.locator("#actions [type=submit]");
+    await page.evaluate(async () => {
+      document.querySelector<HTMLButtonElement>("#actions [type=submit]")!.click();
+      while (document.querySelector<HTMLButtonElement>("#play-reload")!.disabled) await new Promise(requestAnimationFrame);
+      const now = Date.now;
+      Date.now = () => now() - 1000; // as a timer that fires early, or a clock that is set back
+    });
+    await expect(send).toBeEnabled();
+    await send.click();
+    await expect(page.locator("#play-status")).not.toBeEmpty();
+    await expect(send).toBeEnabled();
+  });
+
   test("moving and looking again need not pause", async ({ page }) => {
     await play(page, chapel, { [actionKey]: done("scene_enter") });
     await openName(page, "Go to");
