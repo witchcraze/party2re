@@ -295,6 +295,13 @@ function renderScene(scene: Context["scene"]): void {
   shownPlace = place;
   const details = view.details?.(scene, play.language, readPage) ?? [];
   byId("scene-details").replaceChildren(...details);
+  const wanted = view.now?.(scene);
+  const tab = wanted && play.tabs.find((tab) => tab.nodes.length && tab.actions.some(({ action }) => action === wanted));
+  const now = tab ? wanted : undefined; // what is not offered yet comes up when it is
+  if (moved || now !== play.now) {
+    if (tab && !document.activeElement?.matches("#actions :is(input, select)")) play.open = tab.key; // not while a form is filled in
+    play.now = now;
+  }
   if (!play.tabs.some((tab) => tab.key === play.open)) {
     // The place opens on what it is for; with nothing of its own, on where to go next.
     const own = play.tabs.filter((tab) => tab.key !== "move" && tab.key !== "more");

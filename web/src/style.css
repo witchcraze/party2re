@@ -820,7 +820,8 @@
     background: var(--hover);
   }
 
-  .notice {
+  .notice,
+  .notice button {
     color: var(--accent);
   }
 

@@ -1,6 +1,6 @@
-import type { Scene } from "../api/client";
+import type { Scene, SceneAt } from "../api/client";
 import type { components } from "../api/schema.gen";
-import type { Language, MessageKey } from "../i18n";
+import { t, type Language, type MessageKey } from "../i18n";
 import { casinoRoom, lobby } from "./casino";
 import { depot } from "./depot";
 import * as facilities from "./facilities";
@@ -21,9 +21,11 @@ type PageParams = components["schemas"]["GatewayActionParams"]["scene_page"];
 export type SceneView<S = Scene> = {
   /** Commands whose rows say more than one listed value: controls draws them instead of the generic ones. */
   bound?: string[];
-  controls?(scene: S, ui: { language: Language; choices: (action: string, entries: Entry[]) => HTMLElement | undefined }): (HTMLElement | undefined)[];
+  controls?(scene: S, ui: { language: Language; choices: (action: string, entries: Entry[]) => HTMLElement | undefined; /** Something new, told by a button that leads to where it is. */ way: (destination: string, text: string) => HTMLElement | undefined }): (HTMLElement | undefined)[];
   /** Commands named before the others, in this order; the place opens on the first that lists something, and on none where this is empty. */
   first?: string[];
+  /** The command that something here waits for now: it is named first, and opens by itself when that comes up. */
+  now?(scene: S): string | undefined;
   /** Two commands over one list, drawn as one table: a name buys or sells one, its last column several. */
   goods?: { one: string; many: string; columns?(row: unknown): [term: MessageKey, value: number][] };
   /** Commands shown as a button for each value, with the values that come first. */
@@ -53,7 +55,14 @@ type SceneKey<S> = S extends { kind: infer K extends string; location_id: infer 
 export type SceneViews = { [S in Scene as SceneKey<S>]: SceneView<S> };
 
 const controlsOnly = {};
-const home = { first: ["home_letter_send", "home_item_use"] };
+const home: SceneView<SceneAt<"facility" | "subject", "home">> = {
+  first: ["home_letter_send", "home_item_use"],
+  // The original tells of letters that have arrived as well (home.cgi:49-53).
+  controls({ data }, { language, way }) {
+    const unread = data.view?.private?.unread_letter_count ?? 0;
+    return [unread > 0 ? way("home_inbox", t(language, "fact.unreadLetters", { count: unread })) : undefined];
+  },
+};
 
 const views: SceneViews = {
   "activity/*": controlsOnly,
