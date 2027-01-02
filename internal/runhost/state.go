@@ -11,6 +11,41 @@ func (r *State) Actor(id string) *corebattle.LifetimeActor {
 	return findActor(r.Battle.Actors, id)
 }
 
+// accepts reports whether cmd still means what its actor saw. Others acting in
+// between do not refuse it, as legacy serializes commands without comparing what
+// was seen (_battle.cgi:453–462). A round that moved on does, or two members
+// advancing together would climb twice; so does the actor's own later command,
+// which may be this one sent again; and so does a fallen opponent, which legacy
+// replaces by a random one.
+func (r *State) accepts(cmd Command) bool {
+	if cmd.Version == r.Version {
+		return true
+	}
+	if cmd.Version > r.Version || r.TimedOut || cmd.Version < max(1, r.RoundVersion, r.Acted[cmd.ActorID]) {
+		return false
+	}
+	actor := r.Actor(cmd.ActorID)
+	for _, id := range []string{cmd.TargetID, cmd.Input, cmd.SecondTargetID, cmd.FollowUpTargetID} {
+		if target := r.Actor(id); actor != nil && target != nil && target.HP <= 0 && target.TeamID != actor.TeamID {
+			return false
+		}
+	}
+	return true
+}
+
+// commit numbers the state that actorID's command leaves, given the round and
+// stage it found.
+func (r *State) commit(actorID string, round int, stageID string) {
+	r.Version++
+	if r.Round != round || r.StageID != stageID {
+		r.RoundVersion, r.Acted = r.Version, nil
+	}
+	if r.Acted == nil {
+		r.Acted = make(map[string]int)
+	}
+	r.Acted[actorID] = r.Version
+}
+
 // Watching reports a former member job96's あやつる turned into a puppet: it
 // keeps observing the run as a non-member until にげる (_battle.cgi:654–665).
 func (r *State) Watching(actor string) bool {

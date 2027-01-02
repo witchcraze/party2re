@@ -38,7 +38,7 @@ test("login resolves the sole character and enters it explicitly, keeping the se
   await logOut(page);
   await expect(page.getByRole("button", { name: "@Log in" })).toBeVisible();
   expect(calls.find((r) => r.method() === "DELETE")!.headers()["authorization"]).toBe(`Bearer ${token}`);
-  expect(count(calls, "GET /api/v1/presence")).toBe(2); // the list returns with the form
+  await expect.poll(() => count(calls, "GET /api/v1/presence")).toBe(2); // the list returns with the form
 
   await page.reload(); // a reload never resumes the session
   await expect(page.getByRole("button", { name: "@Log in" })).toBeVisible();

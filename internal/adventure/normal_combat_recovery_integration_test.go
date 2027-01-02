@@ -64,7 +64,7 @@ func actorCommand(f *normalFixture, r *adventure.NormalRun, actor int, id, actio
 }
 
 // raceCommands submits both commands behind one barrier and returns the index
-// of the one that committed; the other must lose the version race. Each has a
+// of the one that committed; the other must be refused. Each has a
 // dead-man bound, so a lock-order hang surfaces as a deadlock, not a stuck test.
 func raceCommands(t *testing.T, f *normalFixture, a, b runhost.Command) int {
 	t.Helper()
@@ -129,15 +129,16 @@ func countReceipts(t *testing.T, f *normalFixture, runID, prefix string) int {
 	return n
 }
 
-// Two members striking the same version: one operation commits per round and
-// every round credits one defeat's earnings to the unchanged roster.
+// Two members striking the same foe from one version: one fells it, the other is
+// refused instead of hitting the guard, and every round credits one defeat's
+// earnings to the unchanged roster.
 func TestRunCombatPairedMembersSerializeAndConserveEarnings(t *testing.T) {
 	rounds := testutil.GetStressConfig().OpsPerWorker
 	var foes []corebattle.LifetimeActor
 	for i := range rounds {
 		foes = append(foes, rewardFoe(fmt.Sprintf("foe-%02d", i)))
 	}
-	f, cmd := combatParty(t, 2, foes...)
+	f, cmd := combatParty(t, 2, append(foes, runEnemy("guard", 900))...)
 	before := slices.Clone(f.actors)
 	initial := readStockRoom(t, f, cmd.RunID)
 	perKill, total := 0, ledgerGold(initial)
@@ -149,7 +150,7 @@ func TestRunCombatPairedMembersSerializeAndConserveEarnings(t *testing.T) {
 			actorCommand(f, r, 1, fmt.Sprintf("race-%d-b", i), "attack", foe.ID))
 		after := readStockRoom(t, f, cmd.RunID)
 		if after.Version != r.Version+1 || runActorByID(after, foe.ID) != nil ||
-			!reflect.DeepEqual(after.Roster, initial.Roster) || !reflect.DeepEqual(members(after), members(initial)) {
+			runActorByID(after, "guard").HP != 900 || !reflect.DeepEqual(after.Roster, initial.Roster) || !reflect.DeepEqual(members(after), members(initial)) {
 			t.Fatalf("round %d: version %d->%d roster=%v members=%v", i, r.Version, after.Version, after.Roster, members(after))
 		}
 		delta := ledgerGold(after) - total
@@ -167,8 +168,41 @@ func TestRunCombatPairedMembersSerializeAndConserveEarnings(t *testing.T) {
 	}
 }
 
-// A strike racing another member's exit: whichever commits first, the retried
-// loser applies once and the survivors keep their order and leader.
+// Four members who saw the same version all act, in turn and at once, without
+// reading the room again in between (#5154).
+func TestRunCombatFourMembersActOnOneVersion(t *testing.T) {
+	f, cmd := combatParty(t, 4, runEnemy("guard", 1_000_000))
+	attempt := func(r *adventure.NormalRun, round, actor int) error {
+		_, err := f.svc.Command(t.Context(), actorCommand(f, r, actor, fmt.Sprintf("r%d-%d", round, actor), "defend", ""))
+		return err
+	}
+	f.clock.add(3 * time.Second)
+	r := readStockRoom(t, f, cmd.RunID)
+	for actor := range f.actors {
+		if err := attempt(r, 0, actor); err != nil {
+			t.Fatalf("member %d in turn: %v", actor, err)
+		}
+	}
+	for round := 1; round <= testutil.GetStressConfig().OpsPerWorker; round++ {
+		f.clock.add(3 * time.Second)
+		r = readStockRoom(t, f, cmd.RunID)
+		var all []func() error
+		for actor := range f.actors {
+			all = append(all, func() error { return attempt(r, round, actor) })
+		}
+		for actor, err := range testutil.RunRace(all...) {
+			if err != nil {
+				t.Fatalf("round %d member %d at once: %v", round, actor, err)
+			}
+		}
+		if after := readStockRoom(t, f, cmd.RunID); after.Version != r.Version+4 {
+			t.Fatalf("round %d: version %d->%d, want each once", round, r.Version, after.Version)
+		}
+	}
+}
+
+// A strike and another member's exit from one version: whichever commits first,
+// both apply once and the survivors keep their order and leader.
 func TestRunCombatStrikeRacingExitKeepsSurvivorsAndEarnings(t *testing.T) {
 	f, cmd := combatParty(t, 3, rewardFoe("foe"), runEnemy("guard", 900))
 	before := slices.Clone(f.actors)
@@ -176,13 +210,11 @@ func TestRunCombatStrikeRacingExitKeepsSurvivorsAndEarnings(t *testing.T) {
 	r := readStockRoom(t, f, cmd.RunID)
 	strike := actorCommand(f, r, 0, "strike", "attack", "foe")
 	exit := actorCommand(f, r, 1, "exit", "exit", "")
-	loser := strike
-	if raceCommands(t, f, strike, exit) == 0 {
-		loser = exit
+	send := func(cmd runhost.Command) func() error {
+		return func() error { _, err := f.svc.Command(t.Context(), cmd); return err }
 	}
-	loser.ID, loser.Version = "retry-"+loser.ID, r.Version+1
-	if _, err := f.svc.Command(t.Context(), loser); err != nil {
-		t.Fatal(err)
+	if struck, left := testutil.RunRace2(send(strike), send(exit)); struck != nil || left != nil {
+		t.Fatalf("race outcome: %v / %v", struck, left)
 	}
 	after := readStockRoom(t, f, cmd.RunID)
 	survivors := []string{f.actors[0].ID, f.actors[2].ID}

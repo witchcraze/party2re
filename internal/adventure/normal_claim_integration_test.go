@@ -132,7 +132,7 @@ func TestNormalRunPairedChestClaim(t *testing.T) {
 	stats := testutil.RunConcurrentStressTest(t, testutil.GetStressConfig(), func(worker, op int) error {
 		c := f.actors[(worker+op)%2]
 		_, err := f.svc.Command(context.Background(), runhost.Command{PlayerID: c.PlayerID, ActorID: c.ID, RunID: runID, ID: "claim-" + c.ID, Version: r.Version, Action: "chest", TargetID: r.Boxes[0].ID})
-		if errors.Is(err, runhost.ErrConflict) {
+		if errors.Is(err, runhost.ErrNoUnopenedTreasure) {
 			return nil
 		}
 		return err

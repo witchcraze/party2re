@@ -58,7 +58,8 @@ func TestRunLogExitAndLeaderIntegration(t *testing.T) {
 	}
 	f.stage(t, runID, "$.leader_id", a.ID)
 
-	stale := runhost.Command{PlayerID: a.PlayerID, ActorID: a.ID, RunID: runID, ID: id.New(), Version: f.version(t, runID) - 1, Action: "exit"}
+	// a's own join is the second version, so the first is from before it.
+	stale := runhost.Command{PlayerID: a.PlayerID, ActorID: a.ID, RunID: runID, ID: id.New(), Version: f.version(t, runID) - 2, Action: "exit"}
 	if _, err := f.svc.Command(ctx, stale); !errors.Is(err, runhost.ErrConflict) {
 		t.Fatal(err)
 	}
@@ -170,6 +171,7 @@ func TestRunLogCommitOrderStressIntegration(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	seen := f.version(t, runID) // all leave from the same version, and nobody is refused
 	var next atomic.Int32
 	versions := make([]int, len(members))
 	cfg := testutil.GetStressConfig()
@@ -177,19 +179,10 @@ func TestRunLogCommitOrderStressIntegration(t *testing.T) {
 	stats := testutil.RunConcurrentStressTest(t, cfg, func(int, int) error {
 		i := int(next.Add(1)) - 1
 		c := members[i]
-		cmd := runhost.Command{PlayerID: c.PlayerID, ActorID: c.ID, RunID: runID, ID: id.New(), Action: "exit"}
-		for {
-			var err error
-			if err = f.db.QueryRowContext(ctx, `SELECT version FROM runs WHERE run_id=?`, runID).Scan(&cmd.Version); err != nil {
-				return err
-			}
-			receipt, err := f.svc.Command(ctx, cmd)
-			if errors.Is(err, runhost.ErrConflict) {
-				continue
-			}
-			versions[i] = receipt.Version
-			return err
-		}
+		cmd := runhost.Command{PlayerID: c.PlayerID, ActorID: c.ID, RunID: runID, ID: id.New(), Version: seen, Action: "exit"}
+		receipt, err := f.svc.Command(ctx, cmd)
+		versions[i] = receipt.Version
+		return err
 	})
 	if stats.Failures != 0 || stats.Deadlocks != 0 {
 		t.Fatal(stats)

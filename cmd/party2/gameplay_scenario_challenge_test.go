@@ -374,8 +374,8 @@ func TestGameplayScenario_ChallengeRun(t *testing.T) {
 	if opened.Result.Box == nil || opened.Result.Box.OpenedBy != member {
 		t.Fatalf("chest: %+v", opened.Result)
 	}
-	// An identical retry replays the receipt; the same identity with other input,
-	// or a stale version, is rejected without mutation.
+	// An identical retry replays the receipt; the same identity with other input
+	// is rejected without mutation.
 	if again := a.runCommand(memberToken, member, before, "run_chest", chest, http.StatusOK); again.Result.Version != opened.Result.Version || again.Result.Box == nil || *again.Result.Box != *opened.Result.Box {
 		t.Fatalf("chest replay: %+v / %+v", again.Result, opened.Result)
 	}
@@ -383,16 +383,10 @@ func TestGameplayScenario_ChallengeRun(t *testing.T) {
 		t.Fatalf("reused identity: %+v", reused)
 	}
 	a.expireRunInterval(runID, leader)
-	stale := a.runContext(leaderToken, leader)
-	stale.AvailableActions[slices.IndexFunc(stale.AvailableActions, func(o struct {
-		Action         string          `json:"action"`
-		ParamsTemplate map[string]any  `json:"params_template"`
-		ParamsSchema   json.RawMessage `json:"params_schema"`
-	}) bool {
-		return o.Action == "run_chest"
-	})].ParamsTemplate["version"] = before.Scene.Data.Run.Version
-	if out := a.runCommand(leaderToken, leader, stale, "run_chest", map[string]any{"command_id": "l-stale", "box_id": "box-2"}, http.StatusConflict); out.Error.Code != "RUN_CONFLICT" || out.Context.Scene.Data.Run.Version != opened.Result.Version {
-		t.Fatalf("stale command: %+v", out)
+	// What the leader saw before the member's chest still holds, except for the box that is gone.
+	seen := before.Scene.Data.Run.Version
+	if out := a.runCommand(leaderToken, leader, a.runContext(leaderToken, leader), "run_chest", map[string]any{"command_id": "l-late", "version": seen, "box_id": "box-1"}, http.StatusUnprocessableEntity); out.Error.Code != "RUN_NO_TREASURE" || out.Context.Scene.Data.Run.Version != opened.Result.Version {
+		t.Fatalf("opened box: %+v", out)
 	}
 	// An outsider cannot command the run.
 	body, err := json.Marshal(map[string]any{"action": "run_exit", "params": map[string]any{"run_id": runID, "version": opened.Result.Version, "command_id": "o-exit"}})
@@ -406,7 +400,7 @@ func TestGameplayScenario_ChallengeRun(t *testing.T) {
 
 	// Individual exit: the member continues as leader until the last exit.
 	a.expireRunInterval(runID, leader)
-	if exited := a.runCommand(leaderToken, leader, a.runContext(leaderToken, leader), "run_exit", map[string]any{"command_id": "l-exit"}, http.StatusOK); exited.Result.Disposition != "exit" || exited.Context.Scene.Data.Run != nil {
+	if exited := a.runCommand(leaderToken, leader, a.runContext(leaderToken, leader), "run_exit", map[string]any{"command_id": "l-exit", "version": seen}, http.StatusOK); exited.Result.Disposition != "exit" || exited.Context.Scene.Data.Run != nil {
 		t.Fatalf("leader exit: %+v", exited)
 	}
 	if rest := a.runContext(memberToken, member); rest.Scene.Data.Run == nil || rest.Scene.Data.Run.LeaderID != member {

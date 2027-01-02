@@ -667,7 +667,7 @@ func TestRunLevelsOnlyAtActionTail(t *testing.T) {
 	exit(2, several)
 }
 
-// Competing kills, moves and departures on one version apply exactly once,
+// Kills, moves and a departure sent from one version each apply at most once,
 // without deadlocks, and conserve every member's gold.
 func TestRunPairedCommandsConserveAssets(t *testing.T) {
 	f := newRunFixture(t, 2)
@@ -681,13 +681,16 @@ func TestRunPairedCommandsConserveAssets(t *testing.T) {
 	stats := testutil.RunConcurrentStressTest(t, testutil.GetStressConfig(), func(worker, op int) error {
 		c := f.actors[(worker+op)%2]
 		action := actions[(worker*7+op)%len(actions)]
+		if action == "exit" && c.ID == f.actors[0].ID {
+			action = "attack" // one member stays, and with it the run
+		}
 		target := ""
 		if action == "attack" {
 			target = enemy
 		}
 		_, err := f.svc.Command(context.Background(), runhost.Command{PlayerID: c.PlayerID, ActorID: c.ID, RunID: runID, ID: action + "-" + c.ID, Version: version, Action: action, TargetID: target})
-		// Stale versions conflict, a move waits for the kill, and a departed member is no longer enrolled.
-		if errors.Is(err, runhost.ErrConflict) || errors.Is(err, dungeon.ErrCombatActive) || errors.Is(err, runhost.ErrForbidden) {
+		// A member acts once per version it saw, a fallen target or a left floor conflicts, nobody attacks without a foe, a move waits for the kill, and a departed member is no longer enrolled.
+		if errors.Is(err, runhost.ErrConflict) || errors.Is(err, runhost.ErrUnavailable) || errors.Is(err, dungeon.ErrCombatActive) || errors.Is(err, runhost.ErrForbidden) {
 			return nil
 		}
 		return err
@@ -696,13 +699,36 @@ func TestRunPairedCommandsConserveAssets(t *testing.T) {
 		t.Fatal(stats)
 	}
 	r := f.run(t, runID)
-	if r.Version != version+1 {
-		t.Fatal("competing commands applied", r.Version-version, "times")
+	// committed is the version a member's command left, or 0 when it was refused.
+	committed := func(action string, actor int) int {
+		t.Helper()
+		receipt, err := f.store.FindRunReceipt(t.Context(), runID, action+"-"+f.actors[actor].ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if receipt == nil {
+			return 0
+		}
+		return receipt.Version
 	}
-	// Each member alive at a defeat earns its full reward (_battle.cgi:200–215).
+	for i := range f.actors {
+		applied := 0
+		for _, action := range actions {
+			if committed(action, i) > 0 {
+				applied++
+			}
+		}
+		if applied > 1 {
+			t.Fatal("one member acted", applied, "times on what it saw once")
+		}
+	}
+	// Each member alive at a defeat earns its full reward (_battle.cgi:200–215); one that left before it earns none.
 	total, gained := 0, 0
 	if a := r.Actor(enemy); a == nil || a.HP <= 0 {
 		gained = 2 * 5
+		if left := committed("exit", 1); left > 0 && left < committed("attack", 0) {
+			gained = 5
+		}
 	}
 	for i, c := range f.actors {
 		total += f.character(t, i).Money + r.Recipients[c.ID].Pending.Gold

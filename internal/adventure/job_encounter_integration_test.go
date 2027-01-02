@@ -203,8 +203,8 @@ func TestJobEncounterSQLPairedTreasureCommandsConserveCounterAndStock(t *testing
 	}
 	stats := testutil.RunConcurrentStressTest(t, testutil.GetStressConfig(), func(worker, op int) error {
 		_, err := f.svc.Command(context.Background(), commands[(worker+op)%2])
-		if errors.Is(err, runhost.ErrConflict) {
-			return nil
+		if errors.Is(err, runhost.ErrUnavailable) {
+			return nil // the other took the only box
 		}
 		return err
 	})

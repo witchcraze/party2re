@@ -167,9 +167,17 @@ func TestNormalRunEXEntryVersusExitStress(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Exactly one of the competing commands committed against the shared version.
-	if (r.Round == adventure.EXBossFloor) == (len(r.Roster) == 1) {
-		t.Fatalf("both or neither committed: floor=%d roster=%v", r.Round, r.Roster)
+	// The leader advances either way. An exit that came first stands; one from the floor below is refused.
+	left, err := f.store.FindRunReceipt(t.Context(), runID, exit.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantRoster := []string{c.ID, other.ID}
+	if left != nil {
+		wantRoster = []string{c.ID}
+	}
+	if r.Round != adventure.EXBossFloor || !slices.Equal(r.Roster, wantRoster) {
+		t.Fatalf("floor=%d roster=%v, want %v", r.Round, r.Roster, wantRoster)
 	}
 	for _, before := range f.actors {
 		after, err := f.chars.FindByID(context.Background(), before.ID)
@@ -325,7 +333,7 @@ func TestNormalRunEXFixedClaimVersusExitStress(t *testing.T) {
 	}
 	stats := testutil.RunConcurrentStressTest(t, testutil.GetStressConfig(), func(worker, op int) error {
 		_, err := f.svc.Command(context.Background(), commands[(worker+op)%len(commands)])
-		if errors.Is(err, runhost.ErrConflict) || errors.Is(err, runhost.ErrForbidden) || errors.Is(err, runhost.ErrRecovery) {
+		if errors.Is(err, runhost.ErrConflict) || errors.Is(err, runhost.ErrForbidden) || errors.Is(err, runhost.ErrNoUnopenedTreasure) {
 			return nil
 		}
 		return err
@@ -337,16 +345,20 @@ func TestNormalRunEXFixedClaimVersusExitStress(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	opened := 0
+	opened := ""
 	for _, box := range r.Boxes {
-		if box.ID == fixed && box.OpenedBy != "" {
-			opened = 1
+		if box.ID == fixed {
+			opened = box.OpenedBy
 		}
 	}
 	delivered := countItem(t, f, a.ID, "item-263") + countItem(t, f, b.ID, "item-263")
-	// Exactly one competing command committed against the shared version.
-	if delivered != opened || opened+2-len(r.Roster) != 1 {
-		t.Fatalf("opened=%d delivered=%d roster=%v", opened, delivered, r.Roster)
+	// One claim commits. b leaves too, unless it was b's claim: its exit then came from before its own action.
+	wantRoster := []string{a.ID}
+	if opened == b.ID {
+		wantRoster = []string{a.ID, b.ID}
+	}
+	if opened == "" || delivered != 1 || !slices.Equal(r.Roster, wantRoster) {
+		t.Fatalf("opened=%q delivered=%d roster=%v", opened, delivered, r.Roster)
 	}
 }
 

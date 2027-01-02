@@ -274,8 +274,8 @@ func TestStoredToolSQLNoMatchWritesNothing(t *testing.T) {
 	assertAssets(t, f, owner, 100, 0)
 }
 
-// Two requesters race on the same run version; exactly one consumes its own
-// stored instance and the loser's depot is unchanged.
+// Two requesters act on the same run version. A team uses each stored tool once,
+// so exactly one consumes its own instance and the other finds no match.
 func TestStoredToolSQLPairedCommandsConserveItems(t *testing.T) {
 	f := newNormalFixture(t, 2)
 	c, depots := installStored(t, f)
@@ -306,7 +306,7 @@ func TestStoredToolSQLPairedCommandsConserveItems(t *testing.T) {
 		remaining += len(depotItems(t, depots, actor.ID))
 	}
 	history := storedHistory(t, f, run)
-	if remaining != 1 || c.calls.Load() != 1 || len(history) != 1 {
+	if remaining != 1 || c.calls.Load() != 2 || len(history) != 1 {
 		t.Fatal("paired commands duplicated stored use", remaining, c.calls.Load(), history)
 	}
 }
