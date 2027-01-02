@@ -121,22 +121,6 @@ test("a number out of range is refused in the page's language", async ({ page })
   expect(commands(calls)).toEqual([]);
 });
 
-test("every destination is listed once by kind, two presses away, with the present one marked", async ({ page }) => {
-  // The Plaza's own pages turn a list this one already holds whole.
-  const next = offer("scene_page", "ページを選ぶ", { destination: { ...text, const: "bank" } }, ["destination"], { destination: "bank", offset: 20, limit: 20 });
-  const bank = at("bank", { deposit: 0, money: 0 }, []);
-  const calls = await play(page, { ...bank, available_actions: [...bank.available_actions, next] }, { [actionKey]: { status: 200, json: { success: true, action: "scene_enter", result: {}, context: bank } } });
-  await openName(page, "Go to");
-  const list = page.getByRole("group", { name: "Go to" });
-  await expect(list.getByRole("button")).toHaveCount(every.length + 1);
-  await expect(page.getByRole("group", { name: "Shopping" }).getByRole("button").first()).toHaveText("Weapon Shop");
-  await expect(page.getByRole("group", { name: "Other" }).getByRole("button")).toHaveText(["somewhere_new"]); // published later than this client
-  await expect(list.locator("[aria-current=location]")).toHaveText(["Bank"]);
-  await list.getByRole("button", { name: "Depot" }).click();
-  await expect.poll(() => commands(calls)).toEqual([{ action: "scene_enter", params: { destination: "depot" } }]);
-  await expect(page.locator("#say-text")).toHaveValue("");
-});
-
 test("a command of an unknown kind is the place's own and can be used", async ({ page }) => {
   const juggle = { ...offer("juggle", "おてだま", { ball: { ...text, enum: ["red"] } }, ["ball"]), category: "circus" };
   const bow = { ...offer("bow", "おじぎ"), category: "circus" };

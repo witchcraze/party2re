@@ -25,7 +25,7 @@ test.describe("English", () => {
     await expect(page.locator("#place-log img")).toHaveCount(0);
     expect(await page.evaluate(() => (window as { pwned?: unknown }).pwned)).toBeUndefined();
 
-    const destinations = page.getByRole("group", { name: "Go to" });
+    const destinations = page.getByRole("group", { name: "Go to" }).getByRole("group", { name: "Frequent" });
     await expect(destinations.getByRole("button")).toHaveText(["Bank", "Home"]);
   });
 
@@ -333,7 +333,7 @@ test.describe("Japanese", () => {
     await form.getByLabel("パスワード", { exact: true }).fill("correct horse battery");
     await page.getByRole("button", { name: "＠ログイン" }).click();
     await expect(page.locator("#scene-title")).toHaveText("交流広場");
-    await expect(page.getByRole("group", { name: "施設を選ぶ" }).getByRole("button")).toHaveText(["銀行", "自宅"]);
+    await expect(page.getByRole("group", { name: "よく行く" }).getByRole("button")).toHaveText(["銀行", "自宅"]);
     await expect(page.locator("#status-list dt").first()).toHaveText("職業");
     await expect(page.locator("#timers li").first()).toHaveText(/^次の行動まで [1-3] 秒$/);
   });

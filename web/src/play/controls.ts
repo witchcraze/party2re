@@ -1,8 +1,8 @@
-import { element, fill, named } from "../dom";
+import { byId, element, fill, named } from "../dom";
 import { type MessageKey, t } from "../i18n";
 import { look, marks } from "../images";
 import { type Entry, type SceneView, viewOf } from "../scenes";
-import { byKind } from "../scenes/moves";
+import { sortPlaces } from "../scenes/moves";
 import { nameOver } from "../scenes/records";
 import { isGrave, rowButton } from "./box";
 import { button, checklist, draw, type Field, group, showing } from "./fields";
@@ -253,21 +253,42 @@ export function goodsTable(one: Action, many: Action | undefined, columns: NonNu
   return form;
 }
 
-/** Every destination in one list, by kind, with the present place marked. */
-export function destinations(action: Action, here: string): HTMLElement | undefined {
-  const input = inputsOf(action, {}).find((i) => i.choices?.length);
+/** Where to go: the usual places first, and every other one behind its kind. What a kind opens stands above the kinds, so that it is in sight on the lowest screen. */
+export function destinations(enter: Action, back: Action | undefined, visit: Action | undefined, here: string, old?: HTMLElement): HTMLElement | undefined {
+  const input = inputsOf(enter, {}).find((i) => i.choices?.length);
   if (!input) return undefined;
-  return group(
-    actionLabel(action),
-    byKind(input.choices!).map(([kind, places]) =>
-      group(
-        t(play.language, `play.move.${kind}`),
-        places.map(({ value, text }) => {
-          const node = rowButton(action, { [input.name]: value }, text);
-          if (value === here) node.setAttribute("aria-current", "location");
-          return node;
-        }),
-      ),
-    ),
-  );
+  const row = ({ value, text }: Choice) => {
+    const node = rowButton(enter, { [input.name]: value }, text);
+    if (value === here) node.setAttribute("aria-current", "location");
+    return node;
+  };
+  const { usual, near, kinds } = sortPlaces(input.choices!);
+  const lists = new Map<string, HTMLElement[]>([["usual", [...usual.map(row), ...(back ? [rowButton(back, {}, actionLabel(back))] : []), ...near.map(row)]], ...kinds.map(([kind, places]): [string, HTMLElement[]] => [kind, places.map(row)])]);
+  const form = visit && drawnControl(visit); // someone else's home
+  if (form) (lists.get("home") ?? lists.get("usual")!).push(form);
+  const heads = element("div");
+  heads.className = "kinds";
+  const groups = [...lists].map(([kind, nodes]) => {
+    const title = t(play.language, `play.move.${kind}` as MessageKey);
+    const places = group(title, nodes);
+    places.firstElementChild!.className = "visually-hidden"; // the pressed kind says the same
+    places.classList.add("places");
+    places.dataset.kind = kind;
+    const head = button(title, () => {
+      open(kind);
+      byId("commands").scrollTop = 0;
+    });
+    head.dataset.kind = kind;
+    heads.append(head);
+    return places;
+  });
+  const node = group(actionLabel(enter), [...groups, heads]);
+  node.firstElementChild!.className = "visually-hidden"; // as does the opened name above
+  const open = (kind: string) => {
+    node.dataset.open = kind;
+    for (const head of heads.children as HTMLCollectionOf<HTMLElement>) head.setAttribute("aria-pressed", String(head.dataset.kind === kind));
+    for (const places of groups) places.hidden = places.dataset.kind !== kind;
+  };
+  open(lists.has(old?.dataset.open ?? "") ? old!.dataset.open! : "usual");
+  return node;
 }

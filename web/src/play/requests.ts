@@ -1,5 +1,6 @@
 import { api, call, type Failure, outcomeUnknown } from "../api/client";
 import { readImages, wear } from "../images";
+import { visited } from "../scenes/moves";
 import type { Outcome } from "../scenes/run";
 import { tokenIssued } from "../tokens";
 import { box, renderBox, submitBox, write } from "./box";
@@ -112,6 +113,7 @@ export async function execute(action: string, params: Record<string, unknown>, t
   }
   play.outcome = result.ok && !issue ? ({ action: result.data.action || action, result: result.data.result } as Outcome) : undefined;
   if (result.ok) {
+    if (action === "scene_enter") visited(String(params.destination));
     clearTimeout(play.settling);
     play.settling = setTimeout(() => {
       play.settling = undefined;

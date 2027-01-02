@@ -1320,12 +1320,13 @@
   "play.more": "More",
   "play.reload": "Refresh",
   "play.several": "Several",
+  "play.move.usual": "Frequent",
   "play.move.shop": "Shopping",
-  "play.move.money": "Money and belongings",
+  "play.move.money": "Money, items",
   "play.move.quest": "Adventure",
-  "play.move.grow": "Training and workshops",
+  "play.move.grow": "Training",
   "play.move.play": "Games",
-  "play.move.town": "Towns and guilds",
-  "play.move.home": "Home",
+  "play.move.town": "Towns, guilds",
+  "play.move.home": "Homes, records",
   "play.move.other": "Other"
 }

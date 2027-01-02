@@ -33,7 +33,7 @@ async function deliver(action: Action | undefined, params: Record<string, unknow
 }
 
 /** The first thing to press or fill in for the text in the box. */
-export const firstChoice = () => document.querySelector<HTMLElement>("#candidates button") ?? document.querySelector<HTMLElement>("#actions :is(input, select, button)");
+export const firstChoice = () => document.querySelector<HTMLElement>("#candidates button") ?? [...document.querySelectorAll<HTMLElement>("#actions :is(input, select, button)")].find((node) => node.checkVisibility());
 
 export function submitBox(): void {
   const read = reading();

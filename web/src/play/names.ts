@@ -104,7 +104,9 @@ export function drawNames(scene: Context["scene"], view: SceneView, actions: Act
 
   const going = moves.flatMap((id) => find(id) ?? []).filter(isMove);
   const here = scene.subject ? "" : scene.location_id;
-  const move = drawn(going.map((action) => (action.action === "scene_enter" ? keep("scene_enter move", [basis(action), here], () => destinations(action, here)) : drawnControl(action))));
+  const [back, enter, visit] = moves.map((id) => going.find((a) => a.action === id));
+  const places = enter && keep("scene_enter move", [...going.map(basis), here], (old) => destinations(enter, back, visit, here, old));
+  const move = places ? [places] : drawn(going.map((action) => drawnControl(action)));
   const aside = asides.flatMap((id) => find(id) ?? []);
   const picking = actions.filter((a) => a !== extra && isAside(a) && !asides.includes(a.action)).flatMap((action) => {
     const fold = () => {

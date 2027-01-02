@@ -16,10 +16,47 @@ const kindOf: Record<Destination, Kind> = {
   home_collection: "home", home_monster_book: "home", home_job_master: "home", home_adventure_record: "home",
 };
 const order = Object.keys(kindOf);
+/** Where a place stands in every list; one this client does not know yet is last. */
+const rank = ({ value }: { value: unknown }) => (order.includes(String(value)) ? order.indexOf(String(value)) : order.length);
 
-/** The offered destinations by kind; one this client does not know yet is still listed. */
-export function byKind<T extends { value: unknown }>(places: T[]): [Kind, T[]][] {
+/** What the first equipment, a quest and a rest need; each counts as visited twice, so that one stray visit replaces none of them. */
+const firstUsual: Destination[] = ["shop_weapon", "shop_armor", "shop_item", "depot", "quest", "home"];
+/** Places offered only where they are reached from, which a player would not look for under a kind. */
+const near: Destination[] = ["secretshop", "blackmarket", "home_inbox", "home_outbox", "home_notices", "home_custom_skill", "home_image"];
+
+const storageKey = "party2.places";
+const remembered = 30; // moves; older habits give way
+
+function visits(): string[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
+    return Array.isArray(saved) ? saved.map(String) : [];
+  } catch {
+    return []; // Storage can be unavailable or hold something else.
+  }
+}
+
+/** Remembers in this browser alone where the player chose to go; what stands beside the usual places anyway is no habit. */
+export function visited(place: string): void {
+  if ((near as string[]).includes(place)) return;
+  try {
+    localStorage.setItem(storageKey, JSON.stringify([...visits(), place].slice(-remembered)));
+  } catch {
+    // The first places stay.
+  }
+}
+
+/** The offered destinations: those visited most, those reached only from here, and all of them by kind. Each list keeps one order, so that a place stays where the player learned it; one this client does not know yet is still listed. */
+export function sortPlaces<T extends { value: unknown }>(places: T[]): { usual: T[]; near: T[]; kinds: [Kind, T[]][] } {
   const known = kindOf as Partial<Record<string, Kind>>;
-  const sorted = [...places].sort((a, b) => order.indexOf(String(a.value)) - order.indexOf(String(b.value)));
-  return kinds.map((kind): [Kind, T[]] => [kind, sorted.filter(({ value }) => (known[String(value)] ?? "other") === kind)]).filter(([, rows]) => rows.length > 0);
+  const sorted = [...places].sort((a, b) => rank(a) - rank(b));
+  const isNear = ({ value }: T) => (near as unknown[]).includes(value);
+  const seen: unknown[] = [...firstUsual, ...firstUsual, ...visits()];
+  const times = ({ value }: T) => seen.filter((place) => place === value).length;
+  const most = sorted.filter((place) => !isNear(place)).sort((a, b) => times(b) - times(a) || seen.lastIndexOf(b.value) - seen.lastIndexOf(a.value)).slice(0, firstUsual.length);
+  return {
+    usual: sorted.filter((place) => most.includes(place)),
+    near: sorted.filter(isNear),
+    kinds: kinds.map((kind): [Kind, T[]] => [kind, sorted.filter(({ value }) => (known[String(value)] ?? "other") === kind)]).filter(([, rows]) => rows.length > 0),
+  };
 }
