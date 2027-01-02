@@ -127,6 +127,8 @@ export const run: SceneView<SceneAt<"activity", "adventure">> = {
     const { mp_cost } = row as Partial<Schemas["RunOperationView"]>;
     return mp_cost ? t(language, "play.mp", { mp: mp_cost }) : undefined;
   },
+  // A match goes on although the fallen are not among its actors.
+  shared: ({ data: { run } }, { id }) => run !== undefined && (run.pvp !== undefined || run.gvg !== undefined || run.actors.some((a) => !a.npc && a.id !== id)),
   // A run paces its members by its own interval, measured on the server clock.
   wait: ({ data }) => (data.run ? (Date.parse(data.run.ready_at) - Date.parse(data.run.server_time)) / 1000 : 0),
   // The character's own vitality is written back on exit.
@@ -143,6 +145,7 @@ const waiting = <L extends "party" | "pvp" | "gvg">(location: L): SceneView<Scen
       const own = room(scene);
       return own ? header(own, language, { character, vitality: own.self_vitality }) : [];
     },
+    shared: () => true,
     vitality: (scene) => room(scene)?.self_vitality,
   };
 };
@@ -152,6 +155,7 @@ export const gvg = waiting("gvg");
 
 /** A room watched through ＠けんがく, started or waiting. */
 export const spectate: SceneView<SceneAt<"subject", "spectate">> = {
+  shared: () => true,
   roster: ({ data }, language) => roster(data.run ?? data.lobby, language),
   status: ({ data }, language) => header(data.run ?? data.lobby ?? {}, language),
   standing: ({ data }, language) => standing(data.run ?? {}, language),

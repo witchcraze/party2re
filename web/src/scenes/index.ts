@@ -38,6 +38,8 @@ export type SceneView<S = Scene> = {
   rowDetail?(row: unknown, priceField: string | undefined, language: Language, scene: S): string | undefined;
   /** Who is here with their HP or cards, in place of the scene's members; battle names the fight they are in, which a waiting room is not. */
   roster?(scene: S, language: Language, character: Character): { foes: HTMLElement[]; members: HTMLElement[]; battle?: string } | undefined;
+  /** Whether others can change the scene while its viewer does nothing, so that it is read again by itself. */
+  shared?(scene: S, character: Character): boolean;
   /** Seconds the scene itself makes its viewer wait, from the observation. */
   wait?(scene: S): number;
   /** The vitality and battle stats the header shows instead of the character's. */

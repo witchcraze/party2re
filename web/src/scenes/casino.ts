@@ -97,6 +97,7 @@ function turn(m: Member | undefined, language: Language): HTMLElement[] {
 
 export const casinoRoom: SceneView<Table> = {
   first: ["casino_room_action", "casino_room_start", "casino_room_invite"],
+  shared: () => true,
   roster(scene, language, { id }) {
     if (!scene.data.casino) return undefined;
     const { members } = scene.data.casino.view;

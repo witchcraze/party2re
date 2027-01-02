@@ -9,7 +9,7 @@ import type { Property } from "./play/inputs";
 import { arrive, fighters, showChanges } from "./play/motion";
 import { drawNames, mayLeave, openMenu, show } from "./play/names";
 import { readCommands, rebind } from "./play/offers";
-import { accept, execute, refresh } from "./play/requests";
+import { accept, execute, readEvery, refresh, watch } from "./play/requests";
 import { initSpeech, renderSpeech } from "./play/speech";
 import { type Action, type Context, forms, left, offerOf, play, resting, type Schemas, waitOf } from "./play/state";
 import { figure, playerText } from "./presence";
@@ -19,7 +19,7 @@ import { offeredActionOf, type Outcome, resultLines } from "./scenes/results";
 export { openMenu } from "./play/names";
 
 let tick: ReturnType<typeof setInterval> | undefined;
-let unfocused: HTMLElement | undefined; // the button that lost the focus to a running request
+let unfocused: HTMLElement | undefined; // the button that lost the focus to a running request or to its own redrawing
 let drawn: { context: Context; language: Language; offer: Action | undefined; look: string } | undefined;
 let shownPlace: string | undefined; // the place whose commands are drawn; another one starts over
 let fought: { battle: string | undefined; most: number; broad: boolean } | undefined; // the most seen on one side in the battle last drawn, and whether a large foe was among them
@@ -47,9 +47,10 @@ export function openPlay(id: string, initial: Context): void {
   play.characterId = id;
   accept(initial);
   tick = setInterval(() => {
-    if (play.refreshEvery > 0 && !play.busy && !play.held && Date.now() >= play.refreshAt) {
-      play.refreshAt = Date.now() + play.refreshEvery * 1000; // a failed read also waits a full interval
-      void refresh();
+    const every = readEvery();
+    if (every > 0 && !play.busy && !play.held && Date.now() >= play.refreshAt && (play.refreshEvery || !document.hidden)) {
+      play.refreshAt = Date.now() + every * 1000; // a failed read also waits a full interval
+      void (play.refreshEvery ? refresh() : watch());
     }
     renderTimers();
   }, 1000);
@@ -173,10 +174,14 @@ export function initPlay(onRender: () => void, onSessionEnded: () => void): void
   interval.append(...refreshChoices.map((seconds) => Object.assign(element("option"), { value: String(seconds) })));
   interval.addEventListener("change", () => {
     play.refreshEvery = Number(interval.value);
-    play.refreshAt = Date.now() + play.refreshEvery * 1000;
+    play.refreshAt = Date.now() + readEvery() * 1000;
     renderTimers();
   });
 }
+
+/** Whether one control stands for the other after a redraw: a person by who it is, since the HP beside the name changes, a field by its name, a button by its words. */
+const sameControl = (a: HTMLElement, b: HTMLElement): boolean =>
+  b.dataset.name !== undefined ? a.dataset.name === b.dataset.name && a.dataset.value === b.dataset.value : a.getAttribute("name") === b.getAttribute("name") && (b.localName !== "button" || a.textContent === b.textContent);
 
 /** What to correct in a field that the browser refuses, or nothing. */
 function faultOf({ validity, min, max }: HTMLInputElement): string {
@@ -347,8 +352,12 @@ export function renderPlay(current: Language): void {
   // Rebuilding only for a new observation keeps typed input across unrelated renders.
   if (drawn?.context !== play.context || drawn.language !== play.language || drawn.offer !== offer || drawn.look !== look()) {
     drawn = { context: play.context, language: play.language, offer, look: look() };
+    const held = document.activeElement as HTMLElement | null;
+    const region = held?.closest("#actions, #foes, #members")?.id;
     renderStatus(play.context.character, play.context.scene);
     renderScene(play.context.scene);
+    // What is drawn anew, as in a battle whenever somebody acts, takes the focus of what it replaces.
+    if (region && !held!.isConnected) unfocused = [...byId(region).querySelectorAll<HTMLElement>(held!.localName)].find((node) => sameControl(node, held!));
   }
   if (told?.outcome !== play.outcome || told?.language !== play.language) {
     told = { outcome: play.outcome, language: play.language };
