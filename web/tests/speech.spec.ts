@@ -111,3 +111,14 @@ for (const guests of [0, 3, 4, 7, 8]) {
     expect((await heights(page))[0]).toBe(without);
   });
 }
+
+test("beside goods a place where nobody answers stays as low, however near its few people stand", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 650 });
+  const goods = { data: { products: [{ item_definition_id: "w", name: "剣", retail_price: 1, power: 1, weight: 1 }] } };
+  const few = { members: shop({}, 3).scene.members!.filter((member) => member.kind !== "npc") };
+  await play(page, shop({ ...goods, members: [] }), { [actionKey]: then(shop({ ...goods, ...few })) });
+  const [empty] = await heights(page);
+  await reload(page);
+  await expect(page.locator("#members .art")).toHaveCount(few.members.length);
+  expect((await heights(page))[0]).toBe(empty);
+});

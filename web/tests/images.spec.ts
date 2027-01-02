@@ -142,12 +142,13 @@ const collisions = (page: Page) => page.evaluate(() => {
 
 // Party, foes, whether those are bosses, and how large a person is then.
 const near: [width: number, height: number, sizes: [number, number, boolean, number][]][] = [
-  [1024, 768, [[1, 1, false, 138.2], [1, 3, false, 107.5], [4, 4, false, 61.4], [1, 1, true, 122.9], [3, 3, true, 92.2]]],
+  [1024, 768, [[1, 1, false, 138.2], [1, 3, false, 107.5], [4, 4, false, 61.4], [1, 1, true, 128], [3, 3, true, 92.2]]],
   [1280, 800, [[1, 1, false, 160], [1, 2, false, 160], [1, 3, false, 144], [4, 4, false, 112], [1, 1, true, 160], [3, 3, true, 128]]],
+  [1366, 650, [[1, 1, false, 130], [1, 3, false, 117], [4, 4, false, 91], [1, 1, true, 101], [1, 2, true, 101], [3, 3, true, 101]]], // a boss down to its feet
   [1920, 1080, [[1, 1, false, 160], [1, 3, false, 144], [4, 4, false, 136], [1, 1, true, 160], [3, 3, true, 136]]],
   [800, 800, [[1, 1, false, 96], [1, 2, false, 88], [1, 3, false, 64], [1, 1, true, 72], [1, 2, true, 56]]], // beside the commands
   [1000, 800, [[1, 1, false, 96], [1, 1, true, 72]]],
-  [360, 800, [[1, 1, false, 96], [1, 2, false, 64], [2, 3, false, 40], [1, 1, true, 72], [1, 2, true, 40]]],
+  [360, 800, [[1, 1, false, 96], [1, 2, false, 64], [2, 3, false, 48], [1, 1, true, 72], [1, 2, true, 40]]],
 ];
 for (const [width, height, sizes] of near) {
   test(`the fewer fight, the larger and still whole they stand at ${width}x${height}`, async ({ page }) => {
@@ -240,9 +241,9 @@ test("a wider window of the same height never makes anyone smaller than on a pho
       await page.setViewportSize({ width, height: 800 });
       sizes.push(await widthOf(page, "#members"));
       expect(await collisions(page), `${width} wide`).toEqual([]);
+      if (i === 2) expect(new Set(await page.locator("#foes .art").evaluateAll((all) => all.map((art) => art.getBoundingClientRect().bottom))).size, `${width} wide`).toBe(1); // abreast
     }
     expect(Math.min(...sizes)).toBe(sizes[0]);
-    if (i === 2) expect(new Set(await page.locator("#foes .art").evaluateAll((all) => all.map((art) => art.getBoundingClientRect().bottom))).size).toBe(1); // abreast
   }
 });
 

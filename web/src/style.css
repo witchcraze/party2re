@@ -128,6 +128,7 @@
       --near-one: clamp(2.5rem, 24dvh - 6rem, 6rem);
       --near-one-large: clamp(2.5rem, 24dvh - 6rem, 4.5rem);
       --near-two: clamp(2.5rem, 24dvh - 6rem, 4rem);
+      --near-three: clamp(2.5rem, 24dvh - 9rem, 3.5rem); /* beside large foes it would cost the log its last lines */
     }
   }
 
@@ -140,6 +141,7 @@
       --near-two-large: clamp(2.5rem, 24dvh - 6rem, 3.5rem);
       --near-three: clamp(2.5rem, 24dvh - 6rem, 4rem);
       --stage: 22dvh;
+      --around: 18rem; /* as from 64rem */
       --fighter-width: 6.5rem; /* three abreast beside one */
     }
   }
@@ -153,8 +155,8 @@
       --near-heard: clamp(3rem, 30dvh - 5rem, 10rem);
       --near-many: clamp(3rem, 11dvh, 5.5rem);
       --near-one: clamp(3rem, 18dvh, 9rem);
-      --near-one-large: clamp(3rem, 16dvh, 8rem);
-      --near-two: var(--near-one-large);
+      --near-one-large: clamp(3rem, 50dvh - 14rem, 8rem); /* a boss is twice as high, and its feet stay in sight */
+      --near-two: clamp(3rem, 16dvh, 8rem);
       --near-two-large: clamp(3rem, 12dvh, 6rem);
       --near-three: clamp(3rem, 14dvh, 7rem);
       --near-three-large: var(--near-two-large);
@@ -163,7 +165,8 @@
       --around: 18rem; /* the commands stand beside the log */
       --stage: 30dvh; /* a wide place would show only a strip */
       --stage-low: 25dvh; /* where there is more to read */
-      --near-low: clamp(3rem, 25dvh - 5rem, 10rem); /* so that a bubble fits in it too */
+      --near-low: clamp(3rem, 25dvh - 2.5rem, 10rem);
+      --near-low-heard: clamp(3rem, 25dvh - 5rem, 10rem);
       --speech: 3rem; /* wide enough for fifty letters in two lines */
       --front: 8rem;
     }
@@ -173,9 +176,9 @@
     :root {
       --near-many: clamp(3rem, 14dvh, 7rem);
       --near-one: clamp(3rem, 20dvh, 10rem);
-      --near-one-large: var(--near-one);
+      --near-one-large: clamp(3rem, 50dvh - 14rem, 10rem);
       --near-two: var(--near-one);
-      --near-two-large: clamp(3rem, 16dvh, 8.5rem);
+      --near-two-large: clamp(3rem, min(16dvh, 50dvh - 14rem), 8.5rem);
       --near-three: clamp(3rem, 18dvh, 9rem);
       --near-four: clamp(3rem, 14dvh, 8.5rem);
       --near-four-large: clamp(3rem, 10dvh, 5rem);
@@ -1617,9 +1620,6 @@
     }
   }
 
-  @media (width >= 64rem) {
-  }
-
   .standing {
     display: contents;
     font-size: var(--text-small);
@@ -2243,7 +2243,8 @@
 
     .play:is(.detailed, .stocked) {
       --stage: var(--stage-low);
-      --near-heard: var(--near-low);
+      --near-place: var(--near-low);
+      --near-heard: var(--near-low-heard);
     }
 
     .stage[data-abreast]:has(.figure:nth-child(5)):not(:has(.figure:nth-child(9))) {
