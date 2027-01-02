@@ -174,10 +174,14 @@ export function initPlay(onRender: () => void, onSessionEnded: () => void): void
   interval.append(...refreshChoices.map((seconds) => Object.assign(element("option"), { value: String(seconds) })));
   interval.addEventListener("change", () => {
     play.refreshEvery = Number(interval.value);
-    play.refreshAt = Date.now() + play.refreshEvery * 1000;
+    play.refreshAt = Date.now() + readEvery() * 1000;
     renderTimers();
   });
 }
+
+/** Whether one control stands for the other after a redraw: a person by who it is, since the HP beside the name changes, a field by its name, a button by its words. */
+const sameControl = (a: HTMLElement, b: HTMLElement): boolean =>
+  b.dataset.name !== undefined ? a.dataset.name === b.dataset.name && a.dataset.value === b.dataset.value : a.getAttribute("name") === b.getAttribute("name") && (b.localName !== "button" || a.textContent === b.textContent);
 
 /** What to correct in a field that the browser refuses, or nothing. */
 function faultOf({ validity, min, max }: HTMLInputElement): string {
@@ -348,11 +352,12 @@ export function renderPlay(current: Language): void {
   // Rebuilding only for a new observation keeps typed input across unrelated renders.
   if (drawn?.context !== play.context || drawn.language !== play.language || drawn.offer !== offer || drawn.look !== look()) {
     drawn = { context: play.context, language: play.language, offer, look: look() };
-    const held = document.activeElement;
+    const held = document.activeElement as HTMLElement | null;
+    const region = held?.closest("#actions, #foes, #members")?.id;
     renderStatus(play.context.character, play.context.scene);
     renderScene(play.context.scene);
-    // A choice drawn anew, as a battle's are whenever somebody acts, takes the focus of the one it replaces.
-    if (held instanceof HTMLButtonElement && !held.isConnected) unfocused = [...document.querySelectorAll<HTMLButtonElement>("#actions button")].find((node) => node.textContent === held.textContent);
+    // What is drawn anew, as in a battle whenever somebody acts, takes the focus of what it replaces.
+    if (region && !held!.isConnected) unfocused = [...byId(region).querySelectorAll<HTMLElement>(held!.localName)].find((node) => sameControl(node, held!));
   }
   if (told?.outcome !== play.outcome || told?.language !== play.language) {
     told = { outcome: play.outcome, language: play.language };

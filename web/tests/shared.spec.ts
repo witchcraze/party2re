@@ -143,3 +143,60 @@ test("a chosen interval takes the place of the room's own, and a limited read wa
   await page.clock.runFor(3_000);
   await expect.poll(() => count(calls, contextKey)).toBe(before + 1);
 });
+
+test("a person and a field of the detailed form keep the focus and the value while the battle is drawn anew", async ({ page }) => {
+  await page.clock.install();
+  const hurt = (version: number) => run(version, [me, friend, { ...foe, hp: 10 - version, hp_percent: 100 - 10 * version }]);
+  await play(page, hurt(1), { [contextKey]: [observed(hurt(2)), observed(hurt(3))] });
+  const target = page.locator("#foes .who");
+  await target.focus();
+  await page.clock.runFor(6_000);
+  await expect(log(page)).toHaveCount(2);
+  await expect(target).toBeFocused();
+
+  await page.locator("#actions summary").click();
+  const aim = page.locator("#actions details [name=target_id]");
+  await aim.selectOption("foe");
+  await aim.focus();
+  await page.clock.runFor(6_000);
+  await expect(log(page)).toHaveCount(3);
+  await expect(aim).toBeFocused();
+  await expect(aim).toHaveValue("foe");
+});
+
+test("a slow reading is not joined by another, and a command starts the readings anew", async ({ page }) => {
+  await page.clock.install();
+  const calls = await play(page, run(1), { [actionKey]: { status: 200, json: { success: true, action: "place_say", result: {}, context: run(5) } } });
+  await page.route("**/context", () => {}); // never answered
+  const asked = () => count(calls, contextKey);
+  const started = { reads: 0 };
+  page.on("request", (r) => void (r.url().endsWith("/context") && started.reads++));
+  await page.clock.runFor(30_000);
+  await expect.poll(() => started.reads).toBe(1);
+  await box(page).fill("やあ");
+  await box(page).press("Enter");
+  await expect(log(page)).toHaveCount(5);
+  await page.clock.runFor(12_000);
+  await expect.poll(() => started.reads).toBe(2);
+  expect(asked()).toBe(0); // the stub saw none of them
+});
+
+test("a tab in the background reads nothing, and choosing no interval waits for the room's own", async ({ page }) => {
+  await page.clock.install();
+  const calls = await play(page, run(1), { [contextKey]: observed(run(1)) });
+  const hide = (hidden: boolean) => page.evaluate((value) => Object.defineProperty(document, "hidden", { value, configurable: true }), hidden);
+  await hide(true);
+  await page.clock.runFor(20_000);
+  expect(count(calls, contextKey)).toBe(0);
+  await hide(false);
+  await page.clock.runFor(1_100);
+  await expect.poll(() => count(calls, contextKey)).toBe(1);
+
+  await inMenu(page, () => page.getByLabel("Auto refresh").selectOption("30"));
+  await page.clock.runFor(10_000);
+  await inMenu(page, () => page.getByLabel("Auto refresh").selectOption("0"));
+  await page.clock.runFor(3_500);
+  expect(count(calls, contextKey)).toBe(1);
+  await page.clock.runFor(3_000);
+  await expect.poll(() => count(calls, contextKey)).toBe(2);
+});

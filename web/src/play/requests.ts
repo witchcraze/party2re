@@ -86,10 +86,15 @@ async function reload(keep: Notice[] = [], keepOutcome = false): Promise<boolean
   return result.ok;
 }
 
-/** Reads what others did. Unlike a refresh it disables nothing and keeps the last result and notice; its reply is dropped when a command or another read overtook it, or when it would redraw a button under the finger. */
+let watched: Context | undefined; // the screen that a reading of what others did is under way for
+
+/** Reads what others did, one reading at a time however slow. Unlike a refresh it disables nothing and keeps the last result and notice; its reply is dropped when a command or another read overtook it, or when it would redraw a button under the finger. */
 export async function watch(): Promise<void> {
   const { epoch, context, characterId } = play;
+  if (watched === context) return;
+  watched = context;
   const result = await call(() => api.GET("/api/v1/characters/{id}/context", { params: { path: { id: characterId! } } }));
+  if (watched === context) watched = undefined;
   if (epoch !== play.epoch || context !== play.context || play.busy || document.querySelector("button:active")) return;
   if (result.ok) {
     accept(result.data);
@@ -97,7 +102,7 @@ export async function watch(): Promise<void> {
   } else if (result.status === 401) {
     if (play.held) play.ended = true;
     else play.sessionEnded();
-  } else if (result.retryAfter !== undefined) play.refreshAt = Date.now() + result.retryAfter * 1000;
+  } else if (result.retryAfter !== undefined) play.refreshAt = Math.max(play.refreshAt, Date.now() + result.retryAfter * 1000);
 }
 
 /** Reads the screen again, then sends what was entered meanwhile. A read that recovers from a command is not one of these: its text may already have taken effect. */
