@@ -6,6 +6,7 @@ import { initLog, renderLog, resetLog } from "./log";
 import { box, firstChoice, leaving, mayEnter, pressWho, reading, renderBox, submitBox, write } from "./play/box";
 import { readPage } from "./play/controls";
 import type { Property } from "./play/inputs";
+import { arrive, fighters, showChanges } from "./play/motion";
 import { drawNames, mayLeave, openMenu, show } from "./play/names";
 import { readCommands, rebind } from "./play/offers";
 import { accept, execute, refresh } from "./play/requests";
@@ -299,6 +300,10 @@ function renderScene(scene: Context["scene"]): void {
   byId("playing").classList.toggle("detailed", details.length > 0); // more to read than to say
   byId("playing").classList.toggle("stocked", Boolean(view.goods));
   byId("scene-standing").replaceChildren(...(view.standing?.(scene, play.language, play.context!.character) ?? []));
+  const stage = byId("stage");
+  // The server drops a fallen foe; those left keep their size until the next battle.
+  const before = fought?.battle && fought.battle === roster?.battle ? fought : undefined;
+  const last = before && fighters(stage);
   byId("members").replaceChildren(...(roster?.members ?? scene.members.map(figure)));
   const foes = byId("foes");
   foes.className = byId("members").className = roster ? "plain fighters" : "plain row";
@@ -306,14 +311,14 @@ function renderScene(scene: Context["scene"]): void {
   foes.replaceChildren(...(roster?.foes ?? []));
   foes.hidden = foes.childElementCount === 0;
   const abreast = Math.max(foes.childElementCount, byId("members").childElementCount);
-  // The server drops a fallen foe; those left keep their size until the next battle.
-  const before = fought?.battle && fought.battle === roster?.battle ? fought : undefined;
   const most = Math.max(abreast, before?.most ?? 0);
-  const broad = Boolean(before?.broad || byId("stage").querySelector(".fighter :is(.medium, .large)"));
+  const broad = Boolean(before?.broad || stage.querySelector(".fighter :is(.medium, .large)"));
   fought = roster && { battle: roster.battle, most, broad };
-  byId("stage").dataset.abreast = String(most);
-  byId("stage").classList.toggle("broad", broad);
-  setBackdrop(byId("stage"), scene.bgimg);
+  stage.dataset.abreast = String(most);
+  stage.classList.toggle("broad", broad);
+  if (last) showChanges(stage, foes, last);
+  setBackdrop(stage, scene.bgimg);
+  if (moved) arrive(stage);
   renderLog(scene.place_log, play.context!.character.name, play.language, moved);
   const say = offerOf("place_say");
   byId("say").hidden = !say && play.commandsHere.length === 0;
