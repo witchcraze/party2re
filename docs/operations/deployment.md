@@ -43,7 +43,7 @@ x-logging: &logging
   driver: local # rotates by itself; Docker's default driver, json-file, grows without limit
 
 # The image packs. "latest" follows new versions; a number such as 0.1.0 stays. See "Image packs".
-x-pictures: &pictures ghcr.io/witchcraze/party2re-pack-sunflower:latest # people, monsters and places
+x-pictures: &pictures ghcr.io/witchcraze/party2re-pack-dewdrop:latest # people, monsters and places
 x-marks: &marks ghcr.io/witchcraze/party2re-pack-crest:latest # small marks that go with any style
 
 services:
@@ -178,7 +178,7 @@ with this line in `crontab -e`. It updates nothing but the packs:
 - **Keep or go back to a version:** write its number instead of `latest` in the first lines of the
   example. A numbered version never changes.
 - **Another style:** write another [published pack](https://github.com/witchcraze/party2re_image/releases)
-  instead of `sunflower`.
+  instead of `dewdrop`.
 - **Several styles to choose from:** mount more styles in the same way, each with its two lines and
   its service, and add them to the end of `PARTY2_ASSET_PACKS`. The first one stays what everybody
   sees. Each player can choose another for their own screen, with `＠けしき` at home.
@@ -187,7 +187,7 @@ with this line in `crontab -e`. It updates nothing but the packs:
 
   ```yaml
   PARTY2_ASSET_PACKS: /packs/pictures,/packs/marks,/packs/evening
-  PARTY2_PACK_HOURS: "4:sunflower,16:lantern"
+  PARTY2_PACK_HOURS: "4:dewdrop,16:lantern"
   ```
 
 - **No packs:** remove `PARTY2_ASSET_PACKS`, both mounts, the services `pictures` and `marks` and
