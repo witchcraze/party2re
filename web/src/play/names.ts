@@ -71,7 +71,8 @@ export function drawNames(scene: Context["scene"], view: SceneView, actions: Act
       const many = find(goods.many);
       return [keep(`${many?.action ?? action.action} goods`, [basis(action), many && basis(many)], () => goodsTable(action, many, goods.columns))];
     }
-    if (view.each?.includes(action.action)) return eachValue(action);
+    const leading = view.each?.[action.action];
+    if (leading) return eachValue(action, leading);
     return [bound.get(action.action), view.bound?.includes(action.action) ? undefined : drawnControl(action, action === extra)];
   };
   const drawn = (nodes: (HTMLElement | undefined)[]) => nodes.filter((node) => node !== undefined);

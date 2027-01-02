@@ -44,6 +44,7 @@ export const play = {
   facts: [] as HTMLElement[], // what the place says about itself, above whatever is open
   pager: [] as HTMLElement[], // turns the pages of the place's own lists
   open: undefined as string | undefined, // the opened name's key
+  leftAt: undefined as { key: string | undefined; top: number } | undefined, // the open list and its scroll position, while choices stand in its place
   opening: undefined as { key: string; text: string } | undefined, // what pressing a command's name wrote
   offered: undefined as string | undefined, // what the drawn controls were built from; unset to rebuild them
   outcome: undefined as Outcome | undefined, // the last command's own result

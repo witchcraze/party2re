@@ -1,4 +1,4 @@
-// Where to go (docs/style.md): the usual places at one press, every other one behind its kind.
+// Where to go: the usual places at one press, every other one behind its kind. One stray visit replaces none of them, as every button after it would move.
 import { expect, test, type Page } from "@playwright/test";
 import { actionKey, back, commands, contextKey, offer, openName, play, type Context, type Reply, speakIn, town, waiting } from "./support";
 

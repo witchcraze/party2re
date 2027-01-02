@@ -209,7 +209,18 @@ export function renderBox(): void {
   if (form && form.key !== play.open) show(form.key);
   const fold = play.asked && play.asked.action !== before && forms.get(foldOf(play.asked))?.node;
   if (fold instanceof HTMLDetailsElement) fold.open = true;
-  byId("commands").classList.toggle("picking", candidates.childElementCount > 0);
+  // The choices take the list's place; it comes back where the player left it, for the next turn too.
+  const panel = byId("commands");
+  const picking = candidates.childElementCount > 0;
+  if (picking && !panel.classList.contains("picking")) {
+    play.leftAt = { key: play.open, top: panel.scrollTop };
+    panel.scrollTop = 0;
+  }
+  panel.classList.toggle("picking", picking);
+  if (!picking && play.leftAt) {
+    if (play.leftAt.key === play.open) panel.scrollTop = play.leftAt.top;
+    play.leftAt = undefined;
+  }
   byId("playing").classList.toggle("choosing", read.kind !== "empty" && read.kind !== "speech");
 
   const runs = read.kind !== "empty" && read.kind !== "speech";

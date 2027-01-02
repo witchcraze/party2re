@@ -50,6 +50,7 @@
     --number-width: 5rem;
     --form-width: 24rem;
     --command-width: 10rem;
+    --move: 6rem; /* three abreast on the narrowest phone */
     --card-width: 13rem;
     --theme: 7.5rem; /* the least width of a theme to choose */
     --person: 2.5rem; /* the sizes of images, wider from 64rem */
@@ -84,7 +85,8 @@
     --play-width: 80rem;
 
     --panel-height: 17rem; /* the commands on a phone */
-    --panel-battle: 13rem;
+    --panel-battle: 13.5rem; /* three whole rows of moves */
+    --panel-table: 13rem;
     --around: 22.5rem; /* what a full battle leaves: the band, the newest line, a row of commands and the box */
     --fighter-width: 8.5rem;
     --fighter-least: 4.25rem; /* four abreast on the narrowest phone */
@@ -1144,6 +1146,24 @@
     text-align: start;
   }
 
+  /* What can be done in a turn: in columns, as a grown character has some twenty of them. */
+  .commands > .moves {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--move), 1fr));
+    gap: var(--s1);
+    width: 100%;
+  }
+
+  .moves > button {
+    padding: 0 var(--s1);
+    line-height: 1.2;
+  }
+
+  .moves small {
+    color: var(--ink-soft);
+    white-space: nowrap;
+  }
+
   .places {
     align-content: start;
   }
@@ -2173,7 +2193,7 @@
 
     /* At a card table every move stays in sight as well. */
     .play:has(.place .card) {
-      grid-template-rows: auto auto minmax(var(--log-least), 1fr) minmax(0, var(--panel-battle)) auto;
+      grid-template-rows: auto auto minmax(var(--log-least), 1fr) minmax(0, var(--panel-table)) auto;
     }
   }
 
