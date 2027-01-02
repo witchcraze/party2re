@@ -228,8 +228,11 @@ for (const [width, height] of [[360, 800], [1366, 650]] as const) {
     await openName(page, "More");
     await expect(page.locator("#actions [name=reason]")).toBeVisible();
     await expect(page.getByRole("button", { name: "Log out" })).toBeVisible();
+    await page.clock.runFor(4_000);
+    await expect.poll(() => count(calls, contextKey)).toBe(1); // its reply sets the time anew
+    await expect(page.locator("#play-reload")).toBeEnabled();
     await page.clock.runFor(60_000);
-    await expect(left).toHaveText(/^1:0[3-5] left$/);
+    await expect(left).toHaveText(/^(1:0[0-3]|0:5[89]) left$/);
     await page.clock.runFor(70_000);
     await expect(left).toHaveText("Good morning");
     await openName(page, "Wake up");
