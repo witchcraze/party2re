@@ -217,6 +217,11 @@ curl -i http://127.0.0.1:8080/health
 listens, but `/health` does not check them again. The server now answers on this host
 only; players reach it through [HTTPS](#https-with-nginx).
 
+If `app` stops while this very first start still creates the database, every later start fails
+with `migration 001_baseline` and `already exists`. Nobody has played yet, so delete the unfinished
+volumes and start again: `docker compose down -v`, then `docker compose up -d`. Never do this to a
+server that has been played on.
+
 ## HTTPS with nginx
 
 This adds nginx in front of the server. Another reverse proxy on the host works too, if
