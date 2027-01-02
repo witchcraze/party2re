@@ -88,7 +88,8 @@
     --panel-wide: 26rem;
     --panel-widest: 30rem;
     --log-least: 4.5rem;
-    --low: 5rem; /* a region that gives way on a low screen */
+    --low: 7.75rem; /* the commands on a low screen: their names and one row of choices */
+    --low-choosing: 10rem;
 
     /* Shades the cut edge of what can be moved sideways; the script marks it (.cut) until its end is reached. */
     --more: linear-gradient(to left, var(--line), transparent);
@@ -283,8 +284,8 @@
     font-weight: bold;
   }
 
-  /* Buying several at once stands behind the box's own button. */
-  button:where(.goods > *) {
+  /* Whatever else can be sent stands behind the box's own button. */
+  button:where(.panel [type="submit"]) {
     background: var(--band);
   }
 
@@ -834,7 +835,7 @@
     row-gap: 0;
   }
 
-  .links a {
+  :is(.links a, .credit dd > a) {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -879,6 +880,10 @@
 
   .words {
     display: block;
+  }
+
+  .credit dl {
+    align-items: baseline;
   }
 
   .credit p {
@@ -2106,7 +2111,7 @@
     }
 
     .play.choosing {
-      grid-template-rows: auto auto minmax(var(--log-least), 1fr) minmax(0, calc(2 * var(--low))) auto;
+      grid-template-rows: auto auto minmax(var(--log-least), 1fr) minmax(0, var(--low-choosing)) auto;
     }
   }
 

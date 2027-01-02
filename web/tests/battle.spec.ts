@@ -96,6 +96,27 @@ test.describe("Battle screen", () => {
     await expect(page.locator("#scene-standing")).toHaveText("Field effects off: 2 turns");
   });
 
+  // An open keyboard, or a phone on its side.
+  for (const height of [440, 420]) {
+    test(`a low phone shows a whole row of moves, the newest line and the box, ${height} high`, async ({ page }) => {
+      await page.setViewportSize({ width: 360, height });
+      const scene = fight();
+      const foes = ["foe", "foe-2", "foe-3"].map((id) => actor(id, id, { enemy: true }));
+      (scene.scene.data as { run: Run }).run.actors = [actors[0]!, ...foes];
+      scene.scene.place_log = Array.from({ length: 12 }, (_, i) => ({ occurred_at: "2026-12-16T00:00:00Z", speaker_kind: "character", name: "ゆうしゃ", color: "", text: `line ${i}`, private: false }));
+      scene.available_actions.push({ ...offer("place_say", "発言する", { text: { ...text, "x-source": "player" } }, ["text"]), category: "social" });
+      await play(page, scene);
+      const panel = (await page.locator("#commands").boundingBox())!;
+      for (const name of ["こうげき", "メラ MP 3"]) {
+        const move = (await page.locator("#actions").getByRole("button", { name, exact: true }).boundingBox())!;
+        expect(move.y + move.height).toBeLessThanOrEqual(panel.y + panel.height);
+      }
+      await expect(page.locator("#place-log li").last()).toBeInViewport({ ratio: 0.9 });
+      await expect(page.locator("#say")).toBeInViewport({ ratio: 1 });
+      expect(await page.evaluate(() => { const { scrollWidth, clientWidth, scrollHeight, clientHeight } = document.documentElement; return [scrollWidth - clientWidth, scrollHeight - clientHeight]; })).toEqual([0, 0]);
+    });
+  }
+
   test("an ordinary turn has a button for each operation, with its MP cost", async ({ page }) => {
     await play(page, fight());
     await expect(page.getByRole("group", { name: "Act" }).getByRole("button")).toHaveText(["こうげき", "メラ MP 3"]);

@@ -46,6 +46,14 @@ const screens: Record<string, (page: Page) => Promise<unknown>> = {
     await page.goto("/#player/c");
     await expect(page.locator("#page-content a")).toHaveCount(4);
   },
+  "image credits": async (page) => {
+    await stubApi(page, { "GET /api/v1/presence": presence(0) });
+    const unit = { id: "u", methods: ["ai"], tools: [], models: [], creator: "あ", date: "2026-12-18", license: "CC0-1.0", credits: [], sources: [], images: [] };
+    const records = ["https://a.example", `https://example.org/${"record/".repeat(12)}`];
+    await page.route("**/api/v1/asset-packs", (route) => route.fulfill({ json: { packs: [{ id: "a", name: "Lantern", version: "1.0", units: records.map((record) => ({ ...unit, record })) }] } }));
+    await page.goto("/#images");
+    await expect(page.locator("#page-content dd > a")).toHaveCount(2);
+  },
   "player list": async (page) => {
     await stubApi(page, { "GET /api/v1/presence": presence(0) });
     await page.route("**/rankings/player-list?*", (route) => route.fulfill({ json: { ranking_type: "x", entries: [{ character_id: "c", character_name: "あ", color: "#ffffff", gender: "m", guild_name: "", job_name: "", old_job_name: "", weapon_name: "", armor_name: "", item_name: "", last_saved_at: "" }], total: 1, limit: 50, offset: 0, calculated_at: "2026-12-18T15:00:00Z", is_snapshot: true } }));
@@ -69,7 +77,7 @@ for (const [name, open] of Object.entries(screens)) {
   test(`${name} has pressable controls that show focus`, async ({ page }) => {
     await open(page);
     const problems = await page.evaluate(() =>
-      [...document.querySelectorAll<HTMLElement>("button:not(.log .who), input, select, nav a, :is(th, td) a, .crowd a, #page-content p > a")].filter((node) => node.checkVisibility()).flatMap((node) => {
+      [...document.querySelectorAll<HTMLElement>("button:not(.log .who), input, select, nav a, :is(th, td) a, .crowd a, #page-content :is(p, dd) > a")].filter((node) => node.checkVisibility()).flatMap((node) => {
         // A check or a choice is pressed through its whole label.
         const { width, height } = (node.matches("[type=checkbox], [type=radio]") ? node.closest("label")! : node).getBoundingClientRect();
         node.focus({ focusVisible: true } as FocusOptions);
@@ -114,6 +122,36 @@ test("a pressed button looks different from a hovered one", async ({ page }) => 
     await page.mouse.up();
   }
 });
+
+// The box's own button, or the entry's, is the one thing a screen is for; what else can be sent stands behind it.
+for (const [width, height] of [[360, 800], [1280, 800]] as const) {
+  test(`only one button is the brightest, ${width} wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const brightest = () => page.evaluate(() => {
+      const probe = document.createElement("i");
+      document.body.append(probe);
+      probe.style.backgroundColor = "var(--main)";
+      const main = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return [...document.querySelectorAll("button")].filter((node) => node.checkVisibility() && getComputedStyle(node).backgroundColor === main).map((node) => node.textContent);
+    });
+    await screens.top!(page);
+    expect(await brightest()).toEqual(["@Log in"]);
+    await page.getByRole("button", { name: "Register" }).click();
+    expect(await brightest()).toEqual(["@Register"]);
+
+    const text = { type: "string" };
+    const party = { ...offer("party_create", "パーティーをつくる", { name: text, password: text }, ["name"]), category: "adventure" as const };
+    const quest = { ...offer("party_start", "冒険に出る", { name: text, password: text }, ["name"]), category: "adventure" as const };
+    await play(page, town({ available_actions: [party, quest, offer("place_say", "発言する", { text: { ...text, "x-source": "player" } }, ["text"])] }));
+    const send = page.locator("#say [type=submit]");
+    for (const name of await page.locator("#names button").allTextContents()) {
+      await openName(page, name);
+      await page.locator("#say-text").fill("");
+      expect(await brightest(), name).toEqual([await send.textContent()]);
+    }
+  });
+}
 
 for (const width of [360, 1280]) {
   test(`a crowd's names and the refresh button stay apart, ${width} wide`, async ({ page }) => {
