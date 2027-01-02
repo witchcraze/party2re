@@ -23811,7 +23811,7 @@
           "dungeon_stages",
           "match_stages"
         ],
-        "description": "The quest place: creatable stages, recruiting Party lobbies (Adventure Parties and Challenge rooms, newest first, paged), in-progress runs, live sealing rooms and recruiting PvP/GvG rooms. Each joinable or watchable row carries select_params, join_params or spectate_params; a selected Party lobby offers party_join. Reading admits no one."
+        "description": "The quest place: creatable stages, recruiting Party lobbies (Adventure Parties and Challenge rooms, newest first, paged), in-progress runs, live sealing rooms and recruiting PvP/GvG rooms. Each joinable or watchable row carries join_params or spectate_params. Reading admits no one."
       },
       "QuestRun": {
         "type": "object",

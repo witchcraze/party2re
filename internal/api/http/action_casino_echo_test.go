@@ -109,8 +109,6 @@ func casinoEchoRouter(t *testing.T) (*fakePlaceLog, func(action, params string) 
 	router := f.router(WithPlaceLog(log))
 	return log, func(action, params string) (int, map[string]json.RawMessage) {
 		t.Helper()
-		if strings.HasPrefix(action, "casino_room_") && action != "casino_room_create" {
-		}
 		return gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"`+action+`","params":`+params+`}`, nil)
 	}
 }

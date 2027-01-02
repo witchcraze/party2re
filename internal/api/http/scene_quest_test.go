@@ -884,7 +884,7 @@ func TestSoloQuestStartPlaceLogAnnouncement(t *testing.T) {
 	})
 }
 
-// quest.cgi:154–167: open waiting rooms offer ＠さんか (select_params/join_params)
+// quest.cgi:154–167: open waiting rooms offer ＠さんか (join_params)
 // and never ＠けんがく; full waiting rooms and started runs offer ＠けんがく
 // (spectate_params) only when AllowSpectators is true, and are still listed
 // without either params when closed to visitors (見学×).

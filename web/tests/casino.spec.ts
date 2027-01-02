@@ -86,8 +86,7 @@ test.describe("Casino", () => {
     await group(page, "Watch a room").getByRole("button", { name: /ひみつ/ }).click();
     await settle(page);
     await openName(page, "Watch a room");
-    await group(page, "Watch a room").getByRole("button", { name: /まんいん/ }).click(); // an open room asks no password
-    await send(page);
+    await group(page, "Watch a room").getByRole("button", { name: /まんいん/ }).click(); // an open room asks no password, and watching goes at one press
     await settle(page);
     await openName(page, "Join a room");
     await expect(group(page, "Join a room").getByRole("button")).toHaveText([/^うちわ/, /^ひみつ/]);
