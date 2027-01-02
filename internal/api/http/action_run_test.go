@@ -331,6 +331,34 @@ func TestRunGatewayRoundZeroInviteHasItsOwnCommand(t *testing.T) {
 
 // The scene offers only submittable choices with the observed identity, and
 // commands carry the typed selection to the run host unchanged.
+func TestRunSceneMarksWhatItsPaceHolds(t *testing.T) {
+	for name, tc := range map[string]struct {
+		ahead time.Duration
+		waits bool
+	}{"before the interval has passed": {time.Second, true}, "once it has passed": {0, false}} {
+		t.Run(name, func(t *testing.T) {
+			f := newRunGatewayFixture(t)
+			f.runs.obs.ReadyAt = f.runs.obs.Now.Add(tc.ahead)
+			status, observation := navigationGET(t, f.router())
+			if status != 200 {
+				t.Fatalf("GET: %d", status)
+			}
+			seen := 0
+			for _, a := range observation.AvailableActions {
+				if slices.Contains(pacedByRun, a.Action) {
+					seen++
+				}
+				if want := tc.waits && slices.Contains(pacedByRun, a.Action); a.Waits != want {
+					t.Errorf("%s waits: %v, want %v", a.Action, a.Waits, want)
+				}
+			}
+			if seen < 2 {
+				t.Fatalf("too few paced commands offered: %+v", observation.AvailableActions)
+			}
+		})
+	}
+}
+
 func TestRunGatewayOperationSceneAndCommand(t *testing.T) {
 	f := newRunGatewayFixture(t)
 	f.runs.obs.Actors = append(f.runs.obs.Actors, runhost.ObservedActor{ID: "fallen-opponent", Name: "Fallen opponent", TeamID: "enemy", MaxHP: 1000})

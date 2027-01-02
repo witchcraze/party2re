@@ -4,11 +4,11 @@ import { look, marks } from "../images";
 import { type Entry, type SceneView, viewOf } from "../scenes";
 import { byKind } from "../scenes/moves";
 import { nameOver } from "../scenes/records";
-import { isGrave, pressRow } from "./box";
+import { isGrave, rowButton } from "./box";
 import { button, checklist, draw, type Field, group, showing } from "./fields";
 import { actionLabel, at, type Choice, choicesOf, type Condition, type Input, inputsOf, keyOf, type List, mint, paramsOf, type Property, startOf, unlisted } from "./inputs";
 import { execute } from "./requests";
-import { type Action, type Context, forms, play, type Schemas, type Tab } from "./state";
+import { type Action, type Context, forms, play, type Schemas, sending, type Tab } from "./state";
 
 /** One offered command, built from its params schema; selected constants come from params_template. */
 export function control(action: Action): HTMLElement | undefined {
@@ -19,16 +19,16 @@ export function control(action: Action): HTMLElement | undefined {
   // Nothing to choose from: the command has no valid input now, and an optional choice is not asked.
   if (offered.some((i) => i.required && unlisted(i))) return undefined;
   const asked = offered.filter((i) => !unlisted(i));
-  if (asked.length === 0) return button(label, () => pressRow(action, {}, label));
+  if (asked.length === 0) return rowButton(action, {}, label);
 
   const only = asked.length === 1 ? asked[0]! : undefined;
   if (only?.required && !only.typed && !only.property.items && !only.property.additionalProperties) {
     // One button per value, as the original lists each destination.
-    return group(label, only.choices!.map(({ value, text }) => showing(button(text, () => pressRow(action, { [only.name]: value }, text)), only.name, value)));
+    return group(label, only.choices!.map(({ value, text }) => showing(rowButton(action, { [only.name]: value }, text), only.name, value)));
   }
   const form = element("form");
   form.className = "action";
-  const send = button(label);
+  const send = sending(button(label), () => action.action);
   let fields = new Map<string, { input: Input; drawnFrom: string; field?: Field }>();
   const values = () => Object.fromEntries([...fields].map(([name, { field }]) => [name, field?.read()]).filter(([, value]) => value !== undefined)) as Record<string, unknown>;
   // Draws the inputs the chosen values take; one that did not change keeps its node, and so its value and focus.
@@ -77,7 +77,7 @@ export function choices(bound: Map<string, HTMLElement>, id: string, entries: En
   const node = keep(`${id} rows`, [action, entries], () => group(
     actionLabel(action),
     entries.map(([text, params, locked, signs = []]) => {
-      const row = button(text, locked === undefined ? () => pressRow(action, params, text) : undefined);
+      const row = locked === undefined ? rowButton(action, params, text) : sending(button(text), () => action.action);
       row.prepend(...marks(signs));
       if (locked === undefined) return row;
       // The original prefills ＠あいことば> after a locked room's name.
@@ -106,11 +106,11 @@ export async function readPage(page: Schemas["GatewayActionParams"]["scene_page"
 /** Leads back from a later page, which a command may have emptied; a view that chooses its page itself needs none. */
 export function previousPage(scene: Context["scene"]): HTMLElement | undefined {
   const page = "page" in scene.data ? scene.data.page : undefined;
-  // scene_page is offered only for a next page; scene_enter passes the same gates, so without it (as during the action wait) the server refuses both.
+  // scene_page is offered only for a next page; scene_enter passes the same gates, so without it the server refuses both.
   if (!play.context!.available_actions.some((a) => a.action === "scene_enter")) return undefined;
   if (page?.mode !== "offset" || page.offset === 0 || viewOf(scene).bound?.includes("scene_page")) return undefined;
   const destination = scene.location_id as Schemas["ScenePageInput"]["destination"];
-  return button(t(play.language, "page.previous"), () => void readPage({ destination, offset: Math.max(0, page.offset - page.limit), limit: page.limit }));
+  return sending(button(t(play.language, "page.previous"), () => void readPage({ destination, offset: Math.max(0, page.offset - page.limit), limit: page.limit })), () => "scene_enter");
 }
 
 /** The control drawn earlier, with what the player filled in, unless what it is drawn from changed. */
@@ -171,7 +171,7 @@ export function eachValue(action: Action): (HTMLElement | undefined)[] {
   if (!input || inputs.length < 2) return [drawnControl(action)];
   return [
     keep(`${action.action} each`, basis(action), () => {
-      const node = group(actionLabel(action), input.choices!.map(({ value, text }) => button(text, () => pressRow(action, { [input.name]: value }, text))));
+      const node = group(actionLabel(action), input.choices!.map(({ value, text }) => rowButton(action, { [input.name]: value }, text)));
       node.firstElementChild!.className = "visually-hidden"; // the opened name right above says the same
       return node;
     }),
@@ -233,7 +233,7 @@ export function goodsTable(one: Action, many: Action | undefined, columns: NonNu
       const node = element("tr");
       const name = Object.assign(element("th"), { scope: "row" });
       const shown = named(choice.name, (choice.row as { quantity?: number }).quantity ?? 1);
-      name.append(input?.choices!.some(({ value }) => value === choice.value) ? button(shown, () => pressRow(one, { [input.name]: choice.value }, choice.name)) : shown);
+      name.append(input?.choices!.some(({ value }) => value === choice.value) ? rowButton(one, { [input.name]: choice.value }, shown, choice.name) : shown);
       const price = priced && (at(choice.row, priced.field)[0] as number | undefined);
       node.append(name, ...(priced ? [cell(price === undefined ? "" : t(play.language, `unit.${priced.unit}`, { price }), true)] : []), ...(columns?.(choice.row).map(([, value]) => cell(String(value), true)) ?? []), ...(batch ? [several(choice)] : []));
       return node;
@@ -244,7 +244,7 @@ export function goodsTable(one: Action, many: Action | undefined, columns: NonNu
   const form = element("form");
   form.className = "action goods";
   form.append(table);
-  nameOver(form).append(button(actionLabel(many!)));
+  nameOver(form).append(sending(button(actionLabel(many!)), () => many!.action));
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const chosen = lines.map((read) => read()).filter((value) => value !== undefined);
@@ -263,7 +263,7 @@ export function destinations(action: Action, here: string): HTMLElement | undefi
       group(
         t(play.language, `play.move.${kind}`),
         places.map(({ value, text }) => {
-          const node = button(text, () => pressRow(action, { [input.name]: value }, text));
+          const node = rowButton(action, { [input.name]: value }, text);
           if (value === here) node.setAttribute("aria-current", "location");
           return node;
         }),

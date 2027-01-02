@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { actionKey, back, commands, contextKey, count, offer, play, town, type Action, type Context, type Reply, openName } from "./support";
+import { actionKey, back, commands, contextKey, count, offer, play, town, type Action, type Context, type Reply, openName, waiting } from "./support";
 
 test.describe("Shops and Depot", () => {
   test.use({ locale: "en-US" });
@@ -90,18 +90,16 @@ test.describe("Shops and Depot", () => {
     const item = { id: "w-1", name: "こんぼう" } as Schemas["DepotSceneItem"];
     const actions = [offer("scene_enter", "施設を選ぶ", { destination: { type: "string", enum: ["bank"] } }, ["destination"])];
     const emptied = depot([], { weapon: club }, [], { offset: 40, actions });
-    // The withdrawal starts the action wait, which refuses every navigation command.
-    const waiting = { ...emptied, character: { ...emptied.character, action_wait_ms: 2000 }, available_actions: [] };
     const calls = await play(page, depot([item], {}, [], { offset: 40, actions }), {
-      [actionKey]: [reply("depot_withdraw", waiting), reply("scene_page", depot([item], {}, [], { offset: 20, actions })), reply("scene_page", depot([item], {}, [], { actions }))],
+      [actionKey]: [reply("depot_withdraw", waiting(emptied, 2000)), reply("scene_page", depot([item], {}, [], { offset: 20, actions })), reply("scene_page", depot([item], {}, [], { actions }))],
       [contextKey]: { status: 200, json: emptied },
     });
     const previous = page.getByRole("button", { name: "Previous page" });
     await expect(previous).toBeVisible();
     await page.getByRole("button", { name: "こんぼう" }).click();
     await settled(page);
-    await expect(previous).toHaveCount(0);
-    await previous.click(); // offered again by the read at the wait's end
+    await expect(previous).toBeDisabled(); // the withdrawal starts the action wait, which refuses every navigation command
+    await previous.click(); // once the wait is over
     await settled(page);
     await previous.click();
     await expect(page.getByRole("button", { name: "こんぼう" })).toBeVisible();

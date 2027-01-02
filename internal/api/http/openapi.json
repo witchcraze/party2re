@@ -14288,7 +14288,7 @@
         "additionalProperties": false,
         "properties": {
           "action_wait_ms": {
-            "description": "Remaining legacy action wait in milliseconds (default 4 s after a successful command). While positive, every Gateway command except rescue, wake and place_say is rejected with 409 ACTION_WAIT.",
+            "description": "Remaining legacy action wait in milliseconds (default 4 s after a successful command). While positive, the offered commands marked waits are rejected with 409 ACTION_WAIT.",
             "minimum": 0,
             "type": "integer"
           },
@@ -15023,6 +15023,10 @@
             "description": "The name a player types after ＠, as the place log prints it. A {param} part stands for the displayed name or number of the value chosen for that input. Empty for a command that has no such name. Commands offered together may share one.",
             "maxLength": 128,
             "type": "string"
+          },
+          "waits": {
+            "description": "Present when the command can be chosen but not run yet: it is refused until the character's action_wait_ms, or in a run its ready_at, has passed.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -20091,7 +20095,7 @@
       },
       "PlayerContextResponse": {
         "additionalProperties": false,
-        "description": "Shared GET/post-command selected-scene composition with four slots and non-null arrays. Only scene-appropriate eligible commands are offered; required reads fail the whole observation.",
+        "description": "Shared GET/post-command selected-scene composition with four slots and non-null arrays. Only scene-appropriate eligible commands are offered, those that have to wait for the next action marked waits; required reads fail the whole observation.",
         "properties": {
           "available_actions": {
             "items": {

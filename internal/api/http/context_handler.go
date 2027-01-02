@@ -111,6 +111,8 @@ type ContextAction struct {
 	RequiredParams []string        `json:"required_params"`
 	ParamsSchema   json.RawMessage `json:"params_schema"`
 	ParamsTemplate map[string]any  `json:"params_template,omitempty"`
+	// Waits marks a command that is refused until the action wait or the run's pace has passed.
+	Waits bool `json:"waits,omitempty"`
 }
 
 func (h *Handler) handleGetPlayerContext(w http.ResponseWriter, r *http.Request) {

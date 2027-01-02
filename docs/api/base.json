@@ -912,7 +912,7 @@
           "action_wait_ms": {
             "type": "integer",
             "minimum": 0,
-            "description": "Remaining legacy action wait in milliseconds (default 4 s after a successful command). While positive, every Gateway command except rescue, wake and place_say is rejected with 409 ACTION_WAIT."
+            "description": "Remaining legacy action wait in milliseconds (default 4 s after a successful command). While positive, the offered commands marked waits are rejected with 409 ACTION_WAIT."
           },
           "held": {
             "$ref": "#/components/schemas/HeldItems"
@@ -3158,6 +3158,10 @@
             "type": "object",
             "description": "Explicit selected values only; never an implicit mutation-target binding.",
             "additionalProperties": true
+          },
+          "waits": {
+            "type": "boolean",
+            "description": "Present when the command can be chosen but not run yet: it is refused until the character's action_wait_ms, or in a run its ready_at, has passed."
           }
         },
         "required": [
@@ -3204,7 +3208,7 @@
           "ongoing_actions",
           "available_actions"
         ],
-        "description": "Shared GET/post-command selected-scene composition with four slots and non-null arrays. Only scene-appropriate eligible commands are offered; required reads fail the whole observation."
+        "description": "Shared GET/post-command selected-scene composition with four slots and non-null arrays. Only scene-appropriate eligible commands are offered, those that have to wait for the next action marked waits; required reads fail the whole observation."
       },
       "ActionErrorDetail": {
         "type": "object",

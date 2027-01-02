@@ -1,11 +1,11 @@
 import { byId, element, fill, markCut } from "../dom";
 import { t } from "../i18n";
 import type { SceneView } from "../scenes";
-import { box, isGrave, pressRow, replaceable, write } from "./box";
+import { box, isGrave, pressRow, replaceable, rowButton, sentByRow, write } from "./box";
 import { basis, choices, control, destinations, drawnControl, eachValue, folded, goodsTable, keep, previousPage, underLabel } from "./controls";
 import { button } from "./fields";
 import { actionLabel, inputsOf, unlisted } from "./inputs";
-import { type Action, type Context, play, sources, type Tab } from "./state";
+import { type Action, type Context, play, sending, sources, type Tab, unpressable } from "./state";
 
 /** Opens a command by its name, which is also written where one choice from the list completes it. */
 function pressTab(tab: Tab): void {
@@ -36,7 +36,7 @@ export function show(key: string | undefined): void {
   }
   byId("scene-details").hidden = aside;
   byId("commands").classList.toggle("more", key === "more");
-  for (const node of panel.querySelectorAll("button")) node.disabled = play.busy;
+  for (const node of panel.querySelectorAll("button")) node.disabled = unpressable(node);
   if (moved) byId("commands").scrollTop = 0;
 }
 
@@ -120,7 +120,7 @@ export function drawNames(scene: Context["scene"], view: SceneView, actions: Act
   const rest = [...drawn(aside.map((action) => drawnControl(action))), ...picking];
   if (rest.length || mayLeave(scene)) play.tabs.push({ key: "more", text: t(play.language, "play.more"), actions: aside, nodes: rest });
   const next = view.bound?.includes("scene_page") ? undefined : find("scene_page");
-  play.pager = drawn([previousPage(scene), next && button(actionLabel(next), () => pressRow(next, {}, actionLabel(next)))]);
+  play.pager = drawn([previousPage(scene), next && rowButton(next, {}, actionLabel(next))]);
 
   const names = byId("names");
   const focused = names.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.tab : undefined;
@@ -129,6 +129,7 @@ export function drawNames(scene: Context["scene"], view: SceneView, actions: Act
     node.append(
       ...some.map((tab) => {
         const name = button(tab.text, () => pressTab(tab));
+        if (tab.act) sending(name, sentByRow(tab.actions[0]!, {}));
         name.dataset.tab = tab.key;
         name.classList.toggle("grave", tab.key !== "more" && tab.actions.length > 0 && tab.actions.every(isGrave));
         if (!tab.act) {

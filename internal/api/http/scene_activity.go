@@ -167,10 +167,20 @@ func (h *Handler) composeActivityScene(ctx context.Context, result playercontext
 		if err != nil {
 			return true, err
 		}
+		action.Waits = action.Waits || data.Run.holds(def.ID)
 		response.AvailableActions = append(response.AvailableActions, action)
 	}
 	response.Scene = scene
 	return true, nil
+}
+
+// pacedByRun are the commands the run host refuses with runhost.ErrCooldown until
+// the actor's interval has passed.
+var pacedByRun = []string{"run_operation", "run_chest", "run_exit", "place_whisper", "place_screenshot"}
+
+// holds reports whether the observed run refuses a command for now.
+func (d *RunSceneData) holds(action string) bool {
+	return d != nil && d.ServerTime.Before(d.ReadyAt) && slices.Contains(pacedByRun, action)
 }
 
 // activityTemplate fixes a continuation command's inputs to the observed activity.

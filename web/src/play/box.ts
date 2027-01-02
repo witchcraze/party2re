@@ -1,4 +1,4 @@
-import { aim, type Bound, commands, further, type Pick, type Reading, readText, toward, written } from "../command";
+import { aim, type Bound, commands, further, type Offer, type Pick, type Reading, readText, toward, written } from "../command";
 import { byId } from "../dom";
 import { type MessageKey, t, translate } from "../i18n";
 import { followLog } from "../log";
@@ -7,7 +7,7 @@ import { button } from "./fields";
 import { paramsOf } from "./inputs";
 import { show } from "./names";
 import { execute } from "./requests";
-import { type Action, forms, left, offerOf, play, sources, waitOf } from "./state";
+import { type Action, forms, offerOf, play, resting, sending, sources, waitOf } from "./state";
 
 export const box = () => byId<HTMLInputElement>("say-text");
 export const reading = (): Reading => readText(box().value, play.commandsHere, play.bound);
@@ -27,7 +27,7 @@ export function write(text: string, chosen?: Bound): void {
 
 /** Sends what the box means; text that may not have taken effect stays in it. */
 async function deliver(action: Action | undefined, params: Record<string, unknown>): Promise<void> {
-  if (!action || play.busy) return;
+  if (!action || play.busy || resting(action.action)) return;
   followLog();
   await execute(action.action, paramsOf(action, params), box().value);
 }
@@ -76,14 +76,28 @@ function choose({ bound: chosen }: Pick): void {
 /** A control outlives a refresh, so its command may be an equal copy of the one offered now. */
 const same = (a: Action, b: Action) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
-/** A listed thing or a command without inputs was pressed. */
-export function pressRow(action: Action, params: Record<string, unknown>, shown: string): void {
+/** The command as the box would write it with these values; undefined when a press runs it at once. */
+function toWrite(action: Action, params: Record<string, unknown>): { offer: Offer; given: Record<string, unknown> } | undefined {
+  if (atOnce(action)) return undefined;
   const given = { ...params, ...action.params_template };
   const offer = play.commandsHere.find((o) => same(sources.get(o)!, action) && o.slots && Object.entries(o.fixed).every(([name, value]) => given[name] === value));
-  if (!offer || atOnce(action)) return void execute(action.action, paramsOf(action, params));
-  writeChosen(written(offer, given, shown));
+  return offer && { offer, given };
+}
+
+/** A listed thing or a command without inputs was pressed. */
+export function pressRow(action: Action, params: Record<string, unknown>, shown: string): void {
+  const writing = toWrite(action, params);
+  if (!writing) return void execute(action.action, paramsOf(action, params));
+  writeChosen(written(writing.offer, writing.given, shown));
   rest(false);
 }
+
+/** The command that a press of such a row sends by itself. */
+export const sentByRow = (action: Action, params: Record<string, unknown>) => () => (toWrite(action, params) ? undefined : action.action);
+
+/** The button of a listed thing or of a command without inputs. */
+export const rowButton = (action: Action, params: Record<string, unknown>, text: string, shown = text): HTMLButtonElement =>
+  sending(button(text, () => pressRow(action, params, shown)), sentByRow(action, params));
 
 /** What can be done with someone or something, the likeliest first. */
 function dealings({ name, value }: { name: string; value?: string }, kind: string): Bound[] {
@@ -124,13 +138,10 @@ export function pressWho({ name = "", value, kind = "" }: DOMStringMap): void {
   if (!replaceable()) return rest(false);
   const chosen = options[0];
   play.beside = chosen && { text: chosen.text, picks: options.map((option) => ({ text: `＠${option.offer.names[0]}`, name, bound: option })) };
-  const { kind: scene, location_id } = play.context!.scene;
-  // A Casino room takes no whispers, so its wait brings back nothing to write.
-  if (!chosen && (left(waitOf(play.context!)) === 0 || (scene === "activity" && location_id === "casino"))) return rest(false);
-  // During the wait nothing is offered; the box then says so.
-  const usual = { player: `＠ささやき>${name} `, npc: "＠はなす", box: `＠しらべる>${name}` }[kind] ?? `＠こうげき>${name}`;
-  play.pressed = chosen?.text ?? usual;
-  write(play.pressed, chosen);
+  if (chosen) {
+    play.pressed = chosen.text;
+    write(play.pressed, chosen);
+  }
   rest(false);
 }
 
@@ -141,13 +152,14 @@ export function renderBox(): void {
   const spoken = offerOf("place_say");
   const say = (key: string, vars?: Record<string, string | number>) => t(play.language, `play.${key}` as MessageKey, vars);
   const grave = read.kind === "ready" && isGrave(sources.get(read.offer));
+  const waits = read.kind === "ready" && !leaving(read) && resting(read.offer.action);
   // A command that only sleep brings back is known here, though it is not offered.
   const blocked = none && play.context!.scene.support.actions.find((a) => a.blocked_by && [a.verb!, translate(play.language, `action.${a.action}`, "")].some((name) => name && commands(box().value, name)));
   const hints: Record<Reading["kind"], () => string> = {
     empty: () => "",
     speech: () => (spoken ? "" : say("hint.unknown")),
     held: () => say("hint.held"),
-    ready: () => (play.beside?.of !== undefined && play.beside.text === box().value ? say("hint.further", { of: play.beside.of }) : say(grave ? "hint.grave" : "hint.ready")),
+    ready: () => (waits ? say("hint.wait") : play.beside?.of !== undefined && play.beside.text === box().value ? say("hint.further", { of: play.beside.of }) : say(grave ? "hint.grave" : "hint.ready")),
     extra: () => say("hint.extra"),
     form: () => say("hint.form"),
     missing: () => say("hint.missing", { of: (read as Extract<Reading, { kind: "missing" }>).of }),
@@ -155,7 +167,7 @@ export function renderBox(): void {
       const { of, picks } = read as Extract<Reading, { kind: "pick" }>;
       if (of !== undefined) return say((none ? "hint.none" : "hint.rows"), { of, count: picks.length });
       if (!none) return say("hint.commands", { count: picks.length });
-      return say(blocked ? `rest.${blocked.blocked_by}` : left(waitOf(play.context!)) > 0 ? "hint.wait" : "hint.unknown");
+      return say(blocked ? `rest.${blocked.blocked_by}` : "hint.unknown");
     },
   };
   const hint = hints[read.kind]();
@@ -194,7 +206,14 @@ export function renderBox(): void {
   const runs = read.kind !== "empty" && read.kind !== "speech";
   const enter = byId("say").querySelector<HTMLButtonElement>("[type=submit]")!;
   enter.textContent = runs || !spoken ? say("run") : translate(play.language, "action.place_say", spoken.label);
-  enter.classList.toggle("ready", read.kind === "ready");
+  enter.classList.toggle("ready", read.kind === "ready" && !waits);
+  // It fills until it can be pressed; it stays focusable, so that a player who waits for it keeps their place.
+  enter.setAttribute("aria-disabled", String(waits));
+  if (waits && !enter.classList.contains("filling")) {
+    enter.style.setProperty("--wait", `${play.waitFull}s`);
+    enter.style.setProperty("--waited", `${waitOf(play.context!) - play.waitFull - (Date.now() - play.receivedAt) / 1000}s`);
+  }
+  enter.classList.toggle("filling", waits);
   enter.classList.toggle("grave", grave);
   if (enter !== document.activeElement) enter.disabled = !mayEnter(); // renderPlay keeps the focus of one that has it
   const again = byId("say-again");

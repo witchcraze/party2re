@@ -301,7 +301,7 @@ test.describe("Casino", () => {
     await expect(standing(page).last()).toHaveText("Your turn. Choose a move.");
   });
 
-  test("a name pressed in the log during a table's wait writes no whisper", async ({ page }) => {
+  test("a name pressed in the log of a table writes no whisper", async ({ page }) => {
     const paced = table("indian", [{ ...me, action: "call", ...hidden }, { ...peer, action: "", card: 12, card_display: "Ｋ" }], {}, 2, []);
     paced.character.action_wait_ms = 60_000;
     paced.available_actions = [];

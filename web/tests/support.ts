@@ -173,6 +173,13 @@ export const say = offer("place_say", "発言する", { text: { type: "string", 
 export const back = offer("scene_back", "戻る");
 export const markup = `<img src=x onerror="window.pwned=1">`;
 
+/** The same place during the action wait: everything stays offered, and what the server would refuse is marked. */
+export const waiting = (context: Context, ms = 60_000): Context => ({
+  ...context,
+  character: { ...context.character, action_wait_ms: ms },
+  available_actions: context.available_actions.map((a) => (["place_say", "rescue_request", "home_wake", "presence_enter", "presence_refresh"].includes(a.action) ? a : { ...a, waits: true })),
+});
+
 export const plaza = town({
   character: {
     action_wait_ms: 3000,

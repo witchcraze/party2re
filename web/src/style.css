@@ -273,6 +273,7 @@
     color: inherit;
     font: inherit;
     cursor: pointer;
+    transition: opacity 0.2s;
   }
 
   /* :where() leaves which of these wins to their order. What the place is for comes first. */
@@ -371,7 +372,13 @@
     border: var(--aimed);
   }
 
-  :is(button, input, select):disabled {
+  /* Most of play's buttons rest after every action, so they only step back and keep their shape. */
+  button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  :is(input, select):disabled {
     border-style: dashed;
     background: none;
     color: var(--ink-soft);
@@ -1336,7 +1343,7 @@
   }
 
   .view > button:disabled {
-    background: var(--ground);
+    opacity: 1; /* the picture would show through */
   }
 
   .view > .stage {
@@ -1783,6 +1790,36 @@
     grid-template-columns: minmax(0, 1fr) auto auto;
     gap: var(--s2);
     max-width: none;
+  }
+
+  /* A whole command that has to wait: the button fills, as the gauge above it does, until it can be pressed. */
+  .filling {
+    position: relative;
+    isolation: isolate;
+    background: var(--panel);
+    color: var(--ink);
+    cursor: not-allowed;
+  }
+
+  .filling:hover {
+    background: var(--panel);
+  }
+
+  .filling::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--main);
+    transform: scaleX(0);
+    transform-origin: left;
+    animation: fill var(--wait) linear var(--waited);
+  }
+
+  @keyframes fill {
+    to {
+      transform: none;
+    }
   }
 
   .wait {

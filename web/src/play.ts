@@ -10,7 +10,7 @@ import { arrive, fighters, showChanges } from "./play/motion";
 import { drawNames, mayLeave, openMenu, show } from "./play/names";
 import { readCommands, rebind } from "./play/offers";
 import { accept, execute, refresh } from "./play/requests";
-import { type Action, type Context, forms, left, offerOf, play, type Schemas, waitOf } from "./play/state";
+import { type Action, type Context, forms, left, offerOf, play, type Schemas, unpressable, waitOf } from "./play/state";
 import { figure, playerText } from "./presence";
 import { viewOf } from "./scenes";
 import { offeredActionOf, type Outcome, resultLines } from "./scenes/run";
@@ -72,6 +72,7 @@ export function holdPlay(hold: boolean): void {
 export function closePlay(): void {
   play.epoch++;
   clearTimeout(play.poll);
+  clearTimeout(play.lift);
   clearInterval(tick);
   wear(undefined); // the top page is drawn by the hour again
   play.characterId = play.context = drawn = play.offered = play.outcome = undefined;
@@ -285,9 +286,7 @@ function renderScene(scene: Context["scene"]): void {
   shownPlace = place;
   const details = view.details?.(scene, play.language, readPage) ?? [];
   byId("scene-details").replaceChildren(...details);
-  // The action wait hides most commands; what was open comes back at its end, and a place just entered opens then.
-  const gated = play.context!.character.action_wait_ms > 0 && (play.open !== undefined || play.tabs.length < 2);
-  if (!play.tabs.some((tab) => tab.key === play.open) && !gated) {
+  if (!play.tabs.some((tab) => tab.key === play.open)) {
     // The place opens on what it is for; with nothing of its own, on where to go next.
     const own = play.tabs.filter((tab) => tab.key !== "move" && tab.key !== "more");
     const move = play.tabs.find((tab) => tab.key === "move" && tab.nodes.length);
@@ -357,7 +356,7 @@ export function renderPlay(current: Language): void {
   // Disabling a button takes its focus away; one still there after the reply gets it back, unless the player moved on.
   const active = document.activeElement;
   for (const node of document.querySelectorAll<HTMLButtonElement>("#names button:not([aria-pressed]), #actions button, #candidates button, #say button")) {
-    const off = node.type === "submit" && node.form?.id === "say" ? !mayEnter() : play.busy;
+    const off = node.type === "submit" && node.form?.id === "say" ? !mayEnter() : unpressable(node);
     if (off && node === active) unfocused = node;
     node.disabled = off;
   }
