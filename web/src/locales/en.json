@@ -208,6 +208,7 @@
   "play.commands": "Commands",
   "play.newLines": "New lines",
   "play.whispered": "Whisper",
+  "play.invited": "Your invitation is written at {place}. They can read it there now, or the next time they come.",
   "play.box": "Input box",
   "play.run": "Run",
   "play.clear": "Clear the box",
