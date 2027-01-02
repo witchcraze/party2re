@@ -49,7 +49,7 @@ x-marks: &marks ghcr.io/witchcraze/party2re-pack-crest:latest # small marks that
 services:
   # One Go process that also serves the built JavaScript and CSS; there is no Node.js service.
   app:
-    image: ghcr.io/witchcraze/party2re:0.1
+    image: ghcr.io/witchcraze/party2re:0.2
     environment:
       PARTY2_DB_DSN: party2:change-me@tcp(mariadb:3306)/party2?parseTime=true
       PARTY2_VALKEY_ADDR: valkey:6379
@@ -471,5 +471,5 @@ tables, and pass both addresses. MariaDB must be 10.10 or later: older versions 
 docker run --rm -p 127.0.0.1:8080:8080 \
   -e PARTY2_DB_DSN="party2:change-me@tcp(db-host:3306)/party2?parseTime=true" \
   -e PARTY2_VALKEY_ADDR="valkey-host:6379" \
-  ghcr.io/witchcraze/party2re:0.1
+  ghcr.io/witchcraze/party2re:0.2
 ```
