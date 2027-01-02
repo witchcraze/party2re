@@ -116,6 +116,7 @@ function standing({ field, dungeon, pvp, gvg }: Facts, language: Language): HTML
   }
   if (dungeon?.map) {
     const map = Object.assign(element("pre", dungeon.map.formatted), { className: "map" });
+    map.style.setProperty("--cells", String(2 * dungeon.map.radius + 1));
     map.setAttribute("aria-label", t(language, "play.map"));
     map.setAttribute("role", "group");
     nodes.push(map);
@@ -128,6 +129,7 @@ export const run: SceneView<SceneAt<"activity", "adventure">> = {
   first: ["run_operation", "run_chest"],
   // What everyone can always do keeps its place; the skills after it come and go with the MP.
   each: { run_operation: ["attack", "defend", "tension", "tool"] },
+  abreast: ["west", "north", "south", "east"],
   // With chests and no foe there is nothing to fight.
   now: ({ data: { run } }) => (run?.boxes.some((b) => !b.opened_by && !b.defeated) && !run.actors.some((a) => a.enemy) ? "run_chest" : undefined),
   roster: ({ data }, language) => roster(data.run, language),

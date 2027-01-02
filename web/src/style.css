@@ -169,6 +169,7 @@
       --near-low-heard: clamp(3rem, 25dvh - 5rem, 10rem);
       --speech: 3rem; /* wide enough for fifty letters in two lines */
       --front: 8rem;
+      --shown: 38dvh; /* a scene of a Replay */
     }
   }
 
@@ -813,6 +814,10 @@
     vertical-align: middle;
   }
 
+  .plate > .pictured {
+    gap: 0.125rem; /* four seats abreast on a phone leave no more */
+  }
+
   /* A mark is part of the words it stands before. */
   button > .art.mark,
   li > .art.mark {
@@ -1195,7 +1200,17 @@
     width: 100%;
   }
 
-  .moves > button {
+  /* The four ways of a maze lie from west to east, always on the first line. */
+  .moves > .abreast {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: var(--s1);
+    max-width: 26rem;
+  }
+
+  .moves button {
     padding: 0 var(--s1);
     line-height: 1.2;
   }
@@ -2334,12 +2349,109 @@
     }
   }
 
+  /* As many cells as the viewer sees, larger the fewer they are; its ground ends with it. */
   .map {
     order: 1;
+    place-self: start;
+    max-width: 100%;
     margin: 0;
     background: var(--ground);
     font-size: var(--text);
     line-height: 1;
     overflow-x: auto;
+  }
+
+  /* Without foes the map stands beside a few people, not in a row of its own. */
+  @media (width < 48rem) {
+    .view:has(.map):has(.stage > ul[hidden]):not(:has(.stage li:nth-child(4))) {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .view:has(.map):has(.stage > ul[hidden]):not(:has(.stage li:nth-child(4))) > .standing > .map {
+      grid-area: 2 / 2 / span 4;
+      place-self: end;
+      margin-bottom: var(--s1);
+      font-size: max(var(--text), 4.5rem / var(--cells));
+    }
+
+    .view:has(.map):has(.stage > ul[hidden]):not(:has(.stage li:nth-child(4))) > h3 {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (width >= 48rem) {
+    .map {
+      font-size: clamp(var(--text), 11rem / var(--cells), 2.25rem);
+    }
+  }
+
+  @media (width >= 64rem) {
+    /* A Replay has no talk of its own, so its scene takes that room: the picture, and beside it the log. */
+    .play.detailed:has(.shown) {
+      grid-template:
+        "band" auto
+        "place" auto
+        "panel" minmax(0, 1fr)
+        "say" auto / minmax(0, 1fr);
+    }
+
+    .play:has(.shown) > .talk {
+      display: none;
+    }
+
+    .shown {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+      align-items: start;
+      gap: var(--s2) var(--s5);
+    }
+
+    .shown > h4 {
+      grid-column: 1 / -1;
+      margin: 0;
+    }
+
+    /* About half as wide as a place. */
+    .shown > .stage {
+      --stage: var(--shown);
+      --wing: var(--s3);
+      --near-three: var(--near-many);
+      --near-three-large: var(--person);
+      --near-four: var(--near-four-large);
+      --fighter-width: 5rem;
+      margin-inline: 0;
+    }
+  }
+
+  @media (width < 64rem) {
+    .shown > .stage {
+      --near: var(--person) !important;
+    }
+  }
+
+  .resting {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--s1);
+    padding-block: var(--s2);
+  }
+
+  .resting > .left {
+    padding-inline: var(--s3);
+    background: var(--ground);
+    color: var(--accent);
+    font-size: 1.75rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .resting > .art {
+    --size: 4.5rem;
+  }
+
+  @media (width >= 48rem) {
+    .resting > .art {
+      --size: 8rem;
+    }
   }
 }

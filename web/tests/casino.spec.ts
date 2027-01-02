@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { components } from "../src/api/schema.gen";
-import { actionKey, back, commands, contextKey, markup, offerAll, play, say, town, type Action, type Context, type Reply, inForm, openName } from "./support";
+import { actionKey, back, commands, contextKey, markup, offerAll, play, say, town, type Action, type Context, type Reply, inForm, openName, speakIn } from "./support";
 
 type Schemas = components["schemas"];
 type Game = Schemas["CasinoLobbyRoom"]["game_type"];
@@ -208,6 +208,7 @@ test.describe("Casino", () => {
       await send(page);
 
       await expect(standing(page)).toHaveText([facts, "Your turn. Choose a move."]);
+      await expect(page.locator("#timers")).toHaveText("Ready for the next action.");
       await expect(seats(page)).toHaveText(player);
       await expect(group(page, "Choose a move").getByRole("button")).toHaveText(actions.map(([, label]) => label));
       await group(page, "Choose a move").getByRole("button").nth(1).click();
@@ -300,6 +301,16 @@ test.describe("Casino", () => {
     await expect(page.locator("#timers li").first()).not.toHaveText("Ready for the next action.");
     await page.locator("#place-log .who").click();
     await expect(box(page)).toHaveValue("");
+  });
+
+  test("the leader's mark keeps to one line among four seats of a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    const others = ["あいて", "きゃく", "まほう"].map((name, i): Member => ({ ...peer, character_id: `p-${i}`, character_name: name, action: "waiting", card: -1 }));
+    await play(page, table("indian", [{ ...me, action: "waiting", card: -1 }, ...others], {}, 0, []));
+    await speakIn(page, "日本語");
+    const mark = page.locator("#members .pictured", { hasText: "リーダー" });
+    const lines = await mark.evaluate((node) => { const range = document.createRange(); range.selectNodeContents(node); return new Set([...range.getClientRects()].filter(({ width }) => width > 0).map(({ bottom }) => Math.round(bottom / 12))).size; });
+    expect(lines).toBe(1);
   });
 
   for (const width of [360, 1280]) {

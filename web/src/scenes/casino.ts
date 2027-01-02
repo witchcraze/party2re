@@ -99,6 +99,10 @@ function turn(m: Member | undefined, language: Language): HTMLElement[] {
 
 export const casinoRoom: SceneView<Table> = {
   first: ["casino_room_action", "casino_room_start", "casino_room_invite"],
+  waits({ data: { casino } }, language, { id }) {
+    const own = casino?.view.members.find((m) => m.character_id === id);
+    return casino?.view.room.round && own && own.action !== "" ? t(language, "fact.othersMove") : undefined;
+  },
   shared: () => true,
   roster(scene, language, { id }) {
     if (!scene.data.casino) return undefined;

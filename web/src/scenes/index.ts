@@ -1,6 +1,8 @@
 import type { Scene, SceneAt } from "../api/client";
 import type { components } from "../api/schema.gen";
 import { t, type Language, type MessageKey } from "../i18n";
+import { element } from "../dom";
+import { art } from "../images";
 import { casinoRoom, lobby } from "./casino";
 import { depot } from "./depot";
 import * as facilities from "./facilities";
@@ -30,6 +32,8 @@ export type SceneView<S = Scene> = {
   goods?: { one: string; many: string; columns?(row: unknown): [term: MessageKey, value: number][] };
   /** Commands shown as a button for each value, with the values that come first. */
   each?: Record<string, string[]>;
+  /** Values of those commands that share one line, in this order, above the others. */
+  abreast?: string[];
   /** Values of those commands that do nothing now, and get no button; typing them still works. */
   idle?(scene: S): string[];
   /** Who stands on which side, by ID, where a command chooses among them. */
@@ -44,6 +48,8 @@ export type SceneView<S = Scene> = {
   roster?(scene: S, language: Language, character: Character): { foes: HTMLElement[]; members: HTMLElement[]; battle?: string } | undefined;
   /** Whether others can change the scene while its viewer does nothing, so that it is read again by itself. */
   shared?(scene: S, character: Character): boolean;
+  /** What the viewer waits for when there is nothing for them to do, although no wait holds them back. */
+  waits?(scene: S, language: Language, character: Character): string | undefined;
   /** Seconds the scene itself makes its viewer wait, from the observation. */
   wait?(scene: S): number;
   /** The vitality and battle stats the header shows instead of the character's. */
@@ -66,6 +72,23 @@ const home: SceneView<SceneAt<"facility" | "subject", "home">> = {
   },
 };
 
+/** Asleep: how long still, and the way up once it is over. What is only for trouble stays behind its name. */
+const sleep: SceneView<SceneAt<"activity", "sleep">> = {
+  bound: ["home_wake"],
+  controls(_, { language, choices }) {
+    const wake = choices("home_wake", [[t(language, "play.sleep.wake"), {}]]);
+    return [element("p", t(language, wake ? "play.sleep.rested" : "play.sleep.asleep")), wake];
+  },
+  standing(_, language, character) {
+    const resting = Object.assign(element("div"), { className: "resting" });
+    const left = Object.assign(element("p"), { className: "left" }); // the clock writes it
+    left.setAttribute("role", "timer");
+    left.setAttribute("aria-label", t(language, "ongoing.home_sleep"));
+    resting.append(left, art(character) ?? "");
+    return [resting];
+  },
+};
+
 const views: SceneViews = {
   "activity/*": controlsOnly,
   "activity/adventure": run,
@@ -73,7 +96,7 @@ const views: SceneViews = {
   "activity/gvg": gvg,
   "activity/party": party,
   "activity/pvp": pvp,
-  "activity/sleep": controlsOnly,
+  "activity/sleep": sleep,
   "activity_conflict/*": controlsOnly,
   "facility/*": controlsOnly,
   "facility/alchemy": facilities.alchemy,

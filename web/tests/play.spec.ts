@@ -208,20 +208,23 @@ test.describe("English", () => {
       ],
     });
     await expect(page.locator("#scene-title")).toHaveText("Sleeping");
-    await expect(page.locator("#timers li").nth(1)).toHaveText("Sleeping: 3s left.");
+    await expect(page.locator("#timers li")).toHaveText(["Sleeping: 3s left."]); // and not that one could act
+    await openName(page, "More");
     await page.getByLabel("Reason").fill("たすけて");
     await page.getByRole("button", { name: "Call for rescue" }).click();
     await expect.poll(() => commands(calls)).toEqual([{ action: "rescue_request", params: { reason: "たすけて" } }]);
 
     await page.clock.fastForward(5000);
-    await expect(page.getByRole("button", { name: "Wake up" })).toBeVisible(); // the deadline's GET offers Wake
+    const up = page.locator("#names").getByRole("button", { name: "Wake up" });
+    await expect(up).toBeVisible(); // the deadline's GET offers Wake
     await expect(page.locator("#timers li").nth(1)).toHaveText("Sleeping: time is up.");
     expect(count(calls, contextKey)).toBe(1);
     await page.clock.fastForward(120_000);
     expect(count(calls, contextKey)).toBe(1); // ready sleep waits for the player, never an automatic wake
     expect(commands(calls)).toHaveLength(1);
 
-    await page.getByRole("button", { name: "Wake up" }).click();
+    await up.click();
+    await inForm(page, "Wake up").click();
     await expect(page.locator("#scene-title")).toHaveText("Plaza");
     expect(commands(calls)[1]).toEqual({ action: "home_wake", params: {} });
   });

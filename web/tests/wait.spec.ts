@@ -206,3 +206,33 @@ test.describe("without a wait", () => {
     expect(states).toBe(false);
   });
 });
+
+const asleep = (seconds: number): Context => ({
+  ...town({
+    character: { is_sleeping: true, action_wait_ms: 0 }, scene: { location_id: "sleep", kind: "activity", title: "休息中", data: { activities: [] } },
+    available_actions: [...(seconds ? [] : [{ ...offer("home_wake", "目を覚ます"), category: "home" }]), { ...offer("rescue_request", "緊急救出要請", { reason: { type: "string" } }, ["reason"]), category: "social" }],
+  }),
+  ongoing_actions: [{ action_type: "home_sleep", label: "休息中", remaining_seconds: seconds, is_ready: !seconds }] as Context["ongoing_actions"],
+});
+for (const [width, height] of [[360, 800], [1366, 650]] as const) {
+  test(`a sleeper sees how long it takes, and wakes at one press, ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.clock.install();
+    const calls = await play(page, asleep(125), { [contextKey]: observed(asleep(0)), [actionKey]: { status: 200, json: { success: true, action: "home_wake", result: {}, context: shop } } });
+    const left = page.getByRole("timer", { name: "Sleeping" });
+    await expect(left).toHaveText(/^2:0[3-5] left$/);
+    await expect(left).toBeInViewport({ ratio: 1 });
+    await expect(page.locator("#timers")).not.toContainText("Ready for the next action.");
+    await expect(page.locator("#actions [name=reason]")).toHaveCount(0); // help for trouble is not what a nap asks for
+    await openName(page, "More");
+    await expect(page.locator("#actions [name=reason]")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Log out" })).toBeVisible();
+    await page.clock.runFor(60_000);
+    await expect(left).toHaveText(/^1:0[3-5] left$/);
+    await page.clock.runFor(70_000);
+    await expect(left).toHaveText("Good morning");
+    await openName(page, "Wake up");
+    await page.locator("#actions").getByRole("button", { name: "Wake up" }).click();
+    await expect.poll(() => commands(calls)).toEqual([{ action: "home_wake", params: {} }]);
+  });
+}
