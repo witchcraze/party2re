@@ -1,6 +1,7 @@
 import { api, call, type Failure, outcomeUnknown } from "../api/client";
 import { readImages, wear } from "../images";
 import { visited } from "../scenes/moves";
+import { viewOf } from "../scenes";
 import type { Outcome } from "../scenes/results";
 import { tokenIssued } from "../tokens";
 import { box, renderBox, submitBox, write } from "./box";
@@ -16,10 +17,13 @@ export function accept(next: Context): void {
   wear(next.theme);
   play.receivedAt = Date.now();
   if (!unfinished || waitOf(next) > unfinished + 1) play.waitFull = waitOf(next); // a refresh during a wait keeps its gauge
-  play.refreshAt = play.receivedAt + play.refreshEvery * 1000;
+  play.refreshAt = play.receivedAt + readEvery() * 1000;
   schedule();
   void readImages(() => play.render()); // again after a failure at the start
 }
+
+/** Seconds between automatic reads: the chosen interval, else a short one where others act meanwhile, else none. */
+export const readEvery = (): number => play.refreshEvery || (play.context && viewOf(play.context.scene).shared?.(play.context.scene, play.context.character) ? 5 : 0);
 
 /** Reads by GET at the sleep deadline or the action wait's end. Sleep waits for an explicit Wake. */
 function schedule(): void {
@@ -80,6 +84,20 @@ async function reload(keep: Notice[] = [], keepOutcome = false): Promise<boolean
   }
   play.render();
   return result.ok;
+}
+
+/** Reads what others did. Unlike a refresh it disables nothing and keeps the last result and notice; its reply is dropped when a command or another read overtook it, or when it would redraw a button under the finger. */
+export async function watch(): Promise<void> {
+  const { epoch, context, characterId } = play;
+  const result = await call(() => api.GET("/api/v1/characters/{id}/context", { params: { path: { id: characterId! } } }));
+  if (epoch !== play.epoch || context !== play.context || play.busy || document.querySelector("button:active")) return;
+  if (result.ok) {
+    accept(result.data);
+    play.render();
+  } else if (result.status === 401) {
+    if (play.held) play.ended = true;
+    else play.sessionEnded();
+  } else if (result.retryAfter !== undefined) play.refreshAt = Date.now() + result.retryAfter * 1000;
 }
 
 /** Reads the screen again, then sends what was entered meanwhile. A read that recovers from a command is not one of these: its text may already have taken effect. */

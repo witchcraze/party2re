@@ -9,7 +9,7 @@ import type { Property } from "./play/inputs";
 import { arrive, fighters, showChanges } from "./play/motion";
 import { drawNames, mayLeave, openMenu, show } from "./play/names";
 import { readCommands, rebind } from "./play/offers";
-import { accept, execute, refresh } from "./play/requests";
+import { accept, execute, readEvery, refresh, watch } from "./play/requests";
 import { initSpeech, renderSpeech } from "./play/speech";
 import { type Action, type Context, forms, left, offerOf, play, resting, type Schemas, waitOf } from "./play/state";
 import { figure, playerText } from "./presence";
@@ -19,7 +19,7 @@ import { offeredActionOf, type Outcome, resultLines } from "./scenes/results";
 export { openMenu } from "./play/names";
 
 let tick: ReturnType<typeof setInterval> | undefined;
-let unfocused: HTMLElement | undefined; // the button that lost the focus to a running request
+let unfocused: HTMLElement | undefined; // the button that lost the focus to a running request or to its own redrawing
 let drawn: { context: Context; language: Language; offer: Action | undefined; look: string } | undefined;
 let shownPlace: string | undefined; // the place whose commands are drawn; another one starts over
 let fought: { battle: string | undefined; most: number; broad: boolean } | undefined; // the most seen on one side in the battle last drawn, and whether a large foe was among them
@@ -47,9 +47,10 @@ export function openPlay(id: string, initial: Context): void {
   play.characterId = id;
   accept(initial);
   tick = setInterval(() => {
-    if (play.refreshEvery > 0 && !play.busy && !play.held && Date.now() >= play.refreshAt) {
-      play.refreshAt = Date.now() + play.refreshEvery * 1000; // a failed read also waits a full interval
-      void refresh();
+    const every = readEvery();
+    if (every > 0 && !play.busy && !play.held && Date.now() >= play.refreshAt && (play.refreshEvery || !document.hidden)) {
+      play.refreshAt = Date.now() + every * 1000; // a failed read also waits a full interval
+      void (play.refreshEvery ? refresh() : watch());
     }
     renderTimers();
   }, 1000);
@@ -347,8 +348,11 @@ export function renderPlay(current: Language): void {
   // Rebuilding only for a new observation keeps typed input across unrelated renders.
   if (drawn?.context !== play.context || drawn.language !== play.language || drawn.offer !== offer || drawn.look !== look()) {
     drawn = { context: play.context, language: play.language, offer, look: look() };
+    const held = document.activeElement;
     renderStatus(play.context.character, play.context.scene);
     renderScene(play.context.scene);
+    // A choice drawn anew, as a battle's are whenever somebody acts, takes the focus of the one it replaces.
+    if (held instanceof HTMLButtonElement && !held.isConnected) unfocused = [...document.querySelectorAll<HTMLButtonElement>("#actions button")].find((node) => node.textContent === held.textContent);
   }
   if (told?.outcome !== play.outcome || told?.language !== play.language) {
     told = { outcome: play.outcome, language: play.language };
