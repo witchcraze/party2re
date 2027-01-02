@@ -164,6 +164,30 @@ func TestCompanionPhraseRetention(t *testing.T) {
 		}
 	})
 
+	// Dropping entries waits for no other character, whose action may be waiting for this one.
+	// Full lists, because MariaDB scans the whole table only when there are enough rows.
+	t.Run("another character's unfinished teaching does not block", func(t *testing.T) {
+		const full = 30
+		owner, other := newCharacter(t), newCharacter(t)
+		seed(t, owner, full)
+		seed(t, other, full)
+		if err := database.RunInTx(ctx, db, func(txCtx context.Context) error {
+			if err := repo.AddCompanionPhrase(txCtx, phraseAt(other, "unfinished", base.Add(time.Hour)), full); err != nil {
+				return err
+			}
+			hang, cancel := context.WithTimeout(ctx, 10*time.Second)
+			defer cancel()
+			return repo.AddCompanionPhrase(hang, phraseAt(owner, "meanwhile", base.Add(time.Hour)), full)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		for charID, newest := range map[string]string{owner: "meanwhile", other: "unfinished"} {
+			if got := texts(t, charID); len(got) != full || got[0] != newest || got[full-1] != "p1" {
+				t.Errorf("got %v, want %q first and p1 last of %d", got, newest, full)
+			}
+		}
+	})
+
 	t.Run("unknown character is reported", func(t *testing.T) {
 		err := repo.AddCompanionPhrase(ctx, phraseAt(id.New(), "new", base), limit)
 		if !errors.Is(err, home.ErrCharacterNotFound) {
