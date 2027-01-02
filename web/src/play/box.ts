@@ -1,7 +1,8 @@
 import { aim, type Bound, commands, further, type Offer, type Pick, type Reading, readText, toward, written } from "../command";
-import { byId } from "../dom";
+import { byId, element } from "../dom";
 import { type MessageKey, t, translate } from "../i18n";
 import { followLog } from "../log";
+import { viewOf } from "../scenes";
 import { foldOf } from "./controls";
 import { button } from "./fields";
 import { paramsOf } from "./inputs";
@@ -187,16 +188,34 @@ export function renderBox(): void {
   const listed = read.kind === "pick" && play.opening !== undefined && play.opening.key === play.open && box().value === play.opening.text && play.tabs.some((tab) => tab.key === play.open);
   const picks = listed ? [] : play.beside && read.kind !== "pick" ? play.beside.picks : read.kind === "pick" ? read.picks : [];
   const aloud = spoken && (read.kind === "held" || (none && read.of === undefined));
-  const shown = JSON.stringify([play.language, picks.map((pick) => [pick.text, pick.bound.text, pick.bound.params, play.beside && pick.bound === play.bound]), aloud]);
+  // The opposing sides stand apart, as no command tells whether it is meant for friend or foe.
+  const of = play.beside && read.kind !== "pick" ? play.beside.of : read.kind === "pick" ? read.of : undefined;
+  const sides = (of === undefined ? [] : viewOf(play.context!.scene).sides?.(play.context!.scene) ?? [])
+    .map(([label, ids]) => ({ label: t(play.language, label), picks: picks.filter(({ bound }) => ids.includes(String(Object.values(bound.params).at(-1)))) }))
+    .filter((side) => side.picks.length);
+  const apart = sides.flatMap((side) => side.picks).length === picks.length;
+  const shown = JSON.stringify([play.language, sides.map((side) => side.picks.length), picks.map((pick) => [pick.text, pick.bound.text, pick.bound.params, play.beside && pick.bound === play.bound]), aloud]);
   const candidates = byId("candidates");
   if (candidates.dataset.shown !== shown) {
     candidates.dataset.shown = shown;
+    const choice = (pick: Pick) => {
+      const node = button(pick.text, () => choose(pick));
+      if (play.beside) node.setAttribute("aria-pressed", String(pick.bound === play.bound));
+      return node;
+    };
     candidates.replaceChildren(
-      ...picks.map((pick) => {
-        const node = button(pick.text, () => choose(pick));
-        if (play.beside) node.setAttribute("aria-pressed", String(pick.bound === play.bound));
+      ...(apart ? sides.map((side) => {
+        const node = element("div");
+        node.className = "side";
+        node.setAttribute("role", "group");
+        node.setAttribute("aria-label", side.label);
+        const label = element("span", side.label);
+        label.setAttribute("aria-hidden", "true");
+        const row = element("div");
+        row.append(...side.picks.map(choice));
+        node.append(label, row);
         return node;
-      }),
+      }) : picks.map(choice)),
       ...(aloud ? [button(say("sayAnyway"), () => void deliver(spoken, { text: box().value }))] : []),
     );
   }

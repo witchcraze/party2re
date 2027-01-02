@@ -14,7 +14,7 @@ import { initSpeech, renderSpeech } from "./play/speech";
 import { type Action, type Context, forms, left, offerOf, play, resting, type Schemas, waitOf } from "./play/state";
 import { figure, playerText } from "./presence";
 import { viewOf } from "./scenes";
-import { offeredActionOf, type Outcome, resultLines } from "./scenes/run";
+import { offeredActionOf, type Outcome, resultLines } from "./scenes/results";
 
 export { openMenu } from "./play/names";
 
@@ -151,7 +151,7 @@ export function initPlay(onRender: () => void, onSessionEnded: () => void): void
     const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
     if (event.key !== "Escape" && !step) return;
     event.preventDefault();
-    const all = [...byId("candidates").children] as HTMLElement[];
+    const all = [...byId("candidates").querySelectorAll<HTMLElement>("button")];
     (step ? all[all.indexOf(document.activeElement as HTMLElement) + step] ?? (step < 0 ? box() : undefined) : box())?.focus();
   });
   // The browser would word a refused field in its own language.

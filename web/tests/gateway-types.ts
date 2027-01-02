@@ -4,7 +4,7 @@ import type { components } from "../src/api/schema.gen";
 import type en from "../src/locales/en.json";
 import type ja from "../src/locales/ja.json";
 import type { SceneViews } from "../src/scenes";
-import type { ResultViews } from "../src/scenes/run";
+import type { ResultViews } from "../src/scenes/results";
 
 export async function probes(id: string): Promise<void> {
   // Conditional params are enforced per ActionID.

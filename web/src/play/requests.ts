@@ -1,7 +1,7 @@
 import { api, call, type Failure, outcomeUnknown } from "../api/client";
 import { readImages, wear } from "../images";
 import { visited } from "../scenes/moves";
-import type { Outcome } from "../scenes/run";
+import type { Outcome } from "../scenes/results";
 import { tokenIssued } from "../tokens";
 import { box, renderBox, submitBox, write } from "./box";
 import { openMenu } from "./names";

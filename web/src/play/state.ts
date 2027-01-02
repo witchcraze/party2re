@@ -2,7 +2,7 @@ import type { components } from "../api/schema.gen";
 import type { Bound, Offer, Pick } from "../command";
 import type { Language } from "../i18n";
 import { viewOf } from "../scenes";
-import type { Outcome } from "../scenes/run";
+import type { Outcome } from "../scenes/results";
 
 export type Schemas = components["schemas"];
 export type Context = Schemas["PlayerContextResponse"];

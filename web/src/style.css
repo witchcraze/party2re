@@ -50,6 +50,7 @@
     --number-width: 5rem;
     --form-width: 24rem;
     --command-width: 10rem;
+    --side: 2.25rem;
     --move: 6rem; /* three abreast on the narrowest phone */
     --card-width: 13rem;
     --theme: 7.5rem; /* the least width of a theme to choose */
@@ -1871,6 +1872,35 @@
   }
 
   .choices > button {
+    text-align: start;
+  }
+
+  .choices:has(> .side) {
+    gap: var(--s1);
+  }
+
+  /* One side of a battle: its name, then four abreast, so that two parties are in sight at once. */
+  .side {
+    display: grid;
+    grid-template-columns: var(--side) minmax(0, 1fr);
+    grid-column: 1 / -1;
+    font-size: var(--text-small);
+    line-height: 1.3;
+  }
+
+  .side > span {
+    padding-top: var(--s3);
+    color: var(--ink-soft);
+  }
+
+  .side > div {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--s1);
+  }
+
+  .side button {
+    padding: 0 var(--s1);
     text-align: start;
   }
 
