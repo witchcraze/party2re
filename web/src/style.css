@@ -2400,6 +2400,7 @@
     }
 
     .shown {
+      margin-top: var(--s1);
       display: grid;
       grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
       align-items: start;

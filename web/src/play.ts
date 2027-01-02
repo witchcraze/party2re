@@ -199,8 +199,10 @@ function renderTimers(): void {
   gauge.value = gauge.max - Math.min(wait, gauge.max);
   const { scene, character, ongoing_actions } = play.context;
   const asleep = ongoing_actions.find((work) => work.action_type === "home_sleep" && !work.is_ready);
-  const rows = wait > 0 || !asleep ? [element("li", wait > 0 ? t(play.language, "play.waitFor", { seconds: wait }) : viewOf(scene).waits?.(scene, play.language, character) ?? t(play.language, "play.ready"))] : []; // a sleeper reads how long below
-  if (wait > 0) rows[0]!.className = "waiting";
+  const rows: HTMLElement[] = [];
+  // A sleeper can do nothing before they wake, which the next row tells.
+  if (!asleep) rows.push(element("li", wait > 0 ? t(play.language, "play.waitFor", { seconds: wait }) : viewOf(scene).waits?.(scene, play.language, character) ?? t(play.language, "play.ready")));
+  if (wait > 0 && rows[0]) rows[0].className = "waiting";
   const resting = byId("scene-standing").querySelector(".left");
   const still = asleep ? left(asleep.remaining_seconds) : 0;
   if (resting) resting.textContent = still > 0 ? t(play.language, "play.sleep.left", { time: `${Math.floor(still / 60)}:${String(still % 60).padStart(2, "0")}` }) : t(play.language, "play.sleep.over");
