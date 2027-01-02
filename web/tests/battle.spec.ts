@@ -163,7 +163,7 @@ test.describe("Battle screen", () => {
     });
   }
 
-  /** Scrolls down to the last move and presses it among eight fighters, whose names need scrolling as well. */
+  /** Scrolls down to the last move and presses it among more fighters than are in sight at once. */
   const chooseLast = async (page: Page) => {
     await page.setViewportSize({ width: 360, height: 800 });
     const top = () => page.locator("#commands").evaluate((node) => node.scrollTop);
@@ -172,21 +172,21 @@ test.describe("Battle screen", () => {
     const before = await top();
     expect(before).toBeGreaterThan(50);
     await last.click();
-    await expect(page.locator("#candidates button")).toHaveCount(8);
+    await expect(page.locator("#candidates button")).toHaveCount(16);
     expect(await page.locator("#commands").evaluate((node) => node.scrollHeight - node.clientHeight)).toBeGreaterThan(20);
     expect(await top()).toBe(0); // whom to aim at, from the first
     return { before, top };
   };
-  const eight = (most?: number) => {
+  const many = (most?: number) => {
     const context = grown(most);
-    const fighters = ["char-1", "c2", "c3", "c4", "foe", "f2", "f3", "f4"].map((id, i) => actor(id, `せんし${id}`, { enemy: i > 3 }));
+    const fighters = ["char-1", "c2", "c3", "c4", ...Array.from({ length: 12 }, (_, n) => `f${n}`)].map((id, i) => actor(id, `せんし${id}`, { enemy: i > 3 }));
     (context.scene.data as { run: Run }).run.actors = fighters;
     (context.available_actions[0]!.params_schema.properties as Record<string, object>).target_id = { ...(context.available_actions[0]!.params_schema.properties as Record<string, object>).target_id, ...enumOf(...fighters.map((one) => one.id)) };
     return context;
   };
 
   test("the list comes back where a move was chosen, for the next turn too", async ({ page }) => {
-    await play(page, eight(), { [actionKey]: ok("run_operation", eight(), receipt) });
+    await play(page, many(), { [actionKey]: ok("run_operation", many(), receipt) });
     const { before, top } = await chooseLast(page);
     await page.locator("#candidates button").last().click();
     expect(await top()).toBe(before);
@@ -198,9 +198,9 @@ test.describe("Battle screen", () => {
 
   test("another place's list starts at its top, whatever was being chosen", async ({ page }) => {
     // There the chosen move is unknown, so the choices close by themselves.
-    const elsewhere = eight(29);
+    const elsewhere = many(29);
     elsewhere.scene.subject = { target_kind: "room", target_id: "another" };
-    await play(page, eight(), { [contextKey]: { status: 200, json: elsewhere } });
+    await play(page, many(), { [contextKey]: { status: 200, json: elsewhere } });
     const { top } = await chooseLast(page);
     await page.locator("#play-reload").click();
     await expect(page.locator("#candidates button")).toHaveCount(0);
@@ -401,6 +401,49 @@ test.describe("Battle screen", () => {
     await expect(box(page)).toHaveValue("＠どうぐ>薬草 まほうつかい");
     await send(page);
     await expect.poll(() => params(calls)).toEqual([{ operation: "magic" }, { operation: "magic", target_id: "foe-3" }, { operation: "guard" }, { operation: "tool", target_id: "item-001", input: "c2" }]);
+  });
+
+  const side = (page: Page, name: string) => page.locator("#candidates").getByRole("group", { name }).getByRole("button");
+  const arena = [actor("char-1", "ゆうしゃ"), ...Array.from({ length: 7 }, (_, n) => actor(`foe-${n}`, `ドットスライム${"ABCDEFG"[n]}`, { enemy: true }))];
+  for (const [width, height, size] of [[320, 800, "100%"], [360, 800, "100%"], [640, 1600, "200%"], [1280, 800, "100%"]] as const) {
+    for (const [name, fighters, foes] of [["four against four", crowd, 4], ["one against seven", arena, 7]] as const) {
+      test(`${name}, both sides can be chosen from at once, ${width} wide at ${size}`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await play(page, melee([...fighters]));
+        await page.evaluate((to) => void (document.documentElement.style.fontSize = to), size);
+        await speakIn(page, "日本語");
+        await page.locator("#actions").getByRole("button", { name: /^メラ/ }).click();
+        await expect(side(page, "敵")).toHaveCount(foes);
+        await expect(side(page, "味方")).toHaveCount(8 - foes);
+        for (const label of ["敵", "味方"]) await expect(page.locator("#candidates").getByText(label, { exact: true })).toBeVisible(); // told apart by words
+        const panel = (await page.locator("#commands").boundingBox())!;
+        // Seven opponents' HP leave a phone no room for the one beside them, who is pressed in the place as well.
+        for (const one of await (foes === 7 && width < 1280 ? side(page, "敵") : page.locator("#candidates button")).all()) {
+          const box = (await one.boundingBox())!;
+          expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+          expect(box.y + box.height).toBeLessThanOrEqual(panel.y + panel.height + 1);
+          expect(await one.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(false);
+        }
+        expect(await sideways(page)).toEqual([0, 0]);
+      });
+    }
+  }
+
+  test("the sides are walked through by keyboard, and only whom the text fits is left", async ({ page }) => {
+    await play(page, melee());
+    await box(page).fill("＠メラ>");
+    await expect(side(page, "Foes")).toHaveCount(4);
+    await box(page).press("ArrowDown");
+    await expect(side(page, "Foes").first()).toBeFocused();
+    for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowDown");
+    await expect(side(page, "Allies").first()).toBeFocused();
+    await box(page).fill("＠メラ>そう");
+    await expect(page.locator("#candidates button")).toHaveText(["そうりょ"]);
+    await expect(side(page, "Allies")).toHaveCount(1);
+    // What can be done with someone pressed is no choice between the sides.
+    await box(page).fill("");
+    await cell(page, "まほうつかい").click();
+    await expect(page.locator("#candidates .side")).toHaveCount(0);
   });
 
   test("foes who come and go leave the chosen move and a target still there", async ({ page }) => {

@@ -125,6 +125,7 @@ export const run: SceneView<SceneAt<"activity", "adventure">> = {
   // What everyone can always do keeps its place; the skills after it come and go with the MP.
   each: { run_operation: ["attack", "defend", "tension", "tool"] },
   roster: ({ data }, language) => roster(data.run, language),
+  sides: ({ data }) => ([["play.foes", true], ["play.allies", false]] as const).map(([label, enemy]) => [label, (data.run?.actors ?? []).filter((a) => a.enemy === enemy).map((a) => a.id)]),
   status: ({ data }, language, character) => (data.run ? header(data.run, language, { character, vitality: data.run.self_vitality }) : []),
   standing: ({ data }, language) => (data.run ? standing(data.run, language) : []),
   // What an operation costs follows its name.

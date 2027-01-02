@@ -322,6 +322,7 @@
   "play.fallen": "戦闘不能",
   "play.inDetail": "細かく指定する",
   "play.foes": "敵",
+  "play.allies": "味方",
   "play.hp": "HP {hp}/{max}",
   "play.blocked": "{status}のため行動できなかった",
   "status.paralyze": "麻痺",

@@ -28,6 +28,8 @@ export type SceneView<S = Scene> = {
   goods?: { one: string; many: string; columns?(row: unknown): [term: MessageKey, value: number][] };
   /** Commands shown as a button for each value, with the values that come first. */
   each?: Record<string, string[]>;
+  /** Who stands on which side, by ID, where a command chooses among them. */
+  sides?(scene: S): [label: MessageKey, ids: string[]][];
   /** What the place shows above everyone present. */
   standing?(scene: S, language: Language, character: Character): HTMLElement[];
   /** The scene's own facts, below its commands; readPage is for a view that chooses its page itself. */

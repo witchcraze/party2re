@@ -463,6 +463,7 @@
   "play.fallen": "fallen",
   "play.inDetail": "Set every part",
   "play.foes": "Foes",
+  "play.allies": "Allies",
   "play.hp": "HP {hp}/{max}",
   "play.blocked": "Could not act because of {status}.",
   "status.paralyze": "paralysis",
