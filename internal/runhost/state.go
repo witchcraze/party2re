@@ -21,11 +21,11 @@ func (r *State) accepts(cmd Command) bool {
 	if cmd.Version == r.Version {
 		return true
 	}
-	if cmd.Version > r.Version || r.TimedOut || cmd.Version < max(r.RoundVersion, r.Acted[cmd.ActorID]) {
+	if cmd.Version > r.Version || r.TimedOut || cmd.Version < max(1, r.RoundVersion, r.Acted[cmd.ActorID]) {
 		return false
 	}
 	actor := r.Actor(cmd.ActorID)
-	for _, id := range []string{cmd.TargetID, cmd.SecondTargetID, cmd.FollowUpTargetID} {
+	for _, id := range []string{cmd.TargetID, cmd.Input, cmd.SecondTargetID, cmd.FollowUpTargetID} {
 		if target := r.Actor(id); actor != nil && target != nil && target.HP <= 0 && target.TeamID != actor.TeamID {
 			return false
 		}

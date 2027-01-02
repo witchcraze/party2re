@@ -30,6 +30,8 @@ func TestStateAcceptsWhatStillHolds(t *testing.T) {
 		"a fallen friend can still be raised":        {cmd: Command{ActorID: "a", Version: 5, TargetID: "c"}, want: true},
 		"the opponent fell":                          {cmd: Command{ActorID: "a", Version: 5, TargetID: "fallen"}},
 		"the second opponent fell":                   {cmd: Command{ActorID: "a", Version: 5, TargetID: "foe", SecondTargetID: "fallen"}},
+		"the opponent an input names fell":           {cmd: Command{ActorID: "a", Version: 5, Input: "fallen"}},
+		"no version, in a room's first round":        {cmd: Command{ActorID: "a"}, change: func(r *State) { r.RoundVersion, r.Acted = 0, nil }},
 		"one's own action since, as when sent again": {cmd: Command{ActorID: "b", Version: 5}},
 		"a version that does not exist yet":          {cmd: Command{ActorID: "a", Version: 8}},
 		"the floor before":                           {cmd: Command{ActorID: "new", Version: 3}},
