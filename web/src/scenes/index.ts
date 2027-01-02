@@ -34,8 +34,8 @@ export type SceneView<S = Scene> = {
   details?(scene: S, language: Language, readPage: (page: PageParams) => Promise<void>): HTMLElement[];
   /** What follows a listed row's name and price; priceField is the row field its list is priced by. */
   rowDetail?(row: unknown, priceField: string | undefined, language: Language, scene: S): string | undefined;
-  /** Who is here with their HP or cards, in place of the scene's members. */
-  roster?(scene: S, language: Language, character: Character): { foes: HTMLElement[]; members: HTMLElement[] } | undefined;
+  /** Who is here with their HP or cards, in place of the scene's members; battle names the fight they are in, which a waiting room is not. */
+  roster?(scene: S, language: Language, character: Character): { foes: HTMLElement[]; members: HTMLElement[]; battle?: string } | undefined;
   /** Seconds the scene itself makes its viewer wait, from the observation. */
   wait?(scene: S): number;
   /** The vitality and battle stats the header shows instead of the character's. */

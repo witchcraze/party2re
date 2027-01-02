@@ -54,7 +54,7 @@ export function memberItem(m: Member, shade: string, language: Language, cell?: 
   return item;
 }
 
-function roster(room: { actors: Schemas["RunActorView"][]; boxes?: Schemas["RunBoxView"][] } | undefined, language: Language) {
+function roster(room: { actors: Schemas["RunActorView"][]; boxes?: Schemas["RunBoxView"][]; run_id?: string; round?: number } | undefined, language: Language) {
   if (!room) return undefined;
   const actors = (enemy: boolean) => room.actors.filter((a) => a.enemy === enemy).map((a) => memberItem(a, a.team_id, language, whoButton(a.name, a.team_id, enemy ? "foe" : a.npc ? "npc" : "player", a.id), art(a)));
   const boxes = (room.boxes ?? []).map((b) => {
@@ -65,7 +65,7 @@ function roster(room: { actors: Schemas["RunActorView"][]; boxes?: Schemas["RunB
     item.append(plate(cell, art(b)));
     return item;
   });
-  return { foes: [...actors(true), ...boxes], members: actors(false) };
+  return { foes: [...actors(true), ...boxes], members: actors(false), battle: room.run_id && `${room.run_id} ${room.round}` };
 }
 
 /** The battle header's facts beyond the status every scene shows; a spectator has none of its own. */

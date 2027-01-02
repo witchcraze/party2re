@@ -127,6 +127,12 @@ for (const width of [360, 1280]) {
   });
 }
 
+test("a shop's whole table and its button stand beside the log on a small PC", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await play(page, { ...shop, scene: { ...shop.scene, dialogue: "", bgimg: "bg_park" } });
+  await expect(page.locator("#actions [type=submit]")).toBeInViewport({ ratio: 1 });
+});
+
 test("commands keep their own height beside a taller one", async ({ page }) => {
   await play(page, shop);
   await openName(page, "More");

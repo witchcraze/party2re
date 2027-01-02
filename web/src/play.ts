@@ -20,6 +20,7 @@ let tick: ReturnType<typeof setInterval> | undefined;
 let unfocused: HTMLElement | undefined; // the button that lost the focus to a running request
 let drawn: { context: Context; language: Language; offer: Action | undefined; look: string } | undefined;
 let shownPlace: string | undefined; // the place whose commands are drawn; another one starts over
+let fought: { battle: string | undefined; most: number; broad: boolean } | undefined; // the most seen on one side in the battle last drawn, and whether a large foe was among them
 let told: { outcome: Outcome | undefined; language: Language } | undefined; // the result last drawn
 
 // Every command has an English label, and every command input and word-valued choice has a dictionary label
@@ -78,7 +79,7 @@ export function closePlay(): void {
   play.notice = [];
   play.refreshEvery = 0;
   byId<HTMLSelectElement>("play-refresh").value = "0";
-  told = shownPlace = undefined;
+  told = shownPlace = fought = undefined;
   resetLog(); // a left view keeps no whispers
   openMenu(false);
   play.tabs = play.facts = play.pager = [];
@@ -296,6 +297,7 @@ function renderScene(scene: Context["scene"]): void {
   show(play.open);
   if (moved) byId("commands").scrollTop = 0;
   byId("playing").classList.toggle("detailed", details.length > 0); // more to read than to say
+  byId("playing").classList.toggle("stocked", Boolean(view.goods));
   byId("scene-standing").replaceChildren(...(view.standing?.(scene, play.language, play.context!.character) ?? []));
   byId("members").replaceChildren(...(roster?.members ?? scene.members.map(figure)));
   const foes = byId("foes");
@@ -303,6 +305,14 @@ function renderScene(scene: Context["scene"]): void {
   foes.setAttribute("aria-label", t(play.language, "play.foes"));
   foes.replaceChildren(...(roster?.foes ?? []));
   foes.hidden = foes.childElementCount === 0;
+  const abreast = Math.max(foes.childElementCount, byId("members").childElementCount);
+  // The server drops a fallen foe; those left keep their size until the next battle.
+  const before = fought?.battle && fought.battle === roster?.battle ? fought : undefined;
+  const most = Math.max(abreast, before?.most ?? 0);
+  const broad = Boolean(before?.broad || byId("stage").querySelector(".fighter :is(.medium, .large)"));
+  fought = roster && { battle: roster.battle, most, broad };
+  byId("stage").dataset.abreast = String(most);
+  byId("stage").classList.toggle("broad", broad);
   setBackdrop(byId("stage"), scene.bgimg);
   renderLog(scene.place_log, play.context!.character.name, play.language, moved);
   const say = offerOf("place_say");
