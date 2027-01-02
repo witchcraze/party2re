@@ -2079,6 +2079,10 @@
       --near: var(--near-place);
     }
 
+    .stage[data-abreast]:has(> .speech):not(:has(.figure:nth-child(9))) {
+      --near: var(--near-heard);
+    }
+
     /* Each side is as wide as those in it: the foes on the right, the party on the left. */
     .stage[data-abreast] > .fighters:not(:has(.card)) {
       display: flex;

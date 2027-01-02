@@ -49,7 +49,7 @@ test("words of someone who does not stand in the place stay below it", async ({ 
 const heights = (page: Page) => page.evaluate(() => [".place", "#place-log-section", "#commands"].map((part) => document.querySelector(part)!.getBoundingClientRect().height));
 
 for (const [width, height, size] of [[320, 640, "100%"], [360, 800, "100%"], [640, 1280, "200%"], [1280, 800, "100%"]] as const) {
-  for (const guests of [0, 3, 9]) {
+  for (const guests of [0, 3, 7, 9]) {
     test(`fifty letters stand clear of every name and move nothing, ${width} wide at ${size} beside ${guests}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await play(page, shop({}, guests), { [actionKey]: then(shop({ place_log: [reply(1, "あ".repeat(50))] }, guests), shop({}, guests)) });
@@ -99,12 +99,15 @@ test("a low phone shows whoever speaks down to their feet", async ({ page }) => 
   await expect(page.locator("#members [data-kind=npc] .art")).toBeInViewport({ ratio: 0.95 });
 });
 
-test("beside goods a bubble leaves the picture as low as without one", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  const goods = { data: { products: [{ item_definition_id: "w", name: "剣", retail_price: 1, power: 1, weight: 1 }] } };
-  await play(page, shop({ ...goods, members: [] }), { [actionKey]: then(shop({ ...goods, dialogue: "あ".repeat(50), speaker: { name: "@武器屋", icon: "" } }, 3)) });
-  const [without] = await heights(page);
-  await reload(page);
-  await expect(bubble(page)).toBeVisible();
-  expect((await heights(page))[0]).toBe(without);
-});
+// Alone, and at both ends of the two ranges in which a few people stand nearer.
+for (const guests of [0, 3, 4, 7, 8]) {
+  test(`beside goods a bubble leaves the picture as low as without one, over ${guests} guests`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const goods = { data: { products: [{ item_definition_id: "w", name: "剣", retail_price: 1, power: 1, weight: 1 }] } };
+    await play(page, shop({ ...goods, members: [] }), { [actionKey]: then(shop({ ...goods, dialogue: "あ".repeat(50), speaker: { name: "@武器屋", icon: "" } }, guests)) });
+    const [without] = await heights(page);
+    await reload(page);
+    await expect(bubble(page)).toBeVisible();
+    expect((await heights(page))[0]).toBe(without);
+  });
+}
