@@ -65,7 +65,7 @@ function roster(room: { actors: Schemas["RunActorView"][]; boxes?: Schemas["RunB
     item.append(plate(cell, art(b)));
     return item;
   });
-  return { foes: [...actors(true), ...boxes], members: actors(false), battle: `${room.run_id} ${room.round}` };
+  return { foes: [...actors(true), ...boxes], members: actors(false), battle: room.run_id && `${room.run_id} ${room.round}` };
 }
 
 /** The battle header's facts beyond the status every scene shows; a spectator has none of its own. */

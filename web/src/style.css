@@ -59,14 +59,15 @@
     /* Whoever stands in a place, larger the fewer they are and as far as the height allows. In a battle the larger side
        counts; medium and large foes take more room, so beside them everyone stands a little further off. */
     --near: var(--person);
-    --near-place: clamp(2.5rem, 24dvh - 6rem, 3.5rem);
-    --near-one: clamp(2.5rem, 24dvh - 6rem, 6rem);
-    --near-one-large: clamp(2.5rem, 24dvh - 6rem, 4.5rem);
-    --near-two: clamp(2.5rem, 24dvh - 6rem, 4rem);
+    --near-place: var(--person);
+    --near-one: var(--person);
+    --near-one-large: var(--person);
+    --near-two: var(--person);
     --near-two-large: var(--person);
     --near-three: var(--person);
     --near-four: var(--person);
     --near-four-large: var(--person);
+    --host: 1; /* how much larger than its guests whoever belongs to a place is */
     --wing: var(--s3); /* what keeps a few fighters from the edges */
 
     --item: 2rem;
@@ -110,8 +111,20 @@
     --rim: drop-shadow(0 0 1px #ffffff); /* parts a dark figure from a dark place */
   }
 
+  /* Between these two widths the commands stand beside the place and leave no room to come nearer. */
+  @media (width < 48rem) {
+    :root {
+      --near-place: clamp(2.5rem, 24dvh - 6rem, 3.5rem);
+      --near-one: clamp(2.5rem, 24dvh - 6rem, 6rem);
+      --near-one-large: clamp(2.5rem, 24dvh - 6rem, 4.5rem);
+      --near-two: clamp(2.5rem, 24dvh - 6rem, 4rem);
+      --host: 1.25;
+    }
+  }
+
   @media (width >= 64rem) {
     :root {
+      --host: 1.25;
       --person: 3rem;
       --medium: 4.5rem;
       --large: 6rem;
@@ -1322,12 +1335,16 @@
     inset: var(--s1) var(--s2) auto auto;
   }
 
+  .view > button:disabled {
+    background: var(--ground);
+  }
+
   .view > .stage {
     position: static; /* so that its background fills the view */
     isolation: auto;
   }
 
-  .standing > p {
+  .standing > :is(p, ul) {
     justify-self: start;
     padding-inline: var(--s2);
     background: var(--ground);
@@ -1884,9 +1901,9 @@
   }
 
   /* Whoever belongs to the place stands before a few guests. */
-  .stage[data-abreast]:not(:has(.figure:nth-child(9))) [data-kind="npc"] > .art.person {
-    width: calc(1.25 * var(--near));
-    height: calc(1.25 * var(--near));
+  .stage[data-abreast]:not(:has(.figure:nth-child(9))) .figure > [data-kind="npc"] > .art.person {
+    width: calc(var(--host) * var(--near));
+    height: calc(var(--host) * var(--near));
   }
 
   .stage[data-abreast] > .row {
@@ -1920,7 +1937,7 @@
     }
 
     .stage[data-abreast] > .fighters:not(:has(.card)) > li {
-      width: var(--fighter-width);
+      width: max(var(--fighter-width), var(--near));
     }
 
     .stage[data-abreast] > .fighters:has(.medium) > li {

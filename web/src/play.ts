@@ -307,7 +307,7 @@ function renderScene(scene: Context["scene"]): void {
   foes.hidden = foes.childElementCount === 0;
   const abreast = Math.max(foes.childElementCount, byId("members").childElementCount);
   // The server drops a fallen foe; those left keep their size until the next battle.
-  const before = fought?.battle === roster?.battle ? fought : undefined;
+  const before = fought?.battle && fought.battle === roster?.battle ? fought : undefined;
   const most = Math.max(abreast, before?.most ?? 0);
   const broad = Boolean(before?.broad || byId("stage").querySelector(".fighter :is(.medium, .large)"));
   fought = roster && { battle: roster.battle, most, broad };

@@ -144,6 +144,8 @@ const near: [width: number, height: number, sizes: [number, number, boolean, num
   [1024, 768, [[1, 1, false, 122.9], [1, 3, false, 92.2], [4, 4, false, 61.4], [1, 1, true, 122.9], [3, 3, true, 92.2]]],
   [1280, 800, [[1, 1, false, 160], [1, 3, false, 128], [4, 4, false, 96], [1, 1, true, 160], [3, 3, true, 128]]],
   [1920, 1080, [[1, 1, false, 160], [1, 3, false, 136], [4, 4, false, 129.6], [1, 1, true, 160], [3, 3, true, 136]]],
+  [800, 800, [[1, 1, false, 40], [1, 3, false, 40], [1, 1, true, 40], [1, 2, true, 40]]], // the commands beside it leave no room
+  [1000, 800, [[1, 1, false, 40], [1, 1, true, 40]]],
   [360, 800, [[1, 1, false, 96], [1, 2, false, 64], [2, 3, false, 40], [1, 1, true, 72], [1, 2, true, 40]]],
 ];
 for (const [width, height, sizes] of near) {
@@ -158,6 +160,9 @@ for (const [width, height, sizes] of near) {
       expect(await widthOf(page, "#members")).toBeCloseTo(person, 0);
       expect(await widthOf(page, "#foes")).toBeCloseTo(boss ? 2 * person : person, 0);
       expect(await collisions(page)).toEqual([]);
+      // The frame of whoever is pointed at holds the whole picture, which stays square.
+      const loose = await page.locator(".view .fighter > .art").evaluateAll((all) => all.map((art) => [art, art.parentElement!].map((node) => node.getBoundingClientRect())).filter(([art, cell]) => art!.width > cell!.width + 0.5 || Math.abs(art!.width - art!.height) > 0.5).length);
+      expect(loose).toBe(0);
       expect(await page.locator(".place").evaluate((place) => place.scrollHeight - place.clientHeight)).toBeLessThanOrEqual(0);
       await expect(page.locator("#say-text")).toBeInViewport({ ratio: 1 });
       expect((await page.locator(".talk").boundingBox())!.height).toBeGreaterThan(100);
@@ -180,6 +185,49 @@ test("whoever is left keeps their size when a foe falls, until the next battle",
     sizes.push(await widthOf(page, "#members"));
   }
   expect(sizes).toEqual([80, 80, 80, 160]);
+});
+
+test("a waiting room is no battle: whoever is left stands nearer again", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const room = (people: number): Context => {
+    const context = sides(people, 0);
+    const { run, ...data } = context.scene.data as Schemas["ActivitySceneData"];
+    return { ...context, scene: { ...context.scene, location_id: "party", data: { ...data, party: { actors: run!.actors } as Schemas["MatchRoomView"] } } as Context["scene"] };
+  };
+  await play(page, room(4), { "GET /api/v1/characters/char-1/context": { status: 200, json: room(1) } });
+  expect(await widthOf(page, "#members")).toBe(96);
+  await page.locator("#play-reload").click();
+  await expect(page.locator("#members .fighter")).toHaveCount(1);
+  expect(await widthOf(page, "#members")).toBe(160);
+});
+
+test("an ally the game plays is as large in battle as the players", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await play(page, battle([actor("char-1"), actor("ally", { npc: true }), foe("foe")]));
+  expect(await page.locator(".view .art").evaluateAll((all) => [...new Set(all.map((art) => art.getBoundingClientRect().width))])).toEqual([128]);
+});
+
+test("everything said over the picture has its own ground, the refresh button also while it waits", async ({ page }) => {
+  const scene = battle([actor("char-1"), foe("foe")]);
+  Object.assign((scene.scene.data as Schemas["ActivitySceneData"]).run!, { field: { id: "burn", turns: 3 }, pvp: { room_name: "しあい", target_wins: 2, wins: [{ team_id: "#FF3333", name: "レッド", wins: 1 }] } });
+  await play(page, scene);
+  const bare = (selector: string) => page.locator(selector).evaluateAll((all) => all.filter((node) => /^rgba\(.*, 0\)$|^transparent$/.test(getComputedStyle(node).backgroundColor)).map((node) => node.textContent));
+  await expect(page.locator("#scene-standing > *")).toHaveCount(2);
+  expect(await bare("#scene-title, #play-reload, #scene-standing > *")).toEqual([]);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/context", async (route) => { await held; await route.fulfill({ json: scene }); });
+  await page.locator("#play-reload").click();
+  await expect(page.locator("#play-reload")).toBeDisabled();
+  expect(await bare("#play-reload")).toEqual([]);
+  release();
+  await expect(page.locator("#play-reload")).toBeEnabled();
+});
+
+test("beside the commands of a middling screen a place's people keep their size", async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 800 });
+  await play(page, town({ scene: { bgimg: "bg_park", members: [person("@町娘", { kind: "npc", icon: "chr_006" }), person("あき")] } }));
+  expect(await page.locator("#members .art").evaluateAll((all) => all.map((art) => art.getBoundingClientRect().width))).toEqual([40, 40]);
 });
 
 for (const [width, height] of [[360, 800], [1280, 800]] as const) {
