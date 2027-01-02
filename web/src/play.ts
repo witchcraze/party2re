@@ -10,7 +10,7 @@ import { arrive, fighters, showChanges } from "./play/motion";
 import { drawNames, mayLeave, openMenu, show } from "./play/names";
 import { readCommands, rebind } from "./play/offers";
 import { accept, execute, refresh } from "./play/requests";
-import { type Action, type Context, forms, left, offerOf, play, type Schemas, unpressable, waitOf } from "./play/state";
+import { type Action, type Context, forms, left, offerOf, play, resting, type Schemas, unpressable, waitOf } from "./play/state";
 import { figure, playerText } from "./presence";
 import { viewOf } from "./scenes";
 import { offeredActionOf, type Outcome, resultLines } from "./scenes/run";
@@ -117,7 +117,9 @@ export function initPlay(onRender: () => void, onSessionEnded: () => void): void
   });
   byId("say").addEventListener("submit", (event) => {
     event.preventDefault();
-    if (play.busy && !leaving(reading())) play.awaiting = box().value;
+    const read = reading();
+    if (read.kind === "ready" && !leaving(read) && resting(read.offer.action)) return; // too early, and never sent by itself later
+    if (play.busy && !leaving(read)) play.awaiting = box().value;
     else submitBox();
   });
   byId("say-again").addEventListener("click", () => {

@@ -1813,7 +1813,7 @@
     background: var(--main);
     transform: scaleX(0);
     transform-origin: left;
-    animation: fill var(--wait) linear var(--waited);
+    animation: fill var(--wait) linear var(--waited) forwards;
   }
 
   @keyframes fill {

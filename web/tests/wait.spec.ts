@@ -108,6 +108,47 @@ test("a battle's pace holds its commands in the same way, and its end is drawn w
   expect(count(calls, contextKey)).toBe(0);
 });
 
+/** How full the button looks. */
+const filled = (page: Page) => run(page).evaluate((node) => {
+  return new DOMMatrix(getComputedStyle(node, "::before").transform).a;
+});
+
+test("the button stays full from the end of the wait until it can be pressed", async ({ page }) => {
+  await play(page, battle(60));
+  await page.locator("#foes .who").click();
+  await expect(run(page)).toHaveClass(/filling/);
+  await run(page).evaluate((node) => node.getAnimations({ subtree: true }).forEach((animation) => (animation as CSSAnimation).animationName === "fill" && animation.finish()));
+  expect(await filled(page)).toBe(1);
+});
+
+test("an Enter that comes too early is not kept for later, even while the screen is read again", async ({ page }) => {
+  let go = (): void => {};
+  const held = new Promise<void>((resolve) => (go = resolve));
+  const calls = await play(page, waiting(shop), { [contextKey]: observed(shop) });
+  await page.route("**/context", async (route) => (await held, route.fallback()));
+  await page.getByRole("button", { name: "ヒノキの棒" }).click();
+  await page.locator("#play-reload").click();
+  await expect(page.locator("#play-reload")).toBeDisabled();
+  await box(page).press("Enter");
+  await run(page).click({ force: true });
+  go();
+  await expect(run(page)).toHaveAttribute("aria-disabled", "false");
+  await expect(box(page)).toHaveValue("＠かう>ヒノキの棒");
+  await expect(page.locator("#play-reload")).toBeEnabled();
+  expect(commands(calls)).toEqual([]);
+});
+
+test("a wait that grows meanwhile is filled anew", async ({ page }) => {
+  await play(page, waiting(shop, 20_000), { [contextKey]: observed(waiting(shop, 600_000)) });
+  await page.getByRole("button", { name: "ヒノキの棒" }).click();
+  await run(page).evaluate((node) => node.getAnimations({ subtree: true }).forEach((animation) => (animation.currentTime = 10_000)));
+  expect(await filled(page)).toBeGreaterThan(0.4);
+  await page.locator("#play-reload").click();
+  await expect(page.locator("#play-reload")).toBeEnabled();
+  await expect(run(page)).toHaveAttribute("aria-disabled", "true");
+  expect(await filled(page)).toBeLessThan(0.1);
+});
+
 test("who asks for less motion sees the button change once, without filling", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await play(page, battle(60));

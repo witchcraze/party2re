@@ -209,7 +209,12 @@ export function renderBox(): void {
   enter.classList.toggle("ready", read.kind === "ready" && !waits);
   // It fills until it can be pressed; it stays focusable, so that a player who waits for it keeps their place.
   enter.setAttribute("aria-disabled", String(waits));
-  if (waits && !enter.classList.contains("filling")) {
+  const since = String(play.receivedAt);
+  if (waits && !(enter.classList.contains("filling") && enter.dataset.since === since)) {
+    // Each observation counts its own wait, so the filling starts over from where that one stands.
+    enter.classList.remove("filling");
+    void enter.offsetWidth;
+    enter.dataset.since = since;
     enter.style.setProperty("--wait", `${play.waitFull}s`);
     enter.style.setProperty("--waited", `${waitOf(play.context!) - play.waitFull - (Date.now() - play.receivedAt) / 1000}s`);
   }
