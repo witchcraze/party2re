@@ -14,7 +14,7 @@ import { initSpeech, renderSpeech } from "./play/speech";
 import { type Action, type Context, forms, left, offerOf, play, resting, type Schemas, waitOf } from "./play/state";
 import { figure, playerText } from "./presence";
 import { viewOf } from "./scenes";
-import { offeredActionOf, type Outcome, resultLines } from "./scenes/run";
+import { offeredActionOf, type Outcome, resultLines } from "./scenes/results";
 
 export { openMenu } from "./play/names";
 
