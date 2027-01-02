@@ -48,7 +48,7 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 		}
 		r := P(run).Host()
 		if r.Watching(cmd.ActorID) {
-			result, err = s.exitWatching(ctx, run, cmd)
+			result, err = s.exitWatching(ctx, run, cmd, version)
 			return err
 		}
 		ctx = commandContext(ctx, r.ID)
@@ -62,6 +62,7 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 			}
 		}
 		now := s.cfg.Clock.Now()
+		round, stageID := r.Round, r.StageID
 		scene := s.beginScene(run, cmd.ID, cmd.ActorID)
 		releaseStock := !s.cfg.Room.Conditional(run)
 		wasLeader := r.LeaderID == cmd.ActorID
@@ -108,7 +109,7 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 		if r.TimedOut || len(r.Roster) == 0 && !r.Retained {
 			departures.left = append(departures.left, r.releaseWatchers()...)
 		}
-		r.Version++
+		r.commit(cmd.ActorID, round, stageID)
 		if err := s.saveCommandRecipients(ctx, r, locked.ids, locked.deleted, departures.left); err != nil {
 			return err
 		}
@@ -187,7 +188,7 @@ func (s *Service[R, P]) loadCommandRun(ctx context.Context, cmd Command) (*R, in
 		return nil, 0, false, ErrForbidden
 	}
 	version := r.Version
-	if !place && version != cmd.Version {
+	if !place && !r.accepts(cmd) {
 		return nil, 0, false, ErrConflict
 	}
 	if r.TimedOut {
@@ -199,7 +200,7 @@ func (s *Service[R, P]) loadCommandRun(ctx context.Context, cmd Command) (*R, in
 	return run, version, place, nil
 }
 
-func (s *Service[R, P]) exitWatching(ctx context.Context, run *R, cmd Command) (Receipt, error) {
+func (s *Service[R, P]) exitWatching(ctx context.Context, run *R, cmd Command, version int) (Receipt, error) {
 	r := P(run).Host()
 	if err := r.leaveWatching(cmd); err != nil {
 		return Receipt{}, err
@@ -208,7 +209,7 @@ func (s *Service[R, P]) exitWatching(ctx context.Context, run *R, cmd Command) (
 	if err := s.cfg.Store.SaveRunRecipient(ctx, r.ID, cmd.ActorID, r.Recipients[cmd.ActorID]); err != nil {
 		return Receipt{}, err
 	}
-	if err := s.cfg.Store.SaveRun(ctx, *run, cmd.Version); err != nil {
+	if err := s.cfg.Store.SaveRun(ctx, *run, version); err != nil {
 		return Receipt{}, err
 	}
 	result := Receipt{Command: cmd, Version: r.Version, Round: r.Round, Recipient: r.Recipients[cmd.ActorID], Disposition: r.Recipients[cmd.ActorID].Disposition}

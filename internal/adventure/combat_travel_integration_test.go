@@ -346,7 +346,7 @@ func TestCombatTravelSQLPairedTravelAndExit(t *testing.T) {
 	if remaining != 1 {
 		t.Fatal("competing commands consumed wrong quantity", remaining)
 	}
-	// Next version races the surviving tool command against the other actor's exit.
+	// The surviving tool command and the other actor's exit meet on one version: the floor stays, so both apply once.
 	r, err := f.store.FindRun(context.Background(), run)
 	if err != nil {
 		t.Fatal(err)
@@ -380,16 +380,15 @@ func TestCombatTravelSQLPairedTravelAndExit(t *testing.T) {
 	if err != nil || r == nil {
 		t.Fatal(r, err)
 	}
-	if r.Version != travel.Version+1 || !slices.Contains(r.Roster, f.actors[owner].ID) {
+	if r.Version != travel.Version+2 || !slices.Equal(r.Roster, []string{f.actors[owner].ID}) {
 		t.Fatal("race lost surviving roster", r)
 	}
 	inv, err = f.invs.FindByCharacterID(context.Background(), f.actors[owner].ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, exists := inv.Find(tools[owner].ID)
-	if exists != (len(r.Roster) == 1) {
-		t.Fatal("exit race duplicated/lost a tool", r)
+	if _, exists := inv.Find(tools[owner].ID); exists {
+		t.Fatal("exit race left the used tool", r)
 	}
 }
 

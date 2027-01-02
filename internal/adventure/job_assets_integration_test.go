@@ -216,7 +216,7 @@ func TestJobAssetsSQLPairedRetry(t *testing.T) {
 			run := entry.Command.RunID
 			seedAssetEncounter(t, f, run)
 			commands := []runhost.Command{assetCommand(t, f, run, 0, action, "requester-a"), assetCommand(t, f, run, 1, action, "requester-b")}
-			commands[0].Version = commands[1].Version // Both race the same committed state.
+			commands[0].Version = commands[1].Version // Both saw the same state; each acts once.
 			stats := testutil.RunConcurrentStressTest(t, testutil.GetStressConfig(), func(worker, op int) error {
 				_, err := f.svc.Command(context.Background(), commands[(worker+op)%2])
 				if errors.Is(err, runhost.ErrConflict) {
@@ -241,14 +241,14 @@ func TestJobAssetsSQLPairedRetry(t *testing.T) {
 				items += len(inv.Items)
 			}
 			r, err := f.store.FindRun(context.Background(), run)
-			wantGold, wantItems := 100, 0
+			wantGold, wantItems := 0, 0 // Each spends its 100.
 			if action == "job-78-entry-5" {
-				wantGold, wantItems = 200, 1
+				wantGold, wantItems = 200, 2
 			}
 			if action == "job-78-entry-0" {
-				wantGold, wantItems = 125, 1 // One winner pays floor(30×2.5).
+				wantGold, wantItems = 200-2*75, 2 // Each pays floor(30×2.5).
 			}
-			if err != nil || r.Version != commands[0].Version+1 || total != wantGold || items != wantItems || c.calls.Load() != 1 {
+			if err != nil || r.Version != commands[0].Version+2 || total != wantGold || items != wantItems || c.calls.Load() != 2 {
 				t.Fatal("paired commands duplicated assets", r, total, items, c.calls.Load(), err)
 			}
 		})

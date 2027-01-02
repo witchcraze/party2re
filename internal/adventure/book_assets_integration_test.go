@@ -100,7 +100,7 @@ func TestBookSQLReturnOverCapacityRollbackAndRetry(t *testing.T) {
 	}
 }
 
-// Two requesters race on one run version; exactly one returns its own book and
+// Two requesters act on one run version: each returns its own book once and
 // every instance stays with its owner.
 func TestBookSQLPairedReturnsConserveInstances(t *testing.T) {
 	f := newNormalFixture(t, 2)
@@ -138,8 +138,8 @@ func TestBookSQLPairedReturnsConserveInstances(t *testing.T) {
 		}
 		returned += inDepot
 	}
-	if returned != 1 || c.calls.Load() != 1 {
-		t.Fatal("paired commands duplicated a return", returned, c.calls.Load())
+	if returned != 2 || c.calls.Load() != 2 {
+		t.Fatal("paired commands lost or repeated a return", returned, c.calls.Load())
 	}
 }
 

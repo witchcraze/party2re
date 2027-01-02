@@ -269,8 +269,12 @@ func TestNormalRunPairedCommandExitAndCleanupStress(t *testing.T) {
 					committed++
 				}
 			}
-			if committed != 1 {
-				t.Fatalf("committed commands = %d, want 1", committed)
+			want := 2 // an attack and the other's exit both stand
+			if action == "cleanup" {
+				want = 1 // a timed-out room takes no attack, and an attack keeps the room
+			}
+			if committed != want {
+				t.Fatalf("committed commands = %d, want %d", committed, want)
 			}
 			state, err := f.store.FindRun(context.Background(), runID)
 			if err != nil {

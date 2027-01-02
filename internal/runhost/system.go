@@ -173,7 +173,7 @@ func (s *Service[R, P]) Join(ctx context.Context, player, actor, runID, key stri
 		// A joiner's battle row is new (get_battle_line), so no earlier action time carries over.
 		delete(r.LastActions, actor)
 		version := r.Version
-		r.Version++
+		r.commit(actor, r.Round, r.StageID)
 		if err := s.cfg.Store.SaveRun(ctx, *run, version); err != nil {
 			return err
 		}

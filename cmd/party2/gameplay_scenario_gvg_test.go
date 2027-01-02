@@ -229,7 +229,8 @@ func TestGameplayScenario_GvGMatch(t *testing.T) {
 		}
 	})
 	a.expireRunInterval(runID, leader)
-	attacked := a.runCommand(leaderToken, leader, a.runContext(leaderToken, leader), "run_operation", map[string]any{"command_id": "blow", "operation": "attack", "target_id": rival}, http.StatusOK)
+	observedByLeader := a.runContext(leaderToken, leader)
+	attacked := a.runCommand(leaderToken, leader, observedByLeader, "run_operation", map[string]any{"command_id": "blow", "operation": "attack", "target_id": rival}, http.StatusOK)
 	for _, actor := range attacked.Context.Scene.Data.Run.Actors {
 		if actor.ID == rival {
 			t.Fatalf("showed the fallen rival: %+v", attacked.Context.Scene.Data.Run.Actors)
@@ -254,8 +255,9 @@ func TestGameplayScenario_GvGMatch(t *testing.T) {
 	if foreign := a.command(rivalToken, rival, "gvg_start", startParams, http.StatusConflict); foreign.Error.Code != "ACTION_UNAVAILABLE" {
 		t.Fatalf("foreign gvg_start: %+v", foreign.Error)
 	}
-	// A command against the stale version changes nothing.
-	if stale := a.runCommand(rivalToken, rival, observed, "run_operation", map[string]any{"command_id": "stale", "operation": "start"}, http.StatusConflict); stale.Error.Code != "RUN_CONFLICT" || stale.Context.Scene.Data.Run.Version != attacked.Result.Version {
+	// A command from before the leader's own blow changes nothing, even under a new ID.
+	a.expireRunInterval(runID, leader)
+	if stale := a.runCommand(leaderToken, leader, observedByLeader, "run_operation", map[string]any{"command_id": "stale", "operation": "start"}, http.StatusConflict); stale.Error.Code != "RUN_CONFLICT" || stale.Context.Scene.Data.Run.Version != attacked.Result.Version {
 		t.Fatalf("stale command: %+v", stale)
 	}
 

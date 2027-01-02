@@ -65,7 +65,10 @@ type State struct {
 	// Admission.StageID so enrollment replay keeps the original admission.
 	StageID string `json:"stage_id,omitempty"`
 	// Round is legacy $round: every mode's progress counter (floor, Lv.).
-	Round        int                      `json:"round"`
+	Round int `json:"round"`
+	// RoundVersion is the first version of this round and stage; Acted, the one each member's own last command left (accepts).
+	RoundVersion int                      `json:"round_version,omitempty"`
+	Acted        map[string]int           `json:"acted,omitempty"`
 	Enemies      []string                 `json:"enemies"`
 	Battle       corebattle.LifetimeState `json:"battle"`
 	LastActions  map[string]time.Time     `json:"last_actions"`

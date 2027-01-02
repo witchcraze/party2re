@@ -322,8 +322,9 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 		t.Fatalf("foreign pvp_start: %+v", foreign.Error)
 	}
 
-	// A command against the stale version changes nothing.
-	stale := a.runCommand(rivalToken, rival, observed, "run_operation", map[string]any{"command_id": "stale", "operation": "start"}, http.StatusConflict)
+	// A command from before the leader's own blow changes nothing, even under a new ID.
+	a.expireRunInterval(runID, leader)
+	stale := a.runCommand(leaderToken, leader, before, "run_operation", map[string]any{"command_id": "stale", "operation": "start"}, http.StatusConflict)
 	if stale.Error.Code != "RUN_CONFLICT" || stale.Context.Scene.Data.Run.Version != attacked.Result.Version {
 		t.Fatalf("stale command: %+v", stale)
 	}

@@ -4952,7 +4952,7 @@
                       ]
                     },
                     "version": {
-                      "description": "The observed run version.",
+                      "description": "The run version the actor acts on. What others did since does not refuse the command. RUN_CONFLICT does, without running it: the round or stage moved on, the actor itself acted since, or the target fell or left. Read the context and decide again.",
                       "minimum": 1,
                       "type": "integer",
                       "x-source": "template"
@@ -5016,7 +5016,7 @@
                       "x-source": "template"
                     },
                     "version": {
-                      "description": "The observed run version.",
+                      "description": "The run version the actor acts on. What others did since does not refuse the command. RUN_CONFLICT does, without running it: the round or stage moved on, the actor itself acted since, or the target fell or left. Read the context and decide again.",
                       "minimum": 1,
                       "type": "integer",
                       "x-source": "template"
@@ -5067,7 +5067,7 @@
                       "x-source": "template"
                     },
                     "version": {
-                      "description": "The observed run version.",
+                      "description": "The run version the actor acts on. What others did since does not refuse the command. RUN_CONFLICT does, without running it: the round or stage moved on, the actor itself acted since, or the target fell or left. Read the context and decide again.",
                       "minimum": 1,
                       "type": "integer",
                       "x-source": "template"
@@ -5117,7 +5117,7 @@
                       "x-source": "template"
                     },
                     "version": {
-                      "description": "The observed run version.",
+                      "description": "The run version the actor acts on. What others did since does not refuse the command. RUN_CONFLICT does, without running it: the round or stage moved on, the actor itself acted since, or the target fell or left. Read the context and decide again.",
                       "minimum": 1,
                       "type": "integer",
                       "x-source": "template"
