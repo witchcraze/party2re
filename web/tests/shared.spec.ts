@@ -104,8 +104,17 @@ test("one's turn at the casino is told when it comes", async ({ page }) => {
   await play(page, table("call"), { [contextKey]: observed(table("")) });
   const turn = page.locator("#scene-standing p").last();
   await expect(turn).toHaveText("Waiting for the others.");
+  await expect(page.locator("#timers")).toHaveText("Waiting for the others."); // not that one could act
   await page.clock.runFor(6_000);
   await expect(turn).toHaveText("Your turn. Choose a move.");
+  await expect(page.locator("#timers")).toHaveText("Ready for the next action.");
+});
+
+test("who joined during a casino's game is told the same in the place and above the box", async ({ page }) => {
+  await play(page, table("waiting"));
+  const told = (await page.locator("#scene-standing p").last().textContent())!;
+  expect(told).not.toBe("Waiting for the others.");
+  await expect(page.locator("#timers")).toHaveText(told);
 });
 
 const plaza = town({ available_actions: [say] });

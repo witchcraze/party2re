@@ -197,8 +197,15 @@ function renderTimers(): void {
   const gauge = byId<HTMLProgressElement>("wait-gauge");
   gauge.max = Math.max(play.waitFull, 1);
   gauge.value = gauge.max - Math.min(wait, gauge.max);
-  const rows = [element("li", wait > 0 ? t(play.language, "play.waitFor", { seconds: wait }) : t(play.language, "play.ready"))];
-  if (wait > 0) rows[0]!.className = "waiting";
+  const { scene, character, ongoing_actions } = play.context;
+  const asleep = ongoing_actions.find((work) => work.action_type === "home_sleep" && !work.is_ready);
+  const rows: HTMLElement[] = [];
+  // A sleeper can do nothing before they wake, which the next row tells.
+  if (!asleep) rows.push(element("li", wait > 0 ? t(play.language, "play.waitFor", { seconds: wait }) : viewOf(scene).waits?.(scene, play.language, character) ?? t(play.language, "play.ready")));
+  if (wait > 0 && rows[0]) rows[0].className = "waiting";
+  const resting = byId("scene-standing").querySelector(".left");
+  const still = asleep ? left(asleep.remaining_seconds) : 0;
+  if (resting) resting.textContent = still > 0 ? t(play.language, "play.sleep.left", { time: `${Math.floor(still / 60)}:${String(still % 60).padStart(2, "0")}` }) : t(play.language, "play.sleep.over");
   for (const work of play.context.ongoing_actions) {
     const label = translate(play.language, `ongoing.${work.action_type}`, work.label);
     const seconds = work.is_ready ? 0 : left(work.remaining_seconds);

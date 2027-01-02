@@ -68,13 +68,20 @@ const grave = "chr_099"; // shown for anyone who has fallen
 
 export type Looks = { icon?: string; icon_url?: string; boss?: boolean; pack?: string; aura_effect?: number; curse?: number };
 
+/** The size class of a picture's space. */
+export function sizeOf({ icon = "", icon_url = "", boss = false }: Looks): string {
+  const avatar = avatarURL.test(icon_url);
+  const listed = avatar ? undefined : listedImages()?.[icon];
+  return (boss && listed?.boss_display) || listed?.display || (!avatar && usual[icon.split("_")[0]!]) || "person";
+}
+
 /** How someone or something looks: a player's avatar, or else the image, in the space of its size class. An aura or a curse changes nothing of that space. */
-export function art({ icon = "", icon_url = "", boss = false, pack, aura_effect: aura = 0, curse = 0 }: Looks, lazy = false): HTMLElement | undefined {
+export function art(looks: Looks, lazy = false): HTMLElement | undefined {
+  const { icon = "", icon_url = "", pack, aura_effect: aura = 0, curse = 0 } = looks;
   const avatar = avatarURL.test(icon_url);
   if (!avatar && !icon) return undefined;
-  const listed = avatar ? undefined : listedImages()?.[icon];
   const frame = element("span");
-  frame.className = `art ${(boss && listed?.boss_display) || listed?.display || (!avatar && usual[icon.split("_")[0]!]) || "person"}`;
+  frame.className = `art ${sizeOf(looks)}`;
   const image = picture(avatar ? icon_url : address(icon, pack), lazy);
   if (avatar) image.referrerPolicy = "no-referrer";
   const layer = (id: string, name: string) => Object.assign(picture(address(id, pack), lazy), { className: name });

@@ -601,6 +601,107 @@ test.describe("Battle screen", () => {
     for (const part of parts) await expect(part).toBeHidden();
   });
 
+  const ways = [["west", "にし"], ["north", "きた"], ["south", "みなみ"], ["east", "ひがし"]].map(([operation, name]) => ({ operation: operation!, name: name!, kind: "room" as const, mp_cost: 0, submittable: true }));
+  const maze = (radius: number, party = 1, foes = false): Context => {
+    const n = 2 * radius + 1, formatted = Array.from({ length: n }, (_, y) => (y === radius ? `${"□".repeat(radius)}●${"□".repeat(radius)}` : "■".repeat(n))).join("\n");
+    const ops = foes ? operations : ways;
+    const context = fight({ dungeon: { dungeon_id: "d", round: 1, round_limit: 20, floor: 1, floor_name: "地下迷路", map: { ...map, radius, formatted } } }, act({ operation: { ...text, ...enumOf(...ops.map(({ operation }) => operation)) } }), ops);
+    (context.scene.data as Schemas["ActivitySceneData"]).run!.actors = [...Array.from({ length: party }, (_, i) => actor(i ? `m-${i}` : "char-1", `なかま${i}`)), ...(foes ? [actor("foe", "てき", { enemy: true })] : [])];
+    return context;
+  };
+  for (const [width, height] of [[320, 640], [360, 640], [360, 800], [1366, 650]] as const) {
+    test(`the four ways stay in sight on one line, also below a refusal and after a fight, ${width}×${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      const refused: Reply = { status: 422, json: { success: false, error: { code: "RUN_OPERATION_UNAVAILABLE", message: "x" }, context: maze(1) } };
+      await play(page, maze(1), { [actionKey]: refused, [contextKey]: [maze(1, 1, true), maze(1), maze(3, 2)].map((json) => ({ status: 200, json })) });
+      const way = page.locator("#actions .moves").getByRole("button", { name: /^(にし|きた|みなみ|ひがし)$/ });
+      const places = async () => {
+        await expect(way).toHaveText(["にし", "きた", "みなみ", "ひがし"]);
+        for (const one of await way.all()) await expect(one).toBeInViewport({ ratio: 1 });
+        const boxes = await way.evaluateAll((all) => all.map((node) => { const { x, y } = node.getBoundingClientRect(); return [x, y - node.closest("#commands")!.getBoundingClientRect().y]; }));
+        expect(new Set(boxes.map(([, y]) => y)).size).toBe(1);
+        return boxes;
+      };
+      const before = await places();
+      await way.first().click();
+      await send(page);
+      await expect(page.locator("#play-status")).not.toBeEmpty();
+      await page.locator("#say-again").click();
+      await places();
+      await refresh(page); // a foe takes the ways' place
+      await expect(way).toHaveCount(0);
+      await refresh(page);
+      expect(await places()).toEqual(before);
+      await refresh(page); // the widest map
+      await places();
+    });
+  }
+
+  test("a maze's map is easy to read, and its ground ends with it", async ({ page }) => {
+    for (const [width, height] of [[1366, 650], [1280, 800], [360, 640]] as const) {
+      await page.setViewportSize({ width, height });
+      if (width === 1366) await play(page, maze(1));
+      const { map: [wide, high], cell, over } = await page.evaluate(() => {
+        const map = document.querySelector(".map")!, box = map.getBoundingClientRect();
+        const others = [...document.querySelectorAll(".view .plate, .view .art, #scene-title, #play-reload")].map((node) => node.getBoundingClientRect());
+        return { map: [box.width, box.height], cell: parseFloat(getComputedStyle(map).fontSize), over: others.filter((o) => o.left < box.right && box.left < o.right && o.top < box.bottom && box.top < o.bottom).length };
+      });
+      expect(cell).toBeGreaterThan(16);
+      expect(high).toBeCloseTo(3 * cell, 0);
+      expect(wide).toBeLessThan(4 * cell);
+      expect(over).toBe(0);
+    }
+  });
+
+  test("on a PC a Replay's scene fills the screen, its log beside it, and its people keep their size and controls their place", async ({ page }) => {
+    const member = (name: string, team: string) => ({ name, hp: 5, max_hp: 10, hp_percent: 50, npc: false, icon: "job_6_f", team });
+    const at = (foes: number) => ({ title: "平原 1階", members: [member("ゆうしゃ", "allies"), ...Array.from({ length: foes }, (_, i) => member(`てき${i}`, "enemies"))], comments: [] });
+    const context = replayAt(1, 2);
+    Object.assign(context.scene.data as ReplayData, { total: 2, scenes: [at(3), at(1)], page: { mode: "offset", offset: 0, limit: 20, next: null } });
+    for (const [width, height] of [[1366, 650], [1280, 800]] as const) {
+      await page.setViewportSize({ width, height });
+      if (width === 1366) await play(page, context);
+      const { number, press } = player(page);
+      const seen = () => page.evaluate(() => {
+        const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+        const [stage, log, art, start] = [box(".shown .stage"), box(".shown .screenshot-log"), box(".shown .art"), box("#scene-details button")];
+        return { stage: stage.width, beside: log.left >= stage.right, art: art.width, start: [start.x, start.y], under: document.querySelector("#commands")!.scrollHeight - document.querySelector("#commands")!.clientHeight };
+      });
+      await number.fill("1");
+      await number.press("Enter");
+      await expect(page.locator(".shown .fighter")).toHaveCount(4);
+      const first = await seen();
+      expect(first.stage).toBeGreaterThan(width / 2);
+      expect(first).toMatchObject({ beside: true, under: 0 });
+      expect(first.art).toBeGreaterThan(80);
+      await expect(page.locator("#place-log-section")).toBeHidden();
+      await number.fill("2");
+      await number.press("Enter");
+      await expect(page.locator(".shown .fighter")).toHaveCount(2);
+      const second = await seen();
+      expect([second.art, second.start]).toEqual([first.art, first.start]);
+      await press("Stop"); // in reach without moving anything
+    }
+  });
+
+  test("a Replay's people keep their size after the one large foe of the floor has fallen", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const member = (name: string, team: string, more = {}) => ({ name, hp: 5, max_hp: 10, hp_percent: 50, npc: false, icon: "job_6_f", team, ...more });
+    const own = member("ゆうしゃ", "allies"), small = member("こもの", "enemies", { icon: "mon_002", npc: true }), boss = member("ボス", "enemies", { icon: "mon_002", npc: true, boss: true });
+    const context = replayAt(1, 2);
+    Object.assign(context.scene.data as ReplayData, { total: 2, scenes: [[own, small, small, boss], [own, small, small]].map((members) => ({ title: "平原 10階", members, comments: [] })), page: { mode: "offset", offset: 0, limit: 20, next: null } });
+    await play(page, context);
+    const { number } = player(page);
+    const width = () => page.locator(".shown .fighter", { hasText: "ゆうしゃ" }).locator(".art").evaluate((art) => art.getBoundingClientRect().width);
+    await expect(page.locator(".shown .fighter")).toHaveCount(4);
+    await expect(page.locator(".shown .art.large")).toHaveCount(1);
+    const before = await width();
+    await number.fill("2");
+    await number.press("Enter");
+    await expect(page.locator(".shown .fighter")).toHaveCount(3);
+    expect(await width()).toBe(before);
+  });
+
   test("a waiting room can be watched before it starts", async ({ page }) => {
     const lobby = { room_name: "たんけん", mode: "calm", actors: [actors[0]!], kick_targets: [] };
     await play(page, town({ scene: { location_id: "spectate", kind: "subject", title: "たんけん", data: { operations: [], lobby } } }));
