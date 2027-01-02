@@ -35,9 +35,7 @@ func testSceneProviders() SceneProviders {
 		HomeImageCanEnter:     allowEnter,
 		GuildAvailable:        allowSubj,
 		GuildCanEnter:         allowEnter,
-		PartyAvailable:        allowSubj,
 		SpectateRooms:         stubSpectateRooms{},
-		CasinoAvailable:       allowSubj,
 		TownIDs:               []string{"town1", "town2"},
 		StoreAvailable:        allowSubj,
 		StoreOwned:            allowSubj,
@@ -111,9 +109,7 @@ func TestDefaultScenesPanicsOnMissingProvider(t *testing.T) {
 		"HomeImageCanEnter":     func(p *SceneProviders) { p.HomeImageCanEnter = nil },
 		"GuildAvailable":        func(p *SceneProviders) { p.GuildAvailable = nil },
 		"GuildCanEnter":         func(p *SceneProviders) { p.GuildCanEnter = nil },
-		"PartyAvailable":        func(p *SceneProviders) { p.PartyAvailable = nil },
 		"SpectateRooms":         func(p *SceneProviders) { p.SpectateRooms = nil },
-		"CasinoAvailable":       func(p *SceneProviders) { p.CasinoAvailable = nil },
 		"StoreAvailable":        func(p *SceneProviders) { p.StoreAvailable = nil },
 		"StoreOwned":            func(p *SceneProviders) { p.StoreOwned = nil },
 		"ShopAvailable":         func(p *SceneProviders) { p.ShopAvailable = nil },
@@ -226,8 +222,8 @@ func TestDefaultScenesAdmitCommandsViaQueryAndAdmitCommandWithoutHTTP(t *testing
 		{
 			name:      "quest without npc",
 			selection: Selection{Destination: "quest"},
-			admit:     []string{"adventure_start", "place_say"},
-			reject:    []string{"npc_talk", "party_join"},
+			admit:     []string{"adventure_start", "party_join", "pvp_join", "place_say"},
+			reject:    []string{"npc_talk"},
 		},
 	}
 

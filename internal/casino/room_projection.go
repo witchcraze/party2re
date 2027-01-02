@@ -209,36 +209,6 @@ func (s *Service) ListRoomPage(ctx context.Context, offset, limit int) ([]RoomSu
 	return result, end < len(details), nil
 }
 
-// HasRoom reports whether roomID is an active casino room.
-func (s *Service) HasRoom(ctx context.Context, _, roomID string) (bool, error) {
-	rooms, err := s.activeRoomDetails(ctx)
-	if err != nil {
-		return false, err
-	}
-	return slices.ContainsFunc(rooms, func(d RoomDetail) bool { return d.Room.ID == roomID }), nil
-}
-
-// GetRoomSummary returns the public summary for one active room, resolving its participant names
-// in one batch read.
-func (s *Service) GetRoomSummary(ctx context.Context, roomID string) (*RoomSummary, error) {
-	details, err := s.activeRoomDetails(ctx)
-	if err != nil {
-		return nil, err
-	}
-	for _, detail := range details {
-		if detail.Room.ID != roomID {
-			continue
-		}
-		names, err := s.resolveParticipantNames(ctx, []RoomDetail{detail})
-		if err != nil {
-			return nil, err
-		}
-		summary := summarizeRoom(detail, names)
-		return &summary, nil
-	}
-	return nil, ErrRoomNotFound
-}
-
 // GetRoomView authorizes both ownership and live admission at the service boundary.
 // It does not refresh room lifetime or progress gameplay. Expired rooms are absent.
 func (s *Service) GetRoomView(ctx context.Context, roomID, playerID, characterID string) (*RoomView, error) {

@@ -28,7 +28,7 @@ func TestOpenAPIQuestSceneLobbyRows(t *testing.T) {
 	row := party.PartySummary{ID: "p", Name: "Q", LeaderCharacterID: "c", LeaderName: "L", MemberNames: []string{"L"}, StageID: "1", StageName: "S", Mode: "calm", Speed: 3, CurrentMembers: 1, MaxMembers: 2, Status: party.StatusRecruiting, CreatedAt: time.Unix(0, 0).UTC()}
 	challenge := row
 	challenge.Kind, challenge.Mode = party.KindChallenge, ""
-	subject := playercontext.Subject{Kind: "party", ID: "p"}
+	join := gamehttp.QuestPartyParams{PartyID: "p"}
 	arena := pvp.RoomSummary{ID: "a", Name: "A", LeaderCharacterID: "c", LeaderName: "L", MemberNames: []string{"L"}, Speed: 3, Stage: 0, CurrentMembers: 1, MaxMembers: 2, Bet: 10, TargetWins: 1, AllowSpectators: true, Status: pvp.StatusRecruiting, CreatedAt: time.Unix(0, 0).UTC()}
 	guildBattle := gvg.RoomSummary{ID: "g", Name: "G", LeaderCharacterID: "c", LeaderName: "L", MemberNames: []string{"L"}, Speed: 3, Stage: 0, CurrentMembers: 1, MaxMembers: 2, TargetWins: 1, AllowSpectators: true, Status: gvg.StatusRecruiting, CreatedAt: time.Unix(0, 0).UTC()}
 	for name, tc := range map[string]struct {
@@ -36,9 +36,8 @@ func TestOpenAPIQuestSceneLobbyRows(t *testing.T) {
 		value  any
 	}{
 		"list": {"QuestSceneData", gamehttp.QuestSceneData{Parent: "town", Stages: []gamehttp.QuestStage{}, Modes: []string{"normal", "try"}, ChallengeStages: []gamehttp.QuestStage{{ID: "1", Name: "S"}}, DungeonStages: []gamehttp.QuestStage{}, MatchStages: []gamehttp.QuestMatchStage{{Stage: 0, Name: "S"}},
-			Parties: []gamehttp.QuestParty{{PartySummary: row, SelectParams: &subject}, {PartySummary: challenge, SpectateParams: &gamehttp.QuestSpectateParams{RoomID: "p"}}, {PartySummary: row}},
+			Parties: []gamehttp.QuestParty{{PartySummary: row, JoinParams: &join}, {PartySummary: challenge, SpectateParams: &gamehttp.QuestSpectateParams{RoomID: "p"}}, {PartySummary: row}},
 			Runs:    []gamehttp.QuestRun{}, SealingRooms: []gamehttp.QuestSealingRoom{}, Arenas: []gamehttp.QuestArena{{RoomSummary: arena, JoinParams: &gamehttp.QuestRoomParams{RoomID: "a"}}}, GuildBattles: []gamehttp.QuestGuildBattle{{RoomSummary: guildBattle, JoinParams: &gamehttp.QuestRoomParams{RoomID: "g"}}}, Destinations: []gamehttp.SceneDestination{}, Page: gamehttp.ScenePage{Mode: "offset", Limit: 20}}},
-		"selected": {"QuestSelectedSceneData", gamehttp.QuestSelectedSceneData{Parent: "town", Party: challenge, JoinParams: gamehttp.QuestPartyParams{PartyID: "p"}}},
 		"spectated run": {"SpectateSceneData", gamehttp.SpectateSceneData{Parent: "quest", RoomID: "r", Name: "Q", Operations: []gamehttp.RunOperationView{{Operation: "exit", Name: "にげる", Kind: "room"}},
 			Run: &gamehttp.SpectatedRunView{RunID: "r", StageID: "1", StageName: "S", Round: 2, Speed: 3, Actors: []gamehttp.RunActorView{{ID: "a", Name: "A"}}, Boxes: []gamehttp.RunBoxView{}}}},
 		"spectated lobby": {"SpectateSceneData", gamehttp.SpectateSceneData{Parent: "quest", RoomID: "p", Name: "Q", Operations: []gamehttp.RunOperationView{}, Lobby: &gamehttp.SpectatedRunView{StageID: "1", Speed: 3, Actors: []gamehttp.RunActorView{{ID: "a", Name: "A"}}, Boxes: []gamehttp.RunBoxView{}}}},
@@ -73,7 +72,7 @@ func TestOpenAPIQuestSceneLobbyRows(t *testing.T) {
 		}
 	}
 	// An Adventure Party omits kind, as before Challenge rooms.
-	if raw, err := json.Marshal(gamehttp.QuestParty{PartySummary: row, SelectParams: &subject}); err != nil || bytes.Contains(raw, []byte(`"kind":`)) {
+	if raw, err := json.Marshal(gamehttp.QuestParty{PartySummary: row, JoinParams: &join}); err != nil || bytes.Contains(raw, []byte(`"kind":`)) {
 		t.Fatalf("adventure row: %s %v", raw, err)
 	}
 }

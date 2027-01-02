@@ -1,7 +1,7 @@
 import type { Scene } from "../api/client";
 import type { components } from "../api/schema.gen";
 import type { Language, MessageKey } from "../i18n";
-import { casinoRoom, lobby, selected } from "./casino";
+import { casinoRoom, lobby } from "./casino";
 import { depot } from "./depot";
 import * as facilities from "./facilities";
 import * as places from "./places";
@@ -117,7 +117,6 @@ const views: SceneViews = {
   "facility/wishingwell": facilities.wishingWell,
   "selection_unavailable/*": controlsOnly,
   "subject/*": controlsOnly,
-  "subject/casino": selected,
   "subject/home": home,
   "subject/home_adventure_record": adventureRecord,
   "subject/home_collection": collection,
@@ -125,7 +124,6 @@ const views: SceneViews = {
   "subject/home_monster_book": monsterBook,
   "subject/home_profile": profile,
   "subject/join_guild": places.guildAssociation,
-  "subject/quest": controlsOnly,
   "subject/secretshop": controlsOnly,
   "subject/shop_accessory": controlsOnly,
   "subject/shop_armor": controlsOnly,

@@ -15,8 +15,8 @@ type casinoSceneData struct {
 		Coins int64 `json:"coins"`
 	} `json:"menu"`
 	Rooms []struct {
-		ID           string          `json:"id"`
-		SelectParams json.RawMessage `json:"select_params"`
+		ID         string         `json:"id"`
+		JoinParams map[string]any `json:"join_params"`
 	} `json:"rooms"`
 	JoinParams json.RawMessage `json:"join_params"`
 	Casino     *struct {
@@ -29,7 +29,7 @@ type casinoSceneData struct {
 }
 
 // TestGameplayScenario_CasinoDoppelRoom plays a Doppel round between two
-// accounts: both buy coins, one opens a room, the other selects and joins it,
+// accounts: both buy coins, one opens a room, the other joins it,
 // the leader starts, both choose marks and the round settles.
 func TestGameplayScenario_CasinoDoppelRoom(t *testing.T) {
 	t.Parallel()
@@ -68,11 +68,7 @@ func TestGameplayScenario_CasinoDoppelRoom(t *testing.T) {
 	if len(childLobbyData.Rooms) != 1 || childLobbyData.Rooms[0].ID != room.RoomID {
 		t.Fatalf("lobby rooms: %+v", childLobbyData.Rooms)
 	}
-	selected := a.command(childToken, child, "scene_select", childLobbyData.Rooms[0].SelectParams, http.StatusOK).Context
-	if joinParams := sceneData[casinoSceneData](t, selected).JoinParams; string(joinParams) != `{"room_id":"`+room.RoomID+`"}` {
-		t.Fatalf("selected room: %s", joinParams)
-	}
-	a.offered(childToken, child, selected, "casino_room_join", nil, http.StatusOK)
+	a.offered(childToken, child, childLobby, "casino_room_join", childLobbyData.Rooms[0].JoinParams, http.StatusOK)
 
 	// The leader's create wait still runs: starting now is rejected and changes nothing.
 	waiting := a.context(leaderToken, leader)
@@ -158,8 +154,7 @@ func TestGameplayScenario_CasinoKickWait(t *testing.T) {
 	}
 
 	a.elapseActionWait(child)
-	selected := a.command(childToken, child, "scene_select", map[string]any{"target_kind": "room", "target_id": room.RoomID}, http.StatusOK).Context
-	a.offered(childToken, child, selected, "casino_room_join", nil, http.StatusOK)
+	a.offered(childToken, child, a.context(childToken, child), "casino_room_join", map[string]any{"room_id": room.RoomID}, http.StatusOK)
 	a.elapseActionWait(leader)
 
 	kicked := a.offered(leaderToken, leader, a.context(leaderToken, leader), "casino_room_kick", map[string]any{"target_character_id": child}, http.StatusOK).Context

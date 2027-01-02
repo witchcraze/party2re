@@ -2,7 +2,6 @@ package http
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -74,12 +73,12 @@ type QuestSpectateParams struct {
 	RoomID string `json:"room_id"`
 }
 
-// QuestParty is a waiting Party lobby's public row: select_params while it has
+// QuestParty is a waiting Party lobby's public row: join_params while it has
 // space (＠さんか), else spectate_params when allowing visitors (＠けんがく, quest.cgi:159–167).
 type QuestParty struct {
 	party.PartySummary
-	SelectParams   *playercontext.Subject `json:"select_params,omitempty"`
-	SpectateParams *QuestSpectateParams   `json:"spectate_params,omitempty"`
+	JoinParams     *QuestPartyParams    `json:"join_params,omitempty"`
+	SpectateParams *QuestSpectateParams `json:"spectate_params,omitempty"`
 }
 
 // QuestArena is a waiting PvP room's public row: join_params while it has
@@ -122,25 +121,8 @@ type QuestPartyParams struct {
 	PartyID string `json:"party_id"`
 }
 
-// QuestSelectedSceneData shows one lobby's public row; joining is an explicit command.
-type QuestSelectedSceneData struct {
-	Parent     string             `json:"parent"`
-	Party      party.PartySummary `json:"party"`
-	JoinParams QuestPartyParams   `json:"join_params"`
-}
-
 func (h *Handler) questSceneData(ctx context.Context, r playercontext.Result) (any, error) {
 	n := r.Navigation.Selection
-	if n.Subject != (playercontext.Subject{}) {
-		p, err := h.parties.GetPartySummary(ctx, n.Subject.ID)
-		if errors.Is(err, party.ErrNotFound) {
-			return nil, playercontext.ErrSelectionNotFound
-		}
-		if err != nil {
-			return nil, err
-		}
-		return QuestSelectedSceneData{Parent: "town", Party: p, JoinParams: QuestPartyParams{PartyID: p.ID}}, nil
-	}
 	limit := n.Limit
 	if limit == 0 {
 		limit = 20
@@ -158,7 +140,7 @@ func (h *Handler) questSceneData(ctx context.Context, r playercontext.Result) (a
 		row := QuestParty{PartySummary: p}
 		switch {
 		case p.CurrentMembers < p.MaxMembers:
-			row.SelectParams = &playercontext.Subject{Kind: "party", ID: p.ID}
+			row.JoinParams = &QuestPartyParams{PartyID: p.ID}
 		case p.AllowSpectators:
 			row.SpectateParams = &QuestSpectateParams{RoomID: p.ID}
 		}
@@ -311,34 +293,28 @@ func (h *Handler) questOtherRooms(ctx context.Context, data *QuestSceneData) err
 // allowing visitors are spectated.
 var questFacility = facility{
 	title: "冒険中のパーティー", read: (*Handler).questSceneData, placeLog: true,
-	present: func(_ *Handler, _ context.Context, _ playercontext.Result, data any) scenePresentation {
-		switch data := data.(type) {
-		case QuestSceneData:
-			presentation := scenePresentation{next: data.Page.Next}
-			if !slices.ContainsFunc(data.SealingRooms, func(r QuestSealingRoom) bool { return r.JoinParams != nil }) {
-				presentation.hide = append(presentation.hide, "sealing_join")
-			}
-			if len(data.DungeonStages) == 0 {
-				presentation.hide = append(presentation.hide, "dungeon_create", "dungeon_start")
-			}
-			if !data.inGuild {
-				presentation.hide = append(presentation.hide, "gvg_create")
-			}
-			if !slices.ContainsFunc(data.Arenas, func(r QuestArena) bool { return r.JoinParams != nil }) {
-				presentation.hide = append(presentation.hide, "pvp_join")
-			}
-			if !slices.ContainsFunc(data.GuildBattles, func(r QuestGuildBattle) bool { return r.JoinParams != nil }) {
-				presentation.hide = append(presentation.hide, "gvg_join")
-			}
-			return presentation
-		case QuestSelectedSceneData:
-			presentation := scenePresentation{title: &data.Party.Name}
-			if data.Party.CurrentMembers >= data.Party.MaxMembers {
-				presentation.hide = []string{"party_join"}
-			}
-			return presentation
+	present: func(_ *Handler, _ context.Context, _ playercontext.Result, raw any) scenePresentation {
+		data := raw.(QuestSceneData)
+		presentation := scenePresentation{next: data.Page.Next}
+		if !slices.ContainsFunc(data.SealingRooms, func(r QuestSealingRoom) bool { return r.JoinParams != nil }) {
+			presentation.hide = append(presentation.hide, "sealing_join")
 		}
-		return scenePresentation{}
+		if len(data.DungeonStages) == 0 {
+			presentation.hide = append(presentation.hide, "dungeon_create", "dungeon_start")
+		}
+		if !data.inGuild {
+			presentation.hide = append(presentation.hide, "gvg_create")
+		}
+		if !slices.ContainsFunc(data.Parties, func(r QuestParty) bool { return r.JoinParams != nil }) {
+			presentation.hide = append(presentation.hide, "party_join")
+		}
+		if !slices.ContainsFunc(data.Arenas, func(r QuestArena) bool { return r.JoinParams != nil }) {
+			presentation.hide = append(presentation.hide, "pvp_join")
+		}
+		if !slices.ContainsFunc(data.GuildBattles, func(r QuestGuildBattle) bool { return r.JoinParams != nil }) {
+			presentation.hide = append(presentation.hide, "gvg_join")
+		}
+		return presentation
 	},
 }
 

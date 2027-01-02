@@ -18,9 +18,12 @@ type CasinoMenu struct {
 	Prizes       []casino.Prize `json:"prizes"`
 }
 
+// CasinoLobbyRoom is a room's public row: join_params while a seat is free
+// (＠さんか), and spectate_params where visitors are allowed (＠けんがく).
 type CasinoLobbyRoom struct {
 	casino.RoomSummary
-	SelectParams playercontext.Subject `json:"select_params"`
+	JoinParams     *CasinoRoomParams `json:"join_params,omitempty"`
+	SpectateParams *CasinoRoomParams `json:"spectate_params,omitempty"`
 }
 
 type CasinoLobbySceneData struct {
@@ -33,15 +36,6 @@ type CasinoLobbySceneData struct {
 
 type CasinoRoomParams struct {
 	RoomID string `json:"room_id"`
-}
-
-// Selected rooms expose public lobby facts only. Admission is an explicit command.
-type CasinoSelectedSceneData struct {
-	Parent         string             `json:"parent"`
-	Menu           CasinoMenu         `json:"menu"`
-	Room           casino.RoomSummary `json:"room"`
-	JoinParams     CasinoRoomParams   `json:"join_params"`
-	SpectateParams *CasinoRoomParams  `json:"spectate_params"`
 }
 
 type CasinoRoomSceneData struct {
@@ -57,20 +51,6 @@ func (h *Handler) casinoSceneData(ctx context.Context, r playercontext.Result) (
 	}
 	menu := CasinoMenu{Coins: account.Coins, GoldPerCoin: casino.GoldPerCoin, SlotBetRates: casino.SlotBetRates(r.Snapshot.Character.JobID), Prizes: casino.GetPrizes()}
 	n := r.Navigation.Selection
-	if n.Subject != (playercontext.Subject{}) {
-		room, err := h.casino.GetRoomSummary(ctx, n.Subject.ID)
-		if errors.Is(err, casino.ErrRoomNotFound) {
-			return nil, playercontext.ErrSelectionNotFound
-		}
-		if err != nil {
-			return nil, err
-		}
-		data := CasinoSelectedSceneData{Parent: "town", Menu: menu, Room: *room, JoinParams: CasinoRoomParams{RoomID: room.ID}}
-		if room.AllowSpectators {
-			data.SpectateParams = &CasinoRoomParams{RoomID: room.ID}
-		}
-		return data, nil
-	}
 	limit := n.Limit
 	if limit == 0 {
 		limit = 20
@@ -85,7 +65,14 @@ func (h *Handler) casinoSceneData(ctx context.Context, r playercontext.Result) (
 	}
 	rows := make([]CasinoLobbyRoom, 0, len(rooms))
 	for _, room := range rooms {
-		rows = append(rows, CasinoLobbyRoom{RoomSummary: room, SelectParams: playercontext.Subject{Kind: "room", ID: room.ID}})
+		row, params := CasinoLobbyRoom{RoomSummary: room}, &CasinoRoomParams{RoomID: room.ID}
+		if room.ParticipantCount < room.MaxPlayers {
+			row.JoinParams = params
+		}
+		if room.AllowSpectators {
+			row.SpectateParams = params
+		}
+		rows = append(rows, row)
 	}
 	return CasinoLobbySceneData{Parent: "town", Menu: menu, Rooms: rows, Page: page, WindowLimit: 100}, nil
 }
@@ -163,18 +150,16 @@ func (h *Handler) casinoMembers(ctx context.Context, view casino.RoomView) ([]ca
 
 var casinoFacility = facility{
 	title: "カジノ", read: (*Handler).casinoSceneData, placeLog: true,
-	present: func(_ *Handler, _ context.Context, _ playercontext.Result, data any) scenePresentation {
-		switch data := data.(type) {
-		case CasinoLobbySceneData:
-			return scenePresentation{next: data.Page.Next}
-		case CasinoSelectedSceneData:
-			presentation := scenePresentation{title: &data.Room.Name}
-			if data.SpectateParams == nil {
-				presentation.hide = []string{"casino_room_spectate"}
-			}
-			return presentation
+	present: func(_ *Handler, _ context.Context, _ playercontext.Result, raw any) scenePresentation {
+		data := raw.(CasinoLobbySceneData)
+		presentation := scenePresentation{next: data.Page.Next}
+		if !slices.ContainsFunc(data.Rooms, func(r CasinoLobbyRoom) bool { return r.JoinParams != nil }) {
+			presentation.hide = append(presentation.hide, "casino_room_join")
 		}
-		return scenePresentation{}
+		if !slices.ContainsFunc(data.Rooms, func(r CasinoLobbyRoom) bool { return r.SpectateParams != nil }) {
+			presentation.hide = append(presentation.hide, "casino_room_spectate")
+		}
+		return presentation
 	},
 	npc: &npcProfile{name: "@バニー", words: casinoWords, inspect: "@バニー「あら、私は賞品じゃないわよ？ 見るなら棚のほうをどうぞ☆」"},
 }

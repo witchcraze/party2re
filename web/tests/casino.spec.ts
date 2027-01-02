@@ -3,7 +3,7 @@ import type { components } from "../src/api/schema.gen";
 import { actionKey, back, commands, contextKey, markup, offerAll, play, say, town, type Action, type Context, type Reply, inForm, openName } from "./support";
 
 type Schemas = components["schemas"];
-type Game = Schemas["CasinoRoomSummary"]["game_type"];
+type Game = Schemas["CasinoLobbyRoom"]["game_type"];
 type Member = Schemas["CasinoMemberObservation"];
 
 test.describe("Casino", () => {
@@ -18,22 +18,17 @@ test.describe("Casino", () => {
       { cost_coins: 300, item_id: "item-012", item_name: "祈りの指輪", category: 3 },
     ],
   };
-  const summary = (id: string, name: string, more: Partial<Schemas["CasinoRoomSummary"]> = {}): Schemas["CasinoRoomSummary"] => ({
+  const summary = (id: string, name: string, more: Partial<Schemas["CasinoLobbyRoom"]> = {}): Schemas["CasinoLobbyRoom"] => ({
     id, name, leader_name: "あるじ", member_names: ["あるじ"], game_type: "indian", speed: 18, max_players: 4, rate: 10, has_password: false, allow_spectators: true, status: "waiting", participant_count: 1, spectator_count: 0, ...more,
   });
   /** A command as the server publishes it: under its ＠ name, and written into the box by a press. */
   const published = (action: string, label: string, verb: string, template?: Record<string, unknown>): Action => ({ ...offerAll(action, label, template), verb, category: "social" });
   const slot = published("casino_slot", "カジノスロット", "＄{bet}すろっと");
-  const select = offerAll("scene_select", "選ぶ", { target_kind: "room" });
-  const lobby = (rooms: Schemas["CasinoRoomSummary"][] = [], ...actions: Action[]): Context => {
-    const data: Schemas["CasinoLobbySceneData"] = { parent: "town", menu, rooms: rooms.map((r) => ({ ...r, select_params: { target_kind: "room", target_id: r.id } })), page: { mode: "offset", offset: 0, limit: 20, next: null }, window_limit: 100 };
+  const joining = published("casino_room_join", "部屋に参加する", "さんか");
+  const visiting = published("casino_room_spectate", "部屋を観戦する", "けんがく");
+  const lobby = (rooms: Schemas["CasinoLobbyRoom"][] = [], ...actions: Action[]): Context => {
+    const data: Schemas["CasinoLobbySceneData"] = { parent: "town", menu, rooms: rooms.map((r) => ({ ...r, ...(r.participant_count < r.max_players && { join_params: { room_id: r.id } }), ...(r.allow_spectators && { spectate_params: { room_id: r.id } }) })), page: { mode: "offset", offset: 0, limit: 20, next: null }, window_limit: 100 };
     return town({ scene: { location_id: "casino", kind: "facility", title: "カジノ", data }, available_actions: [...actions, back] });
-  };
-  const chosen = (room: Schemas["CasinoRoomSummary"]): Context => {
-    const id = { room_id: room.id };
-    const data: Schemas["CasinoSelectedSceneData"] = { parent: "town", menu, room, join_params: id, spectate_params: room.allow_spectators ? id : null };
-    const watch = room.allow_spectators ? [published("casino_room_spectate", "部屋を観戦する", "けんがく", id)] : [];
-    return town({ scene: { location_id: "casino", kind: "subject", title: room.name, subject: { target_kind: "room", target_id: room.id }, data }, available_actions: [published("casino_room_join", "部屋に参加する", "さんか", id), ...watch, back] });
   };
   const ok = (action: string, context: Context, result: unknown = { room_id: "r-1" }): Reply => ({ status: 200, json: { success: true, action, result, context } });
   const group = (page: Page, name: string) => page.getByRole("group", { name });
@@ -46,16 +41,17 @@ test.describe("Casino", () => {
       summary("r-1", markup, { has_password: true, leader_name: "ゆうしゃ", member_names: ["ゆうしゃ"] }),
       summary("r-2", "まる", { game_type: "doppel", speed: 12, rate: 30, participant_count: 2, max_players: 2, status: "in_progress", allow_spectators: false, leader_name: "あるじ", member_names: ["あるじ", "あいて"] }),
     ];
-    const open = lobby(rooms, slot, published("casino_exchange", "両替", "りょうがえ"), published("casino_prize_exchange", "交換", "こうかん"), select);
+    const open = lobby(rooms, slot, published("casino_exchange", "両替", "りょうがえ"), published("casino_prize_exchange", "交換", "こうかん"), joining, visiting);
     const spin: Schemas["CasinoSlotResult"] = { bet_coins: 50, reels: ["Note", "Star", "Note"], is_win: false, multiplier: 0, payout_coins: 0, net_coins: -50, coins: 10, message: "はずれ" };
-    const calls = await play(page, open, { [actionKey]: [ok("casino_slot", open, spin), ok("casino_exchange", open), ok("casino_prize_exchange", open), ok("scene_select", chosen(rooms[0]!))] });
+    const calls = await play(page, open, { [actionKey]: [ok("casino_slot", open, spin), ok("casino_exchange", open), ok("casino_prize_exchange", open), ok("casino_room_join", open)] });
 
     await expect(page.locator("#actions > p")).toHaveText("60 coins / 1 coin for 20G");
     await expect(group(page, "Play slots").getByRole("button")).toHaveText(["1 coins", "10 coins", "50 coins", "100 coins"]);
     await openName(page, "Exchange prize");
     await expect(form(page, "Exchange prize").locator("option")).toHaveText(["賢者の石 100 coins", "祈りの指輪 300 coins"]);
-    await openName(page, "Choose a room");
-    await expect(group(page, "Choose a room").getByRole("button")).toHaveText([`${markup} Indian Relaxed Rate 10 [1/4] Waiting ゆうしゃ`, "まる Doppel Brisk Wager 30 [2/2] In play (no visitors) あるじ / あいて"]);
+    await openName(page, "Join a room");
+    await expect(group(page, "Join a room").getByRole("button")).toHaveText([`${markup} Indian Relaxed Rate 10 [1/4] Waiting ゆうしゃ`]);
+    await expect(page.locator("#scene-details li")).toHaveText(["まる Doppel Brisk Wager 30 [2/2] In play (no visitors) あるじ / あいて"]);
 
     await openName(page, "Play slots");
     await group(page, "Play slots").getByRole("button", { name: "50 coins" }).click();
@@ -69,41 +65,36 @@ test.describe("Casino", () => {
     await form(page, "Exchange prize").locator("select").selectOption({ label: "祈りの指輪 300 coins" });
     await inForm(page, "Exchange prize").click();
     await settle(page);
-    await openName(page, "Choose a room");
-    await group(page, "Choose a room").getByRole("button").first().click();
-    await expect(page.locator("#scene-title")).toHaveText(markup);
+    await openName(page, "Join a room");
+    await group(page, "Join a room").getByLabel(`Password for ${markup}`).fill("door");
+    await group(page, "Join a room").getByRole("button").click();
+    await settle(page);
     expect(commands(calls)).toEqual([
       { action: "casino_slot", params: { bet: 50 } },
       { action: "casino_exchange", params: { coins: 5 } },
       { action: "casino_prize_exchange", params: { cost_coins: 300, count: 1 } },
-      { action: "scene_select", params: { target_kind: "room", target_id: "r-1" } },
+      { action: "casino_room_join", params: { room_id: "r-1", password: "door" } },
     ]);
   });
 
-  test("a chosen room is joined while a seat is free and watched where allowed, with its password", async ({ page }) => {
-    const locked = summary("r-1", "ひみつ", { has_password: true, leader_name: "あるじ", member_names: ["あるじ", "あいて"], participant_count: 2 });
-    const full = chosen(summary("r-2", "まんいん", { participant_count: 4 }));
-    const closed = chosen(summary("r-3", "うちわ", { allow_spectators: false }));
-    const calls = await play(page, chosen(locked), { [actionKey]: [ok("casino_room_join", chosen(locked)), ok("casino_room_spectate", full), ok("casino_room_spectate", closed), ok("casino_room_join", closed)] });
-    await expect(group(page, "Join a room").getByRole("button")).toHaveText("ひみつ Indian Relaxed Rate 10 [2/4] Waiting あるじ / あいて");
-    await group(page, "Join a room").getByLabel("Password for ひみつ").fill("door");
-    await group(page, "Join a room").getByRole("button").click();
+  test("a listed room is joined while a seat is free and watched where allowed", async ({ page }) => {
+    const rooms = lobby([summary("r-2", "まんいん", { participant_count: 4 }), summary("r-3", "うちわ", { allow_spectators: false }), summary("r-1", "ひみつ", { has_password: true })], slot, joining, visiting);
+    const calls = await play(page, rooms, { [actionKey]: [ok("casino_room_spectate", rooms), ok("casino_room_spectate", rooms), ok("casino_room_join", rooms)] });
+    await openName(page, "Watch a room");
+    await expect(group(page, "Watch a room").getByRole("button")).toHaveText([/^まんいん/, /^ひみつ/]);
+    await group(page, "Watch a room").getByLabel("Password for ひみつ").fill("gate");
+    await group(page, "Watch a room").getByRole("button", { name: /ひみつ/ }).click();
     await settle(page);
     await openName(page, "Watch a room");
-    await group(page, "Watch a room").getByLabel("Password for ひみつ").fill("gate");
-    await group(page, "Watch a room").getByRole("button").click();
-
-    await expect(page.locator("#scene-title")).toHaveText("まんいん");
-    await expect(group(page, "Join a room")).toHaveCount(0);
-    await expect(page.locator("#actions input")).toHaveCount(0); // an open room asks no password
-    await group(page, "Watch a room").getByRole("button").click();
-
-    await expect(page.locator("#scene-title")).toHaveText("うちわ");
-    await expect(group(page, "Watch a room")).toHaveCount(0);
-    await group(page, "Join a room").getByRole("button").click();
+    await group(page, "Watch a room").getByRole("button", { name: /まんいん/ }).click(); // an open room asks no password
+    await send(page);
+    await settle(page);
+    await openName(page, "Join a room");
+    await expect(group(page, "Join a room").getByRole("button")).toHaveText([/^うちわ/, /^ひみつ/]);
+    await group(page, "Join a room").getByRole("button", { name: /うちわ/ }).click();
+    await expect(page.locator("#say-text")).toHaveValue("＠さんか>うちわ"); // written first, as in the original's list
     await send(page);
     await expect.poll(() => commands(calls)).toEqual([
-      { action: "casino_room_join", params: { room_id: "r-1", password: "door" } },
       { action: "casino_room_spectate", params: { room_id: "r-1", password: "gate" } },
       { action: "casino_room_spectate", params: { room_id: "r-2" } },
       { action: "casino_room_join", params: { room_id: "r-3" } },
@@ -248,7 +239,7 @@ test.describe("Casino", () => {
       const open = lobby();
       const seat = table(game, watching, { role: "spectator", can_start: false }, 2, []);
       seat.character = { ...seat.character, id: "char-3", name: "きゃく" };
-      const calls = await play(page, chosen(summary("r-1", "たく", { game_type: game })), { [actionKey]: [ok("casino_room_spectate", seat), ok("casino_room_leave", open)] });
+      const calls = await play(page, lobby([summary("r-1", "たく", { game_type: game })], visiting), { [actionKey]: [ok("casino_room_spectate", seat), ok("casino_room_leave", open)] });
       await openName(page, "Watch a room");
       await group(page, "Watch a room").getByRole("button").click();
       await expect(seats(page)).toHaveText(watched);
@@ -316,12 +307,12 @@ test.describe("Casino", () => {
     test(`the slots stay where they are through losses and wins, ${width} wide`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       const spun = (coins: number, message: string) => {
-        const context = lobby([summary("r-1", "たく")], slot, select);
+        const context = lobby([summary("r-1", "たく")], slot, joining);
         (context.scene.data as Schemas["CasinoLobbySceneData"]).menu = { ...menu, coins };
         return ok("casino_slot", context, { bet_coins: 50, reels: ["Seven", "Seven", "Seven"], is_win: true, multiplier: 100, payout_coins: 5000, net_coins: 4950, coins, message });
       };
       const lines = ["コイン50枚を賭けました。\n【７】【★】【♪】\n外れました。賭けたコインは戻りません。", "コイン50枚を賭けました。\n【７】【７】【７】\n当たり！ ７が三つ並びました。払い戻しはコイン5000枚です。\n祈りの効果で、払い戻しが少し増えました。"];
-      const calls = await play(page, lobby([summary("r-1", "たく")], slot, select), { [actionKey]: lines.map((line, n) => spun(n ? 7460 : 10, line)) });
+      const calls = await play(page, lobby([summary("r-1", "たく")], slot, joining), { [actionKey]: lines.map((line, n) => spun(n ? 7460 : 10, line)) });
       const bets = group(page, "Play slots").getByRole("button");
       const boxes = () => bets.evaluateAll((nodes) => nodes.map((node) => JSON.stringify(node.getBoundingClientRect())));
       const before = await boxes();

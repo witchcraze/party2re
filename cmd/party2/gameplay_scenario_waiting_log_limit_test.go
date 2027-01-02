@@ -87,8 +87,7 @@ func TestGameplayScenario_WaitingRoomLogLimitAcrossHandoff(t *testing.T) {
 	if idx < 0 {
 		t.Fatalf("lobby not listed: %+v", rows)
 	}
-	a.offered(memberToken, member, quest, "scene_select", rows[idx].SelectParams, http.StatusOK)
-	a.offered(memberToken, member, a.context(memberToken, member), "party_join", nil, http.StatusOK)
+	a.offered(memberToken, member, quest, "party_join", rows[idx].JoinParams, http.StatusOK)
 	a.offered(watcherToken, watcher, a.enter(watcherToken, watcher, a.context(watcherToken, watcher), "quest"), "run_spectate", map[string]any{"room_id": partyID}, http.StatusOK)
 	for _, cid := range []string{leader, member, watcher} {
 		a.elapseActionWait(cid)

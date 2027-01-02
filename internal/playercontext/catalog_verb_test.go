@@ -8,7 +8,7 @@ import (
 
 // A command without a ＠ name says so here, with the reason.
 var namelessCommands = map[string]string{
-	"scene_select":       "named by what it selects when offered (http.selectVerbs)",
+	"scene_select":       "named by what it selects when offered (http.contextAction)",
 	"scene_page":         "the original lists everything at once",
 	"scene_back":         "the original has no selection to leave",
 	"place_say":          "speech is the text without a ＠ command",

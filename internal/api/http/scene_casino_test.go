@@ -199,13 +199,6 @@ func (r *casinoSceneReads) ListRoomPage(ctx context.Context, offset, limit int) 
 	}
 	return r.CasinoService.ListRoomPage(ctx, offset, limit)
 }
-func (r *casinoSceneReads) GetRoomSummary(ctx context.Context, roomID string) (*casino.RoomSummary, error) {
-	r.f.checkContext(ctx)
-	if r.err != nil {
-		return nil, r.err
-	}
-	return r.CasinoService.GetRoomSummary(ctx, roomID)
-}
 func (r *casinoSceneReads) GetRoomView(ctx context.Context, room, owner, actor string) (*casino.RoomView, error) {
 	r.viewReads++
 	r.f.checkContext(ctx)
@@ -263,10 +256,7 @@ func (unpaced) ReleaseLockWithToken(context.Context, string, string, string) (bo
 }
 
 func (f *casinoSceneFixture) router(options ...Option) http.Handler {
-	scene := playercontext.SceneDefinition{ID: "casino", Parent: "town", Pageable: true, SubjectKind: "room", SubjectAvailable: func(ctx context.Context, _, id string) (bool, error) {
-		rows, err := f.service.ListRooms(ctx)
-		return slices.ContainsFunc(rows, func(r casino.RoomSummary) bool { return r.ID == id }), err
-	}}
+	scene := playercontext.SceneDefinition{ID: "casino", Parent: "town", Pageable: true}
 	var timers timer.Service = timertest.NewMemoryService()
 	wait := playercontext.WithActionWait(unpaced{}, 0)
 	if f.waits != nil {
@@ -340,7 +330,7 @@ func TestCasinoLobbySelectionPagingAndMenus(t *testing.T) {
 		if i == 0 {
 			wantMembers = append(wantMembers, "Display:guest-00")
 		}
-		if row.ID != wantID || row.LeaderName != wantLeader || !reflect.DeepEqual(row.MemberNames, wantMembers) || row.SelectParams != (playercontext.Subject{Kind: "room", ID: row.ID}) {
+		if row.ID != wantID || row.LeaderName != wantLeader || !reflect.DeepEqual(row.MemberNames, wantMembers) || !reflect.DeepEqual(row.JoinParams, &CasinoRoomParams{RoomID: row.ID}) || !reflect.DeepEqual(row.SpectateParams, row.JoinParams) {
 			t.Fatalf("row: %+v", row)
 		}
 	}
@@ -353,45 +343,21 @@ func TestCasinoLobbySelectionPagingAndMenus(t *testing.T) {
 	if len(data.Rooms) != 3 || data.Page.Next != nil {
 		t.Fatalf("last page: %+v", data)
 	}
-	status, raw = gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_select","params":{"target_kind":"room","target_id":"room-00"}}`, nil)
-	if status != 200 || string(raw["success"]) != "true" {
-		t.Fatalf("select: %d %s", status, raw)
+	if status, _ = gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_page","params":{"destination":"casino","offset":0,"limit":20}}`, nil); status != 200 {
+		t.Fatal(status)
 	}
-	var refreshed PlayerContextResponse
-	if err := json.Unmarshal(raw["context"], &refreshed); err != nil {
-		t.Fatal(err)
-	}
-	f.characters.batchReads, f.characters.singleReads = 0, 0
 	_, response = navigationGET(t, router)
-	selected := decodeSceneData[CasinoSelectedSceneData](t, response)
-	if !reflect.DeepEqual(refreshed.Scene, response.Scene) || response.Scene.Kind != "subject" || selected.Room.ID != "room-00" || selected.Room.LeaderName != "Display:room-00" || !reflect.DeepEqual(selected.Room.MemberNames, []string{"Display:room-00", "Display:guest-00"}) || selected.JoinParams.RoomID != "room-00" || selected.SpectateParams == nil || f.store.writes != 2 {
-		t.Fatalf("selection: %+v", response)
-	}
-	if f.characters.batchReads != 1 || f.characters.singleReads != 0 {
-		t.Fatalf("selected room name reads = (batch=%d, single=%d), want (1, 0)", f.characters.batchReads, f.characters.singleReads)
-	}
 	serialized, err := json.Marshal(response.Scene.Data)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, secret := range []string{"members", "card", "pot", "leader_character_id", "peer-room-00", "peer-guest-00", "peer-spec-00", "Display:spec-00"} {
 		if strings.Contains(string(serialized), secret) {
-			t.Fatalf("selected summary leaked: %s", serialized)
+			t.Fatalf("lobby leaked: %s", serialized)
 		}
 	}
 	if _, err := f.service.GetRoomView(context.Background(), "room-00", "owner", "hero"); !errors.Is(err, casino.ErrRoomViewForbidden) {
-		t.Fatalf("selection granted admission: %v", err)
-	}
-	// Another client overwrites only ordinary selection; reads do not renew it.
-	if status, _ := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_back","params":{}}`, nil); status != 200 {
-		t.Fatal(status)
-	}
-	if status, _ := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_select","params":{"target_kind":"room","target_id":"room-01"}}`, nil); status != 200 {
-		t.Fatal(status)
-	}
-	_, response = navigationGET(t, router)
-	if response.Scene.Subject.ID != "room-01" || f.store.writes != 4 {
-		t.Fatal("clients did not share last selection")
+		t.Fatalf("the list granted admission: %v", err)
 	}
 	f.char.JobID = "job-46"
 	f.accounts.coins["hero"] = 5
@@ -499,7 +465,7 @@ func TestCasinoObservationFailuresAndMissingSelection(t *testing.T) {
 		}
 		set(nil)
 	}
-	f.store.selection.Subject = playercontext.Subject{Kind: "room", ID: "missing"}
+	f.store.selection.Subject = playercontext.Subject{Kind: "room", ID: "room"} // saved when a room was still chosen before joining
 	if status, response := navigationGET(t, router); status != 200 || response.Scene.Kind != "selection_unavailable" || f.store.writes != 0 {
 		t.Fatalf("missing: %d %+v", status, response)
 	}
@@ -624,14 +590,14 @@ func TestCasinoGatewayPreservesAdmissionAndEntryGatesAcrossRenewal(t *testing.T)
 		t.Fatalf("GET renewed hero mapping TTL=%d err=%v", afterTTL, err)
 	}
 
-	// Leave/removal clears admission; saved room selection never grants or repairs membership.
-	f.store.selection = playercontext.Selection{Destination: "casino", Subject: playercontext.Subject{Kind: "room", ID: roomID}}
+	// Leave/removal clears admission.
+	f.store.selection = playercontext.Selection{Destination: "casino"}
 	if err := roomRepo.RemoveMember(ctx, roomID, "hero"); err != nil {
 		t.Fatal(err)
 	}
 	status, response = navigationGET(t, router)
-	if status != 200 || response.Scene.Kind != "subject" || response.Scene.LocationID != "casino" {
-		t.Fatalf("expected ordinary selected room summary after removal, got status=%d scene=%+v", status, response.Scene)
+	if status != 200 || response.Scene.Kind != "facility" || response.Scene.LocationID != "casino" {
+		t.Fatalf("expected the lobby after removal, got status=%d scene=%+v", status, response.Scene)
 	}
 	if !slices.ContainsFunc(response.Scene.Support.Actions, func(a SceneActionSupport) bool { return a.Action == "casino_room_join" }) {
 		t.Fatalf("expected casino_room_join support candidate restored after removal: %+v", response.Scene.Support.Actions)

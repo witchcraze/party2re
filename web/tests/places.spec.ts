@@ -124,7 +124,8 @@ test.describe("Guilds, contest and stores", () => {
   test("a guild is chosen from the list, then applied to with its roster in view", async ({ page }) => {
     const select = offer("scene_select", "えらぶ", { target_kind: id, target_id: id }, ["target_kind", "target_id"], { target_kind: "guild" });
     const apply = offer("guild_apply", "さんか", { guild_id: id }, ["guild_id"], { guild_id: "g1" });
-    const selected = scene("subject", "join_guild", { ...association, guilds: [], selected: view }, apply);
+    const found = offer("guild_create", "つくる", { name: { type: "string" } }, ["name"]);
+    const selected = scene("subject", "join_guild", { ...association, guilds: [], selected: view }, found, apply);
     const calls = await play(page, scene("facility", "join_guild", association, select), { [actionKey]: [ok("scene_select", selected), ok("guild_apply", selected)] });
     expect(await rows(page)).toEqual([["Name", "Points", "Message"], [markup, "70", "今夜<b>集合</b>"]]);
     await expect(page.locator("#actions p")).toHaveText("Founding a guild: 5000G");
@@ -132,7 +133,9 @@ test.describe("Guilds, contest and stores", () => {
     await expect(page.locator("#scene-details h4")).toHaveText(markup);
     await expect(page.locator("#scene-details h4 bdi")).toHaveCSS("color", "rgb(51, 204, 255)");
     expect(await rows(page)).toEqual([["Name", "Role"], ["ゆうしゃ", "ギルマス"], ["しんじん", "Applied to join"]]);
-    await page.getByRole("button", { name: "Apply to join" }).click();
+    await expect(page.locator("#names button").first()).toHaveText("Apply to join"); // open at once, before founding another
+    await expect(page.locator("#actions form")).toHaveCount(0);
+    await page.getByRole("group", { name: "Apply to join" }).getByRole("button").click();
     await expect.poll(() => commands(calls)).toEqual([
       { action: "scene_select", params: { target_kind: "guild", target_id: "g1" } },
       { action: "guild_apply", params: { guild_id: "g1" } },

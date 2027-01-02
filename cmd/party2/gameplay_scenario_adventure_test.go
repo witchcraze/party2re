@@ -401,8 +401,7 @@ func TestGameplayScenario_NormalAdventurePartyRun(t *testing.T) {
 	if i < 0 || len(parties[i].MemberNames) != 1 {
 		t.Fatalf("lobby not listed: %+v", parties)
 	}
-	a.offered(memberToken, member, quest, "scene_select", parties[i].SelectParams, http.StatusOK)
-	a.offered(memberToken, member, a.context(memberToken, member), "party_join", nil, http.StatusOK)
+	a.offered(memberToken, member, quest, "party_join", parties[i].JoinParams, http.StatusOK)
 	// ＠パーティー and ＠さんか end in reload, which starts the action wait (system.cgi:438–440).
 	a.elapseActionWait(leader)
 	a.elapseActionWait(member)

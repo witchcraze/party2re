@@ -9,7 +9,6 @@ import (
 	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/placelog"
-	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
@@ -111,7 +110,6 @@ func casinoEchoRouter(t *testing.T) (*fakePlaceLog, func(action, params string) 
 	return log, func(action, params string) (int, map[string]json.RawMessage) {
 		t.Helper()
 		if strings.HasPrefix(action, "casino_room_") && action != "casino_room_create" {
-			f.store.selection.Subject = playercontext.Subject{Kind: "room", ID: "room"} // entry is offered for the selected room
 		}
 		return gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"`+action+`","params":`+params+`}`, nil)
 	}

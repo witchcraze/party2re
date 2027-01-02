@@ -224,7 +224,7 @@ func TestCasinoRoomScreenshot(t *testing.T) {
 func TestCasinoRoomEntryLeavesTheLobbyMembers(t *testing.T) {
 	f, _, members, router := casinoLogRouter(t)
 	f.room("open", casino.GameTypeIndian, false)
-	f.store.selection = playercontext.Selection{Destination: "casino", Subject: playercontext.Subject{Kind: "room", ID: "open"}}
+	f.store.selection = playercontext.Selection{Destination: "casino"}
 	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"casino_room_join","params":{"room_id":"open","password":"secret"}}`, nil)
 	if status != 200 {
 		t.Fatalf("join: %d %s", status, raw["error"])

@@ -97,19 +97,11 @@ func (r *mockPartyRepository) ListParties(_ context.Context, status string, limi
 		if status != "" && p.Status != status {
 			continue
 		}
-		memCount := len(r.members[p.ID])
-		list = append(list, PartySummary{
-			ID:                p.ID,
-			Name:              p.Name,
-			LeaderCharacterID: p.LeaderCharacterID,
-			StageID:           p.StageID,
-			Speed:             p.Speed,
-			CurrentMembers:    memCount,
-			MaxMembers:        p.MaxMembers,
-			HasPassword:       p.PasswordHash != "",
-			Status:            p.Status,
-			CreatedAt:         p.CreatedAt,
-		})
+		members, err := r.GetMembers(context.Background(), p.ID)
+		if err != nil {
+			return nil, 0, err
+		}
+		list = append(list, newSummary(p, members))
 	}
 	total := len(list)
 	if offset >= len(list) {

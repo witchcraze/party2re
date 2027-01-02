@@ -64,9 +64,9 @@ func TestChallengeLobbyFixesStageFactsAndGatesMembers(t *testing.T) {
 	if p.Kind != KindChallenge || p.StageID != "3" || p.MaxMembers != 2 || p.NeedJoin != "hp_100_o" || p.Mode != "" {
 		t.Fatalf("lobby = %+v", p)
 	}
-	summary, err := svc.GetPartySummary(ctx, p.ID)
-	if err != nil || summary.Kind != KindChallenge || summary.StageName != "試練の塔" {
-		t.Fatalf("summary = %+v, %v", summary, err)
+	page, err := svc.ListParties(ctx, StatusRecruiting, 20, 0)
+	if err != nil || len(page.Items) != 1 || page.Items[0].Kind != KindChallenge || page.Items[0].StageName != "試練の塔" {
+		t.Fatalf("listed = %+v, %v", page, err)
 	}
 
 	if _, err := svc.JoinParty(ctx, p.ID, "weak", ""); !errors.Is(err, ErrNeedJoinNotMet) {

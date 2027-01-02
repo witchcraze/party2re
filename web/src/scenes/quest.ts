@@ -33,7 +33,9 @@ function texts(language: Language) {
 }
 
 export const questBoard: SceneView<SceneAt<"facility", "quest">> = {
-  bound: ["scene_select", "pvp_join", "gvg_join", "sealing_join", "run_spectate"],
+  // A party that waits for members comes before forming one's own.
+  first: ["party_join"],
+  bound: ["party_join", "pvp_join", "gvg_join", "sealing_join", "run_spectate"],
   controls({ data }, { language, choices }) {
     const { party, arena, guild, started, sealed } = texts(language);
     const watched = [
@@ -43,9 +45,8 @@ export const questBoard: SceneView<SceneAt<"facility", "quest">> = {
       ...data.runs.flatMap((r) => (r.spectate_params ? [roomEntry(r, started(r), r.spectate_params)] : [])),
       ...data.sealing_rooms.flatMap((r) => (r.spectate_params ? [roomEntry(r, sealed(r), r.spectate_params)] : [])),
     ];
-    // Each waiting lobby is selected by its row, as the original's list offers ＠さんか per party; joining follows on the selected lobby.
     return [
-      choices("scene_select", data.parties.flatMap((p) => (p.select_params ? [[party(p).text, p.select_params, undefined, party(p).marks] satisfies Entry] : []))),
+      choices("party_join", data.parties.flatMap((p) => (p.join_params ? [roomEntry(p, party(p), p.join_params)] : []))),
       choices("pvp_join", data.arenas.flatMap((r) => (r.join_params ? [roomEntry(r, arena(r), r.join_params)] : []))),
       choices("gvg_join", data.guild_battles.flatMap((r) => (r.join_params ? [roomEntry(r, guild(r), r.join_params)] : []))),
       choices("sealing_join", data.sealing_rooms.flatMap((r) => (r.join_params ? [[sealed(r).text, r.join_params, undefined, sealed(r).marks] satisfies Entry] : []))),
@@ -56,7 +57,7 @@ export const questBoard: SceneView<SceneAt<"facility", "quest">> = {
     const { party, arena, guild, started, sealed } = texts(language);
     // The original still lists a room closed to visitors, marked 見学×.
     const closed = [
-      ...data.parties.filter((p) => !p.select_params && !p.spectate_params).map(party),
+      ...data.parties.filter((p) => !p.join_params && !p.spectate_params).map(party),
       ...data.arenas.filter((r) => !r.join_params && !r.spectate_params).map(arena),
       ...data.guild_battles.filter((r) => !r.join_params && !r.spectate_params).map(guild),
       ...data.runs.filter((r) => !r.spectate_params).map(started),

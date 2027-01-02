@@ -18,8 +18,8 @@ test.describe("Rooms", () => {
   const gvgJoin = offer("gvg_join", "ギルド戦にさんかする", { room_id: room, password: { type: "string" } }, ["room_id"]);
   const spectate = offer("run_spectate", "けんがく", { room_id: room, password: { type: "string" } }, ["room_id"]);
   const sealing = offer("sealing_join", "封印戦にさんかする", { run_id: room, command_id: { type: "string", minLength: 1 } }, ["run_id", "command_id"]);
-  const select = offer("scene_select", "選ぶ", { target_kind: { type: "string", enum: ["party"] }, target_id: room }, ["target_kind", "target_id"]);
-  const quest = (data: Partial<Schemas["QuestSceneData"]>, actions: Action[] = [select, pvpJoin, gvgJoin, spectate, sealing, back]) =>
+  const join = offer("party_join", "パーティーに参加", { party_id: room, password: { type: "string" } }, ["party_id"]);
+  const quest = (data: Partial<Schemas["QuestSceneData"]>, actions: Action[] = [join, pvpJoin, gvgJoin, spectate, sealing, back]) =>
     town({ scene: { location_id: "quest", kind: "facility", title: "冒険中のパーティー", data: { ...questList, ...data } }, available_actions: actions });
   const ok = (action: string, context: Context): Reply => ({ status: 200, json: { success: true, action, result: {}, context } });
 
@@ -35,7 +35,7 @@ test.describe("Rooms", () => {
     id: "party-7", name: "ふかく", stage_id: "d-2", stage_name: "地下迷宮", speed: 3, status: "recruiting", max_members: 2, current_members: 2, kind: "dungeon" as const,
     has_password: true, allow_spectators: true, leader_character_id: "c-9", leader_name: "あるじ", member_names: ["あるじ", "なかま"], created_at: "2026-12-16T00:00:00Z", spectate_params: { room_id: "party-7" },
   };
-  const openParty = { ...fullParty, id: "party-6", name: "あき", current_members: 1, member_names: ["あるじ"], has_password: false, select_params: { target_kind: "party", target_id: "party-6" }, spectate_params: undefined };
+  const openParty = { ...fullParty, id: "party-6", name: "あき", current_members: 1, member_names: ["あるじ"], has_password: false, join_params: { party_id: "party-6" }, spectate_params: undefined };
   const privateParty = { ...fullParty, id: "party-5", name: "うちわ", has_password: false, allow_spectators: false, spectate_params: undefined };
   const rooms = quest({ parties: [openParty, fullParty, privateParty], arenas: [openArena, fullArena], guild_battles: [guildBattle], runs: [watchable, closed], sealing_rooms: [seal] });
 
@@ -92,6 +92,8 @@ test.describe("Rooms", () => {
     const calls = await play(page, rooms, { [actionKey]: [ok("pvp_join", rooms), ok("gvg_join", rooms), ok("run_spectate", rooms), ok("sealing_join", rooms)] });
     await expect(page.locator("#actions [name=room_id], #actions [name=run_id]")).toHaveCount(0);
     const group = (name: string) => page.getByRole("group", { name });
+    await expect(page.locator("#names button").first()).toHaveText("Join"); // open at once
+    await expect(group("Join")).toBeVisible();
     await openName(page, "Join an arena");
     await expect(group("Join an arena").getByRole("button")).toHaveText(["Waiting あそび Brisk Arena Bet 100G [1/2] あるじ"]);
     await openName(page, "Join a guild battle");
@@ -101,9 +103,9 @@ test.describe("Rooms", () => {
     // A full room allowing visitors and a started run are watched; a run closed to visitors is only listed, as 見学×.
     await openName(page, "Watch");
     await expect(group("Watch").getByRole("button")).toHaveText(["Full ふかく Brisk Dungeon 地下迷宮 [2/2] あるじ / なかま", "Full まんいん Brisk Arena Bet 50G [2/2] あるじ / きゃく", "Under way しれん Brisk Challenge 最弱逆襲 [2/4] あるじ / なかま"]);
-    // A full lobby is never chosen for ＠さんか: it is watched or, closed to visitors, only listed.
-    await openName(page, "Choose");
-    await expect(group("Choose").getByRole("button")).toHaveText(["Waiting あき Brisk Dungeon 地下迷宮 [1/2] あるじ"]);
+    // A full lobby is not offered for ＠さんか: it is watched or, closed to visitors, only listed.
+    await openName(page, "Join");
+    await expect(group("Join").getByRole("button")).toHaveText(["Waiting あき Brisk Dungeon 地下迷宮 [1/2] あるじ"]);
     await expect(page.locator("#scene-details li")).toHaveText(["Full うちわ Brisk Dungeon 地下迷宮 [2/2] あるじ / なかま (no visitors)", "Under way ひみつ Brisk Challenge 最弱逆襲 [2/4] あるじ / なかま (no visitors)"]);
 
     const settle = () => expect(page.locator("#play-reload")).toBeEnabled();

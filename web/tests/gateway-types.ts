@@ -50,10 +50,6 @@ export function sceneProbes(scene: Scene): void {
     const depot: components["schemas"]["DepotSceneData"] = scene.data;
     void [bank, depot];
   }
-  if (sceneAt(scene, "subject", ["quest"])) {
-    const quest: components["schemas"]["QuestSelectedSceneData"] = scene.data;
-    void quest;
-  }
   // A kind-only branch covers locations no branch names.
   if (sceneAt(scene, "activity", ["sleep"])) {
     const activity: components["schemas"]["ActivitySceneData"] = scene.data;

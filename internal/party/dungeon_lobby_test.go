@@ -58,8 +58,8 @@ func TestDungeonLobbyGatesOnlyTheCreator(t *testing.T) {
 	if p.Kind != KindDungeon || p.StageID != "native-map-3" || p.MaxMembers != 2 || p.NeedJoin != "hp_100_o" || p.Mode != "" || p.Season != "" {
 		t.Fatalf("lobby = %+v", p)
 	}
-	if summary, err := svc.GetPartySummary(ctx, p.ID); err != nil || summary.Kind != KindDungeon || summary.StageName != "幻影の迷宮" {
-		t.Fatalf("summary = %+v, %v", summary, err)
+	if page, err := svc.ListParties(ctx, StatusRecruiting, 20, 0); err != nil || len(page.Items) != 1 || page.Items[0].Kind != KindDungeon || page.Items[0].StageName != "幻影の迷宮" {
+		t.Fatalf("listed = %+v, %v", page, err)
 	}
 	if room, err := svc.WaitingRoom(ctx, p.ID); err != nil || room == nil || room.Room != (WaitingRoomHeader{Kind: KindDungeon, StageName: "幻影の迷宮１階", RoundLimit: 30}) {
 		t.Fatalf("WaitingRoom dungeon header = %+v, %v", room, err)

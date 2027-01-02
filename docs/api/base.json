@@ -1376,12 +1376,6 @@
                       "$ref": "#/components/schemas/ShopProductSceneData"
                     },
                     {
-                      "$ref": "#/components/schemas/CasinoSelectedSceneData"
-                    },
-                    {
-                      "$ref": "#/components/schemas/QuestSelectedSceneData"
-                    },
-                    {
                       "$ref": "#/components/schemas/SecretShopProductSceneData"
                     },
                     {
@@ -1876,66 +1870,6 @@
               "properties": {
                 "data": {
                   "$ref": "#/components/schemas/QuestSceneData"
-                },
-                "support": {
-                  "properties": {
-                    "observation": {
-                      "const": "details"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "if": {
-              "properties": {
-                "location_id": {
-                  "const": "casino"
-                },
-                "kind": {
-                  "const": "subject"
-                }
-              },
-              "required": [
-                "location_id",
-                "kind"
-              ]
-            },
-            "then": {
-              "properties": {
-                "data": {
-                  "$ref": "#/components/schemas/CasinoSelectedSceneData"
-                },
-                "support": {
-                  "properties": {
-                    "observation": {
-                      "const": "details"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "if": {
-              "properties": {
-                "location_id": {
-                  "const": "quest"
-                },
-                "kind": {
-                  "const": "subject"
-                }
-              },
-              "required": [
-                "location_id",
-                "kind"
-              ]
-            },
-            "then": {
-              "properties": {
-                "data": {
-                  "$ref": "#/components/schemas/QuestSelectedSceneData"
                 },
                 "support": {
                   "properties": {
@@ -4090,7 +4024,15 @@
                     "party_id": {
                       "type": "string",
                       "pattern": "^[a-zA-Z0-9_-]{1,128}$",
-                      "x-source": "template"
+                      "x-source": [
+                        {
+                          "list": "/scene/data/parties",
+                          "value": "join_params/party_id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     },
                     "password": {
                       "type": "string",
@@ -5086,24 +5028,15 @@
                       "type": "string",
                       "enum": [
                         "item",
-                        "room",
                         "store",
-                        "party",
                         "guild"
                       ]
                     },
                     "target_id": {
                       "type": "string",
                       "pattern": "^[a-zA-Z0-9_-]{1,128}$",
-                      "description": "Validated by the selected adapter. Room selection never grants admission.",
+                      "description": "Validated by the selected adapter.",
                       "x-source": [
-                        {
-                          "list": "/scene/data/rooms",
-                          "value": "id",
-                          "label": [
-                            "name"
-                          ]
-                        },
                         {
                           "list": "/scene/data/stores",
                           "value": "id",
@@ -5128,13 +5061,6 @@
                         {
                           "list": "/scene/data/batch_items",
                           "value": "id",
-                          "label": [
-                            "name"
-                          ]
-                        },
-                        {
-                          "list": "/scene/data/parties",
-                          "value": "select_params/target_id",
                           "label": [
                             "name"
                           ]
@@ -6892,7 +6818,15 @@
                     "room_id": {
                       "type": "string",
                       "pattern": "^[a-zA-Z0-9_-]{1,128}$",
-                      "x-source": "template"
+                      "x-source": [
+                        {
+                          "list": "/scene/data/rooms",
+                          "value": "join_params/room_id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     },
                     "password": {
                       "type": "string",
@@ -6932,7 +6866,15 @@
                     "room_id": {
                       "type": "string",
                       "pattern": "^[a-zA-Z0-9_-]{1,128}$",
-                      "x-source": "template"
+                      "x-source": [
+                        {
+                          "list": "/scene/data/rooms",
+                          "value": "spectate_params/room_id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     },
                     "password": {
                       "type": "string",
@@ -14719,89 +14661,6 @@
         "additionalProperties": false,
         "description": "Known service or entry rejection retains its original 4xx/code even if refresh fails. No partial context is returned."
       },
-      "CasinoRoomSummary": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string",
-            "maxLength": 50
-          },
-          "leader_name": {
-            "type": "string"
-          },
-          "member_names": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "game_type": {
-            "type": "string",
-            "enum": [
-              "indian",
-              "highlow",
-              "doppel"
-            ]
-          },
-          "speed": {
-            "type": "integer",
-            "enum": [
-              12,
-              18,
-              28
-            ]
-          },
-          "max_players": {
-            "type": "integer",
-            "minimum": 2,
-            "maximum": 8
-          },
-          "rate": {
-            "type": "integer"
-          },
-          "has_password": {
-            "type": "boolean"
-          },
-          "allow_spectators": {
-            "type": "boolean"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "waiting",
-              "in_progress",
-              "disbanded"
-            ]
-          },
-          "participant_count": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "spectator_count": {
-            "type": "integer",
-            "minimum": 0
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "leader_name",
-          "member_names",
-          "game_type",
-          "speed",
-          "max_players",
-          "rate",
-          "has_password",
-          "allow_spectators",
-          "status",
-          "participant_count",
-          "spectator_count"
-        ]
-      },
       "CasinoRoomObservation": {
         "type": "object",
         "additionalProperties": false,
@@ -16306,8 +16165,11 @@
             "type": "integer",
             "minimum": 0
           },
-          "select_params": {
-            "$ref": "#/components/schemas/SelectedSceneSubject"
+          "join_params": {
+            "$ref": "#/components/schemas/CasinoRoomParams"
+          },
+          "spectate_params": {
+            "$ref": "#/components/schemas/CasinoRoomParams"
           }
         },
         "required": [
@@ -16323,9 +16185,9 @@
           "allow_spectators",
           "status",
           "participant_count",
-          "spectator_count",
-          "select_params"
-        ]
+          "spectator_count"
+        ],
+        "description": "join_params while a seat is free; spectate_params where visitors are allowed."
       },
       "CasinoLobbySceneData": {
         "type": "object",
@@ -16371,42 +16233,6 @@
         "required": [
           "room_id"
         ]
-      },
-      "CasinoSelectedSceneData": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "parent": {
-            "const": "town"
-          },
-          "menu": {
-            "$ref": "#/components/schemas/CasinoMenu"
-          },
-          "room": {
-            "$ref": "#/components/schemas/CasinoRoomSummary"
-          },
-          "join_params": {
-            "$ref": "#/components/schemas/CasinoRoomParams"
-          },
-          "spectate_params": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/CasinoRoomParams"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "parent",
-          "menu",
-          "room",
-          "join_params",
-          "spectate_params"
-        ],
-        "description": "Public room summary; selecting is not joining or spectating. No admitted/private detail is exposed. Password and spectator allowance are enforced on explicit commands."
       },
       "CasinoRoomControls": {
         "type": "object",
@@ -16938,97 +16764,6 @@
           "DefinitionID",
           "Quantity",
           "EnhancementLevel"
-        ],
-        "type": "object",
-        "additionalProperties": false
-      },
-      "PartySummary": {
-        "properties": {
-          "created_at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "current_members": {
-            "type": "integer"
-          },
-          "has_password": {
-            "type": "boolean"
-          },
-          "id": {
-            "type": "string"
-          },
-          "leader_character_id": {
-            "type": "string"
-          },
-          "leader_name": {
-            "type": "string"
-          },
-          "max_members": {
-            "type": "integer"
-          },
-          "name": {
-            "type": "string"
-          },
-          "need_join": {
-            "type": "string"
-          },
-          "speed": {
-            "type": "integer"
-          },
-          "stage_id": {
-            "type": "string"
-          },
-          "stage_name": {
-            "type": "string"
-          },
-          "mode": {
-            "type": "string",
-            "enum": [
-              "normal",
-              "try",
-              "calm",
-              "hard"
-            ],
-            "description": "The Adventure mode; absent for the other kinds."
-          },
-          "status": {
-            "type": "string"
-          },
-          "member_names": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Leader first, then members in join order."
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "challenge",
-              "dungeon"
-            ],
-            "description": "Omitted for an Adventure Party."
-          },
-          "allow_spectators": {
-            "type": "boolean",
-            "description": "見学可: a full room allowing spectators admits run_spectate (quest.cgi:150–163)."
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "leader_character_id",
-          "leader_name",
-          "member_names",
-          "stage_id",
-          "stage_name",
-          "speed",
-          "current_members",
-          "max_members",
-          "has_password",
-          "status",
-          "created_at",
-          "allow_spectators"
         ],
         "type": "object",
         "additionalProperties": false
@@ -23901,8 +23636,8 @@
             },
             "description": "Leader first, then members in join order."
           },
-          "select_params": {
-            "$ref": "#/components/schemas/SelectedSceneSubject"
+          "join_params": {
+            "$ref": "#/components/schemas/QuestPartyParams"
           },
           "kind": {
             "type": "string",
@@ -23938,7 +23673,7 @@
         ],
         "type": "object",
         "additionalProperties": false,
-        "description": "A waiting Party lobby's public quest-list row (quest.cgi:159–167). A room with space carries select_params for scene_select; a full room allowing spectators carries spectate_params for run_spectate."
+        "description": "A waiting Party lobby's public quest-list row (quest.cgi:159–167). A room with space carries join_params for party_join; a full room allowing spectators carries spectate_params for run_spectate."
       },
       "QuestStage": {
         "type": "object",
@@ -24077,27 +23812,6 @@
           "match_stages"
         ],
         "description": "The quest place: creatable stages, recruiting Party lobbies (Adventure Parties and Challenge rooms, newest first, paged), in-progress runs, live sealing rooms and recruiting PvP/GvG rooms. Each joinable or watchable row carries select_params, join_params or spectate_params; a selected Party lobby offers party_join. Reading admits no one."
-      },
-      "QuestSelectedSceneData": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "parent": {
-            "const": "town"
-          },
-          "party": {
-            "$ref": "#/components/schemas/PartySummary"
-          },
-          "join_params": {
-            "$ref": "#/components/schemas/QuestPartyParams"
-          }
-        },
-        "required": [
-          "parent",
-          "party",
-          "join_params"
-        ],
-        "description": "One lobby's public row; selecting is not joining. Password and join conditions are enforced by party_join."
       },
       "QuestRun": {
         "type": "object",
